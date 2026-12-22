@@ -15,13 +15,16 @@ import * as filterSheet from "./filter-sheet/filter-sheet.stories.tsx";
 import * as filterChip from "./filter-chip/filter-chip.stories.tsx";
 import * as link from "./link/link.stories.tsx";
 import * as listTable from "./list-table/list-table.stories.tsx";
+import * as serverText from "./server-text/server-text.stories.tsx";
 import * as sidePanel from "./side-panel/side-panel.stories.tsx";
 import * as stackedStandingBar from "./stacked-standing-bar/stacked-standing-bar.stories.tsx";
 import * as statusMark from "./status-mark/status-mark.stories.tsx";
 import * as tabs from "./tabs/tabs.stories.tsx";
 import * as tile from "./tile/tile.stories.tsx";
+import type { Meta, Story } from "./stories.ts";
 
-export type StoryModule = Readonly<Record<string, unknown>>;
+/** A story file read as data: its meta and its states, whatever their props. */
+export type StoryModule = Readonly<Record<string, Meta<never> | Story<object>>>;
 
 export const catalogue: Readonly<Record<string, StoryModule>> = {
   banner,
@@ -37,6 +40,7 @@ export const catalogue: Readonly<Record<string, StoryModule>> = {
   "filter-chip": filterChip,
   link,
   "list-table": listTable,
+  "server-text": serverText,
   "side-panel": sidePanel,
   "stacked-standing-bar": stackedStandingBar,
   "status-mark": statusMark,

@@ -285,6 +285,12 @@ const cases: Readonly<Record<string, Case>> = {
     expect(found.querySelector('[data-standing="planned"]')).not.toBeNull();
     expect(found.querySelector('[data-mark="unproven"]')).not.toBeNull();
   },
+  "rules/no-rules": async (p) => {
+    const page = await open(p, "rules", { set: "no-rules" });
+    expect(textOf(page)).toContain("no rules");
+    expect(textOf(page)).toContain("read the handbook");
+    expect(textOf(page)).not.toContain("No rules match");
+  },
   "rules/seventh-standing": async (p) => {
     const page = await open(p, "rules");
     expect(standings).toEqual(expect.arrayContaining(paintedStandings(page)));

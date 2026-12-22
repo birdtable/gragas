@@ -8,7 +8,8 @@
 import { load } from "js-yaml";
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { rootIn } from "../../core/test/root.ts";
 import { page, userEvent } from "vitest/browser";
 import {
   onTestFinished,
@@ -192,7 +193,7 @@ describe("the sweep of the pages with no view", () => {
         document.documentElement.dataset["theme"] = theme;
         const main = document.createElement("main");
         document.body.append(main);
-        const alone = createRoot(main);
+        const alone = rootIn(main);
         try {
           flushSync(() => {
             alone.render(<HereUnavailablePage />);
@@ -417,7 +418,7 @@ describe("plants", () => {
     document.head.append(sheet);
     const at = document.createElement("div");
     document.querySelector("main")?.append(at);
-    added = createRoot(at);
+    added = rootIn(at);
     flushSync(() => {
       added?.render(plant);
     });

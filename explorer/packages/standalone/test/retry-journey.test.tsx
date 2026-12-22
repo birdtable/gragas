@@ -4,21 +4,15 @@
 // function of their own, so each file is tried through a view that reads it.
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
-  createExplorerClient,
   documentBlocks,
   type DataSource,
   type DocumentFile,
 } from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
-import { createRoot, type Root } from "react-dom/client";
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, test } from "vitest";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import { mount, unmount } from "./app.tsx";
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 const blocks: HTMLScriptElement[] = [];
 
 /** Opens the page with every file inline but `failing`, which is not there until the returned call. */
@@ -47,24 +41,15 @@ function open(hash: string, failing: DocumentFile): () => void {
     },
   };
   window.location.hash = hash;
-  router = createAppRouter({ client: createExplorerClient(), source });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
+  mount({ source });
   return () => {
     there = true;
   };
 }
 
 afterEach(() => {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  unmount();
   for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
   window.location.hash = "";
 });
 

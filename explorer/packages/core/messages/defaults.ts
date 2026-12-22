@@ -476,6 +476,9 @@ export const defaultMessages = {
   "rules.none.owner": "the bundle names no owner",
   "rules.none.layer": "the structure does not place this rule's part",
   "rules.empty": "No rules match these filters.",
+  "rules.no-rules": "no rules",
+  "rules.handbook":
+    "There is no rule to list yet; read the handbook to write the first.",
   "rules.loading": "Loading the rules",
   "rules.disconnected": "The explorer is offline. Reconnect and try again.",
 

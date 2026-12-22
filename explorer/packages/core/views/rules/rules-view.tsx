@@ -17,6 +17,7 @@ import {
 } from "../../messages/index.ts";
 import { Banner } from "../../parts/banner/banner.tsx";
 import { Dash } from "../../parts/dash/dash.tsx";
+import { ServerText } from "../../parts/server-text/server-text.tsx";
 import { usePortalHome } from "../../parts/portal-home.ts";
 import { EmptyFrame } from "../../parts/empty-frame/empty-frame.tsx";
 import { ErrorFrame } from "../../parts/error-frame/error-frame.tsx";
@@ -25,6 +26,7 @@ import { FilterSheet } from "../../parts/filter-sheet/filter-sheet.tsx";
 import { useSheet } from "../../parts/filter-sheet/sheet.ts";
 import { ListTable, type Row } from "../../parts/list-table/list-table.tsx";
 import { say } from "../../parts/say.ts";
+import { InRulebookLanguage } from "../language.tsx";
 import { StandingMarks } from "../../parts/status-mark/status-mark.tsx";
 import "../../parts/base.css";
 import "./rules-view.css";
@@ -235,7 +237,7 @@ function rowOf(
     id: rule.id,
     cells: {
       rule: link,
-      statement: rule.statement,
+      statement: <ServerText text={rule.statement} />,
       strength: rule.strength,
       standing,
       owner,
@@ -270,7 +272,7 @@ function Loaded({
     });
   };
   return (
-    <>
+    <InRulebookLanguage rows={rows}>
       <div
         data-part="rules-filters"
         role="group"
@@ -361,7 +363,7 @@ function Loaded({
           </section>
         ))
       )}
-    </>
+    </InRulebookLanguage>
   );
 }
 
@@ -401,7 +403,10 @@ function body(
       return region.why === "missing" ? (
         <ErrorFrame message={missingFrame(region.file)} onRetry={onRetry} />
       ) : (
-        <EmptyFrame title={noRowsFrame(region.file)} />
+        <EmptyFrame title={say("rules.no-rules")}>
+          <p>{noRowsFrame(region.file)}</p>
+          <p>{say("rules.handbook")}</p>
+        </EmptyFrame>
       );
     case "error":
       return <ErrorFrame message={failure(region.cause)} onRetry={onRetry} />;

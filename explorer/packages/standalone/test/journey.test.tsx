@@ -4,24 +4,19 @@
 // inlined as script blocks by this harness. Keys go through the keyboard.
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
-  createExplorerClient,
   documentBlocks,
   type DataSource,
   unstampedProgram,
 } from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
-import { createRoot, type Root } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import type { AppRouter } from "../src/router.tsx";
+import { mount, unmount } from "./app.tsx";
 import { viewTitles } from "../src/views.ts";
 import { say } from "../src/say.ts";
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 const blocks: HTMLScriptElement[] = [];
 
 function inline(file: string, text: string): void {
@@ -33,7 +28,7 @@ function inline(file: string, text: string): void {
   blocks.push(block);
 }
 
-function open(hash: string, bundle: string = bundleText): void {
+function open(hash: string, bundle: string = bundleText): AppRouter {
   for (const { file, text } of fixtureDocuments(bundle)) inline(file, text);
   inline("report.json", reportText);
   window.location.hash = hash;
@@ -41,21 +36,12 @@ function open(hash: string, bundle: string = bundleText): void {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
+  return mount({ source });
 }
 
 afterEach(() => {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  unmount();
   for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
   window.location.hash = "";
 });
 
@@ -158,17 +144,15 @@ describe("the chrome", () => {
     open("#/rules");
     await seen(titleOf("rules"));
     expect(document.body.textContent).not.toContain(say("shell.unreleased"));
-    root?.unmount();
-    router?.history.destroy();
-    host?.remove();
+    unmount();
     for (const b of blocks.splice(0)) b.remove();
 
-    open(
+    const router = open(
       "#/rules",
       bundleText.replace('"released": true', '"released": false'),
     );
     for (const [id, path] of nav) {
-      await router?.navigate({ to: path });
+      await router.navigate({ to: path });
       await seen(titleOf(id));
       expect(
         `${id}: ${document.body.textContent.includes(say("shell.unreleased"))}`,
@@ -282,9 +266,7 @@ describe("the tools view", () => {
     expect(document.querySelector("[aria-pressed='true']")?.textContent).toBe(
       say("tools.group.kind"),
     );
-    root?.unmount();
-    router?.history.destroy();
-    host?.remove();
+    unmount();
     for (const b of blocks.splice(0)) b.remove();
     open("#/tools?bogus=1");
     await seen(say("part.error.heading"));
@@ -327,9 +309,7 @@ describe("the standing view", () => {
       .poll(() => document.querySelectorAll("[data-region='group']").length)
       .toBe(1);
     const address = window.location.hash;
-    root?.unmount();
-    router?.history.destroy();
-    host?.remove();
+    unmount();
     for (const b of blocks.splice(0)) b.remove();
     open(address);
     await seen(titleOf("standing"));

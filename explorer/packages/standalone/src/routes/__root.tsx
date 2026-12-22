@@ -5,7 +5,7 @@ import { createRootRouteWithContext } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { readsReport } from "../compose.ts";
 import type { RouterContext } from "../context.ts";
-import { Shell } from "../shell.tsx";
+import { Shell } from "../shell.container.tsx";
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   loader: ({ context }) =>

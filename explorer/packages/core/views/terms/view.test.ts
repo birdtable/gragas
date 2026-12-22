@@ -33,7 +33,6 @@ describe("the terms", () => {
   });
 
   it("states each term's definition and literal as the rows do", () => {
-    expect(view.language).toBe(bundle.identity.language);
     for (const term of rows.rows.terms) {
       const r = row(view, term.slug);
       expect(r?.definition).toBe(term.definition);

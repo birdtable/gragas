@@ -198,13 +198,29 @@ describe("the parts' stylesheets", () => {
     expect(sheets.length).toBeGreaterThanOrEqual(19);
   });
 
+  // The element adopts views/styles.ts into its shadow root, so a sheet left
+  // out of that list draws nothing there.
+  const views = keyedFiles(`${core}views`, [".css"]);
+  const unlisted = (styles: string): string[] => [
+    ...[...keyed.keys()].filter(
+      (key) => !styles.includes(`"../parts/${key}?inline"`),
+    ),
+    ...[...views.keys()].filter((key) => !styles.includes(`"./${key}?inline"`)),
+  ];
+  // No view draws the palette, and page.css styles a harness's body.
+  const elsewhere = ["command-palette/command-palette.css", "page.css"];
+
   it("all reach a shadow root, but the palette's and the harness page's", () => {
-    const styles = read(`${core}views/styles.ts`);
-    const left = [...keyed.keys()].filter(
-      (key) => !styles.includes(`/${key}?inline`),
+    expect(views.size).toBeGreaterThanOrEqual(11);
+    expect(unlisted(read(`${core}views/styles.ts`))).toEqual(elsewhere);
+  });
+
+  it("a view's sheet left out of the list is red", () => {
+    const styles = read(`${core}views/styles.ts`).replace(
+      '"./health/health.css?inline"',
+      '""',
     );
-    // No view draws the palette, and page.css styles a harness's body.
-    expect(left).toEqual(["command-palette/command-palette.css", "page.css"]);
+    expect(unlisted(styles)).toEqual([...elsewhere, "health/health.css"]);
   });
 
   it("never size by 100vh, in any sheet", () => {

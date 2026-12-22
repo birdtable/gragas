@@ -1,21 +1,12 @@
 // The terms view through the shell in a real browser: opened from a hash URL,
 // in light and in dark, with the fixture bundle and the rows made from it; and a
 // console error or an unhandled rejection fails it.
-import {
-  createExplorerClient,
-  documentBlocks,
-  type DataSource,
-} from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
-import { createRoot, type Root } from "react-dom/client";
+import { documentBlocks, type DataSource } from "@gragas/core";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import { rowsOf } from "../../core/views/terms/fixture.ts";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import { mount, unmount } from "./app.tsx";
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 let blocks: HTMLScriptElement[] = [];
 const rejections: unknown[] = [];
 const onRejection = (e: PromiseRejectionEvent): void => {
@@ -39,21 +30,12 @@ function open(hash: string): void {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
+  mount({ source });
 }
 
 function close(): void {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  unmount();
   for (const block of blocks.splice(0)) block.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
 }
 
 let errors: ReturnType<typeof vi.spyOn>;

@@ -18,8 +18,6 @@ export interface TermRow {
 }
 
 export interface TermsView {
-  /** The language the rulebook is written in. */
-  readonly language: string;
   readonly rows: readonly TermRow[];
 }
 
@@ -47,7 +45,6 @@ function usage(
 export function termsView(document: RowsDocumentValue): TermsView {
   const used = usage(document);
   return {
-    language: document.rows.rulebook[0]?.language ?? "",
     rows: document.rows.terms.map((term): TermRow => ({
       slug: term.slug,
       literal: dashable(

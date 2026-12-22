@@ -7,26 +7,17 @@ import {
   documentBlocks,
   type DataSource,
 } from "@gragas/core";
-import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { Profiler } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { expect } from "vitest";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
-import {
-  createAppRouter,
-  createPageHistory,
-  type AppRouter,
-} from "../src/router.tsx";
+import { createPageHistory } from "../src/router.tsx";
 import { viewIds } from "../src/views.ts";
+import { mount, unmount } from "./app.tsx";
 
 export const views = [...viewIds, "here"] as const;
 export type View = (typeof views)[number];
 
 /** Each view at one address that draws it: a view with none does not compile. */
 export const addresses: Readonly<Record<View, string>> = walked;
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 const blocks: HTMLScriptElement[] = [];
 
 function inline(file: string, text: string): void {
@@ -93,35 +84,22 @@ export function draw(
     base,
     inline: documentBlocks(document),
   };
-  router = createAppRouter({
+  mount({
     client,
     source,
-    history:
-      embed || paged
-        ? createPageHistory(["embed"])
-        : createMemoryHistory({ initialEntries: [address.slice(1)] }),
+    ...(embed || paged
+      ? { history: createPageHistory(["embed"]) }
+      : { at: address.slice(1) }),
     embed,
+    onCommit,
   });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(
-    <Profiler id="app" onRender={onCommit}>
-      <RouterProvider router={router} />
-    </Profiler>,
-  );
 }
 
 /** The hash of an app drawn with its address there (embed or paged). */
 export const where = (): string => decodeURIComponent(window.location.hash);
 
 export function close(): void {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  unmount();
   for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
   window.location.hash = "";
 }

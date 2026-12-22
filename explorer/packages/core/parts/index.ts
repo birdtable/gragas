@@ -1,4 +1,4 @@
-// The parts: the eighteen the explorer's views draw with. A view
+// The parts: the nineteen the explorer's views draw with. A view
 // imports a part from here and nothing from a part's own folder; the parts take
 // plain props and their words from the message module, with no provider.
 export { Banner, type BannerProps, type Tone } from "./banner/banner.tsx";
@@ -43,6 +43,10 @@ export {
   type ListTableProps,
   type Row,
 } from "./list-table/list-table.tsx";
+export {
+  ServerText,
+  type ServerTextProps,
+} from "./server-text/server-text.tsx";
 export { SidePanel, type SidePanelProps } from "./side-panel/side-panel.tsx";
 export {
   StackedStandingBar,

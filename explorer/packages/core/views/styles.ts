@@ -20,6 +20,7 @@ import filterChip from "../parts/filter-chip/filter-chip.css?inline";
 import filterSheet from "../parts/filter-sheet/filter-sheet.css?inline";
 import link from "../parts/link/link.css?inline";
 import listTable from "../parts/list-table/list-table.css?inline";
+import serverText from "../parts/server-text/server-text.css?inline";
 import sidePanel from "../parts/side-panel/side-panel.css?inline";
 import bar from "../parts/stacked-standing-bar/stacked-standing-bar.css?inline";
 import statusMark from "../parts/status-mark/status-mark.css?inline";
@@ -53,6 +54,7 @@ export const viewStyles: string = [
   filterSheet,
   link,
   listTable,
+  serverText,
   sidePanel,
   bar,
   statusMark,

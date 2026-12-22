@@ -103,7 +103,9 @@ rules:
     check: explorer/packages/core/test/messages.test.ts
   - id: web.content.11
     status: active
-    task: on the private tracker
+    # The same file bans error.detail and res.message raw and a screen's read of
+    # config; the server's sentences are found by field name.
+    check: explorer/test/web-rules.test.ts
   - id: web.content.12
     status: proposed
     task: on the private tracker
@@ -124,6 +126,7 @@ rules:
     check: docs/explorer-boards/rubric.md
   - id: web.delivery.5
     status: active
+    # No sign-off record to hold the route list against.
     task: on the private tracker
   - id: web.delivery.6
     status: proposed
@@ -306,7 +309,8 @@ rules:
     not-this-product: "no identity or roles in a static explorer"
   - id: web.permissions.17
     status: active
-    task: on the private tracker
+    # A new identity library would also need its reason in the dependency list there.
+    check: explorer/test/web-rules.test.ts
   - id: web.speed.1
     status: proposed
     check: explorer/packages/standalone/test/page.test.ts
@@ -406,6 +410,7 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.structure.4
     status: active
+    # Nothing reads that a page's own rules sit in a model folder.
     task: on the private tracker
   - id: web.structure.5
     status: active
@@ -445,7 +450,7 @@ rules:
     task: on the private tracker
   - id: web.testing.5
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.testing.6
     status: proposed
     check: explorer/test/atlas.test.ts
@@ -457,6 +462,7 @@ rules:
     task: on the private tracker
   - id: web.testing.9
     status: active
+    # Nothing counts changed picture or snapshot files against what a ticket allows.
     task: on the private tracker
   - id: web.testing.10
     status: proposed
@@ -574,7 +580,7 @@ rules:
     check: "eslint:react-hooks/set-state-in-effect"
   - id: react.components.1
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.components.2
     status: active
     check: explorer/test/web-rules.test.ts
@@ -637,6 +643,8 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: react.routing.11
     status: active
+    # A route file imports the view host and a manifest, not one page from a
+    # module's public entry.
     task: on the private tracker
   - id: react.server-state.1
     status: active
@@ -655,7 +663,7 @@ rules:
     check: "eslint:no-restricted-globals"
   - id: react.testing.1
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.testing.2
     status: active
     check: explorer/packages/core/test/data.test.ts
@@ -707,19 +715,22 @@ rules:
     check: "eslint:no-empty"
   - id: ts.errors.2
     status: active
-    task: on the private tracker
+    # Planted in test/lint-plants.test.ts.
+    check: "eslint:preserve-caught-error"
   - id: ts.errors.3
     status: active
-    task: on the private tracker
+    # Planted in test/lint-plants.test.ts.
+    check: "eslint:no-useless-catch"
   - id: ts.errors.4
     status: active
     check: explorer/test/lint-plants.test.ts
   - id: ts.gates.1
     status: active
+    # No plant shows that each gate script refuses an empty subject.
     task: on the private tracker
   - id: ts.lint-config.1
     status: active
-    task: on the private tracker
+    check: explorer/test/ts-rules.test.ts
   - id: ts.lint-config.2
     status: active
     check: explorer/eslint.config.js
@@ -728,6 +739,7 @@ rules:
     check: explorer/package.json
   - id: ts.lint-config.4
     status: active
+    # No warm server, and no record of the edit tier's two seconds.
     task: on the private tracker
   - id: ts.lint-config.5
     status: active
@@ -749,7 +761,9 @@ rules:
     check: explorer/eslint.config.js
   - id: ts.lint.2
     status: active
-    task: on the private tracker
+    # The layer table leaves a type import free (eslint.config.js); planted in
+    # test/lint-plants.test.ts.
+    check: "eslint:@typescript-eslint/consistent-type-imports"
   - id: ts.lint.3
     status: active
     check: explorer/eslint.config.js
@@ -767,6 +781,7 @@ rules:
     check: explorer/eslint.config.js
   - id: ts.modules.4
     status: active
+    # No test imports every exported entry under a loader hook.
     task: on the private tracker
   - id: ts.modules.5
     status: active
@@ -779,7 +794,7 @@ rules:
     check: explorer/eslint.config.js
   - id: ts.runtime.3
     status: active
-    task: on the private tracker
+    check: explorer/test/ts-rules.test.ts
   - id: ts.schema.1
     status: active
     check: internal/dev/generate/generate_test.go
@@ -794,7 +809,9 @@ rules:
     check: "eslint:@typescript-eslint/ban-ts-comment"
   - id: ts.type-safety.4
     status: active
-    task: on the private tracker
+    # No assertion at all is allowed, and an untyped value that reaches a type
+    # is refused by the no-unsafe rules. Planted in test/lint-plants.test.ts.
+    check: "eslint:@typescript-eslint/consistent-type-assertions"
   - id: ts.type-safety.6
     status: active
     check: explorer/packages/contract/test/ids-and-unions.test.ts
@@ -803,9 +820,11 @@ rules:
     check: explorer/packages/contract/test/ids-and-unions.test.ts
   - id: ts.type-safety.8
     status: active
+    # js-yaml, eslint-plugin-jsx-a11y and use-sync-external-store have no types.
     task: on the private tracker
   - id: ts.type-safety.9
     status: active
+    # Nothing counts the `any` that tests and libraries bring in.
     task: on the private tracker
   - id: ts.type-safety.10
     status: active
@@ -815,7 +834,7 @@ rules:
     check: explorer/packages/core/test/purity.test.ts
   - id: ts.type-safety.5
     status: active
-    task: on the private tracker
+    check: explorer/test/core-signatures.test.ts
   - id: ts.packages.1
     status: active
     not-this-product: "no published package: every explorer package is private and ships inside the built site"

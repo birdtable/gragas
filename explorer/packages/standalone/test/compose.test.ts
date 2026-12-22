@@ -8,7 +8,7 @@ import { expect, test } from "vitest";
 import { here as hereView, manifests, registered } from "../src/compose.ts";
 import * as embed from "../src/compose-embed.ts";
 import { HereUnavailablePage } from "../src/here-absent.tsx";
-import { HerePage } from "../src/here/here.tsx";
+import { HerePage } from "../src/here/here.container.tsx";
 import { viewIds } from "../src/views.ts";
 
 const here = fileURLToPath(new URL("..", import.meta.url));

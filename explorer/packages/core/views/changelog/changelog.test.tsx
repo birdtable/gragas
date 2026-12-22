@@ -289,3 +289,31 @@ describe("at 390 pixels", () => {
     }
   });
 });
+
+test("marks the engine's own words English in a French rulebook", () => {
+  const props = args("Default");
+  if (props.region.state !== "ready") throw new Error("no rows");
+  const { value } = props.region;
+  const rulebook = value.rows.rulebook.map((r) => ({ ...r, language: "fr" }));
+  shown = render(
+    draw({
+      ...props,
+      region: {
+        ...props.region,
+        value: { ...value, rows: { ...value.rows, rulebook } },
+      },
+    }),
+  );
+  const langs = (inside: string): string[] => [
+    ...new Set(
+      [
+        ...(shown?.container.querySelectorAll(
+          `${inside} [data-part='server-text']`,
+        ) ?? []),
+      ].map((m) => m.getAttribute("lang") ?? ""),
+    ),
+  ];
+  expect(langs("[data-part='changelog-action']")).toEqual(["en"]);
+  // A person writes the sentence and the remedy.
+  expect(langs("dd:not([data-part])")).toEqual(["fr"]);
+});

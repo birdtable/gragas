@@ -97,6 +97,57 @@ describe("the lint step", () => {
     ).toBe(true);
   });
 
+  it.each([
+    [
+      "a rethrow with no cause (ts.errors.2)",
+      "export function run(f: () => void): void {\n  try {\n    f();\n  } catch (error) {\n    throw new Error(`no: ${String(error)}`);\n  }\n}\n",
+      "preserve-caught-error:",
+    ],
+    [
+      "a rethrow from a catch that names no error (ts.errors.2)",
+      'export function run(f: () => void): void {\n  try {\n    f();\n  } catch {\n    throw new Error("no");\n  }\n}\n',
+      "preserve-caught-error:",
+    ],
+    [
+      "a catch that only rethrows (ts.errors.3)",
+      "export function run(f: () => void): void {\n  try {\n    f();\n  } catch (error) {\n    throw error;\n  }\n}\n",
+      "no-useless-catch:",
+    ],
+    [
+      "a value from outside cast to a type (ts.type-safety.4)",
+      "export function read(text: string): number {\n  return JSON.parse(text) as number;\n}\n",
+      "@typescript-eslint/consistent-type-assertions:",
+    ],
+  ])("fails %s", async (_, code, rule) => {
+    const found = await lint("packages/core/data/plant-rule.ts", code);
+    expect(found.some((m) => m.startsWith(rule))).toBe(true);
+  });
+
+  // ts.lint.2: core/messages may import no other layer's values.
+  const across = "packages/core/messages/plant-across.ts";
+  const data = "packages/core/data/plant-one.ts";
+
+  it.each([
+    [
+      "passes a type imported across layers",
+      'import type { one } from "../data/plant-one.ts";\nexport type Seen = typeof one;\n',
+      [],
+    ],
+    [
+      "fails the same name imported as a value across layers",
+      'import { one } from "../data/plant-one.ts";\nexport const seen: () => number = one;\n',
+      ["boundaries/dependencies"],
+    ],
+    [
+      "fails a type import not written as one",
+      'import { one } from "../data/plant-one.ts";\nexport type Seen = typeof one;\n',
+      ["@typescript-eslint/consistent-type-imports", "boundaries/dependencies"],
+    ],
+  ])("%s (ts.lint.2)", async (_, code, rules) => {
+    const found = await lint(across, code, [data]);
+    expect(found.map((m) => m.slice(0, m.indexOf(":"))).sort()).toEqual(rules);
+  });
+
   it("fails a default export (ts.modules.1)", async () => {
     const found = await lint(
       "packages/core/data/plant-default.ts",

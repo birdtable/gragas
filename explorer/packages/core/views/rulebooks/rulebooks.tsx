@@ -5,6 +5,7 @@
 // separate signed file, so neither is drawn here. `RulebooksRegion` is plain props: it imports no data layer
 // (react.components.1). `RulebooksPage` is the one orchestrator that asks the
 // cache. Every word is the message module's.
+import { InRulebookLanguage } from "../language.tsx";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactElement } from "react";
 import * as z from "zod";
@@ -26,7 +27,13 @@ import {
   staleBanner,
 } from "../../messages/index.ts";
 import { hasRelease } from "../../selectors/release.ts";
-import { Banner, Dash, EmptyFrame, ErrorFrame } from "../../parts/index.ts";
+import {
+  Banner,
+  Dash,
+  EmptyFrame,
+  ErrorFrame,
+  ServerText,
+} from "../../parts/index.ts";
 import {
   ruleMapRows,
   rulebooksView,
@@ -167,7 +174,9 @@ function Governance({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
         <dt>{say("rulebooks.kind")}</dt>
         <dd>{view.kind}</dd>
         <dt>{say("rulebooks.governance.contribution")}</dt>
-        <dd>{governance.contribution}</dd>
+        <dd>
+          <ServerText text={governance.contribution} />
+        </dd>
         <dt>{say("rulebooks.governance.decision")}</dt>
         <dd>
           {say(
@@ -272,7 +281,9 @@ export function RulebooksRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content page={region.value} />
+        <InRulebookLanguage rows={region.value.rows}>
+          <Content page={region.value} />
+        </InRulebookLanguage>
       ) : null}
     </section>
   );
