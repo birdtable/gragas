@@ -168,11 +168,12 @@ func loadedTables(t *testing.T, files, links map[string]string, rows map[string]
 	for p, target := range links {
 		w.Link(root, p, target)
 	}
+	w.SeedSchemas(rulemapSchema)
 	p := w.Ports()
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON}, maxBytes)
+	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON, Schema: p.Schema}, maxBytes)
 	return got, w, err
 }
 
@@ -743,6 +744,58 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	}
 	if want := []string{"book/rules.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
 		t.Errorf("folder %q, files %v, want book and %v", got.Dir, got.Files, want)
+	}
+}
+
+// TestATableRulebookKeepsItsRuleMaps: rulemap/<name>.yaml is read beside the
+// tables, and a row whose left no rule of the book has is a finding.
+// Control: a row whose left is a rule of the book is none.
+func TestATableRulebookKeepsItsRuleMaps(t *testing.T) {
+	t.Parallel()
+	rows := tablesOf(model.Book{Rules: []model.Rule{{ID: "base.a.1", Statement: "S.", Strength: model.Must, Status: model.Active}}}, "enforced", nil)
+	for _, c := range []struct {
+		left     string
+		findings int
+	}{{"base.a.1", 0}, {"base.a.9", 1}} {
+		got, _, err := loadedTables(t, map[string]string{
+			"rules.jsonl":        "r\n",
+			"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: " + c.left + "\n    mark: none\n    reason: it has none\n",
+		}, nil, rows, roomyTotal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Book.RuleMaps) != 1 || got.Book.RuleMaps[0].Toward != "other" || len(got.Findings) != c.findings {
+			t.Errorf("left %s: maps %v, findings %v, want one map toward other and %d findings", c.left, got.Book.RuleMaps, got.Findings, c.findings)
+		}
+	}
+}
+
+// TestATableRulebookReadsItsOwnersAndItsRuleMaps: one load gives a rule the
+// owner its tag names and reads the rule map beside the tables, and the
+// findings of both are answered.
+// Risk: one of the two overwrites what the other said, and it goes unsaid.
+func TestATableRulebookReadsItsOwnersAndItsRuleMaps(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{
+		{ID: "base.a.1", Statement: "S.", Strength: model.Must, Status: model.Active},
+		{ID: "base.a.2", Statement: "T.", Strength: model.Must, Status: model.Active},
+	}}
+	tags := map[model.RuleID][]model.RuleTag{
+		"base.a.1": {{Tag: "owner.alex", Dimension: "owner"}},
+		"base.a.2": {{Tag: "owner.alex", Dimension: "owner"}, {Tag: "owner.kim", Dimension: "owner"}},
+	}
+	got, _, err := loadedTables(t, map[string]string{
+		"rules.jsonl":        "r\n",
+		"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: base.a.9\n    mark: none\n    reason: it has none\n",
+	}, nil, tablesOf(book, "enforced", tags), roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Book.Rules[0].Owner != "alex" || len(got.Book.RuleMaps) != 1 {
+		t.Errorf("owner %q and maps %v, want alex and one map", got.Book.Rules[0].Owner, got.Book.RuleMaps)
+	}
+	if len(got.Findings) != 2 {
+		t.Errorf("findings %v, want one for the two owner tags and one for the map's unknown rule", got.Findings)
 	}
 }
 
