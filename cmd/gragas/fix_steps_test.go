@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,12 +62,17 @@ func TestAFixIsRunAsItIsPrintedLineByLine(t *testing.T) {
 				if len(lines) != len(steps) || len(lines) < row.least {
 					t.Fatalf("%d lines to type, %q; want one for each of the %d steps", len(lines), lines, len(steps))
 				}
-				for _, line := range lines {
-					runLine(t, line)
+				var said []string
+				for i, line := range lines {
+					out, err := runLine(t, line)
+					if err != nil {
+						t.Fatalf("line %d of %d of the printed fix, %q: %v; it printed %q", i+1, len(lines), line, err, out)
+					}
+					said = append(said, fmt.Sprintf("%q printed %q", line, out))
 				}
 				for _, p := range paths {
 					if err := walked(p); err != nil {
-						t.Errorf("after the printed lines were run, the walk of %s = %v; want it passed", p, err)
+						t.Errorf("after the printed lines were run, the walk of %s = %v; want it passed; %s", p, err, strings.Join(said, "; "))
 					}
 				}
 			})
@@ -96,9 +102,9 @@ func typed(t *testing.T, printed string) []string {
 }
 
 // runLine runs the one command line holds, its words read back as the shell it
-// was quoted for reads them. It is one of the two that open or close a file of
-// this account's, and never sudo.
-func runLine(t *testing.T, line string) {
+// was quoted for reads them, and answers what it printed. It is one of the two
+// that open or close a file of this account's, and never sudo.
+func runLine(t *testing.T, line string) (string, error) {
 	t.Helper()
 	d := shell.POSIX
 	if strings.HasPrefix(line, "icacls ") {
@@ -111,5 +117,5 @@ func runLine(t *testing.T, line string) {
 	if argv[0] != "chmod" && argv[0] != "icacls" {
 		t.Fatalf("the printed line %q starts %s; want chmod or icacls, which this account may run on its own file", line, argv[0])
 	}
-	configtest.RunWords(t, argv)
+	return configtest.RunWords(t, argv)
 }
