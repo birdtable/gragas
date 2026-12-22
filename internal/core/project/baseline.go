@@ -248,7 +248,11 @@ func isSlug(s string, most int) bool {
 // own, is refused rather than rewritten: the plan owns the baseline it
 // records and no other line (cli.commands.23).
 func BaselinesInForm(file string, data []byte, have model.Baselines) error {
-	n, ok := firstLineOff(data, RenderBaselines(have))
+	want, err := RenderBaselines(have)
+	if err != nil {
+		return err
+	}
+	n, ok := firstLineOff(data, want)
 	if ok {
 		return nil
 	}

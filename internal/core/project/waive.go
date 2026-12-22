@@ -201,7 +201,11 @@ func nextWaiverID(w model.Waivers) (string, error) {
 // refused rather than rewritten: the plan owns the waiver it adds and no other
 // line (cli.commands.23).
 func WaiversInForm(file string, data []byte, have model.Waivers) error {
-	n, ok := firstLineOff(data, RenderWaivers(have))
+	want, err := RenderWaivers(have)
+	if err != nil {
+		return err
+	}
+	n, ok := firstLineOff(data, want)
 	if ok {
 		return nil
 	}

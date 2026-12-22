@@ -87,7 +87,10 @@ func Found(s model.ProjectState, tools []model.StateTool) model.ProjectState {
 // written over, and its *NewerFile is the error.
 func StateWrite(file string, current []byte, present bool, next model.ProjectState) ([]byte, bool, error) {
 	next.Format = StateFormat
-	data := RenderState(next)
+	data, err := RenderState(next)
+	if err != nil {
+		return nil, false, err
+	}
 	if !present {
 		return data, true, nil
 	}
@@ -95,8 +98,14 @@ func StateWrite(file string, current []byte, present bool, next model.ProjectSta
 	if _, newer := errors.AsType[*NewerFile](err); newer {
 		return nil, false, err
 	}
-	if err == nil && bytes.Equal(RenderState(held), data) {
-		return nil, false, nil
+	if err == nil {
+		same, err := RenderState(held)
+		if err != nil {
+			return nil, false, err
+		}
+		if bytes.Equal(same, data) {
+			return nil, false, nil
+		}
 	}
 	return data, true, nil
 }
