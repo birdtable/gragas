@@ -18,7 +18,13 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
   return {
     program: unstampedProgram,
     rows: {
-      rulebook: [{ language: bundle.identity.language }],
+      rulebook: [
+        {
+          language: bundle.identity.language,
+          decision_required: bundle.identity.governance.decision_required,
+          trial_releases: bundle.identity.governance.trial_releases,
+        },
+      ],
       "rule-prose": bundle.rules.map((r) => ({
         id: r.id,
         statement: r.statement,
@@ -117,6 +123,12 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
         r.status === "retired" && r.replaced_by !== null
           ? [{ id: r.id, replacement: r.replaced_by }]
           : [],
+      ),
+      "rule-reviews": bundle.rules.flatMap((r) =>
+        r.review_by === null ? [] : [{ id: r.id, review_by: r.review_by }],
+      ),
+      "rule-settled": bundle.rules.flatMap((r) =>
+        r.reasoning_decision === null ? [] : [{ id: r.id }],
       ),
     },
   };

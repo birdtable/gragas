@@ -1,14 +1,43 @@
 // The attention view's selectors: which rules need a person now, and
-// why, in eight kinds. They read the one parsed bundle and the day the caller
-// gives (S55: gragas keeps no timer, so the view reads the clock once and hands
-// the day down), and nothing else (web.structure.5). The same bundle and day give
-// the same list. "High override rate" needs two batches of reports, which the
-// bundle never carries, so that kind is always absent and the view says so.
+// why, in eight kinds. They read the page's rows and the day the caller gives
+// (S55: gragas keeps no timer, so the view reads the clock once and hands the
+// day down), and nothing else (web.structure.5). Four facts no row holds yet
+// still come from the bundle, each through a function that takes only its own
+// field: the open conflicts, the rendering manifest, and each rule's zero-by and
+// shipped trials. "High override rate" needs two batches of reports, which the
+// page never carries, so that kind is always absent and the view says so.
 import type { BundleDocument } from "@gragas/contract";
 import type * as z from "zod";
+import type { DataState, RowsDocumentValue } from "../../data/index.ts";
+import { groupById } from "../../selectors/by-id.ts";
 import { dashable, type Dashable } from "../../messages/index.ts";
 
 type Bundle = z.output<typeof BundleDocument>;
+type Rows = RowsDocumentValue["rows"];
+
+/** What the view still reads from the bundle: what no row holds yet. */
+export type Kept = Pick<Bundle, "conflicts" | "rendering_manifest" | "rules">;
+
+/** What the region draws: the page's rows, and what no row holds yet. */
+export interface AttentionData {
+  readonly rows: Rows;
+  readonly kept: Kept;
+}
+
+/**
+ * The rows' region, held back until the bundle is there for what no row holds:
+ * a list drawn without it would call a kind empty that was never read. A state
+ * without a value keeps the name of its file, so Retry asks for that one.
+ */
+export function attentionRegion(
+  rows: DataState<RowsDocumentValue>,
+  bundle: DataState<Bundle>,
+): DataState<AttentionData> {
+  if (rows.state !== "ready" && rows.state !== "stale") return rows;
+  if (bundle.state !== "ready" && bundle.state !== "stale") return bundle;
+  const value = { rows: rows.value.rows, kept: bundle.value };
+  return rows.state === "stale" ? { ...rows, value } : { ...bundle, value };
+}
 
 /** The eight kinds, in the order the page groups them. */
 export const attentionKinds = [
@@ -37,11 +66,9 @@ export interface AttentionItem {
   /** The date the item turns on: review-by, zero-by; a dash for the others. */
   readonly date: Dashable<string>;
   /** Who answers for the rule; a dash with its reason when nobody does. */
-  readonly owner: Dashable<string>;
+  readonly owners: Dashable<readonly string[]>;
   /** For "missing": what the rule lacks, in the order pair, source, decision. */
   readonly missing: readonly Missing[];
-  /** For "missing": a dash when the bundle is too old to say whether the rule names a decision. */
-  readonly decision: Extract<Dashable<never>, { kind: "dash" }> | null;
   /** For "trial-overrun": releases shipped in trial against the window. */
   readonly trial: { readonly shipped: number; readonly allowed: number } | null;
   /** For "review-held": the standing the shipped rendering still shows. */
@@ -53,7 +80,7 @@ export interface AttentionItem {
 export interface AttentionGroup {
   readonly kind: AttentionKind;
   readonly items: readonly AttentionItem[];
-  /** The kind cannot be computed from the bundle (override rate). */
+  /** The kind cannot be computed from the page (override rate). */
   readonly needsBatches: boolean;
 }
 
@@ -92,12 +119,67 @@ const reviewTargets: ReadonlySet<string> = new Set(["agent", "review"]);
 
 const isLive = (status: string): boolean => status !== "retired";
 
-function ownerOf(owner: string): Dashable<string> {
-  return dashable(owner === "" ? null : owner, "absent.none-recorded");
+/** One live or retired rule with what the items turn on. */
+interface Rule {
+  readonly id: string;
+  readonly strength: string;
+  readonly status: string;
+  readonly standing: string;
+  readonly marks: readonly string[];
+  readonly owners: readonly string[];
+  readonly reviewBy: string | null;
+  readonly zeroBy: string | null;
+  readonly shipped: number;
+  readonly paired: boolean;
+  readonly bound: boolean;
+  readonly sourced: boolean;
+  readonly settled: boolean;
+}
+
+/** Each rule's zero-by and shipped trials, which no row holds yet. */
+function datedRules(
+  rules: Bundle["rules"],
+): ReadonlyMap<string, Readonly<{ zeroBy: string | null; shipped: number }>> {
+  return new Map(
+    rules.map((r) => [
+      r.id,
+      { zeroBy: r.zero_by, shipped: r.trial_shipped.length },
+    ]),
+  );
+}
+
+function rulesOf(rows: Rows, kept: Bundle["rules"]): readonly Rule[] {
+  const byRule = <T extends { readonly id: string }>(set: readonly T[]) => {
+    const groups = groupById(set, (row) => row.id);
+    return (id: string): readonly T[] => groups.get(id) ?? [];
+  };
+  const marks = byRule(rows.marks);
+  const owners = byRule(rows["rule-owners"]);
+  const reviews = byRule(rows["rule-reviews"]);
+  const pairs = byRule(rows["rule-pairs"]);
+  const bindings = byRule(rows["rule-bindings"]);
+  const sources = byRule(rows["rule-sources"]);
+  const settled = byRule(rows["rule-settled"]);
+  const dated = datedRules(kept);
+  return rows.rules.map(({ id, strength, status, standing }) => ({
+    id,
+    strength,
+    status,
+    standing,
+    marks: marks(id).map((m) => m.mark),
+    owners: owners(id).map((o) => o.owner),
+    reviewBy: reviews(id)[0]?.review_by ?? null,
+    zeroBy: dated.get(id)?.zeroBy ?? null,
+    shipped: dated.get(id)?.shipped ?? 0,
+    paired: pairs(id).length > 0,
+    bound: bindings(id).length > 0,
+    sourced: sources(id).length > 0,
+    settled: settled(id).length > 0,
+  }));
 }
 
 function blank(
-  rule: Bundle["rules"][number],
+  rule: Rule,
   kind: AttentionKind,
   date: string | null,
 ): AttentionItem {
@@ -106,45 +188,36 @@ function blank(
     kind,
     status: rule.status,
     date: dashable(date, "absent.none-recorded"),
-    owner: ownerOf(rule.owner),
+    owners: dashable(
+      rule.owners.length === 0 ? null : rule.owners,
+      "absent.none-recorded",
+    ),
     missing: [],
-    decision: null,
     trial: null,
     shown: null,
     path: null,
   };
 }
 
-// `rules[].reasoning_decision` arrived in contract 1.2, and every later major
-// carries it. The parser defaults it to null, so only the bundle's own version
-// tells "no decision" from "not said".
-const statesDecisions = (contract: string): boolean => {
-  const [major = 0, minor = 0] = contract.split(".").map(Number);
-  return major > 1 || minor >= 2;
-};
-
-function missingOf(
-  rule: Bundle["rules"][number],
-  wantsDecision: boolean,
-): readonly Missing[] {
+function missingOf(rule: Rule, wantsDecision: boolean): readonly Missing[] {
   const out: Missing[] = [];
   // A may needs a pair only once it is bound (S24).
-  if (
-    rule.pairs.length === 0 &&
-    (rule.strength !== "may" || rule.bindings.length > 0)
-  ) {
+  if (!rule.paired && (rule.strength !== "may" || rule.bound)) {
     out.push("pair");
   }
-  if (rule.sources.length === 0) out.push("source");
-  if (wantsDecision && rule.reasoning_decision === null) out.push("decision");
+  if (!rule.sourced) out.push("source");
+  if (wantsDecision && !rule.settled) out.push("decision");
   return out;
 }
 
 /** The renderings an agent or a reviewer reads, whose shipped standing no longer matches the rule's. */
-export function staleRenderings(bundle: Bundle): readonly StaleRendering[] {
-  const standing = new Map(bundle.rules.map((r) => [r.id, r.standing]));
+export function staleRenderings(
+  manifests: Bundle["rendering_manifest"],
+  rules: Rows["rules"],
+): readonly StaleRendering[] {
+  const standing = new Map(rules.map((r) => [r.id, r.standing]));
   const out: StaleRendering[] = [];
-  for (const manifest of bundle.rendering_manifest) {
+  for (const manifest of manifests) {
     for (const rendering of manifest.renderings) {
       for (const entry of rendering.rules) {
         const now = standing.get(entry.rule);
@@ -165,71 +238,77 @@ export function staleRenderings(bundle: Bundle): readonly StaleRendering[] {
   );
 }
 
-function itemsOf(bundle: Bundle, today: string): readonly AttentionItem[] {
-  const governance = bundle.identity.governance;
-  const known = statesDecisions(bundle.contract);
-  const wantsDecision = known && governance.decision_required;
-  const unsaid: AttentionItem["decision"] =
-    !known && governance.decision_required
-      ? { kind: "dash", reason: "absent.decision-gap" }
-      : null;
+function openConflicts(
+  conflicts: Bundle["conflicts"],
+): readonly OpenConflict[] {
+  return conflicts
+    .filter((c) => c.kind === "conflict")
+    .map((c) => ({
+      rule: dashable(c.rule, "absent.none-recorded"),
+      entity: c.entity,
+      message: c.message,
+      fix: dashable(c.fix === "" ? null : c.fix, "absent.none-recorded"),
+    }));
+}
+
+function itemsOf(
+  rules: readonly Rule[],
+  governance: Rows["rulebook"][number] | undefined,
+  stale: readonly StaleRendering[],
+  today: string,
+): readonly AttentionItem[] {
+  const wantsDecision = governance?.decision_required === true;
   const held = new Map<string, StaleRendering>();
-  for (const stale of staleRenderings(bundle)) {
+  for (const s of stale) {
     // A linter now holds the rule: it is enforced, yet a review-text rendering
     // still says it is not (S13). The first such rendering names it.
     if (
-      reviewTargets.has(stale.target) &&
-      stale.now === "enforced" &&
-      !held.has(stale.rule)
+      reviewTargets.has(s.target) &&
+      s.now === "enforced" &&
+      !held.has(s.rule)
     ) {
-      held.set(stale.rule, stale);
+      held.set(s.rule, s);
     }
   }
   const out: AttentionItem[] = [];
-  for (const rule of bundle.rules.filter((r) => isLive(r.status))) {
+  for (const rule of rules.filter((r) => isLive(r.status))) {
     if (rule.marks.includes("unproven")) {
       out.push(blank(rule, "unproven", null));
     }
     const missing = missingOf(rule, wantsDecision);
     if (missing.length > 0)
-      out.push({
-        ...blank(rule, "missing", null),
-        missing,
-        decision: unsaid,
-      });
+      out.push({ ...blank(rule, "missing", null), missing });
     if (
       rule.status === "active" &&
-      rule.review_by !== null &&
-      rule.review_by < today
+      rule.reviewBy !== null &&
+      rule.reviewBy < today
     ) {
-      out.push(blank(rule, "overdue", rule.review_by));
+      out.push(blank(rule, "overdue", rule.reviewBy));
     }
     if (
       rule.standing === "planned" &&
-      rule.zero_by !== null &&
-      rule.zero_by < today
+      rule.zeroBy !== null &&
+      rule.zeroBy < today
     ) {
-      out.push(blank(rule, "past-zero-by", rule.zero_by));
+      out.push(blank(rule, "past-zero-by", rule.zeroBy));
     }
     if (
       rule.status === "trial" &&
-      rule.trial_shipped.length >= governance.trial_releases
+      governance !== undefined &&
+      rule.shipped >= governance.trial_releases
     ) {
       out.push({
         ...blank(rule, "trial-overrun", null),
-        trial: {
-          shipped: rule.trial_shipped.length,
-          allowed: governance.trial_releases,
-        },
+        trial: { shipped: rule.shipped, allowed: governance.trial_releases },
       });
     }
     if (rule.marks.includes("blocked")) out.push(blank(rule, "blocked", null));
-    const stale = held.get(rule.id);
-    if (stale !== undefined) {
+    const rendering = held.get(rule.id);
+    if (rendering !== undefined) {
       out.push({
         ...blank(rule, "review-held", null),
-        shown: stale.shown,
-        path: stale.path,
+        shown: rendering.shown,
+        path: rendering.path,
       });
     }
   }
@@ -238,11 +317,14 @@ function itemsOf(bundle: Bundle, today: string): readonly AttentionItem[] {
 
 /** The rules that need a person on `today`, grouped by why, and the two further lists. */
 export function attentionView(
-  bundle: Bundle,
+  rows: Rows,
+  kept: Kept,
   today: string,
   filters: Filters = {},
 ): AttentionView {
-  const items = itemsOf(bundle, today);
+  const rules = rulesOf(rows, kept.rules);
+  const stale = staleRenderings(kept.rendering_manifest, rows.rules);
+  const items = itemsOf(rules, rows.rulebook[0], stale, today);
   const groups = attentionKinds.map((kind): AttentionGroup => ({
     kind,
     items: items
@@ -250,7 +332,7 @@ export function attentionView(
       .sort((a, b) => a.rule.localeCompare(b.rule)),
     needsBatches: kind === "override-rate",
   }));
-  const live = bundle.rules.filter((r) => isLive(r.status));
+  const live = rules.filter((r) => isLive(r.status));
   return {
     today,
     groups,
@@ -260,14 +342,7 @@ export function attentionView(
     ruleCount: new Set(items.map((i) => i.rule)).size,
     itemCount: items.length,
     allProposed: live.length > 0 && live.every((r) => r.status === "proposed"),
-    staleRenderings: staleRenderings(bundle),
-    conflicts: bundle.conflicts
-      .filter((c) => c.kind === "conflict")
-      .map((c) => ({
-        rule: dashable(c.rule, "absent.none-recorded"),
-        entity: c.entity,
-        message: c.message,
-        fix: dashable(c.fix === "" ? null : c.fix, "absent.none-recorded"),
-      })),
+    staleRenderings: stale,
+    conflicts: openConflicts(kept.conflicts),
   };
 }

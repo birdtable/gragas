@@ -273,9 +273,11 @@ func TestThePageReadsAWholeRule(t *testing.T) {
 	}
 	rb := pageRulebookWith(t, []model.BindingPlace{{Rule: "go.errors.2", N: 2}}, nil, "",
 		lines("rules.jsonl",
-			`{"rule_id":"go.errors.2","statement":"A rule.","strength":"must","status":"active","origin":"authored"}`,
+			`{"rule_id":"go.errors.2","statement":"A rule.","strength":"must","status":"active","origin":"authored","review_by":"2027-03-01"}`,
 			`{"rule_id":"go.errors.3","statement":"A rule.","strength":"must","status":"retired","origin":"authored","replaced_by_rule_id":"go.errors.2"}`),
 		lines("tools.jsonl", `{"tool_id":"t","description":"d","hand_written_presets":false}`),
+		lines("rule_reasoning.jsonl", `{"rule_id":"go.errors.2","pros":[],"cons":[],"decision":"sooner"}`,
+			`{"rule_id":"go.errors.3","pros":[],"cons":[]}`),
 		lines("example_pairs.jsonl", `{"rule_id":"go.errors.2","number":1,"target":"go"}`),
 		lines("bindings.jsonl", binding("1", "a person looks", `"Is it said?"`, "6"), binding("2", "e", `{"k":1}`, "1")),
 		lines("decisions.jsonl", decision("later", "2026-02-01"), decision("sooner", "2026-01-01")),
@@ -299,6 +301,9 @@ func TestThePageReadsAWholeRule(t *testing.T) {
 			`{"id":"go.errors.2","kind":"conflicts-with","rule":"go.errors.1"},` +
 			`{"id":"go.errors.2","kind":"refines","rule":"go.errors.1"}]`,
 		`"rule-replacements":[{"id":"go.errors.3","replacement":"go.errors.2"}]`,
+		`"rule-reviews":[{"id":"go.errors.2","review_by":"2027-03-01"}]`,
+		`"rule-settled":[{"id":"go.errors.2"}]`,
+		`"rulebook":[{"decision_required":false,"language":"en","trial_releases":1}]`,
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("the rows hold no %s:\n%s", want, doc)

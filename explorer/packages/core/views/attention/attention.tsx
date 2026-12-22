@@ -19,6 +19,7 @@ import {
   today as clockToday,
   type DataState,
   type Loaded,
+  type RowsDocumentValue,
 } from "../../data/index.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
@@ -34,12 +35,14 @@ import {
   ErrorFrame,
   Link,
 } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
+import { bundleRegion, rowsRegion } from "../../selectors/index.ts";
 import {
   attentionKinds,
+  attentionRegion,
   attentionView,
   type AttentionGroup,
   type AttentionItem,
+  type AttentionData,
   type AttentionView,
   type Filters,
 } from "./selectors.ts";
@@ -103,13 +106,7 @@ function Why({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
           what: format.list(
             item.missing.map((m) => say(`attention.missing.${m}`)),
           ),
-        })}{" "}
-        {item.decision === null ? null : (
-          <span data-part="attention-decision">
-            {say("attention.decision.label")}{" "}
-            <Dash reason={say(item.decision.reason)} />
-          </span>
-        )}
+        })}
       </p>
     );
   }
@@ -166,10 +163,10 @@ function Item({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
         </dd>
         <dt>{say("attention.item.owner")}</dt>
         <dd data-part="attention-owner">
-          {item.owner.kind === "dash" ? (
-            <Dash reason={say(item.owner.reason)} />
+          {item.owners.kind === "dash" ? (
+            <Dash reason={say(item.owners.reason)} />
           ) : (
-            item.owner.value
+            format.list(item.owners.value)
           )}
         </dd>
       </dl>
@@ -271,15 +268,15 @@ function Further({ view }: Readonly<{ view: AttentionView }>): ReactElement {
 }
 
 function Content({
-  bundle,
+  data,
   today,
   filters,
 }: Readonly<{
-  bundle: Bundle;
+  data: AttentionData;
   today: string;
   filters: Filters;
 }>): ReactElement {
-  const view = attentionView(bundle, today, filters);
+  const view = attentionView(data.rows, data.kept, today, filters);
   const shown = view.shownGroups.reduce((n, g) => n + g.items.length, 0);
   return (
     <>
@@ -316,7 +313,7 @@ function Content({
 }
 
 export type AttentionRegionProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<AttentionData>;
   /** The day the dates are judged against, `YYYY-MM-DD`: the clock's, read by the page. */
   today: string;
   /** The filter in the URL; none when absent. */
@@ -359,28 +356,36 @@ export function AttentionRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} today={today} filters={filters ?? {}} />
+        <Content data={region.value} today={today} filters={filters ?? {}} />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle and the clock, and hands both down. */
+/** The page: reads the rows, the bundle and the clock, and hands them down. */
 export function AttentionPage({
   search,
 }: Readonly<{ search: z.output<typeof attentionSearchSchema> }>): ReactElement {
   const client = useQueryClient();
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
+    queryFn: skipToken,
+  });
   const bundle = useQuery<Loaded<Bundle>>({
     queryKey: keys.bundle(),
     queryFn: skipToken,
   });
+  const region = attentionRegion(
+    rowsRegion(rows, rows.dataUpdatedAt),
+    bundleRegion(bundle, bundle.dataUpdatedAt),
+  );
   return (
     <AttentionRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={region}
       today={clockToday()}
       filters={search}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, region.file);
       }}
     />
   );

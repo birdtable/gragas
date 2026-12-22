@@ -53,8 +53,6 @@ export const defaultMessages = {
   "absent.not-on-page": "not on this page yet",
   "absent.not-proven": "no pass recorded",
   "absent.not-run": "not run",
-  "absent.decision-gap":
-    "this bundle is older than contract 1.2 and does not say which decision a rule names",
   "absent.contract-gap": "the contract has no field for it yet",
   "absent.structured": "a structured value, shown by the rule view",
 
@@ -430,7 +428,6 @@ export const defaultMessages = {
   "attention.override-rate.none": "override rate: no batches given",
   "attention.override-rate.why":
     "The explorer reads one bundle and never carries report batches, so this kind is not computed here; the attention command takes two batches.",
-  "attention.decision.label": "Decision:",
   "attention.missing.pair": "an example pair",
   "attention.missing.source": "a source",
   "attention.missing.decision": "a decision",

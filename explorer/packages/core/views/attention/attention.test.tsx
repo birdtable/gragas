@@ -9,7 +9,7 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./attention.stories.tsx";
 import { AttentionRegion, type AttentionRegionProps } from "./attention.tsx";
-import { bundleOf, earlyDay } from "./fixture.ts";
+import { bundleOf, dataOf, earlyDay } from "./fixture.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -137,23 +137,6 @@ describe("the default story", () => {
     expect(text).not.toContain("Decision:");
   });
 
-  test("dashes the decision, with its reason, for a bundle older than 1.2", () => {
-    shown = render(
-      draw({
-        ...args("Default"),
-        region: {
-          state: "ready",
-          file: "bundle.json",
-          value: { ...bundleOf(), contract: "1.1" },
-        },
-      }),
-    );
-    const dashed = shown.container.querySelector(
-      '[data-part="attention-decision"]',
-    );
-    expect(dashed?.textContent).toContain("older than contract 1.2");
-  });
-
   test("says the override rate is not computed, and shows no item for it", () => {
     shown = render(draw(args("Default")));
     const group = shown.container.querySelector(
@@ -227,13 +210,13 @@ describe("the other states", () => {
     expect(shown.container.textContent).toContain("no rule needs a person");
   });
 
-  test("a bundle with nothing to look at says so and still names the day", () => {
+  test("a rulebook with nothing to look at says so and still names the day", () => {
     shown = render(
       draw({
         region: {
           state: "ready",
-          file: "bundle.json",
-          value: { ...bundleOf(), rules: [], conflicts: [] },
+          file: "rows.json",
+          value: dataOf({ ...bundleOf(), rules: [], conflicts: [] }),
         },
         today: earlyDay,
         onRetry: () => undefined,

@@ -8,6 +8,8 @@ export const RowsDocument = z.strictObject({
     "rulebook": z.array(
       z.strictObject({
         "language": z.string(),
+        "decision_required": z.boolean(),
+        "trial_releases": z.int(),
       }),
     ),
     "rule-prose": z.array(
@@ -119,6 +121,17 @@ export const RowsDocument = z.strictObject({
       z.strictObject({
         "id": z.string(),
         "replacement": z.string(),
+      }),
+    ),
+    "rule-reviews": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "review_by": z.string(),
+      }),
+    ),
+    "rule-settled": z.array(
+      z.strictObject({
+        "id": z.string(),
       }),
     ),
   }),

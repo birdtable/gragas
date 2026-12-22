@@ -14,11 +14,13 @@ import {
 import { describe, expect, it } from "vitest";
 import { dayStart, setClock, today } from "../../data/index.ts";
 import { documents, type Bundle } from "../../test/support.ts";
-import { earlyDay, lateDay } from "./fixture.ts";
+import { dataOf, earlyDay, lateDay } from "./fixture.ts";
 import {
   attentionKinds,
+  attentionRegion,
   attentionView,
   type AttentionView,
+  type Filters,
 } from "./selectors.ts";
 
 function fixture(): Bundle {
@@ -28,7 +30,15 @@ function fixture(): Bundle {
 }
 
 const bundle = fixture();
-const early = attentionView(bundle, earlyDay);
+
+// The view of a bundle: its rows as the page's queries give them, and the
+// bundle for what no row holds.
+function viewOf(of: Bundle, today: string, filters?: Filters): AttentionView {
+  const { rows, kept } = dataOf(of);
+  return attentionView(rows, kept, today, filters);
+}
+
+const early = viewOf(bundle, earlyDay);
 
 const lackingDecision = (view: AttentionView): string[] =>
   view.groups
@@ -101,28 +111,7 @@ describe("the eight kinds", () => {
         },
       },
     };
-    expect(lackingDecision(attentionView(relaxed, earlyDay))).toEqual([]);
-  });
-
-  it("dash the decision for a bundle older than contract 1.2", () => {
-    const old = {
-      ...bundle,
-      contract: "1.1",
-      rules: bundle.rules.map((r) => ({ ...r, reasoning_decision: null })),
-    };
-    const view = attentionView(old, earlyDay);
-    expect(lackingDecision(view)).toEqual([]);
-    const items = view.groups.find((g) => g.kind === "missing")?.items ?? [];
-    expect(items.length).toBeGreaterThan(0);
-    for (const i of items) {
-      expect(i.decision).toEqual({
-        kind: "dash",
-        reason: "absent.decision-gap",
-      });
-    }
-    expect(
-      early.groups.flatMap((g) => g.items).filter((i) => i.decision !== null),
-    ).toEqual([]);
+    expect(lackingDecision(viewOf(relaxed, earlyDay))).toEqual([]);
   });
 
   it("do not list a retired rule, and ask for a pair from a may only once it is bound", () => {
@@ -131,15 +120,13 @@ describe("the eight kinds", () => {
     ).not.toContain("base.naming.2");
     const unbound = {
       ...bundle,
-      rules: bundle.rules.map((r) =>
-        r.id === "base.naming.1" ? { ...r, bindings: [] } : r,
-      ),
+      bindings: bundle.bindings.filter((b) => b.rule !== "base.naming.1"),
     };
     const listed = early.groups
       .find((g) => g.kind === "missing")
       ?.items.find((i) => i.rule === "base.naming.1");
     expect(listed?.missing).toEqual(["pair", "decision"]);
-    const items = attentionView(unbound, earlyDay).groups.find(
+    const items = viewOf(unbound, earlyDay).groups.find(
       (g) => g.kind === "missing",
     )?.items;
     expect(items?.find((i) => i.rule === "base.naming.1")?.missing).toEqual([
@@ -156,21 +143,21 @@ describe("the eight kinds", () => {
     const item = early.groups
       .find((g) => g.kind === "missing")
       ?.items.find((i) => i.rule === "go.errors.2");
-    expect(item?.owner).toEqual({
+    expect(item?.owners).toEqual({
       kind: "dash",
       reason: "absent.none-recorded",
     });
     const owned = early.groups
       .find((g) => g.kind === "blocked")
       ?.items.find((i) => i.rule === "go.errors.1");
-    expect(owned?.owner).toEqual({ kind: "value", value: "alex" });
+    expect(owned?.owners).toEqual({ kind: "value", value: ["alex"] });
   });
 });
 
 describe("the clock", () => {
   it("moves a rule into overdue when the day passes its review-by", () => {
     expect(rulesOf(early, "overdue")).toEqual([]);
-    const late = attentionView(bundle, lateDay);
+    const late = viewOf(bundle, lateDay);
     expect(rulesOf(late, "overdue")).toContain("go.layout.1");
     expect(rulesOf(late, "overdue")).toHaveLength(11);
     const item = late.groups
@@ -180,31 +167,25 @@ describe("the clock", () => {
   });
 
   it("does not call the day of the review-by overdue", () => {
-    expect(rulesOf(attentionView(bundle, "2027-03-01"), "overdue")).toEqual([]);
+    expect(rulesOf(viewOf(bundle, "2027-03-01"), "overdue")).toEqual([]);
   });
 
   it("moves a planned rule past its zero-by", () => {
-    expect(
-      rulesOf(attentionView(bundle, "2027-06-01"), "past-zero-by"),
-    ).toEqual([]);
-    expect(
-      rulesOf(attentionView(bundle, "2027-06-02"), "past-zero-by"),
-    ).toEqual(["go.errors.3"]);
+    expect(rulesOf(viewOf(bundle, "2027-06-01"), "past-zero-by")).toEqual([]);
+    expect(rulesOf(viewOf(bundle, "2027-06-02"), "past-zero-by")).toEqual([
+      "go.errors.3",
+    ]);
   });
 
   it("reads the same list from the same bundle and day", () => {
-    expect(attentionView(bundle, lateDay)).toEqual(
-      attentionView(bundle, lateDay),
-    );
+    expect(viewOf(bundle, lateDay)).toEqual(viewOf(bundle, lateDay));
   });
 
   it("is one function a test replaces, and puts back", () => {
     const restore = setClock(() => Date.parse("2027-05-05T23:59:59Z"));
     try {
       expect(today()).toBe("2027-05-05");
-      expect(rulesOf(attentionView(bundle, today()), "overdue")).toHaveLength(
-        11,
-      );
+      expect(rulesOf(viewOf(bundle, today()), "overdue")).toHaveLength(11);
     } finally {
       restore();
     }
@@ -223,7 +204,7 @@ describe("a trial past its window", () => {
         governance: { ...bundle.identity.governance, trial_releases: 1 },
       },
     };
-    const view = attentionView(tight, earlyDay);
+    const view = viewOf(tight, earlyDay);
     expect(rulesOf(view, "trial-overrun")).toEqual(["go.errors.3"]);
     expect(
       view.groups.find((g) => g.kind === "trial-overrun")?.items[0]?.trial,
@@ -256,7 +237,7 @@ describe("a rule a linter now holds that still sits in review text", () => {
         })),
       })),
     };
-    const view = attentionView(stale, earlyDay);
+    const view = viewOf(stale, earlyDay);
     expect(rulesOf(view, "review-held")).toEqual(["go.errors.1"]);
     expect(
       view.groups.find((g) => g.kind === "review-held")?.items[0],
@@ -285,7 +266,7 @@ describe("a rule a linter now holds that still sits in review text", () => {
         })),
       })),
     };
-    const view = attentionView(pages, earlyDay);
+    const view = viewOf(pages, earlyDay);
     expect(rulesOf(view, "review-held")).toEqual([]);
     expect(view.staleRenderings).toHaveLength(2);
   });
@@ -309,9 +290,39 @@ describe("the further lists", () => {
   });
 });
 
+describe("the region", () => {
+  const rows = {
+    state: "ready",
+    file: "rows.json",
+    value: { program: "v1.2.0", rows: dataOf(bundle).rows },
+  } as const;
+
+  it("is the rows' until the bundle is there, so no kind is drawn empty unread", () => {
+    const loading = { state: "loading", file: "bundle.json" } as const;
+    expect(attentionRegion(rows, loading)).toEqual(loading);
+    const lost = {
+      state: "disconnected",
+      file: "bundle.json",
+      retry: true,
+    } as const;
+    expect(attentionRegion(rows, lost)).toEqual(lost);
+    const ready = {
+      state: "ready",
+      file: "bundle.json",
+      value: bundle,
+    } as const;
+    expect(attentionRegion(rows, ready)).toMatchObject({
+      state: "ready",
+      value: { kept: bundle },
+    });
+    const waiting = { state: "loading", file: "rows.json" } as const;
+    expect(attentionRegion(waiting, ready)).toEqual(waiting);
+  });
+});
+
 describe("the filter", () => {
   it("leaves one group, and the counts stay the book's", () => {
-    const view = attentionView(bundle, earlyDay, { kind: "blocked" });
+    const view = viewOf(bundle, earlyDay, { kind: "blocked" });
     expect(view.shownGroups.map((g) => g.kind)).toEqual(["blocked"]);
     expect(view.itemCount).toBe(early.itemCount);
   });
@@ -325,7 +336,7 @@ describe("a book where every rule is proposed", () => {
         .filter((r) => r.id === "go.errors.2")
         .map((r) => ({ ...r })),
     };
-    expect(attentionView(proposed, earlyDay).allProposed).toBe(true);
+    expect(viewOf(proposed, earlyDay).allProposed).toBe(true);
     expect(early.allProposed).toBe(false);
   });
 });
@@ -339,12 +350,17 @@ describe("no page of its own", () => {
   });
 });
 
-describe("the bundle's own words", () => {
-  it("reads only the bundle, and only fields the list names", () => {
+describe("what is still the bundle's", () => {
+  it("is three fields, each one the list names", () => {
     const recorder = recordReads(bundle);
-    attentionView(recorder.value, lateDay);
+    attentionView(dataOf(bundle).rows, recorder.value, lateDay);
     const reads = recorder.reads();
-    expect(reads.length).toBeGreaterThan(8);
+    // What the bundle is still read for, and nothing else of it.
+    expect([...new Set(reads.map((r) => r.split(/[.[]/)[0]))].sort()).toEqual([
+      "conflicts",
+      "rendering_manifest",
+      "rules",
+    ]);
     const list = FieldListSchema.parse(
       JSON.parse(
         readFileSync(
