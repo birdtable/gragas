@@ -72,12 +72,15 @@ func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 	}
 	releases := t.TempDir()
 	for _, args := range [][]string{
-		{"check"}, {"release", "--releases", releases}, {"prove"},
+		{"check"}, {"fetch"}, {"release", "--releases", releases}, {"prove"},
 		{"rule", "new", "--concern", "base.general", "--statement", "Say how.", "--strength", "may"},
 	} {
 		plain, copied, _, said := loaded(cfg, args...)
 		if copied != 0 {
 			t.Errorf("gragas %v loaded %d times by the copy's store, want none\n%s", args, copied, said)
+		}
+		if args[0] == "fetch" && plain != 1 {
+			t.Errorf("gragas %v loaded %d times by the plain store, want once\n%s", args, plain, said)
 		}
 		// A release that loaded nothing would prove nothing here.
 		if args[0] == "release" && plain != 1 {
