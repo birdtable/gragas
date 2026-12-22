@@ -379,6 +379,29 @@ func TestASecondImplementationAgreesWithEveryConformanceCase(t *testing.T) {
 	}
 }
 
+// What \`contract fixture\` writes of the suite is these three folders (the
+// command's journey holds that), so the second reader needs nothing else.
+func TestTheSuitesFoldersAloneAreEnoughForASecondReader(t *testing.T) {
+	t.Parallel()
+	alone := fstest.MapFS{}
+	for _, dir := range []string{"fixture", "format/schema", "project/schema"} {
+		err := fs.WalkDir(os.DirFS(assetsDir), dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			data, err := fs.ReadFile(os.DirFS(assetsDir), p)
+			alone[p] = &fstest.MapFile{Data: data}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range runSuite(alone, goldenRules(t)) {
+		t.Error(p)
+	}
+}
+
 func TestTheSecondImplementationFiresOnAPlantedBreach(t *testing.T) {
 	t.Parallel()
 	golden := goldenRules(t)

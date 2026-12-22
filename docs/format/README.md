@@ -1,7 +1,7 @@
 ---
 type: spec
 status: current
-as-of: 2026-11-09
+as-of: 2026-12-22
 ---
 
 # The rulebook format, version 3
@@ -95,6 +95,8 @@ The table names the YAML files, and `gragas init` writes tables, each one a file
 ## The conformance suite
 
 The fixture rulebooks under `internal/host/assets/fixture/` are the suite; its [README](../../internal/host/assets/fixture/README.md) lists what each folder exercises. The base fixture uses every field of the rulebook files, four statuses, and both source forms. A second implementation reads each fixture root as a rulebook and agrees with the schemas on every file.
+
+`gragas contract fixture --out <dir> --apply` writes the suite with the schemas its cases name into a folder that exists, so a second implementation needs no checkout of the engine. The list of cases is cases.json in the folder it writes named fixture.
 
 The files a project holds, such as `.gragas/pin.json`, are no part of the rulebook format: [section 16 of the spec](../spec.md#16-entities-and-formats) describes them.
 

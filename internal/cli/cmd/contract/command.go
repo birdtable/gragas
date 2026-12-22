@@ -188,12 +188,12 @@ func fixture(s kit.Session) *cobra.Command {
 		Use:         "fixture --out <dir>",
 		Short:       "Write the fixture rulebook to a folder",
 		Annotations: map[string]string{kit.Writes: "with --apply"},
-		Long: `Writes the fixture rulebook's documents, the ones every document
-check of the contract is held to, into the folder --out, which must
-exist. Without --apply it lists the files it would write and writes
+		Long: `Writes into the folder --out, which must exist, the fixture
+rulebook's documents and the conformance suite: the cases in
+fixture/cases.json, the files they name under fixture/ and the
+schemas they name. Without --apply it lists the files it would write and writes
 nothing. It writes only inside --out, takes the folder's lock while
-it does and adds no history line. The gate compares what it writes
-with the repository's contract/fixture.
+it does and adds no history line.
 
   gragas contract fixture --out ./fixture
   gragas contract fixture --out ./fixture --apply`,
