@@ -7,7 +7,7 @@ require (
 	github.com/birdtable/go-console v0.25.2
 	github.com/birdtable/go-files v0.32.2
 	github.com/birdtable/go-gitrun v0.9.1
-	github.com/birdtable/go-proc v0.44.0
+	github.com/birdtable/go-proc v0.45.0
 	github.com/birdtable/go-run v0.12.2
 	github.com/birdtable/go-shell v0.2.1
 	github.com/birdtable/go-socket v0.9.4
@@ -72,7 +72,6 @@ require (
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/klauspost/compress v1.19.2 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
-	github.com/landlock-lsm/go-landlock v0.11.2 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/mattn/go-runewidth v0.0.30 // indirect
 	github.com/mitchellh/hashstructure/v2 v2.0.2 // indirect

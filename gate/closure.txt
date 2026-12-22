@@ -2,8 +2,6 @@
 # The list only falls: a module linked and not listed fails, and a module listed and
 # no longer linked is taken off. Read with cgo on, as the release builds, for each platform gate.ShippedPlatforms
 # names (darwin/arm64, linux/amd64, linux/arm64 and windows/amd64), joined (A67).
-# 2026-12-04: go-landlock and libcap/psx, the Linux sandboxed level through go-proc/sandbox
-# (psx is go-landlock's all-threads helper, so the block is set on every thread).
 # 2026-12-13: go-sql, whose ddl package the contract context declares the published tables with
 # (internal/core/contract/tables.go, which the shipped core imports).
 # 2026-12-14: Masterminds/semver, the one reading of a release's version (model.ParseReleaseVersion).
@@ -45,7 +43,6 @@ github.com/go-logfmt/logfmt
 github.com/go-viper/mapstructure/v2
 github.com/google/uuid
 github.com/inconshreveable/mousetrap
-github.com/landlock-lsm/go-landlock
 github.com/lucasb-eyer/go-colorful
 github.com/mattn/go-runewidth
 github.com/mitchellh/hashstructure/v2
@@ -73,5 +70,4 @@ golang.org/x/sync
 golang.org/x/sys
 golang.org/x/term
 golang.org/x/text
-kernel.org/pub/linux/libs/security/libcap/psx
 mvdan.cc/sh/v3
