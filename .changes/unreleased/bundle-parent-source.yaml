@@ -1,3 +1,0 @@
-kind: Fixed
-body: "A release's `bundle.json` names where its parent's release is fetched from (`identity.extends.source`, optional) when that is an https:// or ssh:// address, so `explain` in a project can read a release of a rulebook that builds on another."
-time: 2026-12-22T09:30:00.000000000+01:00

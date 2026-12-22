@@ -1,3 +1,0 @@
-kind: Added
-body: '**`gragas check` reads what a project adds to a placed file.** It merges the project''s own settings into the release''s file again and names a placed file that is not the result. An entry the release has on that the merged file has off is a finding. What the project adds or changes, exclusions among them, is listed with its options under "The project''s own settings", and as `own` in the JSON document, and ends no run. A file below `.gragas/presets` that nothing reads is named too.'
-time: 2026-12-22T08:35:00.000000000+01:00

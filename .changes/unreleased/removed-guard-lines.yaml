@@ -1,6 +1,0 @@
-kind: Removed
-body: >-
-  **A hook that calls `gragas guard` now fails.** The command is gone, and `gragas init` no longer prints
-  lines for it. Consumer action: take each line that calls `gragas guard` out of your git hooks and out of
-  your agent's settings.
-time: 2026-12-22T07:01:00.00000Z

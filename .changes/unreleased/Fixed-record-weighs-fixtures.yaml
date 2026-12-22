@@ -1,8 +1,0 @@
-kind: Fixed
-body: >-
-  **`gragas plugin record` weighs the names of its fixtures as well as its configs.** A plugin's manifest can
-  hold `code_configs`, the names of the config files its tool runs as code. A fixture with one of those names,
-  in any folder and any case, is recorded at the sandboxed level, which `sandbox: netblock` in the settings
-  file gives. Where a manifest leaves the names out, the plan says that the fixtures were not weighed. An older
-  gragas refuses a manifest that has the key.
-time: 2026-12-22T09:15:00.00000Z

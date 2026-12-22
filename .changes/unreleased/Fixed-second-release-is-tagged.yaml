@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**A rulebook''s second release can be tagged.** `gragas release --previous ... --apply` wrote a bundle whose identity still had the last release''s version, so `gragas release tag` refused the folder. The bundle now has the version the release computes, the same one the release writes to `rulebook.yaml`. A rulebook that declares a version that is neither the last release''s nor the computed one is now refused, exit code 5, with the version to set.'
-time: 2026-12-22T07:45:00.000000000+01:00

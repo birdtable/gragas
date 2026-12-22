@@ -1,8 +1,0 @@
-kind: Fixed
-body: >-
-  gragas preset left a file without a mark line, such as golangci-lint's
-  golangci.json, as it was after the first write; it now writes it again, and
-  check says when it's old. Who changed such a file by hand in a rulebook sees
-  it in the dry run first. 0.1.1 does it too; the way round there is to delete
-  the file, then run gragas preset --apply.
-time: 2026-12-22T14:12:00.00000Z
