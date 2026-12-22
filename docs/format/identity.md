@@ -12,9 +12,9 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 
 | Field | Required | Meaning |
 |---|---|---|
-| `format` | yes | The format version, always 3 here. A reader that finds an older one migrates it forward; one that finds a newer one stops and names both |
+| `format` | yes | The format version, always 3 here. gragas reads 3 alone: an older one is a finding, and a newer one stops it and names both |
 | `name` | yes | The rulebook's slug. Its releases, pins and the overlay field of an exclusion refer to it |
-| `version` | yes | A semver, declared once at init for the first release. Every later release computes its own, and `gragas release --apply` writes it here. A release refuses any other version than the last release's or the one it computes |
+| `version` | yes | A semver, declared once at init for the first release. Every later release computes its own, and `gragas release --apply` writes it here, or into the rulebook's own table in the table form. A release refuses any other version than the last release's or the one it computes |
 | `kind` | yes | One of `base`, `overlay`, `companion`, `fork`, `archived`. A base stands alone; an overlay extends a parent at a pin; a companion is a base that cites a guide its owner does not control, by anchor, and never copies it; a fork records its origin; an archived rulebook is frozen, with a successor and a rule map |
 | `licences` | yes | The licence of each thing the rulebook ships |
 | `licences.rules` | yes | An SPDX expression for the rules and their prose |

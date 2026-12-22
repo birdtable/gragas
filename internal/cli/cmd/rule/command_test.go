@@ -34,6 +34,10 @@ func (s *session) RuleEdit(_ context.Context, _ kit.Cmd, r model.EditStoredRule)
 	return 0
 }
 
+func (s *session) RulePromote(context.Context, kit.Cmd, model.PromoteStoredRule) int { return 0 }
+
+func (s *session) RuleDemote(context.Context, kit.Cmd, model.DemoteStoredRule) int { return 0 }
+
 func (s *session) RuleRetire(_ context.Context, _ kit.Cmd, r model.RetireStoredRule) int {
 	s.gotRetire = &r
 	return 0

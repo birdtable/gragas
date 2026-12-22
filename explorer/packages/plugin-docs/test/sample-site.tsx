@@ -54,6 +54,37 @@ export function pageHistory(): DocsHistory & { stop(): void } {
   };
 }
 
+/** A history of the site's own, for a test that does not read the address:
+ * nothing of it reaches the page's (core/test/history-limit.ts). */
+export function memoryHistory(path: string): DocsHistory & { stop(): void } {
+  const listeners = new Set<() => void>();
+  const read = (to: string): DocsHistory["location"] => {
+    const { pathname, search, hash } = new URL(to, window.location.origin);
+    return { pathname, search, hash };
+  };
+  let location = read(path);
+  const go = (to: string): void => {
+    location = read(to);
+    for (const listener of listeners) listener();
+  };
+  return {
+    get location() {
+      return location;
+    },
+    push: go,
+    replace: go,
+    listen(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    stop() {
+      listeners.clear();
+    },
+  };
+}
+
 function Site(props: {
   readonly history: DocsHistory;
   readonly route: ReturnType<typeof docsRoute>;
@@ -73,15 +104,18 @@ function Site(props: {
   );
 }
 
-/** The site, opened at the page's current URL, as a load or a reload does. */
-export function openSite(src: string): {
+/** The site, opened at the page's current URL, as a load or a reload does, or
+ * at where the history given stands. */
+export function openSite(
+  src: string,
+  history: DocsHistory & { stop(): void } = pageHistory(),
+): {
   readonly history: DocsHistory;
   readonly page: HTMLElement;
   close(): void;
 } {
   const page = document.createElement("div");
   document.body.append(page);
-  const history = pageHistory();
   const route = docsRoute({ src });
   const root: Root = createRoot(page);
   root.render(<Site history={history} route={route} />);

@@ -22,7 +22,7 @@ func Row() kit.Command {
 			{Line: "gragas preset", Does: "show the preset files that are new or differ"},
 			{Line: "gragas preset --check", Does: "name each file that differs, writing nothing"},
 		},
-		Writes:   []string{"presets/<tool>/ files", "the lint file in a project"},
+		Writes:   []string{"presets/<tool>/ files", ".gragas/presets/<tool>/ files and lock.json in a project"},
 		Exits:    []model.Word{model.Done, model.Findings, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -40,16 +40,15 @@ line. The rulebook's own preset is written again on every run; a file a
 project copied once is written when it is not there and never
 overwritten. A second run says there is nothing to write.
 
-In a project, it writes the lint file whole from the lint preset
-of the release the lock names, as the releases cache holds it,
-and the project's lint/project.yml: each slot the project names takes
-the project's text, every other keeps the preset's default, and
-linters-enable adds its linters after the preset's list. It fetches
-nothing, and a release that holds no such preset is not ready.
+In a project, it writes the files the release the lock names places
+there: one below .gragas/presets/<tool>/ for each tool whose config
+cannot extend an installed build, with its digest in the lock. A file
+that is gone is written again, and one someone changed is refused by
+name. It fetches nothing, and a release that places no file is not
+ready.
 
 --check writes nothing: it names each file that differs, prints how many
-it compared, and exits 1 when one differs. In a project it names the
-first line that differs and whether it lies inside a slot.
+it compared, and exits 1 when one differs.
 
   gragas preset
   gragas preset --apply
