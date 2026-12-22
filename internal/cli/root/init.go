@@ -79,10 +79,10 @@ discarded.
 	fl.StringArrayVar(&f.owners, "owner", nil, "Who owns the rulebook, shown in its views; it grants nothing (repeat for more)")
 	fl.StringVar(&f.parent, "parent", "", "An overlay's parent rulebook")
 	fl.StringVar(&f.parentVersion, "parent-version", "", "The parent's version the overlay pins")
-	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, sha256:<64 hex digits>")
-	fl.StringArrayVar(&f.imports, "import", nil, "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=sha256:<hash> (repeat for more)")
+	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, t2:<64 hex digits>")
+	fl.StringArrayVar(&f.imports, "import", nil, "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=t2:<64 hex digits> (repeat for more)")
 	fl.StringVar(&f.layer, "layer", "core", "The slug of the first layer")
-	fl.StringVar(&f.part, "part", "core", "The slug of the first part")
+	fl.StringVar(&f.part, "part", "base", "The slug of the first part")
 	fl.StringVar(&f.rulebook, "rulebook", "", "A project: the short name of the rulebook it follows")
 	fl.StringVar(&f.source, "from", "", "A project: where the release is fetched from")
 	fl.StringVar(&f.contentHash, "content-hash", "", "A project: the hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none (init shows the one it computes)")
@@ -200,7 +200,7 @@ func (f initFlags) form() (model.InitForm, error) {
 // parseImport reads one --import, RULEBOOK@VERSION=PART,PART=HASH: the pin, the
 // parts taken and the content hash of the release.
 func parseImport(raw string) (model.Import, error) {
-	bad := fmt.Errorf("the import %q is not RULEBOOK@VERSION=PART,PART=sha256:<hash> (--import)", raw)
+	bad := fmt.Errorf("the import %q is not RULEBOOK@VERSION=PART,PART=t2:<64 hex digits> (--import)", raw)
 	pin, rest, ok := strings.Cut(raw, "=")
 	if !ok {
 		return model.Import{}, bad

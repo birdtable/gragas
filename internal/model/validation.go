@@ -35,6 +35,9 @@ type Validation struct {
 	// still with the digest its conversion recorded. It only
 	// falls: a reworded statement is linted from then on.
 	Held int
+	// Refused is whether the store refused the rulebook's tables, so that its
+	// findings say so already and no rule was read.
+	Refused bool `json:"-"`
 }
 
 // Word is how validate ends on v: findings when there is one, otherwise done.

@@ -66,6 +66,32 @@ type positions struct {
 	tightens []ref
 	// imports is the line of each import's parts in the identity.
 	imports []int
+	// extends and imported are the files the pins stand in, "" for the
+	// identity file: a rulebook kept as tables holds each pin in its own.
+	extends, imported string
+}
+
+// TableFiles are the files of a rulebook kept as tables that the contract
+// checks name, which the caller takes from the contract context.
+type TableFiles struct {
+	Extends, Imports, Bindings string
+}
+
+// TableContracts is Contracts for a rulebook kept as tables, whose places are
+// its table files: sites is where each rule's row is, by entity (rule:<id>).
+func TableContracts(l Loaded, c Composed, sites map[string]Site, files TableFiles) ([]Finding, []Finding, error) {
+	at := &positions{rules: map[model.RuleID]ref{}, extends: join(l.Dir, files.Extends), imported: join(l.Dir, files.Imports)}
+	for _, r := range l.Book.Rules {
+		s := sites["rule:"+string(r.ID)]
+		at.rules[r.ID] = ref{id: r.ID, file: s.File, line: s.Line, what: "rule"}
+		for _, b := range r.Bindings {
+			if b.Tightens != "" {
+				at.tightens = append(at.tightens, ref{id: b.Tightens, file: join(l.Dir, files.Bindings), what: "tightens"})
+			}
+		}
+	}
+	l.at = at
+	return Contracts(l, c)
 }
 
 // Contracts checks the overlay and import contracts of a loaded book against
@@ -93,7 +119,10 @@ func Contracts(l Loaded, c Composed) ([]Finding, []Finding, error) {
 		return nil, nil, nil
 	}
 	idFile := join(l.Dir, IdentityFile)
-	ck := contract{l: l, idFile: idFile, holders: map[model.RuleID][]string{}}
+	ck := contract{l: l, idFile: idFile, extendsFile: idFile, importsFile: idFile, holders: map[model.RuleID][]string{}}
+	if at := l.at; at != nil && at.extends != "" {
+		ck.extendsFile, ck.importsFile = at.extends, at.imported
+	}
 	if err := ck.pins(c); err != nil {
 		return nil, nil, err
 	}
@@ -120,14 +149,16 @@ func Contracts(l Loaded, c Composed) ([]Finding, []Finding, error) {
 
 // contract is one run of Contracts.
 type contract struct {
-	l        Loaded
-	idFile   string
-	parent   *Foreign
-	imports  []*Foreign
-	unread   bool
-	holders  map[model.RuleID][]string
-	findings []Finding
-	notices  []Finding
+	l      Loaded
+	idFile string
+	// extendsFile and importsFile are where the pins stand.
+	extendsFile, importsFile string
+	parent                   *Foreign
+	imports                  []*Foreign
+	unread                   bool
+	holders                  map[model.RuleID][]string
+	findings                 []Finding
+	notices                  []Finding
 }
 
 // pins matches each book handed in to the pin it is for, and gives a notice
@@ -136,18 +167,19 @@ func (ck *contract) pins(c Composed) error {
 	id := ck.l.Book.Identity
 	switch e := id.Extends; {
 	case e == nil && c.Parent != nil:
-		return fmt.Errorf("%w: the parent %s, and %s extends no rulebook", ErrNotThePin, named(*c.Parent), ck.idFile)
+		return fmt.Errorf("%w: the parent %s, and %s extends no rulebook", ErrNotThePin, named(*c.Parent), ck.extendsFile)
 	case e != nil && c.Parent == nil:
 		ck.unread = true
 		if c.ParentRefused {
-			ck.refused("parent", e.Rulebook+" "+e.Version, c.ParentWhy, "extends.content_hash", "the overlay contract against it was not checked", 0)
+			ck.refused(Finding{File: ck.extendsFile}, "parent", e.Rulebook+" "+e.Version, c.ParentWhy, "extends.content_hash", "the overlay contract against it was not checked")
 			break
 		}
 		ck.notice("parent not fetched: %s %s%s, so the overlay contract against it was not checked: no rule is checked against the parent's ids and parts, and no tightening of the parent's rules is checked", e.Rulebook, e.Version, because(c.ParentWhy))
 		ck.notices[len(ck.notices)-1].Fix = c.ParentFetch
+		ck.notices[len(ck.notices)-1].File = ck.extendsFile
 	case e != nil:
 		if c.Parent.Rulebook != e.Rulebook || c.Parent.Version != e.Version {
-			return fmt.Errorf("%w: the parent %s, and %s extends %s %s", ErrNotThePin, named(*c.Parent), ck.idFile, e.Rulebook, e.Version)
+			return fmt.Errorf("%w: the parent %s, and %s extends %s %s", ErrNotThePin, named(*c.Parent), ck.extendsFile, e.Rulebook, e.Version)
 		}
 		ck.parent = c.Parent
 	}
@@ -156,7 +188,7 @@ func (ck *contract) pins(c Composed) error {
 		f := &c.Imports[i]
 		at := slices.IndexFunc(id.Imports, func(im model.Import) bool { return im.Rulebook == f.Rulebook && im.Version == f.Version })
 		if at < 0 || ck.imports[at] != nil {
-			return fmt.Errorf("%w: the import %s, which %s does not pin once", ErrNotThePin, named(*f), ck.idFile)
+			return fmt.Errorf("%w: the import %s, which %s does not pin once", ErrNotThePin, named(*f), ck.importsFile)
 		}
 		ck.imports[at] = f
 	}
@@ -164,10 +196,11 @@ func (ck *contract) pins(c Composed) error {
 		if ck.imports[i] == nil {
 			ck.unread = true
 			if name := im.Rulebook + " " + im.Version; c.ImportRefused[name] {
-				ck.refused("import", name, c.ImportWhy[name], fmt.Sprintf("imports[%d].content_hash", i), "the import contract against it was not checked", ck.importLine(i))
+				ck.refused(Finding{File: ck.importsFile, Line: ck.importLine(i)}, "import", name, c.ImportWhy[name], fmt.Sprintf("imports[%d].content_hash", i), "the import contract against it was not checked")
 				continue
 			}
 			ck.notice("import not fetched: %s %s%s, so the import contract against it was not checked: its parts %s are not checked to exist, and no tightening of its rules is checked", im.Rulebook, im.Version, because(c.ImportWhy[im.Rulebook+" "+im.Version]), strings.Join(im.Parts, ", "))
+			ck.notices[len(ck.notices)-1].File = ck.importsFile
 		}
 	}
 	return nil
@@ -177,9 +210,13 @@ func (ck *contract) pins(c Composed) error {
 // the pin, why in the reader's words ("refused (cause): what was seen"), the identity field that holds its
 // content hash, what was not checked, and the line of the pin, 0 for none.
 // A fetch does not mend a refused release, so it is a finding, not the
-// notice of one not fetched.
-func (ck *contract) refused(role, name, why, field, unchecked string, line int) {
-	ck.findings = append(ck.findings, Finding{File: ck.idFile, Line: line,
+// notice of one not fetched. A pin in a table of its own holds its hash in the
+// column content_hash, whatever field names it in the identity file.
+func (ck *contract) refused(at Finding, role, name, why, field, unchecked string) {
+	if at.File != ck.idFile {
+		field = "content_hash in " + at.File
+	}
+	ck.findings = append(ck.findings, Finding{File: at.File, Line: at.Line,
 		Msg: fmt.Sprintf("the %s %s was %s, so %s", role, name, cmp.Or(why, "refused"), unchecked),
 		Fix: "hold " + field + " to the content hash the " + role + "'s maintainer gives for " + name + ", then fetch it again with a change run with --apply"})
 }
@@ -276,7 +313,7 @@ func (ck *contract) parts(i int, im model.Import, f Foreign) {
 	line := ck.importLine(i)
 	for _, part := range im.Parts {
 		if !slices.Contains(f.Parts, part) {
-			ck.findings = append(ck.findings, Finding{File: ck.idFile, Line: line, Msg: fmt.Sprintf("imports the part %s, which %s does not hold: name a part it has (%s)", part, named(f), strings.Join(f.Parts, ", "))})
+			ck.findings = append(ck.findings, Finding{File: ck.importsFile, Line: line, Msg: fmt.Sprintf("imports the part %s, which %s does not hold: name a part it has (%s)", part, named(f), strings.Join(f.Parts, ", "))})
 		}
 	}
 }

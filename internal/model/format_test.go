@@ -321,6 +321,9 @@ func TestEveryFieldOfBookIsOneOfTheTypesTheSchemasDescribe(t *testing.T) {
 		if ft == reflect.TypeFor[model.Opaque]() {
 			continue // an opaque file, which no schema describes by design
 		}
+		if ft == reflect.TypeFor[model.Vocabulary]() {
+			continue // read from the tables, whose published DDL describes it
+		}
 		if !described[ft] {
 			t.Errorf("Book.%s is %s, which no schema describes", f.Name, ft)
 		}
