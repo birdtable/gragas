@@ -28,6 +28,8 @@ func pluginsPlants() map[string]string {
 		"a failure that matches every sentinel":     "matches a sentinel of the port besides what the failure names",
 		"a refusal that ran the plugin's code":      "a refused plugin ran 1 calls of its code",
 		"a fixture that counts no calls":            "the fixture counts no calls of the plugin's code",
+		"a Judge that refuses nothing":              "want ErrManifest",
+		"a Judge that refuses everything":           "Judge of an opened plugin's manifest",
 	}
 }
 
@@ -68,6 +70,16 @@ func (p plantedPlugins) Open(ctx context.Context, root string, ref model.PluginR
 		return nil, err
 	}
 	return &plantedPlugin{Plugin: got, label: p.label}, nil
+}
+
+func (p plantedPlugins) Judge(m plugin.Tool) error {
+	switch p.label {
+	case "a Judge that refuses nothing":
+		return nil
+	case "a Judge that refuses everything":
+		return port.ErrManifest
+	}
+	return p.Plugins.Judge(m)
 }
 
 // plantedPlugin is the opened plugin with its plant.

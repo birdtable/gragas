@@ -1,5 +1,6 @@
-// Package plugintest holds gragas plugin test's checks C1 to C23 of the plugin
-// design's 24, each numbered so a failure names its check. C24 holds gragas itself and is the host's.
+// Package plugintest holds gragas plugin test's checks C1 to C23 and C25 of the
+// plugin design, each numbered so a failure names its check. C24 holds gragas
+// itself and is the host's.
 //
 // It reads bytes it is handed, never a file: the core's operation reads the
 // bundle through the port. The contract number, the features the engine speaks
@@ -31,6 +32,8 @@ import (
 // Engine is what the engine speaks: the contract number and the features it
 // has, the one value of the codec.
 type Engine struct {
+	// Opener is the opener's judgement of a manifest (port.Plugins.Judge), C25.
+	Opener   func(m plugin.Tool) error
 	Contract int
 	Features []string
 	// Ends answers, for a tool version range, the versions it serves at its
@@ -113,13 +116,14 @@ func name(n int) string {
 		21: "preset has a golden, the mark on its first line and a refused option",
 		22: "rank has a pair each for tighter, weaker and same, and a swap swaps the answer",
 		23: "a preset, recorded, reads back as the same entries",
+		25: "the manifest is one the opener takes",
 	}[n]
 }
 
-// Checks is how many checks this command runs, C1 to C23.
+// Checks is how many checks this command runs, C1 to C23 and C25.
 const Checks = model.PluginChecks
 
-// Run holds b to checks C1 to C23, in order. A check that calls the plugin,
+// Run holds b to checks C1 to C23 and C25, in order. A check that calls the plugin,
 // where there is none, is not run and says why.
 func Run(ctx context.Context, e Engine, b Bundle) []model.PluginCheck {
 	out := make([]model.PluginCheck, 0, Checks)
@@ -130,7 +134,23 @@ func Run(ctx context.Context, e Engine, b Bundle) []model.PluginCheck {
 	out = append(out, checkRequests(b))
 	out = append(out, calls(ctx, e, b, raw)...)
 	out = append(out, behaviour(ctx, e, b, raw)...)
-	return append(out, evidence(ctx, b, raw)...)
+	out = append(out, evidence(ctx, b, raw)...)
+	return append(out, checkOpener(e, b))
+}
+
+// checkOpener is C25: the manifest is held to what the opener holds it to
+// (port.Plugins.Judge), so that nothing passes here that Open then refuses.
+// The refusal is the opener's own, in its words.
+func checkOpener(e Engine, b Bundle) model.PluginCheck {
+	m, ok := ManifestOf(b.Manifest)
+	if !ok {
+		return skipped(model.PluginOpenerCheck, "the manifest is not one the opener reads (see C1, C2 and C4)")
+	}
+	var what []string
+	if err := e.Opener(m); err != nil {
+		what = []string{err.Error()}
+	}
+	return result(model.PluginOpenerCheck, what)
 }
 
 // ManifestOf is the manifest of a bundle as its generated type, and whether

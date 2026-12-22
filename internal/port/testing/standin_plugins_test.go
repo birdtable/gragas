@@ -47,8 +47,15 @@ func standinFixture(t *testing.T) contracttest.PluginsFixture {
 		byRef[ref] = p
 		return ref
 	}
+	s.OnJudge = func(m plugin.Tool) error {
+		if m.Name == "unopenable" {
+			return port.ErrManifest
+		}
+		return nil
+	}
 	f := contracttest.PluginsFixture{
-		Plugins: &s, Root: pluginsRoot, Empty: "/nothing",
+		Unopenable: plugin.Tool{Name: "unopenable"},
+		Plugins:    &s, Root: pluginsRoot, Empty: "/nothing",
 		Missing: model.PluginRef{Name: "absent", Version: "1.0.0"},
 		Refused: map[error]model.PluginRef{},
 		Call: func(ctx context.Context, p port.Plugin) error {

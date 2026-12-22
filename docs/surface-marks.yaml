@@ -653,3 +653,5 @@ changes:
     reason: "the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental."
   - step: "f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068"
     reason: "model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental."
+  - step: "7ece552dd0fc68fc0ed5ce2e78ffa5988644ecb847349c523f2d65c5f5b360ac"
+    reason: "plugin test reports the opener's refusals as C25: port.Plugins gains Judge, the judgement Open makes of a manifest, and model gains PluginOpenerCheck, 25, and PluginChecks is 24, not 23: C1 to C23 and C25, C24 being the host's. Experimental."

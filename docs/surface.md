@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:815b124653fcd915e1e189e4a7fc4c3d3c273692f058ea23eab2f49eb5879e2f`
+Listing digest: `sha256:49fa4cb2b9b5d0f974872b08d77cbb5cd6f3a0aa0565e3f1e21756f9136190f4`
 
-Listing sum: `dc418202447af0b0d8a9cf4b0d3780ecc50107cd6f84d79b9464be5b8ffedee8`
+Listing sum: `5b0fd730157759ace77f9d79863726854b45f485b6b973edd392242185b23f94`
 
 ## internal/port
 
-172 exported names.
+173 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -122,6 +122,7 @@ Listing sum: `dc418202447af0b0d8a9cf4b0d3780ecc50107cd6f84d79b9464be5b8ffedee8`
 - `Plugin.Preset` (method) **experimental**: `func(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)` - Preset writes the tool's file from entries; it answers CodeRefused, with the path of the option, for one it cannot write.
 - `Plugin.Rank` (method) **experimental**: `func(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)` - Rank says, for each pair, whether the found value is tighter or weaker than the preset's: one word for each pair, in order.
 - `Plugins` (type) **experimental**: `interface{}` - Plugins is the installed plugins of one root.
+- `Plugins.Judge` (method) **experimental**: `func(m plugin.Tool) error` - Judge is what Open holds a manifest's content to past its bundle: the features it needs, the engine's judgement of it and the names a step's environment sets itself.
 - `Plugins.List` (method) **experimental**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
 - `Plugins.Open` (method) **experimental**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
 - `Plugins.Try` (method) **experimental**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
@@ -199,7 +200,7 @@ Listing sum: `dc418202447af0b0d8a9cf4b0d3780ecc50107cd6f84d79b9464be5b8ffedee8`
 
 ## internal/model
 
-791 exported names.
+792 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -687,12 +688,13 @@ Listing sum: `dc418202447af0b0d8a9cf4b0d3780ecc50107cd6f84d79b9464be5b8ffedee8`
 - `PluginApproval` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Preset string `json:"preset"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
 - `PluginBundle` (type) **experimental**: `struct{Locked Digest; Read Digest; Manifest []byte; Module []byte; Other []File}` - PluginBundle is one installed plugin's bundle as port.Bundles read it: the digests the opener holds the files to, the two files it judges and runs, and every other file of the folder, which the digest covers.
 - `PluginCheck` (type) **experimental**: `` struct{N int `json:"n"`; Name string `json:"name"`; Status string `json:"status"`; What []string `json:"what,omitempty"`} `` - PluginCheck is one numbered check of the plugin design's 24, with where it stands over the bundle.
-- `PluginChecks` (const) **experimental**: `= 23` - PluginChecks is the number of checks C1 to C23 that `plugin test` holds a bundle to; done is said only when each of them passed once.
+- `PluginChecks` (const) **experimental**: `= 24` - PluginChecks is the number of checks that `plugin test` holds a bundle to, C1 to C23 and C25; done is said only when each of them passed once.
 - `PluginGrant` (type) **experimental**: `` struct{ID string `json:"id"`; Where string `json:"where"`; Path string `json:"path"`; Manifest string `json:"manifest"`; ScriptAt string `json:"script_at"`; Interpreter string `json:"interpreter"`; Versions string `json:"versions"`; VersionArgv []string `json:"version_argv"`; VersionPattern string `json:"version_pattern"`; WholeLine bool `json:"whole_line"`; CacheVars []string `json:"cache_vars"`} `` - PluginGrant is one program a plugin may ask the engine to run, as `plugin approve` shows it before the yes.
+- `PluginOpenerCheck` (const) **experimental**: `= 25` - PluginOpenerCheck is C25, the opener's own judgement of the manifest.
 - `PluginRef` (type) **experimental**: `struct{Name string; Version string}` - PluginRef names one installed plugin: the folder name of its bundle and the plugin's own version (plugins/<name>/<version>/).
 - `PluginRow` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Tool string `json:"tool"`; Digest Digest `json:"digest"`; Approved bool `json:"approved"`; Note string `json:"note"`} `` - PluginRow is one installed plugin as `plugin list` shows it.
 - `PluginTest` (type) **experimental**: `` struct{Schema int `json:"schema"`; Bundle string `json:"bundle"`; Cases []string `json:"cases"`; Checks []PluginCheck `json:"checks"`} `` - PluginTest is what `plugin test` found in one bundle: the checks it holds the bundle to, in order.
-- `PluginTest.Word` (method) **experimental**: `func() Word` - Word is the closing word: findings when any check failed, not ready when none failed and some did not run or the list is not C1 to C23, each once, done only when each of those twenty-three passed or was not asked.
+- `PluginTest.Word` (method) **experimental**: `func() Word` - Word is the closing word: findings when any check failed, not ready when none failed and some did not run or the list is not C1 to C23 and C25, each once, done only when each of those passed or was not asked.
 - `PluginTestSchema` (const) **experimental**: `= 1` - PluginTestSchema is the schema number of the document `plugin test` answers with under --json.
 - `PluginsListing` (type) **experimental**: `` struct{Rows []PluginRow `json:"rows"`} `` - PluginsListing is the plugins installed under the working folder, by name and then version as bytes; none is a nil list.
 - `Plural` (func) **experimental**: `func(n int, noun string) string` - Plural is n and its noun, 1 rule, 2 rules, 3 people (cli.look.3).
@@ -2081,3 +2083,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
 - step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.
 - step `f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068` model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental.
+- step `7ece552dd0fc68fc0ed5ce2e78ffa5988644ecb847349c523f2d65c5f5b360ac` plugin test reports the opener's refusals as C25: port.Plugins gains Judge, the judgement Open makes of a manifest, and model gains PluginOpenerCheck, 25, and PluginChecks is 24, not 23: C1 to C23 and C25, C24 being the host's. Experimental.

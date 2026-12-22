@@ -112,10 +112,10 @@ func TestANotAskedCheckCountsTowardDoneAndANotRunOneDoesNot(t *testing.T) {
 	var checks []model.PluginCheck
 	for n := 1; n <= model.PluginChecks; n++ {
 		s := model.CheckPassed
-		if n >= 19 {
+		if n >= 19 && n < model.PluginChecks {
 			s = model.CheckNotAsked
 		}
-		checks = append(checks, model.PluginCheck{N: n, Status: s})
+		checks = append(checks, model.PluginCheck{N: number(n - 1), Status: s})
 	}
 	if w := (model.PluginTest{Checks: checks}).Word(); w != model.Done {
 		t.Errorf("passed or not asked: %s, want done", w)
@@ -180,7 +180,7 @@ func TestNotAskedIsOnlyForTheEvidenceChecks(t *testing.T) {
 			if n == c.n {
 				s = model.CheckNotAsked
 			}
-			checks = append(checks, model.PluginCheck{N: n, Status: s})
+			checks = append(checks, model.PluginCheck{N: number(n - 1), Status: s})
 		}
 		if w := (model.PluginTest{Checks: checks}).Word(); w != c.want {
 			t.Errorf("not asked on C%d: %s, want %s", c.n, w, c.want)
