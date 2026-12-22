@@ -132,26 +132,39 @@ func placedNow(tree port.Tree, root model.Root, folder string, files []project.P
 	refused := &project.PlaceRefused{}
 	for _, at := range slices.Compact(paths) {
 		shown := path.Join(folder, at)
-		data, err := tree.ReadWithin(root, shown, release.MaxFile, port.SoleName)
-		if errors.Is(err, fs.ErrNotExist) {
-			inputs = append(inputs, model.Input{Path: shown})
-			continue
-		}
-		if err != nil {
-			why := notPlain(tree, root, shown, err)
-			if why == "" {
-				return nil, nil, fmt.Errorf("%s could not be read: %w", shown, err)
-			}
+		data, there, why, err := readPlaced(tree, root, shown)
+		switch {
+		case err != nil:
+			return nil, nil, err
+		case why != "":
 			refused.Add(shown, why)
-			continue
+		case !there:
+			inputs = append(inputs, model.Input{Path: shown})
+		default:
+			have[at] = data
+			inputs = append(inputs, model.Input{Path: shown, Digest: apply.DigestBytes(data)})
 		}
-		have[at] = data
-		inputs = append(inputs, model.Input{Path: shown, Digest: apply.DigestBytes(data)})
 	}
 	if len(refused.Paths) > 0 {
 		return nil, nil, refused
 	}
 	return have, inputs, nil
+}
+
+// readPlaced is what is at a placed path, and whether anything is. why is not
+// "" where it is no file gragas placed, and says so.
+func readPlaced(tree port.Tree, root model.Root, at string) (data []byte, there bool, why string, err error) {
+	data, err = tree.ReadWithin(root, at, release.MaxFile, port.SoleName)
+	switch {
+	case err == nil:
+		return data, true, "", nil
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, false, "", nil
+	}
+	if why = notPlain(tree, root, at, err); why != "" {
+		return nil, true, why, nil
+	}
+	return nil, false, "", fmt.Errorf("%s could not be read: %w", at, err)
 }
 
 // notPlain is why what is at a placed path is no file gragas placed, "" when

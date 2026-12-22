@@ -40,6 +40,9 @@ type upProject struct {
 	// places is the text of the file each version places in the project, by
 	// version; one with none places nothing.
 	places map[string]string
+	// spoil changes the manifest of the plugin that places it, each old text
+	// to the new one after it.
+	spoil []string
 	// files are laid over the project's own, and one that is "" is left out.
 	files map[string]string
 	plant func(t *testing.T, w *porttest.World, pl *porttest.StandinPlugin)
@@ -66,7 +69,7 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 	t.Helper()
 	files := upRelease(t, version)
 	if text, ok := u.places[version]; ok {
-		shipsPlugin(t, files, "standin", places)
+		shipsPlugin(t, files, "standin", places, u.spoil...)
 		files["presets/standin/standin.conf"] = text
 	}
 	return files
@@ -93,10 +96,8 @@ func withFile(files map[string]string, p, data string) map[string]string {
 	return files
 }
 
-// upgraded runs the upgrade of u's project and answers the world, the plan,
-// the refusal and the error, each as the run gave it. A run that plans is one
-// whose plan was made.
-func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Refusal, error) {
+// world is u's project and what a run in it is asked with.
+func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectAsk) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
@@ -149,7 +150,16 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 	if u.ask != nil {
 		u.ask(&ask)
 	}
-	ch, r, err := coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: "dry-run"},
+	return w, root, ask
+}
+
+// upgraded runs the upgrade of u's project and answers the world, the plan,
+// the refusal and the error, each as the run gave it. A run that plans is one
+// whose plan was made.
+func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Refusal, error) {
+	t.Helper()
+	w, _, ask := u.world(t)
+	ch, r, err := coreapi.Upgrade(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: "dry-run"},
 		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, Project: ask})
 	if r != nil || err != nil {
 		if ch != nil {

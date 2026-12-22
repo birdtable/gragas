@@ -34,8 +34,19 @@ func servePresets(t *testing.T, dir string, do func(args ...string) result) {
 // does not has its file copied once, which a project's preset does not make.
 func servePresetsExtending(t *testing.T, dir string, do func(args ...string) result, extends bool) {
 	t.Helper()
+	servePresetsWired(t, dir, do, `"delivery": "none", "extends": `+strconv.FormatBool(extends))
+}
+
+// placedWiring is the wiring of a tool that cannot extend an installed build:
+// its preset is placed in the project and its command line points at the file.
+const placedWiring = `"delivery": "place", "extends": false, "place": ["` + presetFile + `"], "setting": {"file": "` + presetFile + `", "argv": ["--config", "{file}"]}`
+
+// servePresetsWired is servePresets with the manifest's members that say how a
+// project takes the preset, as JSON members with no comma around them.
+func servePresetsWired(t *testing.T, dir string, do func(args ...string) result, wiring string) {
+	t.Helper()
 	module := configtest.StandinWasm(t)
-	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], "delivery": "none", "extends": ` + strconv.FormatBool(extends) + `, "warning": false, ` +
+	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], ` + wiring + `, "warning": false, ` +
 		`"programs": [{"id": "golangci-lint", "path": "bin/golangci-lint", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "` + presetFile + `", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	folder := filepath.Join(dir, authorFolder)
 	if err := os.MkdirAll(folder, 0o755); err != nil {

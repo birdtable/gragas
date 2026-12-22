@@ -1,0 +1,3 @@
+kind: Added
+body: '**A tool that cannot extend an installed preset gets its file placed.** `gragas init --apply` writes each file the release ships for such a tool to `.gragas/presets/<tool>/`, byte for byte, and the lock holds its digest. The plan of `gragas upgrade` names each placed file the next release changes. A file someone changed, or one that was there with other content, is refused by name and nothing is written; deleting it is the way out.'
+time: 2026-12-22T06:50:00Z

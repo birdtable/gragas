@@ -1,14 +1,11 @@
 package coreapi
 
-// gragas preset in a project: the project's lint file is written whole
-// from the lint preset the release its lock names makes, rendered in
-// memory from the release as the releases cache holds it (the render a
-// rulebook's gragas preset runs), and the project's own lint/project.yml, by
-// the slot lines the preset carries (internal/slots). Nothing is fetched and
-// nothing is added to the release: one that makes no such preset is not ready.
+// gragas preset in a project: the files the release its lock names places
+// there (spec S42), as the releases cache holds that release, written again
+// where one is gone or is not the release's. Nothing is fetched, no plugin is
+// opened, and the pin stays as it is.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -17,271 +14,171 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	"github.com/birdtable/gragas/internal/slots"
 )
 
-const (
-	// ProjectLintOverrides is the project's overrides of the preset's slots,
-	// below the folder that holds .gragas/.
-	ProjectLintOverrides = "lint/project.yml"
-)
-
-// NoLintPreset is a release that holds no preset for a project to extend: the
-// command writes nothing, and the preset is not added to the bundle by it.
-type NoLintPreset struct{ Release string }
-
-func (e *NoLintPreset) Error() string {
-	return fmt.Sprintf("release %s makes no lint preset for a project: no rule of it binds an entry of a tool whose installed plugin writes a preset a project extends", e.Release)
+// PresetStop is a project no file is placed in: not ready where there is none
+// to place or to compare, refused where the release is not fit to place one.
+// Why says so and Next is the way on. Nothing is written.
+type PresetStop struct {
+	Word      model.Word
+	Why, Next string
 }
 
-// Unwrap is ErrNotReady: the project cannot go on until a release that holds the preset is pinned.
-func (e *NoLintPreset) Unwrap() error { return ErrNotReady }
+func (e *PresetStop) Error() string { return e.Why }
 
-// ProjectPreset is the project's lint file as the release and the overrides
-// make it, and how the tree stands against it.
-type ProjectPreset struct {
-	// Release is the version of the release read.
-	Release string
-	// Root is the project's repository root, and Path the file below it.
-	Root model.Root
-	Path string
-	// Tool is the tool whose plugin made the preset.
-	Tool string
-	Data []byte
-	// State is same, differs (also a file that is not there), as a preset file's.
-	State PresetState
-	// New is that the file is not there.
-	New bool
-	// First says where a file that differs first differs, and Slot the slot
-	// that line lies in, "" for none.
-	First, Slot string
+// projectPlaces is a project at the release its lock names, and the files that
+// release places in it.
+type projectPlaces struct {
+	l     project.Loaded
+	lock  string // the lock's path, from the root
+	files []project.PlaceFile
+	// inputs are the pin and the lock, digested before anything was read by
+	// them, so a change to either after that refuses the write.
+	inputs []model.Input
 }
 
-// ReadProjectPreset joins the held release's preset with the project's
-// overrides and compares the result with the file in the tree.
-func ReadProjectPreset(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (ProjectPreset, error) {
+// readProjectPlaces reads the project at start and what the release its lock
+// names places in it.
+func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (projectPlaces, error) {
 	if err := ctx.Err(); err != nil {
-		return ProjectPreset{}, err
+		return projectPlaces{}, err
 	}
-	l, err := loadAtLock(ctx, p, start, pinFile, ask)
+	at, err := project.LoadPin(p.Tree, p.FileNames, start, pinFile)
 	if err != nil {
-		return ProjectPreset{}, err
+		return projectPlaces{}, projectNotReady(err)
 	}
-	base, err := lintRender(ctx, p, l, ask)
-	if err != nil {
-		return ProjectPreset{}, err
+	out := projectPlaces{lock: path.Join(at.Folder, ask.Files.Lock)}
+	if at.Pin.Version == "" {
+		return projectPlaces{}, &PresetStop{Word: model.NotReady, Why: at.PinPath + " names a folder, and only a release places a file in a project", Next: "gragas status"}
 	}
-	return projectPresetOf(p, l, base, ask.Files)
-}
-
-// presetBaseName is the one name the project's lint file takes, the base name
-// of the path the plugin gives, or a refusal: a path with no name, or a name
-// that is one of the engine's own project files (the overrides, the pin, the
-// lock, the waivers, the baselines, the state, the manifest), which a preset
-// never takes the place of. It is ErrNotReady, and says why.
-func presetBaseName(l project.Loaded, at string, files ProjectNames) (string, error) {
-	name := path.Base(at)
-	if at == "" || name == "." || name == ".." || name == "/" {
-		return "", fmt.Errorf("%w: the lint preset of release %s names no file (its path is %q)", ErrNotReady, l.Pin.Version, at)
-	}
-	// the two folders the engine keeps beside the preset's own: a write there
-	// meets a folder, so it is refused here, with the reason, and not as a failure
-	if slices.Contains([]string{path.Dir(ProjectLintOverrides), ".gragas"}, name) {
-		return "", fmt.Errorf("%w: the lint preset of release %s is named %s, the name of the project's own folder, and is not written over it", ErrNotReady, l.Pin.Version, name)
-	}
-	for _, own := range []string{ProjectLintOverrides, l.PinPath, files.Lock, files.Waivers, files.Baselines, files.State, files.Manifest} {
-		if own != "" && path.Base(own) == name {
-			return "", fmt.Errorf("%w: the lint preset of release %s is named %s, the name of the project's own file %s, and is not written over it", ErrNotReady, l.Pin.Version, name, own)
+	for _, f := range []string{at.PinPath, out.lock} {
+		in, err := inputOf(p.Tree, at.Root, f)
+		if err != nil {
+			return projectPlaces{}, err
 		}
+		out.inputs = append(out.inputs, in)
 	}
-	return name, nil
-}
-
-// projectPresetOf joins base, the release's preset, with the project's
-// overrides and compares the result with the file in the tree. files names the
-// engine's own project files, which the preset's name is never one of.
-func projectPresetOf(p port.Ports, l project.Loaded, base renderedLint, files ProjectNames) (ProjectPreset, error) {
-	name, err := presetBaseName(l, base.Path, files)
+	if out.l, err = loadAtLock(ctx, p, start, pinFile, ask); err != nil {
+		return projectPlaces{}, err
+	}
+	held, err := heldPlaces(out.l.Records.Lock, out.lock)
 	if err != nil {
-		return ProjectPreset{}, err
+		return projectPlaces{}, err
 	}
-	overrides := path.Join(l.Folder, ProjectLintOverrides)
-	project, err := p.Tree.Read(l.Root, overrides)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		project = []byte("{}\n") // a project that overrides nothing
-	case err != nil:
-		return ProjectPreset{}, fmt.Errorf("read %s: %w", overrides, err)
-	}
-	joined, err := slots.Join(base.Data, project, slots.Options{
-		Mark: slots.Mark, BaseName: "the lint preset of release " + l.Pin.Version, ProjectName: overrides,
-	})
+	got, err := releaseAtLock(ctx, p, out.l, ask)
 	if err != nil {
-		return ProjectPreset{}, &LintJoinError{Err: err}
+		return projectPlaces{}, err
 	}
-	out := ProjectPreset{Release: l.Pin.Version, Root: l.Root, Tool: base.Tool, Path: path.Join(l.Folder, name), Data: joined.Text, State: PresetSame}
-	have, err := p.Tree.Read(l.Root, out.Path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		out.State, out.New, out.First = PresetDiffers, true, "it is not there"
-	case err != nil:
-		return ProjectPreset{}, fmt.Errorf("read %s: %w", out.Path, err)
-	case !bytes.Equal(have, joined.Text):
-		out.State = PresetDiffers
-		n, first := firstDifferenceAt(have, joined.Text, "the release and "+ProjectLintOverrides+" make")
-		out.First = first
-		out.Slot = joined.In(n)
-		if out.Slot != "" {
-			out.First += "; it lies in slot " + out.Slot
-		} else {
-			out.First += "; it lies outside every slot"
-		}
+	pin := out.l.Pin
+	if out.files, err = placesOf(p.Tree, got.held); err != nil {
+		return projectPlaces{}, &PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
+			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}
+	}
+	if len(out.files) == 0 && !held {
+		return projectPlaces{}, &PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	return out, nil
 }
 
-// ProjectPresetReport is the answer of gragas preset --check in a project, the
-// report of a rulebook's with the one file.
-func ProjectPresetReport(m ProjectPreset) PresetReport {
-	return PresetReport{Compared: 1, Files: []PresetFileState{{Path: m.Path, Tool: m.Tool, State: m.State, First: m.First}}}
+// heldPlaces reports whether lock, read from file, holds a placed file, and
+// stops where the project has no lock.
+func heldPlaces(lock *model.LockRecord, file string) (bool, error) {
+	if lock == nil {
+		return false, &PresetStop{Word: model.NotReady, Why: "the project has no " + file + ", which holds each placed file by its digest", Next: "gragas init"}
+	}
+	return slices.ContainsFunc(lock.Tools, func(f model.LockFile) bool { return project.Placed(f.Path) }), nil
 }
 
-// PresetProject is the change that writes the project's lint file: the dry run
-// says whether it is new or differs, and --apply writes it through the one
-// write path. A file that is what the release and the overrides make is not
-// written again.
+// inputOf is the file at name as a plan's input, with no digest for one that
+// is not there.
+func inputOf(tree port.Tree, root model.Root, name string) (model.Input, error) {
+	data, err := tree.Read(root, name)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return model.Input{Path: name}, nil
+	case err != nil:
+		return model.Input{}, fmt.Errorf("%s could not be read: %w", name, err)
+	}
+	return model.Input{Path: name, Digest: apply.DigestBytes(data)}, nil
+}
+
+// ProjectPresetCheck compares each file the release of the lock places with
+// the one the project has, and writes nothing. The version is that release's.
+// What is no plain file differs, and the report says why.
+func ProjectPresetCheck(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (PresetReport, string, error) {
+	r, err := readProjectPlaces(ctx, p, start, pinFile, ask)
+	if err != nil {
+		return PresetReport{}, "", err
+	}
+	version := r.l.Pin.Version
+	rep := PresetReport{Compared: len(r.files), Files: []PresetFileState{}}
+	for _, f := range r.files {
+		shown := path.Join(r.l.Folder, f.Path())
+		one := PresetFileState{Path: shown, Tool: f.Tool, State: PresetSame}
+		have, there, why, err := readPlaced(p.Tree, r.l.Root, shown)
+		switch {
+		case err != nil:
+			return PresetReport{}, "", err
+		case why != "":
+			one.State, one.First = PresetDiffers, "it "+why
+		case !there:
+			one.State, one.First = PresetDiffers, "it is not there"
+		case digest.Prefixed(have) != digest.Prefixed(f.Data):
+			one.State, one.First = PresetDiffers, firstDifferenceAt(have, f.Data, "release "+version+" has")
+		}
+		rep.Files = append(rep.Files, one)
+	}
+	return rep, version, nil
+}
+
+// PresetProject is the change that places the files of the lock's release in
+// the project, with the digest of each in the lock, which is written last. A
+// file someone changed or wrote is refused by name, and nothing is written.
 func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFile string, pask ProjectAsk) (*Change, *model.Refusal, error) {
-	first, err := ReadProjectPreset(ctx, p, start, pinFile, pask)
+	first, err := readProjectPlaces(ctx, p, start, pinFile, pask)
 	if err != nil {
 		return nil, nil, err
 	}
-	var cur ProjectPreset
+	var targets []model.Target
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
-		Scope: []string{first.Path},
+		Scope: []string{placeScope(first.l.Folder), first.lock},
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			m, err := ReadProjectPreset(ctx, p, start, pinFile, pask)
+			r, err := readProjectPlaces(ctx, p, start, pinFile, pask)
 			if err != nil {
 				return model.Plan{}, err
 			}
-			cur = m
-			plan := model.Plan{Command: ask.Command}
-			line := m.Path + ": nothing to write: it is what the release and " + ProjectLintOverrides + " make"
-			have, err := p.Tree.Read(m.Root, m.Path)
-			in := model.Input{Path: m.Path}
-			if err == nil {
-				in.Digest = apply.DigestBytes(have)
-			}
-			plan.Inputs = []model.Input{in}
-			if m.State == PresetDiffers {
-				line = m.Path + ": differs"
-				if m.New {
-					line = m.Path + ": new"
-				}
-				plan.Delta.Changes = []model.Change{{Entity: "file:" + m.Path, Field: "content", After: "the lint file of release " + m.Release}}
-			}
-			plan.Sections = []model.Section{{Title: "Lint file", Lines: []string{line}}}
-			return plan, nil
+			var plan model.Plan
+			targets, plan, err = r.plan(p.Tree)
+			plan.Command = ask.Command
+			return plan, err
 		},
-		Render: func(model.Delta) ([]model.Target, error) {
-			if cur.State != PresetDiffers {
-				return nil, nil
-			}
-			var before model.Digest
-			if have, err := p.Tree.Read(cur.Root, cur.Path); err == nil {
-				before = apply.DigestBytes(have)
-			}
-			return []model.Target{{Path: cur.Path, Before: before, Data: cur.Data}}, nil
-		},
+		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
 	}
-	return NewChange(p, first.Root, spec), nil, nil
+	return NewChange(p, first.l.Root, spec), nil, nil
 }
 
-// LintJoinError is a release's preset and a project's overrides that do not
-// fit (a slot never ended, text for a slot the preset lacks): nothing is
-// written. It is ErrNotReady, and the error names the file to mend.
-type LintJoinError struct{ Err error }
-
-func (e *LintJoinError) Error() string { return e.Err.Error() }
-
-// Unwrap is the cause, and ErrNotReady.
-func (e *LintJoinError) Unwrap() []error { return []error{ErrNotReady, e.Err} }
-
-// renderedLint is the preset a project extends: its text, the path its plugin
-// gives it, and the tool that made it.
-type renderedLint struct {
-	Data       []byte
-	Path, Tool string
-}
-
-// lintRender is the preset the held release makes for a project to extend, the
-// render gragas preset runs in a rulebook (the plugin's Preset over the
-// bindings that ship, with the inputs of the release's presets folder), in
-// memory: nothing is written and nothing is fetched. The file is the one a
-// plugin that extends makes (the copy is the engine's to write again), by the
-// path the plugin gives. A release none of whose plugins write one is
-// NoLintPreset, and more than one is refused: the project's overrides name
-// the slots of one file.
-func lintRender(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (_ renderedLint, err error) {
-	book, err := bookAtLock(ctx, p, l, ask)
+// plan is what is written of the placed files, and the lock after them when
+// what it holds of them changes.
+func (r projectPlaces) plan(tree port.Tree) ([]model.Target, model.Plan, error) {
+	lock := *r.l.Records.Lock
+	placed, inputs, err := placing(tree, r.l.Root, r.l.Folder, r.files, lock.Tools, "gragas preset")
 	if err != nil {
-		return renderedLint{}, err
+		return nil, model.Plan{}, err
 	}
-	served, err := presetPlugins(ctx, p, l.Rulebook, book.Identity.Tested)
+	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed)}
+	if slices.Equal(placed.Tools, lock.Tools) {
+		return placed.Targets, pl, nil
+	}
+	lock.Tools = slices.Concat([]model.LockFile{}, placed.Tools)
+	data, err := project.WriteLockRecord(lock)
 	if err != nil {
-		return renderedLint{}, err
+		return nil, model.Plan{}, fmt.Errorf("preset: the lock: %w", err)
 	}
-	defer func() {
-		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
-			err = cerr
-		}
-	}()
-	chain, err := presetChain(ctx, p, l.Rulebook, book)
-	if err != nil {
-		return renderedLint{}, err
-	}
-	if err := settledIn(l.Pin.Version, chain, served); err != nil {
-		return renderedLint{}, err
-	}
-	gen, err := generatePresets(ctx, p, l.Rulebook, book, chain, served)
-	if err != nil {
-		return renderedLint{}, err
-	}
-	var out []renderedLint
-	for _, f := range gen.Files {
-		if !f.CopyOnce {
-			out = append(out, renderedLint{Data: f.File.Data, Path: f.File.Path, Tool: f.Tool})
-		}
-	}
-	return soleLint(l.Pin.Version, out)
-}
-
-// settledIn refuses the render of a release, "" for a book read whole, whose
-// chain has an open conflict on a tool of served. A release's bundle says a
-// decision for display only and not whose binding it names, so what the
-// release's own presets hold of the entry cannot be told from it, and a preset
-// that drops the entry or picks a side is never written.
-func settledIn(version string, chain model.Chain, served map[string]port.Plugin) error {
-	for _, c := range chain.Conflicts {
-		if _, ok := served[c.Entry.Tool]; ok && version != "" && c.Open() {
-			return fmt.Errorf("%w: %s, so no preset is made from it", ErrNotReady, link.UnsaidLine(c, version))
-		}
-	}
-	return nil
-}
-
-// soleLint is the one preset out holds: none is NoLintPreset, and more than
-// one is refused, since the project's overrides name the slots of one file.
-func soleLint(release string, out []renderedLint) (renderedLint, error) {
-	switch len(out) {
-	case 0:
-		return renderedLint{}, &NoLintPreset{Release: release}
-	case 1:
-		return out[0], nil
-	}
-	return renderedLint{}, fmt.Errorf("%w: release %s makes %d presets a project extends, and lint/project.yml names the slots of one", ErrNotReady, release, len(out))
+	pl.Delta.Changes = append(slices.Clone(pl.Delta.Changes), model.Change{Entity: "file:" + r.lock, Field: "content", After: "the digest of each file placed"})
+	return append(slices.Clone(placed.Targets), model.Target{Path: r.lock, Before: r.inputs[1].Digest, Data: data}), pl, nil
 }

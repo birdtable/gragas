@@ -18,7 +18,7 @@ const (
 	placedAt   = ".gragas/presets/standin/standin.conf"
 	placedText = "the release's own lines\n"
 	places     = `"delivery": "place", "extends": false, "place": ["standin.conf"], "setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}`
-	extending  = `"delivery": "none", "extends": true`
+	extending  = `"delivery": "none", "extends": true, "place": ["other.conf"]`
 )
 
 // shipsPlugin adds the plugin of tool as a built release ships it: its
@@ -263,6 +263,7 @@ func TestProjectInitRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 		"another tool":            {[]string{`"tool": "standin"`, `"tool": "stand"`, `"id": "standin"`, `"id": "stand"`}, "its manifest is of"},
 		"another version":         {[]string{`"version": "1.0.0"`, `"version": "1.0.1"`}, "its manifest is of"},
 		"another module":          {[]string{digest.Prefixed([]byte("\x00asm\x01\x00\x00\x00standin")), digest.Prefixed([]byte("x"))}, "another module"},
+		"no grant of its tool":    {[]string{`"id": "standin"`, `"id": "stand"`}, "no grant's id is"},
 		"an older contract":       {[]string{`"contract": 3`, `"contract": 2`}, "contract"},
 		"a name of two steps":     {[]string{`"place": ["standin.conf"]`, `"place": ["../standin.conf"]`}, "place"},
 		"a file it does not ship": {[]string{`"place": ["standin.conf"]`, `"place": ["standin.conf", "more.conf"]`}, "presets/standin/more.conf"},

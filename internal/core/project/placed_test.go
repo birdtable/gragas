@@ -145,18 +145,11 @@ func TestAPlacedFileIsNamedFromTheRoot(t *testing.T) {
 // before. Risk: a release's own data picks a path outside the folder.
 func TestAPlacedNameIsOneStep(t *testing.T) {
 	t.Parallel()
-	for _, f := range []project.PlaceFile{
-		{Tool: "alpha", Name: "../../pin.json"},
-		{Tool: "alpha", Name: ".."},
-		{Tool: "alpha", Name: "a/b"},
-		{Tool: "alpha", Name: `a\b`},
-		{Tool: "alpha", Name: ""},
-		{Tool: "alpha", Name: "a\x00b"},
-		{Tool: "..", Name: "a.json"},
-		{Tool: "/etc", Name: "a.json"},
-	} {
-		if got, err := project.PlaceFiles("", []project.PlaceFile{f}, nil, nil); err == nil || len(got.Targets) != 0 {
-			t.Errorf("%q of %q = %+v, %v; want it refused", f.Name, f.Tool, got, err)
+	for _, step := range []string{"../../pin.json", "..", ".", "a/b", "/a", "a\\", "", "a\x00b"} {
+		for _, f := range []project.PlaceFile{{Tool: "alpha", Name: step}, {Tool: step, Name: "a.json"}} {
+			if got, err := project.PlaceFiles("", []project.PlaceFile{f}, nil, nil); err == nil || len(got.Targets) != 0 {
+				t.Errorf("%q of %q = %+v, %v; want it refused", f.Name, f.Tool, got, err)
+			}
 		}
 	}
 	twice := append(placedAs("a"), placedAs("b")...)

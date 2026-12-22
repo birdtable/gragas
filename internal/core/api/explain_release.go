@@ -22,6 +22,17 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		return rep.Book, err
 	}
+	got, err := releaseAtLock(ctx, p, l, ask)
+	if err != nil {
+		return model.Book{}, err
+	}
+	book := bundleBook(got.doc)
+	return book, bundleReady(book, l)
+}
+
+// releaseAtLock is the release l holds, a release pin's, as the releases cache
+// has it. One that is not there, or is not the one held, is ErrNotReady.
+func releaseAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
 	// The copy is read through readPinned, the one path: held to the content
 	// hash of the pin AtLock gave it, and to its digest list. The cache alone
 	// is read, nothing is fetched.
@@ -32,12 +43,11 @@ func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		if errors.Is(err, ErrNotReady) {
-			return model.Book{}, err
+			return pinnedRelease{}, err
 		}
-		return model.Book{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
+		return pinnedRelease{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
 	}
-	book := bundleBook(got.doc)
-	return book, bundleReady(book, l)
+	return got, nil
 }
 
 // bundleReady is bookReady for a book read from a bundle: a release was
