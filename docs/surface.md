@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ff0e755789a0142331f7aa0d4dc1715f94c3441a34fa35cdd4cee3b99f24e4f9`
+Listing digest: `sha256:5075057b29a86a9e69ea8f228b65132c95a8bcd5bf9cd0623eb85bad72bbcfe5`
 
-Listing sum: `ce52427f997690f6d69409ea94388b954fb384d5736f7481be77ee142f27421d`
+Listing sum: `8436330d2b0703b0c18431d81e70336a3add222a23221c898bb177b1b7bc208d`
 
 ## internal/port
 
@@ -200,7 +200,7 @@ Listing sum: `ce52427f997690f6d69409ea94388b954fb384d5736f7481be77ee142f27421d`
 
 ## internal/model
 
-780 exported names.
+793 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -361,6 +361,8 @@ Listing sum: `ce52427f997690f6d69409ea94388b954fb384d5736f7481be77ee142f27421d`
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
 - `DeclaredTags` (func) **experimental**: `func(parts, kinds []string) []string` - DeclaredTags are parts and kinds as a pin declares them.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
+- `DefaultCopyThreshold` (const) **experimental**: `= 5000` - gragas's own values, which hold where nothing else sets one.
+- `DefaultSizeGuard` (const) **experimental**: `= 4000` - gragas's own values, which hold where nothing else sets one.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
 - `Dependency` (type) **experimental**: `struct{Name string; Version string; Ecosystem Ecosystem; Replaced bool}` - Dependency is one dependency a project's manifest names: the name and the version as the manifest writes them, and the ecosystem whose manifest it is.
@@ -458,6 +460,10 @@ Listing sum: `ce52427f997690f6d69409ea94388b954fb384d5736f7481be77ee142f27421d`
 - `Format3Words` (func) **experimental**: `func() []string` - Format3Words is every backs word format 3 takes, in its schema's order: the table's words, with threshold read only.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
+- `FromDefault` (const) **experimental**: `SettingSource = "default"` - The sources of a setting, each over the ones before it.
+- `FromFlag` (const) **experimental**: `SettingSource = "flag"` - The sources of a setting, each over the ones before it.
+- `FromProject` (const) **experimental**: `SettingSource = "project"` - The sources of a setting, each over the ones before it.
+- `FromRulebook` (const) **experimental**: `SettingSource = "rulebook"` - The sources of a setting, each over the ones before it.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
 - `GateBaselineGrown` (const) **experimental**: `GateKind = "baseline-grown"` - GateBaselineGrown is a baseline whose count is above the one it holds at the merge base: a count may only shrink (spec 16.7).
 - `GateBaselinePastZeroBy` (const) **experimental**: `GateKind = "baseline-past-zero-by"` - GateBaselinePastZeroBy is a baseline of the project's that still counts something past its zero-by (spec 16.7).
@@ -727,8 +733,9 @@ Listing sum: `ce52427f997690f6d69409ea94388b954fb384d5736f7481be77ee142f27421d`
 - `ProveLink` (type) **experimental**: `struct{Tool, Folder string; Unnamed bool; Stands bool}` - ProveLink is a tool whose cases link a folder of the project.
 - `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **experimental**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
-- `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Missing []MissingTag}` - QueryAnswer is what the store answered.
-- `QueryAsk` (type) **experimental**: `struct{SQL string; Files []string; Params []QueryParam}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
+- `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Missing []MissingTag; Findings []Finding; Cut *QueryCut}` - QueryAnswer is what the store answered.
+- `QueryAsk` (type) **experimental**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
+- `QueryCut` (type) **experimental**: `struct{From, Total int; Tokens, Limit int}` - QueryCut is the part of an answer that the size guard let through.
 - `QueryFiles` (const) **experimental**: `= "files"` - QueryFiles is the name a query reads the paths it was given by, as the list $files.
 - `QueryParam` (type) **experimental**: `struct{Name, Value string}` - QueryParam is one value of a query and the name it is bound to.
 - `QueryStopped` (type) **experimental**: `struct{Why string; Err error}` - QueryStopped is Rulebook.Select's error for a statement that was run and did not answer: one the engine refuses, such as a table that is not there, or one past a limit.
@@ -825,6 +832,12 @@ Listing sum: `ce52427f997690f6d69409ea94388b954fb384d5736f7481be77ee142f27421d`
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
+- `Setting` (type) **experimental**: `struct{Value int; From SettingSource}` - Setting is one setting in force.
+- `SettingCopyThreshold` (const) **experimental**: `= "copy_threshold_rows"` - SettingCopyThreshold is the number of rows of a rulebook at which the store starts to keep a copy of it.
+- `SettingNames` (func) **experimental**: `func() []string` - SettingNames are every setting there is, in name order.
+- `SettingSizeGuard` (const) **experimental**: `= "size_guard_tokens"` - SettingSizeGuard is the size guard of an answer, in tokens.
+- `SettingSource` (type) **experimental**: `string` - SettingSource is where the value of a setting in force came from.
+- `Settings` (type) **experimental**: `struct{SizeGuard Setting; CopyThreshold Setting}` - Settings are the settings in force for one run.
 - `Severities` (func) **experimental**: `func() []Severity` - Severities is the closed set a tool reports at, the strongest first.
 - `Severity` (type) **experimental**: `string` - Severity is how loudly a tool reports a binding's entry.
 - `SeverityError` (const) **experimental**: `Severity = "error"` - The three severities a tool reports at, and off.
@@ -2039,6 +2052,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
 - step `002a6cdf3e8693f582738f8216942c431e2417c66b0519dbdb042f535268a9d2` one SELECT over a rulebook's tables: the port gains Named, a param bound to its placeholder by name, and the model QueryAsk, QueryParam, QueryAnswer and QueryFiles, which the query command asks with and is answered by. Experimental.
+- step `8f0204e77d51a83f181c6040b9d8fe9bd406c31970dab24b05f5203263ba9fb6` model gains Settings, Setting, SettingSource, SettingNames, the two setting names, their two defaults and the four sources a value may come from: one resolver reads a rulebook's and a project's settings. Experimental.
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
 - step `8256e4e1ee8edab26b0b6ff20eaabc117559fd8c6d8fca7c7638502d672b783d` the model gains QueryStopped, why a statement the store ran did not answer, in words for a person. Experimental.
+- step `26e1eba6143eca7ad2d3c7acd05ea9391722da3b3ed7f5bcc744696b24da3eba` gragas query is held to the size guard: the query takes settings given by flag and a number of rows to leave out, and the answer carries the settings file's findings and what the guard cut; a refused setting value has its own error. Experimental.

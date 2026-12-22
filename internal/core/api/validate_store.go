@@ -93,5 +93,22 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFil
 		}
 		return []model.Finding{{Entity: TablesEntity, Msg: names.Mask(msg)}}, nil
 	}
-	return nil, nil
+	return savedQueryFindings(p.Assets, files, names.Mask)
+}
+
+// savedQueryFindings are the findings of the rulebook's saved queries. The
+// shipped queries are read only for a rulebook that has a file of its own.
+func savedQueryFindings(assets port.Assets, files []model.StoreFile, mask func(string) string) ([]model.Finding, error) {
+	own := contract.TableFiles()["saved_queries"]
+	if !slices.ContainsFunc(files, func(f model.StoreFile) bool { return f.Name == own }) {
+		return nil, nil
+	}
+	_, findings, err := SavedQueries(assets, files)
+	if err != nil {
+		return nil, fmt.Errorf("validate: %w", err)
+	}
+	for i := range findings {
+		findings[i].Entity, findings[i].Msg = mask(findings[i].Entity), mask(findings[i].Msg)
+	}
+	return findings, nil
 }

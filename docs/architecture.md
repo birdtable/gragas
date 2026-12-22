@@ -260,6 +260,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `waivers.yaml` | a project | a file of the project the engine works on |
 | `baselines.yaml` | a project | a file of the project the engine works on |
 | `.gragas/report.json` | a project | a file of the project the engine works on |
+| `.gragas/settings.json` | a project | a file of the project the engine works on |
 | `report.json` | a project | a file of the project the engine works on |
 
 ## 4. Ports and adapters
@@ -476,7 +477,7 @@ The engine reads the current and previous major format version [store.schemas.2]
 
 The pin, `.gragas/pin.json`, is one JSON object on one line in the canonical form go-files' `jsonl` writes and reads: no space outside its strings, its members in byte order and a newline at its end. Its keys are `format` (the whole number 1, as the lock's), `rulebook`, `source`, `tags`, `version`, `content_hash` and `key`. `tags` is one list of `dimension:name`, none twice, of the dimensions `part` (at least one) and `kind`; anything else is refused by name. A line in any other form is refused at line 1, a newer format ends "not ready", and a `.gragas/pin.yaml` where no pin.json lies is refused by its name, since this gragas follows no YAML pin: it reads it only to fill the `gragas init --kind project` line that sets the project up again.
 
-`.gragas/pin.json` (16.2), `.gragas/lock.json` (16.3), `.gragas/history.jsonl` (one line for each yes, S43), `.gragas/waivers.yaml` (16.6), `.gragas/baselines.yaml` (16.7, only for tools with no file of their own), `.gragas/report.json` (16.8), `.gragas/presets/<tool>/` (copied presets, owned by the project after the copy), and `<package>/.gragas/manifest.yaml` (16.5) in a monorepo. Nothing else is written in a project except the opted-in agent folders and the review file (domain 8's invariant). The review file is named by its reviewer format: the plain Markdown format (`review-md`) writes REVIEW.md at the project root, the format chosen in the lock is the opt-in for that path, and an existing REVIEW.md the lock's sums do not list is named in the plan and replaced only on a yes (S17), and `.gragas/state.yaml` (16.4), which init's printed ignore line keeps out of version control (A17).
+`.gragas/pin.json` (16.2), `.gragas/lock.json` (16.3), `.gragas/history.jsonl` (one line for each yes, S43), `.gragas/waivers.yaml` (16.6), `.gragas/baselines.yaml` (16.7, only for tools with no file of their own), `.gragas/report.json` (16.8), `.gragas/settings.json` (its own settings, written by a person), `.gragas/presets/<tool>/` (copied presets, owned by the project after the copy), and `<package>/.gragas/manifest.yaml` (16.5) in a monorepo. Nothing else is written in a project except the opted-in agent folders and the review file (domain 8's invariant). The review file is named by its reviewer format: the plain Markdown format (`review-md`) writes REVIEW.md at the project root, the format chosen in the lock is the opt-in for that path, and an existing REVIEW.md the lock's sums do not list is named in the plan and replaced only on a yes (S17), and `.gragas/state.yaml` (16.4), which init's printed ignore line keeps out of version control (A17).
 
 ### 7.3 The contract: one schema source, generated types
 

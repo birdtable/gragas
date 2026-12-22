@@ -189,6 +189,25 @@ keeps is a row of `config.Persisted`: the file, the command that writes it, whet
 rebuilt, and how a write lands (architecture 5.5). A test runs every command that writes over the
 in-memory ports and fails on a written path the table does not hold.
 
+## A rulebook's and a project's settings
+
+Two settings decide what an answer about rules holds, and a rulebook and a project may set them.
+Each source is over the ones before it: gragas's own value, the rulebook's `settings` row, the
+project's `.gragas/settings.json`, then the flag of the call. The one in force is kept with the
+source it came from.
+
+| setting | gragas's own | what it is |
+| --- | --- | --- |
+| `size_guard_tokens` | 4000 | the size guard of an answer, in tokens |
+| `copy_threshold_rows` | 5000 | the number of rows of a rulebook at which the store starts to keep a copy of it; a first number, not measured yet |
+
+A rulebook's table has one row a setting, with its `name` and its `value`. A project's file is one
+JSON object on one line, such as `{"size_guard_tokens":2000}`. Each value is a whole number of 1 or more.
+A rulebook row naming a setting there is not is refused when the rulebook loads. In a project's file
+such a name is a finding with the file, the name and the known names, printed by each command that
+reads the file, and the rest of the file counts. A value of another kind or below 1 is refused, and
+so is a file that is not one object on one line: gragas's own value does not stand in for it.
+
 ## Known limits
 
 - A refusal that a run ends on prints before the command runs, so `gragas --help` still prints

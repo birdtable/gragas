@@ -1,0 +1,100 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/host/store"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// TestARulebooksSettingsRowsMoveTheSettingsInForce: the rows of a rulebook
+// load into the settings table and count, under the project's file; a row of a
+// setting there is not is refused by the store.
+func TestARulebooksSettingsRowsMoveTheSettingsInForce(t *testing.T) {
+	t.Parallel()
+	load := func(data string) (model.Settings, error) {
+		rb, err := store.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), nil, nil,
+			[]model.StoreFile{{Name: "settings.jsonl", Data: []byte(data)}})
+		if err != nil {
+			return model.Settings{}, err
+		}
+		defer func() {
+			if err := rb.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
+		got, findings, err := coreapi.SettingsInForce(t.Context(), rb,
+			fstest.MapFS{".gragas/settings.json": {Data: []byte(`{"size_guard_tokens":900}` + "\n")}}, nil)
+		if len(findings) != 0 {
+			t.Errorf("findings %v, want none", findings)
+		}
+		return got, err
+	}
+	got, err := load(`{"name":"copy_threshold_rows","value":7}` + "\n" + `{"name":"size_guard_tokens","value":8000}` + "\n")
+	want := model.Settings{
+		SizeGuard:     model.Setting{Value: 900, From: model.FromProject},
+		CopyThreshold: model.Setting{Value: 7, From: model.FromRulebook},
+	}
+	if err != nil || got != want {
+		t.Errorf("settings %+v, %v; want %+v", got, err, want)
+	}
+	if _, err := load(`{"name":"size_gaurd_tokens","value":7}` + "\n"); err == nil {
+		t.Error("a row naming a setting there is not was loaded")
+	}
+}
+
+// TestAProjectSettingThatIsUnknownIsAFindingAndTheRestCounts: a name no
+// setting has is reported with the file and the known names, and the call goes
+// on.
+func TestAProjectSettingThatIsUnknownIsAFindingAndTheRestCounts(t *testing.T) {
+	t.Parallel()
+	got, findings, err := settingsOfAProject(t, `{"size_gaurd_tokens":1,"size_guard_tokens":900}`, nil)
+	if err != nil || got.SizeGuard != (model.Setting{Value: 900, From: model.FromProject}) {
+		t.Fatalf("settings %+v, %v", got, err)
+	}
+	if len(findings) != 1 || findings[0].File != ".gragas/settings.json" ||
+		!strings.Contains(findings[0].Msg, `"size_gaurd_tokens"`) || !strings.Contains(findings[0].Msg, "copy_threshold_rows, size_guard_tokens") {
+		t.Errorf("findings %+v", findings)
+	}
+}
+
+// TestASettingThatCannotBeHeldIsRefusedNotDefaulted: a value of another kind,
+// or a guard of 0 or less, ends the call.
+func TestASettingThatCannotBeHeldIsRefusedNotDefaulted(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		file  string
+		flags map[string]int
+	}{
+		{"text for a number", `{"size_guard_tokens":"900"}`, nil},
+		{"a guard of nothing", `{"size_guard_tokens":0}`, nil},
+		{"a guard under nothing", `{"size_guard_tokens":-5}`, nil},
+		{"a flag of nothing", "", map[string]int{model.SettingSizeGuard: 0}},
+	} {
+		if got, _, err := settingsOfAProject(t, c.file, c.flags); err == nil {
+			t.Errorf("%s: answered %+v, want an error", c.name, got)
+		}
+	}
+}
+
+// settingsOfAProject is the settings in force over an empty rulebook for a
+// project whose settings file holds file.
+func settingsOfAProject(t *testing.T, file string, flags map[string]int) (model.Settings, []model.Finding, error) {
+	t.Helper()
+	rb, err := store.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return coreapi.SettingsInForce(t.Context(), rb,
+		fstest.MapFS{".gragas/settings.json": {Data: []byte(file)}}, flags)
+}

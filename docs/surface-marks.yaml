@@ -601,6 +601,8 @@ changes:
     reason: "model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental."
   - step: "002a6cdf3e8693f582738f8216942c431e2417c66b0519dbdb042f535268a9d2"
     reason: "one SELECT over a rulebook's tables: the port gains Named, a param bound to its placeholder by name, and the model QueryAsk, QueryParam, QueryAnswer and QueryFiles, which the query command asks with and is answered by. Experimental."
+  - step: "8f0204e77d51a83f181c6040b9d8fe9bd406c31970dab24b05f5203263ba9fb6"
+    reason: "model gains Settings, Setting, SettingSource, SettingNames, the two setting names, their two defaults and the four sources a value may come from: one resolver reads a rulebook's and a project's settings. Experimental."
   - step: "0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf"
     reason: "model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental."
   - step: d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559

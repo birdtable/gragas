@@ -371,6 +371,16 @@ COMMENT ON COLUMN rules.status IS 'where it is in its life';
 COMMENT ON COLUMN rules.origin IS 'written for this rulebook, or carried from an older one';
 COMMENT ON COLUMN rules.replaced_by_rule_id IS 'the rule that replaces this one, when it is retired';
 COMMENT ON COLUMN rules.review_by IS 'the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding';
+CREATE TABLE IF NOT EXISTS saved_queries (
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  description VARCHAR NOT NULL CHECK (description <> ''),
+  sql VARCHAR NOT NULL CHECK (sql <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE saved_queries IS 'saved_queries are the queries the rulebook adds to gragas''s own, each run by its name.';
+COMMENT ON COLUMN saved_queries.name IS 'what the query is run by';
+COMMENT ON COLUMN saved_queries.description IS 'what the query answers';
+COMMENT ON COLUMN saved_queries.sql IS 'the one SELECT that answers it';
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id VARCHAR NOT NULL,
   tag_id VARCHAR NOT NULL,
@@ -389,6 +399,14 @@ CREATE TABLE IF NOT EXISTS scopes (
 COMMENT ON TABLE scopes IS 'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
 COMMENT ON COLUMN scopes.scope_id IS 'the scope''s own name, assigned in the rulebook';
 COMMENT ON COLUMN scopes.description IS 'where it applies';
+CREATE TABLE IF NOT EXISTS settings (
+  name VARCHAR NOT NULL CHECK (name IN ('copy_threshold_rows', 'size_guard_tokens')),
+  value BIGINT NOT NULL CHECK (value >= 1),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE settings IS 'settings are the settings a rulebook sets for the projects it judges, each over gragas''s own value.';
+COMMENT ON COLUMN settings.name IS 'the setting';
+COMMENT ON COLUMN settings.value IS 'the setting''s value: a number of 1 or more';
 CREATE TABLE IF NOT EXISTS sources (
   source_id VARCHAR NOT NULL CHECK (source_id <> ''),
   kind VARCHAR NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
