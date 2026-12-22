@@ -24,6 +24,7 @@ func nextOrder() []nextRow {
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},
 		{model.CauseText, "fix the text the ending names: it must be there, readable, under 8 MiB, owned by this account and not writable by others", "the names check reads the texts named"},
+		{model.CauseFile, "make each file the ending names readable and under 8 MiB, or take it out of the change", "a file that was not counted may hold a new line"},
 	}
 }
 

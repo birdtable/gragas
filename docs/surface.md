@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:815b124653fcd915e1e189e4a7fc4c3d3c273692f058ea23eab2f49eb5879e2f`
+Listing digest: `sha256:a11e3d7cb7edfbccd5c9345276a2b3f16c09b6eac6c6347da605802a5e2b6ca1`
 
-Listing sum: `dc418202447af0b0d8a9cf4b0d3780ecc50107cd6f84d79b9464be5b8ffedee8`
+Listing sum: `d7a7eeeda1341fa94a48fda468f0dd28297928e73bebc86f7c2a100ed9085463`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `dc418202447af0b0d8a9cf4b0d3780ecc50107cd6f84d79b9464be5b8ffedee8`
 
 ## internal/model
 
-791 exported names.
+792 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -253,6 +253,7 @@ Listing sum: `dc418202447af0b0d8a9cf4b0d3780ecc50107cd6f84d79b9464be5b8ffedee8`
 - `CacheKindRow` (type) **experimental**: `` struct{Kind string `json:"kind"`; Holds string `json:"holds"`; Built bool `json:"built"`; Files int `json:"files"`; Size *int64 `json:"size"`; SizeNote string `json:"size_note,omitempty"`; Oldest *int64 `json:"oldest"`; Age *int64 `json:"age"`; OldestNote string `json:"oldest_note,omitempty"`; Open *int `json:"open,omitempty"`; ClearedAfter string `json:"cleared_after"`} `` - CacheKindRow is one kind.
 - `CacheListing` (type) **experimental**: `` struct{Schema int `json:"schema"`; Keep string `json:"keep"`; Kinds []CacheKindRow `json:"kinds"`} `` - CacheListing is the answer: one row a kind, in the order asked.
 - `CauseBase` (const) **experimental**: `GateCause = "base"` - CauseBase: the merge base of HEAD and the base ref could not be found.
+- `CauseFile` (const) **experimental**: `GateCause = "file"` - CauseFile: a file that is new or changed since the merge base could not be read, or is past the read cap, so it was not counted.
 - `CauseHistory` (const) **experimental**: `GateCause = "history"` - CauseHistory: the repository's history could not be opened or read (no git is named, git refused, or its files could not be listed or read).
 - `CauseNamesList` (const) **experimental**: `GateCause = "names-list"` - CauseNamesList: the names list that is named could not be read.
 - `CauseText` (const) **experimental**: `GateCause = "text"` - CauseText: a text the person named could not be read.
@@ -2081,3 +2082,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
 - step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.
 - step `f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068` model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental.
+- step `fb666ceb5cb92ef8719f2e595bb95c3b64782119cc66f0d3e7c551b34909757b` model gains CauseFile, listed by GateCauses: a counted file that is new or changed and was not counted ends the run not ready, and the Next line follows the cause. Experimental.

@@ -50,6 +50,14 @@ func (r *repoRun) unfolded(rows []audit.NotChecked) {
 	}
 }
 
+// gap says a file of a check was not judged and may hold what the check looks
+// for: the rest was judged, and the run ends not ready where a rule binds the
+// check.
+func (r *repoRun) gap(key string, cause model.GateCause, why string) {
+	r.cannot(key, cause, why)
+	r.Rows[len(r.Rows)-1].Partial = true
+}
+
 // cannot says a whole check could not be made for a cause the project can
 // cure. When a rule binds the check the row halts the run: it ends not ready,
 // since a check not made is no pass, and the row carries cause for the caller

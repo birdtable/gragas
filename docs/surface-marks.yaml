@@ -653,3 +653,5 @@ changes:
     reason: "the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental."
   - step: "f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068"
     reason: "model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental."
+  - step: "fb666ceb5cb92ef8719f2e595bb95c3b64782119cc66f0d3e7c551b34909757b"
+    reason: "model gains CauseFile, listed by GateCauses: a counted file that is new or changed and was not counted ends the run not ready, and the Next line follows the cause. Experimental."

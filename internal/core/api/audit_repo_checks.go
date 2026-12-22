@@ -133,8 +133,12 @@ func (a RepoAudit) counted(p string) bool {
 // no object id of its own.
 //
 // A counted file that cannot be read, in the work tree (lost) or at the merge
-// base, or that is past maxRead there, is left out of both sides and named in
-// a row of its own: its lines on one side alone would hide or make a rise.
+// base, or that is past maxRead, is left out of both sides and named in a row
+// of its own: its lines on one side alone would hide or make a rise. The row
+// ends the run not ready, since its lines were judged by nothing, unless git's
+// id says the file is as at the merge base, or it was deleted and is past
+// maxRead there: neither can hold a new line. The other files are counted all
+// the same.
 //
 // The take's read and git's hash are two reads of the work tree, made one
 // after the other. A file edited between them that is back at its base
@@ -167,15 +171,14 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 			head = append(head, t.Counted...)
 		}
 	}
-	for _, p := range slices.Sorted(maps.Keys(lost)) {
-		if a.counted(p) {
-			delete(object, p)
-			r.part(audit.KeyCounts, p+" "+lost[p]+" and was not counted")
-		}
-	}
+	r.leaveOut(ctx, a, lost, object)
 	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
 	was := unchanged(ctx, a, takes, object)
-	counted, left, ok := r.baseCounts(ctx, a, base, object)
+	held := map[string]bool{}
+	for _, t := range takes {
+		held[t.Path] = true
+	}
+	counted, left, ok := r.baseCounts(ctx, a, base, object, held)
 	if !ok {
 		return
 	}
@@ -184,10 +187,29 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 	r.Findings = append(r.Findings, a.compare(was, head, adopting)...)
 }
 
+// leaveOut takes each counted file of lost out of object and names it in a
+// row, which ends the run not ready unless git's id says the file is as at the
+// merge base.
+func (r *repoRun) leaveOut(ctx context.Context, a RepoAudit, lost, object map[string]string) {
+	for _, p := range slices.Sorted(maps.Keys(lost)) {
+		if !a.counted(p) {
+			continue
+		}
+		why := p + " " + lost[p] + " and was not counted"
+		if id := object[p]; id != "" && slices.Equal(workObjects(ctx, a, []take{{Path: p}}), []string{id}) {
+			r.part(audit.KeyCounts, why)
+		} else {
+			r.gap(audit.KeyCounts, model.CauseFile, why)
+		}
+		delete(object, p)
+	}
+}
+
 // baseCounts is the counted lines of each file of object at the merge base,
 // and the paths it left out: one that could not be read or is past maxRead,
-// each named in a row. ok is false where the run is over.
-func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, object map[string]string) (was []audit.Counted, left map[string]bool, ok bool) {
+// each named in a row. held is the paths the work tree was read at. ok is
+// false where the run is over.
+func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, object map[string]string, held map[string]bool) (was []audit.Counted, left map[string]bool, ok bool) {
 	count := audit.NewCounter(countings(a.Counting))
 	left = map[string]bool{}
 	for _, p := range slices.Sorted(maps.Keys(object)) {
@@ -198,10 +220,15 @@ func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, obje
 			return nil, nil, false
 		case err != nil:
 			left[p] = true
-			r.part(audit.KeyCounts, p+" could not be read at the merge base and was not counted: "+err.Error())
+			r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
 		case len(b) > maxRead:
 			left[p] = true
-			r.part(audit.KeyCounts, p+" "+pastCap()+" at the merge base and was not counted")
+			why := p + " " + pastCap() + " at the merge base and was not counted"
+			if held[p] {
+				r.gap(audit.KeyCounts, model.CauseFile, why)
+			} else {
+				r.part(audit.KeyCounts, why)
+			}
 		default:
 			was = append(was, count(audit.Doc{Path: p, Text: string(b)})...)
 		}

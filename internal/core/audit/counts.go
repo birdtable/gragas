@@ -352,14 +352,15 @@ func scalarLine(scalars []ordered.Scalar, next, key int, s string) (line, after 
 
 // CheckCounts is the count check against the merge base: a count of any of
 // the four kinds that is higher in head than in base is a finding for each
-// line of head that base does not match, with the line, and a loosening line
+// line of head that base does not match, and a loosening line
 // of head that base does not match is one whatever the count, since a
 // changed value is a looser one as often as not (a keep-list shortened, a
 // revision moved). Lines are matched by what they say and not where they
 // stand, so a moved line is not a new one and a removed one lowers its
 // count. Nothing is stored: base is read from the merge base every time. A
-// kind whose key no rule binds is no finding. A directive's finding holds no
-// line of the file, since a line may hold a secret.
+// kind whose key no rule binds is no finding. The finding of an
+// exclusion or a loosening holds the config's value; of a directive or a skip
+// it holds no line of the file, since a line may hold a secret.
 func CheckCounts(rules RepoRules, base, head []Counted) []Finding {
 	var out []Finding
 	have := map[string]int{}
@@ -386,7 +387,7 @@ func CheckCounts(rules RepoRules, base, head []Counted) []Finding {
 			continue
 		}
 		msg := fmt.Sprintf("is a new %s (%d against %d at the merge base)", c.Kind, now[c.Kind], total[c.Kind])
-		if key != KeyDirective {
+		if c.Kind == KindExclusion || c.Kind == KindLoosening {
 			msg += ": " + c.Text
 		}
 		out = append(out, found(rules, key, c.File, c.Line, msg))

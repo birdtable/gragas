@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -57,31 +58,42 @@ func pairAudit(t *testing.T, base, work map[string]string) coreapi.RepoAudit {
 	return coreapi.RepoAudit{History: w.Ports().History, FileNames: w.Ports().FileNames, Root: root, Rules: rules(), Counting: linterCounting(), Src: src}
 }
 
-// TestAFileThatCannotBeReadIsLeftOutOfTheCountOnBothSides: a file past the
-// read cap or one that cannot be read, at the merge base or in the work tree,
-// is named as not counted, its lines stand on neither side, and every other
-// file is still counted. Planted failures: a base file past the cap stops
-// every count; a work file past the cap leaves its base lines in the total,
-// so a new directive elsewhere is hidden.
-func TestAFileThatCannotBeReadIsLeftOutOfTheCountOnBothSides(t *testing.T) {
+// TestACountedFileThatCannotBeCounted: one that differs from the merge base and
+// cannot be counted on a side, or is new and cannot be read, ends the run not
+// ready and is named; one that is as at the merge base, or was deleted, is a
+// part row. Every other file is counted all the same. Planted failures: a part
+// row for a changed file, which ends the run done with a new directive in it;
+// a run that stops at the first such file.
+func TestACountedFileThatCannotBeCounted(t *testing.T) {
 	t.Parallel()
 	past := directive + "// " + strings.Repeat("a", 8<<20) + "\n"
+	unopened := func(a *coreapi.RepoAudit) { a.Src = noOpen{a.Src.(fstest.MapFS), "a.go"} }
+	noBase := func(a *coreapi.RepoAudit) { a.History = noBlob{a.History, "a.go"} }
 	for _, tc := range []struct {
 		name, base, work, why string
+		cause                 model.GateCause // "" where the run ends done
 		change                func(*coreapi.RepoAudit)
 	}{
-		{"past the cap at the base", past, directive, "a.go is larger than 8 MiB at the merge base and was not counted", nil},
-		{"past the cap in the work tree", directive, past, "a.go is larger than 8 MiB and was not counted", nil},
-		{"unreadable at the base", keptLength, directive, "a.go could not be read at the merge base and was not counted", func(a *coreapi.RepoAudit) {
-			a.History = noBlob{a.History, "a.go"}
-		}},
-		{"unreadable in the work tree", directive, directive, "a.go could not be read and was not counted", func(a *coreapi.RepoAudit) {
-			a.Src = noOpen{a.Src.(fstest.MapFS), "a.go"}
-		}},
+		{"changed and past the cap", keptLength, past, "a.go is larger than 8 MiB and was not counted", model.CauseFile, nil},
+		{"new and past the cap", "", past, "a.go is larger than 8 MiB and was not counted", model.CauseFile, nil},
+		{"unchanged and past the cap", past, past, "a.go is larger than 8 MiB and was not counted", "", nil},
+		{"changed and unreadable", keptLength, directive, "a.go could not be read and was not counted", model.CauseFile, unopened},
+		{"new and unreadable", "", directive, "a.go could not be read and was not counted", model.CauseFile, unopened},
+		{"unchanged and unreadable", directive, directive, "a.go could not be read and was not counted", "", unopened},
+		{"changed, past the cap at the base", past, directive, "a.go is larger than 8 MiB at the merge base and was not counted", model.CauseFile, nil},
+		{"deleted, past the cap at the base", past, "", "a.go is larger than 8 MiB at the merge base and was not counted", "", nil},
+		{"changed, unreadable at the base", keptLength, directive, "a.go could not be read at the merge base and was not counted", model.CauseHistory, noBase},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			a := pairAudit(t, map[string]string{"a.go": tc.base, "b.go": keptLength}, map[string]string{"a.go": tc.work, "b.go": directive})
+			base, work := map[string]string{"b.go": keptLength}, map[string]string{"b.go": directive}
+			if tc.base != "" {
+				base["a.go"] = tc.base
+			}
+			if tc.work != "" {
+				work["a.go"] = tc.work
+			}
+			a := pairAudit(t, base, work)
 			if tc.change != nil {
 				tc.change(&a)
 			}
@@ -92,15 +104,23 @@ func TestAFileThatCannotBeReadIsLeftOutOfTheCountOnBothSides(t *testing.T) {
 					got = append(got, f.File)
 				}
 			}
-			if len(got) != 1 || got[0] != "b.go" {
+			if !slices.Equal(got, []string{"b.go"}) {
 				t.Errorf("directive findings in %v, want b.go alone; rows %v", got, r.NotChecked)
 			}
-			named := false
-			for _, n := range r.NotChecked {
-				named = named || strings.Contains(n.Why, tc.why)
-			}
-			if !named {
+			if !slices.ContainsFunc(r.NotChecked, func(n coreapi.ConfigNotChecked) bool { return strings.Contains(n.Why, tc.why) }) {
 				t.Errorf("no row says %q; rows %v", tc.why, r.NotChecked)
+			}
+			check := model.ProjectCheck{NotChecked: r.Unjudged}
+			var causes []model.GateCause
+			for _, n := range check.Unjudged() {
+				causes = append(causes, n.Cause)
+			}
+			word, want := model.Done, []model.GateCause(nil)
+			if tc.cause != "" {
+				word, want = model.NotReady, []model.GateCause{tc.cause}
+			}
+			if check.Word() != word || !slices.Equal(causes, want) {
+				t.Errorf("the run ends %v for %v, want %v for %v", check.Word(), causes, word, want)
 			}
 		})
 	}

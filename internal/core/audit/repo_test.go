@@ -392,3 +392,16 @@ func TestAKindWithNoRuleBoundIsNoFinding(t *testing.T) {
 		}
 	}
 }
+
+// TestASkipFindingHoldsNoLineAndAConfigFindingItsValue: a skip's line may hold
+// a secret as a directive's may; a loosening or an exclusion row prints the
+// value, which the person needs to find it.
+func TestASkipFindingHoldsNoLineAndAConfigFindingItsValue(t *testing.T) {
+	t.Parallel()
+	head := append(lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 2, Text: "t.Skip(\"pass-word\")"}),
+		lines(audit.KindExclusion, audit.Counted{File: "lint.yml", Line: 3, Text: "path: gen"})...)
+	got := audit.CheckCounts(rules(), nil, head)
+	if len(got) != 2 || strings.Contains(got[0].String(), "pass-word") || !strings.HasSuffix(got[1].String(), ": path: gen") {
+		t.Errorf("findings = %v", got)
+	}
+}
