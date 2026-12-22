@@ -329,3 +329,26 @@ func TestABundleOverMaxBundleIsRefusedBeforeItIsSummed(t *testing.T) {
 		t.Errorf("Judge of a bundle one byte over MaxBundle = %v, want port.ErrDigest", err)
 	}
 }
+
+// TestTheBundleOfAHarnessPluginIsRefusedWithErrManifest: Judge answers a tool
+// manifest, and a harness manifest holds none, so it is refused with
+// port.ErrManifest and not read through a nil tool. Planted failure: the check
+// of m.Tool removed, which panics.
+func TestTheBundleOfAHarnessPluginIsRefusedWithErrManifest(t *testing.T) {
+	t.Parallel()
+	m := []byte(`{
+"contract": 3,
+"needs": [],
+"kind": "harness",
+"name": "standin",
+"version": "1.0.0",
+"wasm": "` + digest.Prefixed(wasm()) + `",
+"harness": {"folder": ".harness", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"},
+"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file", "{file}"]}}
+}
+`)
+	_, err := pluginbundle.Judge(standin(), locked(m, wasm()))
+	if !errors.Is(err, port.ErrManifest) || !strings.Contains(err.Error(), "is of a harness plugin, which this gragas does not install") {
+		t.Fatalf("Judge of a harness bundle = %v, want port.ErrManifest saying it is of a harness plugin", err)
+	}
+}

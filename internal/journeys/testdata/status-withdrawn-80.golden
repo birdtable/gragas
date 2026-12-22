@@ -6,7 +6,7 @@ Warnings
   warning: release 1.0.0 is withdrawn, as the list read on 2026-12-01 says
 
 Project
-  pin: .gragas/pin.yaml
+  pin: .gragas/pin.json
   rulebook: example
   release: 1.0.0
   parts: go

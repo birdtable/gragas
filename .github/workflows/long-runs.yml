@@ -51,7 +51,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@3b76d701832e24292ea7ad3c99789682768c0c27 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main, 2026-12-13
     with:
       domains-file: gate/domains.txt
       race-file: gate/race.txt
@@ -85,7 +85,7 @@ jobs:
          {"task": "ci-release-tests", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-dry-run", "timeout": 12}]
-      # The twelve packages of the core domain that hold no test file: eight cli command packages, the command
+      # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-
         [{"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
@@ -93,13 +93,9 @@ jobs:
         {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"},
         {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone (go-files#158)"}]
       no-test-packages: >-
-        ["github.com/birdtable/gragas/internal/cli/cmd/bind",
-        "github.com/birdtable/gragas/internal/cli/cmd/cache",
+        ["github.com/birdtable/gragas/internal/cli/cmd/cache",
         "github.com/birdtable/gragas/internal/cli/cmd/fetch",
-        "github.com/birdtable/gragas/internal/cli/cmd/history",
-        "github.com/birdtable/gragas/internal/cli/cmd/rebind",
         "github.com/birdtable/gragas/internal/cli/cmd/status",
-        "github.com/birdtable/gragas/internal/cli/cmd/unbind",
         "github.com/birdtable/gragas/internal/cli/cmd/upgrade",
         "github.com/birdtable/gragas/internal/dev/templates/command",
         "github.com/birdtable/gragas/internal/repo/archivetest",
@@ -114,7 +110,7 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@3b76d701832e24292ea7ad3c99789682768c0c27 # main, 2026-12-13
+    uses: birdtable/ci/.github/workflows/go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main, 2026-12-13
     with:
       dry-run: true
       workflow-paths: '[".github/workflows/test.yml"]'
@@ -149,9 +145,9 @@ jobs:
       issues: write
       actions: write
     steps:
-      - uses: birdtable/ci/actions/nightly-report@3b76d701832e24292ea7ad3c99789682768c0c27 # main, 2026-12-13
+      - uses: birdtable/ci/actions/nightly-report@c02d902165131e1cb1ce12402c23ffdb8204e865 # main, 2026-12-13
         with:
-          ref: 3b76d701832e24292ea7ad3c99789682768c0c27
+          ref: c02d902165131e1cb1ce12402c23ffdb8204e865
           result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           moved: ${{ needs.nightly.outputs.moved }}
           vuln: ${{ needs.nightly.outputs.vuln }}

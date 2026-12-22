@@ -19,7 +19,7 @@ tier-contract  hooks/pre-push  gates.hooks.1 (task pre-push hook): there is no
                                .githooks/pre-push, .husky/pre-push)
 
 Not checked
-  kinds: .gragas/pin.yaml declares no kinds, so 1 rule(s) scoped or exempted by
+  kinds: .gragas/pin.json declares no kinds, so 1 rule(s) scoped or exempted by
   kind were not narrowed by kind
   systems: none declared in .gragas/systems, so one build and one lint member
   are asked for
@@ -28,8 +28,6 @@ Not checked
   key, so the names check did not run
   gragas counts rules were not checked: no rule of the rulebook binds a count
   key, so the counts did not run
-  wiring not checked: the pre-commit hook, the pre-push hook, the CI line, as
-  the wiring names no file for them
 
-  findings   7 findings, 0 exempt, 6 not checked
+  findings   7 findings, 0 exempt, 5 not checked
 --- stderr

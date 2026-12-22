@@ -1,6 +1,7 @@
 package porttest_test
 
 import (
+	"io"
 	"io/fs"
 	"path"
 	"strings"
@@ -64,14 +65,8 @@ func (f follows) FS(r model.Root) (fs.FS, error) { return f.tree.FS(r) }
 func (f follows) Replace(r model.Root, p string, data []byte) error {
 	return f.writer.Replace(r, f.resolve(p), data)
 }
-func (f follows) Append(r model.Root, p string, line []byte) error {
-	return f.writer.Append(r, f.resolve(p), line)
-}
-func (f follows) ReplaceHeld(r model.Root, p string, data []byte, holds model.Digest) error {
-	return f.writer.ReplaceHeld(r, f.resolve(p), data, holds)
-}
-func (f follows) RemoveHeld(r model.Root, p string, holds model.Digest) error {
-	return f.writer.RemoveHeld(r, f.resolve(p), holds)
+func (f follows) ReplaceFrom(r model.Root, p string, src io.Reader) error {
+	return f.writer.ReplaceFrom(r, f.resolve(p), src)
 }
 
 // TestAnAdapterThatFollowsALinkInsideTheRootFailsTheLinksSuite: the plant

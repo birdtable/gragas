@@ -97,17 +97,9 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
-	case "history", "tagged":
+	case "tagged":
 		dir = historyRepo(t, "")
-	case "undo", "restart":
-		dir = promoteRepo(t)
-	case "import":
-		dir = importRepo(t)
-	case "fix":
-		dir = fixRepo(t)
-	case "bind":
-		dir = bindRepo(t)
-	case "bound", "unwritten":
+	case "unwritten":
 		dir = boundRepo(t)
 	case "proved":
 		dir = promoteRepo(t)
@@ -127,33 +119,10 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		// a release to
 		root.tags = []string{"v1.0.0"}
 	}
-	if w.Seed == "restart" {
-		// a restart runs from a book check ends done on, and check needs a
-		// base ref: the crash child's one commit is every rev it names
-		env["GRAGAS_BASE_REF"] = gateBase
-	}
-	if w.Seed == "undo" || w.Seed == "restart" {
-		// the undo journeys' fixture: one promote recorded, entry 1, the last.
-		// It runs in the crash child, whose clock is fixed, so each root holds
-		// the same history.jsonl: a promote through the real binary would
-		// stamp the entry with the moment it ran, and no two roots would match.
-		if r := root.runTo(t, nil, with([]string{"rule", "promote", "go.errors.2"}, append(decide(), "--apply")...)...); r.code != 0 {
-			t.Fatalf("%s: the seed's promote exited %d\n%s%s", w.Command, r.code, r.stdout, r.stderr)
-		}
-	}
-	if w.Seed == "bind" || w.Seed == "bound" || w.Seed == "unwritten" {
-		// the plugin that writes golangci-lint's preset, installed
-		// in the crash child so each root holds the same history
+	if w.Seed == "unwritten" {
+		// the plugin that writes golangci-lint's preset, installed in the
+		// crash child so each root holds the same history
 		servePresets(t, dir, func(args ...string) result { return root.runTo(t, nil, args...) })
-	}
-	if w.Seed == "bound" || w.Seed == "unwritten" {
-		// the bind applied in the crash child, as the undo seed applies its
-		// promote: its clock is fixed, so each root holds the same
-		// history.jsonl, which the same bind through the real binary would
-		// stamp with the moment it ran.
-		if r := root.runTo(t, nil, bindArgs("--apply")...); r.code != 0 {
-			t.Fatalf("%s: the seed's bind exited %d\n%s%s", w.Command, r.code, r.stdout, r.stderr)
-		}
 	}
 	if w.Seed == "proved" {
 		// the standin bound and installed in the crash child, so each root
@@ -161,21 +130,28 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return root.runTo(t, nil, args...) })
 	}
 	if w.Seed == "unwritten" {
-		// the bind wrote the preset; preset has something to write only where
-		// the file is not there
-		if err := os.Remove(presetOf(dir)); err != nil {
+		// a binding is in the rulebook and its preset file is not: preset
+		// has something to write only where the file is not there
+		if err := os.Remove(presetOf(dir)); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
 	}
 	return root
 }
 
-// boundRepo is the bind seed with the decision "wrap" a move of the errorlint
-// binding stands on; seeded applies the binding itself, in the crash child.
+// boundRepo is the promote book with go.errors.2 active and bound to
+// golangci-lint's errorlint, written by hand into its rules file.
 func boundRepo(t *testing.T) string {
 	t.Helper()
-	dir := bindRepo(t)
-	filestest.WriteFile(t, filepath.Join(dir, "decisions.yaml"), []byte(wrapDecisions))
+	dir := promoteRepo(t)
+	const may = "    strength: may\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n"
+	bound := "    strength: may\n    status: active\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n" +
+		"    bindings:\n      - tool: golangci-lint\n        target: source\n        key: errorlint\n        value: true\n        severity: error\n        rung: 1\n        run_point: commit\n"
+	rules := strings.Replace(promoteRules, may, bound, 1)
+	if rules == promoteRules {
+		t.Fatal("the fixture's may rule was not bound")
+	}
+	filestest.WriteFile(t, filepath.Join(dir, "language", "go", "rules", "errors.yaml"), []byte(rules))
 	return dir
 }
 
@@ -340,7 +316,8 @@ func (r *commandRoot) snapshot(t *testing.T) map[string]string {
 	return out
 }
 
-// hasJournal is whether any journal file is under the root's state folder.
+// hasJournal is whether any root's file journal, its .files/journal, is under
+// the root's state folder.
 func (r *commandRoot) hasJournal(t *testing.T) bool {
 	t.Helper()
 	found := false
@@ -348,7 +325,7 @@ func (r *commandRoot) hasJournal(t *testing.T) bool {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".journal") {
+		if err == nil && !d.IsDir() && d.Name() == "journal" && strings.HasSuffix(filepath.Dir(p), ".files") {
 			found = true
 		}
 		return err
@@ -609,8 +586,8 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		read := r.runTo(t, nil, reader)
 		said := read.stdout + read.stderr
 		// a root put back before init or migrate holds no rulebook to read:
-		// the reader says so, and names no open run
-		noBook := read.code == 4 && strings.Contains(said, "holds no rulebook") && !strings.Contains(said, "journal recover")
+		// the reader refuses (exit 5) saying so, and names no open run
+		noBook := read.code == 5 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
 		if read.code != 0 && !noBook {
 			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s exited %d, want it read\n%s", stage, reader, read.code, said))
 		}
@@ -634,9 +611,9 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 }
 
 // reader is the reading command a killed root is read with, before and
-// after its recovery: history reads the rulebook and its history file, which
+// after its recovery: validate reads the rulebook and its history file, which
 // every writing command's run may have left half written.
-const reader = "history"
+const reader = "validate"
 
 // readRefused is what is wrong with a reading command over a root whose
 // journal holds the runs held open, none when it holds, and reads nothing

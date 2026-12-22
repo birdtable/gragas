@@ -20,7 +20,7 @@ func (r reader) recorded() map[model.RuleID]model.Digest {
 func Recorded(history []model.HistoryEntry) map[model.RuleID]model.Digest {
 	out := map[model.RuleID]model.Digest{}
 	for _, h := range history {
-		if h.Kind != "migrate" && h.Kind != restartKind {
+		if h.Kind != "migrate" && h.Kind != "restart" {
 			continue
 		}
 		for id := range h.Statements { // the core layer imports no maps (layers.yaml)

@@ -2,8 +2,6 @@ $ gragas preset --apply
 --- before
 ---------------------------------------------------------------- author/standin/1.0.0/manifest.json
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.wasm
-0913a9c9c33d905f681b4e6590e187031540cefefb68de5a8488340ca9d1bddd decisions.yaml
-daf92f8781c8829877c1dd12d27374af4315ed2dd1035ef790b9ff0eb450a518 history.jsonl
 762a3d55f14bce08a47e1c1b05ce2e731503bd1703c6bd785128e42bf55fa258 language/go/rules/errors.yaml
 ---------------------------------------------------------------- plugins/lock.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/manifest.json
@@ -15,8 +13,6 @@ daf92f8781c8829877c1dd12d27374af4315ed2dd1035ef790b9ff0eb450a518 history.jsonl
 --- after
 ---------------------------------------------------------------- author/standin/1.0.0/manifest.json
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.wasm
-0913a9c9c33d905f681b4e6590e187031540cefefb68de5a8488340ca9d1bddd decisions.yaml
-daf92f8781c8829877c1dd12d27374af4315ed2dd1035ef790b9ff0eb450a518 history.jsonl
 762a3d55f14bce08a47e1c1b05ce2e731503bd1703c6bd785128e42bf55fa258 language/go/rules/errors.yaml
 ---------------------------------------------------------------- plugins/lock.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/manifest.json
@@ -28,12 +24,6 @@ daf92f8781c8829877c1dd12d27374af4315ed2dd1035ef790b9ff0eb450a518 history.jsonl
 860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac structure.yaml
 --- boundaries
 before-intent
-after-intent
-after-intent
-after-intent
-after-intent
-after-intent
-after-intent
 after-intent
 after-intent
 between-files

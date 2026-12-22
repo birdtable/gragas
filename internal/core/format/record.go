@@ -34,37 +34,6 @@ type Entry struct {
 	// migrate entry holds it, empty when the rulebook held no
 	// rule, and every other entry nil, which writes no field.
 	Statements map[model.RuleID]model.Digest
-	// Restarts, Tree, IDsLock, Engine and Reason are a restart's: the digest
-	// of the replaced history's last entry, of the book's files, of ids.lock,
-	// the engine's version and why. Every other entry leaves them "".
-	Restarts, Tree, IDsLock model.Digest
-	Engine, Reason          string
-}
-
-// restartKind is the kind of a restart entry, the one entry that holds no
-// lifecycle field after it: it records no entity's change.
-const restartKind = "restart"
-
-// HistoryRestart is the record function of gragas history restart: given the
-// yes, it makes history.jsonl anew as the one line of e, number 1 with no
-// previous, in place of every line the file held. e names the old file's last
-// entry in Restarts, so nothing else of it is kept.
-func HistoryRestart(schema port.Schema, l Loaded, old []byte, e Entry) func(model.Yes) (model.Target, error) {
-	file := join(l.Dir, HistoryFile)
-	return func(y model.Yes) (model.Target, error) {
-		if e.Kind != restartKind || e.Restarts == "" || e.Tree == "" || e.IDsLock == "" {
-			return model.Target{}, fmt.Errorf("%s: a restart names the last entry it replaces, the book's files and ids.lock", file)
-		}
-		line, _, err := chained(schema, file, e, y, 1, "")
-		if err != nil {
-			return model.Target{}, err
-		}
-		t := model.Target{Path: file, Data: append(line, '\n')}
-		if len(old) > 0 {
-			t.Before = digestOf(old)
-		}
-		return t, nil
-	}
 }
 
 // noPlan is the plan digest of a line made before the plan has one: apply
@@ -73,6 +42,18 @@ func HistoryRestart(schema port.Schema, l Loaded, old []byte, e Entry) func(mode
 const noPlan = model.Digest("sha256:0000000000000000000000000000000000000000000000000000000000000000")
 
 var kindSlug = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// ProjectHistoryFile is a project's history: one line for each yes, appended
+// as the run's last step, committed beside the pin. The lock holds no yes.
+const ProjectHistoryFile = ".gragas/history.jsonl"
+
+// ProjectRecord is the record function of a project's plan: given the yes, it
+// makes the one line to append to the project's history, chained as a
+// rulebook's line is. A project's line names what the yes took in its entity
+// and holds no lifecycle field.
+func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, e Entry) func(model.Yes) (model.Target, error) {
+	return appendRecord(tree, schema, root, ProjectHistoryFile, []Entry{e})
+}
 
 // HistoryRecord is the record function of a plan that ends in a yes: given the
 // yes, it makes the one line to append to history.jsonl. The line is read
@@ -83,7 +64,11 @@ var kindSlug = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 // digest and says so by having none. The same file, entry and yes give the
 // same bytes.
 func HistoryRecord(tree port.Tree, schema port.Schema, root model.Root, l Loaded, entries ...Entry) func(model.Yes) (model.Target, error) {
-	file := join(l.Dir, HistoryFile)
+	return appendRecord(tree, schema, root, join(l.Dir, HistoryFile), entries)
+}
+
+// appendRecord is HistoryRecord and ProjectRecord over the history file file.
+func appendRecord(tree port.Tree, schema port.Schema, root model.Root, file string, entries []Entry) func(model.Yes) (model.Target, error) {
 	return func(y model.Yes) (model.Target, error) {
 		if len(entries) == 0 {
 			return model.Target{}, fmt.Errorf("%s: a plan that records itself has an entry to record", file)
@@ -186,7 +171,7 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 		return nil, fmt.Errorf("%s: an entry names its entity and who made it", file)
 	}
 	after := lifecycleValue(e.After)
-	if len(after) == 0 && e.Kind != restartKind {
+	if len(after) == 0 && file != ProjectHistoryFile {
 		return nil, fmt.Errorf("%s: the entry for %s holds no lifecycle field after the change", file, e.Entity)
 	}
 	plan := y.Plan
@@ -215,13 +200,6 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 	}
 	if y.Command != "" {
 		v["command"] = canon.String(y.Command)
-	}
-	for k, s := range map[string]string{
-		"restarts": string(e.Restarts), "tree": string(e.Tree), "ids_lock": string(e.IDsLock), "engine": e.Engine, "reason": e.Reason,
-	} {
-		if s != "" {
-			v[k] = canon.String(s)
-		}
 	}
 	if e.Statements != nil {
 		s := canon.Object{}

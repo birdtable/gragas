@@ -146,24 +146,24 @@ func TestACheckThatCannotReadTheProjectNeverEndsDone(t *testing.T) {
 	}{
 		{"no pin", func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
-			removeAll(t, filepath.Join(dir, ".gragas", "pin.yaml"), filepath.Join(dir, "book"))
+			removeAll(t, filepath.Join(dir, ".gragas", "pin.json"), filepath.Join(dir, "book"))
 			commitAll(t, dir, env)
 			gitIn(t, dir, env, "branch", "-f", gateBase)
-		}, 5, []string{"refused", ".gragas/pin.yaml"}},
+		}, 5, []string{"refused", ".gragas/pin.json"}},
 		{"a pin that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.yaml"), []byte("rulebook: [\n"))
-		}, 4, []string{"not ready", "pin.yaml"}},
+			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte("rulebook: [\n"))
+		}, 4, []string{"not ready", "pin.json"}},
 		{"a lock that cannot be read", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.yaml"), 0o755); err != nil {
+			if err := os.Mkdir(filepath.Join(dir, ".gragas", "lock.json"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-		}, 4, []string{"not ready", "lock.yaml"}},
-		{"a lock that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
+		}, 4, []string{"not ready", "lock.json"}},
+		{"a lock that is not JSON", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
-			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "lock.yaml"), []byte("rulebook: [\n"))
-		}, 4, []string{"not ready", "lock.yaml"}},
+			filestest.WriteFile(t, filepath.Join(dir, ".gragas", "lock.json"), []byte("{\n"))
+		}, 4, []string{"not ready", "lock.json"}},
 		{"a rule file that is not YAML", func(t *testing.T, dir string, _ map[string]string) {
 			t.Helper()
 			filestest.WriteFile(t, filepath.Join(dir, "book", "language", "go", "rules", "errors.yaml"), []byte("format: 3\nrules: [\n"))

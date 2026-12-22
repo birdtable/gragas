@@ -11,6 +11,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/pathglob"
 )
 
 // File is one of gragas's own files in its own folders.
@@ -73,7 +75,7 @@ const StateFile = ".gragas/state.yaml"
 // PinFile is the project's pin, relative to the project root: the file in
 // which a repository names its rulebook. internal/core/project
 // reads it, from the name its caller hands it.
-const PinFile = ".gragas/pin.yaml"
+const PinFile = ".gragas/pin.json"
 
 // ProjectDir is the folder a project keeps its files in, below its root and,
 // for a manifest, below a package of a monorepo.
@@ -86,6 +88,9 @@ type ProjectFile int
 const (
 	ProjectPin ProjectFile = iota
 	ProjectLock
+	// ProjectHistory is the project's history: one line for each yes, the
+	// run's last step.
+	ProjectHistory
 	ProjectWaivers
 	ProjectBaselines
 	ProjectReport
@@ -100,7 +105,7 @@ const (
 // ProjectFiles is every file a project keeps, in the order architecture 7.2
 // names them.
 func ProjectFiles() []ProjectFile {
-	return []ProjectFile{ProjectPin, ProjectLock, ProjectWaivers, ProjectBaselines, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
+	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
 }
 
 // ProjectPath is where f is, relative to the project root and
@@ -126,7 +131,9 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectPin:
 		return PinFile
 	case ProjectLock:
-		return path.Join(ProjectDir, "lock.yaml")
+		return path.Join(ProjectDir, "lock.json")
+	case ProjectHistory:
+		return path.Join(ProjectDir, "history.jsonl")
 	case ProjectWaivers:
 		return path.Join(ProjectDir, "waivers.yaml")
 	case ProjectBaselines:
@@ -183,6 +190,8 @@ func Persisted() []Kept {
 			Rebuilt: "no", Durability: "not written by gragas"},
 		{Names: []string{"history.jsonl"}, Place: InRepository, WrittenBy: "every plan that ends in a rulebook yes",
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},
+		{Names: []string{ProjectPath(ProjectHistory, "")}, Place: InProject, WrittenBy: "every project plan that ends in a yes, as its run's last step; the lock holds no yes",
+			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},
 		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectWaivers, ""), ProjectPath(ProjectBaselines, "")}, Place: InProject,
 			WrittenBy: "the project plans", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectPresets, "*") + "*", ProjectPath(ProjectPresets, "*") + "**/*"}, Place: InProject,
@@ -194,10 +203,8 @@ func Persisted() []Kept {
 			Rebuilt: "yes, by the next report", Durability: "replaced whole: a reader sees the old file or the new one"},
 		{Names: []string{StateFile}, Place: InProject, WrittenBy: "status, check, prove, upgrade",
 			Rebuilt: "yes, by the next fetch", Durability: "replaced whole"},
-		{Names: []string{"*.journal", "*.copies/*/*"}, Place: InState, WrittenBy: "apply; cache clear removes closed runs",
-			Rebuilt: "no, but it is transient: closed records are kept for the age keep says", Durability: "append, one line, flushed; plain, versioned and append-only"},
 		{Names: []string{"*.files/journal", "*.files/lock", "*.files/holder", "*.files/copies/*/*"}, Place: InState,
-			WrittenBy:  "the file journal, one folder a root, for a run that writes through it; no command does yet",
+			WrittenBy:  "apply and every write of a root's files: the file journal, one folder a root; journal forget and cache clear forget ended runs",
 			Rebuilt:    "no, but it is transient: an ended run is kept until it is forgotten",
 			Durability: "the journal is append, one line, flushed, and written whole again by a forget; a copy is made once, flushed before its file changes"},
 		{Names: []string{ExplainFolder + "/*", ConfigFolder + "/*"}, Place: InCache, WrittenBy: "explain, tools and check, one file a root, named by its digest; cache clear removes one past keep or unreadable",
@@ -212,8 +219,8 @@ func Persisted() []Kept {
 }
 
 // Holds is the row of table that holds the file name in place, and whether
-// one does. A pattern's ** step stands for one step or more, so a package's
-// manifest is held at any depth; every other step is path.Match's.
+// one does. A pattern is a glob of internal/pathglob, so a package's manifest
+// is held at any depth.
 func Holds(table []Kept, place Place, name string) (Kept, bool) {
 	name = strings.TrimPrefix(path.Clean(filepath.ToSlash(name)), "./")
 	for _, k := range table {
@@ -221,32 +228,12 @@ func Holds(table []Kept, place Place, name string) (Kept, bool) {
 			continue
 		}
 		for _, pattern := range k.Names {
-			if match(strings.Split(pattern, "/"), strings.Split(name, "/")) {
+			if ok, err := pathglob.Matches(pattern, name); err == nil && ok {
 				return k, true
 			}
 		}
 	}
 	return Kept{}, false
-}
-
-// match is whether the steps of name match the steps of pattern, a ** step
-// taking one step or more.
-func match(pattern, name []string) bool {
-	switch {
-	case len(pattern) == 0:
-		return len(name) == 0
-	case len(name) == 0:
-		return false
-	case pattern[0] == "**":
-		for i := 1; i <= len(name); i++ {
-			if match(pattern[1:], name[i:]) {
-				return true
-			}
-		}
-		return false
-	}
-	ok, err := path.Match(pattern[0], name[0])
-	return err == nil && ok && match(pattern[1:], name[1:])
 }
 
 // Where is the place of the absolute path p among c's own folders, and its

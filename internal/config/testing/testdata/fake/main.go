@@ -215,7 +215,7 @@ func varsTo(arg string, _ []string) (int, bool) {
 }
 
 // appendTo adds text to the file at path, read and written back: the one open that appends is
-// Writer.Append's (store.state-files.5), and this program has one writer at a time.
+// the file journal's FileChange.Append (store.state-files.5), and this program has one writer at a time.
 func appendTo(path, text string) error {
 	old, err := os.ReadFile(path) //nolint:gosec // G304: a path the test named
 	if err != nil && !os.IsNotExist(err) {

@@ -36,8 +36,8 @@ type noTOML struct{}
 func (noTOML) Read([]byte) (map[string]any, error) { return nil, nil }
 
 const (
-	pinFile = ".gragas/pin.yaml"
-	pinBody = "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n"
+	pinFile = ".gragas/pin.json"
+	pinBody = `{"format":1,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"
 	gitFile = "gitdir: x\n"
 )
 
@@ -136,10 +136,10 @@ func TestTheCheckIsHandedTheWorldsPluginsAndTheFoldersRoot(t *testing.T) {
 	world := k.s.p.World
 	want := func(who string, got coreapi.AuditPlugins) {
 		t.Helper()
-		if got.Plugins != world.Plugins || got.Steps != world.Steps || got.Sandbox != world.Sandbox || got.Journal != world.Journal || got.Clock != world.Clock {
+		if got.Plugins != world.Plugins || got.Steps != world.Steps || got.Sandbox != world.Sandbox || got.FileJournal != world.FileJournal || got.Clock != world.Clock {
 			t.Errorf("%s: %+v, want the world's own ports", who, got)
 		}
-		if got.Plugins == nil || got.Steps == nil || got.Sandbox == nil || got.Journal == nil || got.Clock == nil {
+		if got.Plugins == nil || got.Steps == nil || got.Sandbox == nil || got.FileJournal == nil || got.Clock == nil {
 			t.Errorf("%s: %+v, want every port the read runs through", who, got)
 		}
 		if got.Root == "" || got.Command != "check" || got.Engine == "" {

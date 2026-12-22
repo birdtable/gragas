@@ -39,7 +39,7 @@ budgets:
   # and stays in full.
   - id: tier-pre-push
     kind: tier
-    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest, the tree's operating-system code and the gate's lists"
+    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest, the tree's operating-system code, the gate's lists and the shapes of the push's commit messages and ref names"
     unit: seconds
     limit: 10
     cpu_limit: 1065
@@ -96,6 +96,13 @@ budgets:
     scope: "task standin: the push member that holds standin.wasm to the digest the tree holds and runs C24's two modules against the host's limits"
     unit: seconds
     limit: 60
+  # The push's shapes: one git log, a temp file and one node run of the reader over a handful of texts, a few tenths of a second.
+  # The limit is a ceiling with room, under the push's own budget; the member's command timeout is the guard for a hang.
+  - id: member-shapes
+    kind: member
+    scope: "task shapes: the push member that reads the commit messages past origin/main, the branch name with the public text's check"
+    unit: seconds
+    limit: 10
 
   # A CI job's row (kind: job): a job the shared go-lib workflow runs for .github/workflows/test.yml. job-go-lib-unit is the
   # deadline go test is given per package in a unit job of that workflow (internal/ci_callers_test.go holds the
@@ -124,12 +131,6 @@ budgets:
     package: internal/repo/tools
     unit: seconds
     limit: 297
-  # measured 193.7
-  - id: TestTwoAppendsAtOnceKeepEachRecordWhole
-    kind: test
-    package: internal/host/fs
-    unit: seconds
-    limit: 291
   # measured 185.0
   - id: TestEveryReadEnds
     kind: test
@@ -336,8 +337,6 @@ budgets:
   - {id: ci-wide-packages, kind: task, unit: seconds, limit: 480}
   - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
   - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
-  # ci-store is a first guess, the floor of five minutes and the three of setup: the module's tests and the 20,000-rule measurement are not yet timed. Set it from its first green drain run, as the other rows are.
-  - {id: ci-store, kind: task, unit: seconds, limit: 480}
   - {id: ci-generated-files, kind: task, unit: seconds, limit: 480}
   # The night's release-tier rows (long-runs.yml), which go-nightly holds to an hour, not the ten minutes of the pull request's: each starts at the
   # hour its timeout starts at and is lowered to the first run's measured time, times 1.5, with that run's url. The tier is run whole on Linux and in

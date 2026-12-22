@@ -4,7 +4,7 @@ $ gragas init --kind project --rulebook demo --from https://example.test/demo.gi
 gragas  v1.2.3 (abc1234) go<version>
 
   usage      the pin this form would write is refused:
-  .gragas/pin.yaml:7: content_hash "t2:short" is not t2: and
+  .gragas/pin.json:1: content_hash "t2:short" is not t2: and
   64 lowercase hex digits
     gragas help init
 --- stderr

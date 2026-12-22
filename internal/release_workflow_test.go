@@ -17,7 +17,7 @@ const (
 	installLegScript    = ".github/scripts/install-leg.sh"
 	installRunFile      = ".github/workflows/install-run.yml"
 	// goRelease is birdtable/ci's release workflow at the commit release.yml pins.
-	goRelease = "birdtable/ci/.github/workflows/go-release.yml@3b76d701832e24292ea7ad3c99789682768c0c27"
+	goRelease = "birdtable/ci/.github/workflows/go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865"
 )
 
 // engineTargets are the engine rows every caller of go-release gives: the cgo build of each target of the
@@ -181,6 +181,9 @@ func releaseBuildProblems(script string, cross []string) []string {
 	}
 	if !strings.Contains(build, `if [ "${GITHUB_JOB:-}" = rebuild ]; then`+"\n      GOCACHE=\"$RUNNER_TEMP/cache-rebuild\"\n") {
 		out = append(out, "release-build.sh's rebuild does not build with a cache of its own")
+	}
+	if strings.Contains(script, "-Wl,-no_uuid") {
+		out = append(out, "release-build.sh links the darwin binary with -no_uuid, and macOS refuses to start a binary without an LC_UUID")
 	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
@@ -360,7 +363,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	}{
 		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: write\n\njobs:"), "token is not contents: read alone"},
 		"a job of steps beside the call": {release + stepsJob, "not release alone"},
-		"go-release unpinned":            {plant(release, "go-release.yml@3b76d701832e24292ea7ad3c99789682768c0c27", "go-release.yml@main"), "does not call birdtable/ci"},
+		"go-release unpinned":            {plant(release, "go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865", "go-release.yml@main"), "does not call birdtable/ci"},
 		"the call behind an if":          {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
 		"no install on macOS":            {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
@@ -378,13 +381,14 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		script, says string
 	}{
-		"a snapshot build":      {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
-		"the proxy on":          {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
-		"a system dropped":      {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
-		"a warm rebuild":        {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
-		"verify ahead of check": {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
-		"no engine held":        {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
-		"no verify":             {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
+		"a snapshot build":           {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
+		"the proxy on":               {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
+		"a system dropped":           {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
+		"a warm rebuild":             {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
+		"verify ahead of check":      {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
+		"a darwin link with no uuid": {plant(script, `darwin_*) ext=""`, `darwin_*) ext="-Wl,-no_uuid"`), "without an LC_UUID"},
+		"no engine held":             {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
+		"no verify":                  {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
 	} {
 		got := strings.Join(releaseBuildProblems(c.script, cross), "\n")
 		if !strings.Contains(got, c.says) {

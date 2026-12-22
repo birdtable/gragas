@@ -5,7 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
-	"io"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -77,6 +77,7 @@ func program(t *testing.T, name string) string {
 // that proves it.
 func serveSSH(t *testing.T, repo string, key ssh.PublicKey) sshServer {
 	t.Helper()
+	runGit := configtest.PipedGit(t)
 	ln := loopback(t)
 	host, hostSigner, _ := newKey(t)
 	cfg := &ssh.ServerConfig{}
@@ -106,7 +107,7 @@ func serveSSH(t *testing.T, repo string, key ssh.PublicKey) sshServer {
 			if err != nil {
 				return
 			}
-			wg.Go(func() { serveConn(t, conn, cfg, repo, &logs) })
+			wg.Go(func() { serveConn(runGit, conn, cfg, repo, &logs) })
 		}
 	})
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
@@ -121,8 +122,7 @@ const sourcePath = "/source.git"
 
 // serveConn answers one ssh connection: each session channel's exec request
 // for git-upload-pack of repo runs git's upload-pack on it.
-func serveConn(t *testing.T, conn net.Conn, cfg *ssh.ServerConfig, repo string, logs *syncBuf) {
-	t.Helper()
+func serveConn(runGit configtest.GitRunner, conn net.Conn, cfg *ssh.ServerConfig, repo string, logs *syncBuf) {
 	defer func() { _ = conn.Close() }()
 	sc, chans, reqs, err := ssh.NewServerConn(conn, cfg)
 	if err != nil {
@@ -143,13 +143,12 @@ func serveConn(t *testing.T, conn net.Conn, cfg *ssh.ServerConfig, repo string, 
 			logs.write("accept: " + err.Error() + "\n")
 			continue
 		}
-		wg.Go(func() { serveSession(t, ch, requests, repo, logs) })
+		wg.Go(func() { serveSession(runGit, ch, requests, repo, logs) })
 	}
 }
 
 // serveSession answers the requests of one session channel.
-func serveSession(t *testing.T, ch ssh.Channel, requests <-chan *ssh.Request, repo string, logs *syncBuf) {
-	t.Helper()
+func serveSession(runGit configtest.GitRunner, ch ssh.Channel, requests <-chan *ssh.Request, repo string, logs *syncBuf) {
 	defer func() { _ = ch.Close() }()
 	for r := range requests {
 		if r.Type != "exec" {
@@ -163,23 +162,11 @@ func serveSession(t *testing.T, ch ssh.Channel, requests <-chan *ssh.Request, re
 			continue
 		}
 		_ = r.Reply(true, nil)
-		cmd := configtest.GitCommand(t.Context())
-		cmd.Args = append(cmd.Args, "upload-pack", repo)
-		cmd.Env = []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
-		cmd.Stdout, cmd.Stderr = ch, ch.Stderr()
-		in, err := cmd.StdinPipe()
-		if err != nil {
-			logs.write("stdin: " + err.Error() + "\n")
-			return
-		}
-		go func() {
-			_, _ = io.Copy(in, ch)
-			_ = in.Close()
-		}()
+		env := []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "LC_ALL=C"}
 		code := uint32(0)
-		if err := cmd.Run(); err != nil {
+		if _, _, exit, err := runGit("", env, configtest.Pipes{Stdin: ch, Stdout: ch, Stderr: ch.Stderr()}, "upload-pack", repo); err != nil || exit != 0 {
 			code = 1
-			logs.write("upload-pack: " + err.Error() + "\n")
+			logs.write(fmt.Sprintf("upload-pack: %v (exit %d)\n", err, exit))
 		}
 		_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{code}))
 		return

@@ -133,23 +133,13 @@ func TestTheFakeReturnsNoConstant(t *testing.T) {
 	}
 }
 
-// TestTheWriterRecordsAndFailsOnDemand: a replace and an append change what the
-// tree reads and are recorded; a failure the test asked for leaves it as it
-// was.
+// TestTheWriterRecordsAndFailsOnDemand: a replace changes what the tree
+// reads and is recorded; a failure the test asked for leaves it as it was.
 func TestTheWriterRecordsAndFailsOnDemand(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	root := w.Seed("/r", map[string]string{"log": "torn"})
+	root := w.Seed("/r", nil)
 	p := w.Ports()
-	if err := p.Writer.Append(root, "log", []byte("next")); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := w.File(root, "log"); got != "torn\nnext\n" {
-		t.Errorf("the log holds %q, want the torn line ended and the new one added", got)
-	}
-	if err := p.Writer.Append(root, "log", []byte("a\n\nb")); err == nil {
-		t.Error("an append with an empty line between two was taken")
-	}
 	boom := errors.New("the disk is full")
 	w.WriteFails("cfg", boom)
 	if err := p.Writer.Replace(root, "cfg", []byte("x")); !errors.Is(err, boom) {
@@ -161,8 +151,8 @@ func TestTheWriterRecordsAndFailsOnDemand(t *testing.T) {
 	if err := p.Writer.Replace(root, "../out", nil); !errors.Is(err, port.ErrOutside) {
 		t.Errorf("a write that leaves the root = %v, want ErrOutside", err)
 	}
-	if len(w.Writes) != 1+0 && len(w.Writes) != 1 {
-		t.Errorf("the writer recorded %d writes, want the one append", len(w.Writes))
+	if len(w.Writes) != 0 {
+		t.Errorf("the writer recorded %d writes, want none: the failed write and the refused one leave nothing", len(w.Writes))
 	}
 }
 
@@ -194,40 +184,6 @@ func TestALockIsHeldOrFree(t *testing.T) {
 	}
 	if err := p.Lock.Release(model.Hold{}); err == nil {
 		t.Error("the zero hold was released")
-	}
-}
-
-// TestTheJournalKeepsWhatItIsGiven: records come back in order, a record with
-// no run or an unknown kind is refused, a copy is kept by run and path, and
-// torn lines are the count the test seeded.
-func TestTheJournalKeepsWhatItIsGiven(t *testing.T) {
-	t.Parallel()
-	w := porttest.NewWorld(t)
-	root := w.Seed("/r", nil)
-	w.TornLines(root, 2)
-	j := w.Ports().Journal
-	for _, r := range []model.Record{{Run: "r1", Kind: "intent", Detail: []byte(`{"a":1}`)}, {Run: "r1", Kind: "close"}} {
-		if err := j.Append(t.Context(), root, r); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, torn, err := j.Records(t.Context(), root)
-	if err != nil || torn != 2 || len(got) != 2 || got[0].Kind != "intent" || got[1].Kind != "close" {
-		t.Errorf("Records = %+v, %d, %v", got, torn, err)
-	}
-	for _, bad := range []model.Record{{Kind: "intent"}, {Run: "r", Kind: "novel"}} {
-		if err := j.Append(t.Context(), root, bad); err == nil {
-			t.Errorf("the record %+v was taken", bad)
-		}
-	}
-	if err := j.Keep(root, "r1", "f", []byte("old")); err != nil {
-		t.Fatal(err)
-	}
-	if c, err := j.Kept(root, "r1", "f"); err != nil || string(c) != "old" {
-		t.Errorf("Kept = %q, %v", c, err)
-	}
-	if _, err := j.Kept(root, "r2", "f"); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("Kept of another run = %v, want fs.ErrNotExist", err)
 	}
 }
 
@@ -442,22 +398,6 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w.SeedSchemas(c.Name)
 			w.Plant(c.Name, c.Bad, model.Problem{Line: 1, Msg: "id is required"})
 			return w.Ports().Schema
-		})
-	})
-	t.Run("Journal", func(t *testing.T) {
-		t.Parallel()
-		contracttest.Journal(t, func(t *testing.T) contracttest.JournalSetup {
-			t.Helper()
-			w := porttest.NewWorld(t)
-			now := time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC)
-			w.Instant(now)
-			pass := func(d time.Duration) { now = now.Add(d); w.Instant(now) }
-			// The suite holds where a copy is kept to this system's idea
-			// of an absolute, clean path.
-			w.KeepCopiesIn(t.TempDir())
-			root := w.Seed("/work/a", nil)
-			return contracttest.JournalSetup{J: w.Ports().Journal, Root: root, Other: w.Seed("/work/b", nil), Pass: pass,
-				Bytes: func() []byte { return w.JournalBytes(root) }}
 		})
 	})
 	t.Run("FileJournal", func(t *testing.T) {
@@ -849,8 +789,8 @@ func TestTheFakeFillsEveryPortOfThePortPackage(t *testing.T) {
 	if len(missing) != 0 {
 		t.Errorf("the fake leaves %v empty", missing)
 	}
-	if n := porttest.CountPorts(p); n != 21 {
-		t.Errorf("Ports has %d fields, want 21", n)
+	if n := porttest.CountPorts(p); n != 20 {
+		t.Errorf("Ports has %d fields, want 20", n)
 	}
 	t.Run("an empty port is seen", func(t *testing.T) {
 		t.Parallel()

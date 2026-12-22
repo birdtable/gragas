@@ -51,7 +51,7 @@ type HistoryEntry struct {
 	Plan Digest `json:"plan"`
 	// Command is the command the yes agreed to, as a person types it and
 	// without --apply; "" on a line written before it was recorded. Decides:
-	// guard staged replays it to recompute Plan (arch.ports.19).
+	// the command that made the line, kept to recompute Plan (arch.ports.19).
 	Command string `json:"command,omitempty"`
 	// Decision is the slug of the decision the entry records, when the
 	// command takes one. Decides.

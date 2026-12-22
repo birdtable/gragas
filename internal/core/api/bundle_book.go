@@ -1,7 +1,7 @@
 package coreapi
 
 // A pinned release's rules, read from its held bundle (the lock's
-// bundle_digest holds it, heldToLock) as the book explain and tools read
+// file digests hold it, heldToLock) as the book explain and tools read
 // them, in place of the release's YAML. It carries what they read: the rules
 // with their statements, scope and bindings, the exclusions, the identity's
 // urls, parent and tested set, and the structure's parts and kinds. It

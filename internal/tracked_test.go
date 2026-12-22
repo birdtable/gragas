@@ -1,7 +1,6 @@
 package internal
 
 import (
-	"context"
 	"fmt"
 	"io/fs"
 	"os"
@@ -20,7 +19,7 @@ import (
 // for the lint runners' check when the docs checks left this package.
 func trackedIn(t *testing.T, dir string) []string {
 	t.Helper()
-	out, err := listTracked(t.Context(), dir)
+	out, err := listTracked(t, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,12 +28,14 @@ func trackedIn(t *testing.T, dir string) []string {
 
 // listTracked is trackedIn without a test: the error is returned, so the
 // caller fails on its own t.
-func listTracked(ctx context.Context, dir string) ([]string, error) {
+func listTracked(t testing.TB, dir string) ([]string, error) {
+	t.Helper()
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-		cmd := configtest.GitCommand(ctx, "ls-files", "-z")
-		cmd.Dir = dir
-		cmd.Env = append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
-		out, err := cmd.Output()
+		env := append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+		out, _, code, err := configtest.GitRun(t, dir, env, "ls-files", "-z")
+		if err == nil && code != 0 {
+			err = fmt.Errorf("exit status %d", code)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("list the files git tracks in %s: %w", dir, err)
 		}

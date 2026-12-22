@@ -17,7 +17,6 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/core/lifecycle"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -63,7 +62,7 @@ const tagHint = "gragas release --apply writes a release folder; tag the folder 
 func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, error) {
 	folder, err := p.Tree.Open(ask.Folder)
 	if errors.Is(err, fs.ErrNotExist) {
-		return TagPlan{}, &lifecycle.Refusal{Msg: fmt.Sprintf("there is no folder %s to tag", ask.Folder), Hint: tagHint}
+		return TagPlan{}, &release.Refusal{Msg: fmt.Sprintf("there is no folder %s to tag", ask.Folder), Hint: tagHint}
 	}
 	if err != nil {
 		return TagPlan{}, fmt.Errorf("open the release folder: %w", err)
@@ -127,7 +126,7 @@ var ErrTagMoved = errors.New("the release folder changed while it was tagged")
 // tagThere refuses a tag already in the repository: it is never moved, and
 // there is no flag that moves it.
 func tagThere(tag string) error {
-	return &lifecycle.Refusal{
+	return &release.Refusal{
 		Msg:  fmt.Sprintf("the tag %s is already there, and a release's tag is made once and never moved", tag),
 		Hint: "git show " + tag,
 	}
@@ -138,10 +137,10 @@ func tagThere(tag string) error {
 // engine does not read.
 func tagRefusal(err error) error {
 	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return &lifecycle.Refusal{Msg: "the folder is not a release: " + r.Msg, Hint: tagHint}
+		return &release.Refusal{Msg: "the folder is not a release: " + r.Msg, Hint: tagHint}
 	}
 	if r, ok := errors.AsType[*release.NotReady](err); ok {
-		return &lifecycle.Refusal{Word: model.NotReady, Msg: r.Msg, Hint: "update gragas to one that reads contract " + r.Theirs}
+		return &release.Refusal{Word: model.NotReady, Msg: r.Msg, Hint: "update gragas to one that reads contract " + r.Theirs}
 	}
 	return fmt.Errorf("read the release folder: %w", err)
 }

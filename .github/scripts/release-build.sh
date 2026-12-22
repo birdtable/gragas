@@ -54,7 +54,9 @@ case "${1:-}" in
     export SOURCE_DATE_EPOCH ZERO_AR_DATE CGO_ENABLED CGO_CFLAGS CGO_CXXFLAGS
     case "$here" in
       linux_*) ext="-Wl,--build-id=none"; ldd --version | head -1 ;;
-      darwin_*) ext="-Wl,-no_uuid" ;;
+      # No -no_uuid: macOS refuses to start a binary without an LC_UUID (dyld: missing LC_UUID load
+      # command). The linker's own UUID is a hash of the output, so the same inputs give the same one.
+      darwin_*) ext="" ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;
     esac
     out=".tools/engine/$here/gragas$(go env GOEXE)"

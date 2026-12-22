@@ -1,12 +1,10 @@
 package docs
 
 import (
-	"context"
 	"fmt"
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -148,7 +146,7 @@ func existsIn(t *testing.T, dir string) func(rel string) bool {
 // fails ends the test: the excuse is never granted on a guess.
 func trackedIn(t *testing.T, dir string) []string {
 	t.Helper()
-	out, err := listTracked(t.Context(), dir)
+	out, err := listTracked(t, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,12 +155,13 @@ func trackedIn(t *testing.T, dir string) []string {
 
 // listTracked is trackedIn without a test: the error is returned, so the caller fails
 // on its own t.
-func listTracked(ctx context.Context, dir string) ([]string, error) {
+func listTracked(t testing.TB, dir string) ([]string, error) {
+	t.Helper()
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
-		cmd := configtest.GitCommand(ctx, "ls-files", "-z")
-		cmd.Dir = dir
-		cmd.Env = gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull)
-		out, err := cmd.Output()
+		out, _, code, err := configtest.GitRun(t, dir, gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull), "ls-files", "-z")
+		if err == nil && code != 0 {
+			err = fmt.Errorf("exit status %d", code)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("list the files git tracks in %s: %w", dir, err)
 		}
@@ -739,14 +738,11 @@ func TestAnExportedTreeHasNoGitFolderAndTheDocsStillCiteIt(t *testing.T) {
 // deleted doc with no verdict, since .gitignore is not protected.
 func TestAnIgnoreLineOverATrackedFolderExcusesNothing(t *testing.T) {
 	t.Parallel()
-	git := func(t *testing.T, dir string, cmd *exec.Cmd) {
+	git := func(t *testing.T, dir string, args ...string) {
 		t.Helper()
-		cmd.Dir = dir
-		cmd.Env = append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull,
+		env := append(configtest.Inherited(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull,
 			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%v: %v\n%s", cmd.Args, err, out)
-		}
+		configtest.MustGit(t, dir, env, args...)
 	}
 	cites := "see `docs/gone.md` and `tools/.node/node_modules/x/y.js`\n"
 	tree := func(t *testing.T, form string) string {
@@ -768,14 +764,13 @@ func TestAnIgnoreLineOverATrackedFolderExcusesNothing(t *testing.T) {
 			// The committed tree is one commit on the default branch: the
 			// files above, then the ignore line widened and the doc deleted below.
 			dir = gittest.Repo(t, files, nil)
-			configtest.QuietRepo(t, dir)
 		}
 		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/times/\ndocs/\nnode_modules/\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		switch form {
 		case "clone, the deletion staged":
-			git(t, dir, configtest.GitCommand(t.Context(), "rm", "-q", "docs/gone.md"))
+			git(t, dir, "rm", "-q", "docs/gone.md")
 		default:
 			if err := os.Remove(filepath.Join(dir, "docs", "gone.md")); err != nil {
 				t.Fatal(err)
@@ -811,14 +806,14 @@ func TestABrokenGitListingIsAnErrorOfTheAskerAndNotAPackagePanic(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(broken, ".git"), []byte("gitdir: /nowhere/at/all\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := listTracked(t.Context(), broken); err == nil || !strings.Contains(err.Error(), "list the files git tracks") {
+	if got, err := listTracked(t, broken); err == nil || !strings.Contains(err.Error(), "list the files git tracks") {
 		t.Errorf("a .git that points nowhere listed %v with error %v, want the listing error", got, err)
 	}
 	plain := t.TempDir()
 	if err := os.WriteFile(filepath.Join(plain, "a.md"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got, err := listTracked(t.Context(), plain)
+	got, err := listTracked(t, plain)
 	if err != nil || !slices.Equal(got, []string{"a.md"}) {
 		t.Errorf("a folder with no .git listed %v with error %v, want [a.md]", got, err)
 	}

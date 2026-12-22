@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -29,7 +31,7 @@ func projectInitWorld(t *testing.T, bundle string) (*porttest.World, model.Root,
 func projectInitWorldOf(t *testing.T, tree map[string]string, commit string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v2/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
 	w.Seed(releasesCache, nil)
@@ -52,42 +54,60 @@ func newProjectInit(t *testing.T, w *porttest.World, root model.Root, f coreapi.
 	return c
 }
 
-// TestProjectInitWritesThePinTheStateAndTheLockAndNothingElse: over a release
-// the source holds, a yes writes the pin, the state file and the lock, the lock
-// naming the release, the digest of its bundle and the plan that was accepted,
-// and the folder holds no other file than those three.
-// Planted failure: a file written outside the three, or a lock with no yes.
-func TestProjectInitWritesThePinTheStateAndTheLockAndNothingElse(t *testing.T) {
+// TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingElse:
+// over a release the source holds, a yes writes the pin, the state file and
+// the lock, the lock naming the release and the digest of its bundle and
+// holding no yes, and appends the yes to the project's history as its first
+// line: who, when, the plan that was accepted and the command. The folder
+// holds no other file than those four.
+// Planted failure: a file written outside the four, a yes in the lock, or a
+// history without the plan's line.
+func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingElse(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, standIn(t))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done || out.Nothing {
 		t.Fatalf("outcome = %+v", out)
 	}
-	pin, ok := w.File(root, ".gragas/pin.yaml")
+	pin, ok := w.File(root, ".gragas/pin.json")
 	if !ok {
 		t.Fatal("no pin written")
 	}
-	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.yaml", []byte(pin))
+	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(pin))
 	if err != nil || got.Rulebook != "fixture-parent" || got.Version != "0.9.0" || got.ContentHash != f.ContentHash || !slices.Equal(got.Parts, []string{"base"}) {
 		t.Errorf("the pin written = %+v, %v", got, err)
 	}
-	lockText, _ := w.File(root, ".gragas/lock.yaml")
-	lock, err := project.ParseLock(".gragas/lock.yaml", []byte(lockText))
+	lockText, _ := w.File(root, ".gragas/lock.json")
+	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(lockText))
 	if err != nil {
 		t.Fatalf("the lock written does not read: %v", err)
 	}
-	if lock.Release.Version != "0.9.0" || lock.Release.Rulebook != "fixture-parent" || lock.BundleDigest != digest.Prefix+digest.Hex([]byte(standIn(t))) {
-		t.Errorf("the lock names %+v and bundle %s", lock.Release, lock.BundleDigest)
+	if lock.Version != "0.9.0" || lock.Release != "fixture-parent" || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
+		return f.Path == coreapi.BundlePath && f.Digest == digest.Prefix+digest.Hex([]byte(standIn(t)))
+	}) {
+		t.Errorf("the lock names %s %s and files %+v", lock.Release, lock.Version, lock.Files)
 	}
-	if len(lock.Yes) != 1 || lock.Yes[0].Plan != string(out.Plan.Digest) || lock.Yes[0].When != "2026-12-08" || lock.Yes[0].Command != "gragas init --kind project" {
-		t.Errorf("the yes recorded = %+v, want the plan %s", lock.Yes, out.Plan.Digest)
+	if strings.Contains(lockText, "accepted") {
+		t.Errorf("the lock holds a yes:\n%s", lockText)
+	}
+	history, _ := w.File(root, ".gragas/history.jsonl")
+	var yes struct {
+		Format, Number                         int
+		Previous                               *string
+		Kind, Entity, Who, When, Plan, Command string
+	}
+	if strings.Count(history, "\n") != 1 || json.Unmarshal([]byte(history), &yes) != nil {
+		t.Fatalf("the project's history holds %q, want one line", history)
+	}
+	if yes.Plan != string(out.Plan.Digest) || yes.When != "2026-12-08T10:00:00Z" || yes.Command != "gragas init --kind project" ||
+		yes.Kind != "init" || yes.Entity != "release:fixture-parent@0.9.0" || yes.Number != 1 || yes.Previous != nil || yes.Who == "" {
+		t.Errorf("the yes recorded = %+v, want the plan %s", yes, out.Plan.Digest)
 	}
 	if _, ok := w.File(root, ".gragas/state.yaml"); !ok {
 		t.Error("no state file written")
 	}
 	for _, p := range filesOf(t, w, root) {
-		if !slices.Contains([]string{".gragas/pin.yaml", ".gragas/lock.yaml", ".gragas/state.yaml"}, p) {
+		if !slices.Contains([]string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.yaml", ".gragas/history.jsonl"}, p) {
 			t.Errorf("init wrote %s, which the plan does not name", p)
 		}
 	}
@@ -109,10 +129,13 @@ func TestProjectInitAPlanFetchesNothingAndWritesNothing(t *testing.T) {
 }
 
 // TestProjectInitTwiceIsDoneWithNothingToDo: a second run over the files the
-// first wrote ends done with nothing to change, and the lock, whose yes is the
-// first run's own, is as it was. Files that are there and say something else
-// are refused as already there, and nothing is changed.
-// Planted failure: a second run that is refused, or that rewrites the lock.
+// first wrote ends done with nothing to change, and the lock is as it was.
+// Files that are there and say something else are refused as already there,
+// and nothing is changed. The history is the record of yeses, not a file the
+// project is made of: a folder that kept its history and lost the rest is set
+// up again, its yes the history's next line.
+// Planted failure: a second run that is refused, that rewrites the lock, or
+// that takes a kept history for a file already there.
 func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 	t.Parallel()
 	again := func(w *porttest.World, root model.Root, f coreapi.ProjectInit) apply.Outcome {
@@ -127,12 +150,12 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 		t.Parallel()
 		w, root, f := projectInitWorld(t, standIn(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-		before, _ := w.File(root, ".gragas/lock.yaml")
+		before, _ := w.File(root, ".gragas/lock.json")
 		out := again(w, root, f)
 		if out.Word != model.Done || !out.Nothing || len(out.Changes) != 0 {
 			t.Errorf("a second init = %+v, want done with nothing to change", out)
 		}
-		if after, _ := w.File(root, ".gragas/lock.yaml"); after != before {
+		if after, _ := w.File(root, ".gragas/lock.json"); after != before {
 			t.Error("a second init changed the lock")
 		}
 	})
@@ -140,14 +163,34 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 		t.Parallel()
 		w, root, f := projectInitWorld(t, standIn(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-		before, _ := w.File(root, ".gragas/pin.yaml")
+		before, _ := w.File(root, ".gragas/pin.json")
 		f.Parts = []string{"base", "forms"}
 		out := again(w, root, f)
 		if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), "is already there") {
 			t.Errorf("a second init with another pin = %+v, want it refused as already there", out)
 		}
-		if after, _ := w.File(root, ".gragas/pin.yaml"); after != before {
+		if after, _ := w.File(root, ".gragas/pin.json"); after != before {
 			t.Error("a refused init changed the pin")
+		}
+	})
+	t.Run("a history kept and no other file", func(t *testing.T) {
+		t.Parallel()
+		w, root, f := projectInitWorld(t, standIn(t))
+		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+		for _, p := range []string{".gragas/pin.json", ".gragas/state.yaml", ".gragas/lock.json"} {
+			if err := w.Ports().Writer.Remove(root, p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out := again(w, root, f)
+		if out.Word != model.Done || out.Nothing {
+			t.Fatalf("an init over a kept history = %+v, want done with the files written", out)
+		}
+		if _, ok := w.File(root, ".gragas/lock.json"); !ok {
+			t.Error("an init over a kept history wrote no lock")
+		}
+		if h, _ := w.File(root, format.ProjectHistoryFile); strings.Count(h, "\n") != 2 || !strings.Contains(h, `"number":2`) {
+			t.Errorf("the history after a second yes =\n%s\nwant two lines, the second number 2", h)
 		}
 	})
 }
@@ -244,20 +287,22 @@ func TestTheLockHoldsTheDigestsOfTheBundleAndEachPluginsWasmAndTheTagsCommit(t *
 	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
 		t.Fatalf("outcome = %+v", out)
 	}
-	text, _ := w.File(root, ".gragas/lock.yaml")
-	lock, err := project.ParseLock(".gragas/lock.yaml", []byte(text))
+	text, _ := w.File(root, ".gragas/lock.json")
+	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(text))
 	if err != nil {
 		t.Fatalf("the lock written does not read: %v", err)
 	}
-	if lock.BundleDigest != digest.Prefix+digest.Hex([]byte(tree[coreapi.BundlePath])) {
-		t.Errorf("bundle_digest = %s; want the bundle's", lock.BundleDigest)
+	if !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
+		return f.Path == coreapi.BundlePath && f.Digest == digest.Prefix+digest.Hex([]byte(tree[coreapi.BundlePath]))
+	}) {
+		t.Errorf("files = %+v; want the bundle's digest among them", lock.Files)
 	}
-	if lock.Release.Commit != commit {
-		t.Errorf("release commit = %q; want the tag's %s", lock.Release.Commit, commit)
+	if lock.Commit != commit {
+		t.Errorf("release commit = %q; want the tag's %s", lock.Commit, commit)
 	}
 	held := map[string]string{}
 	for _, d := range lock.Files {
-		held[d.Name] = d.Digest
+		held[d.Path] = d.Digest
 	}
 	if len(held) != len(tree) {
 		t.Errorf("the lock holds files %v; want each of the release's %d", held, len(tree))
@@ -322,18 +367,18 @@ func TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes(t *testing.T) 
 	if out.Word != model.Done {
 		t.Fatalf("outcome = %+v", out)
 	}
-	pin, _ := w.File(root, ".gragas/pin.yaml")
-	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.yaml", []byte(pin))
+	pin, _ := w.File(root, ".gragas/pin.json")
+	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(pin))
 	if err != nil || got.ContentHash != hash {
 		t.Errorf("the pin holds %q, %v; want the computed %q", got.ContentHash, err, hash)
 	}
-	lockText, _ := w.File(root, ".gragas/lock.yaml")
-	lock, err := project.ParseLock(".gragas/lock.yaml", []byte(lockText))
+	lockText, _ := w.File(root, ".gragas/lock.json")
+	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(lockText))
 	if err != nil {
 		t.Fatalf("the lock does not read: %v", err)
 	}
-	if lock.Release.Commit != "" {
-		t.Errorf("the lock of a folder names the commit %q; want none", lock.Release.Commit)
+	if lock.Commit != "" {
+		t.Errorf("the lock of a folder names the commit %q; want none", lock.Commit)
 	}
 }
 

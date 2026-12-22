@@ -46,12 +46,12 @@ func stateRecordWorld(t *testing.T, state string, index map[string]string) (proj
 		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
 	}
 	pw := projWorld{w, book, root}
-	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.yaml", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Format: 1}}
+	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Format: 1}}
 	a := tracked(t, pw, l, index)
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
 	a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: tool, Files: []string{"a.json"}, Kind: "entries"}}}
-	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, Journal: ports.Journal, Clock: ports.Clock,
+	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: root, Command: "check", Engine: "v0.0.0-test"}
 	a.Files = coreapi.ProjectNames{State: stateFile}
 	return pw, l, a

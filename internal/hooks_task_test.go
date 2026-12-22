@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"fmt"
 	"github.com/birdtable/go-files/filestest"
 	"net/url"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -18,15 +20,15 @@ import (
 // printed.
 func hooksGit(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Env = append(configtest.Inherited(),
+	env := append(configtest.Inherited(),
 		"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=Alex", "GIT_AUTHOR_EMAIL=alex@example.com",
 		"GIT_COMMITTER_NAME=Alex", "GIT_COMMITTER_EMAIL=alex@example.com")
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	stdout, stderr, code, err := configtest.GitRun(t, dir, env, args...)
+	if err == nil && code != 0 {
+		err = fmt.Errorf("exit status %d", code)
+	}
+	return string(append(stdout, stderr...)), err
 }
 
 // mustGit is hooksGit that ends the test on a failure.
@@ -48,7 +50,8 @@ func hooksClone(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	mustGit(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	for _, name := range []string{"hooks/pre-commit", "hooks/pre-push", "tools/go.mod", "tools/go.sum"} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

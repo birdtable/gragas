@@ -46,7 +46,7 @@ func (s *said) ApplyFlag() *bool { return new(bool) }
 func TestContractIsAWordOfTheRow(t *testing.T) {
 	t.Parallel()
 	row := plugin.Row()
-	if !slices.Contains(row.Then, "contract") || len(row.Writes) != 4 || !strings.Contains(row.Writes[0], "(approve)") || !strings.Contains(row.Writes[1], "(add)") || !strings.Contains(row.Writes[2], "(upgrade)") {
+	if !slices.Contains(row.Then, "contract") || len(row.Writes) != 4 || !strings.Contains(row.Writes[0], "(approve") || !strings.Contains(row.Writes[1], "(add)") || !strings.Contains(row.Writes[2], "(upgrade)") {
 		t.Errorf("row = %+v, want the word contract and the writes of approve, add, upgrade and record", row)
 	}
 }

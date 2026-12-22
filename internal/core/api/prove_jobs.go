@@ -61,7 +61,7 @@ var errNoSandboxToAsk = errors.New("the sandboxed level needs a sandbox to ask a
 // foundVersion is the version of tool the step runner finds on this machine
 // for pl's manifest, its ask journalled under a read run of its own.
 func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, pl port.Plugin) (_ string, err error) {
-	run, err := beginReadRun(ctx, p.Journal, p.Clock, model.ChangeAsk{Root: ask.Root, Command: ask.Command, Engine: ask.Engine}, tool)
+	run, err := beginReadRun(ctx, p.FileJournal, p.Clock, model.ChangeAsk{Root: ask.Root, Command: ask.Command, Engine: ask.Engine}, tool)
 	if err != nil {
 		return "", err
 	}
@@ -203,7 +203,6 @@ type proveRead struct {
 	root   model.Root
 	served map[string]port.Plugin
 	level  model.Level
-	note   func(ctx context.Context, n plugin.Noted) error
 }
 
 // findings is proof.Findings for r. A tool the step runner cannot find, or
@@ -222,7 +221,7 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 	if r.level == model.Sandboxed {
 		floor = plugin.LevelSandboxed
 	}
-	steps, err := r.p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: r.note})
+	steps, err := r.p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: noNote})
 	if err != nil {
 		return proof.Side{}, err
 	}

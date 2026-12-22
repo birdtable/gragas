@@ -25,7 +25,7 @@ and presets a project imports into the configs of the tools it already runs.
 
 The name is from *Grágás*, "grey goose", the old Icelandic law book.
 
-- **A rulebook.** Every rule says what must hold, why, where the reason comes from, and which tool checks it (birdtable/rulebook, which gragas pins in `.gragas/pin.yaml`). The rules sit in layers (`base`, `lang`, `program`, `framework`, `data` and `cloud`) and in parts within them; a project is the base parts plus the parts it is built from.
+- **A rulebook.** Every rule says what must hold, why, where the reason comes from, and which tool checks it (birdtable/rulebook, which gragas pins in `.gragas/pin.json`). The rules sit in layers (`base`, `lang`, `program`, `framework`, `data` and `cloud`) and in parts within them; a project is the base parts plus the parts it is built from.
 - **Presets.** Shareable configs for the tools a project already runs (`presets/`), written by hand and tested with each tool's own test runner, except the Go lint file, which is generated from the rulebook's bindings and its hand-written settings file (see `CONTRIBUTING.md`). The one preset is for golangci-lint (`presets/golangci-lint/`); there is none for ESLint, tsconfig, ast-grep, Semgrep or Rego. A project imports the presets for its parts in its own config files and adds its own rules on top, and each rule a preset holds names the rule ids it comes from.
 - **A small CLI, `gragas`.** Every command is one row of a registry, and the table below is generated from it. It validates the rulebook, adds and changes rules with a history entry for each change, and runs `check` for the few things no linter config can hold: expired waivers, a binding rule switched off without a reason, drift from the base config, ratchets (`cmd/gragas`).
 
@@ -46,24 +46,10 @@ Every command gragas has, from one registry. The full table, with where each run
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
-| `gragas rule` | Add or change a rule, with its history. Takes new, edit, replace, retire, restore, renumber, promote, demote, confirm, exclude, include |
-| `gragas term` | Define, change or retire a term. Takes new, edit, retire |
-| `gragas source` | Record, change or remove a source a rule cites. Takes new, edit, remove |
-| `gragas decision` | Record a decision or supersede one. Takes new, supersede |
-| `gragas undo` | Take back the last change the history records |
-| `gragas guard` | Refuse a hand edit of a lifecycle field. Takes edit, staged |
-| `gragas import` | Bring a guide and a tool's config in as rules |
-| `gragas fix` | Offer a fix for each finding and apply the ones you pick |
-| `gragas attention` | List what needs the owner's attention first |
-| `gragas history` | List the history of a rule or of the rulebook |
-| `gragas bind` | Bind a rule to the tool setting that holds it |
-| `gragas rebind` | Move a rule's binding to another tool setting |
-| `gragas unbind` | Remove a rule's binding |
-| `gragas conflicts` | List rules whose settings disagree and offer the three resolutions |
+| `gragas rule` | Add or change a rule, with its history. Takes new, edit, retire |
 | `gragas coverage` | List the rules tools hold and those none hold |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
-| `gragas resolve` | List the rulebook a chain resolves to, and where each entry came from |
 | `gragas explain` | Explain a rule or a tool entry by what holds it |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas prove` | Run every rule's pairs through its tool and write the proof grid |
@@ -100,7 +86,7 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 
 | Path | Holds |
 |---|---|
-| `.gragas/pin.yaml` | the rulebook release gragas is held to (birdtable/rulebook), by its version and content hash; `task tools` places it in `.tools/releases` |
+| `.gragas/pin.json` | the rulebook release gragas is held to (birdtable/rulebook), by its version and content hash; `task tools` places it in `.tools/releases` |
 | `.gragas/systems` | the systems gragas builds for, which `gragas check` asks a build and a lint member of |
 | `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/golangci.yml, which is generated from the bindings of the pinned rulebook and presets/golangci-lint/settings.yml |
 | `cmd/gragas/` | the CLI's entry point |

@@ -54,8 +54,8 @@ type recordPlace struct {
 // PluginRecord is the change that files a recording in the author's folder.
 // The dry run asks the tool its version, asks the plugin for its first plan
 // and lists the steps and the files, and writes nothing. --apply runs the
-// rounds, and the files go through the one write path. Every start is
-// journalled before it is made (StartNote). A refusal is a *model.Refusal.
+// rounds, and the files go through the one write path. The steps run under a
+// run of the file journal of their own. A refusal is a *model.Refusal.
 func PluginRecord(ctx context.Context, p port.Ports, ask PluginRecordAsk) (ch *Change, refused *model.Refusal, err error) {
 	root := ask.Ask.Root
 	place, pl, ref, err := openRecorded(ctx, p, ask)
@@ -77,16 +77,18 @@ func PluginRecord(ctx context.Context, p port.Ports, ask PluginRecordAsk) (ch *C
 		}
 	}()
 
-	stepsRun := ask.Ask.Run + "-steps"
-	note := StartNote(p.Journal, root, stepsRun, ask.Ask.Command, ask.Ask.Engine)
-	// The steps run is closed on every way out, with the outcome the path set.
+	stepsRun, err := beginSteps(p, ask)
+	if err != nil {
+		return nil, nil, err
+	}
+	// The steps run is ended on every way out, with the outcome the path set.
 	outcome := "failed"
 	defer func() {
-		if cerr := closeSteps(ctx, p, ask, stepsRun, outcome); cerr != nil && err == nil {
+		if cerr := closeSteps(stepsRun, outcome); cerr != nil && err == nil {
 			ch, refused, err = nil, nil, cerr
 		}
 	}()
-	steps, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: root, Scratch: in.scratch, Floor: in.floor, Note: note})
+	steps, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: root, Scratch: in.scratch, Floor: in.floor, Note: noNote})
 	if err != nil {
 		return nil, refuseOr(err, ask, place, fmt.Sprintf("the tool of %s could not be started", place.ref.Name)), nil
 	}
@@ -135,17 +137,6 @@ func openRecorded(ctx context.Context, p port.Ports, ask PluginRecordAsk) (recor
 		return place, nil, nil, fmt.Errorf("the plugin %s@%s could not be opened: %w", place.ref.Name, place.ref.Version, err)
 	}
 	return place, pl, nil, nil
-}
-
-// closeSteps closes the journal run the steps were journalled under, with the
-// outcome the path set; it is made even when the caller's context is done.
-func closeSteps(ctx context.Context, p port.Ports, ask PluginRecordAsk, run, outcome string) error {
-	detail := []byte(`{"outcome":"` + outcome + `"}`)
-	rec := model.Record{Run: run, Kind: model.KindClose, Command: ask.Ask.Command, Engine: ask.Ask.Engine, Detail: detail}
-	if err := p.Journal.Append(context.WithoutCancel(ctx), ask.Ask.Root, rec); err != nil {
-		return fmt.Errorf("the steps of the recording could not be closed in the journal: %w", err)
-	}
-	return nil
 }
 
 // firstPlan is the first plan's request for op.

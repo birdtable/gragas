@@ -10,7 +10,7 @@ import (
 )
 
 // TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets: Of reads the rulebook from the
-// release .gragas/pin.yaml names, below the clone's releases folder (pinned.Folder), and Shipped reads the
+// release .gragas/pin.json names, below the clone's releases folder (pinned.Folder), and Shipped reads the
 // generated lines of the repository's own presets, not the release's. Risk: the gate's tests
 // reading a rulebook other than the pinned one, or counting as held what the release ships
 // and gragas does not.

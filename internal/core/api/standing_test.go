@@ -11,19 +11,11 @@ import (
 )
 
 // readers are the reading commands' compositions that ask the root's
-// standing before they read it: validate's, attention's and history's.
+// standing before they read it: validate's.
 func readers() map[string]func(context.Context, *journalWorld) error {
 	return map[string]func(context.Context, *journalWorld) error{
 		"validate": func(ctx context.Context, j *journalWorld) error {
 			_, err := coreapi.Validate(ctx, j.ports, j.root, "")
-			return err
-		},
-		"attention": func(ctx context.Context, j *journalWorld) error {
-			_, err := coreapi.Attention(ctx, j.ports, j.root, j.ports.Schema)
-			return err
-		},
-		"history": func(ctx context.Context, j *journalWorld) error {
-			_, err := coreapi.History(ctx, j.ports, coreapi.HistoryAsk{Root: j.root})
 			return err
 		},
 	}
@@ -62,7 +54,7 @@ func TestAReaderOverAnOpenRecordIsBusyWhileItsRunWritesAndNotReadyOnceItWasInter
 				t.Fatalf("a root with no open run = %v, want it read", err)
 			}
 
-			j.copied("run-open", "rulebook.yaml", "x", true, now)
+			j.openRun()
 			j.w.HoldLock(j.root, model.RootLock, 1794132000)
 			runs, writes := j.runsIn(), len(j.w.Writes)
 			err := read(ctx, j)
@@ -83,7 +75,7 @@ func TestAReaderOverAnOpenRecordIsBusyWhileItsRunWritesAndNotReadyOnceItWasInter
 				t.Errorf("the reader wrote: %d runs and %d writes after, %d and %d before", j.runsIn(), len(j.w.Writes), runs, writes)
 			}
 
-			j.closed("run-open", "rolled back", "", "", "", now+1)
+			j.recover()
 			if err := read(ctx, j); err != nil {
 				t.Errorf("a closed run still refuses: %v", err)
 			}

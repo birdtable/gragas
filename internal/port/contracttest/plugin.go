@@ -143,6 +143,8 @@ func pluginCall(t *testing.T, p port.Plugin, op plugin.Op, body canon.Object) (c
 		read(&in)
 		r, err := p.Preset(ctx, in)
 		return r.ToCanon(), err
+	case plugin.OpMerge:
+		t.Fatalf("the case names the operation %q, which the port has no call for", op)
 	}
 	t.Fatalf("the case names the operation %q, which is none", op)
 	return nil, nil

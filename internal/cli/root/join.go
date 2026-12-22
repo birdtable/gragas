@@ -64,13 +64,17 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 	if err != nil {
 		return got, fmt.Errorf("validate: %w", err)
 	}
+	tables, err := coreapi.ValidateTables(ctx, world, root)
+	if err != nil {
+		return got, fmt.Errorf("validate: %w", err)
+	}
+	got.Findings = append(got.Findings, tables...)
 	return got, nil
 }
 
 // CheckRulebook opens the working folder and asks the core to check the
 // rulebook in it: validate's findings, then the gate over HEAD's history
-// against the base ref the settings name, each history line replayed
-// through the command tree as guard staged replays it. The parent and the
+// against the base ref the settings name. The parent and the
 // imports are read from the releases cache alone: check fetches nothing.
 func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *model.Refusal, error) {
 	root, err := k.s.p.World.Tree.Open("")
@@ -81,7 +85,7 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
-	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile, Replay: k.s.replayer(),
+	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile,
 		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract,
 		Cache: config.ReleasesDir(k.s.p.Config.CacheDir)}
 	got, ref, err := coreapi.CheckRulebook(ctx, world, ask)
@@ -134,7 +138,7 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 }
 
 // pinPath is the project's pin, relative to the folder that holds .gragas/.
-const pinPath = ".gragas/pin.yaml"
+const pinPath = ".gragas/pin.json"
 
 // CheckProject is check below a pin: the project is found from the working
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin
@@ -301,7 +305,7 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 	if err != nil {
 		return coreapi.AuditPlugins{}
 	}
-	return coreapi.AuditPlugins{Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, Journal: w.Journal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
+	return coreapi.AuditPlugins{Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
 }
 
 // today is the date by the world's clock, YYYY-MM-DD in UTC, asked when a
@@ -326,18 +330,6 @@ func (k kitSession) Tools(ctx context.Context) (model.ToolsListing, error) {
 	return listed(ctx, k, coreapi.ListTools)
 }
 
-// Attention lists what needs the maintainer of the working folder's rulebook.
-func (k kitSession) Attention(ctx context.Context) (model.AttentionListing, error) {
-	return listed(ctx, k, func(ctx context.Context, p port.Ports, root model.Root) (model.AttentionListing, error) {
-		return coreapi.Attention(ctx, p, root, k.s.p.Contract)
-	})
-}
-
-// Conflicts lists the entry conflicts of the rulebook of the working folder.
-func (k kitSession) Conflicts(ctx context.Context) (model.ConflictsListing, error) {
-	return listed(ctx, k, coreapi.ListConflicts)
-}
-
 // Coverage lists the coverage of the rulebook of the working folder.
 func (k kitSession) Coverage(ctx context.Context) (model.Coverage, error) {
 	return listed(ctx, k, coreapi.ListCoverage)
@@ -346,28 +338,6 @@ func (k kitSession) Coverage(ctx context.Context) (model.Coverage, error) {
 // Aside writes line on standard error, under --json too: the hook hands it to
 // the agent whose edit is refused, beside the answer on stdout.
 func (k kitSession) Aside(line string) { k.s.diag("", line) }
-
-// GuardEdit reads the proposed edit from standard input and asks the core to
-// judge it in the working folder. A refusal is journalled under the run's
-// record, or a run of its own when this run writes none.
-func (k kitSession) GuardEdit(ctx context.Context) (model.Guard, *model.Refusal, error) {
-	root, err := k.s.p.World.Tree.Open("")
-	if err != nil {
-		return model.Guard{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
-	}
-	in, unread := hookInput(ctx, k.s.p.World.Terminal)
-	ask := coreapi.GuardAsk{Root: root, Input: in, Unread: unread, Run: k.s.rec.id(), Engine: k.s.build.String()}
-	// From here a crash of the guard has a root, so the root's crash path
-	// journals its refusal.
-	k.s.crashJournal = func() error {
-		return coreapi.JournalGuardCrash(context.WithoutCancel(ctx), k.s.p.World, ask, coreapi.GuardCommand)
-	}
-	g, ref, err := coreapi.GuardEdit(ctx, k.s.p.World, ask)
-	if err != nil {
-		return g, ref, fmt.Errorf("guard edit: %w", err)
-	}
-	return g, ref, nil
-}
 
 // ContractValidate checks one document against the contract's schemas.
 func (k kitSession) ContractValidate(_ context.Context, file, kind string) (model.ContractCheck, error) {
@@ -411,21 +381,6 @@ func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.E
 	})
 }
 
-// Resolve lists the effective rulebook of the working folder's chain, the
-// parent read from the releases cache alone: resolve writes nothing, so it
-// fetches nothing (A10).
-func (k kitSession) Resolve(ctx context.Context) (model.ResolveReport, error) {
-	rs := k.s.releases(false, "")
-	ask := coreapi.ChainAsk(rs)
-	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.ResolveReport, error) {
-		p, err := k.s.withRemote(p, "resolve")
-		if err != nil {
-			return model.ResolveReport{}, err
-		}
-		return coreapi.ResolveChain(ctx, p, r, ask)
-	})
-}
-
 // PluginTest holds one plugin bundle to checks C1 to C23 of the plugin design.
 func (k kitSession) PluginTest(ctx context.Context, dir string) (model.PluginTest, error) {
 	got, err := coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
@@ -463,6 +418,24 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 			})
 		}
 		return coreapi.PluginApprove(ctx, p, r, ref, d)
+	})
+}
+
+// PluginLockApprovals says what approving every locked plugin covers.
+func (k kitSession) PluginLockApprovals(ctx context.Context) ([]model.PluginApproval, error) {
+	return listed(ctx, k, coreapi.PluginLockApprovals)
+}
+
+// PluginLockApprove records the approval of every locked plugin, or of none. It
+// waits for the state folder's lock as PluginApprove does.
+func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error) {
+	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
+		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
+			w.OnWaiting(func() {
+				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
+			})
+		}
+		return coreapi.PluginLockApprove(ctx, p, r)
 	})
 }
 

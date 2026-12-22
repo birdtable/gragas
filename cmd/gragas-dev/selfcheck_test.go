@@ -169,3 +169,27 @@ func TestARunThatFetchesNamesGitInItsSettings(t *testing.T) {
 		}
 	}
 }
+
+// While plugins/lock.yaml holds the contract 2 bundles and there is no
+// plugins/lock.json, the self-check has no plugin this gragas can open: it
+// says so on stderr and exits 0, as the preset step does. The change that
+// brings the bundles to contract 3 deletes the skip and this test.
+func TestTheSelfCheckWaitsForContract3WhenOnlyTheYAMLLockIsHeld(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "plugins"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "plugins", "lock.yaml"), []byte("version: 1\nplugins: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errw strings.Builder
+	if got := runSelfCheck(t.Context(), nil, []string{"-C", root}, &out, &errw); got != exitDone {
+		t.Fatalf("exit %d, want %d; stderr %q", got, exitDone, errw.String())
+	}
+	for _, want := range []string{"plugins/lock.yaml", "contract 2", "plugins/lock.json", "waits for the contract 3 bundles"} {
+		if !strings.Contains(errw.String(), want) {
+			t.Errorf("stderr %q lacks %q", errw.String(), want)
+		}
+	}
+}

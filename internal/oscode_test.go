@@ -38,7 +38,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
 	"github.com/birdtable/gragas/internal/core/audit"
 )
 
@@ -482,7 +483,8 @@ func TestTheOsCodeAllowlistOnlyShrinks(t *testing.T) {
 	put(t, repo, osCodeAllowlist, []byte(a))
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q")
-	configtest.QuietRepo(t, repo)
+	gittest.SetConfig(t, repo, "gc.auto", "0")
+	gittest.SetConfig(t, repo, "maintenance.auto", "false")
 	wideGit(t, repo, "add", "-A")
 	wideGit(t, repo, "commit", "-q", "-m", "base")
 	baseIs := func(name, dir, want string) {
@@ -505,13 +507,15 @@ func TestTheOsCodeAllowlistOnlyShrinks(t *testing.T) {
 	baseIs("outside git", t.TempDir(), "the tree is not a git checkout")
 	shallow := filepath.Join(t.TempDir(), "shallow")
 	wideGit(t, filepath.Dir(shallow), "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(repo), shallow)
-	configtest.QuietRepo(t, shallow)
+	gittest.SetConfig(t, shallow, "gc.auto", "0")
+	gittest.SetConfig(t, shallow, "maintenance.auto", "false")
 	wideGit(t, shallow, "update-ref", "refs/remotes/origin/main", "HEAD")
 	baseIs("a shallow clone", shallow, "the clone is shallow")
 	empty := filepath.Join(t.TempDir(), "empty")
 	put(t, empty, "README", []byte("x\n"))
 	wideGit(t, empty, "init", "-q")
-	configtest.QuietRepo(t, empty)
+	gittest.SetConfig(t, empty, "gc.auto", "0")
+	gittest.SetConfig(t, empty, "maintenance.auto", "false")
 	wideGit(t, empty, "add", "-A")
 	wideGit(t, empty, "commit", "-q", "-m", "no list")
 	wideGit(t, empty, "update-ref", "refs/remotes/origin/main", "HEAD")
@@ -549,7 +553,8 @@ func TestTheOsCodeBaseOfAMergeIsTheNewerOfItsTwoParentsBases(t *testing.T) {
 	repo := filepath.Join(t.TempDir(), "repo")
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, repo)
+	gittest.SetConfig(t, repo, "gc.auto", "0")
+	gittest.SetConfig(t, repo, "maintenance.auto", "false")
 	wideGit(t, repo, "add", "README")
 	wideGit(t, repo, "commit", "-q", "-m", "before the list")
 	wideGit(t, repo, "checkout", "-q", "-b", "old")
@@ -613,7 +618,8 @@ func TestAListIsHeldToTheNewestBaseOfMainAndARelease(t *testing.T) {
 	}
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, repo)
+	gittest.SetConfig(t, repo, "gc.auto", "0")
+	gittest.SetConfig(t, repo, "maintenance.auto", "false")
 	commit("main, with no list", "README", "x\n")
 	wideGit(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
 	wideGit(t, repo, "checkout", "-q", "-b", "release")
@@ -706,7 +712,8 @@ func TestTheOsCodeBaseOfAMergeKeepsTheNewerOfTwoBases(t *testing.T) {
 	put(t, repo, osCodeAllowlist, []byte(a+b))
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, repo)
+	gittest.SetConfig(t, repo, "gc.auto", "0")
+	gittest.SetConfig(t, repo, "maintenance.auto", "false")
 	wideGit(t, repo, "add", "-A")
 	wideGit(t, repo, "commit", "-q", "-m", "main has rows a and b")
 	older := func(name string) {

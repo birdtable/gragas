@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/trust/trusttest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -75,13 +76,7 @@ func fixtureEnv(home string) []string {
 // config of home and nothing else of this process's git.
 func gitIn(t *testing.T, home, dir string, args ...string) {
 	t.Helper()
-	cmd := configtest.GitCommand(t.Context())
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Dir = dir
-	cmd.Env = fixtureEnv(home)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
-	}
+	configtest.MustGit(t, dir, fixtureEnv(home), args...)
 }
 
 // fixture is a home of its own and a repository in it, with who as the
@@ -96,7 +91,8 @@ func fixture(t *testing.T, who *model.Identity) (home string, root model.Root) {
 		}
 	}
 	gitIn(t, home, repo, "init", "-q")
-	configtest.QuietRepo(t, repo)
+	gittest.SetConfig(t, repo, "gc.auto", "0")
+	gittest.SetConfig(t, repo, "maintenance.auto", "false")
 	if who != nil {
 		gitIn(t, home, repo, "config", "user.name", who.Name)
 		gitIn(t, home, repo, "config", "user.email", who.Email)

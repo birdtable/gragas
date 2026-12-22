@@ -53,6 +53,15 @@ vars:
   # 4 CPU runner and the short ones ran out of their time. A member's call of another task waits for a slot within its
   # own timeout, so such a call's limit allows for the wait.
   MEMBERS_AT_ONCE: "3"
+  # The push tier's share of the machine. Every push runs it on the pusher's machine, outside any slot, and pushes that
+  # overlapped on one machine once took every core between them. Its budget line gives Go the processor count PUSH_PROCS
+  # when the caller gives none, and a direct task run keeps a caller's own count for every go command (go's own -p
+  # follows it, so no -p is written). A push always runs with PUSH_PROCS: the pre-push hook passes the task only hatch's
+  # own allowlist (the system's and home folders' variables, and go's private ones) and the variables its --keep names,
+  # none of which is the count, and the hooks are left alone on purpose. pre-push-run runs PUSH_MEMBERS_AT_ONCE members
+  # at a time, and lint-diff-system's golangci-lint takes the same concurrency. full, the release and CI keep their own; standin, os-code and gate-lists are theirs too.
+  PUSH_PROCS: "4"
+  PUSH_MEMBERS_AT_ONCE: "2"
   # What CI's landing runs, in at most six ubuntu jobs of landing-group: every member of full but test, journeys-smoke
   # and journeys-goldens. The test job of the same run proves those: its ubuntu-latest leg runs every package, the
   # journeys' goldens among them, afresh. full, task landing and the release keep their own lists. self-check is
@@ -345,7 +354,7 @@ tasks:
       - defer: '{{.LAP}} report'
         timeout: 1m
         silent: true
-      - cmd: '{{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
+      - cmd: 'GOMAXPROCS="${GOMAXPROCS:-{{.PUSH_PROCS}}}" {{.BUDGET}} --tier pre-push --since {{.START}} -- {{.TASK_EXE}} pre-push-run --concurrency {{.PUSH_MEMBERS_AT_ONCE}} SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'
         timeout: 16m
 
   pre-push-run:
@@ -383,6 +392,9 @@ tasks:
         vars: {NO_NETWORK: "{{.NO_NETWORK}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       # gate-lists reads Go's test cache, so a push that touches none of its lists runs no test (its walls are in gate/budgets.yaml at tier-pre-push).
       - task: gate-lists
+      # shapes reads what a diff does not carry: the commit messages past origin/main, the branch name and the names of the refs the push publishes (HATCH_HOOK_REFS, from the hook), with
+      # the pinned node and gate/public-text's copy of ci's reader. It is a push member and full's too (push-checks).
+      - task: shapes
 
   # The commit-level checks, with build and vet, which full and the release run. commit-checks is the commit's
   # members that read the tree, not the stage.
@@ -404,6 +416,7 @@ tasks:
       - task: workflows
       - task: standin
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: shapes
 
   # Every member the push leaves out: CI runs it on a pull request's merged tree (task
   # landing), the release runs its members.
@@ -735,13 +748,13 @@ tasks:
       # that run a browser call browsers without the flag and refuse it by name.
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok"
         timeout: 20m
-      # The rulebook release .gragas/pin.yaml names, fetched into .tools/releases and kept only on the pin's
+      # The rulebook release .gragas/pin.json names, fetched into .tools/releases and kept only on the pin's
       # content_hash; a copy already there with it is left as it is. The tests and the gate read it from there.
       - task: pin-place
         timeout: 20m
 
   pin-place:
-    desc: Fetch the rulebook release .gragas/pin.yaml names into .tools/releases, kept only on the pin's content_hash
+    desc: Fetch the rulebook release .gragas/pin.json names into .tools/releases, kept only on the pin's content_hash
     cmds:
       - cmd: "{{.GATE}} pin-place"
         timeout: 20m
@@ -749,7 +762,7 @@ tasks:
   # The release the pin names is in .tools/releases with its content_hash: read only, no network, so the push runs
   # it before any member that reads the book; red names task tools.
   pin-check:
-    desc: The rulebook release .gragas/pin.yaml names is in .tools/releases with its content_hash; red when it is not, never a fetch
+    desc: The rulebook release .gragas/pin.json names is in .tools/releases with its content_hash; red when it is not, never a fetch
     cmds:
       - cmd: "{{.GATE}} pin-check"
         timeout: 1m
@@ -933,7 +946,7 @@ tasks:
         timeout: 3m
 
   # The contract's generated code. The rulebook's generated files (rules.json and its siblings) are the
-  # release's: gragas reads the release .gragas/pin.yaml names, and checks none of a book's own.
+  # release's: gragas reads the release .gragas/pin.json names, and checks none of a book's own.
   generated-contract:
     internal: true
     cmds:
@@ -955,7 +968,7 @@ tasks:
   # The presets through the plugins tools.yaml pins: gragas-dev holds plugins/lock.yaml to the pins,
   # approves each by its pinned digest in a state folder it makes for this run, never the account's, and runs
   # gragas preset --check through them. A plugin missing, a digest off its pin and a changed bundle are red. A plant
-  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, presets/, .gragas/pin.yaml and the
+  # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, presets/, .gragas/pin.json and the
   # release it names in .tools/releases: the tree holds no book, and preset --check runs over the pinned one. changie,
   # goreleaser and gragas are hand_written_presets, so preset --check names them and compares golangci-lint's file
   # alone. It is a member of generated-files since golangci-lint@1.0.1
@@ -968,7 +981,7 @@ tasks:
       - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}}"
         timeout: 6m
 
-  # gragas's own project held to the rulebook release .gragas/pin.yaml names, by the gragas this tree builds:
+  # gragas's own project held to the rulebook release .gragas/pin.json names, by the gragas this tree builds:
   # gragas-dev approves the plugins tools.yaml pins and fetches the release with gragas fetch --apply, in a state and a
   # cache folder made for this run, never the account's, then runs gragas check --fail-on here, naming every kind of
   # finding, red unless it ends done with no finding. The
@@ -1037,11 +1050,11 @@ tasks:
       - cmd: "{{.GATE}} boards check --node {{.TOOLS}}/node{{exeExt}} -C {{.BOARDS_ROOT}}"
         timeout: 2m
 
-  # tidy holds the three modules (the root, tools and store): go mod tidy would change nothing, which keeps each // indirect mark the one go
+  # tidy holds the two modules (the root, which holds the store, and tools): go mod tidy would change nothing, which keeps each // indirect mark the one go
   # writes, and then, read from the files alone, no require that is not // indirect and no replace names a
   # pseudo-version, a commit and not a tag, or a prerelease (supply.health.2, cmd/gragas-dev/pseudo.go).
   tidy:
-    desc: go mod tidy would change nothing in the root, tools and store modules, and none requires a pseudo-version or a prerelease directly
+    desc: go mod tidy would change nothing in the root and tools modules, and none requires a pseudo-version or a prerelease directly
     vars:
       INPUTS: "{{.STAGED_GO_INPUTS}}"
     status:
@@ -1056,8 +1069,6 @@ tasks:
       - cmd: go mod tidy -diff
         timeout: 2m
       - cmd: cd tools && go mod tidy -diff
-        timeout: 2m
-      - cmd: cd store && go mod tidy -diff
         timeout: 2m
       - cmd: "{{.GATE}} pseudo-versions"
         timeout: 1m
@@ -1164,7 +1175,7 @@ tasks:
   # nothing: never red for a list that is not there by design, and never an unannounced pass. Where the settings file's
   # names-file key names a list, -not-asked is refused and the member is red: the machine that owes the check cannot
   # skip it. The variable is not read, so it neither refuses the flag nor names the list. It reads the
-  # rulebook folder of the release .gragas/pin.yaml names, which pin-check --print answers from the clone's releases
+  # rulebook folder of the release .gragas/pin.json names, which pin-check --print answers from the clone's releases
   # folder, asked in the command and never as a var, which a dry run would run: the book gragas ships with is that
   # release, and a release not placed is red here, never skipped.
   names:
@@ -1182,6 +1193,17 @@ tasks:
     cmds:
       - cmd: '{{.TOOLS}}/hatch{{exeExt}} names --list "$GRAGAS_NAMES_HASHES" --tree --branch --base origin/main --addresses "(?:[0-9]+\+)?[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com" --dir "{{.ROOT_DIR}}"'
         timeout: 5m
+
+  # gate/public-text holds byte copies of birdtable/ci's public-text/patterns.json and check.mjs at the commit
+  # public-text.yml calls, and the pin that names that commit and each copy's digest. This refreshes all three from
+  # the workflow's commit, so a ci bump is one command and no copy is edited by hand (a test holds them to the workflow).
+  public-text-patterns:
+    desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit public-text.yml calls
+    deps: [gate-build]
+    cmds:
+      - cmd: '{{.GATE}} public-text-patterns --apply'
+        silent: true
+        timeout: 2m
 
   leak:
     desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets"
@@ -1241,34 +1263,10 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: {{.PLATFORM}} is red" >&2; exit 1; }
+          how="$(sh gate/cgo-system.sh vuln {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 5m
-
-  # The store module (store/, G15) links DuckDB through cgo, so its run is the host's own with CGO_ENABLED=1 and no cross build. It runs
-  # where the driver has prebuilt libraries and a hosted runner has a C toolchain, linux/amd64 and darwin/arm64; the other systems wait
-  # on the cgo release builds and the member says so and is red, since a pass would say the store was scanned, and the tiers name no other machine in a platforms key.
-  vuln-store:
-    internal: true
-    dir: store
-    cmds:
-      - cmd: |
-          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./... || { echo "vuln: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
-          CGO_ENABLED=1 {{.TOOLS}}/govulncheck{{exeExt}} ./... || { echo "vuln: store is red" >&2; exit 1; }
-        timeout: 5m
-
-  # The store module's lint (store/, G15), as vuln-store runs it: the pinned golangci-lint with the repository's own .golangci.yml, from
-  # store/ with CGO_ENABLED=1, since `task lint` runs ./... from the root and a module of its own is outside it. A hit is red and nothing
-  # waives one but a line-level nolint with its reason; a plant holds that (TestTheStoreLintIsRedOnAStoreHit).
-  lint-store:
-    desc: golangci-lint with the repository's .golangci.yml over the store module (store/), with cgo on, where DuckDB ships a library and cgo has a compiler
-    dir: store
-    cmds:
-      - cmd: |
-          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          CGO_ENABLED=1 go build ./... || { echo "lint-store: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
-          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run -c ../.golangci.yml --allow-parallel-runners ./... || { echo "lint-store is red" >&2; exit 1; }
-        timeout: 10m
 
   licences:
     desc: go-licenses on each system of the list, side by side
@@ -1276,37 +1274,6 @@ tasks:
       - task: licences-system
         for: {matrix: {PLATFORM: {ref: .CROSS}}}
         vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-
-  # The store module's licences (store/, G15), as vuln-store runs it: the host's own system with CGO_ENABLED=1, on the two systems that
-  # build it. Its own module is passed over, since it carries no LICENSE of its own (the repository's LICENSE at the root is its licence
-  # and licences-system judges that one), and the report must list the driver, or it read nothing.
-  licences-store:
-    internal: true
-    vars:
-      INPUTS: "{{.LICENCES_INPUTS}} store/go.mod store/go.sum"
-    status:
-      - '[ "{{.CLI_FORCE}}" != true ] && [ "{{.SKIP_UNCHANGED}}" = 1 ]'
-      - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
-      - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
-    cmds:
-      - cmd: |
-          # The build is the probe, not the system's name: where DuckDB ships no library or cgo has no compiler, this build is red.
-          (cd store && CGO_ENABLED=1 go build ./...) || { echo "licences: the store builds where DuckDB ships a library and cgo has a compiler; the release builds are G16's" >&2; exit 1; }
-          ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
-          ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
-          [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }
-          ignore="$ignore,github.com/birdtable/gragas/store"
-          GOROOT="$(go env GOROOT)"
-          export GOROOT CGO_ENABLED=1
-          cd store || { echo "licences: the store module cannot be entered" >&2; exit 1; }
-          go mod download || { echo "licences: the store module's dependencies cannot be fetched" >&2; exit 1; }
-          listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./... --ignore "$ignore")" || { echo "licences: store report is red" >&2; exit 1; }
-          case "$listed" in
-            *github.com/duckdb/duckdb-go/v2,*) ;;
-            *) echo "licences: store report lists no known dependency (github.com/duckdb/duckdb-go/v2): it read nothing" >&2; exit 1 ;;
-          esac
-          {{.TOOLS}}/go-licenses{{exeExt}} check ./... --allowed_licenses="$ids" --ignore "$ignore" || { echo "licences: store is red" >&2; exit 1; }
-        timeout: 5m
 
   licences-system:
     internal: true
@@ -1318,12 +1285,14 @@ tasks:
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
       - cmd: |
+          how="$(sh gate/cgo-system.sh licences {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
           ids="$({{.GATE}} licences list {{.LICENCES_FILE}})" || { echo "licences: the allowlist {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           ignore="$({{.GATE}} licences ignore {{.LICENCES_SOURCES}} {{.LICENCES_FILE}})" || { echo "licences: the sources {{.LICENCES_SOURCES}} or the takes rows of {{.LICENCES_FILE}} cannot be read" >&2; exit 1; }
           [ -n "$ids" ] || { echo "licences: the allowlist {{.LICENCES_FILE}} names no licence" >&2; exit 1; }
           # go-licenses is built -trimpath, so it cannot find GOROOT itself and takes every package for the standard library.
           GOROOT="$(go env GOROOT)"
-          export GOROOT GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0
+          export GOROOT CGO_ENABLED=1
           cd "{{.LICENCES_TREE}}" || { echo "licences: the tree {{.LICENCES_TREE}} cannot be entered" >&2; exit 1; }
           # Fail closed: a report that lists no known dependency read nothing.
           listed="$({{.TOOLS}}/go-licenses{{exeExt}} report ./... --ignore "$ignore" 2>/dev/null)" || { echo "licences: {{.PLATFORM}} report is red" >&2; exit 1; }
@@ -1371,7 +1340,9 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          GOOS={{index (splitList "/" .PLATFORM) 0}} GOARCH={{index (splitList "/" .PLATFORM) 1}} CGO_ENABLED=0 go vet ./... || { echo "vet: {{.PLATFORM}} is red" >&2; exit 1; }
+          how="$(sh gate/cgo-system.sh vet {{.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 go vet ./... || { echo "vet: {{.PLATFORM}} is red" >&2; exit 1; }
         timeout: 10m
 
   # One lint run: TestNoFileIsLeftOut holds that go list ignores no file under any system of the list, so
@@ -1382,7 +1353,7 @@ tasks:
       - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify"
         timeout: 10m
       - cmd: |
-          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners ./... || { echo "lint is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners ./... || { echo "lint is red" >&2; exit 1; }
         timeout: 10m
 
   # The push's lint: the same one run, reporting only the findings of the
@@ -1413,7 +1384,7 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          CGO_ENABLED=0 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --concurrency {{.PUSH_MEMBERS_AT_ONCE}} --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
         timeout: 10m
 
   test:
@@ -1476,6 +1447,23 @@ tasks:
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.LISTS_RUN}}' ./internal ./internal/journeys
         timeout: 30m
+
+  # The commit messages past origin/main, the checked-out branch's name and each pushed remote ref's name (HATCH_HOOK_REFS), read by
+  # gate/public-text/check.mjs in texts mode under the pinned node, with gate/public-text/patterns.json: the plan,
+  # milestone and bare-decision shapes and the rest of the public text's classes. It reports place, line and class
+  # and prints none of the text. No node, and nothing to read, are each red; a detached HEAD at the base or behind it
+  # (the nightly's checkout, with no branch and no pushed ref) publishes nothing and is green.
+  shapes:
+    desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node)
+    cmds:
+      - cmd: '{{.LAP}} begin {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - defer: '{{.LAP}} end {{.TASK}}'
+        timeout: 1m
+        silent: true
+      - cmd: '{{.GATE}} shapes --check --tools "{{.TOOLS}}"'
+        timeout: 2m
 
   journeys-goldens:
     desc: The journey tests that compare a command's output with a golden, the list in internal/journeys/goldens.txt, from Go's test cache
@@ -1626,7 +1614,10 @@ tasks:
     desc: Build for every system of the list
     cmds:
       - for: {matrix: {PLATFORM: {ref: .CROSS}}}
-        cmd: GOOS={{index (splitList "/" .ITEM.PLATFORM) 0}} GOARCH={{index (splitList "/" .ITEM.PLATFORM) 1}} CGO_ENABLED=0 go build ./...
+        cmd: |
+          how="$(sh gate/cgo-system.sh cross {{.ITEM.PLATFORM}})" || exit 1
+          [ "$how" = run ] || exit 0
+          CGO_ENABLED=1 go build ./...
         timeout: 10m
 
   release-fetch:
@@ -1773,27 +1764,6 @@ tasks:
     desc: explorer-lint, as the caller's extra check until the shared web input holds it
     cmds:
       - task: explorer-lint
-
-  # The store module (store/, G15) has no other proof: the root's tests never reach it, and it links DuckDB through cgo, which the
-  # ubuntu runner builds with its own C toolchain. It runs the module's tests, then the measurement the slice asks of a quiet machine:
-  # a 20,000-rule fixture, the DuckDB copy, the times of every case, and the peak memory of one explain from each form under
-  # /usr/bin/time -v, to be read against the 64 MB bound. The numbers are printed, as the run's record; nothing here asserts a time.
-  ci-store:
-    desc: the store module's tests and its measurement, as the caller's extra check, on ubuntu-latest with cgo on
-    dir: store
-    env:
-      CGO_ENABLED: "1"
-    cmds:
-      - task: vuln-store
-        timeout: 6m
-      - task: licences-store
-        timeout: 6m
-      - task: lint-store
-        timeout: 10m
-      - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} ./...
-        timeout: 30m
-      - cmd: sh ../gate/ci-store.sh
-        timeout: 8m
 
   ci-generated-files:
     desc: generated-files, as the caller's extra check until the shared generated input holds it

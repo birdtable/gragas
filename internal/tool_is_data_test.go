@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // A new tool is data only. A change
@@ -322,7 +322,8 @@ func plantRepo(t *testing.T, adapters string, release bool) string {
 		"x/x.go":                        "package x\n",
 	})
 	wideGit(t, dir, "init", "-q", "-b", "main")
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, "main")
 	wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	if release {

@@ -23,7 +23,7 @@ type Level int
 
 // The three sizes.
 const (
-	// LevelPatch is explanations, translations and remedies.
+	// LevelPatch is explanations and remedies.
 	LevelPatch Level = iota
 	// LevelMinor is new rules, tightened bindings and new presets.
 	LevelMinor
@@ -61,13 +61,13 @@ const (
 	WhyBindingAdded       Why = "binding added"
 	WhyBindingLoosened    Why = "binding loosened"
 	WhyPresetAdded        Why = "preset entry added"
-	WhyProse              Why = "explanation, translation or remedy"
+	WhyProse              Why = "explanation or remedy"
 )
 
 // BumpReason is one fact of the diff that sets a level: the rule it is on, or the
 // preset entry.
 type BumpReason struct {
-	// Rule is the rule's id, empty for a preset entry or a translation.
+	// Rule is the rule's id, empty for a preset entry.
 	Rule model.RuleID
 	// Entry is the preset entry of a preset reason.
 	Entry *BoundEntry
@@ -141,9 +141,6 @@ func Bump(d Delta, previous string) (Bumped, error) {
 		} else {
 			all = append(all, BumpReason{Entry: &e, Why: WhyPresetAdded, Level: LevelMinor})
 		}
-	}
-	for range d.Translations {
-		all = append(all, BumpReason{Why: WhyProse, Level: LevelPatch})
 	}
 	level := LevelPatch
 	for _, r := range all {
@@ -231,7 +228,7 @@ func changeReason(r RuleDiff, c RuleChange) BumpReason {
 			return reason(LevelMajor, WhyMustWeakened)
 		}
 		return reason(LevelMinor, WhyRuleChanged)
-	case RuleExplanation, RuleTranslation, RuleRemedy:
+	case RuleExplanation, RuleRemedy:
 		return reason(LevelPatch, WhyProse)
 	case RuleReplaced, RuleStatement:
 		return reason(LevelMinor, WhyRuleChanged)

@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -17,6 +18,7 @@ import (
 func recordWorld(t *testing.T, onPlan func(plugin.PlanRequest) (plugin.PlanResponse, error), facts ...func(*plugin.Tool)) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	w.Instant(time.Unix(now, 0))
 	root := w.Seed("/repo", map[string]string{})
 	w.Seed("/repo/author/p/1.0.0", map[string]string{"plugin.wasm": "MODULE"})
 	ref := model.PluginRef{Name: "p", Version: "1.0.0"}
@@ -77,6 +79,7 @@ func TestARecordingNumbersItsCaseAfterTheLastOne(t *testing.T) {
 		t.Errorf("the plan = %+v, want the case 5", out)
 	}
 	ask.Case = "x"
+	ask.Ask.Run = "run-2"
 	bad, _, err := coreapi.PluginRecord(t.Context(), w.Ports(), ask)
 	if err != nil {
 		t.Fatalf("PluginRecord: %v", err)

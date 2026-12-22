@@ -12,35 +12,15 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The lines init prints for the rulebook's guard (S67, agents.guards.1): the
-// pre-commit hook's, the agent's settings', and the pre-merge-commit hook's.
-// git runs no pre-commit hook for a merge it commits itself, with no
-// conflict: without the merge hook, guard staged's three-way rule would run
-// only for a merge a person finishes with git commit. A missing binary fails
-// closed.
-const (
-	GuardStagedLine = "gragas guard staged || exit 2"
-	GuardEditLine   = "gragas guard edit || exit 2"
-	GuardMergeLine  = "gragas guard staged --merge-hook || exit 2"
-	// GateRule is the rule the gate holds: a change to a lifecycle field
-	// without its history entry is refused.
-	GateRule = "gragas guard staged"
-)
-
 // InitSchema is the schema number of Init, the document init answers with
 // under --json.
 const InitSchema = 1
 
 // Init is what init prints besides its plan, so that a script reads it too:
-// the guard's lines, the gate's rule and the line to keep the state file out
-// of git.
+// the line to keep the state file out of git.
 type Init struct {
-	Schema int `json:"schema"`
-	// Guard is the pre-commit hook's line, the agent settings' and the
-	// pre-merge-commit hook's, in that order.
-	Guard  []string `json:"guard"`
-	Gate   string   `json:"gate"`
-	Ignore string   `json:"ignore"`
+	Schema int    `json:"schema"`
+	Ignore string `json:"ignore"`
 	// HashNote says the content hashes were recorded as given and not
 	// verified.
 	HashNote string `json:"hash_note,omitempty"`
@@ -49,7 +29,7 @@ type Init struct {
 // InitDoc is the Init of a form: ignore is the line for the state file, which
 // the config's one path function names.
 func InitDoc(f model.InitForm, ignore string) Init {
-	d := Init{Schema: InitSchema, Guard: []string{GuardStagedLine, GuardEditLine, GuardMergeLine}, Gate: GateRule, Ignore: ignore}
+	d := Init{Schema: InitSchema, Ignore: ignore}
 	if f.Extends != nil || len(f.Imports) > 0 {
 		d.HashNote = "the content hashes were recorded as given and not verified: fetching the parent and the imports comes later"
 	}

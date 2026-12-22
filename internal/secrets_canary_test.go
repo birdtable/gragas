@@ -30,7 +30,7 @@ import (
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // canaryRule is the rule of gitleaks' default config the canary is in the
@@ -59,7 +59,8 @@ func canaryClone(t *testing.T) (dir, token string) {
 	base := secretsBase(t)
 	dir = filepath.Join(t.TempDir(), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
-	configtest.QuietRepo(t, dir)
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	token = canaryToken()
 	put(t, dir, canaryPath, []byte("a made-up value: "+token+"\n"))
 	wideGit(t, dir, "add", "-A")

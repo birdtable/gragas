@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/readglob"
+	"github.com/birdtable/gragas/internal/pathglob"
 )
 
 // kase is a case that read: its request and its saved response, typed by the
@@ -476,28 +476,27 @@ func (rec recording) split(ctx context.Context, p Caller, version string, t plug
 // r's plan, only the recorded runs of the rounds before r as the have: the
 // steps of a round are planned together, so round 0 sees none. It is nil where
 // the plan fails or asks for none, as no glob is then to match.
-func (rec recording) globs(ctx context.Context, p Caller, version string, t plugin.Target, cfg []plugin.Config, round int) [][]string {
+func (rec recording) globs(ctx context.Context, p Caller, version string, t plugin.Target, cfg []plugin.Config, round int) []pathglob.Glob {
 	before := slices.DeleteFunc(slices.Clone(rec.have), func(h plugin.Result) bool { return h.Round >= round })
 	plan, err := p.Plan(ctx, plugin.PlanRequest{ToolVersion: version, Config: cfg, Have: before, For: plugin.ForConfig, Target: t, Round: round})
 	if err != nil {
 		return nil
 	}
-	var out [][]string
+	var out []pathglob.Glob
 	for _, s := range plan.Steps {
 		if s.Read == nil {
 			continue
 		}
-		if parts, err := readglob.Parts(s.Read.Glob); err == nil {
-			out = append(out, parts)
+		if g, err := pathglob.Parse(s.Read.Glob); err == nil {
+			out = append(out, g)
 		}
 	}
 	return out
 }
 
-// matches is whether any of the globs, split at their slashes, matches path.
-func matches(globs [][]string, path string) bool {
-	parts := strings.Split(path, "/")
-	return slices.ContainsFunc(globs, func(g []string) bool { return readglob.Match(g, parts) })
+// matches is whether any of the globs matches path.
+func matches(globs []pathglob.Glob, path string) bool {
+	return slices.ContainsFunc(globs, func(g pathglob.Glob) bool { return g.Match(path) })
 }
 
 // readBack writes the files of a preset golden as config, has the plugin read

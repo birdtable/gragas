@@ -21,7 +21,7 @@ func statusOf() project.StatusInput {
 	}}
 	book.Identity.Tested = &model.Tested{Tools: []model.Version{{Name: "golangci-lint", Version: "2.1.0"}}}
 	return project.StatusInput{
-		Loaded: project.Loaded{PinPath: ".gragas/pin.yaml",
+		Loaded: project.Loaded{PinPath: ".gragas/pin.json",
 			Pin: model.Pin{Rulebook: "example", Version: "1.2.0", Parts: []string{"go"}, Kinds: []string{"service"}}},
 		Book: book,
 		Held: []model.Held{
@@ -110,7 +110,7 @@ func TestStatusOfAFolderPinHasNoReleaseRows(t *testing.T) {
 func TestStatusWarnsOfALockBehindAnArchivedBookAndAnOldEngine(t *testing.T) {
 	t.Parallel()
 	in := statusOf()
-	in.Loaded.Records.Lock = &model.ProjectLock{Release: model.LockRelease{Version: "1.1.0"}}
+	in.Loaded.Records.Lock = &model.LockRecord{Version: "1.1.0"}
 	in.Book.Identity.Kind = model.KindArchived
 	in.Book.Identity.Tested.MinEngine = "1.3.0"
 	got := project.Status(in)

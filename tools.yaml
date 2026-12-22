@@ -227,11 +227,11 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.26.1), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.19.4 requires; v0.19.4's go.mod
-  # is v0.19.3's. It prints no version through a flag, so the build info is the read-back.
+  # carries the go-proc (v0.26.1), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.19.7 requires; v0.19.7's go.mod
+  # is v0.19.6's, v0.19.6's was v0.19.5's, v0.19.5's was v0.19.4's, and v0.19.4's was v0.19.3's. It prints no version through a flag, so the build info is the read-back.
   # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.19.4's four sums were built on darwin/arm64 with the stated build, twice for each platform (the second with -a), the
+  # v0.19.7's four sums were built on darwin/arm64 with the stated build, twice for each platform (the second with -a), the
   # two alike: darwin/arm64 is built here, and linux/amd64, linux/arm64 and darwin/amd64 are built across from it; no run on
   # those systems measured its own. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
@@ -239,20 +239,28 @@ tools:
   # 60 MiB is refused. Since v0.19.4 hatch leak reads .hatch-exempt-email from the base ref: an entry is the sha256 of one
   # exact line and its path, and only that line at that path passes the email class of public-text, so licence text that
   # holds authors' addresses is pushed unchanged; every other class, the names step and the secrets step read it as before.
+  # Since v0.19.5 a push is read against the base: an entry it adds to .hatch-exempt or .hatch-exempt-email counts only from
+  # the push after it lands on main; hatch secrets reads its --config from the base ref and never the pushed copy; and a
+  # push that changes a gitleaks config is scanned with the base's copy as the rules and the pushed file as text.
+  # hatch hook pre-push takes git's remote and url as its first two arguments, and the Windows hang is fixed.
+  # Since v0.19.6 a push that changes the root .gitleaks.toml is scanned under the base's rules: hatch scans the whole text
+  # and refuses only a finding that touches an added line, so the file's own key lines no longer read as a secret, and
+  # hatch leak takes --secrets-config.
+  # Since v0.19.7 the secrets scan's report handling is hardened.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.19.4
+    version: v0.19.7
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 7a466635a3ce65025d799c27ee787f7310eb101ac3757e9ec6bbce494aa73aff}
-      darwin/amd64: {sha256: 02963263f8af48943987636c228f0e902dd3044cfefc646d2fb5860c2fc31f20}
-      linux/amd64: {sha256: 008d64f819765d49df0dfa9521320eb11072daf0c73857d0b9abb529f081e808}
-      linux/arm64: {sha256: 393f0ccfc732e99b04b7052086f6eca7ff532afcf8840743f491e2d27889c593}
+      darwin/arm64: {sha256: ada42d7bcced8b79e2042e44425be0fd8caa57af0bc0562d17a5076e1b3263fd}
+      darwin/amd64: {sha256: 135e946927bd80490825f1c6cdd15cbb3494ba87cd6674a756ad7a8921bc5575}
+      linux/amd64: {sha256: 7342c46630b6694ae83522f6bf4265c73d9bf9c866d43b474d19d93a72879052}
+      linux/arm64: {sha256: 9a44a312d9f43ade8520a4927a41f9fb1bad687abf0349cb4f8d6bcffc3deaa5}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml

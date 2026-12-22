@@ -16,10 +16,8 @@ import (
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/assets"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
-	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -52,21 +50,21 @@ func newTree(t *testing.T) *hostfs.Tree {
 	return tr
 }
 
-// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock, the journal and the file journal the configured
+// TestTheStateFolderWalksTrustTheConfiguredMounts: main hands the lock and the
+// file journal the configured
 // mounts, as it hands the sandbox and git, so their walks of the state folder
 // trust a nosuid disk GRAGAS_MOUNTS names, as every other walk does. Risk: a
 // state folder on such a disk refused, with a fix line that names the
-// setting the person already set. Planted: one of the three left without
+// setting the person already set. Planted: one of the two left without
 // them (red here).
 func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	t.Parallel()
 	cfg := config.Config{StateDir: t.TempDir(), Mounts: []string{"/work/disk"}}
 	w := world(nil, cfg)
 	l, lok := w.Lock.(*hostfs.Lock)
-	j, jok := w.Journal.(hostfs.Journal)
 	f, fok := w.FileJournal.(hostfs.FileJournal)
-	if !lok || !jok || !fok || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) || !slices.Equal(j.Mounts, cfg.Mounts) {
-		t.Errorf("the lock, the journal and the file journal trust %v; want each to trust the configured %v", [][]string{l.Mounts, j.Mounts, f.Mounts}, cfg.Mounts)
+	if !lok || !fok || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) {
+		t.Errorf("the lock and the file journal trust %v; want each to trust the configured %v", [][]string{l.Mounts, f.Mounts}, cfg.Mounts)
 	}
 }
 
@@ -78,17 +76,6 @@ func TestMainFindsTheTableOfEndingsWhole(t *testing.T) {
 	t.Parallel()
 	if err := endings(); err != nil {
 		t.Errorf("main's check of the table: %v", err)
-	}
-}
-
-// TestTheLineCapHoldsTheHooksInput: the terminal main wires reads a line as
-// long as the guard's hook input, the largest real input it is handed, so the
-// cap on a line never refuses what guard edit would take.
-// Risk: the hook input's cap is raised and the terminal refuses it first.
-func TestTheLineCapHoldsTheHooksInput(t *testing.T) {
-	t.Parallel()
-	if term.MaxLineBytes < coreapi.MaxHookInput {
-		t.Errorf("term.MaxLineBytes = %d, below coreapi.MaxHookInput = %d", term.MaxLineBytes, coreapi.MaxHookInput)
 	}
 }
 

@@ -513,7 +513,7 @@ func TestRepotestIsSparedOnlyWhatATestFileIs(t *testing.T) {
 		{"internal/repo/repotest/repotest.go", true},
 		{"internal/repo/repotest/sub/copy.go", false},
 		{"internal/repo/repotestx/copy.go", false},
-		{"internal/core/lifecycle/copy.go", false},
+		{"internal/core/release/copy.go", false},
 	} {
 		for _, msg := range spared {
 			if got := silenced(t, rules, c.file, msg); got != c.spare {

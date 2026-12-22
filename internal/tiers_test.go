@@ -34,10 +34,7 @@ func TestBothHooksAreCommittedExecutable(t *testing.T) {
 	// for an executable, not by the checked-out file's permission bits, which a
 	// Windows checkout does not carry. git ls-files --stage reads
 	// the stored mode on every system.
-	out, err := inRoot(nil, "git", configtest.GitArgs("ls-files", "--stage", "--", "hooks/pre-commit", "hooks/pre-push")...).Output()
-	if err != nil {
-		t.Fatalf("git ls-files --stage: %v", err)
-	}
+	out := configtest.MustGit(t, root, configtest.Inherited(), "ls-files", "--stage", "--", "hooks/pre-commit", "hooks/pre-push")
 	mode := map[string]string{}
 	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
 		// "<mode> <sha> <stage>\t<path>"
@@ -117,7 +114,7 @@ func TestThePerOSVetRunsForEverySystemInTheList(t *testing.T) {
 	if i := strings.Index(rest, "\n  lint:\n"); i >= 0 {
 		rest = rest[:i]
 	}
-	for _, want := range []string{"ref: .CROSS", "GOOS=", "go vet ./..."} {
+	for _, want := range []string{"ref: .CROSS", "gate/cgo-system.sh vet", "go vet ./..."} {
 		if !strings.Contains(rest, want) {
 			t.Errorf("the vet task has no %q:\n%s", want, rest)
 		}
@@ -214,12 +211,10 @@ func TestAPipefailScriptThatPipesIntoGrepQHeadOrReadFails(t *testing.T) {
 // pushed commit's, and a shell script with a carriage return fails.
 func TestTheHooksAreCheckedOutWithLineFeeds(t *testing.T) {
 	t.Parallel()
-	cmd := configtest.GitCommand(t.Context(), "check-attr", "text", "eol", "--", "hooks/pre-commit", "hooks/pre-push")
-	cmd.Dir = root
-	cmd.Env = gittest.Git(t.TempDir())
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		t.Fatalf("git check-attr: %v\n%s", err, out)
+	stdout, stderr, code, err := configtest.GitRun(t, root, gittest.Git(t.TempDir()), "check-attr", "text", "eol", "--", "hooks/pre-commit", "hooks/pre-push")
+	out := append(stdout, stderr...)
+	if err != nil || code != 0 {
+		t.Fatalf("git check-attr: exit %d, %v\n%s", code, err, out)
 	}
 	for _, h := range []string{"hooks/pre-commit", "hooks/pre-push"} {
 		for _, want := range []string{h + ": text: set", h + ": eol: lf"} {

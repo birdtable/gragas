@@ -79,18 +79,10 @@ func ptyCases() []ptyCase {
 		return t.TempDir()
 	})
 	closedRun := journalWorldOf(func(w *journalWorld) {
-		w.line("r1", "intent", 1779000000, "")
-		w.copy("r1", "a.txt", "old", true, 1779000001)
-		w.closed("r1", "done", "a.txt", "old", "new", 1779000010)
-		w.write(map[string]string{"a.txt": "new"})
+		w.run("r1", "done", map[string]string{"a.txt": "new"})
+		w.write(map[string]string{"a.txt": "old"})
 	})
-	movedFile := journalWorldOf(func(w *journalWorld) {
-		closedAndOpen(w, "half")
-		w.line("r4", "intent", 1779000300, "")
-		w.copy("r4", "a.txt", "new", true, 1779000301)
-		w.closed("r4", "done", "a.txt", "new", "newer", 1779000310)
-		w.write(map[string]string{"a.txt": "newer"})
-	})
+	movedFile := journalWorldOf(func(w *journalWorld) { movedAndOpen(w, "half") })
 	proving := func(t *testing.T) ptyWorld {
 		t.Helper()
 		dir, env := proveProject(t, "BAD\n")
@@ -111,55 +103,13 @@ func ptyCases() []ptyCase {
 		{journey: "menu", name: "menu-both", steps: answerMenu(), world: both},
 		{journey: "happy-path", name: "journal-list", args: []string{"journal", "list"}, world: closedRun},
 		{journey: "refusal", name: "journal-restore-refused", args: []string{"journal", "restore", "r1"}, code: 5, world: movedFile},
-		{journey: "prompt", name: "term-retire-asked", args: []string{"term", "retire", "spare"}, steps: answerTitleOnly(), code: 6, world: rulebook},
 		{journey: "prove", name: "prove-apply", args: []string{"prove", "--apply"}, world: proving},
-		{journey: "owner", name: "owner-rule-new", args: append(newArgs(), "--apply"), world: ownerWorld(func(*testing.T, string, map[string]string) {})},
-		{journey: "owner", name: "owner-rule-promote", args: with([]string{"rule", "promote", "go.errors.2"}, append(decide(), "--apply")...),
-			world: ownerWorld(func(*testing.T, string, map[string]string) {})},
-		{journey: "owner", name: "owner-hand-edit-refused", args: []string{"guard", "staged"}, code: 5, world: ownerWorld(func(t *testing.T, dir string, env map[string]string) {
-			t.Helper()
-			handPromote(t, dir)
-			gitIn(t, dir, env, "add", "-A")
-		})},
-		{journey: "owner", name: "owner-check", args: []string{"check"}, world: ownerWorld(func(t *testing.T, dir string, env map[string]string) {
-			t.Helper()
-			promoteApplied(t, dir, env, "go.errors.2")
-			commitAll(t, dir, env)
-		})},
 		{journey: "link", name: "link-explain", args: []string{"explain", "go.errors.1"}, world: linked},
 	}
 }
 
 // day is a date as the binary writes one from its clock, which no test sets.
 var day = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`)
-
-// ownerWorld is the owner's rulebook as check reads it: guard staged's promote
-// rulebook under git, its one commit branched as the base the environment
-// names, then made by set. A date the clock gives is <day> in the transcript,
-// and the run a write ends with is run <id>, as init's goldens mask it.
-func ownerWorld(set func(t *testing.T, dir string, env map[string]string)) func(t *testing.T) ptyWorld {
-	return func(t *testing.T) ptyWorld {
-		t.Helper()
-		dir, env := gateRepo(t)
-		set(t, dir, env)
-		return ptyWorld{dir: dir, env: env, scrub: func(s string) string { return runMasked(day.ReplaceAllString(scrub(s, dir), "<day>")) }}
-	}
-}
-
-// answerTitleOnly answers the first of the two questions a change on a
-// decision asks when none is given, and leaves the second empty, so the run
-// ends declined (6) before the book is read. The plan needs a name to record,
-// which only git gives, and inside a user namespace that maps this account and
-// not root, the trust walk refuses every path to git, as / shows as the overflow
-// account's, and go-files' Who.Overflow, which trusts it there,
-// is a test binary's alone and refused in the built gragas;
-// the plan a decision leads to is the piped term-retire-declined golden's.
-func answerTitleOnly() []ptyStep {
-	return []ptyStep{
-		{waitFor: "What is the decision called?", send: "It no longer holds\r"},
-		{waitFor: "What did you decide, and why?", send: "\r"},
-	}
-}
 
 // transcriptPart is one part of a pty transcript: the title line that opens it
 // ("--- menu", "--- screen at the end", "--- exit 0") and the screen lines under
