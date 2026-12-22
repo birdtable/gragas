@@ -158,7 +158,7 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	return []model.WiringLine{
 		hook(model.TierPreCommit, check, "the pre-commit hook"+hookSays),
 		hook(model.TierPrePush, check, "the pre-push hook"+hookSays),
-		{Kind: model.WiringCI, Text: ci, Where: "one step of your CI"},
+		{Kind: model.WiringCI, Text: ci, Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"},
 	}, nil

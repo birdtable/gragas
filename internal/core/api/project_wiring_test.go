@@ -61,7 +61,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		{Kind: model.WiringInstall, Tool: "eslint", Text: "line<npm install --save-dev eslint>", Where: "a shell, run once, to get eslint"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook" + hookSays},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook" + hookSays},
-		{Kind: model.WiringCI, Text: "line<gragas check --fail-on " + string(model.GateUpgradeOwed) + " --fail-on " + string(model.GateInstalledFileDiffers) + ">", Where: "one step of your CI"},
+		{Kind: model.WiringCI, Text: "line<gragas check --fail-on " + string(model.GateUpgradeOwed) + " --fail-on " + string(model.GateInstalledFileDiffers) + ">", Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
 	}
