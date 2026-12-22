@@ -63,6 +63,22 @@ type wrapper struct {
 	remove func() error
 }
 
+// noOpenSSLConf is the file below a held run's Home that OpenSSL is told its
+// config is, where gragas makes none.
+const noOpenSSLConf = "no-openssl.cnf"
+
+// heldEnv is what a run behind the block is told beside env's names, home
+// being its Home: that OpenSSL's config file is one that is not there. A
+// program built with OpenSSL reads the machine's at its start, /etc/ssl's on
+// most of Linux; behind the block that file is there and may not be read, and
+// node then ends with 13 before it reads its script, where it goes on when
+// there is no such file. The other way is to grant the machine's folder,
+// which holds its keys too, so nothing is granted for this. It comes last, so
+// no cache variable of a grant replaces it.
+func heldEnv(home string) []string {
+	return []string{envOpenSSLConf + "=" + filepath.Join(filepath.FromSlash(home), noOpenSSLConf)}
+}
+
 // wrap turns cmd, the tool's run, into the held child's: Config.Self with
 // the argv exit.Held writes for l's folders and the tool's path and words.
 // It makes the run's own folder (hosttrust.FreshFolder) and refuses it,

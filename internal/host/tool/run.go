@@ -79,6 +79,9 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	if err != nil {
 		return model.Output{}, err
 	}
+	if l.hold != nil {
+		env = append(env, heldEnv(h)...)
+	}
 	// gosec's G204 sees no exec here; proc.Run starts the path the
 	// grant's find checked, with the words of the plan's step.
 	cmd := proc.Cmd{
@@ -416,7 +419,7 @@ func (t *Tool) record(r Ran) {
 // which names the variable, so gragas names none); a homeCache that is the
 // Home, lies beneath it or holds it is refused, and nothing starts.
 // It is never nil, since proc.Run gives a nil Env this process's PATH and
-// HOME.
+// HOME. A run behind the block is given heldEnv's name after these.
 func (t *Tool) env(pathEnv, home string, cache []string, homeCache string) ([]string, error) {
 	env := make([]string, 0, 2+len(cache))
 	env = append(env, cache...)
