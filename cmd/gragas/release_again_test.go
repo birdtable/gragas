@@ -99,9 +99,15 @@ func (s releaseSource) tag(t *testing.T, version string, files map[string]string
 // and again for its plan, and answers what it ends on.
 func (s releaseSource) read(t *testing.T, version string) string {
 	t.Helper()
+	return s.readAs(t, version, true)
+}
+
+// readAs is read in a run that fetches, or in one that reads the cache alone.
+func (s releaseSource) readAs(t *testing.T, version string, fetch bool) string {
+	t.Helper()
 	_, err := coreapi.ReadProjectChoices(t.Context(), s.ports, coreapi.ProjectInit{
 		Rulebook: "example", Source: s.dir, Version: version,
-		Releases: coreapi.Releases{Cache: s.cache, Contracts: s.ports.Schema, Fetch: true, Again: "gragas init"},
+		Releases: coreapi.Releases{Cache: s.cache, Contracts: s.ports.Schema, Fetch: fetch, Again: "gragas init"},
 	}, nil)
 	if err == nil {
 		return ""
@@ -184,5 +190,46 @@ func TestAReleaseFetchedAgainIsReadFromItsNewFolder(t *testing.T) {
 	}
 	if got, err := s.tree.Read(root, "rulebook.yaml"); err != nil || string(got) != files["rulebook.yaml"] {
 		t.Errorf("the Tree reads %q, %v; want the new folder's %q", got, err, files["rulebook.yaml"])
+	}
+}
+
+// TestAReleaseWhoseFolderIsEmptyIsNotFetchedAndNeverRefused: an empty folder
+// left in the cache at a release's place is no copy of it. A run that fetches
+// nothing says what it says of a release never fetched, one that fetches reads
+// what the first read did, and with the source out of reach the release is not
+// fetched. Planted failure: the empty folder held to the release's fingerprint,
+// which refuses a good release.
+func TestAReleaseWhoseFolderIsEmptyIsNotFetchedAndNeverRefused(t *testing.T) {
+	t.Parallel()
+	s := newReleaseSource(t)
+	s.tag(t, "1.0.0", bundled(nil), porttest.TagMessage("example", "1.0.0", stated))
+	never := s.readAs(t, "1.0.0", false)
+	first := s.read(t, "1.0.0")
+	held, err := s.git.Held(t.Context(), s.dir, "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.FromSlash(string(held.Root))
+	empty := func() {
+		if err := s.git.Discard(t.Context(), held.Root); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	empty()
+	if got := s.readAs(t, "1.0.0", false); got != never || !strings.Contains(got, "is not in the releases cache") {
+		t.Errorf("read over an empty folder with no fetch = %s; want what a release never fetched ends on, %s", got, never)
+	}
+	if again := s.read(t, "1.0.0"); again != first {
+		t.Errorf("read over an empty folder = %s; want what the first read ends on, %s", again, first)
+	}
+	empty()
+	if err := os.Rename(s.dir, s.dir+".gone"); err != nil {
+		t.Fatal(err)
+	}
+	if gone := s.read(t, "1.0.0"); !strings.Contains(gone, "project not fetched") || strings.Contains(gone, "refused (") {
+		t.Errorf("read over an empty folder with the source gone = %s; want it not fetched", gone)
 	}
 }

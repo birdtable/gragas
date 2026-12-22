@@ -1,3 +1,3 @@
 kind: Fixed
-body: '**A release removed from the cache is read afresh in the same run.** A release that was refused, or whose cached copy did not match its fingerprint, is removed from the cache. A run that read it again then failed over a missing file. It now says the refusal again, or reads the copy it fetched.'
+body: '**A release removed from the cache is read afresh in the same run.** A release that was refused, or whose cached copy did not match its fingerprint, is removed from the cache. A run that read it again then failed over a missing file. It now says the refusal again, or reads the copy it fetched. On Windows the removal left an empty folder behind, and a good release was refused from then on: the folder now goes, and an empty one that is there already counts as not fetched.'
 time: 2026-12-22T09:05:00.000000000+01:00
