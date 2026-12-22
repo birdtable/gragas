@@ -6,7 +6,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -129,26 +128,37 @@ func TestACrashInsideACacheClearLeavesEachRunClosedOrGone(t *testing.T) {
 	whole := newClearRoot(t)
 	res := whole.runTo(t, nil, "cache", "clear", "--apply")
 	stages := boundariesOf(t, res)
-	if want := 2 * (len(oldRuns()) + 2); res.code != 0 || len(stages) != want {
-		t.Fatalf("a whole clear: exit %d with %d boundaries, want 0 with %d, two for each run and each sweep\n%s%s", res.code, len(stages), want, res.stdout, res.stderr)
+	kills := []struct {
+		name string
+		gone int // how many of the old runs are
+	}{
+		{"before r1 is removed", 0},
+		{"after r1 is removed", 1},
+		{"before r2 is removed", 1},
+		{"after r2 is removed", 2},
+		{"before r3 is removed", 2},
+		{"after r3 is removed", 3},
+		{"before the scratch folders are swept", 3},
+		{"after the scratch folders are swept", 3},
+		{"before the tools' caches are swept", 3},
+		{"after the tools' caches are swept", 3},
 	}
-	goneAt := make([]int, len(stages))
-	t.Run("boundaries", func(t *testing.T) {
-		for at, stage := range stages {
-			t.Run(fmt.Sprint(at), func(t *testing.T) {
-				t.Parallel()
-				r := newClearRoot(t)
-				r.killAt(t, at, stage, "", "cache", "clear", "--apply")
-				bad, gone := r.left(t)
-				goneAt[at] = gone
-				if bad = append(bad, r.finish(t)...); len(bad) > 0 {
-					t.Errorf("killed at boundary %d:\n%s", at, strings.Join(bad, "\n"))
-				}
-			})
-		}
-	})
-	if want := []int{0, 1, 1, 2, 2, 3, 3, 3, 3, 3}; !t.Failed() && !slices.Equal(goneAt, want) {
-		t.Errorf("the runs gone at each boundary are %v, want %v: the kills did not fall between the removals", goneAt, want)
+	if res.code != 0 || len(stages) != len(kills) {
+		t.Fatalf("a whole clear: exit %d with %d boundaries, want 0 with %d, two for each run and each sweep\n%s%s", res.code, len(stages), len(kills), res.stdout, res.stderr)
+	}
+	for at, kill := range kills {
+		t.Run(kill.name, func(t *testing.T) {
+			t.Parallel()
+			r := newClearRoot(t)
+			r.killAt(t, at, stages[at], "", "cache", "clear", "--apply")
+			bad, gone := r.left(t)
+			if gone != kill.gone {
+				bad = append(bad, fmt.Sprintf("%d of the old runs are gone, want %d", gone, kill.gone))
+			}
+			if bad = append(bad, r.finish(t)...); len(bad) > 0 {
+				t.Error(strings.Join(bad, "\n"))
+			}
+		})
 	}
 }
 
