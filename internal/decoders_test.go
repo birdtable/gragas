@@ -18,8 +18,10 @@ import (
 // engine reads with, by import path and function name.
 func decoderCalls() map[string][]string {
 	return map[string][]string{
-		"encoding/json":      {"Unmarshal", "NewDecoder"},
-		"go.yaml.in/yaml/v3": {"Unmarshal", "NewDecoder"},
+		"encoding/json":          {"Unmarshal", "NewDecoder"},
+		"encoding/json/v2":       {"Unmarshal", "UnmarshalRead", "UnmarshalDecode"},
+		"encoding/json/jsontext": {"NewDecoder"},
+		"go.yaml.in/yaml/v3":     {"Unmarshal", "NewDecoder"},
 	}
 }
 
@@ -135,8 +137,11 @@ func decodeCalls(s source) []string {
 			continue
 		}
 		name := "json"
-		if strings.HasPrefix(p, "go.yaml.in/yaml") {
+		switch {
+		case strings.HasPrefix(p, "go.yaml.in/yaml"):
 			name = "yaml"
+		case p == "encoding/json/jsontext":
+			name = "jsontext"
 		}
 		if im.Name != nil {
 			name = im.Name.Name
@@ -310,6 +315,36 @@ func TestADecodeCallInAPackageWithNoFuzzTargetFails(t *testing.T) {
 	notDecode := parse(t, "internal/core/quiet", "q.go", "package quiet\n\nimport \"encoding/json\"\n\nfunc M(v any) ([]byte, error) { return json.Marshal(v) }\n")
 	if got := decoders([]source{harness, notDecode}, plantedExempt(), nil); len(got) != 0 {
 		t.Errorf("a package that only encodes was refused: %q", got)
+	}
+}
+
+// TestAJSONv2DecodeCallWithNoRowFails: each decode call of encoding/json/v2
+// and of jsontext is held, under the name its import gives it; the encoders of
+// v2 are not.
+func TestAJSONv2DecodeCallWithNoRowFails(t *testing.T) {
+	t.Parallel()
+	harness := plantedHarness(t)
+	read := parse(t, "internal/core/newreader", "read.go", `package newreader
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+)
+
+func A(b []byte) (v any) { _ = json.Unmarshal(b, &v); return }
+
+func B() (v any) { _ = json.UnmarshalRead(nil, &v); return }
+
+func C() (v any) { _ = json.UnmarshalDecode(jsontext.NewDecoder(nil), &v); return }
+
+func M(v any) ([]byte, error) { return json.Marshal(v) }
+`)
+	got := decoders([]source{harness, read}, plantedExempt(), nil)
+	for _, c := range []string{"A: json.Unmarshal", "B: json.UnmarshalRead", "C: json.UnmarshalDecode", "C: jsontext.NewDecoder"} {
+		fires(t, got, "internal/core/newreader/read.go: "+c+" decodes input and is on no row of "+siteFile)
+	}
+	if len(got) != 4 {
+		t.Errorf("findings = %q, want the four decode calls alone", got)
 	}
 }
 
