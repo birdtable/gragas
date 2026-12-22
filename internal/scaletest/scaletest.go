@@ -15,6 +15,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -77,9 +78,13 @@ func TableFiles() map[string]string {
 	return out
 }
 
+// Fill is what fills the derived tables, for the store under test to be made
+// with, as the wiring makes the product's.
+func Fill() []string { return []string{link.FillWords()} }
+
 // Load loads the book into s with every table, check and view of the product.
 func (b Book) Load(ctx context.Context, s port.Store) (port.Rulebook, error) {
-	tables := append(contract.Tables(), contract.ProjectTables()...)
+	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables())
 	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.Definitions(), b.files)
 	if err != nil {
 		return nil, fmt.Errorf("scaletest: load %d rules: %w", b.rules, err)
@@ -95,6 +100,15 @@ func FileRules(ctx context.Context, rb port.Rulebook, path string) (model.StoreR
 		return model.StoreRows{}, fmt.Errorf("scaletest: the rules of %s: %w", path, err)
 	}
 	return rows, nil
+}
+
+// Search asks rb for the rules that match text best, best first.
+func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, error) {
+	found, err := link.SearchWords(ctx, rb, text)
+	if err != nil {
+		return nil, fmt.Errorf("scaletest: search for %q: %w", text, err)
+	}
+	return found, nil
 }
 
 // Written is a file a person writes in the first area.

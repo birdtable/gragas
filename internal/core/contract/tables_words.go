@@ -5,8 +5,8 @@ import "github.com/birdtable/go-sql/ddl"
 // CopyTables are the tables a load derives, as go-sql ddl.Table values. One is
 // rebuilt on every load, from rows the asking context selects, and is no file
 // of a rulebook, so it is kept out of Tables, whose every table is a published
-// file (TableFiles). The store adapter is handed its statements and runs them;
-// it holds no table name.
+// file (TableFiles). A load hands the store these beside Tables, and the store
+// is made with the statements that fill them; it holds no table name.
 func CopyTables() []ddl.Table {
 	return []ddl.Table{words()}
 }

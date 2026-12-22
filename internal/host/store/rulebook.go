@@ -45,9 +45,11 @@ const privateName = "rulebook.duckdb"
 // New is the adapter of port.Store: each Load makes a store of its own. files
 // is the file each table is read from, by table name, as the contract declares
 // them; the adapter holds no name of the product, so the caller hands the map
-// over. A table with no entry reads no file.
-func New(files map[string]string) port.Store {
-	return newStore(files, limits())
+// over. A table with no entry reads no file: its rows are derived, by fill, the
+// statements every Load runs in order once the files are in, before the
+// definitions and the checks.
+func New(files map[string]string, fill ...string) port.Store {
+	return newStore(files, limits(), fill...)
 }
 
 // limits are the limits of each query a rulebook answers, the speed copy's
@@ -58,22 +60,24 @@ func limits() query.Limits {
 
 // newStore is the adapter with the limits l, so a test can pass each limit
 // with a small query.
-func newStore(files map[string]string, l query.Limits) port.Store {
-	return adapter{files: maps.Clone(files), limits: l}
+func newStore(files map[string]string, l query.Limits, fill ...string) port.Store {
+	return adapter{files: maps.Clone(files), fill: slices.Clone(fill), limits: l}
 }
 
 type adapter struct {
 	files  map[string]string
+	fill   []string
 	limits query.Limits
 	cache  *Cache // nil: no speed copy (WithCache sets it)
 }
 
 // Load makes the tables in a database file inside a private folder, loads the
-// files into them, makes the definitions as views, runs the checks (the keys
-// among them), and closes the handle that wrote. go-sql's guarded runner then
-// opens the file read only and locked down, and answers every Select. The
-// tables and the files load in a transaction each, and the definitions and
-// the checks run outside any: the whole is atomic because no other handle
+// files into them, fills the derived tables, makes the definitions as views,
+// runs the checks (the keys among them), and closes the handle that wrote.
+// go-sql's guarded runner then opens the file read only and locked down, and
+// answers every Select. The tables, the files and the derived rows take a
+// transaction each, and the definitions and the checks run outside any: the
+// whole is atomic because no other handle
 // sees the file and a Load that fails removes the folder, leaving nothing
 // behind. Nothing it holds is shared with another Load.
 func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
@@ -94,7 +98,7 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 	if err != nil {
 		return nil, fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
 	}
-	return a.cache.load(ctx, keyOf(program, stmts, checks, definitions, a.files, files), a.limits, fresh)
+	return a.cache.load(ctx, written{program, stmts, a.fill, checks, definitions, a.files, files}.key(), a.limits, fresh)
 }
 
 // fresh is a Load from the files. keep, when not nil, is called with the
@@ -125,7 +129,8 @@ func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.Ta
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,
-// verifies, and is closed before the store is read.
+// fills the tables derived from them, verifies, and is closed before the store
+// is read.
 func (a adapter) write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (err error) {
 	db, err := open(ctx, file+writeSettings)
 	if err != nil {
@@ -136,6 +141,9 @@ func (a adapter) write(ctx context.Context, file string, tables []ddl.Table, che
 		return err
 	}
 	if err := loadFiles(ctx, db, tables, a.files, files); err != nil {
+		return err
+	}
+	if err := runAll(ctx, db, "the derived tables", a.fill); err != nil {
 		return err
 	}
 	if err := define(ctx, db, definitions); err != nil {
