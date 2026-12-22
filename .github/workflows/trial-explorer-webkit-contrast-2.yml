@@ -1,0 +1,36 @@
+# A throwaway: the explorer's browser tests in WebKit on macOS, alone, with the setup of the night's
+# ci-release-checks job (birdtable/ci go-nightly's extra-check and gragas's gate/ci-prepare.sh). Its branch
+# is never merged and goes after the tag.
+name: trial-explorer-webkit-contrast-2
+
+on:
+  push:
+    branches: ['trial/explorer-webkit-contrast-2']
+
+permissions:
+  contents: read
+
+jobs:
+  webkit:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: birdtable/ci/actions/setup-go-lib@d760faa814db4965c02700e3e106a8fdff32b109 # main, 2026-12-22
+        with:
+          cgo: 'true'
+          shared-tools: .tools/bin
+          shared-tools-key-files: |
+            tools.yaml
+            tools/go.sum
+            tools.lock
+          scope: os-leg
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: explorer-test-webkit
+        run: .tools/bin/task explorer-test-webkit
