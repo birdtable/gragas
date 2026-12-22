@@ -86,10 +86,17 @@ func tags() ddl.Table {
 			required("tag_id", "the tag's own name"),
 			required("dimension_id", "the dimension the tag is a value of"),
 			required("description", "what holding the tag says"),
+			position(),
 		},
 		PrimaryKey:  []string{"tag_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("dimensions", "dimension_id")},
 	}
+}
+
+// position is where a tag stands among its siblings, the tags of its dimension
+// that imply the same tag. A tag without one comes after those with one.
+func position() ddl.Column {
+	return ddl.Column{Name: "position", Type: ddl.Integer, Nullable: true, Check: "position >= 1", Comment: "where the tag stands among its siblings, from 1; none comes last"}
 }
 
 // tagRelations say what a tag implies: a tag that implies another holds it too.

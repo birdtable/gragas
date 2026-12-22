@@ -10,7 +10,7 @@ import (
 
 // structureFromTags is the structure the bundle's fixed shape holds, built
 // from the rulebook's tags: a tag of each dimension the shape names, placed by
-// what it implies, in the order of the tags' ids. A dimension the rulebook
+// what it implies, in the order the vocabulary lists them. A dimension the rulebook
 // lacks gives an empty list. Tag ids are unique across dimensions, so a
 // concern's id is its part, a full stop and its slug, and a kind's is the
 // dimension's name, a full stop and its slug; the shape's slug is the id
@@ -19,7 +19,7 @@ func (w *bundleWriter) structureFromTags(v model.Vocabulary, guides map[string]s
 	out := mc.Structure{Layers: []mc.StructureLayers{}, Parts: []mc.StructureParts{}}
 	// The shape's names for the dimensions, each written here and nowhere else.
 	of := map[string][]model.VocabularyTag{}
-	for _, t := range slices.SortedFunc(slices.Values(v.Tags), func(a, b model.VocabularyTag) int { return strings.Compare(a.ID, b.ID) }) {
+	for _, t := range v.Tags {
 		of[t.Dimension] = append(of[t.Dimension], t)
 	}
 	layers, parts, concerns, kinds := of["layer"], of["part"], of["concern"], of["kind"]

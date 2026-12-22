@@ -282,6 +282,7 @@ CREATE TABLE IF NOT EXISTS tags (
   tag_id TEXT NOT NULL CHECK (tag_id <> ''),
   dimension_id TEXT NOT NULL CHECK (dimension_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
+  position INTEGER CHECK (position >= 1),
   PRIMARY KEY (tag_id),
   FOREIGN KEY (dimension_id) REFERENCES dimensions (dimension_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;

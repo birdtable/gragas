@@ -432,12 +432,14 @@ CREATE TABLE IF NOT EXISTS tags (
   tag_id VARCHAR NOT NULL CHECK (tag_id <> ''),
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
+  position BIGINT CHECK (position >= 1),
   PRIMARY KEY (tag_id)
 );
 COMMENT ON TABLE tags IS 'tags are the values of a dimension a package or a file can hold.';
 COMMENT ON COLUMN tags.tag_id IS 'the tag''s own name';
 COMMENT ON COLUMN tags.dimension_id IS 'the dimension the tag is a value of';
 COMMENT ON COLUMN tags.description IS 'what holding the tag says';
+COMMENT ON COLUMN tags.position IS 'where the tag stands among its siblings, from 1; none comes last';
 CREATE TABLE IF NOT EXISTS terms (
   term_id VARCHAR NOT NULL CHECK (term_id <> ''),
   definition VARCHAR NOT NULL CHECK (definition <> ''),

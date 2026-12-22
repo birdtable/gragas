@@ -66,7 +66,7 @@ func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 			`"kind":"base","language":"en","licence_checker_code":null,"licence_presets":"MIT","licence_rules":"CC-BY-4.0","name":"demo","reasoning_words":0,` +
 			`"review_days":90,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":3,"version":"1.0.0"}` + "\n",
 		"rulebook_owners.jsonl":  `{"checker_publishers":false,"owner_id":"team-a"}` + "\n",
-		"tags.jsonl":             `{"description":"Core","dimension_id":"layer","tag_id":"core"}` + "\n" + `{"description":"Base","dimension_id":"part","tag_id":"base"}` + "\n",
+		"tags.jsonl":             `{"description":"Core","dimension_id":"layer","position":1,"tag_id":"core"}` + "\n" + `{"description":"Base","dimension_id":"part","position":1,"tag_id":"base"}` + "\n",
 		"tag_relations.jsonl":    `{"related_tag_id":"core","relation":"implies","tag_id":"base"}` + "\n",
 		"rulebook_extends.jsonl": "",
 	} {

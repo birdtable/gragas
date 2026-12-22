@@ -17,8 +17,8 @@ func tagged(tags ...model.VocabularyTag) model.Bundle {
 }
 
 // TestTheBundlesStructureIsBuiltFromTheTags: layers, parts, concerns and kinds
-// are the tags of those dimensions, each placed by what it implies, ordered by
-// its id and named by it without its prefix. A part and a kind share a slug,
+// are the tags of those dimensions, each placed by what it implies, listed as
+// the vocabulary lists them and named by its id without its prefix. A part and a kind share a slug,
 // and so do the concerns of two parts.
 // Risk: a bundle built from the tables loses or misplaces a rule's place.
 func TestTheBundlesStructureIsBuiltFromTheTags(t *testing.T) {
@@ -49,7 +49,7 @@ func TestTheBundlesStructureIsBuiltFromTheTags(t *testing.T) {
 	for _, k := range doc.Structure.Kinds {
 		got = append(got, "kind "+string(k.Slug))
 	}
-	want := []string{"layer code Code", "part code/go Go", "concern go/errors Go errors", "part code/web Web", "concern web/errors Web errors", "kind go"}
+	want := []string{"layer code Code", "part code/web Web", "concern web/errors Web errors", "part code/go Go", "concern go/errors Go errors", "kind go"}
 	if !slices.Equal(got, want) {
 		t.Errorf("structure %q, want %q", got, want)
 	}

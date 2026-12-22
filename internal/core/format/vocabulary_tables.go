@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -13,10 +14,48 @@ import (
 // read.
 const (
 	dimensionsQuery = `SELECT dimension_id, description, when_missing FROM dimensions ORDER BY dimension_id`
-	valuesQuery     = `SELECT tag_id, dimension_id, description FROM tags ORDER BY tag_id`
+	valuesQuery     = `SELECT tag_id, dimension_id, description FROM tags ORDER BY position NULLS LAST, tag_id`
 	impliesQuery    = `SELECT tag_id, related_tag_id FROM tag_relations ORDER BY tag_id, related_tag_id`
 	ruleFileQuery   = `SELECT generate_subscripts(rule_file_dimensions, 1) AS n, unnest(rule_file_dimensions) AS dimension_id FROM rulebook ORDER BY n`
 )
+
+// structureOfTags is the layers, parts, concerns and kinds the tags give, each
+// list in the vocabulary's order: a part is under the layer it implies, a
+// concern under the part it alone implies and its id begins with, and a kind's
+// slug is its id after "kind.". A tag with no such place is left out here; the
+// bundle refuses it by name.
+func structureOfTags(v model.Vocabulary) model.Structure {
+	s := model.Structure{Format: model.FormatVersion}
+	of := map[string][]model.VocabularyTag{}
+	for _, t := range v.Tags {
+		of[t.Dimension] = append(of[t.Dimension], t)
+	}
+	for _, l := range of["layer"] {
+		layer := model.Layer{Slug: l.ID, Name: l.Description}
+		for _, p := range of["part"] {
+			if slices.Contains(p.Implies, l.ID) {
+				layer.Parts = append(layer.Parts, model.Part{Slug: p.ID, Name: p.Description, Concerns: concernsOfTags(p.ID, of["concern"])})
+			}
+		}
+		s.Layers = append(s.Layers, layer)
+	}
+	for _, k := range of["kind"] {
+		if slug, ok := strings.CutPrefix(k.ID, "kind."); ok {
+			s.Kinds = append(s.Kinds, model.ProgramKind{Slug: slug, Name: k.Description, Description: k.Description})
+		}
+	}
+	return s
+}
+
+func concernsOfTags(part string, concerns []model.VocabularyTag) []model.Concern {
+	var out []model.Concern
+	for _, c := range concerns {
+		if slug, ok := strings.CutPrefix(c.ID, part+"."); ok && slices.Equal(c.Implies, []string{part}) {
+			out = append(out, model.Concern{Slug: slug, Name: c.Description})
+		}
+	}
+	return out
+}
 
 // readVocabulary is the dimensions, the tags with what each implies, and the
 // dimensions that name a rule's file.

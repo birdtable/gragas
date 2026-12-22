@@ -70,8 +70,8 @@ type TableStore struct {
 // bytes to the Store by store.Load. The answer holds the folder and the files
 // read. The book holds its
 // identity, its vocabulary, terms, sources and decisions, and each rule with its tag rows
-// and its standing. It holds no layer, part or concern, and
-// reads nothing from a path or from the spelling of an id.
+// and its standing. Its layers, parts, concerns and kinds are those its tags
+// give (structureOfTags); nothing is read from a path.
 //
 // maxBytes is the most bytes the files hold in all. The caller passes the
 // contract context's contract.MaxDocument, the most a document read from
@@ -113,6 +113,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if book.Vocabulary, err = readVocabulary(ctx, rb); err != nil {
 		return Loaded{}, err
 	}
+	book.Structure = structureOfTags(book.Vocabulary)
 	out = Loaded{Dir: dir, Book: book}
 	for _, file := range files {
 		out.Files = append(out.Files, join(dir, file.Name))

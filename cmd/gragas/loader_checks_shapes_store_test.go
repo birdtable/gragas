@@ -43,7 +43,7 @@ func shapeCases() []brokenRows {
 		imports  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `","takes":["go"]}`
 	)
 	dated := strings.Replace(heldRule, `}`, `,"review_by":"2026-01-02"}`, 1)
-	return append(concernCases(), []brokenRows{
+	return append(append(concernCases(), positionCases()...), []brokenRows{
 		tagCase("no part is named "+model.EnginePart, "part", "go", model.EnginePart),
 		tagCase("a layer's id is a slug", "layer", "code", "Code"),
 		tagCase("a part's id is lower-case letters", "part", "go", "go-1"),
@@ -77,6 +77,30 @@ func shapeCases() []brokenRows {
 
 // concernCases break a concern's one part: none, two, and one its id does not
 // begin with.
+// positionCases are two parts of one layer, and two layers, at one position.
+func positionCases() []brokenRows {
+	const check = "sibling tags stand at different positions"
+	tag := func(id, dimension, position string) string {
+		return `{"tag_id":"` + id + `","dimension_id":"` + dimension + `","description":"x","position":` + position + `}`
+	}
+	implies := func(part string) string {
+		return `{"tag_id":"` + part + `","related_tag_id":"code","relation":"implies"}`
+	}
+	under := []string{implies("go"), implies("sql")}
+	return []brokenRows{
+		{
+			check:  check,
+			held:   storeRows{"tags": {tag("code", "layer", "1"), tag("go", "part", "1"), tag("sql", "part", "2")}, "tag_relations": under},
+			broken: storeRows{"tags": {tag("code", "layer", "1"), tag("go", "part", "1"), tag("sql", "part", "1")}, "tag_relations": under},
+		},
+		{
+			check:  check,
+			held:   storeRows{"tags": {tag("code", "layer", "1"), tag("ops", "layer", "2")}},
+			broken: storeRows{"tags": {tag("code", "layer", "1"), tag("ops", "layer", "1")}},
+		},
+	}
+}
+
 func concernCases() []brokenRows {
 	const check = "a concern implies one part, the one its id begins with"
 	tag := func(id, dimension string) string {

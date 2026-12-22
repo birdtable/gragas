@@ -253,7 +253,7 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 			t.Errorf("rule %d:\n got %#v %#v %#v\nwant %#v %#v %#v", i, got.Rules[i], got.Rules[i].Scope, got.Rules[i].Exemptions, want[i], want[i].Scope, want[i].Exemptions)
 		}
 	}
-	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary}) {
+	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary, Structure: got.Structure}) {
 		t.Errorf("the book holds more than its identity, rules, terms, sources and decisions: %+v", got)
 	}
 }
@@ -683,6 +683,32 @@ func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
 			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
 		}
+	}
+}
+
+// TestTheStructureIsTheTagsInTheirOrder: the layers, parts, concerns and kinds
+// of a tables book are its tags, in the order the vocabulary lists them, and a
+// tag with no place in that shape is left out.
+// Risk: a release drops a part's guide, or a command finds no part or kind by
+// its name, because the book holds no structure.
+func TestTheStructureIsTheTagsInTheirOrder(t *testing.T) {
+	t.Parallel()
+	tag := func(id, dimension string, implies ...string) model.VocabularyTag {
+		return model.VocabularyTag{ID: id, Dimension: dimension, Description: "d " + id, Implies: implies}
+	}
+	got := structureOfTags(model.Vocabulary{Tags: []model.VocabularyTag{
+		tag("web", "part", "code"), tag("go.errors", "concern", "go"), tag("go", "part", "code"), tag("go.api", "concern", "go"),
+		tag("code", "layer"), tag("kind.cli", "kind"), tag("lost", "part"), tag("bare", "kind"),
+	}})
+	want := model.Structure{Format: model.FormatVersion,
+		Layers: []model.Layer{{Slug: "code", Name: "d code", Parts: []model.Part{
+			{Slug: "web", Name: "d web"},
+			{Slug: "go", Name: "d go", Concerns: []model.Concern{{Slug: "errors", Name: "d go.errors"}, {Slug: "api", Name: "d go.api"}}},
+		}}},
+		Kinds: []model.ProgramKind{{Slug: "cli", Name: "d kind.cli", Description: "d kind.cli"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("structure:\n got %+v\nwant %+v", got, want)
 	}
 }
 

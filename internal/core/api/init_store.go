@@ -61,6 +61,7 @@ type (
 		TagID       string `json:"tag_id"`
 		DimensionID string `json:"dimension_id"`
 		Description string `json:"description"`
+		Position    int    `json:"position"`
 	}
 	initRelationRow struct {
 		TagID        string `json:"tag_id"`
@@ -113,8 +114,8 @@ func initRows(f model.InitForm) map[string][]any {
 			initDimensionRow{"kind", "what kind of package it is", "nothing"},
 		},
 		"tags.jsonl": {
-			initTagRow{f.Layer.Slug, "layer", f.Layer.Name},
-			initTagRow{f.Part.Slug, "part", f.Part.Name},
+			initTagRow{f.Layer.Slug, "layer", f.Layer.Name, 1},
+			initTagRow{f.Part.Slug, "part", f.Part.Name, 1},
 		},
 		"tag_relations.jsonl": {initRelationRow{f.Part.Slug, f.Layer.Slug, "implies"}},
 	}
