@@ -21,13 +21,15 @@ const (
 
 // FillWords is the statement that fills the word table (contract.CopyTables)
 // from the loaded tables, on every load. An item is a rule, and its text is its
-// name, what it says and the terms that find its tags.
+// name, what it says and the terms that find its tags. It runs before the
+// checks, so a tag of a rule that is not there gives no word: the check of the
+// key is what refuses it, by its name.
 func FillWords() string {
 	return `INSERT INTO words (item_id, word, occurrences)
 SELECT rule_id, word, count(*) FROM (SELECT rule_id, unnest(` + foldOpen + `text` + foldClose + `) AS word FROM (
   SELECT rule_id, rule_id AS text FROM rules
   UNION ALL SELECT rule_id, statement FROM rules
-  UNION ALL SELECT rt.rule_id, tt.term FROM rule_tags rt JOIN tag_terms tt USING (tag_id)))
+  UNION ALL SELECT rule_id, tt.term FROM rule_tags JOIN rules USING (rule_id) JOIN tag_terms tt USING (tag_id)))
 GROUP BY rule_id, word`
 }
 

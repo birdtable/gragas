@@ -3,12 +3,14 @@ package main
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/trust/trusttest"
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -47,6 +49,28 @@ func TestTheWorldsStoreFillsTheWordTable(t *testing.T) {
 	}
 	if want := [][]any{{int64(2)}}; !reflect.DeepEqual(got.Rows, want) {
 		t.Errorf("the word table answers %v, want %v", got.Rows, want)
+	}
+}
+
+// TestATagOfNoRuleIsRefusedByItsKey: the fill of the word table runs before the
+// checks, so a row of rule_tags that names no rule, an empty id among them,
+// gives it no word, and the load is refused as the rulebook's, by the key.
+// Risk: validate ends as a failure of the program, and names no file or key,
+// where the rulebook has a row to mend. Planted: the fill reading rule_tags
+// without the rules.
+func TestATagOfNoRuleIsRefusedByItsKey(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{"", "area.no-rule"} {
+		files := []model.StoreFile{
+			{Name: "dimensions.jsonl", Data: []byte(`{"description":"d","dimension_id":"language","when_missing":"nothing"}` + "\n")},
+			{Name: "tags.jsonl", Data: []byte(`{"description":"d","dimension_id":"language","tag_id":"language:go"}` + "\n")},
+			{Name: "tag_terms.jsonl", Data: []byte(`{"tag_id":"language:go","term":"golang"}` + "\n")},
+			{Name: "rule_tags.jsonl", Data: []byte(`{"rule_id":"` + id + `","tag_id":"language:go"}` + "\n")},
+		}
+		err := coreapi.ValidateRulebook(t.Context(), world(nil, config.Config{}).Store, files)
+		if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), "rule_tags(rule_id)") {
+			t.Errorf("a tag of the rule %q: err = %v, want the rulebook refused by the key rule_tags(rule_id)", id, err)
+		}
 	}
 }
 
