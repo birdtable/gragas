@@ -661,3 +661,5 @@ changes:
     reason: "model gains CommentForm, one way a tool's ignore comment is written, as a readers row gives it to the counts. Experimental."
   - step: "f18e69c23ae1fc19f66b06ffc530ee646341e6463b91440372cdfac1ac7e62b8"
     reason: "model's CommentForm gains Between, WholeWord, Closed and Leading, which narrow a form to where its tool reads a word. Experimental."
+  - step: "6de5777d10cfeaa3c4bd974751f49a2da8294ad7c089506b7f6b8aba4557fe3d"
+    reason: "port gains ErrPastCap, which History.Blob matches for a file larger than one read hands back, so the counts tell that file from one that cannot be read. Experimental."

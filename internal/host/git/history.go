@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // The History methods, each one of gitrun's readers. Each checks what the
@@ -181,6 +182,9 @@ func blobAnswer[T any](g *Git, out T, err error) (T, error) {
 	var none T
 	if pe, ok := errors.AsType[*fs.PathError](err); ok && errors.Is(pe, fs.ErrNotExist) {
 		return none, &fs.PathError{Op: "blob", Path: pe.Path, Err: fs.ErrNotExist}
+	}
+	if errors.Is(err, gitrun.ErrPastCap) {
+		return none, fmt.Errorf("%w: %w", port.ErrPastCap, g.answer("git cat-file failed", err))
 	}
 	if err != nil {
 		return none, g.answer("git cat-file failed", err)

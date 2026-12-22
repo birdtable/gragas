@@ -171,6 +171,11 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 		}
 	}
 	r.leaveOut(ctx, a, lost, object)
+	for _, t := range takes {
+		if t.Passed {
+			r.part(audit.KeyCounts, t.Path+" begins as a file its secret scanner does not read, so that scanner's ignore comments were not counted in it")
+		}
+	}
 	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
 	was := unchanged(ctx, a, takes, object)
 	holds := map[string]bool{}

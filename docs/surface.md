@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f6f0ec322e92cf0108c2538fcda2011b81b613bca809b6edb11ab76afb51a68b`
+Listing digest: `sha256:08defc614b42276a87cf634f89b143de6ad1f51915704ab19e7750971407eb23`
 
-Listing sum: `6fa1d080dbf8fc5a8b905543632e5089f25ea64bf80d15f2ec467e107a4b4406`
+Listing sum: `dd8747fdecc8e6fe504dec8ab522eab79a87f123b896665e6bb208cabfa34243`
 
 ## internal/port
 
-172 exported names.
+173 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -67,6 +67,7 @@ Listing sum: `6fa1d080dbf8fc5a8b905543632e5089f25ea64bf80d15f2ec467e107a4b4406`
 - `ErrOwnedNotRegular` (var) **experimental** - ErrOwnedNotRegular is a folder, a pipe or a device at the path.
 - `ErrOwnedTooLong` (var) **experimental** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **experimental** - ErrOwnedWritable is a file its group or another account can write.
+- `ErrPastCap` (var) **experimental** - ErrPastCap is what History.Blob and Blobs answer, matching this, for a file larger than one read hands back.
 - `ErrRefused` (var) **experimental** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
 - `ErrRulebookRefused` (var) **experimental** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **experimental** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
@@ -2088,3 +2089,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `bbc80464e940f684fbe76df01fe1c684a4694eea020e617aa5c690bf88b45412` model gains CauseBaseCopy, listed by GateCauses: a counted line in a file whose merge-base copy is past the read cap ends the run not ready, and the Next line says that copy could not be counted. Experimental.
 - step `eaa3736c16a1ea124ef4e2af152abe78c13a48347e81a8055787e2806c1038d9` model gains CommentForm, one way a tool's ignore comment is written, as a readers row gives it to the counts. Experimental.
 - step `f18e69c23ae1fc19f66b06ffc530ee646341e6463b91440372cdfac1ac7e62b8` model's CommentForm gains Between, WholeWord, Closed and Leading, which narrow a form to where its tool reads a word. Experimental.
+- step `6de5777d10cfeaa3c4bd974751f49a2da8294ad7c089506b7f6b8aba4557fe3d` port gains ErrPastCap, which History.Blob matches for a file larger than one read hands back, so the counts tell that file from one that cannot be read. Experimental.

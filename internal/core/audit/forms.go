@@ -2,7 +2,6 @@ package audit
 
 import (
 	"bufio"
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -57,21 +56,28 @@ func ReadsForm(f model.CommentForm, p string) bool {
 }
 
 // formPattern is one value of a form's After, compiled: find is a word after
-// it, and open, for a comment that goes on over lines, is a text that ends
-// with the opening and nothing that ends the wait for a word.
+// it, and open, for an opening, is a text that ends with it and what may
+// stand between. block is a comment that goes on over lines.
 type formPattern struct {
 	leader     string
+	block      bool
 	find, open *regexp.Regexp
 }
 
 type compiledForm struct {
 	model.CommentForm
 	patterns []formPattern
-	// anyFile is a form read in every file, so not in a binary one.
+	// anyFile is a form read in every file, so not in one its scanner passes
+	// over.
 	anyFile bool
 }
 
-const spaces = `\s\p{Z}\x{FEFF}`
+// spaces are the blanks and line ends JavaScript skips, as isSpace says them.
+const spaces = `\s\x0B\x{85}\p{Z}\x{FEFF}`
+
+func isSpace(r rune) bool {
+	return unicode.IsSpace(r) || unicode.Is(unicode.Z, r) || r == '\uFEFF'
+}
 
 // between is what may stand between leader and a word. A comment's end is not
 // passed.
@@ -121,21 +127,31 @@ func compileForm(f model.CommentForm) compiledForm {
 	}
 	out := compiledForm{CommentForm: f, anyFile: slices.Contains(f.Files, "*")}
 	for _, a := range f.After {
-		p := formPattern{leader: a}
 		switch a {
 		case AfterAny:
-			p.find = regexp.MustCompile(flags + word)
+			out.patterns = append(out.patterns, formPattern{leader: a, find: regexp.MustCompile(flags + word)})
 		case AfterLine:
-			p.find = regexp.MustCompile(flags + `\A` + between(f.Between, a) + word)
+			// A lone carriage return ends a line too.
+			out.patterns = append(out.patterns, formPattern{
+				leader: a,
+				find:   regexp.MustCompile(flags + `\A` + between(f.Between, a) + word),
+				open:   regexp.MustCompile(`\A` + between(f.Between, a) + `\z`),
+			}, leaderPattern(f, flags, word, "\r"))
 		default:
-			p.find = regexp.MustCompile(flags + regexp.QuoteMeta(a) + between(f.Between, a) + word)
-			if a == "/*" || a == "<!--" {
-				p.open = regexp.MustCompile(regexp.QuoteMeta(a) + between(f.Between, a) + `\z`)
-			}
+			out.patterns = append(out.patterns, leaderPattern(f, flags, word, a))
 		}
-		out.patterns = append(out.patterns, p)
 	}
 	return out
+}
+
+// leaderPattern is the patterns of a word after the opening a.
+func leaderPattern(f model.CommentForm, flags, word, a string) formPattern {
+	return formPattern{
+		leader: a,
+		block:  a == "/*" || a == "<!--",
+		find:   regexp.MustCompile(flags + regexp.QuoteMeta(a) + between(f.Between, a) + word),
+		open:   regexp.MustCompile(regexp.QuoteMeta(a) + between(f.Between, a) + `\z`),
+	}
 }
 
 // mayHold is a cheap look for any of the form's words, before its patterns
@@ -157,9 +173,11 @@ func (f compiledForm) mayHold(text string) bool {
 type formScan struct {
 	file  string
 	forms []compiledForm
-	// keep is the end of the text already read that the next piece is read
-	// with: a piece's overlap, or a comment's opening still waiting for its word.
-	keep    string
+	// keep is the end of a long line, which the next piece is read with.
+	keep string
+	// waits says, by form and pattern, an opening before what is kept still
+	// waits for its word.
+	waits   map[[2]int]bool
 	done    []int // per form: the last word end already judged
 	end     int   // the offset after what is read
 	line    int
@@ -168,10 +186,6 @@ type formScan struct {
 	seen    map[string]map[int]bool // per kind, the offsets of its words
 	waiting []Counted               // for a comment's end on the same line
 	out     []Counted
-	// binary says the text holds a NUL byte, which drops what the forms that
-	// read any file found: anyOut.
-	binary bool
-	anyOut []Counted
 }
 
 // CountForms is the ignore comments of the forms of tools that read the file
@@ -191,27 +205,33 @@ func countForms(all []compiledForm, p string, r io.Reader) ([]Counted, error) {
 	if len(forms) == 0 {
 		return nil, nil
 	}
-	s := &formScan{file: p, forms: forms, done: make([]int, len(forms)), line: 1, seen: map[string]map[int]bool{}}
+	s := &formScan{file: p, forms: forms, done: make([]int, len(forms)), line: 1, seen: map[string]map[int]bool{}, waits: map[[2]int]bool{}}
 	return s.scan(bufio.NewReaderSize(r, formPiece))
 }
 
-// scan reads in to its end. A binary text that only forms of any file read is
-// read no further.
+// scan reads in to its end. The forms of a secret scanner are dropped first
+// for a file it does not read.
 func (s *formScan) scan(in *bufio.Reader) ([]Counted, error) {
-	onlyAny := !slices.ContainsFunc(s.forms, func(f compiledForm) bool { return !f.anyFile })
+	head, err := in.Peek(PassedHead)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("read the first bytes: %w", err)
+	}
+	if ofAnApplication(head) {
+		s.forms = slices.DeleteFunc(s.forms, func(f compiledForm) bool { return f.anyFile })
+		if len(s.forms) == 0 {
+			return nil, nil
+		}
+		s.done = s.done[:len(s.forms)]
+	}
 	for {
 		line, err := in.ReadSlice('\n')
 		full := errors.Is(err, bufio.ErrBufferFull)
 		if err != nil && !full && !errors.Is(err, io.EOF) {
 			return nil, fmt.Errorf("read a line: %w", err)
 		}
-		s.binary = s.binary || bytes.IndexByte(line, 0) >= 0
-		if s.binary && onlyAny {
-			return nil, nil
-		}
 		s.read(strings.TrimSuffix(string(line), "\n"), !full)
 		if errors.Is(err, io.EOF) {
-			break
+			return s.out, nil
 		}
 		if !full {
 			s.end++
@@ -219,10 +239,6 @@ func (s *formScan) scan(in *bufio.Reader) ([]Counted, error) {
 			s.lineAt = s.end
 		}
 	}
-	if s.binary {
-		return s.out, nil
-	}
-	return append(s.out, s.anyOut...), nil
 }
 
 // read judges one piece of a line; last says the line ends with it.
@@ -231,11 +247,12 @@ func (s *formScan) read(text string, last bool) {
 	at := s.end - len(s.keep) // the offset of buf's first byte
 	s.end += len(text)
 	bol := s.lineAt - at // where the line begins in buf, if it does
-	leadEnd := s.lead.read(text, s.end-len(text), s.line == 1)
-	// A word at the end of a piece waits for what follows it.
+	leadEnd := s.lead.read(text, s.end-len(text), s.line == 1, last)
+	// A word at the end of a piece waits for what follows it, which may be as
+	// long as "-->" or a blank of three bytes.
 	limit := s.end
 	if !last {
-		limit -= 2
+		limit -= 3
 	}
 	// An end of comment in what was kept came before any word that waits.
 	s.closes(buf[max(0, len(s.keep)-1):], last)
@@ -247,7 +264,7 @@ func (s *formScan) read(text string, last bool) {
 	for i := range s.done {
 		s.done[i] = max(s.done[i], limit)
 	}
-	s.carry(buf, last)
+	s.carry(buf, bol, last)
 }
 
 // piece is what one read judges: the text, the offset of its first byte,
@@ -259,17 +276,32 @@ type piece struct {
 	last                    bool
 }
 
+// view is the text the pattern p is matched on: what was read, from its
+// line's start for a form read there, or led by the opening still waiting for
+// its word. off is where the view begins in buf.
+func view(p formPattern, waits bool, buf string, bol int) (text string, off int, ok bool) {
+	lead := p.leader + " "
+	if p.leader == AfterLine {
+		if !waits {
+			return buf[max(bol, 0):], max(bol, 0), bol >= 0
+		}
+		lead = " "
+	}
+	if waits {
+		return lead + buf, -len(lead), true
+	}
+	return buf, 0, true
+}
+
 // match notes each word of the i'th form f in p.
 func (s *formScan) match(i int, f compiledForm, p piece) {
-	for _, pat := range f.patterns {
-		from := 0
-		if pat.leader == AfterLine {
-			if from = p.bol; from < 0 {
-				continue
-			}
+	for j, pat := range f.patterns {
+		text, off, ok := view(pat, s.waits[[2]int{i, j}], p.buf, p.bol)
+		if !ok {
+			continue
 		}
-		for _, m := range pat.find.FindAllStringSubmatchIndex(p.buf[from:], -1) {
-			start, word, wordEnd := from+m[0], from+m[2], from+m[3]
+		for _, m := range pat.find.FindAllStringSubmatchIndex(text, -1) {
+			start, word, wordEnd := off+m[0], off+m[2], off+m[3]
 			end := p.at + wordEnd
 			if end > p.limit || end <= s.done[i] || f.Leading && p.at+start >= p.leadEnd {
 				continue
@@ -290,10 +322,6 @@ func (s *formScan) found(f compiledForm, word int, text string, open, last bool)
 	}
 	s.seen[f.Kind][word] = true
 	c := Counted{Kind: DirectiveKind(f.Kind), File: s.file, Line: s.line, Text: text, AsText: true}
-	if f.anyFile {
-		s.anyOut = append(s.anyOut, c)
-		return
-	}
 	if open {
 		s.waiting = append(s.waiting, c)
 		return
@@ -312,33 +340,112 @@ func (s *formScan) closes(buf string, last bool) {
 	}
 }
 
-// carry keeps what the next piece is read with: the end of a long line, and a
-// comment's opening with what has followed it while a word may still come.
-func (s *formScan) carry(buf string, last bool) {
-	tail := max(0, len(buf)-formOverlap)
-	open := ""
-	for _, f := range s.forms {
-		for _, p := range f.patterns {
-			if p.open == nil || !strings.Contains(buf, p.leader) {
+// carry keeps what the next piece is read with: the end of a long line, and
+// which openings before it still wait for a word, however long ago. A line
+// comment's opening does not pass the line's end.
+func (s *formScan) carry(buf string, bol int, last bool) {
+	tail := runeStart(buf, max(0, len(buf)-formOverlap))
+	if last {
+		tail = len(buf)
+	}
+	open := s.openings(buf, bol, last)
+	// An opening cut in two is kept whole.
+	for k, at := range open {
+		if at >= 0 && at < tail && at+len(s.forms[k[0]].patterns[k[1]].leader) > tail && !last {
+			tail = at
+		}
+	}
+	clear(s.waits)
+	for k, at := range open {
+		s.waits[k] = last || at < tail
+	}
+	s.keep = strings.Clone(buf[tail:])
+}
+
+// pastWord is the most that may follow a word that is not judged yet: a
+// blank or a comment's end of three bytes, and the three after it a piece
+// holds back.
+const pastWord = 6
+
+// openings is where in buf each opening that waits for a word begins, by form
+// and pattern; one before buf is negative.
+func (s *formScan) openings(buf string, bol int, last bool) map[[2]int]int {
+	open := map[[2]int]int{}
+	for i, f := range s.forms {
+		for j, p := range f.patterns {
+			k := [2]int{i, j}
+			if p.open == nil || last && !p.block {
 				continue
 			}
-			if at := p.open.FindStringIndex(buf); at != nil {
-				if k := p.leader + " " + buf[max(at[0]+len(p.leader), tail):]; len(k) > len(open) {
-					open = k
-				}
+			text, off, ok := view(p, s.waits[k], buf, bol)
+			if !ok || p.leader != AfterLine && !strings.Contains(text, p.leader) {
+				continue
+			}
+			if at := f.opening(p, text, last); at >= 0 {
+				open[k] = off + at
 			}
 		}
 	}
-	switch {
-	case open != "" && last:
-		s.keep = open + "\n" // the offsets count the line's end
-	case open != "":
-		s.keep = open
-	case last:
-		s.keep = ""
-	default:
-		s.keep = strings.Clone(buf[tail:])
+	return open
+}
+
+// opening is where in text an opening of p begins that still waits for its
+// word: nothing follows it but what may stand between and, where the line goes
+// on, the start of one of f's words or of what ends it. -1 is none.
+func (f compiledForm) opening(p formPattern, text string, last bool) int {
+	whole := len(text) - cutRune(text)
+	longest := 0
+	if !last {
+		for _, w := range f.Words {
+			longest = max(longest, len(w)+pastWord)
+		}
 	}
+	for n := 0; n <= min(longest, whole); n++ {
+		if !f.starts(text[whole-n : whole]) {
+			continue
+		}
+		if at := p.open.FindStringIndex(text[:whole-n]); at != nil {
+			return at[0]
+		}
+	}
+	return -1
+}
+
+// starts says whether text is the start of one of f's words, or a word and the
+// start of what ends it.
+func (f compiledForm) starts(text string) bool {
+	return text == "" || slices.ContainsFunc(f.Words, func(w string) bool {
+		w = strings.TrimSuffix(w, " ")
+		n := min(len(text), len(w))
+		return len(text) <= len(w)+pastWord && (text[:n] == w[:n] || f.AnyCase && strings.EqualFold(text[:n], w[:n]))
+	})
+}
+
+// runeStart is i moved back to the first byte of the rune it is in.
+func runeStart(text string, i int) int {
+	for i > 0 && i < len(text) && text[i]&0xC0 == 0x80 {
+		i--
+	}
+	return i
+}
+
+// cutRune is how many bytes at the end of text are a rune a piece cut short.
+func cutRune(text string) int {
+	if text == "" {
+		return 0
+	}
+	i := runeStart(text, len(text)-1)
+	// The first byte of a rune says how many bytes it has.
+	need := 1
+	for _, lead := range []byte{0xC0, 0xE0, 0xF0} {
+		if text[i] >= lead {
+			need++
+		}
+	}
+	if need <= len(text)-i {
+		return 0
+	}
+	return len(text) - i
 }
 
 // excerpt is the text of buf around the byte at i, a copy: the row outlives
@@ -350,33 +457,48 @@ func excerpt(buf string, i int) string {
 // leading follows the comments a file opens with, past which a form that is
 // read only there finds nothing.
 type leading struct {
-	block, over bool
+	block, line, over bool
+	// held is the end of a piece that may begin or end a comment or a blank,
+	// and at is where the first comments end, once over.
+	held string
+	at   int
 }
 
-// read is the offset up to which the piece at from is still among the file's
-// first comments.
-func (l *leading) read(piece string, from int, first bool) int {
+// read is the offset up to which the text is still among the file's first
+// comments, after the piece at from; last says the line ends with it.
+func (l *leading) read(piece string, from int, first, last bool) int {
 	if l.over {
-		return from
+		return l.at
 	}
-	rest := piece
+	end := from + len(piece)
+	rest := l.held + piece
+	l.held = ""
 	for {
-		if l.block {
-			_, after, ok := strings.Cut(rest, "*/")
-			if !ok {
-				return from + len(piece)
-			}
-			l.block, rest = false, after
+		if l.line {
+			l.line = !last
+			return end
 		}
-		rest = strings.TrimLeft(rest, " \t\r\f\v\ufeff")
+		if l.block {
+			after, ok := l.closeBlock(rest, last)
+			if !ok {
+				return end
+			}
+			rest = after
+		}
+		rest = strings.TrimLeftFunc(rest, isSpace)
 		switch {
-		case rest == "" || strings.HasPrefix(rest, "//") || first && strings.HasPrefix(rest, "#!"):
-			return from + len(piece)
+		case rest == "":
+			return end
+		case strings.HasPrefix(rest, "//") || first && strings.HasPrefix(rest, "#!"):
+			l.line = true
 		case strings.HasPrefix(rest, "/*"):
 			l.block, rest = true, rest[2:]
+		case !last && (rest == "/" || first && rest == "#" || cutRune(rest) == len(rest)):
+			l.held = rest
+			return end
 		default:
-			l.over = true
-			return from + len(piece) - len(rest)
+			l.over, l.at = true, end-len(rest)
+			return l.at
 		}
 	}
 }
@@ -395,4 +517,18 @@ func formCounted(f Doc, forms []compiledForm) []Counted {
 		return nil // a string's reader gives no error
 	}
 	return out
+}
+
+// closeBlock is what follows the end of the block comment rest is in; ok is
+// false where it has none yet.
+func (l *leading) closeBlock(rest string, last bool) (after string, ok bool) {
+	_, after, ok = strings.Cut(rest, "*/")
+	if !ok {
+		if !last && strings.HasSuffix(rest, "*") {
+			l.held = "*"
+		}
+		return "", false
+	}
+	l.block = false
+	return after, true
 }

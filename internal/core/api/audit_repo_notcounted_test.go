@@ -68,6 +68,7 @@ func pairAudit(t *testing.T, base, work map[string]string) coreapi.RepoAudit {
 func TestACountedFileThatCannotBeCounted(t *testing.T) {
 	t.Parallel()
 	past := directive + "// " + strings.Repeat("a", 8<<20) + "\n"
+	pastBlob := directive + "// " + strings.Repeat("a", 5<<20) + "\n"
 	unopened := func(a *coreapi.RepoAudit) { a.Src = noOpen{a.Src.(fstest.MapFS), "a.go"} }
 	noBase := func(a *coreapi.RepoAudit) { a.History = noBlob{a.History, "a.go"} }
 	for _, tc := range []struct {
@@ -81,9 +82,11 @@ func TestACountedFileThatCannotBeCounted(t *testing.T) {
 		{"changed and unreadable", keptLength, directive, "a.go could not be read and was not counted", model.CauseFile, unopened},
 		{"new and unreadable", "", directive, "a.go could not be read and was not counted", model.CauseFile, unopened},
 		{"unchanged and unreadable", directive, directive, "a.go could not be read and was not counted", "", unopened},
-		{"changed, past the cap at the base", past, directive, "a.go is larger than 8 MiB at the merge base and was not counted", model.CauseBaseCopy, nil},
-		{"shrunk to no counted line, past the cap at the base", past, "package a\n", "a.go is larger than 8 MiB at the merge base and was not counted", "", nil},
-		{"deleted, past the cap at the base", past, "", "a.go is larger than 8 MiB at the merge base and was not counted", "", nil},
+		{"changed, past the cap at the base", past, directive, "a.go is too large to be read at the merge base and was not counted", model.CauseBaseCopy, nil},
+		{"shrunk to no counted line, past the cap at the base", past, "package a\n", "a.go is too large to be read at the merge base and was not counted", "", nil},
+		{"deleted, past the cap at the base", past, "", "a.go is too large to be read at the merge base and was not counted", "", nil},
+		{"changed, past one read of git at the base", pastBlob, directive, "a.go is too large to be read at the merge base and was not counted", model.CauseBaseCopy, nil},
+		{"deleted, past one read of git at the base", pastBlob, "", "a.go is too large to be read at the merge base and was not counted", "", nil},
 		{"changed, unreadable at the base", keptLength, directive, "a.go could not be read at the merge base and was not counted", model.CauseHistory, noBase},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

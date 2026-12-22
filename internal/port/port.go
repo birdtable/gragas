@@ -73,6 +73,10 @@ var ErrManyNames = errors.New("the file has more than one name")
 // matches fs.ErrNotExist.
 var ErrNoRev = errors.New("the revision does not exist")
 
+// ErrPastCap is what History.Blob and Blobs answer, matching this, for a file
+// larger than one read hands back.
+var ErrPastCap = errors.New("the file is larger than one read hands back")
+
 // ErrNoBase is what History.Base's error matches when two revisions have no
 // one merge base: none in common, or more than one, as after a criss-cross
 // merge, where none is picked.
@@ -503,6 +507,7 @@ type History interface {
 	// Blob answers the whole content of the file at path, relative to root,
 	// as it is at rev, in bytes. A path the rev lacks matches fs.ErrNotExist,
 	// a rev that does not exist ErrNoRev, and an empty file is an empty slice.
+	// A file past what one read hands back matches ErrPastCap, with none of it.
 	Blob(ctx context.Context, root model.Root, rev, path string) ([]byte, error)
 	// Blobs answers the whole content of each of paths at rev, in the order
 	// given, as Blob would answer each one alone: one read of the repository

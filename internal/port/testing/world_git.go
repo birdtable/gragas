@@ -317,9 +317,20 @@ func (x historyPort) Blob(_ context.Context, root model.Root, rev, p string) ([]
 		return nil, fmt.Errorf("the revision %q does not exist: %w", rev, port.ErrNoRev)
 	}
 	if c, ok := files[p]; ok {
-		return []byte(c), nil
+		return blobOf(p, c)
 	}
 	return nil, notExist("blob", p)
+}
+
+// maxBlob is the most one blob read hands back, as the git adapter's is.
+const maxBlob = 4 << 20
+
+// blobOf is the content c of p as a blob read answers it.
+func blobOf(p, c string) ([]byte, error) {
+	if len(c) > maxBlob {
+		return nil, fmt.Errorf("%q: %w", p, port.ErrPastCap)
+	}
+	return []byte(c), nil
 }
 
 func (x historyPort) Blobs(_ context.Context, root model.Root, rev string, paths []string) ([][]byte, error) {
@@ -339,7 +350,11 @@ func (x historyPort) Blobs(_ context.Context, root model.Root, rev string, paths
 		if !ok {
 			return nil, notExist("blob", p)
 		}
-		out = append(out, []byte(c))
+		b, err := blobOf(p, c)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
 	}
 	return out, nil
 }

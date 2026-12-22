@@ -21,10 +21,11 @@ func shippedCounting(t *testing.T) []coreapi.Counting {
 	return coreapi.Countings(readersFrom(t, string(data)).Rows)
 }
 
-// TestAFilePastTheCapIsCountedLineByLine: a large file that only an ignore
-// comment's form reads is counted on both sides, so it neither holds the run
-// nor hides a new one, on one line or many. Planted failures: the past-cap row
-// for such a file; a word lost where two pieces of a long line meet.
+// TestAFilePastTheCapIsCountedLineByLine: a large file in the work tree that
+// only an ignore comment's form reads is counted, so a new one past the cap is
+// found. One past it at the merge base cannot be read there, and ends the run
+// not ready where it holds a comment now. Planted failures: the past-cap row
+// for the work tree's file; a word lost where two pieces of a long line meet.
 func TestAFilePastTheCapIsCountedLineByLine(t *testing.T) {
 	t.Parallel()
 	word := "gitleaks:" + "allow"
@@ -32,11 +33,14 @@ func TestAFilePastTheCapIsCountedLineByLine(t *testing.T) {
 	for _, tc := range []struct {
 		name, base, work string
 		want             int
+		halts            bool
 	}{
-		{"unchanged comment", long + word, long + word + "\n", 0},
-		{"a new one at the end of one line", long, long + word, 1},
-		{"a new one, small to large", word, word + "\n" + long + word, 1},
-		{"large to small", long + word, word, 0},
+		{"unchanged", long + word, long + word, 0, false},
+		{"a new one at the end of one line", "a", long + word, 1, false},
+		{"a new one, small to large", word, word + "\n" + long + word, 1, false},
+		{"large at the base and changed", long + word, long + word + "\n", 0, true},
+		{"large at the base, small now with a comment", long + word, word, 0, true},
+		{"large at the base, small now with none", long + word, "a", 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -50,8 +54,8 @@ func TestAFilePastTheCapIsCountedLineByLine(t *testing.T) {
 				}
 			}
 			halting := (model.ProjectCheck{NotChecked: r.Unjudged}).Unjudged()
-			if got != tc.want || len(halting) != 0 {
-				t.Errorf("%d findings and %v, want %d findings and nothing that halts", got, halting, tc.want)
+			if got != tc.want || (len(halting) != 0) != tc.halts {
+				t.Errorf("%d findings and %v, want %d findings, halting %v", got, halting, tc.want, tc.halts)
 			}
 		})
 	}

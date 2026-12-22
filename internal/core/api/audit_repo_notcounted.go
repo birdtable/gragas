@@ -4,13 +4,14 @@ package coreapi
 // of the counts.
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"maps"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // leaveOut takes each counted file of lost out of object and names it in a
@@ -44,25 +45,17 @@ func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, obje
 		case ctx.Err() != nil:
 			r.cannot(audit.KeyCounts, model.CauseHistory, "the files at the merge base could not be read: "+ctx.Err().Error())
 			return nil, nil, false
-		case err != nil:
+		case errors.Is(err, port.ErrPastCap), err == nil && len(b) > maxRead:
 			left[p] = true
-			r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
-		case len(b) > maxRead && a.formsAlone(p):
-			found, err := audit.CountForms(countings(a.Counting), p, bytes.NewReader(b))
-			if err != nil {
-				left[p] = true
-				r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
-				continue
-			}
-			was = append(was, found...)
-		case len(b) > maxRead:
-			left[p] = true
-			why := p + " " + pastCap() + " at the merge base and was not counted"
+			why := p + " is too large to be read at the merge base and was not counted"
 			if holds[p] {
 				r.gap(audit.KeyCounts, model.CauseBaseCopy, why+", so the counted lines it holds now cannot be told from old ones")
 			} else {
 				r.part(audit.KeyCounts, why)
 			}
+		case err != nil:
+			left[p] = true
+			r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
 		default:
 			was = append(was, count(audit.Doc{Path: p, Text: string(b)})...)
 		}

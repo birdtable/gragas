@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -31,6 +32,9 @@ type take struct {
 	// Counted are the text's counted lines, none for a file the counts do
 	// not read.
 	Counted []audit.Counted
+	// Passed says the counts read the file for no secret scanner's ignore
+	// comments, its first bytes being ones that scanner does not read.
+	Passed bool
 }
 
 // takeOf is the take of one text, made while the caller still holds it.
@@ -41,6 +45,7 @@ func (a RepoAudit) takeOf(count func(audit.Doc) []audit.Counted, path, text stri
 	}
 	if a.counted(path) {
 		t.Counted = count(audit.Doc{Path: path, Text: text})
+		t.Passed = audit.PassedOver(countings(a.Counting), path, text)
 	}
 	return t
 }
@@ -64,10 +69,10 @@ func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped [
 			skipped = append(skipped, t.Path)
 			if !a.formsAlone(t.Path) {
 				lost[t.Path] = pastCap()
-			} else if found, err := a.countStream(t.Path); err != nil {
+			} else if streamed, err := a.countStream(t.Path); err != nil {
 				lost[t.Path] = "could not be read"
 			} else {
-				takes = append(takes, take{Path: t.Path, Counted: found})
+				takes = append(takes, streamed)
 			}
 		case err != nil:
 			unread++
@@ -89,17 +94,25 @@ func (a RepoAudit) formsAlone(p string) bool {
 	})
 }
 
-// countStream is the ignore comments of the work-tree file p, however large.
-func (a RepoAudit) countStream(p string) (found []audit.Counted, err error) {
+// countStream is the take of the ignore comments of the work-tree file p,
+// however large.
+func (a RepoAudit) countStream(p string) (t take, err error) {
 	f, err := a.Src.Open(p)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", p, err)
+		return take{}, fmt.Errorf("open %s: %w", p, err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
-	if found, err = audit.CountForms(countings(a.Counting), p, f); err != nil {
-		return nil, fmt.Errorf("read %s: %w", p, err)
+	head := make([]byte, audit.PassedHead)
+	n, err := io.ReadFull(f, head)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return take{}, fmt.Errorf("read %s: %w", p, err)
 	}
-	return found, nil
+	head = head[:n]
+	t = take{Path: p, Passed: audit.PassedOver(countings(a.Counting), p, string(head))}
+	if t.Counted, err = audit.CountForms(countings(a.Counting), p, io.MultiReader(bytes.NewReader(head), f)); err != nil {
+		return take{}, fmt.Errorf("read %s: %w", p, err)
+	}
+	return t, nil
 }
 
 // pastCap is what a row says of a file past maxRead.
