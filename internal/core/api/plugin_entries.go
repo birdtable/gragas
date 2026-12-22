@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/plugins"
@@ -29,8 +30,8 @@ import (
 // A data config can still load code: a plugins key, say. The engine reads no
 // tool's keys, so the plugin says so instead. A manifest whose
 // config_loads_code is true (loadsCode) raises every config of the tool to
-// sandboxed, whatever its extension. The flag only tightens: left
-// out, it is false and the floor is as above. A read with no config stays
+// sandboxed, whatever its extension. Left out, it is read as true: only a
+// manifest that says false gets the floor above. A read with no config stays
 // isolated even then, as its scratch folder holds no file the tool could load.
 // The name is the repository's, so the extension is read as the
 // file system gives it and nothing is trusted but the last dot.
@@ -41,16 +42,36 @@ func configFloor(name string, loadsCode bool) (plugin.Level, model.Level) {
 	if loadsCode {
 		return plugin.LevelSandboxed, model.Sandboxed
 	}
-	switch strings.ToLower(path.Ext(name)) {
-	case ".json", ".yml", ".yaml":
+	if dataConfig(name) {
 		return plugin.LevelIsolated, model.Isolated
 	}
 	return plugin.LevelSandboxed, model.Sandboxed
 }
 
-// loadsCode is the manifest's config_loads_code, false when it is left out.
+// dataConfig reports whether name's extension is that of a data file.
+func dataConfig(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".json", ".yml", ".yaml":
+		return true
+	}
+	return false
+}
+
+// loadsCode is the manifest's config_loads_code, true when it is left out.
 func loadsCode(m plugin.Tool) bool {
-	return m.ConfigLoadsCode != nil && *m.ConfigLoadsCode
+	return m.ConfigLoadsCode == nil || *m.ConfigLoadsCode
+}
+
+// unstated adds to a refusal for a missing sandboxed level why the level was
+// asked, where only the manifest's silence asked it: every config of configs is
+// a data file and the manifest names no dependency folder.
+func unstated(m plugin.Tool, configs []string, err error) error {
+	missing := errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrUnavailable) || errors.Is(err, plugins.ErrNotReady)
+	if !missing || m.ConfigLoadsCode != nil || m.ResolveFrom != nil || len(configs) == 0 ||
+		slices.ContainsFunc(configs, func(c string) bool { return !dataConfig(c) }) {
+		return err
+	}
+	return fmt.Errorf("%w. The plugin does not state whether its config can load code: its manifest leaves config_loads_code out, so the config is read at the sandboxed level, which the settings key sandbox turns on. A newer version of the plugin may state it", err)
 }
 
 // configsFloor is the highest floor configFloor gives over names: the one level
@@ -92,6 +113,11 @@ type pluginRead struct {
 // runner when a step asks to run.
 func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, target plugin.Target, name string, data []byte) (out plugin.EntriesResponse, err error) {
 	floor, level := configFloor(name, loadsCode(p.Manifest()))
+	defer func() {
+		if err != nil && name != "" {
+			err = unstated(p.Manifest(), []string{name}, err)
+		}
+	}()
 	dir := path.Dir(path.Clean(name))
 	if dir == "." || dir == "/" {
 		dir = ""
