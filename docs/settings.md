@@ -185,9 +185,10 @@ An `eslint.config.js` is code, so gragas reads it only behind the network block.
 block the network for a sandboxed run, it can't read an ESLint configuration at all. The block works
 on Linux on amd64 and arm64, with Landlock on and a kernel that has its signal fix: kernel.org's
 6.12.24, 6.13.12 and 6.14.3 or later in those series, and every release from 6.15. On macOS there is
-a block, and a node tool behind it is not tried. On any other system, Windows included, there is none.
-gragas then says that this system gives no block, or that this machine could not set it, and the tool
-is not run ([The sandboxed level](checks.md#the-sandboxed-level)).
+a block too, and ESLint has run behind it with a project's config; other node tools have not been
+tried there. On any other system, Windows included, there is none. gragas then says that this system
+gives no block, or that this machine could not set it, and the tool is not run
+([The sandboxed level](checks.md#the-sandboxed-level)).
 
 Two things stop a node tool behind the block, and the refusal names each:
 
