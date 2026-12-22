@@ -34,6 +34,7 @@ func Tables() []ddl.Table {
 		documentTags(), documentScopes(),
 		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(),
 		reports(),
+		savedQueries(),
 	}
 }
 

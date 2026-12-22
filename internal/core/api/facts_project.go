@@ -45,7 +45,7 @@ func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names P
 	if err != nil {
 		return nil, nil, err
 	}
-	rb, err := p.Store.Load(ctx, append(contract.Tables(), contract.ProjectTables()...), contract.TableChecks(), link.StandingDefinitions(), append(slices.Clone(book), files...))
+	rb, err := p.Store.Load(ctx, append(contract.Tables(), contract.ProjectTables()...), contract.TableChecks(), link.Definitions(), append(slices.Clone(book), files...))
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: load: %w", err)
 	}
