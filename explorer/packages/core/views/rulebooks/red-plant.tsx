@@ -4,6 +4,7 @@ import { useSyncExternalStore, type ReactElement } from "react";
 export const createServerFn = 1;
 export const useInfiniteQueryPlant = 2;
 export const settings = { staleTime: 3 };
+export const cast = { queryKey: ["a"] as const };
 
 export function RedPlant(): ReactElement {
   const count = useSyncExternalStore(
@@ -12,7 +13,7 @@ export function RedPlant(): ReactElement {
   );
   const error = new Error(String(count));
   return (
-    <div role="dialog" aria-label={String(count)}>
+    <div role={count > 0 ? "dialog" : undefined} aria-label={String(count)}>
       {error.message}
     </div>
   );
