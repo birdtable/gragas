@@ -38,6 +38,8 @@ func TestEqualHeadingsGetAnchorsOfTheirOwn(t *testing.T) {
 // that the writer must keep, with what it writes of each.
 func bodyPlants() map[string]string {
 	return map[string]string{
+		"- | a | b |\n  |---|---|\n  #\n  `p|{globalThis.x()}`": "- | a | b |\n  | --- | --- |\n\n  `p|{globalThis.x()}`",
+		"- | a | b |\n  |---|---|\n  # Limits\n  `p|{x()}`":     "- | a | b |\n  | --- | --- |\n\n  **Limits**\n\n  `p|{x()}`",
 		"`a`[``b`{globalThis.x()}``](c.md)":                     "`a` ``b`{globalThis.x()}``",
 		"999999999. a\n1. ~~~\n   {globalThis.x()}\n   ~~~":     "999999998. a\n999999999. ~~~\n           {globalThis.x()}\n           ~~~",
 		"- # Limits\n  5. ~~~\n     {globalThis.x()}\n     ~~~": "- **Limits**\n\n  5. ~~~\n     {globalThis.x()}\n     ~~~",
