@@ -214,8 +214,8 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 // TestTheQueryGoldens: query at 80 columns against its goldens (cli.look.8):
 // the rows as a table, an answer of no row, a write refused with what to type
 // next, a table that is not there, a name no value was given for, a value typed
-// wrong, and, in a project whose pin names a rulebook kept as YAML, not ready
-// with the reason. Each golden is new and is read by a person in the diff
+// wrong, paths given by --file and by --files-from, and, in a project whose
+// pin names a rulebook kept as YAML, not ready with the reason. Each golden is new and is read by a person in the diff
 // before it lands (tests.generated.5).
 // Risk: a query that answers from no rules, or from a part of them, and looks
 // answered.
@@ -227,16 +227,19 @@ func TestTheQueryGoldens(t *testing.T) {
 		golden, dir string
 		code        int
 		args        []string
+		stdin       string
 	}{
-		{"query-rows-80", book, 0, []string{"SELECT rule_id, strength, statement, NULL AS none FROM rules ORDER BY rule_id"}},
-		{"query-no-row-80", book, 0, []string{"SELECT rule_id FROM rules WHERE strength = $s", "--param", "s=may"}},
-		{"query-refused-80", book, 5, []string{"DELETE FROM rules"}},
-		{"query-no-table-80", book, 5, []string{"SELECT rule_id FROM ruls"}},
-		{"query-no-value-80", book, 5, []string{"SELECT rule_id FROM rules WHERE strength = $s"}},
-		{"query-usage-80", book, 2, []string{"SELECT $files", "--param", "files=a.go"}},
-		{"query-not-ready-80", projectRepo(t, "gate"), 4, []string{"SELECT rule_id FROM rules"}},
+		{"query-rows-80", book, 0, []string{"SELECT rule_id, strength, statement, NULL AS none FROM rules ORDER BY rule_id"}, ""},
+		{"query-no-row-80", book, 0, []string{"SELECT rule_id FROM rules WHERE strength = $s", "--param", "s=may"}, ""},
+		{"query-refused-80", book, 5, []string{"DELETE FROM rules"}, ""},
+		{"query-no-table-80", book, 5, []string{"SELECT rule_id FROM ruls"}, ""},
+		{"query-no-value-80", book, 5, []string{"SELECT rule_id FROM rules WHERE strength = $s"}, ""},
+		{"query-usage-80", book, 2, []string{"SELECT $files", "--param", "files=a.go"}, ""},
+		{"query-file-80", book, 0, []string{"SELECT unnest($files) AS path", "--file", "a.go", "--file", "b.go"}, ""},
+		{"query-files-from-80", book, 0, []string{"SELECT unnest($files) AS path", "--files-from", "-"}, "a.go\nb.go\n"},
+		{"query-not-ready-80", projectRepo(t, "gate"), 4, []string{"SELECT rule_id FROM rules"}, ""},
 	} {
-		r := queryRun(t, c.dir, env, "", c.args...)
+		r := queryRun(t, c.dir, env, c.stdin, c.args...)
 		if r.code != c.code {
 			t.Errorf("%s: exit %d, want %d\n%s%s", c.golden, r.code, c.code, r.stdout, r.stderr)
 		}
