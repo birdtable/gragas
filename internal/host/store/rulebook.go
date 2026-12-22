@@ -99,7 +99,7 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 	}
 	stmts, err := ddl.Render(ddl.DuckDB, tables)
 	if err != nil {
-		return nil, fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
+		return nil, fmt.Errorf("store: the tables: %w: %w", port.ErrRulebookRefused, err)
 	}
 	return a.cache.load(ctx, written{program, stmts, a.fill, checks, definitions, a.files, files}.key(), a.limits, fresh)
 }
@@ -183,7 +183,7 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 	}
 	a, err := r.run.Run(ctx, q, params...)
 	if errors.Is(err, query.ErrNotOneSelect) || refusedByEngine(err) {
-		return model.StoreRows{}, fmt.Errorf("store: select: %w", errors.Join(port.ErrNotSelect, err))
+		return model.StoreRows{}, fmt.Errorf("store: select: %w: %w", port.ErrNotSelect, err)
 	}
 	if err != nil {
 		return model.StoreRows{}, fmt.Errorf("store: select: %w", err)
