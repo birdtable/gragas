@@ -2,8 +2,9 @@ kind: Changed
 body: >-
   **A project's pin and lock are JSON, and a project set up with 0.1 is set up again.** They are
   `.gragas/pin.json` and `.gragas/lock.json`, where they were `pin.yaml` and `lock.yaml`. No command converts
-  the old files, and a `pin.yaml` is refused by its name. Consumer action: note the rulebook, the source, the
-  parts and the kinds your `pin.yaml` names. Take `pin.yaml`, `lock.yaml` and `state.yaml` out of `.gragas/`,
-  then run `gragas init --kind project` with those answers, and again with `--apply`. A pin written by hand is
-  read, but `gragas upgrade` is not ready without the lock, and only `init` writes one.
+  the old files, and a `pin.yaml` is refused by its name. Consumer action: before you move to 0.2.0, finish or
+  recover any interrupted run with the version that started it. Note the rulebook, the source, the parts and
+  the kinds your `pin.yaml` names. Take `pin.yaml`, `lock.yaml` and `state.yaml` out of `.gragas/`, then run
+  `gragas init --kind project` with those answers, and again with `--apply`. A pin written by hand is read,
+  but `gragas upgrade` is not ready without the lock, and only `init` writes one.
 time: 2026-12-22T07:03:00.00000Z
