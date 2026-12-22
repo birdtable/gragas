@@ -21,6 +21,7 @@ export function ErrorFrame({
     <div data-part="error-frame" role="alert">
       <p className="gr-frame-title">{say("part.error.heading")}</p>
       <p className="gr-frame-hint">{message}</p>
+      <input type="text" />
       <Button className="gr-button gr-target" onClick={onRetry}>
         {say("part.retry")}
       </Button>

@@ -260,6 +260,7 @@ export function TermsRegion({
   return (
     <section data-view="terms" data-state={region.state}>
       <h1>{say("shell.view.terms")}</h1>
+      <input type="text" />
       <p className="gr-terms-question">{say("terms.question")}</p>
       {region.state === "loading" ? (
         <p role="status">{say("shell.loading")}</p>
