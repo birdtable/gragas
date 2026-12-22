@@ -2,11 +2,12 @@ package project
 
 // gragas upgrade's plan (spec 15.3, S43, S71): what moving a project's lock
 // from the release it holds to the release chosen changes, and the pin with it
-// where the pin names another. Every
-// field of a release's changelog and of its checker code is display only, so
-// the plan shows them and they decide nothing. What decides is the two
-// releases' own rules: a waiver is redundant only when the rule it waives is
-// retired, replaced or gone in the release moved to.
+// where the pin names another. What a release's changelog and its checker code
+// say is display only, so the plan shows them and they decide nothing; a
+// changelog's versions decide which of its entries are shown (ActionLines), and
+// that alone. What decides is the two releases' own rules: a waiver is redundant
+// only when the rule it waives is retired, replaced or gone in the release
+// moved to.
 
 import (
 	"slices"
@@ -16,14 +17,13 @@ import (
 )
 
 // The sections of an upgrade's plan, in the order of spec 15.3. A section
-// with nothing in it is left out. Spec 15.3's consumer actions are not
-// shown yet: every field of a changelog entry is display only, and choosing
-// the entries a move owes is a decision (arch.ports.19).
+// with nothing in it is left out.
 const (
 	UpgradeChanges = "What changes"
+	UpgradeActions = "Consumer actions"
 	UpgradeWritten = "What is written where"
-	UpgradePlaced  = "Files the release places"
 	UpgradeRekeyed = "Re-keyed or orphaned"
+	UpgradePlaced  = "Files the release places"
 	UpgradeCode    = "Checker-code changes"
 )
 
@@ -36,6 +36,8 @@ type UpgradeInput struct {
 	Old, New           []model.Rule
 	OldCode, NewCode   []CheckerCode
 	Waivers            []model.Waiver
+	// Changelog is the changelog of release To, nil when it ships none.
+	Changelog *model.Changelog
 	// Withdrawn is what the withdrawn list says of To, in the plan's words.
 	Withdrawn string
 	// Chosen is how To was chosen, in the plan's words after "release <To>
@@ -100,12 +102,11 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	}
 	changes = append(changes, ruleChanges(in)...)
 	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
+	if lines := in.actions(); len(lines) > 0 {
+		out = append(out, model.Section{Title: UpgradeActions, Lines: lines})
+	}
 	moves := WaiverMoves(in)
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves)})
-	if len(in.Placed.Lines) > 0 {
-		delta.Changes = append(delta.Changes, in.Placed.Changes...)
-		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.Lines})
-	}
 	if len(moves) > 0 {
 		lines := make([]string, 0, len(moves))
 		for _, m := range moves {
@@ -113,6 +114,10 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 			delta.Changes = append(delta.Changes, m.change())
 		}
 		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})
+	}
+	if len(in.Placed.Lines) > 0 {
+		delta.Changes = append(delta.Changes, in.Placed.Changes...)
+		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.Lines})
 	}
 	if lines := codeChanges(in.OldCode, in.NewCode); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeCode, Lines: lines})

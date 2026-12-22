@@ -272,3 +272,23 @@ func TestAnUpgradePlanSaysItWritesThePlacedFiles(t *testing.T) {
 		t.Errorf("the files the release places = %q, want %q", got, in.Placed.Lines)
 	}
 }
+
+// TestAnUpgradePlanKeepsTheOrderOfItsSections: every section a plan can have, in
+// the order of spec 15.3, with the placed files among the renderings, after what
+// is re-keyed. Risk: a person who reads the same plan in another order each time.
+func TestAnUpgradePlanKeepsTheOrderOfItsSections(t *testing.T) {
+	t.Parallel()
+	in := upgradeIn()
+	in.Waivers = []model.Waiver{upgradeWaiver("w1", "go.wrap.1", model.WaiverActive)}
+	in.Placed = project.Placing{Lines: []string{"a"}}
+	in.NewCode = []project.CheckerCode{{Name: "a", Publisher: "p", Digest: "sha256:1"}}
+	_, secs := project.PlanUpgrade(in)
+	var got []string
+	for _, s := range secs {
+		got = append(got, s.Title)
+	}
+	want := []string{project.UpgradeChanges, project.UpgradeActions, project.UpgradeWritten, project.UpgradeRekeyed, project.UpgradePlaced, project.UpgradeCode}
+	if !slices.Equal(got, want) {
+		t.Errorf("the sections are %q, want %q", got, want)
+	}
+}

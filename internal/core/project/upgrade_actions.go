@@ -9,14 +9,23 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// ActionLines are the entries of c, the changelog of the release an upgrade
+// actions are the lines of the plan's consumer actions: ActionLines, or the one
+// that says none is known when the release moved to ships no changelog.
+func (in UpgradeInput) actions() []string {
+	if in.Changelog == nil {
+		return []string{"none is known: release " + in.To + " ships no changelog.json"}
+	}
+	return ActionLines(in.From, in.To, *in.Changelog)
+}
+
+// ActionLines are the entries of c, the changelog of the release to an upgrade
 // moves to, for each release after from, the one the lock holds: a line for each
-// in the changelog's order, newest release first. Where from cannot be placed
-// among them for certain (unplaced) every entry is a line, after one that says
-// why, so a plan never shows fewer than the move owes without a word.
-func ActionLines(from string, c model.Changelog) []string {
+// in the changelog's order. Where the two cannot be placed among its releases
+// for certain (unplaced) every entry is a line, after one that says why, so a
+// plan never shows fewer than the move owes without a word.
+func ActionLines(from, to string, c model.Changelog) []string {
 	var out []string
-	why := unplaced(from, c)
+	why := unplaced(from, to, c)
 	if why != "" {
 		out = append(out, "every entry of the changelog is shown: "+why)
 	}
@@ -31,10 +40,10 @@ func ActionLines(from string, c model.Changelog) []string {
 	return out
 }
 
-// unplaced is why the releases of c after from are not known, "" when they are:
-// one of c has no version that can be ordered, two have the same, or none is
-// from.
-func unplaced(from string, c model.Changelog) string {
+// unplaced is why the releases of c after from, up to to, are not known, "" when
+// they are: one of c has no version that can be ordered, two have the same, or
+// none is from, or to.
+func unplaced(from, to string, c model.Changelog) string {
 	seen := map[string]bool{}
 	for _, r := range c.Releases {
 		switch {
@@ -45,8 +54,11 @@ func unplaced(from string, c model.Changelog) string {
 		}
 		seen[r.Version] = true
 	}
-	if !seen[from] {
+	switch {
+	case !seen[from]:
 		return "it names no release " + plugin.Shown(from) + ", the one the lock holds"
+	case !seen[to]:
+		return "it names no release " + plugin.Shown(to) + ", the one the upgrade moves to"
 	}
 	return ""
 }

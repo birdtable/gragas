@@ -44,6 +44,9 @@ type upProject struct {
 	// places is the text of the file each version places in the project, by
 	// version; one with none places nothing.
 	places map[string]string
+	// logs is the changelog.json of each version, by version; one with none, or
+	// with "", ships none.
+	logs map[string]string
 	// spoil changes the manifest of the plugin that places it, each old text
 	// to the new one after it.
 	spoil []string
@@ -75,6 +78,9 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 	if text, ok := u.places[version]; ok {
 		shipsPlugin(t, files, "standin", places, u.spoil...)
 		files["presets/standin/standin.conf"] = text
+	}
+	if log := u.logs[version]; log != "" {
+		files[coreapi.FolderChangelog] = log
 	}
 	return files
 }
@@ -125,7 +131,7 @@ func upWorld(t *testing.T, u upProject) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json", "v2/document-changelog.schema.json", "v3/history.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	for _, v := range u.lists {
 		if u.git {
@@ -192,7 +198,13 @@ func (u upProject) asked(w *porttest.World) coreapi.ProjectAsk {
 // upgradeIn asks for the upgrade of u's project in w.
 func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
 	t.Helper()
-	return coreapi.Upgrade(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
+	return upgradeWith(t, w.Ports(), w, u)
+}
+
+// upgradeWith is upgradeIn through the ports p.
+func upgradeWith(t *testing.T, p port.Ports, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
+	t.Helper()
+	return coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
 		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
 }
 
@@ -366,6 +378,8 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"an installed build with no version": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0",
 			files: map[string]string{installedAt + "/package.json": "{\"name\":\"@example/rulebook\"}\n"}},
 			word: model.Refused, says: []string{installedAt, "gives no version"}, hint: "package manager"},
+		"a waivers file an earlier gragas wrote": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", files: map[string]string{".gragas/waivers.yaml": "format: 1\nwaivers: []\n"}},
+			word: model.Refused, says: []string{".gragas/waivers.yaml is not read any more", "re-keys or closes"}, hint: "save it as " + upWaivers + ", and delete .gragas/waivers.yaml"},
 		"a list that takes a withdrawal back": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
 			files: map[string]string{upState: jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n")}},
 			word: model.Refused, says: []string{"no longer withdraws 1.3.0"}, hint: "maintainer of fixture-parent"},
