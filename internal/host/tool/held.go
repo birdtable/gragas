@@ -211,8 +211,17 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
 		return &noBlock{StepNotReady{Says: l.name + " asks for the sandboxed level, and this machine could not set the block: " + childLine(res.Stderr),
 			Fix: "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"}}
 	}
-	return refused(l.name+" was not started behind the block (the held child answered "+said+"): "+childLine(res.Stderr),
-		"a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level")
+	why, fix := "", "a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level"
+	switch {
+	case !isScript(l.path):
+	case l.script:
+		why = "; the interpreter at " + hosttrust.Quote(l.path) + " is a script itself, as a version manager's shim is, and the block may start none: put the folder of the interpreter's own program first on the PATH gragas runs with"
+		fix = "put the folder of the interpreter's own program first on the PATH gragas runs with"
+	default:
+		why = "; " + hosttrust.Quote(l.path) + " is a script, and the block may start none but one whose first line names, with no option, the interpreter the plugin's grant names: name the package's own script, the file its package.json names under bin, not a shim"
+		fix = "name the package's own script where the settings or the tools file name " + l.name + ", or run the step at the isolated level"
+	}
+	return refused(l.name+" was not started behind the block (the held child answered "+said+"): "+childLine(res.Stderr)+why, fix)
 }
 
 // childLine is the held child's last line on stderr, quoted and clipped,
@@ -246,9 +255,11 @@ func (e *noBlock) Is(target error) bool {
 // nothing above them: read-write, the scratch
 // folder, the run's Home, each cache variable's folder of the grant and the
 // Home's kept cache; read-only, the folder of the program's real path, that
-// of its script's, and the folder linked into the scratch folder (linked,
-// "" for none). A program's folder that is the root of its volume, or holds
-// the project root or the account's home, is refused (tooWide). go-proc
+// of its script's packages (packagesOf), and the folder linked into the
+// scratch folder (linked, "" for none). A program's or a script's folder that
+// is the root of its volume, that holds the project root or the account's
+// home, or that lies in the project is refused (tooWide), and so is a script's
+// that the trust walk refuses. go-proc
 // adds the loader's and the libraries' folders and nothing else. A tool
 // that needs more is not run, never given more: a
 // folder named twice is named once, read-write when it is both, and go-proc
@@ -283,6 +294,13 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 				"give the grant a program that is there")
 		}
 		dir := filepath.Dir(real)
+		if p == f.Script {
+			dir = packagesOf(real)
+			if _, err := trust(packageSubject(hosttrust.Folder), filepath.ToSlash(dir), b.t.cfg.Mounts); err != nil {
+				return nil, refused(l.name+" asks for the sandboxed level, and the folder "+hosttrust.Quote(dir)+" of its script's packages, which would be granted read-only, is not trusted: "+err.Error(),
+					"install the tool in a folder that root or this account alone can write")
+			}
+		}
 		if err := tooWide(dir, filepath.FromSlash(l.root), filepath.FromSlash(b.t.cfg.AccountHome)); err != nil {
 			return nil, refused(l.name+" asks for the sandboxed level, and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error(),
 				"install the program in a folder of its own, apart from the project and the home, or run the step at the isolated level")
@@ -294,11 +312,30 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 	return &h, nil
 }
 
+// packages is the folder a node package manager installs packages in, the one
+// name a script's packages are looked for by.
+const packages = "node_modules"
+
+// packagesOf is the folder a script is granted read-only, real being its path
+// with every link followed: the outermost node_modules it lies in, so it loads
+// its own files and the packages installed beside it, and nothing beside that
+// folder; or its own folder when it lies in none.
+func packagesOf(real string) string {
+	dir := filepath.Dir(real)
+	for d := dir; filepath.Dir(d) != d; d = filepath.Dir(d) {
+		if filepath.Base(d) == packages {
+			dir = d
+		}
+	}
+	return dir
+}
+
 // tooWide says, as the rest of a sentence, why dir may not be granted
 // read-only as the folder of a sandboxed step's program: it is the root of
-// its volume, or it holds the project root or the account's home (compared
-// by file ID, confine.Below), or one of them cannot be compared with it; nil
-// otherwise. root or home empty is not compared. A program installed there
+// its volume, or it holds the project root or the account's home, or it is the
+// project root or lies in it (compared by file ID, confine.Below), or one of
+// them cannot be compared with it; nil otherwise. root or home empty is not
+// compared. A program installed there
 // would hand the step a read of the whole project, or of every file of the
 // account, through its own folder.
 func tooWide(dir, root, home string) error {
@@ -316,6 +353,15 @@ func tooWide(dir, root, home string) error {
 		case !errors.Is(err, confine.ErrOutside):
 			return fmt.Errorf("cannot be compared with %s %s: %w", held.what, hosttrust.Quote(held.p), err)
 		}
+	}
+	if root == "" {
+		return nil
+	}
+	switch _, err := confine.Below(root, dir); {
+	case err == nil:
+		return fmt.Errorf("lies in the project root %s", hosttrust.Quote(root))
+	case !errors.Is(err, confine.ErrOutside):
+		return fmt.Errorf("cannot be compared with the project root %s: %w", hosttrust.Quote(root), err)
 	}
 	return nil
 }

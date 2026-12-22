@@ -132,7 +132,7 @@ rulebook's gate shows; gragas never writes it and never installs a tool.
 version: 1
 tools:
   golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint
-  eslint@9.12.0: /home/me/tools/node_modules/.bin/eslint
+  eslint@10.16.0: /home/me/tools/eslint/node_modules/.bin/eslint
 ```
 
 - **It is read like the settings file.** Its owner and mode are checked on the open file, on every
@@ -141,20 +141,61 @@ tools:
   version ends the run not ready, naming both. An unknown key, a key in another case, a key
   written twice and a value of the wrong shape are each refused at the file and the line. A run
   that ends on the tools file carries nothing of either file.
-- **A tool is found at the version asked, in a fixed order** (A8): the path the settings'
-  `tool-paths` give it for the project, then the path the approved plugin's grant names below the project, then
-  the tools file's line for `tool@version`. The first place that holds the tool at that version
-  is the one. A place whose tool answers another version is passed, and the not-found line names
-  it: `eslint 9.12.0 is not found; tried settings names eslint@9.11.0, adapter
-  /src/node_modules/.bin/eslint (it is 9.11.1)`. A found program, and every folder above it, is
-  held to the same owner and mode check before it is asked anything, whichever step named it.
-  So a settings path whose program answers another version does not end the search: a grant's
-  path below the project, which a commit can put there, is tried next, under the same check.
+- **A tool is found in a fixed order** (A8): the path the settings' `tool-paths` give it for the
+  project, then the tools file's line for it, the newest version there that the approved plugin's
+  grant takes. The first of the two that holds a program is the one, and it ends the find. When it
+  answers another version than its line in the tools file, it is refused; when it answers one the
+  grant does not take, the run is not ready. A found program, and every folder above it, is held to
+  the same owner and mode check before it is asked anything, whichever file named it.
+- **gragas starts no program below the project**, not even one the settings or the tools file
+  names, by a link neither. A commit can put a program there, so a pull request could choose what
+  gragas runs. A tool the project has in its own `node_modules` is for your own runs. When no other
+  is named, the not-found line says that it is there and that one outside the project has to be named.
+- **A script is run by its interpreter.** When the plugin's grant names an interpreter, such as
+  `node`, and the path leads to a script whose first line names that interpreter and no option,
+  gragas runs the interpreter it finds on PATH with the script. Any other file is started as it is.
 
 | Key | Default | Holds | Refused when |
 |---|---|---|---|
 | `version` | none | the tools file's version, 1 | missing, not a whole number, or below 1; a newer one is not ready, naming both versions |
 | `tools` | none | a table: tool@version to the absolute path of that tool's program on this machine | not a table, a name that is not tool@version, or a path that is not absolute and clean |
+
+### A node tool, with ESLint as the example
+
+A project may hold its own ESLint, for its editor and its scripts. gragas needs one outside it:
+
+1. Install it in a folder of its own, outside every project:
+   `npm install --prefix /home/me/tools/eslint eslint@10.16.0`.
+2. Name it in the settings file for the project, and turn the network block on, since the default
+   of `sandbox` is none:
+
+   ```yaml
+   version: 1
+   sandbox: netblock
+   tool-paths:
+     /home/me/src/shop:
+       eslint@10.16.0: /home/me/tools/eslint/node_modules/.bin/eslint
+   ```
+
+   To name it for every project, write the `eslint@10.16.0` line in the tools file instead.
+3. Keep what `eslint.config.js` imports, its plugins and shared configs, installed in the project.
+   They are read from the project's `node_modules`; only the program comes from outside.
+
+An `eslint.config.js` is code, so gragas reads it only behind the network block. Where gragas can't
+block the network for a sandboxed run, it can't read an ESLint configuration at all. The block works
+on Linux on amd64 and arm64, with Landlock on and a kernel that has its signal fix: kernel.org's
+6.12.24, 6.13.12 and 6.14.3 or later in those series, and every release from 6.15. On macOS there is
+a block, and a node tool behind it is not tried. On any other system, Windows included, there is none.
+gragas then says that this system gives no block, or that this machine could not set it, and the tool
+is not run ([The sandboxed level](checks.md#the-sandboxed-level)).
+
+Two things stop a node tool behind the block, and the refusal names each:
+
+- **A shim in place of the script.** Some package managers write `.bin/eslint` as a shell script. Name
+  the package's own script, the file its `package.json` names under `bin`:
+  `node_modules/eslint/bin/eslint.js` in the folder you installed it in.
+- **A shim in place of node.** A version manager may put a script named `node` first on PATH. Put the
+  folder of node's own program before it.
 
 ## Environment
 

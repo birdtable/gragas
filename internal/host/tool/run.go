@@ -25,7 +25,9 @@ import (
 type launch struct {
 	name, shape, path string
 	argv              []string
-	dir, root         string
+	// script is whether path is the interpreter of a script, argv's first.
+	script    bool
+	dir, root string
 	// env is the PATH the run is given: the config's, or a pinned find's
 	// with the project's folders left out (pinnedPath).
 	env  string

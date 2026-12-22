@@ -222,3 +222,41 @@ func TestThePointerLineNamesTheFourCommands(t *testing.T) {
 		t.Errorf("the pointer line %q is not one line a screen shows as written", coreapi.PointerLine)
 	}
 }
+
+// TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside: the install line of a
+// tool whose grant names a place below the project, a script's manifest or a
+// path, says that gragas starts none there and where to name another; a tool
+// found on the machine alone keeps the short words. Risk: a person who
+// installs the tool as init says, and whose every check then finds none.
+// Planted failure: the words said of no tool (the first two rows red) or of
+// every tool (the last row red).
+func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
+	t.Parallel()
+	const outside = "a shell in the project, run once, to get tool-a for your own runs. gragas starts no program below the project: install one outside it too, and name it under tool-paths in the settings file or in the tools file"
+	for name, c := range map[string]struct {
+		grant plugin.Program
+		want  string
+	}{
+		"a script's manifest in the project": {plugin.Program{Script: &plugin.ProgramScript{ID: "tool-a", Manifest: "node_modules/tool-a/package.json"}}, outside},
+		"a path in the project":              {plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, outside},
+		"found on the machine alone":         {plugin.Program{Found: &plugin.ProgramFound{ID: "tool-a"}}, "a shell, run once, to get tool-a"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := porttest.NewWorld(t)
+			root := w.Seed("proj", map[string]string{})
+			p := wiringPlugin("tool-a", &plugin.Wiring{Install: []string{"get", "tool-a"}})
+			p.Facts.Programs = []plugin.Program{c.grant}
+			w.PluginsOf().Install(string(root), model.PluginRef{Name: "tool-a", Version: "1.0.0"}, p)
+			got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+				Root: root, Tools: []string{"tool-a"}, Ignore: ".gragas/state.yaml", Line: markedLine,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if l := got.Lines[0]; l.Kind != model.WiringInstall || l.Text != "line<get tool-a>" || l.Where != c.want {
+				t.Errorf("install line = %+v; want the plugin's own line at %q", l, c.want)
+			}
+		})
+	}
+}
