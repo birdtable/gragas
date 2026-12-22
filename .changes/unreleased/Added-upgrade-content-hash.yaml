@@ -1,0 +1,3 @@
+kind: Added
+body: '**`gragas upgrade` takes `--content-hash`.** A release whose tag states no fingerprint is refused, and the refusal now says to ask the maintainer for the hash and give it with this flag. A hash given never replaces the one the pin or the lock holds: one that differs is refused, exit code 5.'
+time: 2026-12-22T08:30:00.000000000+01:00
