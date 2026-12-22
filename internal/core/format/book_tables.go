@@ -31,7 +31,7 @@ var ErrBadTables = errors.New("the rulebook's tables do not make a book")
 
 // The queries LoadTables asks, each in the order a book is built from it.
 const (
-	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by FROM rules ORDER BY rule_id`
+	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by FROM rules ORDER BY rule_id`
 	reasoningQuery = `SELECT rule_id, definition, decision FROM rule_reasoning ORDER BY rule_id`
 	prosQuery      = `SELECT rule_id, generate_subscripts(pros, 1) AS n, unnest(pros) AS pro FROM rule_reasoning ORDER BY rule_id, n`
 	consQuery      = `SELECT rule_id, generate_subscripts(cons, 1) AS n, unnest(cons) AS con FROM rule_reasoning ORDER BY rule_id, n`
@@ -88,6 +88,8 @@ type JSONDecoder func(text string) (any, error)
 type TableStore struct {
 	Load  StoreLoad
 	Value JSONDecoder
+	// Schema judges the rule maps, the one part of the folder read as YAML.
+	Schema port.Schema
 }
 
 // LoadTables builds the format context's view of the rulebook at root from its
@@ -107,6 +109,8 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if maxBytes < 0 {
 		return Loaded{}, fmt.Errorf("the rulebook's tables were given a byte cap of %d, which is below zero", maxBytes)
 	}
+	reads := seeing(tree)
+	tree = reads
 	files, err := tableFiles(tree, root, dir, maxBytes)
 	if err != nil {
 		return Loaded{}, err
@@ -140,9 +144,13 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 		return Loaded{}, err
 	}
 	book.Structure = structureOfTags(book.Vocabulary)
-	out = Loaded{Dir: dir, Book: book}
-	for _, file := range files {
-		out.Files = append(out.Files, join(dir, file.Name))
+	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "rule_tags.jsonl"), book.Rules)}
+	out.Findings = append(out.Findings, placed(join(dir, "rules.jsonl"), book.Rules, book.Vocabulary)...)
+	if err := tableRuleMaps(tree, store.Schema, root, dir, &out); err != nil {
+		return Loaded{}, err
+	}
+	for _, f := range reads.read() {
+		out.Files = append(out.Files, f.Path)
 	}
 	if err := (reader{tree: tree, root: root, dir: dir, out: &out}).replaced(book.Structure); err != nil {
 		return Loaded{}, err
@@ -231,7 +239,7 @@ func ask(ctx context.Context, rb port.Rulebook, table, query string, want ...str
 }
 
 func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
-	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by")
+	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by")
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +254,7 @@ func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
 		x.at[id] = len(x.list)
 		x.list = append(x.list, model.Rule{
 			ID: id, Statement: r[1], Strength: model.Strength(r[2]), Status: model.Status(r[3]),
-			Origin: model.Origin(r[4]), ReplacedBy: model.RuleID(r[5]), ReviewBy: r[6],
+			Origin: model.Origin(r[4]), ReplacedBy: model.RuleID(r[5]), ReviewBy: r[6], ZeroBy: r[7],
 		})
 	}
 	return x, nil
@@ -320,6 +328,31 @@ func readTags(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
 		rule.Tags = append(rule.Tags, model.RuleTag{Tag: r[1], Dimension: r[2]})
 	}
 	return nil
+}
+
+// OwnerDimension is the dimension whose tag says who answers for a rule, the
+// tag owner.<name>.
+const OwnerDimension = "owner"
+
+// owners gives each rule the owner its tag of that dimension names, and a
+// finding in file for each rule with more than one, which has no one owner.
+func owners(file string, rules []model.Rule) []Finding {
+	var out []Finding
+	for i := range rules {
+		var tags []string
+		for _, t := range rules[i].Tags {
+			if t.Dimension == OwnerDimension {
+				tags = append(tags, t.Tag)
+			}
+		}
+		switch {
+		case len(tags) == 1:
+			rules[i].Owner = strings.TrimPrefix(tags[0], OwnerDimension+".")
+		case len(tags) > 1:
+			out = append(out, Finding{File: file, Msg: fmt.Sprintf("rule %s has the owner tags %s: a rule has one owner, so keep one", rules[i].ID, strings.Join(tags, " and "))})
+		}
+	}
+	return out
 }
 
 func readRelations(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {

@@ -352,3 +352,31 @@ func TestTheBundleOfAHarnessPluginIsRefusedWithErrManifest(t *testing.T) {
 		t.Fatalf("Judge of a harness bundle = %v, want port.ErrManifest saying it is of a harness plugin", err)
 	}
 }
+
+// TestReadManifestJudgesAManifestReadOutsideABundle: a manifest read from a
+// release is held to the bound, the contract and the schema's keys as one of
+// an installed bundle is, and one that holds is answered decoded. Risk: a
+// second reader of manifests that takes what the first refuses.
+func TestReadManifestJudgesAManifestReadOutsideABundle(t *testing.T) {
+	t.Parallel()
+	m, err := pluginbundle.ReadManifest("standin 1.0.0", manifest(t))
+	if err != nil || m.Tool == nil || m.Tool.Tool != "standin" || m.Tool.Version != "1.0.0" {
+		t.Fatalf("ReadManifest = %+v, %v; want the tool's manifest", m, err)
+	}
+	for name, c := range map[string]struct {
+		data []byte
+		says string
+	}{
+		"over the bound":    {append(manifest(t), strings.Repeat(" ", pluginbundle.MaxManifest)...), "a manifest may hold"},
+		"an older contract": {manifest(t, `"contract": 3`, `"contract": 2`), "contract"},
+		"a key it lacks":    {manifest(t, `"needs": []`, `"needs": [], "extra": 1`), "extra"},
+		"no JSON":           {[]byte("contract: 3\n"), "manifest.json"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if _, err := pluginbundle.ReadManifest("standin 1.0.0", c.data); err == nil || !strings.Contains(err.Error(), c.says) {
+				t.Errorf("ReadManifest = %v; want it refused, saying %q", err, c.says)
+			}
+		})
+	}
+}

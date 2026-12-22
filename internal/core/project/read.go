@@ -188,48 +188,6 @@ func (f *fields) str(k string, need bool) string {
 	return s
 }
 
-// date is the day at k, YYYY-MM-DD and a real day, as a string or as the
-// YAML date a person writes unquoted.
-func (f *fields) date(k string, need bool) string {
-	if f.err != nil || f.missing(k, need) {
-		return ""
-	}
-	var s string
-	switch v := f.m.Val(k).(type) {
-	case string:
-		s = v
-	case ordered.Timestamp:
-		s = string(v)
-	default:
-		f.fail(f.at(k), "%s must be a date, YYYY-MM-DD, and it is %s", k, ordered.Repr(v))
-		return ""
-	}
-	if !isDate(s) {
-		f.fail(f.at(k), "%s %q is not a date: write it YYYY-MM-DD, a real day", k, s)
-	}
-	return s
-}
-
-// oneOf is the string at k, held to one of allowed.
-func (f *fields) oneOf(k string, need bool, allowed []string) string {
-	s := f.str(k, need)
-	if s != "" && !slices.Contains(allowed, s) {
-		f.fail(f.at(k), "%s %q is not one of %s", k, s, listOf(allowed))
-	}
-	return s
-}
-
-// path is the path at k: relative to the project root, slash-separated and
-// clean (fs.ValidPath), never ".". A path from a file is confined before use
-// (store.state-files.8): one that leaves the root or is absolute is refused.
-func (f *fields) path(k string, need bool) string {
-	s := f.str(k, need)
-	if s != "" && !inProject(s) {
-		f.fail(f.at(k), "%s %q is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step", k, s)
-	}
-	return s
-}
-
 // inProject is whether s names a path inside the project: relative,
 // slash-separated and clean, never the root itself, and with no backslash
 // or colon, which another system reads as a separator or a volume.
@@ -257,74 +215,6 @@ func (f *fields) count(k string, need bool) int {
 		return 0
 	}
 	return int(n)
-}
-
-// flag is the true or false at k, false when it is missing.
-func (f *fields) flag(k string) bool {
-	if f.err != nil || !f.has(k) {
-		return false
-	}
-	b, ok := f.m.Val(k).(bool)
-	if !ok {
-		f.fail(f.at(k), "%s must be true or false, and it is %s", k, ordered.Repr(f.m.Val(k)))
-	}
-	return b
-}
-
-// names is the list of names at k: each a string, none blank and none twice.
-// need refuses it missing or empty.
-func (f *fields) names(k string, need bool) []string {
-	if f.err != nil || f.missing(k, need) {
-		return nil
-	}
-	list, ok := f.m.Val(k).([]any)
-	switch {
-	case !ok:
-		f.fail(f.at(k), "%s must be a list of names, and it is %s", k, ordered.Repr(f.m.Val(k)))
-		return nil
-	case len(list) == 0 && need:
-		f.fail(f.at(k), "%s is empty: name at least one", k)
-		return nil
-	}
-	// An empty list reads as none, nil, the same as a missing key: a render
-	// leaves both out, so each reads back as it was read.
-	var out []string
-	for i, v := range list {
-		s, ok := v.(string)
-		switch {
-		case !ok:
-			f.fail(f.at(k), "%s: item %d must be a name, a string, and it is %s", k, i+1, ordered.Repr(v))
-			return nil
-		case strings.TrimSpace(s) == "":
-			f.fail(f.at(k), "%s: item %d is empty", k, i+1)
-			return nil
-		case slices.Contains(out, s):
-			f.fail(f.at(k), "%s names %s twice", k, s)
-			return nil
-		}
-		out = append(out, s)
-	}
-	return out
-}
-
-// sub is the mapping at k, with keys its only keys, named what in a
-// refusal; nil when it is missing and not needed, or refused.
-func (f *fields) sub(k string, need bool, what string, keys []string) *fields {
-	if f.err != nil || f.missing(k, need) {
-		return nil
-	}
-	m, ok := f.m.Val(k).(*ordered.Map)
-	if !ok {
-		f.fail(f.at(k), "%s must be a mapping of %s, and it is %s", k, listOf(keys), ordered.Repr(f.m.Val(k)))
-		return nil
-	}
-	s := f.r.fields(m, what)
-	s.known(keys)
-	f.err = s.err
-	if f.err != nil {
-		return nil
-	}
-	return s
 }
 
 // rows is the list of mappings at k, each with keys its only keys; named
@@ -375,50 +265,4 @@ func rowName(what, k string) func(i int, m *ordered.Map) string {
 		}
 		return fmt.Sprintf("%s %d", what, i)
 	}
-}
-
-// doc is a mapping being rendered: each put keeps the key order.
-type doc struct{ m *ordered.Map }
-
-func newDoc() doc { return doc{ordered.NewMap(0)} }
-
-// put sets k to v.
-func (d doc) put(k string, v any) doc {
-	d.m.Set(k, v, 0)
-	return d
-}
-
-// opt sets k to s when s is not "".
-func (d doc) opt(k, s string) doc {
-	if s != "" {
-		d.m.Set(k, s, 0)
-	}
-	return d
-}
-
-// list sets k to names when there is one.
-func (d doc) list(k string, names []string) doc {
-	if len(names) > 0 {
-		d.m.Set(k, anyOf(names), 0)
-	}
-	return d
-}
-
-// rows sets k to ms when there is one.
-func (d doc) rows(k string, ms []any) doc {
-	if len(ms) > 0 {
-		d.m.Set(k, ms, 0)
-	}
-	return d
-}
-
-// yaml is the document as a file's bytes.
-func (d doc) yaml() []byte { return []byte(ordered.YAML(d.m)) }
-
-func anyOf(s []string) []any {
-	out := make([]any, len(s))
-	for i, v := range s {
-		out[i] = v
-	}
-	return out
 }

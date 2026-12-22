@@ -32,7 +32,7 @@ import (
 // line from one root end in the same files and the journey holds every end to
 // a golden; it is never a terminal. Those are its differences from cmd/gragas.
 
-const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... -- <gragas arguments>
+const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... [-releases folder] -- <gragas arguments>
 
   run the gragas command line in this folder as cmd/gragas runs it, with the
   clock at -at; with -stop n, say "stopped n <stage>" on stderr at boundary
@@ -41,7 +41,8 @@ const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-la
   write path journals nothing before it writes, and the run says
   "stopped n planted"
   once its first file is written, and waits to be killed; each -tag names a
-  tag of the one commit the run's history holds`
+  tag of the one commit the run's history holds; -releases is the folder every
+  rulebook source is read from, <version>/ and <version>.tag for each release`
 
 // fixedAt is the clock of a run when -at is not given: a moment in 2026.
 const fixedAt = 1794132000
@@ -69,6 +70,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	plant := fl.String("plant", "", "a planted bug: intent-late")
 	var tags []string
 	fl.Func("tag", "a tag of the one commit", func(s string) error { tags = append(tags, s); return nil })
+	releases := fl.String("releases", "", "the folder every rulebook source is read from")
 	if err := fl.Parse(args); err != nil || fl.NArg() == 0 || (*plant != "" && *plant != "intent-late") {
 		errs.line("%s", runUsage)
 		return exit.Usage
@@ -84,6 +86,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	w := world(out, cfg, clk, b)
 	w.Steps = tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
 		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Cache: config.ToolsDir(cfg.CacheDir)})
+	remote, medium := sources(*releases, config.ReleasesDir(cfg.CacheDir))
 	code := root.Execute(ctx, root.Process{
 		Args:        line,
 		Stdout:      stdout,
@@ -99,8 +102,8 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: term.New(term.Options{Out: stderr}),
 		History:     history(w.Tree, tags),
-		Remote:      root.NoGitRemote,
-		Medium:      root.NoGitMedium,
+		Remote:      remote,
+		Medium:      medium,
 		Draw:        out.Execute,
 	})
 	for i, s := range b.stages {
@@ -138,7 +141,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Terminal:     out, FileNames: tree,
 
 		// The store, as cmd/gragas wires it: a rule command loads the rulebook's tables into it.
-		Store: hoststore.New(contract.TableFiles()),
+		Store: hoststore.New(contract.TableFiles(), cfg.Mounts, coreapi.StoreFill()...),
 
 		FileJournal: countingFileJournal{FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts}, b: b, w: writer},
 	}

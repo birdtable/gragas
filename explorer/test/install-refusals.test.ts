@@ -32,10 +32,9 @@ const day = 86_400_000;
 
 // The push gate runs with the network blocked, and its sandbox may refuse even a
 // loopback listen (EPERM, EACCES): then the cases below are skipped, and the line
-// printed here says so. Any other listen error fails the file. The three cases are
-// not run in the gate; they run in the targeted run at the merge sha on L-heavy and
-// W-1 (the pnpm-workspace.yaml settings are held in every gate by
-// install-settings.test.ts).
+// printed here says so. Any other listen error fails the file. The cases run
+// wherever a listen is allowed, CI included. install-settings.test.ts holds the
+// pnpm-workspace.yaml settings in every gate.
 const ListenErrorSchema = z.object({ code: z.string().optional() });
 const refusal = await new Promise<string | undefined>((resolve, reject) => {
   const probe = createServer();

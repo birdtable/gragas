@@ -493,21 +493,36 @@ func TestAJobsWithReadsABooleanAndANumberAsText(t *testing.T) {
 	}
 }
 
-// TestTheEngineBuildNeedsNoTag runs release-build.sh up to the engine's target check, which a target no runner is
-// ends it at: go-release's container is given VERSION and no TAG, so engine passes without one, and refuses a
-// TAG that VERSION does not name. The other parts still ask for TAG.
-func TestTheEngineBuildNeedsNoTag(t *testing.T) {
+// TestTheReleaseBuildReadsTheVersionGoReleaseGives runs release-build.sh with VERSION in each form go-release
+// gives it: the tag itself, v and all, and a dry run's 0.0.0-dry.<sha7>. A target no runner is ends engine at
+// its target check, which names the version the binary would carry. go-release's container is given no TAG, so
+// engine passes without one; prebuild, build and check read VERSION and TAG by the same lines and ask for both.
+// Any other form, a test tag, and a TAG that is not VERSION, is refused by name.
+func TestTheReleaseBuildReadsTheVersionGoReleaseGives(t *testing.T) {
 	t.Parallel()
-	// The script is read here so Go's test cache keys on it.
-	read(t, releaseBuildScript)
-	const passed = "the engine of none runs on a runner of none"
+	// The script is read here, so Go's test cache keys on it.
+	if script := read(t, releaseBuildScript); !strings.Contains(script, " -X main.version=$TAG ") {
+		t.Error("release-build.sh does not give the engine's binary the tag as its version")
+	}
+	const passed = ": the engine of none runs on a runner of none"
 	for name, tc := range map[string]struct {
-		part, tag, says string
+		part, dry, tag, version, says string
 	}{
-		"no tag":             {"engine", "", passed},
-		"the tag of VERSION": {"engine", "v1.2.3", passed},
-		"another tag":        {"engine", "v9.9.9", "TAG is v9.9.9 and VERSION names v1.2.3"},
-		"prebuild, no tag":   {"prebuild", "", "TAG names no tag"},
+		"a tag":                       {"engine", "", "v1.2.3", "v1.2.3", "release-build.sh: v1.2.3" + passed},
+		"a tag, in the container":     {"engine", "", "", "v1.2.3", "release-build.sh: v1.2.3" + passed},
+		"a candidate":                 {"engine", "", "v1.2.3-rc.1", "v1.2.3-rc.1", "release-build.sh: v1.2.3-rc.1" + passed},
+		"a dry run":                   {"engine", "1", "", "0.0.0-dry.0a1b2c3", "release-build.sh: v0.0.0-dry.0a1b2c3" + passed},
+		"another tag":                 {"engine", "", "v9.9.9", "v1.2.3", "TAG is v9.9.9 and VERSION is v1.2.3"},
+		"a test tag":                  {"engine", "", "v1.2.3-ci-test", "v1.2.3", "v1.2.3-ci-test is a test tag, and gragas builds none"},
+		"a test tag with a number":    {"prebuild", "", "v1.2.3-ci-test.2", "v1.2.3", "v1.2.3-ci-test.2 is a test tag, and gragas builds none"},
+		"a tag's version with no v":   {"engine", "", "v1.2.3", "1.2.3", "a tag's VERSION is 1.2.3, not vX.Y.Z"},
+		"a tag's version with two":    {"engine", "", "", "vv1.2.3", "a tag's VERSION is vv1.2.3, not vX.Y.Z"},
+		"a dry version on a tag":      {"engine", "", "", "0.0.0-dry.0a1b2c3", "a tag's VERSION is 0.0.0-dry.0a1b2c3, not vX.Y.Z"},
+		"a tag's version, dry":        {"engine", "1", "", "v1.2.3", "a dry run's VERSION is v1.2.3, not 0.0.0-dry.<sha7>"},
+		"no version":                  {"engine", "", "v1.2.3", "", "VERSION is not set"},
+		"prebuild, no tag":            {"prebuild", "", "", "v1.2.3", "TAG names no tag"},
+		"prebuild, another tag":       {"prebuild", "", "v9.9.9", "v1.2.3", "TAG is v9.9.9 and VERSION is v1.2.3"},
+		"prebuild, version with no v": {"prebuild", "", "v1.2.3", "1.2.3", "a tag's VERSION is 1.2.3, not vX.Y.Z"},
 	} {
 		// Each part is a literal, so no argument of the command is a variable.
 		cmd := exec.CommandContext(t.Context(), "bash", releaseBuildScript, "engine")
@@ -515,7 +530,40 @@ func TestTheEngineBuildNeedsNoTag(t *testing.T) {
 			cmd = exec.CommandContext(t.Context(), "bash", releaseBuildScript, "prebuild")
 		}
 		cmd.Dir = ".."
-		cmd.Env = append(configtest.Inherited(), "DRY_RUN=", "TAG="+tc.tag, "VERSION=1.2.3", "TARGET=none")
+		cmd.Env = append(configtest.Inherited(), "DRY_RUN="+tc.dry, "TAG="+tc.tag, "VERSION="+tc.version, "TARGET=none")
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), tc.says) {
+			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
+		}
+	}
+}
+
+// TestTheReleaseBuildHoldsTheTreeToItsCommit runs release-build.sh's build in a new repository. goreleaser
+// refuses a tag's tree that holds a file its commit does not, and never reads a snapshot's, so the script asks
+// for both: with a file added, a tag and a dry run are refused and the file is named; with none, each comes
+// as far as goreleaser, which the repository does not hold.
+func TestTheReleaseBuildHoldsTheTreeToItsCommit(t *testing.T) {
+	t.Parallel()
+	script := read(t, releaseBuildScript)
+	for name, tc := range map[string]struct {
+		dry, tag, version, added, says string
+	}{
+		"a tag, a file added":     {"", "v1.2.3", "v1.2.3", "left.txt", "the tree is not its commit's before the build:\n?? left.txt"},
+		"a dry run, a file added": {"1", "", "0.0.0-dry.0a1b2c3", "left.txt", "the tree is not its commit's before the build:\n?? left.txt"},
+		"a tag":                   {"", "v1.2.3", "v1.2.3", "", ".tools/bin/goreleaser"},
+		"a dry run":               {"1", "", "0.0.0-dry.0a1b2c3", "", ".tools/bin/goreleaser"},
+	} {
+		dir := t.TempDir()
+		gitOut(t, dir, "init", "-q")
+		if tc.added != "" {
+			if err := os.WriteFile(filepath.Join(dir, tc.added), []byte("left\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The script is given on stdin, so no argument of the command is a variable.
+		cmd := exec.CommandContext(t.Context(), "bash", "-s", "build")
+		cmd.Dir, cmd.Stdin = dir, strings.NewReader(script)
+		cmd.Env = append(configtest.Inherited(), "DRY_RUN="+tc.dry, "TAG="+tc.tag, "VERSION="+tc.version)
 		out, err := cmd.CombinedOutput()
 		if err == nil || !strings.Contains(string(out), tc.says) {
 			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
@@ -524,11 +572,11 @@ func TestTheEngineBuildNeedsNoTag(t *testing.T) {
 }
 
 // darwinUUIDLines are the lines of the build script that give the darwin link a UUID of its own: the
-// value, over the version, the full commit and the target, the flag that carries it, and the linker
+// value, over the tag, the full commit and the target, the flag that carries it, and the linker
 // flags that hold the flag.
 func darwinUUIDLines() []string {
 	return []string{
-		`id=$(printf '%s' "v$VERSION $(git rev-parse HEAD) $here" | shasum -a 256)`,
+		`id=$(printf '%s' "$TAG $(git rev-parse HEAD) $here" | shasum -a 256)`,
 		`uuid="-B 0x${id:0:32}"`,
 		`-ldflags "-buildid= $uuid `,
 	}

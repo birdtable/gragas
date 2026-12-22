@@ -47,7 +47,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-		Root: root, Tools: []string{"eslint", "bare"}, Ignore: ".gragas/state.yaml", Line: markedLine,
+		Root: root, Tools: []string{"eslint", "bare"}, Ignore: ".gragas/state.json", Line: markedLine,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
 		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
-		{Kind: model.WiringIgnore, Text: ".gragas/state.yaml", Where: ".gitignore"},
+		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
 	}
 	if len(got.Lines) != len(want) {
 		t.Fatalf("lines = %+v", got.Lines)
@@ -81,7 +81,7 @@ func TestAToolWithNoAdapterGetsNoLineAndTheValueNamesIt(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-		Root: root, Tools: []string{"nosuch", "nosuch"}, Ignore: ".gragas/state.yaml", Line: markedLine,
+		Root: root, Tools: []string{"nosuch", "nosuch"}, Ignore: ".gragas/state.json", Line: markedLine,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestAnAdapterWithNoWiringGetsNoLine(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-		Root: root, Tools: []string{"bare"}, Ignore: ".gragas/state.yaml", Line: markedLine,
+		Root: root, Tools: []string{"bare"}, Ignore: ".gragas/state.json", Line: markedLine,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
 		return markedLine(argv)
 	}
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.yaml", Line: onlyGragas,
+		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.json", Line: onlyGragas,
 	})
 	if err != nil || len(got.Lines) != 7 {
 		t.Fatalf("got %+v, err %v; want the whole wiring", got, err)
@@ -156,7 +156,7 @@ func TestAFormThatNamesNoToolReadsNoPlugin(t *testing.T) {
 		p.OpenErr = port.ErrNotApproved
 		return p
 	}())
-	ask := coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.yaml", Line: markedLine}
+	ask := coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.json", Line: markedLine}
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
 	if err != nil || len(got.Lines) != 5 || len(got.Without) != 0 {
 		t.Fatalf("no tool named: %+v, %v; want the five own lines and no error", got, err)
@@ -176,7 +176,7 @@ func TestAWordNoLineCanCarryEndsTheWiringNamingTheLine(t *testing.T) {
 	w, root := wiringWorld(t)
 	refuse := errors.New("a word no line can carry")
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.yaml",
+		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.json",
 		Line: func([]string) (string, error) { return "", refuse },
 	})
 	if !errors.Is(err, refuse) || !strings.Contains(err.Error(), "install line of eslint") || len(got.Lines) != 0 {
@@ -220,5 +220,43 @@ func TestThePointerLineNamesTheFourCommands(t *testing.T) {
 	}
 	if strings.ContainsFunc(coreapi.PointerLine, model.Unshowable) || strings.Contains(coreapi.PointerLine, "\n") {
 		t.Errorf("the pointer line %q is not one line a screen shows as written", coreapi.PointerLine)
+	}
+}
+
+// TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside: the install line of a
+// tool whose grant names a place below the project, a script's manifest or a
+// path, says that gragas starts none there and where to name another; a tool
+// found on the machine alone keeps the short words. Risk: a person who
+// installs the tool as init says, and whose every check then finds none.
+// Planted failure: the words said of no tool (the first two rows red) or of
+// every tool (the last row red).
+func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
+	t.Parallel()
+	const outside = "a shell in the project, run once, to get tool-a for your own runs. gragas starts no program below the project: install one outside it too, and name it under tool-paths in the settings file or in the tools file"
+	for name, c := range map[string]struct {
+		grant plugin.Program
+		want  string
+	}{
+		"a script's manifest in the project": {plugin.Program{Script: &plugin.ProgramScript{ID: "tool-a", Manifest: "node_modules/tool-a/package.json"}}, outside},
+		"a path in the project":              {plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, outside},
+		"found on the machine alone":         {plugin.Program{Found: &plugin.ProgramFound{ID: "tool-a"}}, "a shell, run once, to get tool-a"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := porttest.NewWorld(t)
+			root := w.Seed("proj", map[string]string{})
+			p := wiringPlugin("tool-a", &plugin.Wiring{Install: []string{"get", "tool-a"}})
+			p.Facts.Programs = []plugin.Program{c.grant}
+			w.PluginsOf().Install(string(root), model.PluginRef{Name: "tool-a", Version: "1.0.0"}, p)
+			got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+				Root: root, Tools: []string{"tool-a"}, Ignore: ".gragas/state.yaml", Line: markedLine,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if l := got.Lines[0]; l.Kind != model.WiringInstall || l.Text != "line<get tool-a>" || l.Where != c.want {
+				t.Errorf("install line = %+v; want the plugin's own line at %q", l, c.want)
+			}
+		})
 	}
 }

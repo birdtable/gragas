@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -41,11 +42,14 @@ func inProject(c *cobra.Command, s kit.Session) (bool, int) {
 // projectRefused ends the run on a project that is not ready or a folder that
 // cannot be read.
 func projectRefused(s kit.Session, err error) int {
+	next, byPlugin := coreapi.PluginNext(err)
 	switch {
+	case byPlugin:
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.ProjectNext(err, "gragas version", s.Line)})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas version", s.Line), coreapi.NextOf(err, "gragas version"))})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the tools could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
 }

@@ -20,7 +20,7 @@
         "paths": {"$ref": "common.schema.json#/$defs/paths"},
         "kinds": {"$ref": "common.schema.json#/$defs/kinds"}
       },
-      "description": "where the rule applies; a field given must hold and an absent field holds"
+      "description": "where the rule applies, always within its own part, and with no scope wherever that part is; a field given holds for one of its values, every field given must hold and an absent field holds"
     },
     "exemptions": {
       "type": "array",

@@ -56,7 +56,7 @@ func TestTheLockLoadedThroughTheStoreWritesBackByteEqual(t *testing.T) {
 					lockTables = append(lockTables, tb)
 				}
 			}
-			rb, err := store.New(contract.TableFiles()).Load(t.Context(), lockTables, nil, nil, storeLockFilesOf(t, rec))
+			rb, err := store.New(contract.TableFiles(), nil).Load(t.Context(), lockTables, nil, nil, storeLockFilesOf(t, rec))
 			if err != nil {
 				t.Fatalf("load: %v", err)
 			}

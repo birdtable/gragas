@@ -1759,9 +1759,11 @@ type Tool struct {
 	Extends bool `json:"extends"`
 	// Warning is false: the tool has no warning level.
 	Warning bool `json:"warning"`
-	// ConfigLoadsCode is true: the tool's config can load code, a plugins key of a data config among them, so the engine reads every config of the tool at the sandboxed level, whatever its extension. It only tightens. Absent is false: a .json, .yml or .yaml config is read isolated, any other sandboxed.
-	ConfigLoadsCode *bool           `json:"config_loads_code"`
-	Preset          *ManifestPreset `json:"preset"`
+	// ConfigLoadsCode is true: a config this plugin hands to its tool can load code. false: it can't, since the tool loads none from its config or the plugin refuses every config that would. Left out: read as true.
+	ConfigLoadsCode *bool `json:"config_loads_code"`
+	// CodeConfigs is the names of the config files the tool looks for and runs as code, each a file's name alone, such as lint.config.js. A fixture of plugin record with one of these names, in whatever folder it lies, is recorded at the sandboxed level, as a config that loads code is read, and an example of prove placed at one of these names is run at the sandboxed level only. It only tightens. An empty list says that the tool runs no config file as code; absent, the record's plan says that the fixtures were not weighed, and prove runs the tool's examples only at a level given with --level.
+	CodeConfigs []string        `json:"code_configs"`
+	Preset      *ManifestPreset `json:"preset"`
 	// Wiring is how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line.
 	Wiring *Wiring `json:"wiring"`
 	// ResolveFrom is the folder, relative to the config set, that a run links into the scratch folder so the tool resolves what the config imports. A folder of the project the tool then loads code from: a trust input of its own, shown at approval Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.
@@ -1805,6 +1807,9 @@ func (x Tool) ToCanon() canon.Value {
 	o["warning"] = canon.Bool(x.Warning)
 	if x.ConfigLoadsCode != nil {
 		o["config_loads_code"] = canon.Bool((*x.ConfigLoadsCode))
+	}
+	if x.CodeConfigs != nil {
+		o["code_configs"] = listOf(x.CodeConfigs, func(x0 string) canon.Value { return canon.String(x0) })
 	}
 	if x.Preset != nil {
 		o["preset"] = (*x.Preset).ToCanon()
@@ -1854,7 +1859,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "counted", "baseline", "programs", "wasm", "delivery", "merge"); err != nil {
+	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "code_configs", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "counted", "baseline", "programs", "wasm", "delivery", "merge"); err != nil {
 		return err
 	}
 	{
@@ -2023,6 +2028,26 @@ func (x *Tool) read(v canon.Value, p string) error {
 		}
 	}
 	{
+		m, ok := o["code_configs"]
+		if ok {
+			a1, err := array(m, pointer(p, "code_configs"), 0, 64)
+			if err != nil {
+				return err
+			}
+			x.CodeConfigs = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "code_configs"), i1), 1, 128, pattern25)
+				if err != nil {
+					return err
+				}
+				x.CodeConfigs[i1] = s2
+			}
+			if err := distinct(x.CodeConfigs, pointer(p, "code_configs")); err != nil {
+				return err
+			}
+		}
+	}
+	{
 		m, ok := o["preset"]
 		if ok {
 			var s ManifestPreset
@@ -2151,7 +2176,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern25)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern26)
 		if err != nil {
 			return err
 		}
@@ -2245,7 +2270,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member field")
 		}
-		s1, err := text(m, pointer(p, "field"), 1, 64, pattern26)
+		s1, err := text(m, pointer(p, "field"), 1, 64, pattern27)
 		if err != nil {
 			return err
 		}
@@ -2269,7 +2294,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		m, ok := o["separator"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern27)
+			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern28)
 			if err != nil {
 				return err
 			}
@@ -2336,7 +2361,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member event")
 		}
-		s1, err := text(m, pointer(p, "event"), 1, 64, pattern28)
+		s1, err := text(m, pointer(p, "event"), 1, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -2346,7 +2371,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		m, ok := o["matcher"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern29)
+			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern30)
 			if err != nil {
 				return err
 			}
@@ -2365,7 +2390,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		}
 		x.Argv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern30)
+			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern31)
 			if err != nil {
 				return err
 			}
@@ -2422,8 +2447,8 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern31.MatchString(s1) {
-			return fault(pointer(p, "folder"), "does not match %s", pattern31)
+		if !pattern32.MatchString(s1) {
+			return fault(pointer(p, "folder"), "does not match %s", pattern32)
 		}
 		x.Folder = s1
 	}
@@ -2436,8 +2461,8 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern32.MatchString(s1) {
-			return fault(pointer(p, "index"), "does not match %s", pattern32)
+		if !pattern33.MatchString(s1) {
+			return fault(pointer(p, "index"), "does not match %s", pattern33)
 		}
 		x.Index = s1
 	}
@@ -2579,7 +2604,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern25)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern26)
 		if err != nil {
 			return err
 		}
