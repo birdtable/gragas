@@ -121,7 +121,7 @@ func TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	dst := t.TempDir()
-	if err := check(t.Context(), theRepository, dst, &say.Speaker{W: discard{}}); err != nil {
+	if err := check(t.Context(), os.Environ(), theRepository, dst, &say.Speaker{W: discard{}}); err != nil {
 		t.Fatal(err)
 	}
 	taken, err := declared(os.DirFS(theRepository))
@@ -316,7 +316,7 @@ func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	ctx := t.Context()
 	dst := t.TempDir()
 	snap := snapshotOf(t, theRepository)
-	if err := check(t.Context(), snap, dst, &say.Speaker{W: discard{}}); err != nil {
+	if err := check(t.Context(), os.Environ(), snap, dst, &say.Speaker{W: discard{}}); err != nil {
 		t.Fatal(err)
 	}
 	taken, err := declared(os.DirFS(theRepository))
@@ -381,7 +381,7 @@ func snapshotOf(t *testing.T, repo string) string {
 	snap := t.TempDir()
 	// The log lines carry the run's own time stamps, so the copy and git are read apart.
 	t.Log("copying the tree")
-	if err := copyTree(t.Context(), repo, snap); err != nil {
+	if err := copyTree(t.Context(), os.Environ(), repo, snap); err != nil {
 		t.Fatal(err)
 	}
 	t.Log("the tree is copied, git starts")
@@ -424,7 +424,7 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	put(".plant-1/f", "x\n")
 
 	snap, dst := snapshotOf(t, repo), t.TempDir()
-	if err := copyTree(t.Context(), snap, dst); err != nil {
+	if err := copyTree(t.Context(), os.Environ(), snap, dst); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{"explorer", "dist", ".plant-1"} {
