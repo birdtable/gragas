@@ -1873,7 +1873,9 @@ tasks:
     desc: a part of the release tier, the tests, as the night's extra check on Windows and macOS
     vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+      # Longer test limits for this job alone: the root ./internal outran TEST_TIMEOUT on a hosted Windows runner while the
+      # tier's three members ran side by side. Both stay under the members' own 30m task timeout.
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m HATCH_TIMEOUT=29m
         timeout: 59m
 
   ci-release-heavy:
