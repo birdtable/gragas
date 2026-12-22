@@ -92,20 +92,46 @@ func plainText(nodes []markdown.Node) string {
 	return b.String()
 }
 
+// largestNumber is the largest a list's mark may be: a host takes nine digits.
+const largestNumber = 999999999
+
 func (w bodyWriter) list(n markdown.Node) string {
 	between := "\n\n"
 	if n.Tight {
 		between = "\n"
 	}
+	start := min(n.Level, largestNumber+1-len(n.Children))
 	items := make([]string, len(n.Children))
 	for i, item := range n.Children {
 		mark := "- "
 		if n.Ordered {
-			mark = strconv.Itoa(n.Level+i) + ". "
+			mark = strconv.Itoa(start+i) + ". "
 		}
-		items[i] = prefixed(w.blocks(item.Children, between), mark, strings.Repeat(" ", len(mark)))
+		items[i] = prefixed(w.item(item.Children, between), mark, strings.Repeat(" ", len(mark)))
 	}
 	return strings.Join(items, between)
+}
+
+// item is the blocks of a list's item. A list that begins with an empty item,
+// or at another number than 1, cannot interrupt a paragraph, so a blank line
+// stands before it even in a tight list.
+func (w bodyWriter) item(nodes []markdown.Node, between string) string {
+	var b strings.Builder
+	for _, n := range nodes {
+		s := w.block(n)
+		if s == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			if n.Kind == markdown.ListNode && !strings.HasPrefix(s, "- ") && !strings.HasPrefix(s, "1. ") {
+				b.WriteString("\n\n")
+			} else {
+				b.WriteString(between)
+			}
+		}
+		b.WriteString(s)
+	}
+	return b.String()
 }
 
 // prefixed puts first before the first line of s and rest before the others.
@@ -148,6 +174,14 @@ func (w bodyWriter) inline(nodes []markdown.Node, cell bool) string {
 		b.WriteString(bodyText(text.String()))
 		text.Reset()
 	}
+	// two runs of backticks that touch are one, which would end a code span
+	// elsewhere than it was written to
+	add := func(s string) {
+		if strings.HasPrefix(s, "`") && strings.HasSuffix(b.String(), "`") {
+			b.WriteByte(' ')
+		}
+		b.WriteString(s)
+	}
 	for _, n := range nodes {
 		if n.Kind == markdown.TextNode {
 			text.WriteString(n.Text)
@@ -160,14 +194,14 @@ func (w bodyWriter) inline(nodes []markdown.Node, cell bool) string {
 		case markdown.HardBreakNode:
 			b.WriteString("\\\n")
 		case markdown.CodeSpanNode:
-			b.WriteString(codeSpan(n.Text, cell))
+			add(codeSpan(n.Text, cell))
 		case markdown.EmphasisNode:
 			mark := strings.Repeat("*", n.Level)
 			b.WriteString(mark + w.inline(n.Children, cell) + mark)
 		case markdown.LinkNode:
-			b.WriteString(link("[", w.inline(n.Children, cell), n.Dest))
+			add(link("[", w.inline(n.Children, cell), n.Dest))
 		case markdown.ImageNode:
-			b.WriteString(link("![", w.inline(n.Children, cell), n.Dest))
+			add(link("![", w.inline(n.Children, cell), n.Dest))
 		case markdown.RawNode:
 			// HTML is shown as the characters it is
 			lines := strings.Split(strings.TrimRight(n.Text, "\n"), "\n")
