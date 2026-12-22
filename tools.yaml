@@ -50,9 +50,11 @@
 # install, not a digest: tools-check reads the lockfile pnpm wrote when it
 # installed, tools/.node/node_modules/.pnpm/lock.yaml, and refuses the tree
 # when that is not tools/.node/pnpm-lock.yaml, or is missing (gragas-dev
-# tools-check --pnpm). The sha256 each node tool still carries below is read
-# by no check of the tree: tests want every tool pinned on Windows or saying
-# why not, and the prettier preset's test reads prettier's, so the pins stay.
+# tools-check --pnpm). The sha256 of a node tool below is of its installed
+# package folder (a line for each file, its sha256 and path, node_modules left
+# out), the same on every system since the files are the package's own, and
+# tools-check --pnpm holds the folder to it; a version bump measures it again,
+# from the refusal, which names both.
 # task tools installs from pnpm's
 # store when it holds every package, with no network.
 #
@@ -518,11 +520,11 @@ tools:
     run: [--version]
     says: "v10.13.0"
     platforms:
-      darwin/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      darwin/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      windows/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
+      darwin/amd64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      darwin/arm64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      linux/amd64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      linux/arm64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      windows/amd64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
 
   - id: tsc
     why: the TypeScript compiler whose adapter reads its shown config and its diagnostics, at the version the explorer's lockfile holds
@@ -534,11 +536,11 @@ tools:
     run: [--version]
     says: "Version 6.0.3"
     platforms:
-      darwin/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      darwin/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      windows/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
+      darwin/amd64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      darwin/arm64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      linux/amd64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      linux/arm64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      windows/amd64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
 
   - id: prettier
     why: the format check of the explorer and the boards generators, run with its default options and read-only
@@ -550,11 +552,11 @@ tools:
     run: [--version]
     says: "3.9.10"
     platforms:
-      darwin/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      darwin/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      windows/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
+      darwin/amd64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      darwin/arm64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      linux/amd64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      linux/arm64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      windows/amd64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
 
 expected:
   - {id: git, setting: programs.git, why: "History and Remote: every read of a repository and the two writes release makes"}
