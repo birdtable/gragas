@@ -228,7 +228,7 @@ func self(t *testing.T) string {
 // and prints "tool ran", and a sandboxed scope over them with a tool whose
 // Self is this test binary and whose Home is home ("" for a run's own). It
 // answers the bound runner, the tool, the scope and the mark.
-func heldStep(t *testing.T, home string) (port.StepRunner, *tool.Tool, plugin.Scope, string) {
+func heldStep(t *testing.T, home string, linked ...string) (port.StepRunner, *tool.Tool, plugin.Scope, string) {
 	t.Helper()
 	root, mark := private(t), private(t)+"/ran"
 	prog := program(t, private(t)+"/lint-a", answering(fake.AppendArgs(mark), fake.Out("tool ran\n")))
@@ -236,6 +236,7 @@ func heldStep(t *testing.T, home string) (port.StepRunner, *tool.Tool, plugin.Sc
 		VersionWait: versionWait, Self: self(t), Home: home})
 	s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelSandboxed, Note: (&notes{}).note,
 		Scratch: model.Scratch{Dir: private(t), Level: model.Sandboxed, Seconds: 60}}
+	s.Scratch.Linked = filepath.ToSlash(strings.Join(linked, ""))
 	return bind(t, tl, s), tl, s, mark
 }
 
@@ -372,6 +373,30 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 	}
 	if _, err := os.Lstat(h.Temp); err == nil {
 		t.Errorf("the run's own folder %s is left after the run", h.Temp)
+	}
+}
+
+// TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt: the folder linked into
+// the scratch folder, a project's installed packages, is granted read-only
+// and never read-write. Risk: a tool behind the block that changes the
+// packages a project runs.
+func TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt(t *testing.T) {
+	t.Parallel()
+	deps := private(t)
+	r, _, s, _ := heldStep(t, private(t), deps)
+	if _, err := stepRunOf(t, r); err != nil {
+		t.Fatalf("an armed held run = %v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Dir), fakeHeld))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h exit.Held
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(h.ReadOnly, deps) || slices.Contains(h.ReadWrite, deps) {
+		t.Errorf("read-only = %q, read-write = %q; want the linked folder %s read-only alone", h.ReadOnly, h.ReadWrite, deps)
 	}
 }
 

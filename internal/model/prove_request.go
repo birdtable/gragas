@@ -9,8 +9,19 @@ type ProveRequest struct {
 	Only []string
 	// Level is the run level, isolated or sandboxed.
 	Level Level
+	// LevelNamed is that --level was given on the command line, which a run
+	// that links a folder of the project needs at the isolated level.
+	LevelNamed bool
 	// Force runs every case again, fresh or not.
 	Force bool
 	// Show prints the last grid and runs nothing.
 	Show bool
+}
+
+// ProveLink is a tool whose cases link a folder of the project.
+type ProveLink struct {
+	Tool, Folder string
+	// Unnamed is that the cases are not run: the level is isolated and the
+	// person did not name it.
+	Unnamed bool
 }

@@ -478,9 +478,10 @@ func (v *ReportDocumentRenderingsState) fromAt(c canon.Value, at string) error {
 
 // ReportDocumentRenderings is has the shape the schema gives it.
 type ReportDocumentRenderings struct {
+	// relative to the repository, with slashes.
 	// Display only.
 	// Since contract 1.0.
-	Path Text `json:"path"`
+	Path Path `json:"path"`
 	// Display only.
 	// Since contract 1.0.
 	State ReportDocumentRenderingsState `json:"state"`
@@ -505,7 +506,7 @@ func (v *ReportDocumentRenderings) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "path", &v.Path, readVia[Text]),
+		field(o, at, "path", &v.Path, readVia[Path]),
 		field(o, at, "state", &v.State, readVia[ReportDocumentRenderingsState]),
 	)
 }

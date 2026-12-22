@@ -51,10 +51,11 @@ type Binding struct {
 	// Absent means null.
 	// Constraints: at least 1.
 	Pair *int `json:"pair,omitempty"`
+	// relative to the fixture the pair is run in, with slashes.
 	// Display only.
 	// Since contract 1.0.
 	// Absent means "".
-	PairPath TextOrEmpty `json:"pair_path,omitempty"`
+	PairPath PathOrEmpty `json:"pair_path,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means null.
@@ -115,7 +116,7 @@ func (v *Binding) fromAt(c canon.Value, at string) error {
 		field(o, at, "run_point", &v.RunPoint, readVia[RunPoint]),
 		field(o, at, "remedy", &v.Remedy, readVia[TextOrEmpty]),
 		field(o, at, "pair", &v.Pair, ptrRead(readWhole)),
-		field(o, at, "pair_path", &v.PairPath, readVia[TextOrEmpty]),
+		field(o, at, "pair_path", &v.PairPath, readVia[PathOrEmpty]),
 		field(o, at, "proof", &v.Proof, ptrRead(readVia[ProofResult])),
 		field(o, at, "tightens", &v.Tightens, ptrRead(readVia[ID])),
 		field(o, at, "checker", &v.Checker, ptrRead(readVia[Slug])),

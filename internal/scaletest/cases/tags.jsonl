@@ -1,0 +1,4 @@
+{"tag_id":"typescript","dimension_id":"language","description":"TypeScript code."}
+{"tag_id":"generated","dimension_id":"language","description":"Code a tool writes."}
+{"tag_id":"app","dimension_id":"program","description":"A program a person runs."}
+{"tag_id":"library","dimension_id":"program","description":"Code other packages import."}

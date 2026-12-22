@@ -123,9 +123,10 @@ func (v *RenderingManifestRenderingsOmissions) fromAt(c canon.Value, at string) 
 
 // RenderingManifestRenderings is has the shape the schema gives it.
 type RenderingManifestRenderings struct {
+	// relative to the repository, with slashes.
 	// Display only.
 	// Since contract 1.0.
-	Path Text `json:"path"`
+	Path Path `json:"path"`
 	// Display only.
 	// Since contract 1.0.
 	SourceHash Digest `json:"source_hash"`
@@ -165,7 +166,7 @@ func (v *RenderingManifestRenderings) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "path", &v.Path, readVia[Text]),
+		field(o, at, "path", &v.Path, readVia[Path]),
 		field(o, at, "source_hash", &v.SourceHash, readVia[Digest]),
 		field(o, at, "language", &v.Language, readVia[Language]),
 		field(o, at, "rules", &v.Rules, listRead(readVia[RenderingManifestRenderingsRules])),
