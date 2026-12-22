@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:971d7b767f33ff3723d9b1be8adc034b2c8741dcb463096e7d35daa01e78450f`
+Listing digest: `sha256:cd6079c187a43d23b7ad910d1347b097145c9717f67b7ccd5bc41f283df8d9d3`
 
-Listing sum: `936ff3528a75162e46306b9488d2a3accde277d13dfa29ea21f0a0ce61bca875`
+Listing sum: `7e1366bea117004095254e439dfd62258f1cc005bc7bd1ef7978834ecdcce14e`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `936ff3528a75162e46306b9488d2a3accde277d13dfa29ea21f0a0ce61bca875`
 
 ## internal/model
 
-793 exported names.
+794 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -307,6 +307,7 @@ Listing sum: `936ff3528a75162e46306b9488d2a3accde277d13dfa29ea21f0a0ce61bca875`
 - `Closing.Word` (method) **experimental**: `func() Word` - Word is the closing word.
 - `Column` (type) **experimental**: `struct{Title string; Priority int}` - Column is one column of a Table.
 - `CommentBlock` (const) **experimental**: `CommentSyntax = "block"` - CommentBlock is a text between /* and */.
+- `CommentForm` (type) **experimental**: `struct{Kind string; Words []string; After []string; Files []string; AnyCase bool}` - CommentForm is one way a tool's ignore comment is written: the kind it counts as, its words, what may stand before a word (After), the files it is read in (a glob with no slash is of the base name) and whether the tool reads it in any case.
 - `CommentHash` (const) **experimental**: `CommentSyntax = "hash"` - CommentHash is a line that starts with #.
 - `CommentSlash` (const) **experimental**: `CommentSyntax = "slash"` - CommentSlash is a line that starts with //.
 - `CommentSyntax` (type) **experimental**: `string` - CommentSyntax is how a comment is written in a preset file.
@@ -2085,3 +2086,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068` model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental.
 - step `fb666ceb5cb92ef8719f2e595bb95c3b64782119cc66f0d3e7c551b34909757b` model gains CauseFile, listed by GateCauses: a counted file that is new or changed and was not counted ends the run not ready, and the Next line follows the cause. Experimental.
 - step `bbc80464e940f684fbe76df01fe1c684a4694eea020e617aa5c690bf88b45412` model gains CauseBaseCopy, listed by GateCauses: a counted line in a file whose merge-base copy is past the read cap ends the run not ready, and the Next line says that copy could not be counted. Experimental.
+- step `eaa3736c16a1ea124ef4e2af152abe78c13a48347e81a8055787e2806c1038d9` model gains CommentForm, one way a tool's ignore comment is written, as a readers row gives it to the counts. Experimental.

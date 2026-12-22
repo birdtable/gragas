@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -19,6 +20,7 @@ type Counting struct {
 	Exclusions [][]string
 	Loosening  []Loosening
 	Directive  string
+	Forms      []model.CommentForm
 	FoldKeys   bool
 }
 
@@ -41,7 +43,7 @@ func countings(cs []Counting) []audit.Counting {
 		for _, s := range c.Loosening {
 			l = append(l, audit.Loosening{At: s.At, Values: s.Values, Unless: s.Unless})
 		}
-		out[i] = audit.Counting{Configs: c.Configs, Exclusions: c.Exclusions, Loosening: l, Directive: c.Directive, FoldKeys: c.FoldKeys}
+		out[i] = audit.Counting{Configs: c.Configs, Exclusions: c.Exclusions, Loosening: l, Directive: c.Directive, Forms: c.Forms, FoldKeys: c.FoldKeys}
 	}
 	return out
 }
@@ -116,6 +118,13 @@ func countedOf(r *Reader, m *ordered.Map) error {
 		}
 		r.Directive = word
 	}
+	if _, has := c.Get("directives"); has {
+		forms, err := formsOf(c.List("directives"))
+		if err != nil {
+			return err
+		}
+		r.Forms = forms
+	}
 	if _, has := c.Get("exclusions"); has {
 		paths, err := exclusionsOf(c.List("exclusions"))
 		if err != nil {
@@ -131,15 +140,15 @@ func countedKeys(c *ordered.Map) error {
 	counts := false
 	for _, k := range c.Keys() {
 		switch k {
-		case "exclusions", "loosening", "directive":
+		case "exclusions", "loosening", "directive", "directives":
 			counts = true
 		case "fold_keys":
 		default:
-			return fmt.Errorf("counted has the key %q, and holds only exclusions, loosening, directive and fold_keys", k)
+			return fmt.Errorf("counted has the key %q, and holds only exclusions, loosening, directive, directives and fold_keys", k)
 		}
 	}
 	if !counts {
-		return errors.New("counted holds none of exclusions, loosening and directive, so it counts nothing")
+		return errors.New("counted holds none of exclusions, loosening, directive and directives, so it counts nothing")
 	}
 	return nil
 }

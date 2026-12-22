@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -34,6 +35,7 @@ type Reader struct {
 	// the row holds them until the plugin is read.
 	Exclusions [][]string
 	Directive  string
+	Forms      []model.CommentForm
 	// Loosening is the row's counted scalars: each a key path
 	// and the values at it that exclude more than the tool's default.
 	Loosening []Loosening
@@ -125,10 +127,13 @@ func readerRow(m *ordered.Map) (Reader, error) {
 // at all, and only on a kind that reads the whole repository.
 func checkReader(r Reader) error {
 	if r.Kind == audit.KindNoConfig {
-		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" {
+		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || len(r.Forms) > 0 {
 			return fmt.Errorf("a row of the kind %s names a tool and names no file, key or count", r.Kind)
 		}
 		return nil
+	}
+	if r.Kind == kindCountOnly {
+		return countOnly(r)
 	}
 	if r.Tool == "" || r.Kind == "" || len(r.Files) == 0 {
 		return errors.New("it needs a tool, a kind and a list of files")

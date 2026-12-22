@@ -657,3 +657,5 @@ changes:
     reason: "model gains CauseFile, listed by GateCauses: a counted file that is new or changed and was not counted ends the run not ready, and the Next line follows the cause. Experimental."
   - step: "bbc80464e940f684fbe76df01fe1c684a4694eea020e617aa5c690bf88b45412"
     reason: "model gains CauseBaseCopy, listed by GateCauses: a counted line in a file whose merge-base copy is past the read cap ends the run not ready, and the Next line says that copy could not be counted. Experimental."
+  - step: "eaa3736c16a1ea124ef4e2af152abe78c13a48347e81a8055787e2806c1038d9"
+    reason: "model gains CommentForm, one way a tool's ignore comment is written, as a readers row gives it to the counts. Experimental."

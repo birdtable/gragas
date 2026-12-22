@@ -34,6 +34,10 @@
 # a string as it is, true or false, an integer in decimal, or a list as
 # [a, b]; a null or an absent key counts nothing and is no error. directive is
 # the word of a Go comment, // then the word, that silences it at its line.
+# directives are a tool's ignore comments in other files, each counted by its
+# kind wherever its words stand in the text after one of after (line is the
+# start of a line, any is anything), in a file whose name matches files. A
+# row of the kind count-only holds them alone: no config of its tool is read.
 # fold_keys says the tool reads a config's keys without their case: each step
 # of a path then matches a key in any case, and two keys of one mapping that
 # differ only in case are a loosening row. The row holds them
@@ -112,6 +116,20 @@ readers:
   - tool: tsc
     files: [tsconfig.json]
     kind: entries
+    # TypeScript 6.0.3: src/compiler/scanner.ts takes @ts-ignore and
+    # @ts-expect-error after // or in a block comment's last line, and
+    # src/compiler/types.ts takes @ts-nocheck as a // pragma in any case.
+    counted:
+      directives:
+        - kind: ts-ignore
+          words: ["@ts-ignore", "@ts-expect-error"]
+          after: ["//", "/*", line]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: ts-nocheck
+          words: ["@ts-nocheck"]
+          after: ["//"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+          any_case: true
   # ESLint 10 reads flat config only, in this order, and its plugin refuses a
   # legacy .eslintrc file by name, so no legacy name is listed: a project that
   # has only one is not checked, with ESLint's own words. A config that
@@ -119,12 +137,49 @@ readers:
   - tool: eslint
     files: [eslint.config.js, eslint.config.mjs, eslint.config.cjs, eslint.config.ts, eslint.config.mts, eslint.config.cts]
     kind: entries
+    # ESLint 10.16.0, lib/languages/js/source-code/source-code.js: a block
+    # comment may disable or set a rule, a line comment only
+    # eslint-disable-line and eslint-disable-next-line.
+    counted:
+      directives:
+        - kind: eslint-disable
+          words: [eslint-disable]
+          after: ["/*"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: eslint-disable
+          words: [eslint-disable-line, eslint-disable-next-line]
+          after: ["//"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: eslint rule
+          words: ["eslint "]
+          after: ["/*"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
   # go vet takes no config file, so nothing of a project is read for it.
   - tool: go
     kind: no-config
   - tool: gitleaks
     files: [.gitleaks.toml]
     kind: toml-keys
+    # gitleaks 8.30.1, detect/detect.go: a finding whose line holds the words
+    # is skipped, in any file, so these are the kinds of text file a
+    # repository usually holds.
+    counted:
+      directives:
+        # \x3a is a colon: written plain, these two lines would count.
+        - kind: "gitleaks\x3aallow"
+          words: ["gitleaks\x3aallow"]
+          after: [any]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro", "*.go", "*.json", "*.toml", "*.css", "*.scss", "*.sass", "*.less", "*.html", "*.htm", "*.md", "*.markdown", "*.sql", "*.sh", "*.bash", "*.yml", "*.yaml"]
+  # ast-grep 0.51.0, crates/config/src/combined.rs: a comment whose first
+  # letters are ast-grep-ignore.
+  - tool: ast-grep
+    kind: count-only
+    counted:
+      directives:
+        - kind: ast-grep-ignore
+          words: [ast-grep-ignore]
+          after: ["//", "/*", "#", "<!--"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro", "*.go", "*.html", "*.htm", "*.css", "*.sh", "*.bash", "*.yml", "*.yaml"]
   - tool: task
     files: [Taskfile.yml, taskfile.yml, Taskfile.yaml, taskfile.yaml, Taskfile.dist.yml, taskfile.dist.yml, Taskfile.dist.yaml, taskfile.dist.yaml]
     kind: task-names

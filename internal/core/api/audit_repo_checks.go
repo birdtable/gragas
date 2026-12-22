@@ -114,7 +114,7 @@ func (a RepoAudit) messages(ctx context.Context, base string, baseErr error) ([]
 // tools' configs, in the tracked list.
 func (a RepoAudit) counted(p string) bool {
 	return strings.HasSuffix(p, ".go") || slices.ContainsFunc(a.Counting, func(c Counting) bool {
-		return slices.Contains(c.Configs, path.Base(p))
+		return slices.Contains(c.Configs, path.Base(p)) || slices.ContainsFunc(c.Forms, func(f model.CommentForm) bool { return audit.ReadsForm(f, p) })
 	})
 }
 

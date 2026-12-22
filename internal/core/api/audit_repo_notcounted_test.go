@@ -139,3 +139,25 @@ func TestADirectiveMovedOutOfADeletedFileIsNotNew(t *testing.T) {
 		t.Errorf("findings %v, want none: the line moved", got)
 	}
 }
+
+// TestAShrunkFileWithOnlyAnUnboundCountIsAPartRow: a file past the cap at the
+// merge base alone ends the run not ready only for a counted line that a rule
+// binds. Planted failure: any counted line holds the run.
+func TestAShrunkFileWithOnlyAnUnboundCountIsAPartRow(t *testing.T) {
+	t.Parallel()
+	skip := "package p\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { t.Skip() }\n"
+	past := skip + "// " + strings.Repeat("a", 8<<20) + "\n"
+	for bound, cause := range map[bool]model.GateCause{true: model.CauseBaseCopy, false: ""} {
+		a := pairAudit(t, map[string]string{"a_test.go": past}, map[string]string{"a_test.go": skip})
+		if !bound {
+			delete(a.Rules, audit.KeyDebt)
+		}
+		var got model.GateCause
+		for _, n := range (model.ProjectCheck{NotChecked: coreapi.CheckRepo(context.Background(), a).Unjudged}).Unjudged() {
+			got = n.Cause
+		}
+		if got != cause {
+			t.Errorf("debt bound %v: the run ends for %q, want %q", bound, got, cause)
+		}
+	}
+}
