@@ -195,8 +195,9 @@ func (o *opened) Manifest() plugin.Tool {
 	return o.p.Facts
 }
 
-// serve is one call: ended with the ctx's own error where it is dead, recorded, refused if the plugin is closed, unsupported
-// where the test scripted no answer, else the answer.
+// serve is one call: ended with the ctx's own error where it is dead,
+// recorded, refused if the plugin is closed, unsupported where the test
+// scripted no answer, else the answer.
 func serve[Q, A any](ctx context.Context, o *opened, op plugin.Op, on func(Q) (A, error), in Q) (A, error) {
 	var none A
 	if err := ctx.Err(); err != nil {
