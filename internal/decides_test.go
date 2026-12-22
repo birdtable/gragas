@@ -49,7 +49,7 @@ func decidingContexts() []string {
 // the list never holds an exemption in advance.
 func displayOnly() map[string]string {
 	return map[string]string{
-		"internal/dev/pinned": "the repository's own tools read the prose of the pinned release's rules from its bundle and hand the words on to the checks of wording; no outcome of a rule is decided from them",
+		"internal/dev/pinned": "the repository's own tools read the pinned release's rules from its bundle: the prose goes to the checks of wording, and the gate decides from the status and scope.paths, which gate.PathMatchers and the exemptions check hold",
 		contractTypes:         "the generated ToCanon and FromCanon copy every field between the type and canon's tree, and compare a field only with its zero value to leave an absent one out as encoding/json's omitempty did; TestTheGeneratedGoDeclaresTypesAndConstantsOnly holds the generated files to types, constants and that codec, and gragas-generate --check (task generated-contract) refuses any other non-test Go file in the package's folder",
 	}
 }
