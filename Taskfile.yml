@@ -1572,8 +1572,8 @@ tasks:
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
 
-  # explorer-test whole, in full-checks' form: three parts one after the other, each with its own 10 minutes of tests,
-  # since the sum of them, beside the whole release tier, passed 10 minutes. The packages' own tests and the vitest
+  # explorer-test whole, in full-checks' form: three parts one after the other, each with its own time limit on its tests,
+  # since the sum of them, beside the whole release tier, passed the limit of one. The packages' own tests and the vitest
   # project that starts no browser run once; the browser projects run once for each engine of explorer/test/engines.ts
   # (internal/explorer_parts_test.go holds that). gragas-dev landing members runs every part whatever the one before it
   # ended, and ends red when any was red; never side by side, as each builds packages/contract in the same folder. It
