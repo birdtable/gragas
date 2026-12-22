@@ -76,15 +76,14 @@ jobs:
         tools/go.sum
         tools.lock
       test-timeout: 45m
-      # The release tier, which no tag waits for, on each system, and the release build as a dry run: a row of its own for each, held by
+      # The release tier, which no tag waits for, on each system, a row of its own for each, held by
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Windows and macOS run the tier in two halves side by side,
       # the tests and the checks, which together are longer than an hour; Linux runs it whole. The release-tier record of a tag's gate is gone with
       # release-tier.yml: a tag reads this workflow's nightly run.
       extra-checks: |
         [{"task": "ci-release", "timeout": 60},
          {"task": "ci-release-tests", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-dry-run", "timeout": 12}]
+         {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-

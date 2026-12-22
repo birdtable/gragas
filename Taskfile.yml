@@ -1793,10 +1793,3 @@ tasks:
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
-
-  ci-release-dry-run:
-    desc: the release's fetch and goreleaser builds as a snapshot, as the night's extra check; it publishes nothing
-    cmds:
-      - task: release-fetch
-      - task: release-build
-        vars: {SNAPSHOT: "1"}

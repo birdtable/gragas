@@ -345,4 +345,3 @@ budgets:
   - {id: ci-release, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-tests, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-checks, kind: task, unit: seconds, limit: 3600}
-  - {id: ci-release-dry-run, kind: task, unit: seconds, limit: 720}

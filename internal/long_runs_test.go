@@ -29,11 +29,11 @@ type longRuns struct {
 }
 
 // releaseRowSystems is where the nightly runs each release row, by task: the tier whole on Linux alone, its two halves on Windows
-// and the Apple-silicon macOS pool (never the Intel pool), and the release build as a dry run on Linux. An entry with no systems
+// and the Apple-silicon macOS pool (never the Intel pool). An entry with no systems
 // runs on ubuntu-latest alone, so a row that loses its systems silently drops the tier from Windows and macOS.
 func releaseRowSystems() map[string][]string {
 	apple := []string{"windows-latest", "macos-latest"}
-	return map[string][]string{"ci-release": nil, "ci-release-tests": apple, "ci-release-checks": apple, "ci-release-dry-run": nil}
+	return map[string][]string{"ci-release": nil, "ci-release-tests": apple, "ci-release-checks": apple}
 }
 
 // nightlyEntries are the extra-checks entries of the nightly call of a long-runs.yml.
@@ -241,7 +241,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"the tests half without its systems", `"ci-release-tests", "systems": ["windows-latest", "macos-latest"], `, `"ci-release-tests", `},
 		{"the checks half on the Intel pool", `"ci-release-checks", "systems": ["windows-latest", "macos-latest"]`, `"ci-release-checks", "systems": ["windows-latest", "macos-latest", "macos-26-intel"]`},
 		{"the whole tier on Windows too", `{"task": "ci-release", "timeout": 60}`, `{"task": "ci-release", "systems": ["ubuntu-latest", "windows-latest"], "timeout": 60}`},
-		{"a row given twice", `{"task": "ci-release-dry-run", "timeout": 12}`, `{"task": "ci-release-dry-run", "timeout": 12}, {"task": "ci-release-dry-run", "timeout": 12}`},
+		{"a row given twice", `{"task": "ci-release", "timeout": 60}`, `{"task": "ci-release", "timeout": 60}, {"task": "ci-release", "timeout": 60}`},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
 		if planted == text {
