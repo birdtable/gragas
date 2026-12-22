@@ -56,7 +56,7 @@ func shapeChecks() []port.TableCheck {
 		tagShape("a layer's id is a slug", "layer", slugForm),
 		tagShape("a part's id is lower-case letters", "part", partForm),
 		tagShape("a concern's id is its part, a full stop and a slug", "concern", partForm+`\.`+slugForm),
-		tagShape("a kind's id is kind, a full stop and a slug", "kind", `kind\.`+slugForm),
+		tagShape("a kind's id is kind, a full stop and a slug", "kind", `kind[.]`+slugForm),
 		shape("a rule's id is part, concern and number", "rules", "rule_id", ruleIDForm, "rule_id"),
 		shape("a source's id is a slug", "sources", "source_id", slugForm, "source_id"),
 		shape("a decision's id is a slug", "decisions", "decision_id", slugForm, "decision_id"),
