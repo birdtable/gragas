@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d05871d62cd5eef9f272e5d81bebd1ac61b75720e9b8e3bd6806aa2d92c218d8`
+Listing digest: `sha256:4b3d47c8ba2800e3cf8a06acfb6004594c091ef54488a4b2bc06faace780cd05`
 
-Listing sum: `4e1239d82dfef749903daa52af0d766abd0e2a92b576ca39dce28f3979bae2a1`
+Listing sum: `9543f63d990eeed04522a9d16e99e6ba0067392860407875c92295ae37d73057`
 
 ## internal/port
 
@@ -372,6 +372,7 @@ Listing sum: `4e1239d82dfef749903daa52af0d766abd0e2a92b576ca39dce28f3979bae2a1`
 - `Digest.Formed` (method) **experimental**: `func() bool` - Formed is whether d is in the digest's text form: "sha256:" and exactly sixty-four lower-case hexadecimal digits, nothing before or after.
 - `Dimension` (type) **experimental**: `struct{ID string; Description string; WhenMissing string}` - Dimension is one way a tag says what a thing is.
 - `DocsOption` (type) **experimental**: `` struct{Option string `json:"option"`} `` - DocsOption is the option of a tool's config that sets a diagnostic's docs URL (S37).
+- `DocumentsEngine` (const) **experimental**: `= "0.3.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 2.1's.
 - `Done` (const) **experimental**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **experimental**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
 - `DryRunFooter` (type) **experimental**: `struct{Flag string}` - DryRunFooter ends a screen of a plan that was not applied.
@@ -457,7 +458,6 @@ Listing sum: `4e1239d82dfef749903daa52af0d766abd0e2a92b576ca39dce28f3979bae2a1`
 - `FixedLine` (type) **experimental**: `` struct{Key string `json:"key"`; Value string `json:"value,omitempty"`; Items []string `json:"items,omitempty"`} `` - FixedLine is one top-level key the preset file carries, with the same value in every file written: the tool's version marker, or the folder its main file reads rules from.
 - `FolderTag` (type) **experimental**: `struct{Tag string; Object string; Commit string; Tree string; Parent string}` - FolderTag is what Remote.TagFolder made of a release folder: one commit whose tree is the folder's, and the annotated tag on it.
 - `Format3Words` (func) **experimental**: `func() []string` - Format3Words is every backs word format 3 takes, in its schema's order: the table's words, with threshold read only.
-- `FormatEngine` (const) **experimental**: `= "0.2.0"` - FormatEngine is the oldest gragas that reads the tables a rulebook of FormatVersion is kept in, which a new rulebook names as the oldest engine of its releases.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
@@ -2110,3 +2110,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0a0179d00ec6290c5c1d93d6c5497c39483b9fbd8ea4fc72e9605e9f33c4f347` model.PresetStop gains Cause and Unwrap: a preset run that stops over a release names the error it stopped on, so its caller can tell a release refused from another stop. Experimental.
 - step `adcaefb97fdce7426689d9d4c5c73a13b0ebac7bae0920f43b25be461400a80d` the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental.
 - step `2d6907a74c5d352c1b3fcd9f36a63cddb7763f4b99115a145b0bbe27aff1698b` contract 2.1: ContractVersion, contract.Trials, model.HealthStaleProof and the fields of the 2.1 schemas in the generated types, with preset.more and config_path in the plugin types. Experimental.
+- step `4731bc656b0ff786b4e4ff7ebf8c704f43590e95aac9ae3bec400674be1c4db6` model.FormatEngine gives way to model.DocumentsEngine, the oldest gragas that reads contract 2.1: init writes it as a new rulebook's min_engine and release refuses one below it. Experimental.

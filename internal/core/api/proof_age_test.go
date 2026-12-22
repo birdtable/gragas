@@ -165,7 +165,7 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 // leaves lint-a's. Another gragas build is no input: prove has nothing to run.
 func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 	t.Parallel()
-	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
+	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.3.0\n"
 	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n"+lintBBinding, 1)
 	world := func(grid string, lintB model.Digest) proveWorld {
 		more := map[string]string{"book/rulebook.yaml": both}

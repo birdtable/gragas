@@ -659,3 +659,5 @@ changes:
     reason: "the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental."
   - step: "2d6907a74c5d352c1b3fcd9f36a63cddb7763f4b99115a145b0bbe27aff1698b"
     reason: "contract 2.1: ContractVersion, contract.Trials, model.HealthStaleProof and the fields of the 2.1 schemas in the generated types, with preset.more and config_path in the plugin types. Experimental."
+  - step: "4731bc656b0ff786b4e4ff7ebf8c704f43590e95aac9ae3bec400674be1c4db6"
+    reason: "model.FormatEngine gives way to model.DocumentsEngine, the oldest gragas that reads contract 2.1: init writes it as a new rulebook's min_engine and release refuses one below it. Experimental."

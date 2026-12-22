@@ -1037,7 +1037,7 @@
           "version": "0.2.0"
         }
       ],
-      "minimum_engine": "0.1.0",
+      "minimum_engine": "0.3.0",
       "plugins": [
         {
           "plugin": "wrapcheck-plugin",
@@ -1671,7 +1671,7 @@
         "version": "0.2.0"
       }
     ],
-    "minimum_engine": "0.1.0",
+    "minimum_engine": "0.3.0",
     "plugins": [
       {
         "plugin": "wrapcheck-plugin",
