@@ -2,6 +2,8 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -145,6 +147,45 @@ func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 	}
 	if got := parentNotices(v); len(got) != 1 || strings.HasPrefix(got[0], plainNotice) || !strings.Contains(got[0], "this run has none") || len(parentRefusals(v)) != 0 {
 		t.Errorf("no git: notices = %q, want one naming that the run has none and no finding", got)
+	}
+}
+
+// TestAPinnedReleaseWithNoBundleAsksForABuiltOne: a parent or an import whose
+// release has the pin's content hash and holds no bundle is refused, and
+// what validate's finding and gragas release's plan say to do is to ask its
+// maintainer for a built release, never to hold the pin to a hash it has
+// already. Planted: either one with the hint of a hash that is not the
+// release's.
+func TestAPinnedReleaseWithNoBundleAsksForABuiltOne(t *testing.T) {
+	t.Parallel()
+	const way = "ask the maintainer of fixture-parent for a release made with gragas release, then "
+	source := map[string]string{"rulebook.yaml": "name: fixture-parent\n"}
+	hash := porttest.TreeSum(source)
+	extends := overlayIdentity(hash)
+	imports := strings.Replace(strings.Replace(extends, "kind: overlay", "kind: base", 1),
+		"extends:\n  rulebook: fixture-parent\n  version: 0.9.0\n  content_hash: "+hash+"\n",
+		"imports:\n  - rulebook: fixture-parent\n    version: 0.9.0\n    parts: [go]\n    content_hash: "+hash+"\n", 1)
+	for role, identity := range map[string]string{"parent": extends, "import": imports} {
+		t.Run(role, func(t *testing.T) {
+			t.Parallel()
+			w, root := completedHolding(t, source, map[string]string{"rulebook.yaml": identity})
+			v, err := coreapi.ValidateReleased(t.Context(), w.Ports(), root, "", releaseAsk(w))
+			if err != nil {
+				t.Fatal(err)
+			}
+			said := "the " + role + " fixture-parent 0.9.0 was refused (" + string(release.FileMissing) + ")"
+			at := slices.IndexFunc(v.Findings, func(f model.Finding) bool { return strings.HasPrefix(f.Msg, said) })
+			if at < 0 || !strings.HasPrefix(v.Findings[at].Fix, way) || strings.Contains(v.Findings[at].Fix, "content_hash") {
+				t.Errorf("validate finds %+v, want one that says %q, its fix %q", v.Findings, said, way)
+			}
+		})
+	}
+
+	w, _ := completedWith(t, source)
+	_, err := coreapi.TowardBooks(t.Context(), w.Ports(), releaseAsk(w), houseBook(hash, parentSource))
+	ref, ok := errors.AsType[*release.Refusal](err)
+	if !ok || ref.Hint != way+"run gragas release" || !strings.Contains(ref.Msg, release.MadeFirst) {
+		t.Errorf("a rule map toward it: %+v (%v), want it refused with %q", ref, err, way)
 	}
 }
 

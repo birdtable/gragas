@@ -244,8 +244,9 @@ func TestABookNotHandedInIsANoticeNamingWhatWasNotChecked(t *testing.T) {
 // left out because its release was refused is a finding of the identity,
 // naming the pin, why and the content hash field to mend, not the notice of
 // one not fetched, since fetching again does not mend it; the import's
-// finding stands at its line. Planted failure: a refusal left a notice, or
-// the field to mend not named.
+// finding stands at its line. One the caller gives a way out for names that
+// and no field. Planted failure: a refusal left a notice, the field to mend
+// not named, or named where no hash mends the release.
 func TestARefusedBookIsAFindingNamingTheFieldToMend(t *testing.T) {
 	t.Parallel()
 	full := composed(t)
@@ -275,6 +276,19 @@ func TestARefusedBookIsAFindingNamingTheFieldToMend(t *testing.T) {
 			over := tableContracts(t, overlayWith(t, nil), c.comp)
 			if len(over) != 1 || over[0].Msg != c.says || over[0].File != table || !strings.Contains(over[0].Fix, "content_hash in "+table) {
 				t.Errorf("over tables: %v; want %s: %s, the fix naming content_hash in it", over, table, c.says)
+			}
+			// no hash mends this one, so the field to hold is not named
+			const way = "ask the maintainer of base for another release"
+			c.comp.ParentWay, c.comp.ImportWay = way, map[string]string{"other 0.3.0": way}
+			found, _, err = Contracts(overlayWith(t, nil), c.comp)
+			over = tableContracts(t, overlayWith(t, nil), c.comp)
+			if err != nil || len(found) != 1 || len(over) != 1 {
+				t.Fatalf("with a way out: %v, over tables %v, %v; want one finding each", found, over, err)
+			}
+			for _, f := range []Finding{found[0], over[0]} {
+				if f.Msg != c.says || !strings.HasPrefix(f.Fix, way+", then ") || strings.Contains(f.Fix, "content_hash") {
+					t.Errorf("with a way out, the finding is %s (fix %q), want %s, the fix %s", f, f.Fix, c.says, way)
+				}
 			}
 		})
 	}
