@@ -105,16 +105,19 @@ describe.each(inlining)("the published %s", (folder) => {
 
 describe("the declaration walk", () => {
   it("finds a private name in a file the entry reaches, and not in one it does not", () => {
+    // Absolute as the system writes it, which is what the walk resolves to.
+    const index = resolve("/p/index.d.ts");
+    const a = resolve("/p/a.d.ts");
     const files = new Map([
-      ["/p/index.d.ts", 'export { a } from "./a.js";\n'],
+      [index, 'export { a } from "./a.js";\n'],
       [
-        "/p/a.d.ts",
+        a,
         'import type { X } from "@gragas/core";\nexport declare const a: X;\n',
       ],
-      ["/p/b.d.ts", 'export * from "@gragas/core";\n'],
+      [resolve("/p/b.d.ts"), 'export * from "@gragas/core";\n'],
     ]);
-    const got = reached(files, "/p/index.d.ts");
-    expect([...got.keys()]).toEqual(["/p/index.d.ts", "/p/a.d.ts"]);
-    expect(got.get("/p/a.d.ts")).toContain("@gragas/core");
+    const got = reached(files, index);
+    expect([...got.keys()]).toEqual([index, a]);
+    expect(got.get(a)).toContain("@gragas/core");
   });
 });
