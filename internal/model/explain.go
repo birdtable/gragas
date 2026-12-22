@@ -43,7 +43,8 @@ type ExplainedCell struct {
 	Result      Truth    `json:"result"`
 	Rung        int      `json:"rung"`
 	Level       RunLevel `json:"level"`
-	// Reason is why the cell was not run, "" for every other result.
+	// Reason is why the cell was not run, or, on any result, why its age was
+	// not compared; "" otherwise.
 	Reason Reason `json:"reason,omitempty"`
 }
 
