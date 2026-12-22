@@ -10,7 +10,7 @@ Record standin@1.0.0
   fixtures were not weighed
 
 what is written where
-  make testdata/recordings/1.4.2/0-0.stdout
+  make testdata/recordings/1.4.2/1-findings-0-0.stdout
   make testdata/cases/1-findings/request.json
   make testdata/cases/1-findings/response.json
 This was a dry run and nothing was changed. Add --apply to make these changes.

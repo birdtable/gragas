@@ -129,10 +129,22 @@ func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool st
 				switch {
 				case s.Run != nil:
 					lines = append(lines, fmt.Sprintf("round 0, step %d runs %s %s", i, s.Run.Program, strings.Join(s.Run.Argv, " ")))
-					add(fmt.Sprintf("recordings/%s/0-%d.stdout", tool, i))
+					add(fmt.Sprintf("recordings/%s/%s-0-%d.stdout", tool, name, i))
 				case s.Read != nil:
 					lines = append(lines, fmt.Sprintf("round 0, step %d reads %s", i, s.Read.Glob))
 				}
+			}
+			var writes []string
+			for _, c := range cur {
+				writes = append(writes, c.Path)
+			}
+			stale, err := staleRecordings(p, place.root, tool, name, writes)
+			if err != nil {
+				return model.Plan{}, err
+			}
+			for _, s := range stale {
+				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + s.Path, Before: string(s.Before)})
+				lines = append(lines, "removes "+s.Path+", unless the run writes it again")
 			}
 			if len(first.Steps) == 0 {
 				lines = append(lines, "round 0 asks for no step: the config was enough")
@@ -152,7 +164,8 @@ func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool st
 }
 
 // recordChange is the change that writes what rec holds: the raw output of the
-// steps under testdata/recordings/<tool version>, and the case.
+// steps under testdata/recordings/<tool version>, named by the case, and the
+// case.
 func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool string, rec plugins.Recorded) (*Change, *model.Refusal, error) {
 	name, err := caseName(p, ask, place)
 	if err != nil {
@@ -175,11 +188,14 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 		{Path: "testdata/cases/" + name + "/response.json", Data: resp},
 	}
 	for _, f := range raw {
-		files = append(files, model.File{Path: "testdata/recordings/" + tool + "/" + f.Path, Data: f.Data})
+		files = append(files, model.File{Path: recordingPrefix(tool, name) + f.Path, Data: f.Data})
 	}
-	var scope []string
+	// The version folder is in scope whole: what of it is removed is weighed
+	// when the plan is made.
+	scope := []string{"testdata/recordings/" + tool + "/**"}
+	var writes []string
 	for _, f := range files {
-		scope = append(scope, f.Path)
+		scope, writes = append(scope, f.Path), append(writes, f.Path)
 	}
 	var cur []model.Target
 	spec := Spec{
@@ -208,6 +224,16 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 				cur = append(cur, model.Target{Path: at, Before: b, Data: f.Data})
 				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + at, After: "written"})
 				lines = append(lines, at)
+			}
+			stale, err := staleRecordings(p, place.root, tool, name, writes)
+			if err != nil {
+				return model.Plan{}, err
+			}
+			for _, s := range stale {
+				inputs = append(inputs, model.Input{Path: s.Path, Digest: s.Before})
+				cur = append(cur, s)
+				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + s.Path, Before: string(s.Before)})
+				lines = append(lines, "removes "+s.Path)
 			}
 			if len(lines) == 0 {
 				lines = []string{"nothing to write: the files are what the tool printed"}
