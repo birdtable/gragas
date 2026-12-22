@@ -17,6 +17,8 @@ Every command gragas has, from the one registry the program is built from. Any c
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | explain | B | listing | nothing | done | explain |
+| query | B | listing | nothing | done, refused, not ready | query |
+| schema | A | listing | nothing | done | schema |
 | preset | B | plan | presets/<tool>/ files, .gragas/presets/<tool>/ files and lock.json in a project | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | release (tag) | R | plan | <releases>/<version>/, the version and the tested set in the rulebook, and a line of history.jsonl (release), the tag v<version> and its commit (release tag) | done, declined, refused, not ready, busy | plan |

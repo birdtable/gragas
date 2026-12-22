@@ -1,0 +1,32 @@
+$ gragas schema files --json
+--- exit 0
+--- stdout
+{
+  "schema": 1,
+  "contract": "2.0",
+  "command": "schema",
+  "tables": [
+    {
+      "name": "files",
+      "from": "project",
+      "comment": "files are the files of the project, each in one package.",
+      "columns": [
+        {
+          "name": "path",
+          "type": "text",
+          "key": true,
+          "nullable": false,
+          "comment": "from the project's root, with / between the parts"
+        },
+        {
+          "name": "package_id",
+          "type": "integer",
+          "key": false,
+          "nullable": false,
+          "comment": "the package the file is in"
+        }
+      ]
+    }
+  ]
+}
+--- stderr

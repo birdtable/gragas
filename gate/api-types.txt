@@ -73,6 +73,9 @@ ProofShown
 ProveAsk
 ProveCase
 Proved
+QueryDoc
+QueryRefused
+QueryUsage
 Reader
 Readers
 RecoverAsk

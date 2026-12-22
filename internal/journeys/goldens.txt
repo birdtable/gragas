@@ -52,6 +52,7 @@ TestTheOwnersGateTranscripts
 TestThePluginTestGoldens
 TestThePopulatedCacheListGoldens
 TestTheProjectCoverageGolden
+TestTheQueryGoldens
 TestThePtyFirstRun
 TestThePtyHappyPath
 TestThePtyHelp
@@ -63,6 +64,7 @@ TestThePtyRefusal
 TestTheRuleCommandGoldens
 TestTheRuleEditAndRetireGoldens
 TestTheRulePromoteAndDemoteGoldens
+TestTheSchemaGoldens
 TestTheStatusCaseGoldens
 TestTheStatusGoldens
 TestTheToolsGoldens

@@ -434,7 +434,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 	if err != nil || (c != tree && c.Name() == "version") {
 		return false
 	}
-	if slices.ContainsFunc(beforeDashes(args), func(a string) bool { return strings.HasPrefix(a, "-") && !knownFlag(c, a) }) {
+	if slices.ContainsFunc(beforeDashes(args), func(a string) bool { return a != "-" && strings.HasPrefix(a, "-") && !knownFlag(c, a) }) {
 		return false
 	}
 	return c.Args == nil || c.Args(c, positional(c, rest)) == nil

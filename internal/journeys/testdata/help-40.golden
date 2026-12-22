@@ -34,6 +34,14 @@ $ gragas --help
   say what holds a rule
     gragas explain <tool> <key>
   say which rules hold it
+    gragas query "SELECT rule_id FROM
+  rules"   list the rules
+    gragas query "SELECT * FROM rules"
+  --json  as one JSON document
+    gragas schema
+  list the tables
+    gragas schema rules
+  list one table's columns
     gragas preset
   show the preset files that are new or
   differ
@@ -168,6 +176,11 @@ $ gragas --help
                          through its
                          tool and write
                          the proof grid
+    query <select> [--flags]
+                         Answer one
+                         question about
+                         the rules,
+                         asked in SQL
     release [command] [--flags]
                          Write the
                          rulebook's
@@ -177,6 +190,9 @@ $ gragas --help
     rule [command]       Add or change a
                          rule, with its
                          history
+    schema [table]       List the tables
+                         and columns a
+                         query reads
     tools                List the tools
                          the rules bind
                          to

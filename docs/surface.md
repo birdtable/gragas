@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d11321dd38654198874120cfcd603823501792f9975ca530b967f589a84d9b2f`
+Listing digest: `sha256:27e0cf3d6a7e0bc2324ec43340d71531592d4ed2032ff54ab62f97ced6c241e7`
 
-Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
+Listing sum: `103bbccdc6600433ad5cec89cd32cc5df64b49dd01cfe4e77ea2c0eba4cb4b8f`
 
 ## internal/port
 
-172 exported names.
+173 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -109,6 +109,7 @@ Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
 - `Medium.Release` (method) **experimental**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
 - `Medium.Versions` (method) **experimental**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
 - `Medium.Withdrawn` (method) **experimental**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
+- `Named` (type) **experimental**: `struct{Name string; Value any}` - A Named is a param of Select bound to the placeholder of its name, $name in the query, where a plain param is bound to a placeholder by its place.
 - `Names` (type) **experimental**: `uint8` - Names says by which names Tree.ReadWithin reads a file.
 - `Owned` (type) **experimental**: `interface{}` - Owned reads the one kind of file that lies outside every root: a file the settings name by an absolute path, read whole, only when this account or root owns it and no one else can write it.
 - `Owned.ReadOwned` (method) **experimental**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it, and no folder on the way to it is one another account can change.
@@ -135,7 +136,7 @@ Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
 - `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
 - `Rulebook` (type) **experimental**: `interface{}` - Rulebook is one store, loaded and read only: nothing a caller sends changes a row or a file.
 - `Rulebook.Close` (method) **experimental**: `func() error` - Close releases the store.
-- `Rulebook.Select` (method) **experimental**: `func(ctx context.Context, query string, params ...any) (model.StoreRows, error)` - Select runs query, which must be one SELECT statement, with params bound to its placeholders in order, and answers every row.
+- `Rulebook.Select` (method) **experimental**: `func(ctx context.Context, query string, params ...any) (model.StoreRows, error)` - Select runs query, which must be one SELECT statement, with params bound to its placeholders in order, or by name for a Named, and answers every row.
 - `Run` (type) **experimental**: `interface{}` - Run is one run's record, open until Finish.
 - `Run.Change` (method) **experimental**: `func(line string)` - Change records one change the run really made.
 - `Run.Err` (method) **experimental**: `func() error` - Err is the first error writing the record met, nil when none.
@@ -199,7 +200,7 @@ Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
 
 ## internal/model
 
-790 exported names.
+805 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -614,7 +615,7 @@ Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
 - `May` (const) **experimental**: `Strength = "may"` - The three strengths.
 - `Message` (type) **experimental**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
 - `Migrated` (const) **experimental**: `Origin = "migrated"` - The three origins.
-- `MissingTag` (type) **experimental**: `struct{Package string; Dimension string}` - A MissingTag is a refusal row: a package that declares no tag of a dimension that refuses that.
+- `MissingTag` (type) **experimental**: `struct{Package string; Dimension string; Warns bool}` - A MissingTag is a package that declares no tag of a dimension that asks for one: it refuses an answer about the package, or warns of it.
 - `Moved` (type) **experimental**: `` struct{Path string `json:"path"`; Now string `json:"now"`; Expected string `json:"expected"`; By []string `json:"by"`} `` - Moved is a file that does not hold what the run left, so putting its copy back would undo something else.
 - `Must` (const) **experimental**: `Strength = "must"` - The three strengths.
 - `Named` (type) **experimental**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
@@ -741,6 +742,13 @@ Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
 - `ProveLink` (type) **experimental**: `struct{Tool, Folder string; Unlisted bool; Unnamed bool; Stands bool}` - ProveLink is a tool whose cases are run at the isolated level only when the person named it: they link a folder of the project, Folder, empty for none, or Unlisted is set.
 - `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **experimental**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
+- `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Undecided int; Refused string}` - QueryAnswer is what the store answered.
+- `QueryAsk` (type) **experimental**: `struct{SQL string; Files []string; Params []QueryParam}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
+- `QueryFiles` (const) **experimental**: `= "files"` - QueryFiles is the name a query reads the paths it was given by, as the list $files.
+- `QueryParam` (type) **experimental**: `struct{Name, Value string}` - QueryParam is one value of a query and the name it is bound to.
+- `QueryStopped` (type) **experimental**: `struct{Why string; Err error}` - QueryStopped is Rulebook.Select's error for a statement that was run and did not answer: one the engine refuses, such as a table that is not there, or one past a limit.
+- `QueryStopped.Error` (method) **experimental**: `func() string`
+- `QueryStopped.Unwrap` (method) **experimental**: `func() error`
 - `Reads` (type) **experimental**: `struct{What string}` - Reads is a line saying what the run read, such as the folder.
 - `Reason` (type) **experimental**: `string` - Reason is why a cell was not run, as the contract's proof result names it.
 - `ReasonLimitHit` (const) **experimental**: `Reason = "limit hit"` - The reasons a cell was not run.
@@ -827,6 +835,13 @@ Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
 - `Rung` (type) **experimental**: `int` - Rung is how a binding holds its rule: 0 upstream preset, 1 configured built-in, 2 pattern, 3 own plugin or analyzer, 4 fact held by a policy tool, 5 test or kit, 6 review.
 - `SameName` (func) **experimental**: `func(a, b string) bool` - SameName says whether two names of one step of a path name the same file on some file system gragas runs on: equal once ASCII letters are folded to one case and trailing dots are dropped.
 - `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same behind the block of go-proc's sandbox package, denying network and file access beyond the folder.
+- `SchemaColumn` (type) **experimental**: `` struct{Name string `json:"name"`; Type string `json:"type"`; Key bool `json:"key"`; Nullable bool `json:"nullable"`; Comment string `json:"comment"`} `` - SchemaColumn is one column of a table.
+- `SchemaOfProject` (const) **experimental**: `= "project"` - The two places a table a query names is filled from.
+- `SchemaOfRulebook` (const) **experimental**: `= "rulebook"` - The two places a table a query names is filled from.
+- `SchemaSchema` (const) **experimental**: `= 1` - SchemaSchema is the schema number of SchemaTables.
+- `SchemaTable` (type) **experimental**: `` struct{Name string `json:"name"`; From string `json:"from"`; Comment string `json:"comment"`; Columns []SchemaColumn `json:"columns"`} `` - SchemaTable is one table: where its rows come from, what it holds, and its columns in their order.
+- `SchemaTables` (type) **experimental**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Command string `json:"command"`; Tables []SchemaTable `json:"tables"`; Views []SchemaView `json:"views,omitempty"`; Usage string `json:"usage,omitempty"`; Known []string `json:"known,omitempty"`} `` - SchemaTables is what `schema` answers: the tables a query can name, or the one it was asked for, by name.
+- `SchemaView` (type) **experimental**: `` struct{Name string `json:"name"`; From string `json:"from"`} `` - SchemaView is what a query can name and the store makes from the tables.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
 - `Scratch` (type) **experimental**: `struct{Dir string; Root Root; Level Level; Seconds int; MemoryMiB int; Linked string}` - Scratch is a prepared folder and the level it reached.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
@@ -934,6 +949,7 @@ Listing sum: `20a93230e1a1c21d74fddcb37867398d0597eb471c65702581d6d111c9c97916`
 - `Truths` (func) **experimental**: `func() []Truth` - Truths is the closed set.
 - `Unavailable` (type) **experimental**: `` struct{Name string `json:"name"`; Value *struct{} `json:"value"`; Reason string `json:"reason"`} `` - Unavailable is a value the gate does not give, null with the reason (cli.output.9).
 - `UnbindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; Files PlanFiles}` - UnbindRule is the request of unbind: the binding of the rule at Tool, Target and Key is taken out of it.
+- `Undeclared` (type) **experimental**: `struct{Dimension string; Warns bool; Tags []string; DeclaredIn string}` - Undeclared is one dimension that a project declares no tag of.
 - `Unshowable` (func) **experimental**: `func(r rune) bool` - Unshowable says whether the screen does not show r as written: a control character (unicode.IsControl), a bidi control (unicode.Bidi_Control), which turns the text around it, or a character drawn as nothing.
 - `Untracked` (const) **experimental**: `Scope = "untracked"` - Untracked is the files on disk its history does not hold.
 - `Upstream` (type) **experimental**: `` struct{Tool string `json:"tool"`; Sets []UpstreamSet `json:"sets"`; Observed []string `json:"observed"`} `` - Upstream is the flattened upstream set of one tool, read from the rulebook's tree.
@@ -2055,6 +2071,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0198e08ff2a54a49b8b60670cb42f12a85301ec2b84f3f2666d8d8ae50f12bd3` ProveLink moves from the operations surface to the model, experimental
 - step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `002a6cdf3e8693f582738f8216942c431e2417c66b0519dbdb042f535268a9d2` one SELECT over a rulebook's tables: the port gains Named, a param bound to its placeholder by name, and the model QueryAsk, QueryParam, QueryAnswer and QueryFiles, which the query command asks with and is answered by. Experimental.
 - step `b41d4fbf39cc95b9daf20251b28b4eac4c7e0b0ef4ced22f5bb20b34d3a01d04` model.PresetStop with Error: a project no preset file is placed in, moved from the api package. Experimental.
 - step `e8e84ca78fffb5d100d33994748a2cf8b82c8753c572a51f3bb9723e19bd01b0` model gains TableRewrite, the table files validate rewrites in their canonical form under --apply. Experimental.
 - step `60f89a891daea715a59259b9f4df761c5e073e1505afc3fe660792b34b92eb1f` a release's identity carries the tools whose presets are written by hand: the contract's Rulebook gains HandWrittenPresets. Experimental.
@@ -2064,6 +2081,10 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `542479adad051ec5acb0ad64282915479d317794ace273307231c1abb5a30240` rule promote and rule demote over the tables: model gains PromoteStoredRule and DemoteStoredRule, RuleRefused gains NotReady, and core/api gains PlanRulePromote and PlanRuleDemote. Experimental.
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
+- step `8256e4e1ee8edab26b0b6ff20eaabc117559fd8c6d8fca7c7638502d672b783d` the model gains QueryStopped, why a statement the store ran did not answer, in words for a person. Experimental.
+- step `6c3ba462764780034a5486df2ac9e3385acca2f8b4d68588b11f00289e3390f9` the model gains SchemaTables, SchemaTable and SchemaColumn, what the schema command answers: the tables a query can name, each with its columns, and SchemaSchema, SchemaOfRulebook and SchemaOfProject. Experimental.
+- step `6b81d4ecd03b3bab5ac0dc1d1e095272d8bcdef6e3fe70b3aacdb3f6c086b6a5` SchemaTables gains Views, and the model SchemaView: what else a query can name, by name alone, and whether only a project has it. Experimental.
+- step `9553bf8c712617bfa5caad65e6b974d129abc75374009a2d4fa2bc39c2b368cc` model.QueryAnswer has Undeclared, Undecided and Refused in place of Missing, MissingTag gains Warns, and the model gains Undeclared: the dimensions a query's project declares no tag of, how many rules that leaves undecided, and why the query is refused for it. Experimental.
 - step `0afb2f4917a8a672535f14a1ca706251270e6ab2fcfd1312e0e332d6a6f337c3` model.ProjectCheck and the check document gain Own: each entry a project's own settings add to a placed file, as model.OwnEntry with its OwnWord. Experimental.
 - step `8a36238a9c2135d6b7989ad681771b46d15eed238c8f456685d73b9df3a6f322` model gains FormatEngine, the oldest gragas that reads the current format, which init writes as a new rulebook's min_engine. Experimental.
 - step `fb060c4dea43c2fb21cdfed60b753be054217ff8241194f1a65c022a49a2fbae` model.ProveLink gains Unlisted, a tool whose plugin does not name the config files it runs as code, and prove's help says when such a tool is run; experimental

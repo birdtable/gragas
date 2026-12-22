@@ -13,12 +13,12 @@ func TableChecks() []port.TableCheck {
 				`ORDER BY s.scope_id;`,
 		},
 		{
-			Name:    "a dimension that refuses has a declared matcher",
-			Comment: "A dimension whose missing tag refuses the answer must be one a project can declare a tag of, or no project could ever be answered.",
+			Name:    "a dimension that refuses is one a project can declare",
+			Comment: "A dimension whose missing tag refuses the answer must be one a project can declare a tag of, or no project could ever be answered. A pin takes a part or a kind by its tag alone; a tag of any other dimension needs a declared matcher.",
 			Query: `SELECT d.dimension_id FROM dimensions AS d ` +
 				`WHERE d.when_missing = 'refuse' AND NOT EXISTS (` +
-				`SELECT 1 FROM tag_matchers AS m JOIN tags AS t ON t.tag_id = m.tag_id ` +
-				`WHERE t.dimension_id = d.dimension_id AND m.matcher_kind = 'declared') ` +
+				`SELECT 1 FROM tags AS t WHERE t.dimension_id = d.dimension_id AND (d.dimension_id IN ('part', 'kind') OR EXISTS (` +
+				`SELECT 1 FROM tag_matchers AS m WHERE m.tag_id = t.tag_id AND m.matcher_kind = 'declared'))) ` +
 				`ORDER BY d.dimension_id;`,
 		},
 		{

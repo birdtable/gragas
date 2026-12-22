@@ -19,7 +19,8 @@ func rowsFile(table string, rows ...string) model.StoreFile {
 }
 
 // scopedBook is factsBook with rules: a scope of a file's language and one of a
-// package's kind, a rule in both, a proposed rule, and a saved query of its own.
+// package's kind, a rule in both, a rule with no scope, a proposed rule, and a
+// saved query of its own.
 func scopedBook() []model.StoreFile {
 	// A rule applies only where its own part, the first word of its id, is a
 	// tag of the package, so the book names the part.
@@ -44,7 +45,8 @@ func scopedBook() []model.StoreFile {
 		rowsFile("rules",
 			`{"rule_id":"go.errors.1","statement":"wrap an error","strength":"must","status":"active","origin":"authored"}`,
 			`{"rule_id":"go.exit.1","statement":"exit with a code","strength":"must","status":"trial","origin":"authored"}`,
-			`{"rule_id":"go.errors.2","statement":"not yet a rule","strength":"may","status":"proposed","origin":"authored"}`),
+			`{"rule_id":"go.errors.2","statement":"not yet a rule","strength":"may","status":"proposed","origin":"authored"}`,
+			`{"rule_id":"go.docs.1","statement":"say what it does","strength":"should","status":"active","origin":"authored"}`),
 		rowsFile("rule_scopes",
 			`{"rule_id":"go.errors.1","scope_id":"go-files"}`,
 			`{"rule_id":"go.errors.1","scope_id":"cli"}`,
@@ -56,8 +58,9 @@ func scopedBook() []model.StoreFile {
 
 // TestTheRulesForAFileAreGroupedByEachScopeThatHeld: on a project of one
 // package, a rule that applies by the file's language and by the package's kind
-// is in both groups, a proposed rule is in none, and a path the tree does not
-// have is named as not understood.
+// is in both groups, a rule with no scope is in a group of its own, a proposed
+// rule is in none, and a path the tree does not have is named as not
+// understood.
 func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -95,6 +98,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		groups = append(groups, strings.Join([]string{g.ID, g.Level.String(), g.Description, strings.Join(g.Tags, ","), strings.Join(ids, ",")}, "|"))
 	}
 	want := []string{
+		"(no scope)|file|rules with no scope, which apply wherever their part is||go.docs.1",
 		"cli|package|a command line program|kind:cli|go.errors.1,go.exit.1",
 		"go-files|file|Go source|language:go|go.errors.1",
 	}
@@ -106,8 +110,8 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 	}
 
 	count, err := coreapi.RunSaved(t.Context(), p.Assets, rb, book, "rule-count")
-	if err != nil || len(count.Rows) != 1 || count.Rows[0][0] != int64(3) {
-		t.Errorf("the rulebook's own query = %v, %v; want 3", count.Rows, err)
+	if err != nil || len(count.Rows) != 1 || count.Rows[0][0] != int64(4) {
+		t.Errorf("the rulebook's own query = %v, %v; want 4", count.Rows, err)
 	}
 	if _, err := coreapi.RunSaved(t.Context(), p.Assets, rb, book, "no-such"); err == nil {
 		t.Error("a name no query has: no error")

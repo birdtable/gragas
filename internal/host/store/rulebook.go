@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"maps"
@@ -181,14 +182,44 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 	if r.closed {
 		return model.StoreRows{}, fmt.Errorf("store: select: %w", port.ErrClosed)
 	}
-	a, err := r.run.Run(ctx, q, params...)
+	a, err := r.run.Run(ctx, q, bound(params)...)
 	if errors.Is(err, query.ErrNotOneSelect) || refusedByEngine(err) {
 		return model.StoreRows{}, fmt.Errorf("store: select: %w: %w", port.ErrNotSelect, err)
 	}
 	if err != nil {
-		return model.StoreRows{}, fmt.Errorf("store: select: %w", err)
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", stopped(err))
 	}
 	return answer(a), nil
+}
+
+// stopped is err as model.QueryStopped, for a limit or DuckDB's own refusal,
+// whose words are its message without the excerpt that points into the query.
+// Any other error is as it was.
+func stopped(err error) error {
+	var de *duckdb.Error
+	switch {
+	case errors.Is(err, query.ErrTooManyRows):
+		return &model.QueryStopped{Why: "the answer has more rows than a query may give", Err: err}
+	case errors.Is(err, query.ErrTooManyBytes):
+		return &model.QueryStopped{Why: "the answer is larger than a query may give", Err: err}
+	case errors.As(err, &de):
+		said, _, _ := strings.Cut(de.Msg, "\n\nLINE ")
+		return &model.QueryStopped{Why: strings.Join(strings.Fields(said), " "), Err: err}
+	}
+	return err
+}
+
+// bound is params as the driver takes them: a port.Named is bound to the
+// placeholder of its name, and every other value to one by its place.
+func bound(params []any) []any {
+	out := make([]any, len(params))
+	for i, p := range params {
+		out[i] = p
+		if n, ok := p.(port.Named); ok {
+			out[i] = sql.Named(n.Name, n.Value)
+		}
+	}
+	return out
 }
 
 // refusedByEngine is whether err is DuckDB's refusal of a SELECT that reaches
