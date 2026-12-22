@@ -1,0 +1,456 @@
+# The ssh login run: gragas, built from this branch, fetches a rulebook's release from a real sshd
+# with a real ssh, on the systems the matrix names. The sshd is the runner's own program, started by
+# the runner's own account on a high port of 127.0.0.1, with a host key and user keys that ssh-keygen
+# makes in the job and that go with the runner. The rulebook is the journeys' own fixture, built and
+# tagged by gragas release, with no plugin.
+#
+# What it shows, a step each, every step with the command, its exit code and gragas's own words in
+# the log and in the step summary:
+#   a. the key is in an agent alone: gragas fetch --apply fetches the release
+#   b. the same with no agent: an error that says why, with no question and no wait
+#   c. the host's key is not in known_hosts: refused, with the line that mends it, and the file is as
+#      it was; after that line the same fetch goes through
+#   d. the key is in an agent alone: init without --version says why it can't list the versions and
+#      names the way round, and with --version it goes through
+#   e. a default key file with no passphrase, and no agent: what the fetch does and what the listing
+#      does. Neither is red here, the step reports them
+#   f. an upgrade through a clone and back, as docs/settings.md writes it
+#   g. the agent's variable reaches the fetch from an ssh:// source, and no git that is run for an
+#      https:// one. The https:// source is this public repository itself
+#
+# ssh finds known_hosts and the default keys by the account, not by a variable, so the steps write in
+# the ~/.ssh of the account they run as. That is right on a runner that is thrown away, and nowhere
+# else: don't run these steps on a machine of your own.
+#
+# It holds no secret, reads the repository alone and publishes nothing. It starts when its branch is
+# pushed. The branch is not merged.
+name: ssh-login-run
+
+on:
+  push:
+    branches: [ssh-login-run]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ssh-login-run-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  # The commit whose gragas is tried: this branch adds the two files the step "The product is the
+  # commit's" names, and changes no other.
+  BASE: b094ab495e8cd2de1ab2f0aae475ed5b9478b69e
+  # The release of this repository that step g reads over https.
+  HTTPS_VERSION: 0.2.0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ssh-login:
+    name: ssh login (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: The product is the commit's
+        run: |
+          git diff --stat "$BASE" HEAD
+          git diff --exit-code "$BASE" HEAD -- . \
+            ':(exclude).github/workflows/ssh-login-run.yml' \
+            ':(exclude)internal/journeys/ssh_source_test.go'
+
+      - name: Build gragas
+        timeout-minutes: 25
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          umask 022
+          mkdir -p "$RUNNER_TEMP/ssh-login/bin"
+          go build -o "$RUNNER_TEMP/ssh-login/bin/gragas" ./cmd/gragas
+          "$RUNNER_TEMP/ssh-login/bin/gragas" version
+
+      - name: Build the rulebook's two releases, by the journeys' fixture
+        timeout-minutes: 25
+        env:
+          CGO_ENABLED: '1'
+          JOURNEY_SOURCES: ${{ runner.temp }}/ssh-login/built
+        run: |
+          mkdir -p "$JOURNEY_SOURCES"
+          go test ./internal/journeys -run '^TestASourceOfTwoReleasesIsMadeToBeServed$' -count 1 -v -timeout 20m
+          for f in name first.version first.sum next.version next.sum; do
+            echo "$f: $(cat "$JOURNEY_SOURCES/$f")"
+          done
+          git -C "$JOURNEY_SOURCES/first.git" tag --list
+          git -C "$JOURNEY_SOURCES/next.git" tag --list
+
+      # What the steps below share. No step starts with an agent: one that wants it names it.
+      - name: Write the steps' helpers and the settings file
+        run: |
+          umask 022
+          cat > "$RUNNER_TEMP/ssh-login/steps.sh" <<'STEPS'
+          W="$RUNNER_TEMP/ssh-login"
+          PATH="$W/bin:$PATH"
+          export GRAGAS_CONFIG="$W/settings.yaml"
+          unset SSH_AUTH_SOCK
+          AGENT="$W/agent.sock"
+          KNOWN=~/.ssh/known_hosts
+          NAME=$(cat "$W/built/name")
+          FIRST=$(cat "$W/built/first.version")
+          FIRST_SUM=$(cat "$W/built/first.sum")
+          NEXT=$(cat "$W/built/next.version")
+          NEXT_SUM=$(cat "$W/built/next.sum")
+
+          fail() { echo "NOT AS IT SHOULD BE: $1"; exit 1; }
+
+          # ends <code> <words>... -- <command>...: runs the command with nothing to read from, shows
+          # what it says, its exit code and its seconds, and fails the step when the code is another
+          # or the words are not said. The code "error" is any but 0, and "any" is any. gragas breaks
+          # its lines at a space, so the words are looked for with the lines joined.
+          ends() {
+            local want=$1 word start
+            local words=()
+            shift
+            while [ "$1" != -- ]; do words+=("$1"); shift; done
+            shift
+            start=$SECONDS
+            code=0
+            "$@" > "$W/said" 2>&1 < /dev/null || code=$?
+            took=$((SECONDS - start))
+            said=$(tr '\n' ' ' < "$W/said" | tr -s ' ')
+            {
+              echo "\$ $*"
+              cat "$W/said"
+              echo "[exit $code after $took s, agent ${SSH_AUTH_SOCK:-none}]"
+            } > "$W/shown"
+            cat "$W/shown"
+            { echo '```text'; cat "$W/shown"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            case "$want" in
+              any) ;;
+              error) [ "$code" -ne 0 ] || fail "exit 0, and an error was wanted" ;;
+              *) [ "$code" -eq "$want" ] || fail "exit $code, and $want was wanted" ;;
+            esac
+            for word in "${words[@]}"; do
+              case "$said" in
+                *"$word"*) ;;
+                *) fail "it does not say: $word" ;;
+              esac
+            done
+          }
+
+          # served <name> <first|next>: a repository of the step's own behind the sshd, so no step
+          # finds a release another one fetched: gragas keeps releases by source. Its URL is $url.
+          served() {
+            git clone -q --bare "$W/built/$2.git" "$W/served/$1.git"
+            url="ssh://$(id -un)@127.0.0.1:2222$W/served/$1.git"
+          }
+
+          # project <name>: a new project's folder, which the step goes to.
+          project() {
+            git init -q -b main "$W/projects/$1"
+            cd "$W/projects/$1"
+            git config user.name 'A Person'
+            git config user.email a@example.test
+          }
+
+          # pinned <url> <content hash or nothing>: the pin of the first release, by hand.
+          pinned() {
+            local sum=
+            if [ -n "$2" ]; then sum="\"content_hash\":\"$2\","; fi
+            mkdir -p .gragas
+            printf '{%s"format":1,"rulebook":"%s","source":"%s","tags":["part:base"],"version":"%s"}\n' \
+              "$sum" "$NAME" "$1" "$FIRST" > .gragas/pin.json
+            cat .gragas/pin.json
+          }
+
+          # sourced <source>: the pin with another source, and nothing else changed.
+          sourced() {
+            jq -c --arg source "$1" '.source = $source' .gragas/pin.json > "$W/pin"
+            cp "$W/pin" .gragas/pin.json
+            cat .gragas/pin.json
+          }
+          STEPS
+          mkdir -p "$RUNNER_TEMP/ssh-login/served" "$RUNNER_TEMP/ssh-login/projects"
+          printf 'version: 1\nprograms:\n  git: %s\n  ssh: %s\n' "$(command -v git)" "$(command -v ssh)" \
+            > "$RUNNER_TEMP/ssh-login/settings.yaml"
+          cat "$RUNNER_TEMP/ssh-login/settings.yaml"
+          git --version
+          ssh -V
+          # gragas reads and writes nothing below a folder that others may write, and some images
+          # leave these so.
+          for d in ~/.config ~/.cache ~/.local ~/.local/share ~/.local/state; do
+            if [ -d "$d" ]; then ls -ld "$d"; chmod go-w "$d"; fi
+          done
+
+      - name: Start the sshd and the agent, and make the keys
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          [ -x /usr/sbin/sshd ] || fail "this runner has no /usr/sbin/sshd"
+          mkdir -p -m 700 ~/.ssh
+          for k in ~/.ssh/id_*; do
+            if [ -e "$k" ]; then fail "$k is there already, so no step could say which key logged in"; fi
+          done
+          umask 077
+          ssh-keygen -q -t ed25519 -N '' -C 'host key of the run' -f "$W/host_key"
+          ssh-keygen -q -t ed25519 -N '' -C 'user key of the run' -f "$W/user_key"
+          cp "$W/user_key.pub" "$W/authorized_keys"
+
+          cat > "$W/sshd_config" <<CONFIG
+          ListenAddress 127.0.0.1
+          Port 2222
+          HostKey $W/host_key
+          AuthorizedKeysFile $W/authorized_keys
+          PidFile $W/sshd.pid
+          AuthenticationMethods publickey
+          PubkeyAuthentication yes
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          UsePAM no
+          StrictModes no
+          AllowTcpForwarding no
+          AllowAgentForwarding no
+          X11Forwarding no
+          LogLevel VERBOSE
+          CONFIG
+          /usr/sbin/sshd -t -f "$W/sshd_config"
+          /usr/sbin/sshd -f "$W/sshd_config" -E "$W/sshd.log"
+
+          # The agent alone holds the user's key: the file goes once the agent has it.
+          ssh-agent -a "$AGENT" > "$W/agent.env"
+          SSH_AUTH_SOCK="$AGENT" ssh-add "$W/user_key"
+          rm "$W/user_key"
+          SSH_AUTH_SOCK="$AGENT" ssh-add -l
+
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            if ssh-keyscan -p 2222 127.0.0.1 > "$W/scanned" && [ -s "$W/scanned" ]; then break; fi
+            sleep 1
+          done
+          [ -s "$W/scanned" ] || fail "the sshd does not answer"
+
+      # The host's key is held to the one the job made before it is trusted, and git with ssh, with no
+      # gragas, shows that the server answers: a step that is red below is then not the server's.
+      - name: Trust the host's key, and ask the server with git alone
+        id: ready
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          grep -v '^#' "$W/scanned" > "$W/host_line"
+          [ "$(awk '{print $2, $3}' "$W/host_line")" = "$(awk '{print $1, $2}' "$W/host_key.pub")" ] || fail "the scanned key is not the host's"
+          touch "$KNOWN"
+          chmod 600 "$KNOWN"
+          cat "$W/host_line" >> "$KNOWN"
+          served control first
+          export SSH_AUTH_SOCK="$AGENT"
+          ends 0 "refs/tags/v$FIRST" -- git ls-remote --tags "$url"
+
+      - name: a. The key in an agent alone, and the release is fetched
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          served a first
+          project a
+          export SSH_AUTH_SOCK="$AGENT"
+          pinned "$url" ''
+          ends 0 'nothing was kept' "$FIRST_SUM" -- gragas fetch --apply
+          pinned "$url" "$FIRST_SUM"
+          ends 0 'is fetched' "$FIRST_SUM" -- gragas fetch --apply
+          ends 0 'nothing to do' -- gragas fetch --apply
+
+      - name: b. No agent and no key file, and the fetch ends with the reason
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          served b first
+          project b
+          pinned "$url" "$FIRST_SUM"
+          ends error 'Permission denied' -- gragas fetch --apply
+          [ "$took" -lt 60 ] || fail "it took $took s"
+          case "$said" in
+            *assphrase*|*assword:*|*'yes/no'*) fail 'it asked a question' ;;
+            *ssh-keyscan*) fail 'it blames the host key, which is known' ;;
+          esac
+
+      - name: c. The host's key not in known_hosts, and the fetch is refused
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          served c first
+          project c
+          export SSH_AUTH_SOCK="$AGENT"
+          pinned "$url" "$FIRST_SUM"
+          cp "$KNOWN" "$W/known_hosts.whole"
+          trap 'cp "$W/known_hosts.whole" "$KNOWN"' EXIT
+          ssh-keygen -R '[127.0.0.1]:2222' -f "$KNOWN"
+          cp "$KNOWN" "$W/known_hosts.before"
+          ends 5 known_hosts 'ssh-keyscan -p 2222 127.0.0.1' -- gragas fetch --apply
+          cmp "$W/known_hosts.before" "$KNOWN" || fail 'known_hosts was changed'
+          # The line it names, the key held to the host's own, and the line added by hand.
+          ssh-keyscan -p 2222 127.0.0.1 > "$W/scanned"
+          grep -v '^#' "$W/scanned" > "$W/host_line"
+          [ "$(awk '{print $2, $3}' "$W/host_line")" = "$(awk '{print $1, $2}' "$W/host_key.pub")" ] || fail "the scanned key is not the host's"
+          cat "$W/host_line" >> "$KNOWN"
+          ends 0 'is fetched' "$FIRST_SUM" -- gragas fetch --apply
+
+      - name: d. init from a source only the agent opens
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          served d first
+          project d
+          export SSH_AUTH_SOCK="$AGENT"
+          ends 2 'could not be listed' 'Permission denied' 'ssh agent' --version --from -- \
+            gragas init --kind project --rulebook "$NAME" --from "$url" --parts base --apply
+          [ ! -e .gragas ] || fail 'the init that ended early wrote .gragas'
+          ends 0 'done' -- \
+            gragas init --kind project --rulebook "$NAME" --from "$url" --version "$FIRST" --parts base --apply
+          cat .gragas/pin.json
+          grep -F "$FIRST_SUM" .gragas/pin.json
+
+      - name: f. An upgrade through a clone and back
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          served f first
+          project f
+          export SSH_AUTH_SOCK="$AGENT"
+          ends 0 'done' -- \
+            gragas init --kind project --rulebook "$NAME" --from "$url" --version "$FIRST" --parts base --apply
+          printf "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n" > Taskfile.yml
+          git add -A
+          git commit -q -m 'the project on the first release'
+          # The next release is published.
+          git -C "$W/served/f.git" fetch -q "$W/built/next.git" "refs/tags/v$NEXT:refs/tags/v$NEXT"
+          ends 4 'could not be listed' 'Permission denied' clone -- gragas upgrade
+
+          # 1. An up-to-date clone's folder as the source, and the upgrade.
+          ends 0 -- git clone "$url" "$W/projects/f-clone"
+          sourced "$W/projects/f-clone"
+          ends 6 "$FIRST" "$NEXT" -- gragas upgrade
+          ends 0 'done' -- gragas upgrade --apply
+          # 2. The ssh:// source back.
+          sourced "$url"
+          ends 4 'gragas fetch --apply' -- gragas check
+          # 3. The fetch, from the ssh:// source.
+          ends 0 'is fetched' "$NEXT_SUM" -- gragas fetch --apply
+          ends 0 'done' -- gragas check
+          grep -F "\"version\":\"$NEXT\"" .gragas/pin.json
+          grep -F "$NEXT_SUM" .gragas/pin.json
+
+      # programs.git is a script that runs the real git as it was asked and notes, for each run,
+      # whether the agent's variable was there, git's exit code and the arguments. gragas itself has
+      # the agent in its environment throughout.
+      - name: g. The agent's variable goes to the ssh:// fetch alone
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 10
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          umask 022
+          mkdir "$W/noting"
+          cat > "$W/noting/git" <<NOTING
+          #!/bin/sh
+          if [ -n "\${SSH_AUTH_SOCK+set}" ]; then agent=set; else agent=unset; fi
+          "$(command -v git)" "\$@"
+          code=\$?
+          echo "agent \$agent, exit \$code: \$*" >> "$W/noted"
+          exit \$code
+          NOTING
+          chmod 755 "$W/noting/git"
+          cat "$W/noting/git"
+          printf 'version: 1\nprograms:\n  git: %s\n  ssh: %s\n' "$W/noting/git" "$(command -v ssh)" > "$W/noting/settings.yaml"
+          export GRAGAS_CONFIG="$W/noting/settings.yaml"
+          export SSH_AUTH_SOCK="$AGENT"
+          served g first
+
+          project g-ssh
+          pinned "$url" "$FIRST_SUM"
+          ends 0 'is fetched' -- gragas fetch --apply
+
+          # The https:// source is a public repository and no rulebook, so how these two end says
+          # nothing: what git was run with does.
+          https="https://github.com/$GITHUB_REPOSITORY"
+          project g-https
+          mkdir .gragas
+          printf '{"format":1,"rulebook":"example","source":"%s","tags":["part:base"],"version":"%s"}\n' "$https" "$HTTPS_VERSION" > .gragas/pin.json
+          ends any -- gragas fetch --apply
+          project g-https-list
+          ends any -- gragas init --kind project --rulebook example --from "$https" --parts base
+
+          { echo '```text'; cat "$W/noted"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$W/noted"
+          # gragas gives every git a setting whose name starts with fetch (fetch.recurseSubmodules), so the
+          # command is looked for as a word of its own: without that a listing would pass for a fetch.
+          echo 'the fetch from the ssh:// source, with the agent:'
+          grep -E '^agent set, exit 0: .* fetch .*ssh://' "$W/noted" || fail 'no fetch from the ssh:// source had the agent'
+          echo 'the fetch from the https:// source, without it:'
+          grep -E '^agent unset, exit 0: .* fetch .*https://' "$W/noted" || fail 'no fetch from the https:// source went through without the agent'
+          echo 'the listing of the https:// source, without it:'
+          grep -E '^agent unset, exit 0: .* ls-remote .*https://' "$W/noted" || fail 'no listing of the https:// source went through without the agent'
+          # gragas reads the cache's hook settings with what the fetch after it is given, so that one
+          # git config has the agent too: right only when the very next git is the fetch from the
+          # ssh:// source, with the agent. Its exit code is git's word on whether there are any.
+          awk '
+            before != "" {
+              if ($0 !~ /^agent set, exit [0-9]+: .* fetch .*ssh:\/\//) { print before; bad = 1 }
+              before = ""
+            }
+            /^agent set/ && !/ssh:\/\// {
+              if ($0 ~ / config /) { before = $0 } else { print; bad = 1 }
+            }
+            END {
+              if (before != "") { print before; bad = 1 }
+              exit bad
+            }
+          ' "$W/noted" || fail 'a git that asks no ssh:// source had the agent'
+          if grep '^agent set' "$W/noted" | grep 'https://'; then fail 'a git that asks an https:// source had the agent'; fi
+
+      # Last, since it puts a key where every ssh of the account finds it. The step takes it away.
+      - name: e. A default key file with no passphrase, and no agent (reported, not judged)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          . "$RUNNER_TEMP/ssh-login/steps.sh"
+          trap 'rm -f ~/.ssh/id_ed25519 ~/.ssh/id_ed25519.pub' EXIT
+          ssh-keygen -q -t ed25519 -N '' -C 'default key of the run' -f ~/.ssh/id_ed25519
+          cat ~/.ssh/id_ed25519.pub >> "$W/authorized_keys"
+          served e first
+          ends 0 "refs/tags/v$FIRST" -- git ls-remote --tags "$url"
+          project e
+          pinned "$url" "$FIRST_SUM"
+          ends any -- gragas fetch --apply
+          fetched=$code
+          project e-list
+          ends any -- gragas init --kind project --rulebook "$NAME" --from "$url" --parts base
+          listed=$code
+          line="with a default key file and no agent: the fetch ends $fetched (0 is fetched), init without --version ends $listed (6 is a plan, so the versions were listed; 2 is not listed)"
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: What the sshd saw, and the end of the sshd and the agent
+        if: ${{ always() }}
+        run: |
+          W="$RUNNER_TEMP/ssh-login"
+          if [ -f "$W/sshd.log" ]; then cat "$W/sshd.log"; fi
+          if [ -f "$W/sshd.pid" ]; then kill "$(cat "$W/sshd.pid")"; fi
+          if [ -f "$W/agent.env" ]; then
+            . "$W/agent.env"
+            ssh-agent -k
+          fi
