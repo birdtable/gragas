@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -162,7 +163,12 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	bare := maps.Clone(env)
 	bare[homeKey] = filestest.Private(t)
 	r = run(t, book, bare, "release", "tag", folder, "--apply")
-	ends(t, "release tag with no identity", r, 4, "user.name")
+	ends(t, "release tag with no identity", r, 4, "user.name and user.email")
+	for _, step := range []string{`git config --global user.name "Your Name"`, "git config --global user.email you@example.com"} {
+		if !slices.ContainsFunc(strings.Split(r.stdout+r.stderr, "\n"), func(l string) bool { return strings.TrimSpace(l) == step }) {
+			t.Errorf("release tag with no identity: no line is %q alone:\n%s%s", step, r.stdout, r.stderr)
+		}
+	}
 	if got, _, _ := repoState(t, book, env); !maps.Equal(got, refs) {
 		t.Fatalf("a run with no identity changed the refs: %v, want %v", got, refs)
 	}
