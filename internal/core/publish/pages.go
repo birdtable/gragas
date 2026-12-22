@@ -31,7 +31,7 @@ type docsBook struct {
 // value comes from a SELECT over the published tables and views, standing
 // among them: none is worked out here. With them go the rows of every rule and
 // the profile's navigation, and the findings of the links.
-func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile) ([]model.DocsPage, []Finding, error) {
+func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile, beside ...model.DocsPage) ([]model.DocsPage, []Finding, error) {
 	book, err := readDocsBook(ctx, rb, profile)
 	if err != nil {
 		return nil, nil, fmt.Errorf("docs pages: %w", err)
@@ -53,6 +53,8 @@ func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile)
 		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
 	pages := slices.Concat(rules, tags, references, guides)
+	// the pages that are not the rulebook's: listed and anchored like the others
+	pages = append(pages, beside...)
 	slices.SortFunc(pages, func(a, b model.DocsPage) int { return strings.Compare(a.Path, b.Path) })
 	for i := range pages {
 		pages[i].Rendering.Anchors = anchorsOf(pages[i].Data)

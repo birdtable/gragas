@@ -62,19 +62,25 @@ var (
 	sRef      = regexp.MustCompile(`\bS(\d+)\b`)
 )
 
-// readDocs is every Markdown file under docs/, by path from the root.
+// readDocs is every Markdown file under docs/, and every chapter of the
+// handbook the program carries, by path from the root.
 func readDocs() (map[string]string, error) {
 	out := map[string]string{}
 	tree := os.DirFS(root)
-	err := fs.WalkDir(tree, "docs", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+	for _, folder := range []string{"docs", "internal/host/assets/handbook"} {
+		err := fs.WalkDir(tree, folder, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+				return err
+			}
+			b, err := fs.ReadFile(tree, p)
+			out[p] = string(b)
 			return err
+		})
+		if err != nil {
+			return nil, err
 		}
-		b, err := fs.ReadFile(tree, p)
-		out[p] = string(b)
-		return err
-	})
-	return out, err
+	}
+	return out, nil
 }
 
 // readDocWorld is the repository's docs as the checks read them.

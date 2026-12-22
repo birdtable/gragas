@@ -530,6 +530,49 @@
       "json_kind": "explain"
     },
     {
+      "path": "gragas explorer",
+      "state": "built",
+      "positionals": "",
+      "context": "both",
+      "flags": [
+        {
+          "name": "out",
+          "type": "string",
+          "default": "",
+          "usage": "The folder to write into"
+        },
+        {
+          "name": "packaging",
+          "type": "string",
+          "default": "",
+          "usage": "The form of the explorer: element, iframe, standalone"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        }
+      ],
+      "json_kind": "explorer"
+    },
+    {
       "path": "gragas fetch",
       "state": "built",
       "positionals": "",
@@ -565,6 +608,32 @@
         }
       ],
       "json_kind": "fetch"
+    },
+    {
+      "path": "gragas handbook",
+      "state": "built",
+      "positionals": "[chapter]",
+      "context": "anywhere",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        }
+      ],
+      "json_kind": "handbook"
     },
     {
       "path": "gragas init",

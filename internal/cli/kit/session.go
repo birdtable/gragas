@@ -77,7 +77,7 @@ type Operations interface {
 	Presets
 	// Records are the operations of the history, the cache and the journal.
 	Records
-	// Exports are the operations of docs.
+	// Exports are the operations of docs and explorer.
 	Exports
 	// Listings are what the folder holds, listed, and the contract commands'
 	// operations beside them.
@@ -119,6 +119,9 @@ type Listings interface {
 	// explains. An error is a folder that cannot be listed (no rulebook,
 	// findings, a refused or newer upstream set, not ready).
 	Coverage(ctx context.Context) (model.Coverage, error)
+	// Handbook lists the chapters gragas carries about itself, or with a name
+	// gives that one; ok is false for a name no chapter has.
+	Handbook(name string) (got model.Handbook, ok bool, err error)
 }
 
 // EndListing ends a run that lists: under --json the document alone, with the
@@ -216,7 +219,7 @@ type Presets interface {
 	ReleaseTag(ctx context.Context, cmd Cmd, folder string) int
 }
 
-// Exports are the operations of the docs command.
+// Exports are the operations of the docs and explorer commands.
 type Exports interface {
 	// DocsExport writes the rulebook's pages in the form of profile into the
 	// folder out.
@@ -224,4 +227,6 @@ type Exports interface {
 	// DocsAccept shows the fields profile leaves out of the export in out,
 	// and records the yes to them.
 	DocsAccept(ctx context.Context, cmd Cmd, profile, out string) int
+	// ExplorerExport writes the explorer of packaging into the folder out.
+	ExplorerExport(ctx context.Context, packaging, out string) (model.ExplorerExport, error)
 }

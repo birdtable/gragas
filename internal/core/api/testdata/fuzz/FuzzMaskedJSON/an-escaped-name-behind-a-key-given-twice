@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"a\":1}\n{\"a\":\"\\u0071uillfern\",\"a\":1}")

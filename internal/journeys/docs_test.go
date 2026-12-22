@@ -68,6 +68,14 @@ func TestDocsWritesTheExportAndRefusesWhatIsNotItsOwn(t *testing.T) {
 	to := []string{"--profile", "docusaurus", "--out", "site/docs"}
 	export(0, "0 rules exported", to...)
 	first := tree(t, filepath.Join(dir, "site"))
+	// gragas's chapters come with the rulebook's pages, their counts filled in
+	chapter := first["docs/handbook/standings.md"]
+	if !strings.HasPrefix(chapter, "# ") || strings.Contains(chapter, "{{") {
+		t.Errorf("the chapter of the standings is %q", chapter)
+	}
+	if !strings.Contains(first["docs/sidebar.json"], "handbook/standings") {
+		t.Errorf("the navigation lists no chapter:\n%s", first["docs/sidebar.json"])
+	}
 	export(0, "0 files written, 0 removed", to...)
 	if again := tree(t, filepath.Join(dir, "site")); !maps.Equal(first, again) {
 		t.Errorf("a second run changed %v into %v", slices.Sorted(maps.Keys(first)), slices.Sorted(maps.Keys(again)))

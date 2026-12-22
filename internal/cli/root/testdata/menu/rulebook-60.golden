@@ -1,4 +1,5 @@
-  check    Check a project against its rules, or a rulebook
-           against its gate
-  help     Show the help of a command
-  version  Say which build this is
+  handbook  Read gragas's handbook
+  check     Check a project against its rules, or a rulebook
+            against its gate
+  help      Show the help of a command
+  version   Say which build this is

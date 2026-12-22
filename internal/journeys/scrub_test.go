@@ -25,6 +25,9 @@ func scrub(s, dir string) string {
 		s = strings.ReplaceAll(s, dir, "<repo>")
 	}
 	s = goVersion.ReplaceAllString(s, "go<version>")
+	// a checkout where somebody ran task explorer-copy embeds that copy;
+	// explorer_word_test.go holds which word a build says
+	s = strings.ReplaceAll(s, `"explorer": "marked"`, `"explorer": "placeholder"`)
 	s = target.ReplaceAllString(s, "<target>")
 	s = runIDJSON.ReplaceAllString(s, `"run": "<run>"`)
 	return runIDText.ReplaceAllString(s, "(run <run>)")
@@ -48,6 +51,8 @@ func TestScrubChangesOnlyWhatMovesWithTheMachine(t *testing.T) {
 		{"a count stays", "1,003 entries in 154 files", "", "1,003 entries in 154 files"},
 		{"a run word stays", "the run id is 3d2e0a7b", "", "the run id is 3d2e0a7b"},
 		{"no folder named", "in /work/x1", "", "in /work/x1"},
+		{"a built explorer", `"explorer": "marked"`, "", `"explorer": "placeholder"`},
+		{"the word marked alone stays", `"release": "marked"`, "", `"release": "marked"`},
 	} {
 		if got := scrub(tc.in, tc.dir); got != tc.want {
 			t.Errorf("%s: scrub(%q) = %q, want %q", tc.name, tc.in, got, tc.want)

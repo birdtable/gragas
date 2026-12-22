@@ -235,6 +235,8 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `element/compose.ts` | the explorer workspace | a build entry of the workspace's element (8.3) |
 | `rows.json` | a written export | the rows `docs` writes into its out folder, and the name of the explorer page's rows, a data block of the page or a file beside a hosted one (8.4) |
 | `index.html` | the explorer workspace | a file of the standalone page `explorer` writes into its out folder |
+| `NOTICES.txt` | the explorer workspace | a file `explorer` writes into its out folder beside the page |
+| `site/index.html` | the explorer workspace | the standalone page of a run of `explorer` that names `site` as its out folder |
 | `rulebook.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `rulebook.jsonl` | a rulebook | a file of the rulebook the engine works on |
 | `structure.yaml` | a rulebook | a file of the rulebook the engine works on |

@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -80,6 +81,16 @@ type pageBook struct {
 	notChecked []map[string]any
 }
 
+// maskedPage is rb, a page's rulebook, with each listed name hidden in what it
+// selects. The mask stands inside the page's book, so PageRows still finds the
+// rows no table holds.
+func maskedPage(rb port.Rulebook, names *format.Names) port.Rulebook {
+	if b, ok := rb.(pageBook); ok {
+		return pageBook{Rulebook: maskedBook{b.Rulebook, names}, notChecked: b.notChecked}
+	}
+	return maskedBook{rb, names}
+}
+
 // notCheckedRows are the rows of the "not-checked" set, none where all was
 // counted.
 func notCheckedRows(standing model.PageStanding) []map[string]any {
@@ -123,10 +134,16 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files [
 // so no text of a rulebook can end the block or open another tag. In JSON a
 // "<" stands only inside a string, where the escape is allowed.
 func PutRows(page, document []byte) ([]byte, error) {
+	return putBlock(page, RowsFile, document)
+}
+
+// putBlock is page with document in its empty block for file, escaped as
+// PutRows says.
+func putBlock(page []byte, file string, document []byte) ([]byte, error) {
 	if !json.Valid(document) {
-		return nil, errors.New("the page's rows are not JSON")
+		return nil, fmt.Errorf("the page's %s is not JSON", file)
 	}
-	open := []byte(`<script type="application/json" data-file="` + RowsFile + `">`)
+	open := []byte(`<script type="application/json" data-file="` + file + `">`)
 	empty := append(bytes.Clone(open), "</script>"...)
 	if bytes.Count(page, open) != 1 || bytes.Count(page, empty) != 1 {
 		return nil, ErrPageBlock

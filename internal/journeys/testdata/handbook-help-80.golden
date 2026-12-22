@@ -1,0 +1,27 @@
+$ gragas handbook --help
+--- stdout
+
+  The handbook is how gragas works, in chapters, carried in the
+  program: it needs no rulebook, no project and no network. Without a
+  chapter it lists them; with one it prints it. --json gives the same
+  as one JSON document. It reads and changes nothing.
+
+    gragas handbook
+    gragas handbook pinning-a-release
+    gragas handbook --json
+
+  USAGE
+
+    gragas handbook [chapter] [--flags]
+
+  FLAGS
+
+    --accessible  Plain questions (ACCESSIBLE)
+    --all         Help lists every command, not only those that run here
+    --config      The settings file (GRAGAS_CONFIG)
+    -h --help     Help for handbook
+    --json        Answer in one JSON document
+    --no-color    No colour (NO_COLOR)
+    --plain       Print plainly: nothing moves
+
+--- stderr

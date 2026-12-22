@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:9ee3e9c0427d14ff1ffa331ce5d4da712938b18a4353f029e33d8e834a17f54c`
+Listing digest: `sha256:1fd2724177858151bb91f3b1c03360d39da034cee992159761d8aab5aba21483`
 
-Listing sum: `873123645846f64ee877d41e9b109d190bd65b6ab55f4c1db0eccb1af0f9c093`
+Listing sum: `01076d1c1db590fa9f7f6b91ff7dc369b809446aab92248042396f973ed44b04`
 
 ## internal/port
 
@@ -206,7 +206,7 @@ Listing sum: `873123645846f64ee877d41e9b109d190bd65b6ab55f4c1db0eccb1af0f9c093`
 
 ## internal/model
 
-916 exported names.
+922 exported names.
 
 - `Acceptance` (type) **experimental**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
@@ -447,9 +447,12 @@ Listing sum: `873123645846f64ee877d41e9b109d190bd65b6ab55f4c1db0eccb1af0f9c093`
 - `ExplainedCell` (type) **experimental**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
 - `ExplainedRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `ExplorerCopy` (type) **experimental**: `` struct{Version string `json:"version"`; Digest string `json:"digest"`; Packagings []ExplorerPackaging `json:"packagings"`} `` - ExplorerCopy is the manifest of the explorer the program embeds.
+- `ExplorerExport` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Released bool `json:"released"`; Version string `json:"version,omitempty"`; Report bool `json:"report"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`} `` - ExplorerExport is how a write of the explorer ended.
+- `ExplorerExportSchema` (const) **experimental**: `= 1` - ExplorerExportSchema is the schema number of ExplorerExport.
 - `ExplorerFile` (type) **experimental**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - ExplorerFile is one file: its path below the packaging's folder, with "/", and the digest of its bytes.
 - `ExplorerLink` (func) **experimental**: `func(base string, id RuleID) string` - ExplorerLink is the address of the rule's view in the explorer that is at base: the explorer's routes are hashes, so the route follows the address as the rulebook writes it, since a host may not take a slash it did not give.
 - `ExplorerPackaging` (type) **experimental**: `` struct{Name string `json:"name"`; Files []ExplorerFile `json:"files"`} `` - ExplorerPackaging is one packaging's files.
+- `ExplorerRequest` (type) **experimental**: `struct{Packaging string; Out, Below string; Here Root; Pinned bool; PinFile string; Report string; NamesFile string; Engine, Run string}` - ExplorerRequest is the request of explorer: the packaging, the folder the explorer goes into, and where the command runs.
 - `Extends` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; SourceRefused bool `json:"-"`; ContentHash Digest `json:"content_hash,omitempty"`} `` - Extends is a parent rulebook at a pin.
 - `Failed` (const) **experimental**: `Word = "failed"` - The eight closing words.
 - `Failure` (type) **experimental**: `struct{}` - A Failure is the engine itself failing: an unreadable settings file, a child that dies, a torn journal.
@@ -567,6 +570,9 @@ Listing sum: `873123645846f64ee877d41e9b109d190bd65b6ab55f4c1db0eccb1af0f9c093`
 - `Grid` (type) **experimental**: `map[BindingRef]Truth` - Grid is the proof grid as a value: the truth of each binding it names.
 - `GroupRule` (type) **experimental**: `struct{ID, Statement, Page string}` - GroupRule is one rule of a group: its id, its statement and the address of its page, empty where the rulebook publishes none.
 - `GuideRef` (type) **experimental**: `struct{Slug string; Title string; URL string; Tag string; Attribution string}` - GuideRef names a guide at one release.
+- `Handbook` (type) **experimental**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Chapters []HandbookChapter `json:"chapters"`} `` - Handbook is the answer of handbook: the chapters the program carries, or the one that was asked for.
+- `HandbookChapter` (type) **experimental**: `` struct{Name string `json:"name"`; Title string `json:"title"`; Text string `json:"text,omitempty"`} `` - HandbookChapter is one chapter.
+- `HandbookSchema` (const) **experimental**: `= 1` - HandbookSchema is the schema number of Handbook.
 - `Heading` (type) **experimental**: `struct{Text string}` - Heading is a line that names the screen: the command and what it is about.
 - `HealthAttentionSize` (const) **experimental**: `= "attention-size"` - The seven health numbers of a release (docs/spec.md S29), in its order.
 - `HealthCompleteness` (const) **experimental**: `= "completeness"` - The seven health numbers of a release (docs/spec.md S29), in its order.
@@ -1054,7 +1060,7 @@ Listing sum: `873123645846f64ee877d41e9b109d190bd65b6ab55f4c1db0eccb1af0f9c093`
 - `TreeSum` (type) **experimental**: `struct{Root Root; Fingerprint string; Files map[string]string}` - TreeSum is what one walk of a release's folder answers: the fingerprint of the tree and the digest of each file it was made from.
 - `TreeSumOf` (func) **experimental**: `func(root Root, fingerprint string, listing []byte) TreeSum` - TreeSumOf is the walk of root that gave fingerprint, read from the listing go-files' treesum hashes: a line for each entry, its kind, its path and, for a file, the hex of its bytes, tabs between.
 - `Trial` (const) **experimental**: `Status = "trial"` - The four statuses.
-- `Trials` (type) **experimental**: `struct{Releases map[RuleID][]string; NotCounted string}` - Trials are the releases that shipped each rule on trial.
+- `Trials` (type) **experimental**: `struct{Releases map[RuleID][]string; NotCounted string; Published string}` - Trials are the releases that shipped each rule on trial.
 - `Truth` (type) **experimental**: `string` - Truth is what the proof says of one binding: the result of its pair, as the proof grid holds it (spec 17.5).
 - `TruthFail` (const) **experimental**: `Truth = "fail"` - The four cells of the proof grid.
 - `TruthNotRun` (const) **experimental**: `Truth = "not run"` - The four cells of the proof grid.
@@ -2315,7 +2321,12 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `5a086caf530fff45f04af4ccff8f75f0712140635fa4d3a697df417a215537db` the manifest records who accepted a set of omitted fields, when and under which plan
 - step `7f835701f7117d7e52016bfd0e6ea8a94b64aad8309331a0df18174b37f352a1` what docs is asked for is a request in the model, as the other commands have theirs
 - step `a35b6e0d49865b5aede807469086056e55ecd4110c60ab5f409ac4c80119b6fb` a yes to omitted fields is a history line of kind docs, which alone holds the plan digest, so the manifest entry no longer does
+- step `c765becb556756cd070cba5dd509a3deaa063635125e8f0ca4720a0e8051ed01` the explorer command is new: it writes the explorer for a rulebook into a folder
+- step `b03f0eb9b8774e28facf171bca03f8f889397ac16d3fc1f3bf5a56ded510dcd1` docs has a form that writes only with --apply, and the explorer command is beside it
+- step `01367dc75f894aae44c6f0a9437146a32c6a368a76acb6a70b8f6b30455bc414` the answer of explorer says whether its page carries the report of the project
 - step `f92cd650691d585f9f64ea27bfdec3bf445d03f24a0ee967e30a7b1f65b88ec3` check lists an edited, stale or missing exported file
+- step `05829c421003d3223245ce214c55dc3d6f6491ab970d7ce7515ff0008eb2cf7e` the join of the explorer's data and command onto the docs export: both sides' exported names, and the answers of the page's rows as the two make them
+- step `9943e02da85a2b6a2e5efb5a19cf6105c23f4a86135575356f090b7e63e3bf93` the answer of handbook is in the model, as the answers of the other commands are: the chapters or the one asked for
 - step `c456f1176d3068c71569bbe293c83851c432350c5f97f59c95ae035d14f98d1d` query says that the history of a release with no bundle was not read: model.QueryAnswer gains NoHistory and model.QueryUnheld carries what such a release cannot answer. Experimental.
 - step `1b8ff58cdf61d71f4fc24cba9b215ed14758a1e9ef621be21e844424473395cb` rule files hold what no tool is proven to check, a file for each part too: model.RuleGroup gains Excluded, and model.RulePage is the one address of a rule's page. Experimental.
 - step `2fcde5f2af895fbcfd989bb390e92816e7aea75bdacc4906a1733256e28ce8e3` model.ProjectCheck gains Nested, the folders check left out as projects of their own, for its closing line; not in the JSON. Experimental.
@@ -2339,3 +2350,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `9372722a780cc627b3ee39f6b8d683be009de5323803a6c4926c5068c1ec16d0` the joined surface of contract 2.1 with the docs export and what landed before it; each one's own step above says what it changes. Experimental.
 - step `4fd810a539828b6fa9f45305d4ccf8d5433680a74e97294bf948ea87208424ee` Contract 2.1 joins the docs export and the drain it stands on: the listing sum takes both sides' changes. Experimental.
 - step `8159088aef694e49c27fd70c2ced2a29de3ce22831d36512f2d58d557f60c293` the join of contract 2.1 with what the drain holds: each step above says what it changes, and no further name is changed or taken out by the join
+- step `623481fb9fa8ac7b0fc00bd51bc905931ae5254d5584de9e6187dcdfc0856d7a` model.Trials gains Published, why the releases were not counted in the engine's own words, for the explorer's page; not in the JSON. Experimental.

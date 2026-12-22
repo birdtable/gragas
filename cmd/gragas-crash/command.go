@@ -53,6 +53,9 @@ type fixedClock struct{ at time.Time }
 
 func (c fixedClock) Now() time.Time { return c.at }
 
+// stamped is the version the crash child is stamped with.
+const stamped = "v0.0.0-crash"
+
 // The two folders of the assets the command tree reads, as cmd/gragas names
 // them.
 const (
@@ -91,7 +94,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	code := root.Execute(ctx, root.Process{
 		Args:        line,
 		Stdout:      stdout,
-		Stamped:     "v0.0.0-crash",
+		Stamped:     stamped,
 		Commit:      theCommit,
 		Config:      cfg,
 		Problem:     problem,
@@ -119,7 +122,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 // world is cmd/gragas's ports, with the clock fixed and the writer and the
 // file journal counted by b.
 func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port.Ports {
-	a := assets.New()
+	a := withStandinCopy(assets.New(), stamped)
 	tree := &hostfs.Tree{}
 	writer, lock := hostfs.Writer{Tree: tree}, &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clk}
 	plugins, trust, bundles := pluginHost(tree, writer, clk, cfg.StateDir, cfg.Mounts)

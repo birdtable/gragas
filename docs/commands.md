@@ -21,6 +21,8 @@ Every command gragas has, from the one registry the program is built from. Any c
 | schema | A | listing | nothing | done | schema |
 | preset | B | plan | presets/<tool>/ files, upstream/<tool>.flat.json, .gragas/presets/<tool>/ files and lock.json in a project | done, findings, declined, refused, not ready | plan |
 | docs | B | listing | the files of --out that rendering-manifest.json names, rendering-manifest.json | done, findings, declined, not ready, refused | docs |
+| explorer | B | listing | the files of --out that rendering-manifest.json names, rendering-manifest.json | done, refused, not ready | explorer |
+| handbook | A | listing | nothing | done | handbook |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | release (tag) | R | plan | <releases>/<version>/, the version and the tested set in the rulebook, and a line of history.jsonl (release), the tag v<version> and its commit (release tag) | done, declined, refused, not ready, busy | plan |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |

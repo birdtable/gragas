@@ -46,7 +46,7 @@ func planDocs(p port.Ports, root model.Root, want docsWanted) (docsPlanned, erro
 		return none, &apply.RefusedError{Reason: fmt.Sprintf("the folder holds pages of the profile %q, not of %q", last.Profile, want.profile),
 			Hint: "export into a new folder"}
 	}
-	if err := notOurs(last, want.nav); err != nil {
+	if err := notWritten(last, want.writes()); err != nil {
 		return none, err
 	}
 	d := docsPlanned{answer: model.DocsExport{Schema: model.DocsExportSchema, Edited: []string{}, Left: []string{}}}
@@ -84,12 +84,24 @@ func planDocs(p port.Ports, root model.Root, want docsWanted) (docsPlanned, erro
 // notOurs refuses a manifest that lists a file no export could have written:
 // its digest alone lets nothing be replaced or removed.
 func notOurs(last *model.RenderingManifest, nav model.DocsNav) error {
+	return notWritten(last, docsWanted{nav: nav}.writes())
+}
+
+// writes says which paths an export of want may replace or remove.
+func (w docsWanted) writes() func(path string) bool {
+	if w.own != nil {
+		return w.own
+	}
+	return func(path string) bool { return publish.Writes(w.nav, path) }
+}
+
+func notWritten(last *model.RenderingManifest, writes func(string) bool) error {
 	if last == nil {
 		return nil
 	}
 	var strange []string
 	for _, r := range last.Renderings {
-		if !publish.Writes(nav, r.Path) {
+		if !writes(r.Path) {
 			strange = append(strange, model.Shown(r.Path))
 		}
 	}

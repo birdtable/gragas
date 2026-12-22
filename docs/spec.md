@@ -516,7 +516,7 @@ The rendering manifest records this placement, and the portal owner accepts it o
 
 - **Purpose.** Show the aggregate truth no docs platform renders, filterable, embeddable, accessible.
 - **Owns.** The twelve views: rules, rule, relations, rulebooks, tools, coverage, standing bars, health, changelog, terms, attention, here. The packagings: standalone, web component, docs plugin, portal plugin, iframe. State in the URL; host theme tokens; the shared render model with domain 6.
-- **Commands.** explorer (both; builds the static bundle for a host and ends "done"; in a project with a report file, the standalone build carries the here view; in a rulebook before its first release, a working bundle from the live model, marked unreleased). The engine serves nothing; the handbook shows how to open the bundle.
+- **Commands.** explorer (both; builds the static bundle for a host and ends "done"; in a project with a report file, the standalone build carries the here view; in a rulebook before its first release, a working bundle from the live model, marked unreleased). The engine serves nothing; the handbook shows how to open the bundle. Its packagings are standalone, iframe and element: element is a folder holding the web component as one script a plain page loads, with the data it reads beside it. The docs and portal plugins are packages a site's build takes, not folders, and read that same data. The standalone and iframe folders hold NOTICES.txt beside index.html, the licence texts of the libraries and fonts they ship; element carries its libraries' texts at the head of its script.
 - **Reads and hands over.** Reads only the contract: one rulebook bundle, and in the standalone packaging one local report file. Hands nothing; it is a reader. Its needs are the proof that the contract is sufficient.
 - **Invariants.** Nothing in a view is computed from anything but the bundle and, for here, the report; every filter is in the URL; standing is never shown by colour alone; the here view exists only in the standalone packaging; the iframe, the web component and the plugins show the rulebook views and say so, the web component naming the view it mounts by an attribute (any of the eleven, the rules view when none) and never offering here; an unreleased bundle shows its mark on every view.
 - **States.** Bundle: loaded, missing, unreleased, of another contract major, older or newer (not ready, naming both versions). Report: none, loaded, from a different release than the bundle (shown with a mark on every affected row).
@@ -615,6 +615,8 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
 | 3 | preset | B | plan | done; findings; declined; refused; not ready |
 | 6 | docs | B | listing | done; findings; declined; not ready; refused |
+| 6 | handbook | A | listing | done |
+| 7 | explorer | B | listing | done; refused; not ready |
 | 4 | prove | R | report (the proof grid) | done; findings; declined; not ready; busy |
 | 5 | release (tag) | R | plan (the folder, written outside the rulebook, and its fingerprint; release tag, one commit of the folder and the annotated tag v<version> on it in the rulebook's repository) | done; declined; refused; not ready; busy |
 | 5 | withdraw | R | plan | done; declined; refused; not ready |
@@ -632,7 +634,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Twenty-five named commands and the bare menu, counting each family once. Nine of them end in a plan: rule, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
+Twenty-seven named commands and the bare menu, counting each family once. Nine of them end in a plan: rule, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
 
 ### 15.2 The five reading commands in a project
 
