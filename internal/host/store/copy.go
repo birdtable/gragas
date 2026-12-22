@@ -90,7 +90,9 @@ type Cache struct {
 
 // WithCache is New with the speed copy: a Load handed at least c.Threshold
 // rows opens c's copy of what it is handed, built first when it is missing
-// or damaged, and a Load handed fewer is New's.
+// or damaged, and a Load handed fewer is New's. The cache keeps the 8 newest
+// copies (keptCopies), whichever rulebook or version they are of, and a build
+// removes the rest.
 //
 // A gate (check in CI, release, prove) loads the files, by New, and never a
 // copy: the digest kept beside a copy shows damage, not a change made on
