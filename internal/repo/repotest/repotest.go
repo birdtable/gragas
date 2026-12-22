@@ -162,7 +162,7 @@ func RunTaskFrom(t *testing.T, root string, inherited []string, taskfile, name s
 	args = append(args, name)
 	args = append(args, settings...)
 	env := append(append(slices.Clone(inherited), gateDir...), "PATH="+bin+string(os.PathListSeparator)+InheritedPath(inherited))
-	out, code := combined(t, proc.Cmd{Path: PinnedTask(t, root, inherited), Args: args, Dir: abs, Env: env, Timeout: runTimeout})
+	out, code := combined(t, proc.Cmd{Path: PinnedTask(t, root, inherited), Args: args, Dir: abs, Env: env, Timeout: runTimeout, Drain: proc.DefaultDrain})
 	// A member's tool (a formatter, node) prints a file with the host's
 	// separator, a backslash on Windows; the checks name a file with forward
 	// slashes, so a member's output is read in that one form on every system.
@@ -183,7 +183,7 @@ const runOutput = 64 << 20
 func combined(t *testing.T, c proc.Cmd) (string, int) {
 	t.Helper()
 	var out bytes.Buffer
-	c.Stdout, c.Stderr, c.MaxOutput, c.Drain = &out, &out, runOutput, proc.DefaultDrain
+	c.Stdout, c.Stderr, c.MaxOutput = &out, &out, runOutput
 	res, err := proc.Run(t.Context(), c)
 	if err != nil {
 		t.Fatalf("%s: %v\n%s", c.Path, err, out.String())
@@ -291,7 +291,7 @@ func GateBinary(t *testing.T, abs string, inherited []string) string {
 	// built with that suffix and handed back slash-separated. GoEXE and ToSlash
 	// are identity on Unix.
 	out := filepath.Join(t.TempDir(), "gragas-dev"+GoEXE(t, inherited))
-	msg, code := combined(t, proc.Cmd{Path: goPath(t), Args: []string{"build", "-trimpath", "-o", out, "./cmd/gragas-dev"}, Dir: abs, Env: inherited, Timeout: runTimeout})
+	msg, code := combined(t, proc.Cmd{Path: goPath(t), Args: []string{"build", "-trimpath", "-o", out, "./cmd/gragas-dev"}, Dir: abs, Env: inherited, Timeout: runTimeout, Drain: proc.DefaultDrain})
 	if code != 0 {
 		t.Fatalf("go build gragas-dev: exit status %d\n%s", code, msg)
 	}
