@@ -128,7 +128,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		root.releases = "releases"
 	}
 	if w.Seed == "tables" {
-		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); r.code != 0 {
+		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 		}
 	}

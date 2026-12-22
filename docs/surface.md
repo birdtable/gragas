@@ -2075,3 +2075,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
 - step `aff920fa9602770bae06e3b5ef39e458ed4c2e3db1b35780e7f610aacadf25c7` the joined surface of rule promote and demote with what the drain carries; each one's own step above says what it changes. Experimental.
 - step `4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a` RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental.
+- step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
+- step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.

@@ -328,3 +328,35 @@ func TestRuleEditSaysWhatMoved(t *testing.T) {
 		}
 	}
 }
+
+// TestRuleNewRefusesAPartNoTagNames: where the rulebook names its parts, a new
+// rule is of one of them.
+// Risk: a mistyped part is taken, and the rule applies to no project.
+func TestRuleNewRefusesAPartNoTagNames(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA)
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": ruleLineA, "tags.jsonl": `{"description":"Go","dimension_id":"part","position":1,"tag_id":"go"}` + "\n"})
+	_, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "og", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	var refused *model.RuleRefused
+	if !errors.As(err, &refused) || !strings.Contains(refused.Msg, `no part "og"`) {
+		t.Fatalf("the plan answered %v, want a refusal that names the part", err)
+	}
+}
+
+// TestRuleNewAddsItsIDToTheIDsFile: a rulebook with ids.lock gets the new id
+// there in the same plan, and an id listed there is not taken again, though no
+// line of rules.jsonl has it.
+// Risk: the file falls behind the rules, or a removed rule's id is reused.
+func TestRuleNewAddsItsIDToTheIDsFile(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA)
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": ruleLineA, "ids.lock": "go.style.1\ngo.style.2"})
+	plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	ruleApplied(t, p, root, plan, err)
+	if got, _ := w.File(root, "ids.lock"); got != "go.style.1\ngo.style.2\ngo.style.3\n" {
+		t.Errorf("ids.lock is %q", got)
+	}
+	if !slices.Contains(plan.Shown, "ids.lock adds: go.style.3") {
+		t.Errorf("the plan does not show the line: %q", plan.Shown)
+	}
+}

@@ -178,9 +178,11 @@ type Kept struct {
 // Persisted is the table of every file gragas keeps.
 func Persisted() []Kept {
 	return []Kept{
-		{Names: []string{"rulebook/rules.json", "rulebook/ids.lock"},
-			Place: InRepository, WrittenBy: "gen --apply", Rebuilt: "yes, by gen --apply from the rulebook's YAML",
+		{Names: []string{"rulebook/rules.json"},
+			Place: InRepository, WrittenBy: "nothing: gen wrote it, and format 3 ended gen", Rebuilt: "no",
 			Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
+		{Names: []string{"ids.lock", "rulebook/ids.lock"}, Place: InRepository, WrittenBy: "rule new, where the rulebook has the file: one line a new rule",
+			Rebuilt: "no, and it lives in the owner's git repository", Durability: "replaced whole, flushed", Built: true},
 		{Names: []string{"*.run.lock", "*.root.lock", "log.lock", "*.lock.holder"}, Place: InState,
 			WrittenBy: "every run that writes: the run lock of its root for its life, the root lock of a root around apply, prove and cache clear, and the log lock around one line of runs.jsonl",
 			Rebuilt:   "not state", Durability: "a kernel advisory lock, and a note of the holder's start time, read for a message alone", Built: true},

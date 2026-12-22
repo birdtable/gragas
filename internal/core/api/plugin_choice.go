@@ -13,9 +13,11 @@ import (
 
 // chosenPlugins opens the plugins installed under root and keeps one of each
 // tool, by tool: the one place a tool's plugin is chosen, for the rankers,
-// the listing, the preset, import and audit alike. The kept plugin is the one
-// whose range serves the version of its tool the tested set names, else
-// the first in the order List gives. Two that both serve the tested version are
+// the listing, the preset, import and audit alike. Of several versions of one
+// plugin the newest alone is opened (newestOf): one that is refused or does not
+// open ends the read, and no older version answers in its place. Of several
+// plugins of one tool the kept one is the one whose range serves the version of
+// the tool the tested set names, else the first in the order List gives. Two that both serve the tested version are
 // an error, for which one answers is not the engine's to pick. What a chosen
 // plugin has no op for is unanswered: no other plugin of the tool takes its
 // place. A plugin that is refused, fails to open or fails to close ends the
@@ -40,12 +42,16 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 		return fail(fmt.Errorf("the plugins installed under %s could not be listed: %w", root, err))
 	}
 	for _, ref := range refs {
-		pl, err := plugins.Open(ctx, string(root), ref)
-		if errors.Is(err, port.ErrNotApproved) {
-			return fail(&UnapprovedPlugin{Ref: ref, Err: err})
-		}
+		newest, err := newestOf(refs, ref.Name)
 		if err != nil {
-			return fail(fmt.Errorf("the plugin %s %s could not be opened: %w", ref.Name, ref.Version, err))
+			return fail(err)
+		}
+		if ref != newest {
+			continue
+		}
+		pl, err := openChosen(ctx, plugins, root, refs, ref)
+		if err != nil {
+			return fail(err)
 		}
 		m := pl.Manifest()
 		kept, taken := by[m.Tool]
@@ -72,6 +78,21 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 		}
 	}
 	return by, refOf, nil
+}
+
+// openChosen opens ref, the newest installed version of its plugin, and says
+// why one did not open.
+func openChosen(ctx context.Context, plugins port.Plugins, root model.Root, refs []model.PluginRef, ref model.PluginRef) (port.Plugin, error) {
+	pl, err := plugins.Open(ctx, string(root), ref)
+	switch {
+	case err == nil:
+		return pl, nil
+	case errors.Is(err, port.ErrNotApproved):
+		return nil, &UnapprovedPlugin{Ref: ref, Err: err}
+	case ctx.Err() == nil && len(versionsOf(refs, ref.Name)) > 1:
+		return nil, newestNotOpened(ref, err)
+	}
+	return nil, fmt.Errorf("the plugin %s %s could not be opened: %w", ref.Name, ref.Version, err)
 }
 
 // testedVersionOf is the version of tool the tested set names, "" for none.

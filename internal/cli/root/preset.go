@@ -99,10 +99,10 @@ func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 func (s *session) presetNotReady(err error) int {
 	var findings *coreapi.FindingsError
 	var stop *model.PresetStop
-	var unapproved *coreapi.UnapprovedPlugin
+	next, byPlugin := coreapi.PluginNext(err)
 	switch {
-	case errors.As(err, &unapproved):
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas plugin approve " + unapproved.Ref.Name + "@" + unapproved.Ref.Version})
+	case byPlugin:
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
 	case errors.As(err, &stop):
 		return s.end(ending{word: stop.Word, what: stop.Why, next: stop.Next})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):

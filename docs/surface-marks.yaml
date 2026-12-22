@@ -647,3 +647,7 @@ changes:
     reason: "the joined surface of rule promote and demote with what the drain carries; each one's own step above says what it changes. Experimental."
   - step: "4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a"
     reason: "RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental."
+  - step: "6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211"
+    reason: "the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental."
+  - step: "9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef"
+    reason: "the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental."
