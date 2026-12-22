@@ -361,12 +361,13 @@ func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 }
 
 // gitIn runs git with args in dir with no config of the account or the
-// system, and fails the test with its output if it does not succeed.
+// system, and fails the test with its exit code, its error and its output if it
+// does not succeed.
 func gitIn(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	stdout, stderr, code, err := configtest.GitRun(t, dir, gittest.Git(dir), args...)
 	if err != nil || code != 0 {
-		t.Fatalf("git %s in %s:\n%s", strings.Join(args, " "), dir, configtest.GoSaid(string(append(stdout, stderr...))))
+		t.Fatalf("git %s in %s: exit code %d, %v\n%s", strings.Join(args, " "), dir, code, err, configtest.GoSaid(string(append(stdout, stderr...))))
 	}
 }
 
