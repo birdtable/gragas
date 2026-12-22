@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"io/fs"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -100,4 +101,53 @@ func TestTheChecksFileIsReadStrictly(t *testing.T) {
 			t.Errorf("ParseHeldChecks(%s) = %v, want %q", data, err, fault)
 		}
 	}
+}
+
+// FuzzHeldChecks: a project's own checks file reads or is refused by its name,
+// with no model, and every check read has a rule, a command and a file.
+// Risk: a panic on a file a repository holds, or a check with nothing to run.
+func FuzzHeldChecks(f *testing.F) {
+	f.Add([]byte(`{"version":1,"checks":[{"rule":"a.b.1","command":"npm run x","wired":{"file":"package.json","name":"x"}}]}`))
+	f.Add([]byte(`{"version":1,"checks":[{"rule":"a.b.1","command":"x","wired":{"file":".husky/pre-commit"}}]}`))
+	f.Add([]byte(`{"version":2}`))
+	f.Add([]byte(`{`))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		got, err := project.ParseHeldChecks("checks.json", data)
+		if err != nil {
+			if !strings.HasPrefix(err.Error(), "checks.json:") || !reflect.DeepEqual(got, model.HeldChecks{}) {
+				t.Fatalf("parse of %q = %+v, %v; want no model and the file named", data, got, err)
+			}
+			return
+		}
+		for _, h := range got.Checks {
+			if h.Rule == "" || h.Command == "" || h.Wired.File == "" {
+				t.Fatalf("parse of %q read %+v", data, h)
+			}
+		}
+	})
+}
+
+// FuzzHeldWiring: whatever a wired file holds, as a package.json, a Taskfile,
+// a lefthook file or a hook script, a check holds its rule or is a fault,
+// never both and never neither.
+// Risk: a panic in a reader of a project's own file, or a check counted twice.
+func FuzzHeldWiring(f *testing.F) {
+	files := []string{"package.json", "Taskfile.yml", "lefthook.yml", ".husky/pre-commit"}
+	f.Add(uint8(0), []byte(`{"scripts":{"x":"npm run x"}}`), "npm run x", "x")
+	f.Add(uint8(1), []byte("tasks:\n  x:\n    cmds:\n      - cmd: npm run x\n"), "npm run x", "x")
+	f.Add(uint8(2), []byte("x:\n  jobs:\n    - run: npm run x\n"), "npm run x", "x")
+	f.Add(uint8(3), []byte("#!/bin/sh\nnpm run x\n"), "npm run x", "")
+	f.Add(uint8(1), []byte("a: &a [*a]\ntasks: *a\n"), "x", "x")
+	f.Fuzz(func(t *testing.T, kind uint8, data []byte, command, name string) {
+		if command == "" {
+			return // ParseHeldChecks refuses a check with no command
+		}
+		file := files[int(kind)%len(files)]
+		h := model.HeldCheck{Rule: "a.b.1", Command: command, Wired: model.HeldWired{File: file, Name: name}}
+		read := heldFiles(map[string]string{file: string(data), "package.json": string(data)})
+		got := project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		if len(got.Held)+len(got.Faults) != 1 {
+			t.Fatalf("%s holding %q, command %q, name %q: %+v", file, data, command, name, got)
+		}
+	})
 }
