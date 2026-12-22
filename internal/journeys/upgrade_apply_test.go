@@ -181,9 +181,10 @@ const (
 )
 
 // TestASecondReleaseIsTaggedFromTheBookTheFirstLeft: the release after the
-// first takes its computed version, and the folder it writes names that one
-// version throughout, so release tag tags it with nothing edited by hand.
-// Risk: a rulebook that can publish its first release and never a second.
+// first takes its computed version, the run that writes its folder raises the
+// rulebook's own version to it, and release tag tags both releases with
+// nothing edited by hand. Risk: a rulebook that can publish its first release
+// and never a second.
 func TestASecondReleaseIsTaggedFromTheBookTheFirstLeft(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
@@ -191,8 +192,44 @@ func TestASecondReleaseIsTaggedFromTheBookTheFirstLeft(t *testing.T) {
 	source := newBuiltSource(t, env, false)
 	first := source.release(t, "")
 	source.moveOn(t, "")
-	if next := source.release(t, first.folder); next.version == first.version {
+	next := source.release(t, first.folder)
+	if next.version == first.version {
 		t.Errorf("the second release is %s, as the first", next.version)
+	}
+	if book := read(t, source.book, "rulebook.yaml"); !strings.Contains(book, "\nversion: "+next.version+"\n") {
+		t.Errorf("rulebook.yaml does not declare release %s:\n%s", next.version, book)
+	}
+}
+
+// TestAReleaseRefusesAVersionThatIsNeitherTheLastNorTheNext: a rulebook that
+// already declares the version the release computes is released, and one that
+// declares a version that is neither the last release's nor the computed one
+// is refused by that version, with no folder written and the rulebook as it
+// was. Risk: a version somebody typed is overwritten unseen, or is published.
+func TestAReleaseRefusesAVersionThatIsNeitherTheLastNorTheNext(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newBuiltSource(t, env, false)
+	first := source.release(t, "")
+	source.moveOn(t, "2.0.0")
+	declared := read(t, source.book, "rulebook.yaml")
+
+	typed := replaced(t, declared, "\nversion: 2.0.0\n", "\nversion: 1.7.0\n", 1)
+	write(t, source.book, "rulebook.yaml", typed)
+	out := t.TempDir()
+	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--package", filepath.Join(source.book, "rulebook.yaml"),
+		"--previous", first.folder, "--apply"), 5, "refused", "rulebook.yaml", "1.7.0", first.version, "2.0.0")
+	if written, err := os.ReadDir(out); err != nil || len(written) != 0 {
+		t.Errorf("a refused release left %d entries in its folder (%v)", len(written), err)
+	}
+	if now := read(t, source.book, "rulebook.yaml"); now != typed {
+		t.Errorf("a refused release changed rulebook.yaml:\n%s", now)
+	}
+
+	write(t, source.book, "rulebook.yaml", declared)
+	if next := source.release(t, first.folder); next.version != "2.0.0" {
+		t.Errorf("the release is %s; want the 2.0.0 the rulebook declares", next.version)
 	}
 }
 
@@ -277,6 +314,47 @@ func TestAnUpgradePlacesThePresetAgainAndLeavesOneAPersonChanged(t *testing.T) {
 	before := filesBelow(t, edited)
 	ends(t, "upgrade over a changed preset", run(t, edited, env, "upgrade", "--apply"), 5, "refused", placedPreset)
 	if now := filesBelow(t, edited); !maps.Equal(now, before) {
+		t.Error("an upgrade that was refused changed the project's files")
+	}
+}
+
+// TestAnUpgradeTakesOverAFileThatIsAlreadyThePresetItPlaces: the next release
+// ships a preset the project's own release did not, and a file is already at
+// the path it is placed at. One that is byte for byte that preset is taken
+// over: the plan says so and the lock holds it. Any other is refused by name,
+// and no file of the project is written. Risk: a file nobody placed is
+// overwritten, or one that is right stops the upgrade.
+func TestAnUpgradeTakesOverAFileThatIsAlreadyThePresetItPlaces(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newBuiltSource(t, env, false)
+	first := source.release(t, "")
+	if _, ships := first.files[releasedPreset]; ships {
+		t.Fatalf("release %s ships %s already", first.version, releasedPreset)
+	}
+	same, other := source.initOn(t, first), source.initOn(t, first)
+	servePresetsWired(t, source.book, func(args ...string) result { return run(t, source.book, env, args...) }, placedWiring)
+	source.moveOn(t, "2.0.0")
+	next := source.release(t, first.folder)
+	preset := next.files[releasedPreset]
+	if preset == "" {
+		t.Fatalf("release %s ships no %s", next.version, releasedPreset)
+	}
+
+	put(t, same, map[string]string{placedPreset: preset})
+	ends(t, "upgrade over the same file", run(t, same, env, "upgrade", "--apply"), 0, "done", placedPreset, "already there")
+	if got := read(t, same, placedPreset); got != preset {
+		t.Errorf("%s is\n%s\nwant it as it was", placedPreset, got)
+	}
+	if !slices.ContainsFunc(projectLockOf(t, same).Tools, func(f struct{ Path, Digest string }) bool { return f.Path == placedPreset }) {
+		t.Errorf("the lock names no %s", placedPreset)
+	}
+
+	put(t, other, map[string]string{placedPreset: "# a file of the team's own\n"})
+	before := filesBelow(t, other)
+	ends(t, "upgrade over another file", run(t, other, env, "upgrade", "--apply"), 5, "refused", placedPreset)
+	if now := filesBelow(t, other); !maps.Equal(now, before) {
 		t.Error("an upgrade that was refused changed the project's files")
 	}
 }
