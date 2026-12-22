@@ -1,11 +1,8 @@
-// The two pairs the engine cannot measure, measured from the colours really
-// drawn: the text of the relations graph, which lies in a drawing whose ground
-// the engine does not find, and the terms page's mark, a symbol with no letter.
-// Both are text, so both owe 4.5 to 1 against the ground under them.
-// The graph's text is measured against that ground, not against an edge's line
-// that crosses it.
+// The pair the engine cannot measure, measured from the colours really drawn:
+// the text of the relations graph, which lies in a drawing whose ground the
+// engine does not find. It owes 4.5 to 1 against the ground under it, not
+// against an edge's line that crosses it.
 
-const symbol = ".gr-terms-mark > [aria-hidden='true']";
 const drawn = ".gr-relations-svg text";
 
 /** A colour's parts as the browser paints it, whatever space it was written in. */
@@ -86,5 +83,5 @@ function onANode(text: Element): boolean {
 export function measured(rule: string, el: Element): boolean {
   if (rule !== "color-contrast") return false;
   if (el.matches(drawn) && onANode(el)) return false;
-  return el.matches(`${drawn}, ${symbol}`) && ratio(el) >= 4.5;
+  return el.matches(drawn) && ratio(el) >= 4.5;
 }

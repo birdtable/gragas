@@ -1,5 +1,6 @@
 // The standalone app's twelve views by their addresses, for the tests that walk
 // every one of them: each drawn over the fixture bundle, and taken down again.
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
   createExplorerClient,
   documentBlocks,
@@ -8,9 +9,7 @@ import {
 import { RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
 import { expect } from "vitest";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
-import { rowsOf } from "../../core/test/rows.ts";
 import {
   createAppRouter,
   createPageHistory,
@@ -72,9 +71,8 @@ export function draw(
   address: string,
   { embed = false }: Readonly<{ embed?: boolean }> = {},
 ): void {
-  inline("bundle.json", bundleText);
+  for (const { file, text } of fixtureDocuments()) inline(file, text);
   inline("report.json", reportText);
-  inline("rows.json", JSON.stringify(rowsOf()));
   const joined = address.includes("?") ? "&" : "?";
   window.location.hash = embed ? `${address}${joined}embed=1` : address;
   const source: DataSource = {

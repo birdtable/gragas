@@ -3,6 +3,7 @@
 // closes exactly one overlay; a row opens at once on its press; no table
 // column is cut at 390 pixels. Each check has a plant here that does the old
 // fault and fails it, so each journey is shown red against a deliberate break.
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
   createExplorerClient,
   documentBlocks,
@@ -14,7 +15,6 @@ import { useEffect, useState, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
 
@@ -41,7 +41,7 @@ function mount(element: ReactElement): void {
 }
 
 function open(hash: string): void {
-  inline("bundle.json", bundleText);
+  for (const { file, text } of fixtureDocuments()) inline(file, text);
   inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {

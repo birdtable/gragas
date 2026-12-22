@@ -2,7 +2,7 @@
 // filtered list in the site's theme from the address in the hash, a reload
 // draws the same, Back returns, a deep link opens a rule, and each of the
 // eleven rulebook views is reachable by the route; the here view is not.
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import { viewIds } from "@gragas/element";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
@@ -19,10 +19,12 @@ const ruleId = "go.errors.1";
 const start = `${window.location.pathname}${window.location.search}`;
 
 const worker = setupWorker(
-  http.get(src, () =>
-    HttpResponse.text(bundleText, {
-      headers: { "Content-Type": "application/json" },
-    }),
+  ...fixtureDocuments().map(({ file, text }) =>
+    http.get(`${new URL(".", src).href}${file}`, () =>
+      HttpResponse.text(text, {
+        headers: { "Content-Type": "application/json" },
+      }),
+    ),
   ),
 );
 const open: { close(): void }[] = [];
