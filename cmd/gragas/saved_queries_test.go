@@ -122,7 +122,7 @@ func TestARulebooksQueryWithAShippedNameIsAFinding(t *testing.T) {
 			t.Error("the rulebook's row replaced the shipped query")
 		}
 	}
-	if !slices.Equal(names, []string{"mine", "rules-for-files"}) {
+	if !slices.Equal(names, []string{"document", "mine", "rules-for-files", "section", "sections"}) {
 		t.Errorf("queries = %q", names)
 	}
 }
