@@ -19,6 +19,7 @@ import {
 } from "../../messages/index.ts";
 import { Banner } from "../../parts/banner/banner.tsx";
 import { Dash } from "../../parts/dash/dash.tsx";
+import { usePortalHome } from "../../parts/portal-home.ts";
 import { EmptyFrame } from "../../parts/empty-frame/empty-frame.tsx";
 import { ErrorFrame } from "../../parts/error-frame/error-frame.tsx";
 import { FilterBar } from "../../parts/filter-bar/filter-bar.tsx";
@@ -126,6 +127,7 @@ function Facet({
   value: string | undefined;
   onChange: (next: string | undefined) => void;
 }>): ReactElement {
+  const [anchor, home] = usePortalHome();
   const items = [
     { value: "", label: say("rules.facet.any") },
     ...[...values].map(([v, count]) => ({
@@ -137,7 +139,7 @@ function Facet({
     })),
   ];
   return (
-    <div data-part="facet" data-facet={name}>
+    <div data-part="facet" data-facet={name} ref={anchor}>
       <span className="gr-facet-label" id={`gr-facet-${name}`}>
         {facetLabel(name)}
       </span>
@@ -154,7 +156,7 @@ function Facet({
         >
           <Select.Value />
         </Select.Trigger>
-        <Select.Portal>
+        <Select.Portal container={home}>
           <Select.Positioner className="gr-facet-positioner" sideOffset={4}>
             <Select.Popup className="gr-facet-popup">
               <Select.List>

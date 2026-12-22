@@ -19,7 +19,7 @@ The file a project takes is `.golangci.yml` in this folder: the shared golangci-
 | gochecknoglobals | arch.ports.12 |
 | gochecknoinits | go.layout.2 |
 | gocognit 20 | code.size.3 |
-| gocritic commentedOutCode | code.comments.3 |
+| gocritic commentedOutCode, filepathJoin, preferFilepathJoin | code.comments.3, arch.ports.24 |
 | gocyclo 30 | code.idioms.4 |
 | godoclint | code.comments.4 |
 | gomoddirectives (`replace-local` refused, `go-version-pattern` and `toolchain-pattern` name a release to the patch) | go.layout.3, go.cycle.3 |

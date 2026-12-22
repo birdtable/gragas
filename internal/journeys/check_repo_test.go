@@ -38,7 +38,7 @@ func repoBook() map[string]string {
 func repoProject(t *testing.T) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = t.TempDir(), ruleEnv(t)
-	copyTree(t, filepath.Join(moduleRoot(), "internal/core/api/testdata/tiers/clean"), dir)
+	copyTree(t, filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "tiers", "clean"), dir)
 	files := map[string]string{
 		".gragas/pin.json": bookPin,
 		"a.go":             "package p\n",

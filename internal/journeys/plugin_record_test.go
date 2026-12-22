@@ -222,7 +222,7 @@ func TestPluginRecordFilesTheCaseAndTheRawOutputAndTheDryRunWritesNothing(t *tes
 	if next.code != 0 {
 		t.Fatalf("a run with no --case: exit %d\n%s%s", next.code, next.stdout, next.stderr)
 	}
-	if _, err := os.Stat(filepath.Join(dir, authorFolder, "testdata/cases/2-findings/request.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, authorFolder, "testdata", "cases", "2-findings", "request.json")); err != nil {
 		t.Errorf("a run with no --case did not take the next free number: %v", err)
 	}
 }
