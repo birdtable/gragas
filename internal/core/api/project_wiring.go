@@ -134,21 +134,31 @@ func lineOrWords(line LineMaker, argv []string) (string, error) {
 // maker quotes it; <path> and <id> are what the agent fills in.
 const PointerLine = "This project's rules are held by gragas: `gragas --help` lists its commands, `gragas status` says where the project stands, `gragas explain <path>` gives the rules a file is held to, and `gragas explain <id>` explains one rule."
 
+// hookSays is what a hook line's place adds: check ends 0 on findings (S40),
+// so a hook that runs it as printed stops nothing.
+const hookSays = ", where check lists the findings and ends 0: name with --fail-on the kinds to stop on"
+
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
-// pointer and the ignore line.
+// pointer and the ignore line. The CI step alone names kinds to fail on: a
+// pin moved with no lock, and an installed file that differs.
 func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	// the words the printed lines run are gragas's own, made by the line maker
 	check, err := lineOrWords(ask.Line, []string{"gragas", "check"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check: %w", err)
 	}
+	ci, err := lineOrWords(ask.Line, []string{"gragas", "check",
+		"--fail-on", string(model.GateUpgradeOwed), "--fail-on", string(model.GateInstalledFileDiffers)})
+	if err != nil {
+		return nil, fmt.Errorf("the line that runs check in CI: %w", err)
+	}
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
 	return []model.WiringLine{
-		hook(model.TierPreCommit, check, "the pre-commit hook"),
-		hook(model.TierPrePush, check, "the pre-push hook"),
-		{Kind: model.WiringCI, Text: check, Where: "one step of your CI"},
+		hook(model.TierPreCommit, check, "the pre-commit hook"+hookSays),
+		hook(model.TierPrePush, check, "the pre-push hook"+hookSays),
+		{Kind: model.WiringCI, Text: ci, Where: "one step of your CI"},
 		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"},
 	}, nil
