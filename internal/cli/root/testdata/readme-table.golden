@@ -1,7 +1,7 @@
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
-| `gragas rule` | Add or change a rule, with its history. Takes new, edit, retire |
+| `gragas rule` | Add or change a rule, with its history. Takes new, edit, promote, demote, retire |
 | `gragas coverage` | List the rules tools hold and those none hold |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
@@ -15,7 +15,7 @@
 | `gragas check` | Check a project against its rules, or a rulebook against its gate |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date |
 | `gragas baseline` | Record today's findings so only new ones fail |
-| `gragas upgrade` | Show the plan of moving a project to a newer release of its rulebook |
+| `gragas upgrade` | Move a project to a newer release of its rulebook |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |
 | `gragas help` | Show the help of a command |

@@ -287,7 +287,10 @@ func (s *session) proveFailed(c *cobra.Command, err error) int {
 // left open or a plugin missing, failed for any other.
 func (s *session) proveNotReady(err error) int {
 	var findings *coreapi.FindingsError
+	next, byPlugin := coreapi.PluginNext(err)
 	switch {
+	case byPlugin:
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.end(ending{word: model.NotReady, what: err.Error() + ". prove proves a rulebook's bindings", next: "gragas init"})
 	case errors.Is(err, coreapi.ErrNoPlugin):

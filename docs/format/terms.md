@@ -17,7 +17,7 @@ Schema: [terms.schema.json](../../internal/host/assets/format/schema/v3/terms.sc
 | `terms[].slug` | yes | The term's slug, the name a statement uses it by |
 | `terms[].definition` | yes | What the term means, in the rulebook's authoritative language |
 | `terms[].literal` | no | The name the term stands for in the world, such as a header name or a package, so a statement can stay neutral. The literal is the one name a rulebook may use bare |
-| `terms[].status` | no | `active` or `retired`; absent is active. A retired term stays in the file, no statement may use it, and its literal allows no bare name. `gragas term retire` sets it, and refuses while a rule uses the term |
+| `terms[].status` | no | `active` or `retired`; absent is active. A retired term stays in the file, no statement may use it, and its literal allows no bare name. No command sets it yet: it is edited by hand |
 
 ## How a statement uses a term
 

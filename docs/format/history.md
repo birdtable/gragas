@@ -6,7 +6,7 @@ as-of: 2026-11-09
 
 # History: history.jsonl
 
-The history is the append-only record of every change to a rule's lifecycle. Every such change is one line, written by the engine with who, when, the digest of the plan the yes accepted and, where one is required, the decision. Nothing is deleted: retire, restore, supersede and undo add lines. The index of [the format](README.md) says how to read a table.
+The history is the append-only record of every change to a rule's lifecycle. Every such change is one line, written by the engine with who, when, the digest of the plan the yes accepted and, where one is required, the decision. Nothing is deleted: a later change adds a line. The index of [the format](README.md) says how to read a table.
 
 The file holds one JSON object per line, and each line is a document of the schema below.
 

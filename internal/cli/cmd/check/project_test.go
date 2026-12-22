@@ -170,6 +170,34 @@ func TestTheProjectDocumentHoldsTheFindingsTheirKindsAndTheRowsNotChecked(t *tes
 	}
 }
 
+// TestTheProjectsOwnSettingsAreListedAndEndNoRun: what a project's own settings
+// add to a placed file is drawn under a heading of its own and stands in the
+// document, and is no finding, whatever kind --fail-on names. Risk: an
+// exclusion a project gives itself that nobody sees, or one that fails the
+// build of a project that may keep it.
+func TestTheProjectsOwnSettingsAreListedAndEndNoRun(t *testing.T) {
+	t.Parallel()
+	own := []model.OwnEntry{{File: ".gragas/presets/examplelint/example.conf", Tool: "examplelint", Key: "exclude:gen", Word: model.OwnAdded,
+		Options: `{"paths":["gen/"]}`, Msg: "examplelint exclude:gen: added, off"}}
+	for _, args := range [][]string{nil, {"--fail-on", "tool-config"}} {
+		s := inProject(model.ProjectCheck{Own: own})
+		runCheck(t, s, args...)
+		e := *s.ended
+		if e.Word != model.Done {
+			t.Errorf("%v: ended %+v; want done", args, e)
+		}
+		if text := strings.Join(strings.Fields(sprint(e.Lead)), " "); !strings.Contains(text, "The project's own settings") || !strings.Contains(text, own[0].Msg) {
+			t.Errorf("%v: the listing holds %s; want the project's own settings under their heading", args, text)
+		}
+	}
+	s := inProject(model.ProjectCheck{Own: own})
+	s.json = true
+	runCheck(t, s)
+	if got, ok := (*s.written).(coreapi.ProjectDoc); !ok || got.Word != "done" || !reflect.DeepEqual(got.Own, own) {
+		t.Errorf("the document is %+v; want done, with %+v", *s.written, own)
+	}
+}
+
 // TestTheProjectDocumentHoldsEmptyListsNeverNil: a clean run, whose lists the
 // root writes as [] and never as null.
 func TestTheProjectDocumentHoldsEmptyListsNeverNil(t *testing.T) {

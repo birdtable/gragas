@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
@@ -232,40 +231,44 @@ func TestTheCopysLintersAreTheConfigsOwn(t *testing.T) {
 // only ones of the tree a new command may change.
 const joined = "internal/cli/root/join_gen.go"
 
-// treeDiff is how the copy differs from the repository: the files it adds, the
-// files it changes and the files it removes, by path from the root. Both
-// sides leave out what leftOut names.
-func treeDiff(t *testing.T, src, dst string) (added, changed, removed []string) {
+// readTree is the text of each regular file under root by its path from root,
+// but for what leftOut names.
+func readTree(t *testing.T, root string) map[string]string {
 	t.Helper()
-	read := func(root string) map[string]string {
-		out := map[string]string{}
-		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(root, p)
-			if err != nil || rel == "." {
-				return err
-			}
-			if leftOut(filepath.ToSlash(rel)) {
-				if d.IsDir() {
-					return fs.SkipDir
-				}
-				return nil
-			}
-			if !d.Type().IsRegular() {
-				return nil
-			}
-			b, err := os.ReadFile(p)
-			out[filepath.ToSlash(rel)] = string(b)
-			return err
-		})
+	out := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			t.Fatal(err)
+			return err
 		}
-		return out
+		rel, err := filepath.Rel(root, p)
+		if err != nil || rel == "." {
+			return err
+		}
+		if leftOut(filepath.ToSlash(rel)) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		out[filepath.ToSlash(rel)] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	before, after := read(src), read(dst)
+	return out
+}
+
+// treeDiff is how the copy at dst differs from what was read of it before: the
+// files it adds, the files it changes and the files it removes, by path from
+// the root.
+func treeDiff(t *testing.T, before map[string]string, dst string) (added, changed, removed []string) {
+	t.Helper()
+	after := readTree(t, dst)
 	for p, text := range after {
 		old, ok := before[p]
 		switch {
@@ -309,17 +312,19 @@ func strays(n newcommand.Name, added, changed, removed []string) []string {
 
 // TestANewCommandChangesNoHandWrittenFileOutsideItsPackage: the generator runs
 // into a copy and task gen's join runs over it; the diff of the copy against
-// the repository holds the new package, the core's files of the same name and
+// itself as laid, before the generator, holds the new package, the core's files of the same name and
 // the generated join, and nothing else (done when 1). Planted: a hand
 // edit of a file of the root, and a file added beside it, are each told.
 func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	dst := t.TempDir()
-	snap := snapshotOf(t, theRepository)
-	if err := check(t.Context(), os.Environ(), snap, dst, &say.Speaker{W: discard{}}); err != nil {
+	// One copy of the tree, read before the generator runs: what another
+	// package writes into the live tree meanwhile is in neither side.
+	if err := copyTree(ctx, os.Environ(), theRepository, dst); err != nil {
 		t.Fatal(err)
 	}
+	before := readTree(t, dst)
 	taken, err := declared(os.DirFS(theRepository))
 	if err != nil {
 		t.Fatal(err)
@@ -328,10 +333,13 @@ func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	if !ok {
 		t.Fatal("no free verb of the base list")
 	}
+	if err := makeCommand(dst, []string{name.Verb}, true, &say.Speaker{W: discard{}}); err != nil {
+		t.Fatal(err)
+	}
 	if out, ok := inCopy(dst, exec.CommandContext(ctx, "go", "run", "./cmd/gragas-dev", "gen", "commands")); !ok {
 		t.Fatalf("the join does not run in the copy:\n%s", out)
 	}
-	added, changed, removed := treeDiff(t, snap, dst)
+	added, changed, removed := treeDiff(t, before, dst)
 	if got := strays(name, added, changed, removed); len(got) > 0 {
 		t.Errorf("the new command touches files that are not its own: %v", got)
 	}
@@ -354,7 +362,7 @@ func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	if err := os.WriteFile(stray, []byte("package root\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	added, changed, removed = treeDiff(t, snap, dst)
+	added, changed, removed = treeDiff(t, before, dst)
 	got := strings.Join(strays(name, added, changed, removed), " ")
 	if !strings.Contains(got, "internal/cli/root/registry_data.go") || !strings.Contains(got, "internal/cli/root/beside.go") {
 		t.Errorf("a hand edit and a file beside it were not told: %q", got)
@@ -373,49 +381,11 @@ func gitIn(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// snapshotOf copies the files git tracks in repo into a temp folder and makes
-// that folder a git work tree of its own, so what the live tree gains while a
-// test runs is not in it: another package's dist, a .plant-* folder, pnpm's
-// run state.
-func snapshotOf(t *testing.T, repo string) string {
-	t.Helper()
-	snap := t.TempDir()
-	// The log lines carry the run's own time stamps, so the copy and git are read apart.
-	t.Log("copying the tree")
-	if err := copyTree(t.Context(), os.Environ(), repo, snap); err != nil {
-		t.Fatal(err)
-	}
-	t.Log("the tree is copied, git starts")
-	gitIn(t, snap, "init", "--quiet")
-	gittest.SetConfig(t, snap, "gc.auto", "0")
-	gittest.SetConfig(t, snap, "maintenance.auto", "false")
-	// The pinned tools' link is left out of the index, as the copy leaves it
-	// out: git reads a junction as a folder and would walk the whole of
-	// .tools, past git's longest path.
-	addTree(t, snap)
-	return snap
-}
-
-// addLimit bounds the one git that adds the whole tree. It reads and hashes
-// every file, which on a busy Windows runner takes past the two minutes
-// configtest.GitRun gives a test's git.
-const addLimit = 8 * time.Minute
-
-// addTree stages all of the copy at dir but the tools' link, in the
-// environment gitIn gives git, under addLimit.
-func addTree(t *testing.T, dir string) {
-	t.Helper()
-	stdout, stderr, code, err := configtest.GitWithin(t, dir, gittest.Git(dir), addLimit, "add", "--force", "--", ".", ":(exclude).tools")
-	if err != nil || code != 0 {
-		t.Fatalf("git add in %s: exit %d, %v:\n%s", dir, code, err, configtest.GoSaid(string(append(stdout, stderr...))))
-	}
-}
-
 // TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater: planted, a file
 // written into the tree before the copy outside the index (a node_modules
 // folder, a dist, a .plant-* folder) is not copied; a file written after it is
-// not in the snapshot or its diff, so no writer beside the test turns it red;
-// a tracked file removed after it is still told as removed.
+// not in the copy or its diff, so no writer beside a test turns it red; a
+// file of the copy removed later is told as removed.
 func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	t.Parallel()
 	repo := t.TempDir()
@@ -439,10 +409,11 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	put("dist/out.js", "x\n")
 	put(".plant-1/f", "x\n")
 
-	snap, dst := snapshotOf(t, repo), t.TempDir()
-	if err := copyTree(t.Context(), os.Environ(), snap, dst); err != nil {
+	dst := t.TempDir()
+	if err := copyTree(t.Context(), os.Environ(), repo, dst); err != nil {
 		t.Fatal(err)
 	}
+	before := readTree(t, dst)
 	for _, rel := range []string{"explorer", "dist", ".plant-1"} {
 		if _, err := os.Stat(filepath.Join(dst, rel)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s was copied: %v", rel, err)
@@ -457,13 +428,13 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	if err := os.Remove(filepath.Join(repo, "a.go")); err != nil {
 		t.Fatal(err)
 	}
-	if added, changed, removed := treeDiff(t, snap, dst); len(added)+len(changed)+len(removed) != 0 {
-		t.Errorf("what came to the live tree after the snapshot is in the diff: added %v, changed %v, removed %v", added, changed, removed)
+	if added, changed, removed := treeDiff(t, before, dst); len(added)+len(changed)+len(removed) != 0 {
+		t.Errorf("what came to the live tree after the copy is in the diff: added %v, changed %v, removed %v", added, changed, removed)
 	}
 	if err := os.Remove(filepath.Join(dst, "pkg", "b.go")); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, removed := treeDiff(t, snap, dst); !slices.Equal(removed, []string{"pkg/b.go"}) {
-		t.Errorf("a file of the snapshot that is not in the copy is told as %v, want [pkg/b.go]", removed)
+	if _, _, removed := treeDiff(t, before, dst); !slices.Equal(removed, []string{"pkg/b.go"}) {
+		t.Errorf("a file taken out of the copy is told as %v, want [pkg/b.go]", removed)
 	}
 }

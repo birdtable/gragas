@@ -1,7 +1,6 @@
 package coreapi
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,14 +10,13 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The two files a rule command changes.
+// The two tables a rule command changes; rule new adds to ids.lock too, where
+// the rulebook has it.
 const (
 	ruleStoreRules   = "rules.jsonl"
 	ruleStoreHistory = "history.jsonl"
@@ -55,6 +53,8 @@ type ruleTarget struct {
 	kind  string
 	argv  []string
 	owner *string
+	// decision is the slug of the decision a step stands on, "" for none.
+	decision string
 }
 
 // ruleChange is a plan before it is numbered: its command's words and its
@@ -77,7 +77,7 @@ type movedLine struct {
 }
 
 // ruleStoreBook is the rulebook as a rule command reads it: the bytes of the
-// two files it may change, the store loaded over every file of the book, and
+// two tables it may change, the store loaded over every file of the book, and
 // the names list its plan is shown through, nil for none. who makes the
 // change, and record makes the line its plan and its entry keep.
 type ruleStoreBook struct {
@@ -118,19 +118,19 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	if err != nil {
 		return nil, err
 	}
+	if err := b.hasPart(req.Part); err != nil {
+		return nil, err
+	}
 	rows, err := b.rows()
 	if err != nil {
 		return nil, err
 	}
-	prefix := req.Part + "." + req.Concern + "."
-	next := 1
-	for _, r := range rows {
-		if n, ok := strings.CutPrefix(string(r.RuleID), prefix); ok {
-			if i, err := strconv.Atoi(n); err == nil && i >= next {
-				next = i + 1
-			}
-		}
+	locked, hasLock, err := b.issued(p, ask.Root)
+	if err != nil {
+		return nil, err
 	}
+	prefix := req.Part + "." + req.Concern + "."
+	next := nextNumber(prefix, rows, strings.Fields(string(locked)))
 	rule := model.StoredRule{RuleID: model.RuleID(prefix + strconv.Itoa(next)), Statement: req.Statement, Strength: req.Strength, Status: model.Proposed, Origin: model.Authored}
 	line, err := jsonl.Marshal(rule)
 	if err != nil {
@@ -139,7 +139,43 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.RuleID), After: model.Lifecycle{Status: rule.Status}, Changed: changedWords(model.StoredRule{}, rule)}
 	w := model.RuleWrite{Path: below(b.dir, ruleStoreRules), Data: line, Append: true, Before: digestOrNone(b.rules)}
 	argv := []string{"gragas", "rule", "new", "--concern", req.Part + "." + req.Concern, "--statement", req.Statement, "--strength", string(req.Strength)}
-	return b.plan(ctx, p, ruleChange{argv: argv, summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, writes: []model.RuleWrite{w}, moved: []movedLine{{file: ruleStoreRules, is: line}}})
+	writes, moved := []model.RuleWrite{w}, []movedLine{{file: ruleStoreRules, is: line}}
+	if hasLock {
+		listed := []byte(string(rule.RuleID) + "\n")
+		writes = append(writes, model.RuleWrite{Path: below(b.dir, format.LockFile), Data: listed, Append: true, Before: digestOrNone(locked)})
+		moved = append(moved, movedLine{file: format.LockFile, is: listed})
+	}
+	return b.plan(ctx, p, ruleChange{argv: argv, summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, writes: writes, moved: moved})
+}
+
+// issued is the book's ids file, and whether the book has one.
+func (b *ruleStoreBook) issued(p port.Ports, root model.Root) ([]byte, bool, error) {
+	data, err := p.Tree.Read(root, below(b.dir, format.LockFile))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, fmt.Errorf("read %s: %w", format.LockFile, err)
+	}
+	return data, true, nil
+}
+
+// nextNumber is the number after the highest that an id of prefix has, among
+// the rules and the listed ids: an id listed is issued, whether a rule still
+// has its line or not.
+func nextNumber(prefix string, rows []model.StoredRule, listed []string) int {
+	for _, r := range rows {
+		listed = append(listed, string(r.RuleID))
+	}
+	next := 1
+	for _, id := range listed {
+		if n, ok := strings.CutPrefix(id, prefix); ok {
+			if i, err := strconv.Atoi(n); err == nil && i >= next {
+				next = i + 1
+			}
+		}
+	}
+	return next
 }
 
 // PlanRuleEdit plans a change of a rule's statement, strength, owner or dates:
@@ -191,83 +227,6 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, ask model.ChangeAsk, who 
 		}
 		return nil
 	})
-}
-
-// ApplyRuleStore writes a plan: its tables first, then the entry, all in one
-// run of the file journal (architecture 5, step 8). A file that is no longer
-// what the plan read is refused and nothing is written over it. A write that
-// fails rolls the run back, so each file is as the plan read it and a rule
-// line never stays without its entry; a run killed between the two files is
-// open in the journal, and recover rolls it back. A roll-back that fails is
-// joined to the cause.
-func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *model.RuleStorePlan) error {
-	return applyWrites(ctx, p, root, journalled{kind: "rule", command: plan.Command, plan: string(plan.Digest)}, plan.Writes)
-}
-
-// journalled is what the file journal keeps of a run of writes: the kind that
-// names the run, its command and the digest of its plan.
-type journalled struct{ kind, command, plan string }
-
-// applyWrites writes each file of writes in one run of the file journal.
-func applyWrites(ctx context.Context, p port.Ports, root model.Root, said journalled, writes []model.RuleWrite) error {
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("apply the %s plan: %w", said.kind, err)
-	}
-	before := make([][]byte, len(writes))
-	for i, w := range writes {
-		cur, err := p.Tree.Read(root, w.Path)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("read %s: %w", w.Path, err)
-		}
-		if digestOrNone(cur) != w.Before {
-			return &model.RuleRefused{Msg: w.Path + " changed since the plan was made", Hint: "run the command again to plan it afresh"}
-		}
-		before[i] = cur
-	}
-	extra, err := apply.ExtraBytes(model.RunExtra{Command: said.command, Plan: said.plan})
-	if err != nil {
-		return fmt.Errorf("the %s run could not be journalled: %w", said.kind, err)
-	}
-	run := fmt.Sprintf("%s-%d-%s", said.kind, p.Clock.Now().UnixNano(), digest.Hex([]byte(said.command))[:8])
-	ch, err := p.FileJournal.Begin(root, run, extra)
-	if err != nil {
-		return fmt.Errorf("the %s run could not be journalled: %w", said.kind, err)
-	}
-	for i, w := range writes {
-		if err := writePlanned(ch, w, before[i]); err != nil {
-			err = fmt.Errorf("write %s: %w", w.Path, err)
-			if back := ch.RollBack(); back != nil {
-				err = errors.Join(err, fmt.Errorf("the %s run could not be rolled back: %w", said.kind, back))
-			}
-			return err
-		}
-	}
-	if err := ch.Done(); err != nil {
-		err = fmt.Errorf("the %s run could not be ended: %w", said.kind, err)
-		if back := ch.RollBack(); back != nil {
-			err = errors.Join(err, fmt.Errorf("the %s run could not be rolled back: %w", said.kind, back))
-		}
-		return err
-	}
-	return nil
-}
-
-// writePlanned puts one write of the plan in place through the run, the file
-// replaced only while it holds what the plan read. The plan was read from this
-// file's bytes, which the digest check holds, so a line goes after them whole.
-func writePlanned(ch port.FileChange, w model.RuleWrite, was []byte) error {
-	holds := ""
-	if was != nil {
-		holds = digest.Hex(was)
-	}
-	if !w.Append {
-		return ch.Replace(w.Path, w.Data, holds)
-	}
-	whole := bytes.Clone(was)
-	if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
-		whole = append(whole, '\n') // a torn last line is ended first
-	}
-	return ch.Replace(w.Path, append(whole, w.Data...), holds)
 }
 
 func validStrength(s model.Strength) bool { return slices.Contains(model.Strengths(), s) }

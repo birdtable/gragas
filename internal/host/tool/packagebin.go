@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/confine"
+	gotrust "github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-proc/proc"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
@@ -198,21 +199,52 @@ func (t *Tool) interpreterIn(dir, name string, in within) (string, error) {
 // is not there matches fs.ErrNotExist; a script that is there with no program
 // to run it is refused by name, so it is never skipped unseen.
 func (t *Tool) resolve(root model.Root, p place, in within) (target, script string, err error) {
-	var program, what string
-	switch {
-	case p.script != nil:
-		script, err = manifestScript(root, p.script, t.cfg.Mounts)
-		program, what = p.script.Interpreter, "the script grant "+hosttrust.Quote(p.script.ID)
-	default:
+	if p.script == nil {
 		target, err = t.trusted(p.path)
 		return target, "", err
 	}
-	if err != nil {
+	if script, err = manifestScript(root, p.script, t.cfg.Mounts); err != nil {
 		return "", "", err
 	}
-	target, err = t.findInterpreter(program, in)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", "", refused(what+" is a script that runs as "+program+", and "+program+" is in no folder of the PATH a run is given", "put "+program+" in a folder of the PATH")
-	}
+	target, err = t.program(p.script.Interpreter, "the script grant "+hosttrust.Quote(p.script.ID), in)
 	return target, script, err
+}
+
+// program is the interpreter name that runs the script what names, as
+// findInterpreter finds it; one in no folder of the PATH is refused by name.
+func (t *Tool) program(name, what string, in within) (string, error) {
+	target, err := t.findInterpreter(name, in)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", refused(what+" is a script that runs as "+name+", and "+name+" is in no folder of the PATH a run is given", "put "+name+" in a folder of the PATH")
+	}
+	return target, err
+}
+
+// runsAs is whether the file at target, the walk's, is a script whose first
+// line names the program name and nothing more: by a path that ends in it, or
+// as the one word after an env. Whether the system reads the line at all is
+// go-files' to say, so it is never one where no #! line is read. An option on
+// the line, which running name with the script alone would drop, another
+// program, and a line that cannot be read or fills maxShebang are not it: the
+// file is then judged and started as the program it is. name "" is none.
+func runsAs(target, name string) bool {
+	if name == "" || !isScript(target) {
+		return false
+	}
+	line, err := firstLine(filepath.FromSlash(target))
+	if err != nil || len(line) >= maxShebang {
+		return false
+	}
+	words := strings.Fields(strings.TrimPrefix(line, "#!"))
+	if len(words) == 2 && path.Base(words[0]) == "env" {
+		return words[1] == name
+	}
+	return len(words) == 1 && path.Base(words[0]) == name
+}
+
+// isScript is whether the system starts the file at target through the
+// program its first line names.
+func isScript(target string) bool {
+	chain, err := gotrust.Interpreters(filepath.FromSlash(target))
+	return err == nil && len(chain) > 0
 }

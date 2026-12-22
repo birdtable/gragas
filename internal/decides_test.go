@@ -834,7 +834,7 @@ func TestAPlantedReadOfADisplayOnlyFieldFails(t *testing.T) {
 
 // TestAReleaseThatDecidesOnItsChangelogFails: internal/core/release is a
 // deciding context, walked now that it exists, so a release fetched and
-// held to its digests that then decides on a changelog entry's version,
+// held to its digests that then decides on the date of a changelog's release,
 // which is display only, fails at its line; deciding on the document's
 // contract, which decides, passes (the clean control). Planted failure:
 // release left out of the deciding contexts, or held as planned once it
@@ -849,12 +849,12 @@ func TestAReleaseThatDecidesOnItsChangelogFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	pkg := w.module + "/internal/core/release"
-	read, err := plantedIn(t, w, pkg, "func f(r mc.ChangelogDocumentReleases) bool {\n\treturn r.Version == \"1.2.3\"\n}\n")
-	if err != nil || !slices.Equal(read.reads, []string{"planted.go:6: a comparison reads ChangelogDocumentReleases.Version"}) {
-		t.Fatalf("a decision on a changelog entry's version in release gave %q, %v; want it read at its line", read.reads, err)
+	read, err := plantedIn(t, w, pkg, "func f(r mc.ChangelogDocumentReleases) bool {\n\treturn r.Date == \"2026-01-02\"\n}\n")
+	if err != nil || !slices.Equal(read.reads, []string{"planted.go:6: a comparison reads ChangelogDocumentReleases.Date"}) {
+		t.Fatalf("a decision on the date of a changelog's release in release gave %q, %v; want it read at its line", read.reads, err)
 	}
 	if got := verdict("internal/core/release", read, decidingContexts(), displayOnly()); len(got) == 0 {
-		t.Error("a decision on a changelog entry's version in release passed; want it failed")
+		t.Error("a decision on the date of a changelog's release in release passed; want it failed")
 	}
 	clean, err := plantedIn(t, w, pkg, "func f(d mc.ChangelogDocument) bool {\n\treturn d.Contract == \"1.4\"\n}\n")
 	if err != nil || len(clean.reads) != 0 {
