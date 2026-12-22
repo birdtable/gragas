@@ -36,7 +36,8 @@ import (
 // started the tests, and crashMainFile the one file whose TestMain may call
 // it: any other would let them, or a name like them, through its isolation.
 // vacuousMain and vacuousMainFile are the same for the root internal's
-// VACUOUS_CHECK.
+// VACUOUS_CHECK, and actionsMain and actionsMainFile for internal/repo/tools'
+// GITHUB_ACTIONS and CI.
 const (
 	crashMain     = "configtest.MainCrash"
 	crashMainFile = "internal/journeys/main_test.go"
@@ -45,6 +46,8 @@ const (
 	crashMainOwner  = "internal/config/testing"
 	vacuousMain     = "configtest.MainVacuous"
 	vacuousMainFile = "internal/layers_test.go"
+	actionsMain     = "configtest.MainActions"
+	actionsMainFile = "internal/repo/tools/main_test.go"
 )
 
 // keepingMain is a Main of configtest that keeps a name beside the shared
@@ -56,6 +59,7 @@ func keepingMains() []keepingMain {
 	return []keepingMain{
 		{crashMain, crashMainFile, "the crash settings"},
 		{vacuousMain, vacuousMainFile, "the vacuous check's flag"},
+		{actionsMain, actionsMainFile, "GITHUB_ACTIONS and CI"},
 	}
 }
 
@@ -72,7 +76,7 @@ func beforeRun() []string {
 	return []string{
 		// configtest.MainContained is Main run again in go-testkit's contain, for
 		// internal/journeys/overflow: it reads nothing before m.Run
-		"os.Exit", "configtest.Main", crashMain, vacuousMain, "configtest.MainContained", "configtest.NoLeaks", "Main", "m.Run",
+		"os.Exit", "configtest.Main", crashMain, vacuousMain, actionsMain, "configtest.MainContained", "configtest.NoLeaks", "Main", "m.Run",
 		"flag.Lookup", "flag.Bool",
 		"blockedChild", "rowChild", "runAsHelper",
 		// host/git's stand-in for git, this test binary rerun under another
@@ -885,6 +889,8 @@ func TestOnlyTheJourneysKeepTheCrashSettings(t *testing.T) {
 		{crashMainFile, vacuousMain, "TestMain calls configtest.MainVacuous, which only internal/layers_test.go may: it keeps the vacuous check's flag"},
 		{vacuousMainFile, crashMain, "TestMain calls configtest.MainCrash, which only internal/journeys/main_test.go may"},
 		{vacuousMainFile, vacuousMain, ""},
+		{vacuousMainFile, actionsMain, "TestMain calls configtest.MainActions, which only internal/repo/tools/main_test.go may: it keeps GITHUB_ACTIONS and CI"},
+		{actionsMainFile, actionsMain, ""},
 	} {
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, c.rel, src(c.main), 0)

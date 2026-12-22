@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -165,6 +166,23 @@ func flipLast(b []byte) []byte {
 	return b
 }
 
+// heldLeftOut is the member off GitHub Actions. It approves plugins, so it runs
+// there alone: anywhere else the plants have nothing to be red on, and the test
+// holds that a clean copy says the step is left out and ends 0. It is false on
+// GitHub Actions, where the plants run. The test never sets the variable, which
+// would approve plugins on a person's machine.
+func heldLeftOut(t *testing.T) bool {
+	t.Helper()
+	if slices.Contains(configtest.Inherited(), "GITHUB_ACTIONS=true") {
+		return false
+	}
+	out, ok := presetRun(t, pluginPresetCopy(t))
+	if !ok || !strings.Contains(out, "left out, since it approves plugins and runs on GitHub Actions alone") {
+		t.Errorf("off GitHub: ok %v, output %q, want a pass saying the step is left out", ok, out)
+	}
+	return true
+}
+
 func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *testing.T) {
 	t.Parallel() // each case runs over a copy of its own, approved in a state folder of its run alone
 	// While the tree holds plugins/lock.yaml and no plugins/lock.json, the
@@ -182,6 +200,9 @@ func TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant(t *te
 			}
 			return
 		}
+	}
+	if heldLeftOut(t) {
+		return
 	}
 	// The rulebook binds changie, goreleaser and gragas too, and no plugin of
 	// theirs is released; the identity lists them in hand_written_presets, so

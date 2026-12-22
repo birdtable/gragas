@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -31,13 +32,19 @@ func FetchPlanAt(ctx context.Context, p port.Ports, start, pinFile string) (mode
 
 // FetchAt is project.Fetch for the project around start: the release is
 // fetched and kept only on the pin's content hash. A release whose hash is
-// not the pin's is a *project.HashRefused, which ends refused; the rest is
+// not the pin's is a *project.HashRefused, and a first pin's that is not what
+// its tag states a *project.TagRefused, which both end refused; the rest is
 // as FetchPlanAt says. The rulebook's withdrawn list is then read at the
 // tip of the release's source and kept in the state file (withdrawnAt).
 func FetchAt(ctx context.Context, p port.Ports, start, pinFile string, ask FetchAsk) (model.Fetch, error) {
-	got, err := project.Fetch(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	got, err := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p), start, pinFile)
 	if err != nil || got.State == model.FetchFolder || ask.State == "" {
 		return got, projectNotReady(err)
 	}
 	return withdrawnAt(ctx, p, start, pinFile, ask, got)
+}
+
+// fetchFrom is what project.Fetch brings a release with, over p.
+func fetchFrom(p port.Ports) project.FetchFrom {
+	return project.FetchFrom{Medium: p.Medium, Remote: p.Remote, Stated: release.TagStates}
 }

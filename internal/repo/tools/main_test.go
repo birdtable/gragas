@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
-func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
+func TestMain(m *testing.M) { os.Exit(configtest.MainActions(m)) }
 
 // root is the module's root, from this package's folder.
 const root = "../../.."

@@ -1,0 +1,4 @@
+{"tag_id":"lang-ts","matcher_kind":"path","pattern":"**/*.ts"}
+{"tag_id":"web","matcher_kind":"dependency","name":"react"}
+{"tag_id":"ts","matcher_kind":"declared","name":"part:ts"}
+{"tag_id":"ui","matcher_kind":"declared","name":"part:ui"}

@@ -13,17 +13,127 @@ import (
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 )
 
-// TestNoCommandSaysARefusedRowWithoutTheNamesMask: every command of the tree,
-// run where a row that holds a listed name is refused by the store or does not
+// The names mask over a refused or unread row: every command of the tree, run
+// where a row that holds a listed name is refused by the store or does not
 // read, says the name on no stream, as text or as JSON. The row stands at HEAD
 // and in the working folder, at HEAD alone, in the folder alone, and at the
-// merge base. A command the tree gains and neither table holds is red, so a new
-// one cannot forget. HEAD and the folder together runs check and validate, the
-// two that read both; a command that opens no rulebook runs once.
+// merge base, each a test of its own, so no one test holds all their time. A
+// command the tree gains and neither table of sayNotEach holds is red, so a new
+// one cannot forget.
 // Risk: a command prints a row's refusal as it came, and the name leaves the
 // machine.
-func TestNoCommandSaysARefusedRowWithoutTheNamesMask(t *testing.T) {
+
+func TestNoCommandSaysARefusedRowWithoutTheNamesMaskAtTheMergeBase(t *testing.T) {
 	t.Parallel()
+	p := namedProject(t)
+	// A base the store refuses, under a HEAD that loads.
+	p.spoil(t, refusedRows)
+	p.commit()
+	p.mend(t)
+	commitHead(t, p.dir)
+	if said := p.sayNot(t, "check"); !strings.Contains(said, "is refused") {
+		t.Errorf("check over a refused base says nothing of it:\n%s", said)
+	}
+	p.sayNot(t, "check", "--sarif")
+	// A base whose rows do not read, which no store refused.
+	p.spoil(t, unreadTake)
+	p.commit()
+	p.mend(t)
+	commitHead(t, p.dir)
+	if said := p.sayNot(t, "check"); !strings.Contains(said, "only a part is taken") {
+		t.Errorf("check over a base that does not read says nothing of it:\n%s", said)
+	}
+}
+
+func TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInHEADAndTheFolder(t *testing.T) {
+	t.Parallel()
+	sayNotOver(t, badPlace{bad: refusedRows, says: rulesFile, head: true, folder: true})
+}
+
+func TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInHEADAlone(t *testing.T) {
+	t.Parallel()
+	sayNotOver(t, badPlace{bad: refusedRows, says: rulesFile, head: true, folder: false})
+}
+
+func TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInTheFolderAlone(t *testing.T) {
+	t.Parallel()
+	sayNotOver(t, badPlace{bad: refusedRows, says: rulesFile, head: false, folder: true})
+}
+
+func TestNoCommandSaysARefusedRowWithoutTheNamesMaskUnreadInHEADAndTheFolder(t *testing.T) {
+	t.Parallel()
+	sayNotOver(t, badPlace{bad: unreadTake, says: partSaid, head: true, folder: true})
+}
+
+func TestNoCommandSaysARefusedRowWithoutTheNamesMaskUnreadInHEADAlone(t *testing.T) {
+	t.Parallel()
+	sayNotOver(t, badPlace{bad: unreadTake, says: partSaid, head: true, folder: false})
+}
+
+func TestNoCommandSaysARefusedRowWithoutTheNamesMaskUnreadInTheFolderAlone(t *testing.T) {
+	t.Parallel()
+	sayNotOver(t, badPlace{bad: unreadTake, says: partSaid, head: false, folder: true})
+}
+
+// What check says of each kind of bad row: the table it refused, or that only
+// a part of one that does not read is taken.
+const (
+	rulesFile = "rules.jsonl"
+	partSaid  = "only a part is taken"
+)
+
+// badPlace is one bad row and where it stands.
+type badPlace struct {
+	bad          badRow
+	says         string
+	head, folder bool
+}
+
+// sayNotOver runs every command over a project with the bad row of c.
+func sayNotOver(t *testing.T, c badPlace) {
+	t.Helper()
+	p := namedProject(t)
+	p.commit()
+	if c.head {
+		p.spoil(t, c.bad)
+		commitHead(t, p.dir)
+		p.mend(t)
+	}
+	if c.folder {
+		p.spoil(t, c.bad)
+	}
+	// Over HEAD and the folder together, check and validate are the two that
+	// read both, and a command that opens no rulebook runs there once.
+	switch {
+	case !c.head || !c.folder:
+		sayNotEach(t, p, false)
+	case c.says == rulesFile:
+		sayNotEach(t, p, true)
+		p.sayNot(t, "validate")
+	default:
+		p.sayNot(t, "validate")
+	}
+	for _, command := range []string{"validate", "check"} {
+		p.sayNot(t, command, "--sarif")
+	}
+	said := p.sayNot(t, "check")
+	want := c.says
+	if !c.folder {
+		want = "HEAD's rulebook could not be read"
+	}
+	if !strings.Contains(said, want) {
+		t.Errorf("check does not say %q:\n%s", want, said)
+	}
+	// check ends on validate's finding, not on an error of its own after it.
+	if code, said := p.run("check"); c.says == rulesFile && c.folder && (code != 1 || strings.Contains(said, "could not be")) {
+		t.Errorf("gragas check over refused tables: exit %d, want the finding\n%s", code, said)
+	}
+}
+
+// sayNotEach runs over p every command of the tree that runs once, or every
+// other one.
+func sayNotEach(t *testing.T, p named, onceOnly bool) {
+	t.Helper()
 	const name = listedName
 	out := t.TempDir()
 	// The arguments each command needs to get as far as it can.
@@ -75,94 +185,17 @@ func TestNoCommandSaysARefusedRowWithoutTheNamesMask(t *testing.T) {
 		t.Fatalf("the command tree: %d commands, %v", len(tree.Commands), err)
 	}
 
-	// each runs every command of the tree that runs once, or every other one.
-	each := func(t *testing.T, onceOnly bool, sayNot func(...string) string) {
-		t.Helper()
-		for _, c := range tree.Commands {
-			args, ok := runs[c.Path]
-			_, runsOnce := once[c.Path]
-			if _, skipped := notRun[c.Path]; skipped || c.State != "built" || ok && runsOnce != onceOnly {
-				continue
-			}
-			if !ok {
-				t.Errorf("%s is in neither table: give its arguments here, or why it cannot run", c.Path)
-				continue
-			}
-			sayNot(append(strings.Fields(c.Path)[1:], args...)...)
+	for _, c := range tree.Commands {
+		args, ok := runs[c.Path]
+		_, runsOnce := once[c.Path]
+		if _, skipped := notRun[c.Path]; skipped || c.State != "built" || ok && runsOnce != onceOnly {
+			continue
 		}
-	}
-
-	t.Run("at the merge base", func(t *testing.T) {
-		t.Parallel()
-		p := namedProject(t)
-		// A base the store refuses, under a HEAD that loads.
-		p.spoil(t, refusedRows)
-		p.commit()
-		p.mend(t)
-		commitHead(t, p.dir)
-		if said := p.sayNot(t, "check"); !strings.Contains(said, "is refused") {
-			t.Errorf("check over a refused base says nothing of it:\n%s", said)
+		if !ok {
+			t.Errorf("%s is in neither table: give its arguments here, or why it cannot run", c.Path)
+			continue
 		}
-		p.sayNot(t, "check", "--sarif")
-		// A base whose rows do not read, which no store refused.
-		p.spoil(t, unreadTake)
-		p.commit()
-		p.mend(t)
-		commitHead(t, p.dir)
-		if said := p.sayNot(t, "check"); !strings.Contains(said, "only a part is taken") {
-			t.Errorf("check over a base that does not read says nothing of it:\n%s", said)
-		}
-	})
-
-	// Each kind of bad row, in HEAD and the working folder as two places.
-	for _, kind := range []struct {
-		name string
-		bad  badRow
-		says string
-	}{{"refused", refusedRows, "rules.jsonl"}, {"unread", unreadTake, "only a part is taken"}} {
-		for _, place := range []struct {
-			name         string
-			head, folder bool
-		}{{"HEAD and the folder", true, true}, {"HEAD alone", true, false}, {"the folder alone", false, true}} {
-			t.Run(kind.name+" in "+place.name, func(t *testing.T) {
-				t.Parallel()
-				p := namedProject(t)
-				p.commit()
-				if place.head {
-					p.spoil(t, kind.bad)
-					commitHead(t, p.dir)
-					p.mend(t)
-				}
-				if place.folder {
-					p.spoil(t, kind.bad)
-				}
-				sayNot := func(args ...string) string { return p.sayNot(t, args...) }
-				both := place.head && place.folder
-				if both {
-					if kind.name == "refused" {
-						each(t, true, sayNot)
-					}
-					p.sayNot(t, "validate")
-				} else {
-					each(t, false, sayNot)
-				}
-				for _, command := range []string{"validate", "check"} {
-					p.sayNot(t, command, "--sarif")
-				}
-				said := p.sayNot(t, "check")
-				want := kind.says
-				if !place.folder {
-					want = "HEAD's rulebook could not be read"
-				}
-				if !strings.Contains(said, want) {
-					t.Errorf("check does not say %q:\n%s", want, said)
-				}
-				// check ends on validate's finding, not on an error of its own after it.
-				if code, said := p.run("check"); kind.name == "refused" && place.folder && (code != 1 || strings.Contains(said, "could not be")) {
-					t.Errorf("gragas check over refused tables: exit %d, want the finding\n%s", code, said)
-				}
-			})
-		}
+		p.sayNot(t, append(strings.Fields(c.Path)[1:], args...)...)
 	}
 }
 

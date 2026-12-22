@@ -657,3 +657,5 @@ changes:
     reason: "model.PresetStop gains Cause and Unwrap: a preset run that stops over a release names the error it stopped on, so its caller can tell a release refused from another stop. Experimental."
   - step: "adcaefb97fdce7426689d9d4c5c73a13b0ebac7bae0920f43b25be461400a80d"
     reason: "the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental."
+  - step: "f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068"
+    reason: "model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental."

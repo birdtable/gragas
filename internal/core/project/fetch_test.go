@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -42,7 +43,13 @@ func plan(t *testing.T, w *porttest.World) (model.Fetch, error) {
 
 func fetch(t *testing.T, w *porttest.World) (model.Fetch, error) {
 	t.Helper()
-	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
+	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, from(w.Ports(), ""), repoDir, pinName)
+}
+
+// from is what Fetch brings a release with over p, each tag stating stated.
+func from(p port.Ports, stated string) project.FetchFrom {
+	return project.FetchFrom{Medium: p.Medium, Remote: p.Remote,
+		Stated: func(model.TagInfo, string, string) (string, error) { return stated, nil }}
 }
 
 // cachedCopy is the world's copy of the release, "" when it holds none.
@@ -172,6 +179,92 @@ func TestFetchOfAFirstPinSaysTheHashAndKeepsNothing(t *testing.T) {
 	}
 }
 
+// TestAFirstPinIsHeldToWhatItsTagStates: a first pin's release whose tag
+// states another fingerprint than its files have is refused at the pin's line,
+// naming both, and so is one whose tag cannot be read, and one fetched with no
+// reader of its tag; none answers a hash to write, and no copy is kept. The
+// same release with the fingerprint its files have answers the hash. A pin
+// with a content_hash is held to that alone.
+func TestAFirstPinIsHeldToWhatItsTagStates(t *testing.T) {
+	t.Parallel()
+	sum := releaseSum(t)
+	other := "t2:" + strings.Repeat("a", 64)
+	run := func(t *testing.T, pin string, stated project.Stated) (model.Fetch, *porttest.World, error) {
+		t.Helper()
+		w := fetchWorld(t, pin)
+		with := from(w.Ports(), "")
+		with.Stated = stated
+		got, err := project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, with, repoDir, pinName)
+		return got, w, err
+	}
+	states := func(hash string, err error) project.Stated {
+		return func(_ model.TagInfo, rulebook, version string) (string, error) {
+			if rulebook != "rulebook" || version != "1.0.0" {
+				return "", fmt.Errorf("asked of release %s of %s, want the pin's", version, rulebook)
+			}
+			return hash, err
+		}
+	}
+	for name, c := range map[string]struct {
+		stated project.Stated
+		says   []string
+	}{
+		"another fingerprint": {states(other, nil), []string{pinName + ":1:", "content hash " + sum, "states the fingerprint " + other}},
+		"one not read":        {states("", errors.New("stated twice")), []string{pinName + ":1:", "content hash " + sum, "stated twice"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, w, err := run(t, firstPin, c.stated)
+			refused, ok := errors.AsType[*project.TagRefused](err)
+			if !ok {
+				t.Fatalf("Fetch = %+v, %v, want a *project.TagRefused", got, err)
+			}
+			if refused.Word() != model.Refused || strings.Contains(refused.Hint(), project.FetchLine) {
+				t.Errorf("Word() = %q, Hint() = %q, want %q and no line that fetches again", refused.Word(), refused.Hint(), model.Refused)
+			}
+			for _, s := range c.says {
+				if !strings.Contains(refused.Observed(), s) {
+					t.Errorf("Observed() = %q, want it to name %q", refused.Observed(), s)
+				}
+			}
+			if got.Sum != "" || got.State == model.FetchFirst {
+				t.Errorf("Fetch = %+v, want no hash to write", got)
+			}
+			if cachedCopy(t, w) != "" {
+				t.Error("the refused copy was kept in the releases cache")
+			}
+		})
+	}
+	t.Run("no reader", func(t *testing.T) {
+		t.Parallel()
+		got, w, err := run(t, firstPin, nil)
+		if err == nil || got.Sum != "" || cachedCopy(t, w) != "" {
+			t.Errorf("Fetch = %+v, %v, want an error, no hash and no copy", got, err)
+		}
+	})
+	t.Run("the fingerprint of its files", func(t *testing.T) {
+		t.Parallel()
+		got, w, err := run(t, firstPin, states(sum, nil))
+		if err != nil || got.State != model.FetchFirst || got.Sum != sum || got.HeldTo != model.FetchHeldToTag || cachedCopy(t, w) != "" {
+			t.Errorf("Fetch = %+v, %v, want the state %q with the sum %s held to the tag and no copy", got, err, model.FetchFirst, sum)
+		}
+	})
+	t.Run("no fingerprint", func(t *testing.T) {
+		t.Parallel()
+		got, _, err := run(t, firstPin, states("", nil))
+		if err != nil || got.Sum != sum || got.HeldTo != model.FetchHeldToNothing {
+			t.Errorf("Fetch = %+v, %v, want the sum %s held to nothing", got, err, sum)
+		}
+	})
+	t.Run("a pin with a content_hash", func(t *testing.T) {
+		t.Parallel()
+		got, _, err := run(t, pinOfRelease(sum), states(other, nil))
+		if err != nil || got.State != model.FetchPlaced || got.Sum != sum || got.HeldTo != "" {
+			t.Errorf("Fetch = %+v, %v, want it placed on the pin's hash, and the tag not named", got, err)
+		}
+	})
+}
+
 // TestFetchOfAFolderHasNothingToFetch: a pin of a folder of the repository
 // names no release, and neither run reaches the Remote, which answers
 // ErrUnavailable to any call.
@@ -186,7 +279,7 @@ func TestFetchOfAFolderHasNothingToFetch(t *testing.T) {
 			return project.FetchPlan(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
 		},
 		"Fetch": func() (model.Fetch, error) {
-			return project.Fetch(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
+			return project.Fetch(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName)
 		},
 	} {
 		got, err := run()
@@ -217,11 +310,11 @@ func TestFetchWithNoGitIsNotReady(t *testing.T) {
 	_, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
 	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
-	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
+	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName)
 	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
 	w.Seed(repoDir, git(map[string]string{pinName: firstPin}))
-	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
+	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName)
 	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
 }

@@ -9,7 +9,7 @@ import {
   tableSql,
   type RuleFile,
   type TableSource,
-} from "../data/loader.ts";
+} from "./loader.ts";
 import { openDuckDB, type OpenDuckDB } from "./duckdb.ts";
 
 const folder = fileURLToPath(

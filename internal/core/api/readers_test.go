@@ -74,6 +74,8 @@ func TestAReadersFileThatIsNotWholeRefusesEveryTool(t *testing.T) {
 		"a slot kind alone":  {"readers:\n  - {tool: a, files: [a.yml], kind: os-files, slot_kind: k}\n", "together, or neither"},
 		"slots elsewhere":    {"readers:\n  - {tool: a, files: [a.yml], kind: entries, slots: [h], slot_kind: k}\n", "has no slots"},
 		"a slot not a key":   {"readers:\n  - {tool: a, files: [a.yml], kind: os-files, slots: [3], slot_kind: k}\n", "not a key"},
+		"files of no config": {"readers:\n  - {tool: a, files: [a.yml], kind: no-config}\n", "names no file"},
+		"a no-config host":   {"readers:\n  - {tool: a, kind: no-config, host: h}\n", "names no file"},
 		"no rows":            {"readers: []\n", "holds no readers"},
 		"not a mapping":      {"- a\n", "no mapping"},
 		"a file that is not": {"readers:\n  - {tool: a, files: [3], kind: k}\n", "is not a name"},

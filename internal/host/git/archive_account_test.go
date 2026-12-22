@@ -1,6 +1,7 @@
 package git_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -139,4 +140,70 @@ func TestAFetchConvertsNoLineEnd(t *testing.T) {
 		t.Errorf("the fetch holds %q, want %q", got, want)
 	}
 	readsNoSettings(t, g, w.home)
+}
+
+// attributed tags attr in w's source: want's files as they are, then, in a
+// commit of its own, a .gitattributes at the path at that says attrs of every
+// .txt beside and below it. It is added to want.
+func attributed(t *testing.T, w remoteWorld, want map[string]string, at, attrs string) {
+	t.Helper()
+	commitAll(t, w.home, w.src, want, "files")
+	want[at] = "*.txt " + attrs + "\n"
+	writeFile(t, filepath.Join(w.src, filepath.FromSlash(at)), want[at])
+	story(t, w.home, w.src, "add", "--", at)
+	story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "attributes")
+	story(t, w.home, w.src, "tag", "attr")
+}
+
+// TestAFetchedFileIsTheTreesWhateverItsAttributes: a release whose own
+// attributes ask for another line end or another encoding in a work tree is
+// fetched, each file as the tag's tree has it: the place's info/attributes,
+// which git reads before a tree's, turns the conversions off. The line end is
+// named here, so every system is asked for what Windows does unasked. Planted
+// failure: place writing no info/attributes, so git archive converts and the
+// release is refused.
+func TestAFetchedFileIsTheTreesWhateverItsAttributes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, at, attrs string }{
+		{"a text file's line end", ".gitattributes", "text eol=crlf"},
+		{"the line end of a file git takes for text", ".gitattributes", "text=auto eol=crlf"},
+		{"a line end named in a folder below", "presets/.gitattributes", "eol=crlf"},
+		{"an encoding", "presets/.gitattributes", "working-tree-encoding=UTF-16LE"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+			want := contracttest.TheRelease()
+			want["presets/b.txt"] = "one\ntwo\n"
+			attributed(t, w, want, c.at, c.attrs)
+			root, err := w.adapter(t).Fetch(t.Context(), w.src, "attr")
+			if err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			if got := fileSet(t, string(root)); !mapsEqual(got, want) {
+				t.Errorf("the fetch holds %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// TestAFetchRefusesAnAttributesFileThatIsALink: a release whose .gitattributes
+// is a link is refused for the link, as one with any other link is, and nothing
+// of the tag is in the cache. The link is put in the index as git keeps one, so
+// no system has to make it. Planted failure: export-ignore taken out of the
+// place's info/attributes.
+func TestAFetchRefusesAnAttributesFileThatIsALink(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	target := filepath.Join(t.TempDir(), "target")
+	writeFile(t, target, ".gitattributes export-ignore")
+	oid := story(t, w.home, w.src, "hash-object", "-w", "--no-filters", "--", filepath.ToSlash(target))
+	story(t, w.home, w.src, "update-index", "--add", "--cacheinfo", "120000,"+oid+",.gitattributes")
+	story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "v2")
+	story(t, w.home, w.src, "tag", "-a", "-m", "v2", "v2")
+	got, err := w.adapter(t).Fetch(t.Context(), w.src, "v2")
+	if _, ok := errors.AsType[*git.Refused](err); !ok || got != "" || !strings.Contains(err.Error(), `".gitattributes"`) {
+		t.Fatalf("Fetch = %q, %v; want a *git.Refused naming .gitattributes", got, err)
+	}
+	noneCached(t, w.rels, story(t, w.home, w.src, "rev-parse", "v2^{commit}"))
 }

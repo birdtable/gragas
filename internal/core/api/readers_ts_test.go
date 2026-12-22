@@ -42,3 +42,25 @@ func TestTheShippedReadersHoldARowForTscAndForEslint(t *testing.T) {
 		t.Errorf("the eslint row names no file")
 	}
 }
+
+// TestTheShippedReadersListTheToolsCheckKnows: the tools whose configs check
+// reads, and those it knows to take none, in the order they are reported.
+// Planted failure: a row is lost or changes its kind with nothing to say so.
+func TestTheShippedReadersListTheToolsCheckKnows(t *testing.T) {
+	t.Parallel()
+	rd := coreapi.LoadReaders(embedded(t).Ports().Assets)
+	if rd.Refused != "" {
+		t.Fatalf("the shipped readers file is refused: %s", rd.Refused)
+	}
+	var got []string
+	for _, r := range rd.Rows {
+		got = append(got, r.Tool+" "+r.Kind)
+	}
+	want := []string{
+		"golangci-lint entries", "tsc entries", "eslint entries", "go no-config", "gitleaks toml-keys",
+		"task task-names", "goreleaser yaml-keys", "changie yaml-keys", "gragas os-files", "gragas os-boundary",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the shipped readers are %q, want %q", got, want)
+	}
+}
