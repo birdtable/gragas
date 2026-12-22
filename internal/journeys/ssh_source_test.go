@@ -11,6 +11,10 @@ import (
 // the test's own.
 const sourcesKey = "JOURNEY_SOURCES"
 
+// sourcesOut is that folder, read before TestMain: the isolated environment the
+// tests run in does not keep the variable.
+var sourcesOut = os.Getenv(sourcesKey)
+
 // TestASourceOfTwoReleasesIsMadeToBeServed: gragas release builds two releases
 // of the base fixture, with no plugin, and they are published to two bare
 // repositories as a rulebook's owner has them: first.git before the second
@@ -20,7 +24,7 @@ const sourcesKey = "JOURNEY_SOURCES"
 // asked for a release nobody built.
 func TestASourceOfTwoReleasesIsMadeToBeServed(t *testing.T) {
 	t.Parallel()
-	out := os.Getenv(sourcesKey)
+	out := sourcesOut
 	if out == "" {
 		out = t.TempDir()
 	}

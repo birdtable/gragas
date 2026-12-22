@@ -40,7 +40,7 @@ concurrency:
 env:
   # The commit whose gragas is tried: this branch adds the two files the step "The product is the
   # commit's" names, and changes no other.
-  BASE: b094ab495e8cd2de1ab2f0aae475ed5b9478b69e
+  BASE: 430239e614cec69f42b54a92de450fd6db3ba067
   # The release of this repository that step g reads over https.
   HTTPS_VERSION: 0.2.0
 
@@ -93,6 +93,9 @@ jobs:
         run: |
           mkdir -p "$JOURNEY_SOURCES"
           go test ./internal/journeys -run '^TestASourceOfTwoReleasesIsMadeToBeServed$' -count 1 -v -timeout 20m
+          for f in name first.version first.sum next.version next.sum first.git/HEAD next.git/HEAD; do
+            [ -s "$JOURNEY_SOURCES/$f" ] || { echo "NOT AS IT SHOULD BE: the test passed and left no $f in $JOURNEY_SOURCES"; exit 1; }
+          done
           for f in name first.version first.sum next.version next.sum; do
             echo "$f: $(cat "$JOURNEY_SOURCES/$f")"
           done
@@ -193,7 +196,7 @@ jobs:
           ssh -V
           # gragas reads and writes nothing below a folder that others may write, and some images
           # leave these so.
-          for d in ~/.config ~/.cache ~/.local ~/.local/share ~/.local/state; do
+          for d in "$(dirname "$RUNNER_TEMP")" "$RUNNER_TEMP" ~/.config ~/.cache ~/.local ~/.local/share ~/.local/state; do
             if [ -d "$d" ]; then ls -ld "$d"; chmod go-w "$d"; fi
           done
 
