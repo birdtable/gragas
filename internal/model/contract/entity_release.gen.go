@@ -32,7 +32,7 @@ type Release struct {
 	// Since contract 1.0.
 	// Absent means null.
 	TestedSet *TestedSet `json:"tested_set,omitempty"`
-	// Display only.
+	// Decides: whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused.
 	// Since contract 1.0.
 	// Absent means null.
 	Health *Health `json:"health,omitempty"`
@@ -119,9 +119,10 @@ func (v *ReleaseBump) fromAt(c canon.Value, at string) error {
 
 // ReleaseAssets is has the shape the schema gives it.
 type ReleaseAssets struct {
+	// relative to the rulebook's folder in the release, with slashes.
 	// Display only.
 	// Since contract 1.0.
-	Path Text `json:"path"`
+	Path Path `json:"path"`
 	// Decides: whether a fetched asset is the one the release lists, so whether it is accepted.
 	// Since contract 1.0.
 	Digest Digest `json:"digest"`
@@ -146,7 +147,7 @@ func (v *ReleaseAssets) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "path", &v.Path, readVia[Text]),
+		field(o, at, "path", &v.Path, readVia[Path]),
 		field(o, at, "digest", &v.Digest, readVia[Digest]),
 	)
 }

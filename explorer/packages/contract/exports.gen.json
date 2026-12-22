@@ -162,6 +162,18 @@
     "summary": ""
   },
   {
+    "name": "Path",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "PathOrEmpty",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "TextOrEmpty",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
@@ -490,6 +502,18 @@
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": "The seven health numbers of a release (entity, spec 16.1)"
+  },
+  {
+    "name": "HealthNumbersName",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HealthNumbersReason",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
   },
   {
     "name": "HealthNumbers",

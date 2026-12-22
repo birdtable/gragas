@@ -5,7 +5,7 @@
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
-import { page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
@@ -75,6 +75,15 @@ function hostStyle(css: string): void {
   added.push(style);
 }
 
+// A host page that sets no colour scheme, so it stays light on a dark system.
+// It has to be said here: the test server puts the views' own CSS in the page,
+// whose tokens and body rule would turn the page dark along with the system.
+function plainHost(): void {
+  hostStyle(
+    ":root { color-scheme: normal !important } body { background: none !important }",
+  );
+}
+
 function shadow(element: Element): ShadowRoot {
   const root = element.shadowRoot;
   if (root === null) throw new Error("the element has no open shadow root");
@@ -133,11 +142,7 @@ describe("the accessibility sweep in a plain host page", () => {
       for (const width of [1440, 390]) {
         test(`${id} in ${theme} at ${String(width)}`, async () => {
           await page.viewport(width, 900);
-          // The element paints no ground: a host that asks for a theme draws
-          // its page in it.
-          hostStyle(
-            `:root { color-scheme: ${theme} } body { background: Canvas; color: CanvasText }`,
-          );
+          plainHost();
           const element = mount({
             src,
             view: id,
@@ -150,6 +155,136 @@ describe("the accessibility sweep in a plain host page", () => {
       }
     }
   }
+});
+
+// The two frames the element draws in place of a view.
+describe("the accessibility sweep of the frames with no view", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+
+  const frames = [
+    { state: "missing", attributes: {} },
+    { state: "refused", attributes: { src, view: "nope" } },
+  ] as const;
+
+  for (const { state, attributes } of frames) {
+    for (const theme of themes) {
+      for (const width of [1440, 390]) {
+        test(`${state} in ${theme} at ${String(width)}`, async () => {
+          await page.viewport(width, 900);
+          plainHost();
+          const element = mount({ ...attributes, "data-theme": theme });
+          await expect
+            .poll(() => find(element, `[data-state="${state}"]`))
+            .not.toBeNull();
+          expect(await findings("view", measured)).toEqual([]);
+        });
+      }
+    }
+  }
+});
+
+describe("a light host page on a dark system", () => {
+  afterAll(async () => {
+    await commands.systemScheme(null);
+  });
+
+  test.each(viewIds)("%s is readable", async (id) => {
+    await commands.systemScheme("dark");
+    plainHost();
+    expect(matchMedia("(prefers-color-scheme: dark)").matches).toBe(true);
+    expect(getComputedStyle(document.documentElement).colorScheme).toBe(
+      "normal",
+    );
+    const element = mount({ src, view: id, rule: ruleId });
+    await ready(element, id);
+    expect(await findings("view", measured)).toEqual([]);
+  });
+
+  test("paints the ground a host sets on the element", async () => {
+    hostStyle(`gragas-explorer { --gr-ground-page: ${hostColour(4, 5, 6)}; }`);
+    const element = mount({ src, view: "terms" });
+    await ready(element, "terms");
+    const root = find(element, "[data-explorer]");
+    if (root === null) throw new Error("no root");
+    expect(getComputedStyle(root).backgroundColor).toBe(hostColour(4, 5, 6));
+  });
+});
+
+// A portal left to itself lands on the host's body, outside the shadow root,
+// where none of the element's styles reach it.
+describe("what the element opens", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+
+  test.each([
+    {
+      name: "a facet's list",
+      width: 1440,
+      press: ".gr-facet-trigger",
+      shows: ".gr-facet-popup",
+    },
+    {
+      name: "the filter sheet",
+      width: 390,
+      press: "[data-part='filter-sheet'] > [data-region='trigger']",
+      shows: "[data-part='filter-sheet'][data-region='sheet']",
+    },
+  ])("$name stays in its shadow root", async ({ width, press, shows }) => {
+    await page.viewport(width, 900);
+    const element = mount({ src, view: "rules" });
+    await ready(element, "rules");
+    const control = find(element, press);
+    if (control === null) throw new Error(`no ${press}`);
+    await userEvent.click(control);
+    await expect.poll(() => find(element, shows)).not.toBeNull();
+    expect(document.querySelector(shows)).toBeNull();
+  });
+
+  // Drawn inside the page, the sheet and its lists share it with whatever the
+  // host draws after the element.
+  test("the sheet and its lists lie over the host's page, and give focus back", async () => {
+    await page.viewport(390, 900);
+    const element = mount({ src, view: "rules" });
+    await ready(element, "rules");
+    const root = shadow(element);
+    const one = (selector: string): HTMLElement => {
+      const found = find(element, selector);
+      if (!(found instanceof HTMLElement)) throw new Error(`no ${selector}`);
+      return found;
+    };
+    const onTop = (selector: string): boolean => {
+      const box = one(selector);
+      const { left, top, width, height } = box.getBoundingClientRect();
+      return box.contains(
+        root.elementFromPoint(left + width / 2, top + height / 2),
+      );
+    };
+    const sheet = "[data-part='filter-sheet'][data-region='sheet']";
+    const open = one("[data-part='filter-sheet'] > [data-region='trigger']");
+    await userEvent.click(open);
+    await expect.poll(() => find(element, sheet)).not.toBeNull();
+    const block = document.createElement("div");
+    block.style.cssText = "position: fixed; inset: 0";
+    document.body.append(block);
+    added.push(block);
+    await expect.poll(() => onTop(sheet)).toBe(true);
+
+    const facet = one(`${sheet} .gr-facet-trigger`);
+    await userEvent.click(facet);
+    await expect.poll(() => find(element, ".gr-facet-popup")).not.toBeNull();
+    await expect.poll(() => onTop(".gr-facet-popup")).toBe(true);
+
+    await userEvent.keyboard("{Escape}");
+    // A closed list stays in the page, hidden.
+    await expect.poll(() => facet.getAttribute("aria-expanded")).toBe("false");
+    await expect.poll(() => root.activeElement).toBe(facet);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => find(element, sheet)).toBeNull();
+    await expect.poll(() => root.activeElement).toBe(open);
+  });
 });
 
 describe("the view attribute", () => {

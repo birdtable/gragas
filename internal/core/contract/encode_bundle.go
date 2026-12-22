@@ -147,7 +147,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 	// the release's assets are the files a project imports from it, each
 	// accepted by its digest: its presets
 	doc.Release.Assets = listed(mapped(b.Presets, func(x model.BundlePreset) mc.ReleaseAssets {
-		return mc.ReleaseAssets{Path: mc.Text(x.Path), Digest: mc.Digest(x.Digest)}
+		return mc.ReleaseAssets{Path: mc.Path(x.Path), Digest: mc.Digest(x.Digest)}
 	}))
 	doc.Release.CheckerCode = mapped(b.Code, func(c model.CheckerRecord) mc.ReleaseCheckerCode {
 		return mc.ReleaseCheckerCode{Name: mc.Slug(c.Name), Publisher: mc.Text(c.Publisher), Digest: mc.Digest(c.Digest)}
@@ -231,23 +231,18 @@ func (w *bundleWriter) derived(doc *mc.BundleDocument) {
 	}
 }
 
-// health is the seven numbers in the contract's shape. A number with no value
-// has no place in it: it is refused, naming the number and its reason, and
-// never written as 0.
+// health is the seven numbers in the contract's shape, each with its value or
+// the reason it has none, never 0 for an absent one. A set that is not the
+// seven is refused, naming each number it is refused over.
 func (w *bundleWriter) health() *mc.Health {
-	if len(w.b.Health) == 0 {
-		w.refuse("the health numbers, of which the bundle holds none")
+	if faults := healthFaults(w.b.Health); len(faults) > 0 {
+		for _, f := range faults {
+			w.refuse("%s", f)
+		}
 		return nil
 	}
-	h := &mc.Health{}
-	for _, n := range w.b.Health {
-		if n.Value == nil {
-			w.refuse("the health number %s, which has no value (%s)", n.Name, n.Reason)
-			continue
-		}
-		h.Numbers = append(h.Numbers, mc.HealthNumbers{Name: mc.Slug(n.Name), Value: *n.Value})
-	}
-	return h
+	h := healthOf(w.b.Health)
+	return &h
 }
 
 func (w *bundleWriter) terms() []mc.Term {
@@ -312,7 +307,7 @@ func (w *bundleWriter) rule(r model.Rule, h model.Held) mc.Rule {
 	if s := r.Scope; s != nil {
 		out.Scope = &mc.RuleScope{
 			Parts: mapped(s.Parts, func(v string) mc.Slug { return mc.Slug(v) }),
-			Paths: mapped(s.Paths, func(v string) mc.Text { return mc.Text(v) }),
+			Paths: mapped(s.Paths, func(v string) mc.Path { return mc.Path(v) }),
 			Kinds: mapped(s.Kinds, func(v string) mc.Slug { return mc.Slug(v) }),
 		}
 	}
@@ -361,7 +356,7 @@ func exemptionsOf(in []model.Exemption) []mc.RuleExemptions {
 	var out []mc.RuleExemptions
 	for _, e := range in {
 		for _, p := range e.Paths {
-			out = append(out, mc.RuleExemptions{Path: mc.TextOrEmpty(p), Reason: mc.Reason(e.Reason)})
+			out = append(out, mc.RuleExemptions{Path: mc.PathOrEmpty(p), Reason: mc.Reason(e.Reason)})
 		}
 		for _, k := range e.Kinds {
 			out = append(out, mc.RuleExemptions{Kind: slugOrNil(k), Reason: mc.Reason(e.Reason)})
@@ -440,7 +435,7 @@ func (w *bundleWriter) binding(rule model.RuleID, x model.Binding) mc.Binding {
 		Rung:       mc.Rung(x.Rung),
 		RunPoint:   mc.RunPoint(x.RunPoint),
 		Remedy:     mc.TextOrEmpty(x.Remedy),
-		PairPath:   mc.TextOrEmpty(x.PairPath),
+		PairPath:   mc.PathOrEmpty(x.PairPath),
 		Checker:    slugOrNil(x.Checker),
 	}
 	if len(x.Options) > 0 {

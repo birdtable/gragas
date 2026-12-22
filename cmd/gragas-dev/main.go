@@ -66,6 +66,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev race-packages [-C dir]
        gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
        gragas-dev pseudo-versions [-C dir]
+       gragas-dev secrets-text --tools dir [-C root] file
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -98,7 +99,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            and before a test starts a browser from it; with --print, print the
            folder's digest and check nothing; with --stale, name the folders of older
            pins and check nothing
-  preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
+  preset-plugins hold root's plugins/lock.json to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
            the run alone (never the account's), and run gragas preset --check over root
            through them; gragas is built from the module here, or with -gragas is the
@@ -156,6 +157,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version or a prerelease
            directly, or replaces a module by one (supply.health.2); a require marked // indirect is left out;
            a file missing or not parsed is red; it reads the files alone, with no network
+  secrets-text  read one text no commit holds yet (a squash's subject and body) for secrets and for private
+           text and listed names, with the pinned hatch and gitleaks of --tools under root's rules, in a
+           repository made for the run and removed after it; 0 only when both readings ran and found nothing
 `
 
 func main() {
@@ -259,6 +263,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runPinCheck(m.environ, args[1:], stdout, stderr)
 		case "landing":
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
+		case "secrets-text":
+			return runSecretsText(ctx, m.environ, args[1:], stdout, stderr)
 		case "race-packages":
 			return runRacePackages(ctx, m.environ, args[1:], stdout, stderr)
 		}

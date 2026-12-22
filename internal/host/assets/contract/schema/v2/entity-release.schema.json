@@ -47,7 +47,8 @@
         ],
         "properties": {
           "path": {
-            "$ref": "common.schema.json#/$defs/text",
+            "$ref": "common.schema.json#/$defs/path",
+            "description": "relative to the rulebook's folder in the release, with slashes",
             "x-introduced": "1.0"
           },
           "digest": {
@@ -111,6 +112,7 @@
         }
       ],
       "x-introduced": "1.0",
+      "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused",
       "default": null
     },
     "format": {

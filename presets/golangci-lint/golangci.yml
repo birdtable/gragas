@@ -384,10 +384,14 @@ linters:
       min-complexity: 20 # code.size.3 (tests excluded below)
 
     gocritic:
-      # code.comments.3: commentedOutCode only.
+      # code.comments.3: commentedOutCode. arch.ports.24: a path's separator
+      # differs by system, so none is written inside a filepath.Join argument
+      # (filepathJoin) or joined on by hand (preferFilepathJoin).
       disable-all: true
       enabled-checks:
         - commentedOutCode
+        - filepathJoin
+        - preferFilepathJoin
 
     gocyclo:
       min-complexity: 30 # code.idioms.4
@@ -722,6 +726,9 @@ linters:
     # linter; golangci-lint v2 reads one loosely by default and drops the whole
     # file. A suppression is a nolint with its reason, counted.
     generated: disable
+    # gates.exemptions.1: a rule here that no longer spares anything is named,
+    # to be taken out.
+    warn-unused: true
     # Keep this list last in the file: a project's own exclusion rules are
     # list items appended below its overrides line.
     rules:

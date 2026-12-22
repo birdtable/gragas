@@ -93,7 +93,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | pin.version | semver | 1.0 | required | to be written |
 | release | entity-release | 1.0 | required | to be written |
 | renderings | array | 1.0 | `[]` | to be written |
-| renderings[].path | text | 1.0 | required | to be written |
+| renderings[].path | path | 1.0 | required | to be written |
 | renderings[].state | enum | 1.0 | required | to be written |
 | run_time | timestamp | 1.0 | required | to be written |
 | sections | array | 1.0 | required | to be written |
@@ -131,7 +131,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | runs[].results[].locations | array | 1.0 | `[]` | to be written |
 | runs[].results[].locations[].physicalLocation | object | 1.0 | required | to be written |
 | runs[].results[].locations[].physicalLocation.artifactLocation | object | 1.0 | required | to be written |
-| runs[].results[].locations[].physicalLocation.artifactLocation.uri | text | 1.0 | required | to be written |
+| runs[].results[].locations[].physicalLocation.artifactLocation.uri | path | 1.0 | required | to be written |
 | runs[].results[].locations[].physicalLocation.region | object | 1.0 | `{}` | to be written |
 | runs[].results[].locations[].physicalLocation.region.startLine |  | 1.0 | `null` | to be written |
 | runs[].results[].message | object | 1.0 | required | to be written |
@@ -171,7 +171,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | key | text | 1.0 | required | to be written |
 | options | object | 1.0 | `{}` | to be written |
 | pair |  | 1.0 | `null` | to be written |
-| pair_path | textOrEmpty | 1.0 | `""` | to be written |
+| pair_path | pathOrEmpty | 1.0 | `""` | to be written |
 | proof |  | 1.0 | `null` | to be written |
 | reason |  | 1.0 | `null` | to be written |
 | remedy | textOrEmpty | 1.0 | `""` | to be written |
@@ -258,8 +258,9 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
-| numbers[].name | slug | 1.0 | required | one of the seven names above, in that order |
-| numbers[].value | number | 1.0 | required | the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, is null with a reason and never 0; a rulebook with no rules shows every number as "no rules" |
+| numbers[].name | enum | 1.0 | required | one of the seven names above, in that order; each stands once in every release, whether or not it has a value |
+| numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". A number with another number's reason is refused |
+| numbers[].value |  | 1.0 | `null` | the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, has a reason in place of a value and is never 0 |
 | resolved | boolean | 1.0 | `false` | true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54) |
 
 ## entity-history-entry
@@ -299,10 +300,10 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | rekeyed[].slug | slug | 1.0 | required | to be written |
 | rekeyed[].state | enum | 1.0 | required | to be written |
 | renderings | array | 1.0 | `[]` | to be written |
-| renderings[].path | text | 1.0 | required | to be written |
+| renderings[].path | path | 1.0 | required | to be written |
 | renderings[].what | enum | 1.0 | required | to be written |
 | writes | array | 1.0 | required | to be written |
-| writes[].path | text | 1.0 | required | to be written |
+| writes[].path | path | 1.0 | required | to be written |
 | writes[].what | text | 1.0 | required | to be written |
 
 ## entity-preset
@@ -358,7 +359,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 |---|---|---|---|---|
 | assets | array | 1.0 | `[]` | to be written |
 | assets[].digest | digest | 1.0 | required | to be written |
-| assets[].path | text | 1.0 | required | to be written |
+| assets[].path | path | 1.0 | required | to be written |
 | bump | enum | 1.0 | required | to be written |
 | checker_code | array | 1.0 | `[]` | to be written |
 | checker_code[].digest | digest | 1.0 | required | to be written |
@@ -385,7 +386,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | renderings[].omissions[].what | text | 1.0 | required | to be written |
 | renderings[].omissions[].when | timestamp | 1.0 | required | to be written |
 | renderings[].omissions[].who | text | 1.0 | required | to be written |
-| renderings[].path | text | 1.0 | required | to be written |
+| renderings[].path | path | 1.0 | required | to be written |
 | renderings[].rules | array | 1.1 | `[]` | to be written |
 | renderings[].rules[].rule | id | 1.1 | required | to be written |
 | renderings[].rules[].standing | standing | 1.1 | required | to be written |
@@ -413,7 +414,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | cons | array | 1.3 | `[]` | to be written |
 | exemptions | array | 1.0 | `[]` | to be written |
 | exemptions[].kind |  | 1.0 | `null` | to be written |
-| exemptions[].path | textOrEmpty | 1.0 | `""` | to be written |
+| exemptions[].path | pathOrEmpty | 1.0 | `""` | to be written |
 | exemptions[].reason | reason | 1.0 | required | to be written |
 | id | id | 1.0 | required | to be written |
 | marks | array | 1.0 | `[]` | to be written |

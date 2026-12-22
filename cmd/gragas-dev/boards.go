@@ -74,7 +74,7 @@ func boardsCheck(ctx context.Context, environ []string, root, node string) (prob
 	b := filepath.Join(root, "docs", "explorer-boards")
 	// The rebuild's folder is host/trust's FreshFolder: fresh at
 	// 0700 in the account's own temp folder, kept apart from the tree.
-	tmp, remove, err := hosttrust.FreshFolder([]string{root}, "gragas-boards-")
+	tmp, remove, err := hosttrust.FreshFolder([]string{root}, nil, "gragas-boards-")
 	if err != nil {
 		return nil, fmt.Errorf("trust fresh folder: %w", err)
 	}

@@ -667,7 +667,7 @@ os.Stderr ban cli.errors.3
 os.Stdin allow the input every system gives a process; writing past the kit is cli.errors.3's ban
 os.Stdout ban cli.errors.3
 os.Symlink ban arch.ports.24
-os.TempDir later the callers' move to a scratch folder they are given
+os.TempDir ban arch.ports.24
 os.Truncate allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.Unsetenv ban arch.ports.24
 os.UserCacheDir ban cli.config.5
@@ -680,12 +680,12 @@ os.openDirNolog allow the file API: a file's operations mean the same on every s
 os.rootMkdirAll allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.rootOpenFileNolog allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os/exec.Cmd ban cli.process.1
-os/exec.Cmd.CombinedOutput later the callers' move to go-proc's proc.Run
-os/exec.Cmd.Env later the callers' move to go-proc's proc.Run
+os/exec.Cmd.CombinedOutput ban arch.ports.24
+os/exec.Cmd.Env ban arch.ports.24
 os/exec.Cmd.Environ ban arch.ports.24
 os/exec.Cmd.ExtraFiles ban arch.ports.24
-os/exec.Cmd.Output later the callers' move to go-proc's proc.Run
-os/exec.Cmd.Run later the callers' move to go-proc's proc.Run
+os/exec.Cmd.Output ban arch.ports.24
+os/exec.Cmd.Run ban arch.ports.24
 os/exec.Cmd.Start ban arch.ports.24
 os/exec.Cmd.SysProcAttr ban arch.ports.24
 os/exec.Command ban cli.process.1

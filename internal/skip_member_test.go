@@ -346,14 +346,13 @@ func hostile(t *testing.T, dir string) []string {
 // same way the push does.
 func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 	t.Parallel()
-	push := []string{"lint-diff-system"}
 	full := []string{"build", "vet-system", "os-code", "licences-system", "subset-build", "explorer-typecheck", "explorer-test"}
 	commit := []string{"format", "tidy", "explorer-format", "boards"}
 	tiers := []struct {
 		name    string
 		members []string
 		commit  []string // the commit-level members the tier runs
-	}{{"pre-push", push, []string{"format"}}, {"full", full, commit}}
+	}{{"full", full, commit}}
 	t.Run("the release runs every member, with --force", func(t *testing.T) {
 		t.Parallel()
 		dir := skipRepo(t)
@@ -362,10 +361,7 @@ func TestNoSettingOutsideTheTaskfileTurnsASkipOn(t *testing.T) {
 		if !ok {
 			t.Fatalf("task --force --dry release:\n%s", out)
 		}
-		for _, name := range slices.Concat(push, full, commit) {
-			if name == "lint-diff-system" {
-				continue // the push's alone: the release lints the whole tree
-			}
+		for _, name := range slices.Concat(full, commit) {
 			if !ran(t, out, name) {
 				t.Errorf("the release skipped %s under the gentle-force experiment and a hostile environment", name)
 			}
@@ -726,7 +722,7 @@ func main() {
 	fmt.Println(d)
 }
 `)
-	if err := os.WriteFile(filepath.Join(dir, "internal/journeys/goldens.txt"), []byte("TestTheOutput\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "goldens.txt"), []byte("TestTheOutput\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	appendTo(t, dir, "internal/journeys/j_test.go", `package journeys
@@ -749,14 +745,14 @@ func TestTheOutput(t *testing.T) {
 }
 `)
 	appendTo(t, dir, "go.mod", "go 1.27\n")
-	if err := os.WriteFile(filepath.Join(dir, "internal/journeys/testdata/a.golden"), []byte("the output\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "testdata", "a.golden"), []byte("the output\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	gate, env := goldensTools(t, dir)
 	if out, ok := taskWith(t, dir, env, "--force", "journeys-goldens", gate); !ok {
 		t.Fatalf("journeys-goldens is red over a matching golden:\n%s", out)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "internal/journeys/testdata/a.golden"), []byte("the old output\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "testdata", "a.golden"), []byte("the old output\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, ok := taskWith(t, dir, env, "--force", "journeys-goldens", gate)

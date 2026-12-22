@@ -102,7 +102,6 @@ export const defaultMessages = {
   "shell.footer": "Rulebook {rulebook} · Engine {engine}",
   "shell.loading": "Loading the rulebook",
   "shell.data.failed": "{file} could not be read.",
-  "shell.not-built": "This view is not built yet.",
   "shell.not-found.heading": "Page not found",
   "shell.not-found.body": "Nothing is at {path}. Pick a view from the list.",
   "shell.error.search":
@@ -169,6 +168,13 @@ export const defaultMessages = {
   "health.change.kind": "{kind} {count}",
   "health.change.none": "No change recorded for {release}.",
   "health.no-rules": "no rules",
+  "health.reason.no-live-rule": "no rule is active or trial",
+  "health.reason.no-entries": "the rulebook has no entries",
+  "health.reason.no-proof": "no proof ran",
+  "health.reason.no-active-rule": "no rule is active",
+  "health.reason.no-review-by": "no live rule has a review-by date",
+  "health.reason.no-activation":
+    "no rule went from proposed to active in the history",
 
   "absent.none-in-part": "no live rules or no entries in this part",
 
