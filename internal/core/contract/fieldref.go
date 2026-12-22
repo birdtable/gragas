@@ -13,13 +13,13 @@ const CommonFile = "common.schema.json"
 
 // FieldReference is the skeleton of the field reference: a table per schema of
 // its fields, their types, the version each came in, its default and a
-// derivation rule, from Derivations, and "to be written" where it has none. all holds each schema parsed, by file
-// name; nested objects are listed by their dotted name. It reads the schemas as
+// derivation: its rule, "authored" or "nothing writes this yet", from
+// derivationTables. all holds each schema parsed, by file name; nested objects are listed by their dotted name. It reads the schemas as
 // written, so a $ref shows the name it points at. dir is where the schemas sit,
 // named in the lead sentence.
 func FieldReference(all map[string]*ordered.Map, dir string) string {
 	var b strings.Builder
-	b.WriteString("# The contract's field reference, v1\n\nA skeleton written from the schemas under `" + dir + "` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `task gen`; a hand edit is lost.\n")
+	b.WriteString("# The contract's field reference, v1\n\nA skeleton written from the schemas under `" + dir + "` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost.\n")
 	names := make([]string, 0, len(all))
 	for n := range all {
 		if n != CommonFile {
@@ -49,13 +49,14 @@ const tableHead = "| Field | Type | Since | Default | Derivation |\n|---|---|---
 
 func fieldTable(section string, node *ordered.Map) string {
 	var b strings.Builder
+	tables := derivationTables()
 	b.WriteString(tableHead)
 	for _, r := range Rows(node) {
 		def := r.Default
 		if def != "required" {
 			def = "`" + def + "`"
 		}
-		b.WriteString("| " + r.Name + " | " + r.Type + " | " + r.Since + " | " + def + " | " + derivationOf(section, r.Name) + " |\n")
+		b.WriteString("| " + r.Name + " | " + r.Type + " | " + r.Since + " | " + def + " | " + tables.of(section, r.Name) + " |\n")
 	}
 	return b.String()
 }
