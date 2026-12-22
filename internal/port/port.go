@@ -210,13 +210,13 @@ type Tree interface {
 	// done again from the start, three times in all and with no wait, and
 	// then is a *fs.PathError that names the entry; so is a dir that was
 	// there and goes away meanwhile. That error is no fs.ErrNotExist. It
+	// opens no file, so no entry's Exec is set; Stat
+	// answers whether a file is runnable.
 	// A link below dir is one entry, Special and no folder, whatever it
 	// leads to, with nothing listed behind it, and its size is the
 	// system's own. A dir that is a link to a folder inside the root, or goes
 	// through one, lists that folder, each entry named by the path asked; one
 	// that leads out or round is an error that matches ErrOutside.
-	// opens no file, so no entry's Exec is set; Stat
-	// answers whether a file is runnable.
 	List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error)
 	// Within answers where the file at abs, an absolute path as the host spells
 	// it, lies in root: slash-separated and relative to root, once every link
