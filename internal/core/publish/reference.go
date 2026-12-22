@@ -96,12 +96,16 @@ func (p *refPage) field(label, value string) {
 	}
 }
 
-// unlinked is a field whose value no host makes a link of: the colon of a bare
-// URL and the dot after www are written as character references.
+// unlinked is a field whose value no host makes a link of: an address is
+// written as code.
 func (p *refPage) unlinked(label, value string) {
 	p.source = append(p.source, []any{label, value})
 	if value != "" {
-		shown := strings.NewReplacer(":", "&#x3a;", "www.", "www&#x2e;").Replace(docsInline(value))
+		shown := docsInline(value)
+		// a host finds addresses again in decoded text, but none in code
+		if strings.Contains(value, "://") || strings.Contains(value, "www.") {
+			shown = codeSpan(docsOneLine(value), false)
+		}
 		p.fields.WriteString("- " + label + ": " + shown + "\n")
 	}
 }
