@@ -201,11 +201,9 @@ func fingerprintOf(ctx context.Context, p port.Ports, files []model.File) (sum s
 			sum, err = "", fmt.Errorf("remove the staged release folder: %w", rerr)
 		}
 	}()
-	root, err := p.Tree.Open(sc.Dir)
-	if err != nil {
-		return "", fmt.Errorf("open the staged release folder: %w", err)
-	}
-	if sum, err = p.Remote.Sum(ctx, root); err != nil {
+	// The Tree holds what it opens, and Windows removes no folder held open,
+	// so the staged folder is summed by the Root the sandbox answers.
+	if sum, err = p.Remote.Sum(ctx, sc.Root); err != nil {
 		return "", fmt.Errorf("sum the staged release folder: %w", err)
 	}
 	return sum, nil

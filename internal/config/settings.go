@@ -15,7 +15,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/gragas/internal/ordered"
 )

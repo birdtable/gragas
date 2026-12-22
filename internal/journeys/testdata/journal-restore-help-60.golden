@@ -18,9 +18,7 @@ $ gragas journal restore --help
 
   USAGE
 
-
     gragas journal restore <run> [--flags]
-
 
   FLAGS
 

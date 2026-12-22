@@ -52,6 +52,7 @@ func (x treePort) Open(dir string) (model.Root, error) {
 		return "", err
 	}
 	delete(x.w.unopened, r)
+	x.w.held[r] = true
 	return r, nil
 }
 

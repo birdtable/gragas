@@ -304,7 +304,6 @@ export function TermsPage({
   const bundle = useQuery<Loaded<Bundle>>({
     queryKey: keys.bundle(),
     queryFn: skipToken,
-    staleTime: Infinity,
   });
   return (
     <TermsRegion

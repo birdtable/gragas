@@ -936,7 +936,7 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 			t.Errorf("GOFLAGS=%q must be refused before any member: err %v, output %q", flags, err, out)
 		}
 	}
-	for _, plant := range []string{"GOWORK=/work/other.work", "GOWORK=", "GOTOOLCHAIN=local", "GOTOOLCHAIN=", "GOTOOLCHAIN=auto", "GOPROXY=https://example.org", "GOPROXY="} {
+	for _, plant := range []string{"GOWORK=/work/other.work", "GOWORK=", "GOTOOLCHAIN=local", "GOTOOLCHAIN=", "GOTOOLCHAIN=auto", "GOPROXY=https://example.org", "GOPROXY=https://proxy.golang.org,direct", "GOPROXY="} {
 		name, _, _ := strings.Cut(plant, "=")
 		if out, err := run("-mod=readonly", plant); err == nil || !strings.Contains(out, name+" is '") {
 			t.Errorf("%s must be refused before any member: err %v, output %q", plant, err, out)
