@@ -201,3 +201,14 @@ func TestTheProjectsLintersEnableFollowTheGeneratedList(t *testing.T) {
 		t.Errorf("the joined file lacks\n%s\nin\n%s", want, got)
 	}
 }
+
+// TestLintersEnableWithNoEndLineInTheBaseIsRefused: text for linters-enable
+// needs the base's end line of the list to go before, and a base with none is
+// refused naming it. Risk: a project's linters dropped without a word.
+func TestLintersEnableWithNoEndLineInTheBaseIsRefused(t *testing.T) {
+	t.Parallel()
+	_, err := parse(t, small).Join([]byte(joinBase), []byte(joinProject+"linters-enable: |\n  - b\n"))
+	if !errors.Is(err, layers.ErrSlots) || !strings.Contains(err.Error(), "generated:linters:end") {
+		t.Fatalf("Join = %v, want ErrSlots naming the end line", err)
+	}
+}
