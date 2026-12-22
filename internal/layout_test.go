@@ -31,9 +31,10 @@ func adapterKinds() []string {
 // layout is go.layout.1's template held against the tree: no pkg folder, a
 // main package only in cmd/<name>/, no package at the root or outside cmd/
 // and internal/, no adapter outside internal/host/, no file built for one
-// system and no build constraint outside it (arch.ports.1), and no go.work
-// (go.layout.3). A test-only package ships nothing, so it may hold a test
-// for one system: the signal journeys are Unix-only (go.concurrency.4).
+// system and no build constraint, in internal/host/ too (arch.ports.1), no
+// import "C" (arch.ports.24) and no go.work (go.layout.3). A test-only package
+// ships nothing, so it may hold a test for one system: the signal journeys are
+// Unix-only (go.concurrency.4).
 func layout(tb *layers.Table, w world) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -48,14 +49,13 @@ func layout(tb *layers.Table, w world) []string {
 		if f == "go.work" {
 			out = append(out, "go.work: a workspace file in the tree (go.layout.3)")
 		}
-		host := strings.HasPrefix(f, "internal/host/") || testOnly(tb, path.Dir(f))
-		if strings.HasSuffix(f, ".go") && osFile.MatchString(f) && !host {
-			out = append(out, f+": a file built for one system, outside internal/host/")
+		if strings.HasSuffix(f, ".go") && osFile.MatchString(f) && !testOnly(tb, path.Dir(f)) {
+			out = append(out, f+": a file built for one system")
 		}
 	}
 	for _, f := range w.constrained {
-		if !strings.HasPrefix(f, "internal/host/") && !testOnly(tb, path.Dir(f)) {
-			out = append(out, f+": a build constraint outside internal/host/")
+		if !testOnly(tb, path.Dir(f)) {
+			out = append(out, f+": a build constraint")
 		}
 	}
 	for _, p := range w.sorted() {
@@ -64,6 +64,9 @@ func layout(tb *layers.Table, w world) []string {
 		}
 		if len(p.files) > 0 && p.path != "internal" && !strings.HasPrefix(p.path, "cmd/") && !strings.HasPrefix(p.path, "internal/") {
 			out = append(out, p.path+": a package outside cmd/ and internal/")
+		}
+		if slices.Contains(p.imports, "C") || slices.Contains(p.testImports, "C") {
+			out = append(out, p.path+` imports "C": no cgo of the module's own`)
 		}
 		out = append(out, adapterOutsideHost(tb, w, p)...)
 	}
@@ -181,13 +184,26 @@ func TestAnAdapterOutsideTheHostFolderFails(t *testing.T) {
 	}
 }
 
-func TestAFileForOneSystemOutsideTheHostFolderFails(t *testing.T) {
+func TestAFileForOneSystemFails(t *testing.T) {
 	t.Parallel()
-	tb, w := planted(t, pkg{path: "internal/core/release", name: "release", files: []string{"book_linux.go"}})
-	w.constrained = []string{"internal/core/release/other.go"}
-	f := layout(tb, w)
-	fires(t, f, "internal/core/release/book_linux.go: a file built for one system")
-	fires(t, f, "internal/core/release/other.go: a build constraint outside internal/host/")
+	for _, dir := range []string{"internal/core/release", "internal/host/fs"} {
+		tb, w := planted(t, pkg{path: dir, name: path.Base(dir), files: []string{"book_linux.go"}})
+		w.constrained = []string{dir + "/other.go"}
+		f := layout(tb, w)
+		fires(t, f, dir+"/book_linux.go: a file built for one system")
+		fires(t, f, dir+"/other.go: a build constraint")
+	}
+}
+
+func TestAnImportOfCFails(t *testing.T) {
+	t.Parallel()
+	for _, p := range []pkg{
+		{path: "internal/host/fs", name: "fs", files: []string{"a.go"}, imports: []string{"C"}},
+		{path: "internal/host/fs", name: "fs", files: []string{"a.go"}, testImports: []string{"C"}},
+	} {
+		tb, w := planted(t, p)
+		fires(t, layout(tb, w), `internal/host/fs imports "C"`)
+	}
 }
 
 func TestAWorkspaceFileFails(t *testing.T) {

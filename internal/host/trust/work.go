@@ -41,7 +41,8 @@ const (
 // FreshFolder makes a folder of its own for one use in the account's own temp
 // folder for gragas-work (appdirs.Temp, <temp>/gragas-work-<uid> on Unix),
 // fresh, at mode 0700 (confine.MkdirPrivate), named prefix and a random tail,
-// kept apart from the folders of apart. It is not in the folder of the Homes
+// kept apart from the folders of apart, on whose disks mounts counts as
+// accountRoot says. It is not in the folder of the Homes
 // and the stable tmp, so a work tree made in it is not inside the folder
 // StableTemp, RunHome and SweepHomes keep apart from that tree.
 //
@@ -53,11 +54,11 @@ const (
 // stays for a later call and fails no caller that gets its own folder: it is
 // said only beside the error of a call that does not. A prefix that starts as
 // a Home's is refused.
-func FreshFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
+func FreshFolder(apart, mounts []string, prefix string) (dir string, remove func() error, err error) {
 	if strings.HasPrefix(prefix, homePrefix) {
 		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
 	}
-	parent, root, err := accountRoot(workApp, apart)
+	parent, root, err := accountRoot(workApp, apart, mounts)
 	if err != nil {
 		return "", nil, err
 	}

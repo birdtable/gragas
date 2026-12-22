@@ -3,10 +3,10 @@
 // the words that derive it; the sets (an overlay has two, S54); the proof pass
 // rate's honest counts; and the changes of this release from the changelog.
 // They read the one parsed bundle and take nothing else. A number is the one
-// the release computed, never recomputed here; a value the bundle does not
-// state is a dash with its reason (web.states.5). Health names no project and
+// the release computed, never recomputed here; one the release has no value
+// for is a dash with the reason the release gives, never a 0 (web.states.5). Health names no project and
 // folds no signal in (S29).
-import type { BundleDocument } from "@gragas/contract";
+import type { BundleDocument, HealthNumbersReason } from "@gragas/contract";
 import type * as z from "zod";
 import {
   dash,
@@ -64,6 +64,18 @@ export const derivationKeys = {
   "days-to-active-median": "health.derivation.days-to-active-median",
 } as const satisfies Readonly<Record<HealthName, MessageKey>>;
 
+/** The words for each reason a release gives for a number with no value. */
+export const reasonKeys = {
+  "no rules": "health.no-rules",
+  "no rule is active or trial": "health.reason.no-live-rule",
+  "the rulebook has no entries": "health.reason.no-entries",
+  "no proof ran": "health.reason.no-proof",
+  "no rule is active": "health.reason.no-active-rule",
+  "no live rule has a review-by": "health.reason.no-review-by",
+  "no rule went from proposed to active in the history":
+    "health.reason.no-activation",
+} as const satisfies Readonly<Record<HealthNumbersReason, MessageKey>>;
+
 /** What the proof grid says about the pass rate: only a run that passed or failed counts. */
 export interface ProofCounts {
   readonly ran: number;
@@ -76,7 +88,7 @@ export interface HealthTile {
   readonly unit: Unit;
   readonly label: MessageKey;
   readonly derivation: MessageKey;
-  /** The number the release computed, or a dash when the set lacks it. */
+  /** The number the release computed, or a dash with the release's reason. */
   readonly value: Dashable<number>;
   /** The change against the previous release: the bundle keeps only this release's numbers. */
   readonly change: Dashable<number>;
@@ -154,12 +166,16 @@ function tilesOf(
 ): readonly HealthTile[] {
   return healthNames.map((name) => {
     const found = numbers.find((n) => n.name === name);
+    const why = found?.reason ?? null;
     return {
       name,
       unit: units[name],
       label: labelKeys[name],
       derivation: derivationKeys[name],
-      value: dashable(found?.value, "absent.not-in-bundle"),
+      value: dashable(
+        found?.value,
+        why === null ? "absent.not-in-bundle" : reasonKeys[why],
+      ),
       change: dash("absent.contract-gap"),
       proof: name === "proof-pass-rate" ? proof : null,
     };

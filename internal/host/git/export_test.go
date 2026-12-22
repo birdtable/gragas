@@ -60,7 +60,7 @@ func CommitOn(ctx context.Context, g *Git, root model.Root, head string, paths [
 		return "", err
 	}
 	before = regular(before)
-	w, err := newWork("")
+	w, err := newWork(nil, "")
 	if err != nil {
 		return "", err
 	}

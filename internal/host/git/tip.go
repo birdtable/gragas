@@ -90,7 +90,7 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 	if err := private(cache, name+".git"); err != nil {
 		return model.TipFile{}, g.failed("the releases cache could not be made", err)
 	}
-	w, err := newWork(rels.text)
+	w, err := newWork(nil, rels.text)
 	if err != nil {
 		return model.TipFile{}, g.failed("the releases cache could not be written", err)
 	}

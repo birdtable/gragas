@@ -33,7 +33,7 @@ type specRow struct {
 // number.
 func specTable(t *testing.T) (rows []specRow, commands, plans int) {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(repoRoot, "docs/spec.md"))
+	b, err := os.ReadFile(filepath.Join(repoRoot, "docs", "spec.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

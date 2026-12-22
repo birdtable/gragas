@@ -162,6 +162,60 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	}
 }
 
+// TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers: a book
+// with no review-by on any rule is released; the run prints the reason in the
+// number's place, and the bundle it writes holds the reason and no value. Risk:
+// a rulebook of a week can't be released, or claims a 0 it doesn't have.
+func TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	book, out := filepath.Join(dir, "book"), filepath.Join(dir, "out")
+	files := releasable(t)
+	dated := regexp.MustCompile(`(?m)^ *review_by: .*\n`)
+	found := 0
+	for name, text := range files {
+		if name != "history.jsonl" {
+			found += len(dated.FindAllString(text, -1))
+			files[name] = dated.ReplaceAllString(text, "")
+		}
+	}
+	if found == 0 {
+		t.Fatal("the fixture no longer holds a review_by to take out")
+	}
+	put(t, book, files)
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	r := run(t, book, map[string]string{"COLUMNS": "120", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--apply")
+	const why = "no live rule has a review-by"
+	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "review-currency: "+why) {
+		t.Fatalf("release --apply: exit %d, want 0 with the reason printed\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	written, err := filepath.Glob(filepath.Join(out, "*", "bundle.json"))
+	if err != nil || len(written) != 1 {
+		t.Fatalf("%s holds the bundles %q (%v), want one", out, written, err)
+	}
+	data, err := os.ReadFile(written[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b struct {
+		Health struct {
+			Numbers []map[string]any `json:"numbers"`
+		} `json:"health"`
+	}
+	if err := json.Unmarshal(data, &b); err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Health.Numbers) != 7 {
+		t.Fatalf("the bundle holds %d health numbers, want seven", len(b.Health.Numbers))
+	}
+	if n := b.Health.Numbers[4]; n["name"] != "review-currency" || n["value"] != nil || n["reason"] != why {
+		t.Errorf("the bundle says %v, want review-currency with the reason %q and no value", n, why)
+	}
+}
+
 // TestAReleaseIsShownWithItsFoldersPathsSlashed: a path under the test's
 // folder is held with slashes, whatever the system joins it with, and no
 // other backslash changes.

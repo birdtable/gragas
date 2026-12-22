@@ -187,6 +187,9 @@ type Recovery struct {
 	Observed string `json:"observed,omitempty"`
 	Hint     string `json:"hint,omitempty"`
 	Why      string `json:"why,omitempty"`
+	// Steps are the lines to type that Why leaves out (StepsOf its error). The
+	// document says them in the ending's own hint and next, not here.
+	Steps []string `json:"-"`
 }
 
 // RestoreAsk is the run to restore and the state folder the journal keeps its

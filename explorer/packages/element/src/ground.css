@@ -1,0 +1,5 @@
+/* The element picks its ink by theme, so it paints the ground under it too: a
+   host page may be light while the system, which the theme follows, is dark. */
+[data-explorer] {
+  background: var(--gr-ground-page);
+}
