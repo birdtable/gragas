@@ -1,11 +1,13 @@
 package coreapi_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
 )
 
@@ -68,6 +70,27 @@ func TestTheCutMovesOverEveryPlaceOfAComment(t *testing.T) {
 	}
 }
 
+// TestThePassedOverFilesShareOneRow: files a secret scanner does not read are
+// said in one row, with their number and the first names.
+func TestThePassedOverFilesShareOneRow(t *testing.T) {
+	t.Parallel()
+	work := map[string]string{}
+	for _, p := range []string{"a.pdf", "b.pdf", "c.pdf", "d.pdf"} {
+		work[p] = "%PDF-1.7\n"
+	}
+	a := pairAudit(t, map[string]string{}, work)
+	a.Counting = shippedCounting(t)
+	var rows []string
+	for _, n := range coreapi.CheckRepo(context.Background(), a).NotChecked {
+		if strings.Contains(n.Why, "does not read") {
+			rows = append(rows, n.Why)
+		}
+	}
+	if len(rows) != 1 || !strings.HasSuffix(rows[0], ": a.pdf, b.pdf, c.pdf and more") || !strings.Contains(rows[0], "4 files") {
+		t.Errorf("rows %q, want one of four files", rows)
+	}
+}
+
 // TestNoBlankOrCutHidesAComment: a comment stays counted however long the
 // blank in it, whatever blank JavaScript skips stands there, and after a first
 // comment longer than one piece.
@@ -93,12 +116,13 @@ func TestNoBlankOrCutHidesAComment(t *testing.T) {
 	}
 }
 
-// TestAVeryLargeFileIsCountedInTime: 16 MiB of openings and half words on one
-// line is counted well inside a generous limit, so that no file holds a run.
+// TestAVeryLargeFileIsCountedInTime: 16 MiB on one line, of openings and half
+// words or of bytes that begin no rune, is counted well inside a generous
+// limit, so that no file holds a run.
 func TestAVeryLargeFileIsCountedInTime(t *testing.T) {
 	t.Parallel()
 	found := formsFound(t)
-	for p, part := range map[string]string{"a.ts": "/* @ts-ignor // ", "a.js": "/* eslint-disabl <!-- "} {
+	for p, part := range map[string]string{"a.ts": "/* @ts-ignor // ", "a.js": "/* eslint-disabl <!-- ", "a.raw": "\x80"} {
 		text := strings.Repeat(part, (16<<20)/len(part))
 		done := make(chan struct{})
 		go func() {

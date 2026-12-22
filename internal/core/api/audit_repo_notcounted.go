@@ -6,8 +6,10 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
@@ -30,6 +32,31 @@ func (r *repoRun) leaveOut(ctx context.Context, a RepoAudit, lost, object map[st
 		}
 		delete(object, p)
 	}
+}
+
+// passedNamed is how many of the files a secret scanner passes over their row
+// names.
+const passedNamed = 3
+
+// passedOver says in one row, with the first names, which files the counts
+// read for no secret scanner's ignore comments: a repository may track
+// hundreds of archives and fonts.
+func (r *repoRun) passedOver(takes []take) {
+	var paths []string
+	for _, t := range takes {
+		if t.Passed {
+			paths = append(paths, t.Path)
+		}
+	}
+	if len(paths) == 0 {
+		return
+	}
+	slices.Sort(paths)
+	named := strings.Join(paths[:min(len(paths), passedNamed)], ", ")
+	if len(paths) > passedNamed {
+		named += " and more"
+	}
+	r.part(audit.KeyCounts, fmt.Sprint(len(paths))+" files begin as ones a secret scanner does not read, so its ignore comments were not counted in them: "+named)
 }
 
 // baseCounts is the counted lines of each file of object at the merge base,

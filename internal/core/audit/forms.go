@@ -421,10 +421,14 @@ func (f compiledForm) starts(text string) bool {
 	})
 }
 
-// runeStart is i moved back to the first byte of the rune it is in.
+// runeStart is i moved back to the first byte of the rune it is in, which is
+// at most three bytes before. Where none is there, the text is no rune and i
+// stays, so a file of such bytes is not kept whole.
 func runeStart(text string, i int) int {
-	for i > 0 && i < len(text) && text[i]&0xC0 == 0x80 {
-		i--
+	for j := i; j >= max(0, i-3) && j < len(text); j-- {
+		if text[j]&0xC0 != 0x80 {
+			return j
+		}
 	}
 	return i
 }
