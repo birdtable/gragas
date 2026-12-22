@@ -12,7 +12,7 @@ import (
 // The queries that answer who the rulebook is, each in the order its rows are
 // read.
 const (
-	rulebookQuery       = `SELECT kind, name, version, min_engine, docs_url, explorer_url, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, checker_second_reviewer, decision_required FROM rulebook`
+	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, checker_second_reviewer, decision_required FROM rulebook`
 	ownersQuery         = `SELECT owner_id, checker_publishers FROM rulebook_owners ORDER BY owner_id`
 	extendsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_extends ORDER BY other_rulebook`
 	importsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_imports ORDER BY other_rulebook`
@@ -26,14 +26,15 @@ const (
 // those that are text, then those that are numbers, then those that are true or
 // false.
 func rulebookColumns() (text, numbers, flags []string) {
-	return []string{"kind", "name", "version", "min_engine", "docs_url", "explorer_url", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
+	return []string{"kind", "name", "version", "language", "min_engine", "docs_url", "explorer_url", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
 		[]string{"statement_words", "reasoning_words", "trial_releases", "review_days"},
 		[]string{"checker_second_reviewer", "decision_required"}
 }
 
 // readIdentity is the rulebook's identity as its tables hold it. The rulebook
-// table has exactly one row; none or two is ErrBadTables. The tables have no
-// language and no committed list, so the identity has neither.
+// table has exactly one row; none or two is ErrBadTables, and so is a language
+// that is no language tag: nothing fills one in. The tables have no committed
+// list, so the identity has none.
 func readIdentity(ctx context.Context, rb port.Rulebook) (model.RulebookIdentity, error) {
 	id, err := readRulebookRow(ctx, rb)
 	if err != nil {
@@ -84,9 +85,13 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 			return none, fmt.Errorf("%w: rulebook has %T in %s", ErrBadTables, c, want[i])
 		}
 	}
+	if !langRE.MatchString(text["language"]) {
+		return none, fmt.Errorf("%w: rulebook has the language %q, which is not a language tag such as en", ErrBadTables, text["language"])
+	}
 	id := model.RulebookIdentity{
 		Format: model.FormatVersion, Name: text["name"], Version: text["version"], Kind: model.IdentityKind(text["kind"]),
-		DocsURL: text["docs_url"], ExplorerURL: text["explorer_url"],
+		Language: text["language"],
+		DocsURL:  text["docs_url"], ExplorerURL: text["explorer_url"],
 		Licences: model.Licences{Rules: text["licence_rules"], CheckerCode: text["licence_checker_code"], Presets: text["licence_presets"]},
 		Governance: model.Governance{
 			Contribution: model.Contribution(text["contribution"]), CheckerProof: model.ProofLevel(text["checker_proof"]),

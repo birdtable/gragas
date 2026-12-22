@@ -485,7 +485,7 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 func identityRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
 		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
-			"base", "base", "1.2.0", "0.9.0", "https://docs.example", nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
+			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
 			int64(40), int64(0), int64(2), int64(180), true, false}}},
 		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
 		extendsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
@@ -498,7 +498,7 @@ func identityRows() map[string]model.StoreRows {
 }
 
 // TestLoadTablesReadsWhoTheRulebookIs: the identity is what its tables hold,
-// with no language and no committed list, which no table has.
+// with no committed list, which no table has.
 func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	t.Parallel()
 	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
@@ -506,7 +506,7 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := model.RulebookIdentity{
-		Format: model.FormatVersion, Name: "base", Version: "1.2.0", Kind: "base", DocsURL: "https://docs.example",
+		Format: model.FormatVersion, Name: "base", Version: "1.2.0", Kind: "base", Language: "de-CH", DocsURL: "https://docs.example",
 		Licences: model.Licences{Rules: "CC-BY-4.0", CheckerCode: "Apache-2.0", Presets: "MIT"},
 		Owners:   []string{"ann", "bo"},
 		Extends:  &model.Extends{Rulebook: "root", Version: "2.0.0", Source: "dir:../root", ContentHash: "sha256:aa"},
@@ -535,6 +535,8 @@ func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
 		{"no rulebook row", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows = nil; return r }, "rulebook has 0 rows"},
 		{"two rulebook rows", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook has 2 rows"},
 		{"no name", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][1] = nil; return r }, "has <nil> in name"},
+		{"no language", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = ""; return r }, `language ""`},
+		{"a language that is no tag", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = "English"; return r }, `language "English"`},
 		{"two parents", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook_extends has 2 rows"},
 		{"a take of no import", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "other"; return r }, "names no import"},
 		{"an owner who is no text", ownersQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = int64(1); return r }, "rulebook_owners row 1"},

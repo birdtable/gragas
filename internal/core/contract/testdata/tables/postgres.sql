@@ -267,6 +267,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   only_row BIGINT NOT NULL DEFAULT 1 CHECK (only_row = 1),
   rule_file_dimensions TEXT NOT NULL,
   contract BIGINT NOT NULL CHECK (contract >= 1),
+  language TEXT NOT NULL CHECK (language <> ''),
   kind TEXT NOT NULL CHECK (kind IN ('base', 'overlay', 'companion', 'fork', 'archived')),
   name TEXT NOT NULL CHECK (name <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
@@ -290,6 +291,7 @@ COMMENT ON TABLE rulebook IS E'rulebook is the one row that says who the ruleboo
 COMMENT ON COLUMN rulebook.only_row IS E'1: there is one row';
 COMMENT ON COLUMN rulebook.rule_file_dimensions IS E'the dimensions whose tag names a rule''s folder and file, in order';
 COMMENT ON COLUMN rulebook.contract IS E'the contract version the files hold';
+COMMENT ON COLUMN rulebook.language IS E'the authoritative language, a tag such as en';
 COMMENT ON COLUMN rulebook.kind IS E'what the rulebook is';
 COMMENT ON COLUMN rulebook.name IS E'the rulebook''s own name';
 COMMENT ON COLUMN rulebook.version IS E'the release the files are';

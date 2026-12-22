@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   only_row INTEGER NOT NULL DEFAULT 1 CHECK (only_row = 1),
   rule_file_dimensions TEXT NOT NULL,
   contract INTEGER NOT NULL CHECK (contract >= 1),
+  language TEXT NOT NULL CHECK (language <> ''),
   kind TEXT NOT NULL CHECK (kind IN ('base', 'overlay', 'companion', 'fork', 'archived')),
   name TEXT NOT NULL CHECK (name <> ''),
   version TEXT NOT NULL CHECK (version <> ''),

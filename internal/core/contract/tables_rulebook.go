@@ -32,6 +32,7 @@ func rulebook() ddl.Table {
 			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1", Comment: "1: there is one row"},
 			{Name: "rule_file_dimensions", Type: ddl.List, Comment: "the dimensions whose tag names a rule's folder and file, in order"},
 			{Name: "contract", Type: ddl.Integer, Check: "contract >= 1", Comment: "the contract version the files hold"},
+			required("language", "the authoritative language, a tag such as en"),
 			oneOf("kind", "what the rulebook is", kinds...),
 			required("name", "the rulebook's own name"),
 			required("version", "the release the files are"),

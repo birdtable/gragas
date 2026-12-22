@@ -18,7 +18,7 @@ func TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables(t *testing.T) {
 	t.Parallel()
 	own := func(kind string, contract int) row {
 		return row{
-			"only_row": 1, "rule_file_dimensions": []string{"concern"}, "contract": contract, "kind": kind, "name": "n",
+			"only_row": 1, "rule_file_dimensions": []string{"concern"}, "contract": contract, "language": "en", "kind": kind, "name": "n",
 			"version": "1.0.0", "min_engine": "1.0.0", "statement_words": 0, "reasoning_words": 0,
 			"checker_second_reviewer": false, "decision_required": false, "trial_releases": 1, "review_days": 90,
 			"licence_rules": "x", "licence_checker_code": "x", "licence_presets": "x",
