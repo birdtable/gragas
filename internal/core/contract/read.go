@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 
@@ -17,6 +18,9 @@ type Schemas struct {
 	// Files is the Assets port that holds SchemaDir, read for the
 	// deprecation marks, which a schema check does not answer.
 	Files port.Assets
+	// Parsed is the document as ordered.ParseStrict read it from the very
+	// bytes given to be read, or nil: see checked.
+	Parsed any
 	// Cap is the most bytes a document may hold, and it can only narrow: zero,
 	// or one over MaxDocument, is MaxDocument. A test sets it low to hold the
 	// cap at a size it can write.
@@ -97,7 +101,7 @@ func read(k Kind, data []byte, s Schemas) (canon.Object, Version, []model.Findin
 	if err != nil {
 		return nil, ver, nil, fmt.Errorf("encode the %s for its schema: %w", k, err)
 	}
-	problems, err := s.Check.Check(k.schema(ver.Major), body)
+	problems, err := checked(s, k.schema(ver.Major), data, body)
 	if err != nil {
 		return nil, ver, nil, fmt.Errorf("check the %s against %s: %w", k, k.schema(ver.Major), err)
 	}
@@ -110,6 +114,19 @@ func read(k Kind, data []byte, s Schemas) (canon.Object, Version, []model.Findin
 		return nil, ver, nil, err
 	}
 	return obj, ver, append(out, old...), nil
+}
+
+// checked holds body, the canonical form of data, to the schema name. Where
+// data is that form and s.Parsed is its parse, a Schema that can take a
+// parsed document is given it, so the same bytes are not parsed a second time.
+func checked(s Schemas, name string, data, body []byte) ([]model.Problem, error) {
+	v, ok := s.Check.(interface {
+		CheckParsed(name string, doc any) []model.Problem
+	})
+	if ok && s.Parsed != nil && bytes.Equal(data, body) {
+		return v.CheckParsed(name, s.Parsed), nil
+	}
+	return s.Check.Check(name, body)
 }
 
 // named is the contract version obj names in its contract field, or the

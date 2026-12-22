@@ -4,16 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
-	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -37,6 +33,8 @@ type ProjectInit struct {
 	// only the one row that names the tools it made no line for; init writes
 	// none of it.
 	Wiring model.ProjectWiring
+	// replaced is the pin the plan replaces, nil when there is none.
+	replaced *model.Pin
 }
 
 const (
@@ -47,7 +45,11 @@ const (
 
 // pin is the pin this form writes.
 func (f ProjectInit) pin() model.Pin {
-	return model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash}
+	if f.replaced != nil {
+		pin.KeyFingerprint = f.replaced.KeyFingerprint
+	}
+	return pin
 }
 
 // projectInitFiles are the files the project form makes a project of: the pin,
@@ -126,7 +128,9 @@ func (f ProjectInit) Check(p port.Ports) error {
 // places for a tool that cannot extend an installed build, each with its
 // digest in the lock. Its yes is one line appended to the project's history,
 // the run's last step. It writes nothing else, and a project that already has
-// any of the three is not this command's to change. A
+// any of the three is not this command's to change, but for a pin written by
+// hand to the rulebook's source (SourcePin), which the plan names and
+// replaces, leaving a state file that is there. A
 // release the cache does not hold is fetched only when rs.Fetch says so,
 // which the command sets for a dry run too, the fetch going to the releases
 // cache and not into the project; the refusal of
@@ -144,6 +148,10 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, err
 		}
 		inputs, err := projectInitInputs(p.Tree, root)
+		if err != nil {
+			return model.Plan{}, err
+		}
+		f, err := f.replacing(ctx, p, root)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -190,86 +198,4 @@ func releaseBook(r pinnedRelease) model.Book {
 	}
 	attach(book.Rules, at, r.doc.Bindings)
 	return book
-}
-
-// projectInitInputs reads the files init would write, for the plan's input
-// set: the digest of each, the empty digest for one that is not there.
-func projectInitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
-	var out []model.Input
-	for _, name := range projectInitFiles() {
-		b, err := tree.Read(root, name)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			out = append(out, model.Input{Path: name})
-		case err != nil:
-			return nil, fmt.Errorf("%s could not be read: %w", name, err)
-		default:
-			out = append(out, model.Input{Path: name, Digest: apply.DigestBytes(b)})
-		}
-	}
-	return out, nil
-}
-
-func projectSummary(f ProjectInit, file string) string {
-	if file == projectPinPath {
-		return "the rulebook followed: " + f.Rulebook + " " + f.Version
-	}
-	return "what gragas found of this machine's tools, none yet"
-}
-
-// projectOwn is the pin and the state file init writes.
-func projectOwn(f ProjectInit) ([]model.Target, error) {
-	pin, err := project.RenderPin(f.pin())
-	if err != nil {
-		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
-	}
-	state, err := project.RenderState(model.ProjectState{Format: project.StateFormat})
-	if err != nil {
-		return nil, fmt.Errorf("init: the state file: %w", err)
-	}
-	return []model.Target{{Path: projectPinPath, Data: pin}, {Path: projectStatePath, Data: state}}, nil
-}
-
-// projectPlan is the files, those the release places first and the lock last,
-// and the plan for the release got.
-func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing) ([]model.Target, model.Plan, error) {
-	var files []model.LockFile
-	var plugins []string
-	for _, e := range got.List.Files {
-		files = append(files, model.LockFile{Path: e.Path, Digest: digest.Prefix + e.Digest})
-		if strings.HasPrefix(e.Path, "plugins/") && strings.HasSuffix(e.Path, ".wasm") {
-			plugins = append(plugins, e.Path+" "+digest.Prefix+e.Digest)
-		}
-	}
-	lock := model.LockRecord{
-		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
-		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: []model.LockPlugin{},
-	}
-	targets := slices.Concat(placed.Targets, own)
-	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
-	for _, t := range own {
-		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)})
-	}
-	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of each of its files"})
-	data, err := project.WriteLockRecord(lock)
-	if err != nil {
-		return nil, model.Plan{}, fmt.Errorf("init: the lock: %w", err)
-	}
-	targets = append(targets, model.Target{Path: lockPath(), Data: data})
-	pl.Sections = []model.Section{{Title: "what changes", Lines: []string{
-		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
-		"its parts are " + strings.Join(f.Parts, ", "),
-	}}}
-	pl.Sections = append(pl.Sections, placedSection(placed)...)
-	if len(plugins) > 0 {
-		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
-	}
-	if m := got.Moved; m != nil {
-		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: []string{
-			fmt.Sprintf("the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", f.Version, m.Locked, m.Now)}})
-	}
-	if row := WithoutAdapter(f.Wiring); row != "" {
-		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
-	}
-	return targets, pl, nil
 }

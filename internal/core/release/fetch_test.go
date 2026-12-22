@@ -208,7 +208,7 @@ func TestATagWithNoFingerprintLineIsRefusedUnlessContentHashIsGiven(t *testing.T
 			t.Parallel()
 			w := c.world(t)
 			_, err := fetch(t, w, "", nil)
-			refusedAs(t, err, c.cause, field)
+			refusedAs(t, err, c.cause, field, release.MadeFirst, "--content-hash")
 			if cached(t, w) != "" {
 				t.Error("the refused copy is kept in the cache; want it removed")
 			}
@@ -305,9 +305,9 @@ func TestAReleaseIsRefusedAtEachFault(t *testing.T) {
 	}{
 		"a hash of another release":    {files, porttest.TagMessage(name, version, sum), "t2:" + strings.Repeat("1", 64), release.HashMismatch, []string{field, version}},
 		"a message of another version": {files, porttest.TagMessage(name, "9.9.9", sum), "", release.TagMessageBad, []string{"9.9.9"}},
-		"a message of no release":      {files, "just a tag\n", "", release.TagMessageBad, []string{"just a tag"}},
+		"a message of no release":      {files, "just a tag\n", "", release.TagMessageBad, []string{"just a tag", release.MadeFirst, "--content-hash"}},
 		"a fingerprint of no form":     {files, "release " + name + " " + version + "\n\nfingerprint: sha256:" + strings.Repeat("a", 64) + "\n", "", release.TagMessageBad, []string{"fingerprint"}},
-		"no bundle":                    {noBundle, porttest.TagMessage(name, version, fingerprintOf(noBundle)), "", release.FileNotPlain, []string{"bundle.json"}},
+		"no bundle":                    {noBundle, porttest.TagMessage(name, version, fingerprintOf(noBundle)), "", release.FileMissing, []string{"bundle.json", release.MadeFirst}},
 		"a bundle that is no JSON":     {badBundle, porttest.TagMessage(name, version, fingerprintOf(badBundle)), "", release.FileNotPlain, []string{"bundle.json"}},
 		"a contract of no version":     {badContract, porttest.TagMessage(name, version, fingerprintOf(badContract)), "", release.FileNotPlain, []string{"x.1"}},
 	} {
@@ -539,5 +539,29 @@ func TestABundleWhoseFormatIsNotAnIntegerIsRefused(t *testing.T) {
 		files["bundle.json"] = "{\"contract\":\"" + model.ContractVersion + "\",\"format\":" + format + "}\n"
 		_, err := fetch(t, world(t, files), "", nil)
 		refusedAs(t, err, release.FileNotPlain, "format")
+	}
+}
+
+// TestATreeHeldToTheHashGivenWithNoBundleIsKeptAndRefusedAgain: a tree that
+// has the content hash the caller gives and no bundle is refused, and its copy
+// stays in the cache, so the next read in the same run finds it and is refused
+// for the same reason. With another hash it is removed. Planted failure: the
+// copy removed under a run that reads it twice, or a copy of another tree kept.
+func TestATreeHeldToTheHashGivenWithNoBundleIsKeptAndRefusedAgain(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	delete(files, "bundle.json")
+	w := worldTagged(t, files, "just a tag\n")
+	for range 2 {
+		_, err := fetch(t, w, fingerprintOf(files), nil)
+		refusedAs(t, err, release.FileMissing, "bundle.json")
+		if cached(t, w) == "" {
+			t.Fatal("the copy held to its hash was removed")
+		}
+	}
+	_, err := fetch(t, w, "t2:"+strings.Repeat("1", 64), nil)
+	refusedAs(t, err, release.HashMismatch, version)
+	if cached(t, w) != "" {
+		t.Error("a copy that is not the tree meant is kept in the cache")
 	}
 }

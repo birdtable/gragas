@@ -6,7 +6,7 @@ as-of: 2026-11-08
 
 # Init
 
-Init runs in any folder. In a folder that is neither a project nor a rulebook it asks one question first. The answer can be given as an argument, so that a script never waits. In a folder already pinned, or already a rulebook, it ends not ready and says so.
+Init runs in any folder. In a folder that is neither a project nor a rulebook it asks one question first. The answer can be given as an argument, so that a script never waits. In a folder already pinned, or already a rulebook, it ends not ready and says so. One pin it replaces: a pin written by hand to a tag that holds the rulebook's source and no bundle, in a project with no lock.
 
 ## The first question
 

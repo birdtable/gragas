@@ -5,7 +5,26 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/port"
 )
+
+// OldPin is the refusal of the pin left in YAML that holds in the folder
+// start, as check ends on it, and nil where no such pin does.
+func OldPin(p port.Ports, start string) error {
+	_, err := project.LoadPin(p.Tree, p.FileNames, start, projectPinPath)
+	if _, ok := errors.AsType[*project.OldPin](err); ok {
+		return projectNotReady(err)
+	}
+	return nil
+}
+
+// OldPinNext is ProjectNext for a pin left in YAML, and "" for any other err.
+func OldPinNext(err error, again string, line func([]string) (string, error)) string {
+	if _, ok := errors.AsType[*project.OldPin](err); ok {
+		return ProjectNext(err, again, line)
+	}
+	return ""
+}
 
 // ProjectNext is the line to type after a project run ended not ready on
 // err, a pin that did not load, or "" when err is not one: for a pin refused
