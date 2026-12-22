@@ -110,8 +110,13 @@ func TestAPlacedFileSomeoneChangedIsRefusedByName(t *testing.T) {
 	held := append(lockedAs(placedAt, "old"), lockedAs(gamma, "g")...)
 	got, err := project.PlaceFiles("", files, held, map[string][]byte{placedAt: []byte("mine"), beta: []byte("mine"), gamma: []byte("mine")})
 	refused, ok := errors.AsType[*project.PlaceRefused](err)
-	if !ok || !slices.Equal(refused.Paths, []string{placedAt, beta, gamma}) {
+	if !ok || len(refused.Files) != 3 {
 		t.Fatalf("Place = %v, want all three refused by name", err)
+	}
+	for i, want := range []string{"new", "b", ""} {
+		if f := refused.Files[i]; string(f.Have) != "mine" || string(f.Want) != want {
+			t.Errorf("the refusal of %s holds %q over %q, want %q over %q", f.Path, f.Want, f.Have, want, "mine")
+		}
 	}
 	for _, want := range []string{placedAt + " was changed after it was placed", beta + " is there and gragas did not place it", gamma + " was changed after it was placed"} {
 		if !strings.Contains(err.Error(), want) {

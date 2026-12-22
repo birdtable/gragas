@@ -33,8 +33,8 @@ func TestAnUpgradePlanNamesThePlacedFilesThatChange(t *testing.T) {
 		"the release places it first":   {map[string]string{"1.1.0": after}, "", "", "placed, for standin", ""},
 		"it is gone":                    {map[string]string{"1.0.0": before, "1.1.0": after}, before, "", "gone, so it is written again, for standin", ""},
 		"nobody placed the same bytes":  {map[string]string{"1.1.0": after}, "", after, "already there with the same bytes, so it is taken over", ""},
-		"someone changed it":            {map[string]string{"1.0.0": before, "1.1.0": after}, before, "mine\n", "", "was changed after it was placed"},
-		"nobody placed it":              {map[string]string{"1.1.0": after}, "", "mine\n", "", "is there and gragas did not place it"},
+		"someone changed it":            {map[string]string{"1.0.0": before, "1.1.0": after}, before, "mine\n", "", `was changed after it was placed, and what it holds that would go is "mine"`},
+		"nobody placed it":              {map[string]string{"1.1.0": after}, "", "mine\n", "", `is there and gragas did not place it, and what it holds that would go is "mine"`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

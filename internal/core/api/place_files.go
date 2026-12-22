@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -95,7 +96,7 @@ func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*p
 // holds the tool files held, and the inputs it was decided from: each path a
 // file is or was placed at, with what is there. A file that was changed, that
 // nobody placed, or that is no plain file is refused by name, which again is
-// the line to type after.
+// the line to type after, and with the lines that would go.
 func placing(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile, again string) (project.Placing, []model.Input, error) {
 	var out project.Placing
 	have, inputs, err := placedNow(tree, root, folder, files, held)
@@ -106,10 +107,45 @@ func placing(tree port.Tree, root model.Root, folder string, files []project.Pla
 		return out, inputs, nil
 	}
 	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
-		return project.Placing{}, nil, &apply.RefusedError{Reason: refused.Error(),
-			Hint: "move " + strings.Join(refused.Paths, " and ") + " away, or delete it to take the release's, then type " + again}
+		var why, paths []string
+		for _, f := range refused.Files {
+			why, paths = append(why, f.Path+" "+f.Why+wouldGo(f)), append(paths, f.Path)
+		}
+		return project.Placing{}, nil, &apply.RefusedError{Reason: strings.Join(why, "; "),
+			Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + again}
 	}
 	return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
+}
+
+// mostGone is how many of a refused file's lines a refusal shows.
+const mostGone = 10
+
+// wouldGo says which lines of a refused file the release's file does not have,
+// which placing it would lose: the first mostGone, and how many more. It says
+// nothing of what is no plain file.
+func wouldGo(f project.PlaceRefusal) string {
+	if f.Have == nil {
+		return ""
+	}
+	as := func(data []byte) link.Generated {
+		return link.Generated{Files: []link.PresetFile{{File: model.File{Path: f.Path, Data: data}}}}
+	}
+	var gone []string
+	for _, c := range link.DiffPresets(as(f.Have), as(f.Want)) {
+		gone = c.Removed
+	}
+	if len(gone) == 0 {
+		return ", and the release's file has all its lines, in another order or with more"
+	}
+	more := ""
+	if n := len(gone) - mostGone; n > 0 {
+		gone, more = gone[:mostGone], fmt.Sprintf(" and %d more", n)
+	}
+	shown := make([]string, 0, len(gone))
+	for _, line := range gone {
+		shown = append(shown, quoteLine(line))
+	}
+	return ", and what it holds that would go is " + strings.Join(shown, ", ") + more
 }
 
 // placedNow reads what is at each path a file is or was placed at. A link, a
@@ -137,7 +173,7 @@ func placedNow(tree port.Tree, root model.Root, folder string, files []project.P
 		case err != nil:
 			return nil, nil, err
 		case why != "":
-			refused.Add(shown, why)
+			refused.Files = append(refused.Files, project.PlaceRefusal{Path: shown, Why: why})
 		case !there:
 			inputs = append(inputs, model.Input{Path: shown})
 		default:
@@ -145,7 +181,7 @@ func placedNow(tree port.Tree, root model.Root, folder string, files []project.P
 			inputs = append(inputs, model.Input{Path: shown, Digest: apply.DigestBytes(data)})
 		}
 	}
-	if len(refused.Paths) > 0 {
+	if len(refused.Files) > 0 {
 		return nil, nil, refused
 	}
 	return have, inputs, nil

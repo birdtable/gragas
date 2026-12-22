@@ -39,17 +39,23 @@ type Placing struct {
 }
 
 // PlaceRefused is a placing that would lose what someone wrote: nothing is
-// planned. Paths are the files, and the error says why of each.
-type PlaceRefused struct {
-	Paths []string
-	why   []string
+// planned. The error names each file and says why.
+type PlaceRefused struct{ Files []PlaceRefusal }
+
+// PlaceRefusal is one file refused, by its path from the root, and why. Have is
+// what the project has there and Want what the release places, both nil for
+// what is no plain file.
+type PlaceRefusal struct {
+	Path, Why  string
+	Have, Want []byte
 }
 
-func (e *PlaceRefused) Error() string { return strings.Join(e.why, "; ") }
-
-// Add adds a file and why it is refused.
-func (e *PlaceRefused) Add(at, why string) {
-	e.Paths, e.why = append(e.Paths, at), append(e.why, at+" "+why)
+func (e *PlaceRefused) Error() string {
+	why := make([]string, 0, len(e.Files))
+	for _, f := range e.Files {
+		why = append(why, f.Path+" "+f.Why)
+	}
+	return strings.Join(why, "; ")
 }
 
 // Placed says whether a file the lock holds is one gragas placed: a file of a
@@ -111,12 +117,12 @@ func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have ma
 		data, there := have[at]
 		one := placeOne{at: at, shown: path.Join(folder, at), tool: f.Tool, placed: placed, there: there, locked: locked[at], want: f.Data, have: data}
 		if why := one.refused(); why != "" {
-			refused.Add(one.shown, why)
+			refused.Files = append(refused.Files, PlaceRefusal{Path: one.shown, Why: why, Have: data, Want: f.Data})
 			continue
 		}
 		one.into(&out)
 	}
-	if len(refused.Paths) > 0 {
+	if len(refused.Files) > 0 {
 		return Placing{}, refused
 	}
 	slices.SortFunc(out.Tools, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })

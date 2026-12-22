@@ -126,7 +126,7 @@ func TestPresetInAProjectRefusesAFileSomeoneChanged(t *testing.T) {
 		plant func(w *porttest.World, root model.Root)
 		says  string
 	}{
-		"other bytes": {nil, "was changed after it was placed"},
+		"other bytes": {nil, `was changed after it was placed, and what it holds that would go is "mine"`},
 		"a link": {func(w *porttest.World, root model.Root) {
 			if err := w.Ports().Writer.Remove(root, placedAt); err != nil {
 				t.Error(err)
