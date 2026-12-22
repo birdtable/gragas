@@ -67,16 +67,17 @@ func TestAProjectSettingThatIsUnknownIsAFindingAndTheRestCounts(t *testing.T) {
 func TestASettingThatCannotBeHeldIsRefusedNotDefaulted(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
+		name  string
 		file  string
 		flags map[string]int
 	}{
-		{`{"size_guard_tokens":"900"}`, nil},
-		{`{"size_guard_tokens":0}`, nil},
-		{`{"size_guard_tokens":-5}`, nil},
-		{"", map[string]int{model.SettingSizeGuard: 0}},
+		{"text for a number", `{"size_guard_tokens":"900"}`, nil},
+		{"a guard of nothing", `{"size_guard_tokens":0}`, nil},
+		{"a guard under nothing", `{"size_guard_tokens":-5}`, nil},
+		{"a flag of nothing", "", map[string]int{model.SettingSizeGuard: 0}},
 	} {
 		if got, _, err := settingsOfAProject(t, c.file, c.flags); err == nil {
-			t.Errorf("file %q, flags %v: answered %+v, want an error", c.file, c.flags, got)
+			t.Errorf("%s: answered %+v, want an error", c.name, got)
 		}
 	}
 }
