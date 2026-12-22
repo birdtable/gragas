@@ -1,7 +1,7 @@
-// Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl and of link.PageSets; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl and of link.PageWords; edits are lost, so edit the source and run task gen.
 import * as z from "zod";
 
-/** The page's rows.json: the version of the program that wrote it, and each set of rows: a page query's, or one the engine computes. */
+/** The page's rows.json: the version of the program that wrote it, and each page query's rows. */
 export const RowsDocument = z.strictObject({
   program: z.string(),
   rows: z.strictObject({
@@ -40,6 +40,7 @@ export const RowsDocument = z.strictObject({
         "id": z.string(),
         "strength": z.string(),
         "status": z.string(),
+        "standing": z.enum(["proposed", "enforced", "reviewed", "planned", "advisory", "retired"]),
       }),
     ),
     "parts": z.array(
@@ -47,7 +48,6 @@ export const RowsDocument = z.strictObject({
         "slug": z.string(),
         "name": z.string(),
         "layer": z.string(),
-        "place": z.int(),
       }),
     ),
     "rule-tools": z.array(
@@ -62,12 +62,6 @@ export const RowsDocument = z.strictObject({
       z.strictObject({
         "id": z.string(),
         "owner": z.string(),
-      }),
-    ),
-    "standing": z.array(
-      z.strictObject({
-        "id": z.string(),
-        "standing": z.enum(["proposed", "enforced", "reviewed", "planned", "advisory", "retired"]),
       }),
     ),
     "marks": z.array(

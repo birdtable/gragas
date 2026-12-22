@@ -42,3 +42,21 @@ func TestAColumnTakenFromAPageQueryFailsTheCheck(t *testing.T) {
 		t.Errorf("exit %d, error %q, want a refusal naming the query", code, errs)
 	}
 }
+
+// TestAPageQueryWithoutItsColumnOfWordsIsRefused: risk: the column is renamed
+// and the page's types take any text for a standing.
+func TestAPageQueryWithoutItsColumnOfWordsIsRefused(t *testing.T) {
+	t.Parallel()
+	dir := copySchemas(t)
+	queries := filepath.Join(dir, filepath.FromSlash(generate.PageQueriesFile))
+	if err := os.MkdirAll(filepath.Dir(queries), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	row := `{"description":"d","name":"marks","sql":"SELECT term_id AS id FROM terms"}` + "\n"
+	if err := os.WriteFile(queries, []byte(row), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := do("-C", dir); code == exitDone || !strings.Contains(errs, `"mark"`) {
+		t.Errorf("exit %d, error %q, want a refusal naming the column", code, errs)
+	}
+}

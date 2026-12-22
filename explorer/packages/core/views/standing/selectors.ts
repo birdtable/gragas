@@ -8,7 +8,7 @@ import { groupById } from "../../selectors/by-id.ts";
 
 type Rows = RowsDocumentValue["rows"];
 
-export type Standing = Rows["standing"][number]["standing"];
+export type Standing = Rows["rules"][number]["standing"];
 export type Mark = Rows["marks"][number]["mark"];
 
 interface Rule {
@@ -105,7 +105,7 @@ function barOf(rules: readonly Rule[]): Bar {
 function rulesOf(rows: Rows): readonly Rule[] {
   const marks = groupById(rows.marks, (m) => m.id);
   const kinds = groupById(rows["rule-kinds"], (k) => k.id);
-  return rows.standing.map(({ id, standing }) => ({
+  return rows.rules.map(({ id, standing }) => ({
     id,
     standing,
     marks: (marks.get(id) ?? []).map((m) => m.mark),

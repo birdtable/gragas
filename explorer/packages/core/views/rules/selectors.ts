@@ -27,7 +27,7 @@ export interface Rule {
   readonly statement: string;
   readonly strength: string;
   readonly status: string;
-  readonly standing: Rows["standing"][number]["standing"];
+  readonly standing: Rows["rules"][number]["standing"];
   readonly marks: readonly Rows["marks"][number]["mark"][];
   readonly kinds: readonly string[];
   readonly tools: readonly string[];
@@ -45,32 +45,26 @@ export function rulesOf(rows: Rows): readonly Rule[] {
     return (id: string): readonly T[] => groups.get(id) ?? [];
   };
   const prose = byRule(rows["rule-prose"]);
-  const standings = byRule(rows.standing);
   const marks = byRule(rows.marks);
   const kinds = byRule(rows["rule-kinds"]);
   const tools = byRule(rows["rule-tools"]);
   const owners = byRule(rows["rule-owners"]);
-  return rows.rules.flatMap(({ id, strength, status }) => {
-    // The engine gives every rule one standing.
-    const [held] = standings(id);
-    if (held === undefined) return [];
+  return rows.rules.map(({ id, strength, status, standing }) => {
     const holding = tools(id);
-    return [
-      {
-        id,
-        statement: prose(id)[0]?.statement ?? "",
-        strength,
-        status,
-        standing: held.standing,
-        marks: marks(id).map((m) => m.mark),
-        kinds: kinds(id).map((k) => k.kind),
-        tools: holding.map((t) => t.tool),
-        tier:
-          holding.length === 0 ? null : Math.max(...holding.map((t) => t.rung)),
-        fix: holding.some((t) => t.fix),
-        owners: owners(id).map((o) => o.owner),
-      },
-    ];
+    return {
+      id,
+      statement: prose(id)[0]?.statement ?? "",
+      strength,
+      status,
+      standing,
+      marks: marks(id).map((m) => m.mark),
+      kinds: kinds(id).map((k) => k.kind),
+      tools: holding.map((t) => t.tool),
+      tier:
+        holding.length === 0 ? null : Math.max(...holding.map((t) => t.rung)),
+      fix: holding.some((t) => t.fix),
+      owners: owners(id).map((o) => o.owner),
+    };
   });
 }
 
@@ -225,15 +219,13 @@ export function groupByPart(
     const slug = partOf(rule, parts);
     bySlug.set(slug, [...(bySlug.get(slug) ?? []), rule]);
   }
-  const known = [...parts]
-    .sort((a, b) => a.place - b.place)
-    .flatMap((part) => {
-      const held = bySlug.get(part.slug);
-      bySlug.delete(part.slug);
-      return held === undefined
-        ? []
-        : [{ slug: part.slug, name: part.name, rules: held }];
-    });
+  const known = parts.flatMap((part) => {
+    const held = bySlug.get(part.slug);
+    bySlug.delete(part.slug);
+    return held === undefined
+      ? []
+      : [{ slug: part.slug, name: part.name, rules: held }];
+  });
   const unknown = [...bySlug].map(([slug, held]) => ({
     slug,
     name: slug,

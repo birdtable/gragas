@@ -31,7 +31,7 @@ func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile
 	if err != nil {
 		return fmt.Errorf("validate: %w", err)
 	}
-	rb, err := s.Load(ctx, contract.Tables(), checks, link.StandingDefinitions(), files)
+	rb, err := s.Load(ctx, append(contract.Tables(), contract.StandingTables()...), checks, link.StandingDefinitions(), files)
 	if err != nil {
 		return fmt.Errorf("validate: the rulebook does not load: %w", err)
 	}

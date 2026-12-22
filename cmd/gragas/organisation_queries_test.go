@@ -138,7 +138,7 @@ func TestEachOrganisationQueryReturnsItsDocumentedRowsOverTwoReports(t *testing.
 	for _, c := range cases {
 		t.Run(c.file, func(t *testing.T) {
 			t.Parallel()
-			rb, err := hoststore.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), contract.TableChecks(), views, organisationFiles(t))
+			rb, err := hoststore.New(storeFiles()).Load(t.Context(), append(contract.Tables(), contract.StandingTables()...), contract.TableChecks(), views, organisationFiles(t))
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}

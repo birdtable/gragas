@@ -29,10 +29,6 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
         definition: t.definition,
         literal: t.literal,
       })),
-      standing: bundle.rules.map((r) => ({
-        id: r.id,
-        standing: r.standing,
-      })),
       marks: bundle.rules.flatMap((r) =>
         r.marks.map((mark) => ({ id: r.id, mark })),
       ),
@@ -44,14 +40,14 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
         id: r.id,
         strength: r.strength,
         status: r.status,
+        standing: r.standing,
       })),
-      parts: bundle.structure.parts.map((p) => ({
-        slug: p.slug,
-        name: p.name,
-        layer:
-          bundle.structure.layers.find((l) => l.slug === p.layer)?.name ?? "",
-        place: p.order,
-      })),
+      parts: bundle.structure.layers.flatMap((l) =>
+        bundle.structure.parts
+          .filter((p) => p.layer === l.slug)
+          .sort((a, b) => a.order - b.order)
+          .map((p) => ({ slug: p.slug, name: p.name, layer: l.name })),
+      ),
       "rule-tools": bundle.rules.flatMap((r) => {
         const held = bundle.bindings.filter((b) => b.rule === r.id);
         return [...new Set(held.map((b) => b.tool))].map((tool) => {
