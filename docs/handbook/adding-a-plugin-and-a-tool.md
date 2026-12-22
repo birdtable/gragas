@@ -40,7 +40,7 @@ tool-paths:
     golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint
 ```
 
-<!-- Node tools: the sentence of docs/settings.md on where one must be goes here. This page does not go out without it. -->
+gragas starts no program below the project, not even one that the settings or the tools file names, directly or by a link. So a tool that runs on Node, such as ESLint, is installed in a folder of its own, outside every project, and named in `tool-paths`; the project's own copy in `node_modules` is for your own runs. It reads its configuration only behind the network block, so set `sandbox: netblock` ([settings](../settings.md) says where the block works).
 
 Write the project's root as `pwd -P` prints it. [settings](../settings.md) gives the order in which gragas looks, and the tools file for a tool that every project shares.
 
