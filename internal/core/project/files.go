@@ -110,11 +110,11 @@ func waiverKeys() []string {
 	return []string{"id", "rule", "path", "reason", "kind", "owner", "expiry", "ticket", "created", "suppression", "state", "closed"}
 }
 
-// ParseWaivers reads a project's waivers (spec 16.6). Each waiver needs its
-// id, rule, path, reason, kind, owner, expiry, created and state; an id is
-// not written twice, and closed is there exactly when the state is closed.
-// A project with no waivers file has no waivers: the caller does not call
-// this then.
+// ParseWaivers reads a project's waivers (spec 16.6). The list is required,
+// written empty as [] when there is none. Each waiver needs its id, rule,
+// path, reason, kind, owner, expiry, created and state; an id is not written
+// twice, and closed is there exactly when the state is closed. A project with
+// no waivers file has no waivers: the caller does not call this then.
 func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 	r := reader{file: file, name: "the waivers file"}
 	m, format, err := r.open(data, WaiversFormat, []string{"waivers"})
@@ -124,6 +124,7 @@ func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 	f := r.fields(m, "")
 	out := model.Waivers{Format: format}
 	seen := map[string]bool{}
+	f.missing("waivers", true)
 	for _, row := range f.rows("waivers", waiverKeys(), rowName("waiver", "id")) {
 		w := model.Waiver{
 			ID: row.str("id", true), Rule: row.str("rule", true), Path: row.path("path", true),
@@ -179,11 +180,12 @@ func baselineKeys() []string {
 	return []string{"id", "rule", "tool", "count", "owner", "zero_by", "tool_file", "created", "last_counted"}
 }
 
-// ParseBaselines reads a project's baselines (spec 16.7). Each baseline
-// needs its id, rule, tool, count, owner, zero_by, created and last_counted;
-// tool_file, where the tool keeps its own, makes the record a pointer and a
-// count. An id is not written twice. A project with no baselines file has no
-// baselines: the caller does not call this then.
+// ParseBaselines reads a project's baselines (spec 16.7). The list is
+// required, written empty as [] when there is none. Each baseline needs its
+// id, rule, tool, count, owner, zero_by, created and last_counted; tool_file,
+// where the tool keeps its own, makes the record a pointer and a count. An id
+// is not written twice. A project with no baselines file has no baselines: the
+// caller does not call this then.
 func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 	r := reader{file: file, name: "the baselines file"}
 	m, format, err := r.open(data, BaselinesFormat, []string{"baselines"})
@@ -193,6 +195,7 @@ func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 	f := r.fields(m, "")
 	out := model.Baselines{Format: format}
 	seen := map[string]bool{}
+	f.missing("baselines", true)
 	for _, row := range f.rows("baselines", baselineKeys(), rowName("baseline", "id")) {
 		b := model.Baseline{
 			ID: row.str("id", true), Rule: row.str("rule", true), Tool: row.str("tool", true),

@@ -320,6 +320,14 @@ func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 	refusedAt(t, k, edit(waiverDoc, "path", "../elsewhere.go"), 5, `waiver w-1: path "../elsewhere.go" is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step`)
 }
 
+// TestWaiversAndBaselinesRefuseAMissingList: the list is the file, and its
+// schema requires it, so a file with none is refused and not read as empty.
+func TestWaiversAndBaselinesRefuseAMissingList(t *testing.T) {
+	t.Parallel()
+	refusedAt(t, kindNamed(t, "waivers"), "format: 1\n", 1, "has no waivers: write it")
+	refusedAt(t, kindNamed(t, "baselines"), "format: 1\n", 1, "has no baselines: write it")
+}
+
 func TestBaselinesRefuseANegativeCount(t *testing.T) {
 	t.Parallel()
 	refusedAt(t, kinds()[3], edit(baselineDoc, "count", "-1"), 6, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
