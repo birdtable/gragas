@@ -68,6 +68,36 @@ func queryProject(t *testing.T) (string, func(folder string, args ...string) (in
 	return dir, run
 }
 
+// TestEveryTableAndColumnOfTheSchemaAnswersAQuery: in a project, a query of
+// each table that schema lists, by each column it lists for it, is answered.
+// Risk: schema lists a table or a column that no query can name.
+func TestEveryTableAndColumnOfTheSchemaAnswersAQuery(t *testing.T) {
+	t.Parallel()
+	_, run := queryProject(t)
+	code, said := run(".", "schema", "--json")
+	var doc struct {
+		Tables []struct {
+			Name    string
+			Columns []struct{ Name string }
+		}
+	}
+	if err := json.Unmarshal([]byte(said), &doc); code != 0 || err != nil || len(doc.Tables) == 0 {
+		t.Fatalf("schema: exit %d, %v, want one document with tables\n%s", code, err, said)
+	}
+	// one query of them all, since each query loads the rulebook
+	var asked []string
+	for _, table := range doc.Tables {
+		var columns []string
+		for _, c := range table.Columns {
+			columns = append(columns, `t."`+c.Name+`"`)
+		}
+		asked = append(asked, "(SELECT count(*) FROM (SELECT "+strings.Join(columns, ", ")+` FROM "`+table.Name+`" t))`)
+	}
+	if code, said := run(".", "query", "SELECT "+strings.Join(asked, " + ")+" AS n", "--json"); code != 0 {
+		t.Errorf("a query of every table and column: exit %d, want 0\n%s", code, said)
+	}
+}
+
 // TestAProjectsQuerySaysWhichRulesApplyToAFile: in a project that pins a
 // rulebook kept as tables, a query of $files says for each file which rules
 // apply: a rule scoped by two kinds in a package of either, a rule with no

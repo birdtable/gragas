@@ -6,8 +6,8 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// Queries are the operations of query, each one operation of the core, called
-// once. They read and change nothing.
+// Queries are the operations of query and schema, each one operation of the
+// core, called once. They read and change nothing.
 type Queries interface {
 	// Query answers q from the rulebook of the working folder. A query the
 	// store does not run is an error the command words.
@@ -18,4 +18,7 @@ type Queries interface {
 	// QueryPaths reads standard input to its end, one path to a line; no line
 	// is an empty list and not nil.
 	QueryPaths(ctx context.Context) ([]string, error)
+	// SchemaTables is the tables a query can name, or the one called name. A
+	// name no table has is told in the answer. It reads no rulebook.
+	SchemaTables(ctx context.Context, name string) model.SchemaTables
 }

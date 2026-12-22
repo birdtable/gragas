@@ -20,6 +20,8 @@ $ gragas
     gragas explain <tool> <key>                say which rules hold it
     gragas query "SELECT rule_id FROM rules"   list the rules
     gragas query "SELECT * FROM rules" --json  as one JSON document
+    gragas schema                              list the tables
+    gragas schema rules                        list one table's columns
     gragas preset                              show the preset files that are new or differ
     gragas preset --check                      name each file that differs, writing nothing
     gragas prove                               show the cases that would run and the file
@@ -79,6 +81,7 @@ $ gragas
     query <select> [--flags]              Answer one question about the rules, asked in SQL
     release [command] [--flags]           Write the rulebook's release folder and print its fingerprint
     rule [command]                        Add or change a rule, with its history
+    schema [table]                        List the tables and columns a query reads
     tools                                 List the tools the rules bind to
     upgrade [--flags]                     Show the plan of moving a project to a newer release of its rulebook
     validate [--flags]                    Check a rulebook and list what is wrong in it

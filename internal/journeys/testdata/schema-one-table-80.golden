@@ -1,0 +1,21 @@
+$ gragas schema rules
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rules are the rules themselves, the short fields. The reasoning, the links and
+the sources are tables of their own.
+Column               Type  Key  Null  What it holds
+rule_id              text  yes        the rule's own name
+statement            text             what the rule says
+strength             text             how binding the rule is
+status               text             where it is in its life
+origin               text             written for this rulebook, or carried from
+                                      an older one
+replaced_by_rule_id  text       yes   the rule that replaces this one, when it
+                                      is retired
+review_by            text       yes   the day the rule is to be reviewed by,
+                                      YYYY-MM-DD; a date past is a finding
+
+  done       rules, 7 columns
+--- stderr

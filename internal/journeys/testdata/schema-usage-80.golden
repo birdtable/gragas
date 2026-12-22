@@ -1,0 +1,50 @@
+$ gragas schema ruls
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  binding_options
+  bindings
+  decisions
+  dimensions
+  document_scopes
+  document_sections
+  document_tags
+  documents
+  example_pairs
+  exemption_sources
+  exemptions
+  file_tags
+  files
+  lock
+  lock_files
+  lock_plugins
+  lock_tools
+  package_tags
+  packages
+  reports
+  rule_reasoning
+  rule_relations
+  rule_scopes
+  rule_sources
+  rule_tags
+  rulebook
+  rulebook_extends
+  rulebook_imports
+  rulebook_owners
+  rules
+  scope_tags
+  scopes
+  sources
+  tag_matchers
+  tag_relations
+  tag_terms
+  tags
+  terms
+  tested_plugins
+  tested_tools
+  tools
+
+  usage      there is no table "ruls". The tables are listed above
+    gragas schema
+--- stderr

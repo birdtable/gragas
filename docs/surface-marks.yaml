@@ -607,3 +607,5 @@ changes:
     reason: "ProveLink says whether an earlier result stands, experimental"
   - step: "8256e4e1ee8edab26b0b6ff20eaabc117559fd8c6d8fca7c7638502d672b783d"
     reason: "the model gains QueryStopped, why a statement the store ran did not answer, in words for a person. Experimental."
+  - step: "6c3ba462764780034a5486df2ac9e3385acca2f8b4d68588b11f00289e3390f9"
+    reason: "the model gains SchemaTables, SchemaTable and SchemaColumn, what the schema command answers: the tables a query can name, each with its columns, and SchemaSchema, SchemaOfRulebook and SchemaOfProject. Experimental."

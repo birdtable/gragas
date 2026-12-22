@@ -26,6 +26,11 @@ func (k kitSession) QueryProject(ctx context.Context, q model.QueryAsk) (model.Q
 	})
 }
 
+// SchemaTables lists the tables a query can name (coreapi.SchemaTables).
+func (k kitSession) SchemaTables(_ context.Context, name string) model.SchemaTables {
+	return coreapi.SchemaTables(name)
+}
+
 // QueryPaths reads the paths of a query from standard input. An input past
 // coreapi.MaxQueryPaths lines is refused there, so one that never ends does
 // not fill the memory.
