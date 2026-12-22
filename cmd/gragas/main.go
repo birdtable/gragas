@@ -76,14 +76,16 @@ func callLimitOf(stamp string) time.Duration {
 	return d
 }
 
-// world is the adapters of the twenty-one ports, as far as they are built. The
+// worldOver is the adapters of the twenty-one ports, as far as they are built. The
 // rest are filled by the tasks that build them. Sandbox makes its scratch
 // folders in the cache folder. Schema is compiled from the
 // format schemas the assets hold, bytes read through the Assets port. The
 // subset build fills Assets with an adapter that answers ErrUnavailable (A61).
-func world(out port.Terminal, cfg config.Config) port.Ports {
+//
+// tree is the one Tree of the run, which lets go of a release the git adapter
+// removes (gitFor).
+func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Ports {
 	a := assets.New()
-	tree := &hostfs.Tree{Mounts: cfg.Mounts}
 	writer := hostfs.Writer{Tree: tree}
 	// The approvals, the lock and the file journal judge the one state folder
 	// against the same folders a clone carries; the lock and
@@ -120,7 +122,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 
 		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
 		// A command loads a rulebook once, however many of its steps read it.
-		Store: hoststore.Once(hoststore.New(storeFiles())),
+		Store: hoststore.Once(hoststore.New(storeFiles(), cfg.Mounts, coreapi.StoreFill()...)),
 	}
 }
 
@@ -361,7 +363,8 @@ func main() {
 	ctx := context.Background()
 	cfg, problem := config.Load(os.Getenv, root.ConfigFile(ctx, os.Args[1:]), hosttrust.ReadOwned)
 	out, diag := terminals(cfg, os.Args[1:])
-	w := world(out, cfg)
+	tree := &hostfs.Tree{Mounts: cfg.Mounts}
+	w := worldOver(tree, out, cfg)
 	d, noQuoting := dialect(cfg)
 	steps := d
 	if noQuoting != nil {
@@ -383,8 +386,8 @@ func main() {
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: diag,
 		History:     historyFor(cfg),
-		Remote:      remoteFor(cfg),
-		Medium:      mediumFor(cfg),
+		Remote:      remoteFor(cfg, tree),
+		Medium:      mediumFor(cfg, tree),
 		Draw:        out.Execute,
 		Stopped:     term.Stopped,
 		Dialect:     d,
@@ -449,18 +452,20 @@ func accountHome(h string) string {
 // cli.config.12). Home is the account's, so git reads its own config.
 // remoteFor makes the Remote port for a run from the git the settings name,
 // over the releases cache, releases in the cache folder.
-func remoteFor(cfg config.Config) func(run string) (port.Remote, error) {
+func remoteFor(cfg config.Config, tree *hostfs.Tree) func(run string) (port.Remote, error) {
 	return func(run string) (port.Remote, error) {
-		return gitFor(cfg, run)
+		return gitFor(cfg, tree, run)
 	}
 }
 
 // gitFor is the git adapter of a run, root.ErrNoGit when the settings name none.
-func gitFor(cfg config.Config, run string) (*git.Git, error) {
+// tree reads the releases the adapter places, so it lets go of one the adapter
+// removes.
+func gitFor(cfg config.Config, tree *hostfs.Tree, run string) (*git.Git, error) {
 	if cfg.Settings.Programs.Git == "" {
 		return nil, root.ErrNoGit
 	}
-	g, err := git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
+	g, err := git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, LetGo: tree.LetGo})
 	if err != nil {
 		return nil, fmt.Errorf("make the git adapter: %w", err)
 	}
@@ -469,9 +474,9 @@ func gitFor(cfg config.Config, run string) (*git.Git, error) {
 
 // mediumFor makes the Medium port for a run: the adapter remoteFor makes,
 // which answers both, over the same releases cache.
-func mediumFor(cfg config.Config) func(run string) (port.Medium, error) {
+func mediumFor(cfg config.Config, tree *hostfs.Tree) func(run string) (port.Medium, error) {
 	return func(run string) (port.Medium, error) {
-		return gitFor(cfg, run)
+		return gitFor(cfg, tree, run)
 	}
 }
 

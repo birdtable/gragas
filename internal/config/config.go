@@ -147,6 +147,15 @@ const HomeVar = appdirs.HomeVar
 // home git is handed is the home gragas's folders lie under.
 func AccountHome(getenv func(string) string) string { return getenv(HomeVar) }
 
+// MeasureMachineVar names the machine a run measures the store on, as a row of
+// kind measure in gate/budgets.yaml names it. It is a setting of gragas's own
+// tests and none of the program's, so FromEnv and the help leave it out.
+const MeasureMachineVar = "GRAGAS_MEASURE_MACHINE"
+
+// MeasureMachine is the machine getenv names for a measure, "" for a run that
+// measures nothing.
+func MeasureMachine(getenv func(string) string) string { return getenv(MeasureMachineVar) }
+
 // folders sets gragas's three folders from go-files' appdirs.HereWith, in its
 // XDG layout on macOS as on Linux: the system, and so the layout, come from
 // appdirs' build constraints, and the home from getenv alone. A home that is
@@ -207,7 +216,9 @@ func Load(getenv func(string) string, flag string, read func(path string, mounts
 		c.SettingsFile, c.Named, by = flag, true, ConfigFlag
 	}
 	if why := unclean(c.SettingsFile); c.Named && why != "" {
-		return c, refused("%s %s", by, why)
+		p := refused("%s %s", by, why)
+		p.Next = unset(by) + ", or name an absolute, clean path"
+		return c, p
 	}
 	if c.SettingsFile == "" {
 		c.withGitEnv()
@@ -235,20 +246,26 @@ func (c *Config) fromEnv() *Problem {
 		return notReady("set "+c.homeKey+" to an absolute, clean path", "%s %s, so gragas's folders are not put under it", c.homeKey, c.home)
 	}
 	if why := uncleanNames(c.NamesFile); c.NamesFile != "" && why != "" {
-		return refused("%s %s", NamesFileVar, why)
+		return badVar(NamesFileVar, why, "an absolute, clean path")
 	}
 	if why := badRev(c.BaseRef); c.BaseRef != "" && why != "" {
-		return refused("%s %s", BaseRefVar, why)
+		return badVar(BaseRefVar, why, "one revision's name, such as a branch or a commit id")
 	}
 	if why := unclean(c.gitEnv); c.gitEnv != "" && why != "" {
-		return refused("%s %s", GitVar, why)
+		return badVar(GitVar, why, "git's absolute, clean path")
 	}
 	if why := badShell(c.shellEnv); c.shellEnv != "" && why != "" {
-		p := refused("%s %s", ShellVar, why)
-		p.Next = unset(ShellVar) + ", or set it to " + either(shellNames())
-		return p
+		return badVar(ShellVar, why, either(shellNames()))
 	}
 	return nil
+}
+
+// badVar refuses the variable name's value for why, with the next step that
+// names it: unset it, or set it to takes.
+func badVar(name, why, takes string) *Problem {
+	p := refused("%s %s", name, why)
+	p.Next = unset(name) + ", or set it to " + takes
+	return p
 }
 
 // readSettings reads the settings file through read into c, which by named,
@@ -356,7 +373,7 @@ func Vars() []Var {
 		{ShellVar, "unset: the shell key, else auto", "the shell the lines to paste are written for, over the shell key: " + either(shellNames()) + ", in any case",
 			shellRefused},
 		{MountsVar, "unset: the mounts key, else none", "the folders root mounted a disk on for this machine, over the mounts key, in the system's list form (: on Unix); the one source the settings and tools files are read with",
-			"an empty entry, or an entry that is not an absolute path in its own clean form, named; a folder that is no mount's root, a link, or below a folder an account but root can change refuses the run"},
+			"an empty entry, or an entry that is not an absolute path in its own clean form, named by its place in the list and never by its path; a folder that is no mount's root, a link, or below a folder an account but root can change refuses the run"},
 	}, systemVars()...), []Var{
 		{"CI", "unset", "set to anything: plain output, no colour, banner or question", "never"},
 		{"NO_COLOR", "unset", "set to anything: no colour, over the colour key", "never"},
@@ -404,7 +421,7 @@ func unset(by string) string {
 // mountsOf is GRAGAS_MOUNTS's folders, split as the system splits a list
 // of paths (: on Unix, ; on Windows): each must be absolute and its own
 // clean form in the system's spelling, with no control character. An entry
-// that is not is refused by name, never passed over, since a mount left out
+// that is not is refused by its place, never passed over, since a mount left out
 // in silence would refuse later with no word of why; so is an empty entry,
 // as a stray separator leaves. Unset or empty is none.
 func mountsOf(v string) ([]string, *Problem) {
@@ -412,16 +429,18 @@ func mountsOf(v string) ([]string, *Problem) {
 		return nil, nil
 	}
 	var out []string
-	for _, e := range filepath.SplitList(v) {
+	for i, e := range filepath.SplitList(v) {
 		switch {
 		case e == "":
-			return nil, refused("%s holds an empty entry: write each folder once, with one separator between", MountsVar)
+			p := refused("%s holds an empty entry: write each folder once, with one separator between", MountsVar)
+			p.Next = "write each folder in " + MountsVar + " once, with one separator between, or unset it"
+			return nil, p
 		case strings.IndexFunc(e, unicode.IsControl) >= 0:
-			return nil, refused("%s entry %q holds a control character", MountsVar, e)
+			return nil, mountRefused("", i+1, "holds a control character")
 		case !filepath.IsAbs(e) || strings.HasPrefix(e, "-"):
-			return nil, refused("%s entry %q must be an absolute path", MountsVar, e)
+			return nil, mountRefused("", i+1, "must be an absolute path")
 		case filepath.Clean(e) != e:
-			return nil, refused("%s entry %q must be a clean path: write %q", MountsVar, e, filepath.Clean(e))
+			return nil, mountRefused("", i+1, "must be a clean path")
 		}
 		out = append(out, e)
 	}

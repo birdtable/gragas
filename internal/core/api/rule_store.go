@@ -49,22 +49,30 @@ func (e *ruleUnsaid) Error() string   { return e.why.Error() }
 func (e *ruleUnsaid) Unwrap() []error { return []error{ErrRuleUnsaid, e.why} }
 
 // ruleTarget is the rule a plan changes, the kind of its entry and its
-// command's words.
+// command's words. owner, when not nil, is who is to answer for the rule.
 type ruleTarget struct {
-	id   model.RuleID
-	kind string
-	argv []string
+	id    model.RuleID
+	kind  string
+	argv  []string
+	owner *string
 }
 
 // ruleChange is a plan before it is numbered: its command's words and its
-// summary, the rule's row, the entry that records it, the file write that
-// makes it, and the rule's line before, nil for a new rule, and after.
+// summary, the rule's row, the entry that records it, the file writes that
+// make it, and the lines of the tables that change.
 type ruleChange struct {
 	argv    []string
 	summary string
 	rule    model.StoredRule
 	entry   model.HistoryEntry
-	w       model.RuleWrite
+	writes  []model.RuleWrite
+	moved   []movedLine
+}
+
+// movedLine is one line of a table as a change finds it and leaves it: was is
+// nil for a line that is added, is for one that is taken away.
+type movedLine struct {
+	file    string
 	was, is []byte
 }
 
@@ -73,6 +81,9 @@ type ruleChange struct {
 // the names list its plan is shown through, nil for none. who makes the
 // change, and record makes the line its plan and its entry keep.
 type ruleStoreBook struct {
+	root model.Root
+	// dir is the rulebook's folder below root, "" for root itself.
+	dir     string
 	who     string
 	record  Liner
 	files   map[string][]byte
@@ -125,44 +136,36 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	if err != nil {
 		return nil, fmt.Errorf("write the rule's line: %w", err)
 	}
-	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.RuleID), After: model.Lifecycle{Status: rule.Status}}
-	w := model.RuleWrite{Path: ruleStoreRules, Data: line, Append: true, Before: digestOrNone(b.rules)}
+	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.RuleID), After: model.Lifecycle{Status: rule.Status}, Changed: changedWords(model.StoredRule{}, rule)}
+	w := model.RuleWrite{Path: below(b.dir, ruleStoreRules), Data: line, Append: true, Before: digestOrNone(b.rules)}
 	argv := []string{"gragas", "rule", "new", "--concern", req.Part + "." + req.Concern, "--statement", req.Statement, "--strength", string(req.Strength)}
-	return b.plan(ctx, p, ruleChange{argv: argv, summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, w: w, is: line})
+	return b.plan(ctx, p, ruleChange{argv: argv, summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, writes: []model.RuleWrite{w}, moved: []movedLine{{file: ruleStoreRules, is: line}}})
 }
 
-// PlanRuleEdit plans a change of a rule's statement or strength: the rule's
-// line in rules.jsonl is rewritten where it is, every other line stays byte for
-// byte, and one entry records it.
+// PlanRuleEdit plans a change of a rule's statement, strength, owner or dates:
+// the rule's line in rules.jsonl, or for the owner its line in rule_tags.jsonl,
+// is rewritten where it is, every other line stays byte for byte, and one entry
+// records it.
 func PlanRuleEdit(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.EditStoredRule) (*model.RuleStorePlan, error) {
-	if req.Statement == nil && req.Strength == nil {
-		return nil, &model.RuleRefused{Msg: "nothing to change", Hint: "give --statement or --strength"}
+	if req.Statement == nil && req.Strength == nil && req.Owner == nil && req.ReviewBy == nil && req.ZeroBy == nil {
+		return nil, &model.RuleRefused{Msg: "nothing to change", Hint: "give --statement, --strength, --rule-owner, --review-by or --zero-by"}
 	}
 	b, err := readRuleBook(p, ask, who, record)
 	if err != nil {
 		return nil, err
 	}
 	argv := []string{"gragas", "rule", "edit", string(req.ID)}
-	if req.Statement != nil {
-		argv = append(argv, "--statement", *req.Statement)
-	}
-	if req.Strength != nil {
-		argv = append(argv, "--strength", string(*req.Strength))
-	}
-	return b.rewrite(ctx, p, ruleTarget{req.ID, "edit", argv}, func(r *model.StoredRule) error {
-		if req.Statement != nil {
-			if strings.TrimSpace(*req.Statement) == "" || strings.ContainsAny(*req.Statement, "\r\n") {
-				return &model.RuleRefused{Msg: "the statement is one sentence on one line", Hint: "give it as --statement"}
-			}
-			r.Statement = *req.Statement
+	strength := (*string)(req.Strength)
+	for _, f := range []struct {
+		flag string
+		give *string
+	}{{"--statement", req.Statement}, {"--strength", strength}, {"--rule-owner", req.Owner}, {"--review-by", req.ReviewBy}, {"--zero-by", req.ZeroBy}} {
+		if f.give != nil {
+			argv = append(argv, f.flag, *f.give)
 		}
-		if req.Strength != nil {
-			if !validStrength(*req.Strength) {
-				return &model.RuleRefused{Msg: fmt.Sprintf("the strength %q is not must, should or may", *req.Strength), Hint: "give --strength must, should or may"}
-			}
-			r.Strength = *req.Strength
-		}
-		return nil
+	}
+	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "edit", argv: argv, owner: req.Owner}, func(r *model.StoredRule) error {
+		return editRow(r, &req)
 	})
 }
 
@@ -178,7 +181,7 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, ask model.ChangeAsk, who 
 	if req.ReplacedBy != "" {
 		argv = append(argv, "--replaced-by", string(req.ReplacedBy))
 	}
-	return b.rewrite(ctx, p, ruleTarget{req.ID, "retire", argv}, func(r *model.StoredRule) error {
+	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "retire", argv: argv}, func(r *model.StoredRule) error {
 		if r.Status == model.Retired {
 			return &model.RuleRefused{Msg: fmt.Sprintf("%s is retired already", r.RuleID), Hint: "nothing to do"}
 		}
@@ -190,7 +193,7 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, ask model.ChangeAsk, who 
 	})
 }
 
-// ApplyRuleStore writes a plan: rules.jsonl first, then the entry, both in one
+// ApplyRuleStore writes a plan: its tables first, then the entry, all in one
 // run of the file journal (architecture 5, step 8). A file that is no longer
 // what the plan read is refused and nothing is written over it. A write that
 // fails rolls the run back, so each file is as the plan read it and a rule

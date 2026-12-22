@@ -46,8 +46,14 @@ func codeOf(w model.Word) int {
 // Under --json nothing is drawn: the document is the answer. Under --sarif it
 // is drawn on standard error, since the SARIF document holds no closing word.
 func (s *session) end(e ending, lead ...model.Block) int {
-	s.ended = &e
 	closing, err := model.NewClosing(e.word, e.what, e.lines()...)
+	// A word that refuses carries a line to type. A command that gave none
+	// gets its own help, here, so no run ends on a fault of its closing.
+	if errors.Is(err, model.ErrNoNext) && s.running != nil {
+		e.next = helpLine(s.running)
+		closing, err = model.NewClosing(e.word, e.what, e.next)
+	}
+	s.ended = &e
 	if err != nil {
 		return s.die("the run could not say how it ended: %v. %s", err, e.what)
 	}

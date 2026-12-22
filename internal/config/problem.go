@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 // Kind is how a run ends on a settings problem.
@@ -62,6 +63,39 @@ type refusal interface {
 	Refusal() (why string, fix []string)
 }
 
+// mountsEntry is a refusal of an entry of GRAGAS_MOUNTS (host/trust's Owned).
+type mountsEntry interface {
+	MountsEntry() (place int, reason string)
+}
+
+// mountRefused refuses the entry of GRAGAS_MOUNTS at place, from 1, or 0 for
+// one not told, between before and after. It is named by its place alone, never
+// by any part of its path, which can hold a login.
+func mountRefused(before string, place int, after string) *Problem {
+	entry := "an entry of " + MountsVar
+	if place > 0 {
+		entry = MountsVar + "'s " + ordinal(place) + " entry"
+	}
+	p := refused("%s%s %s", before, entry, after)
+	p.Next = "take that entry out of " + MountsVar + ", or name the mount itself: the folder the disk is mounted on, as root made it, with no link on the way and no folder above it another account can write"
+	return p
+}
+
+// ordinal is n as a place is said: 1st, 2nd, 3rd, 4th, 11th.
+func ordinal(n int) string {
+	suffix := "th"
+	switch {
+	case n%100 >= 11 && n%100 <= 13:
+	case n%10 == 1:
+		suffix = "st"
+	case n%10 == 2:
+		suffix = "nd"
+	case n%10 == 3:
+		suffix = "rd"
+	}
+	return strconv.Itoa(n) + suffix
+}
+
 // readProblem is how a run ends when read failed on the file what (such as
 // "the settings file") at path. An error that matches errors.ErrUnsupported
 // says this system gives no owner or mode to check, so the file is not read
@@ -70,6 +104,12 @@ func readProblem(what, path string, err error) *Problem {
 	var u refusal
 	switch {
 	case errors.As(err, &u):
+		if m, ok := u.(mountsEntry); ok {
+			if place, reason := m.MountsEntry(); reason != "" {
+				// no path is said: the file's own may lie under the entry
+				return mountRefused(what+" is read with the mounts "+MountsVar+" names, and ", place, reason+", so it is not read")
+			}
+		}
 		why, fix := u.Refusal()
 		p := refused("%s %s %s, and it names the programs gragas runs, so it is not read", what, path, why)
 		switch len(fix) {

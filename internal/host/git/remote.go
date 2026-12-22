@@ -116,13 +116,15 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 		return "", err
 	}
 	folder := filepath.Join(rels.text, name, commit.text)
-	if info, err := os.Lstat(folder); err == nil {
-		if !info.IsDir() {
-			return "", g.failed("the releases cache holds what it does not hold", fmt.Errorf("%s is not a folder", folder))
-		}
+	if there, err := g.filled(folder); err != nil {
+		return "", err
+	} else if there {
 		return model.Root(folder), nil
 	}
 	if err := g.noExportAttrs(ctx, repo, files); err != nil {
+		return "", err
+	}
+	if err := g.dropEmpty(cache, name, folder); err != nil {
 		return "", err
 	}
 	write := func(made *os.Root) error { return g.archiveFiles(ctx, w, repo, commit, made, regular(files)) }
@@ -158,7 +160,8 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
 // releases cache alone: the source is judged as Fetch judges it, and its
 // cache repository is asked which commit the tag names, a local read that
 // reaches no host. A cache with no repository of from, no such tag or no
-// folder of its commit is port.ErrNotFetched. Nothing is made or written.
+// folder of its commit, or an empty one, is port.ErrNotFetched. Nothing is
+// made or written.
 func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error) {
 	src, err := parseSource(from)
 	if err != nil {
@@ -205,14 +208,10 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 		return "", err
 	}
 	folder := filepath.Join(rels.text, name, commit.text)
-	info, err := os.Lstat(folder)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	if there, err := g.filled(folder); err != nil {
+		return "", err
+	} else if !there {
 		return "", fmt.Errorf("%w: the tag %s of %s has no folder in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
-	case err != nil:
-		return "", g.failed("the releases cache could not be read", err)
-	case !info.IsDir():
-		return "", g.failed("the releases cache holds what it does not hold", fmt.Errorf("%s is not a folder", folder))
 	}
 	return model.Root(folder), nil
 }
@@ -315,7 +314,8 @@ func (g *Git) Sum(_ context.Context, root model.Root) (sum string, err error) {
 // link or another spelling never leads the removal out. Anything else is
 // refused by name, matching port.ErrOutside, before anything is opened or
 // removed. A placed folder that is gone is nil; the cache's repository and
-// its tags are left, so a later Fetch places the files again.
+// its tags are left, so a later Fetch places the files again. Config.LetGo is
+// told of the folder first, whether it is there or gone.
 func (g *Git) Discard(_ context.Context, root model.Root) error {
 	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
@@ -333,11 +333,14 @@ func (g *Git) Discard(_ context.Context, root model.Root) error {
 		return outside
 	}
 	if _, err := os.Lstat(dir.text); errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return g.letGo(dir.text)
 	}
 	name, err := confine.Below(rels.text, dir.text)
 	if err != nil || !placed(name) {
 		return outside
+	}
+	if err := g.letGo(dir.text); err != nil {
+		return err
 	}
 	cache, err := g.openCache(rels.text)
 	if err != nil {
@@ -345,6 +348,17 @@ func (g *Git) Discard(_ context.Context, root model.Root) error {
 	}
 	if err := errors.Join(confine.RemoveAll(cache, name), cache.Close()); err != nil {
 		return g.failed("the folder "+dir.text+" could not be removed from the releases cache", err)
+	}
+	return nil
+}
+
+// letGo tells Config.LetGo that dir is about to be removed.
+func (g *Git) letGo(dir string) error {
+	if g.cfg.LetGo == nil {
+		return nil
+	}
+	if err := g.cfg.LetGo(dir); err != nil {
+		return g.failed("the folder "+dir+" is still held open, and is not removed from the releases cache", err)
 	}
 	return nil
 }
