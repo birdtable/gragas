@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -28,6 +29,7 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 	dir := fl.String("C", ".", "the repository holding tools.yaml and .tools/")
 	platform := fl.String("platform", "", "the platform whose pin is read, as GOOS/GOARCH")
 	print := fl.Bool("print", false, "print the folder's digest and check nothing")
+	host := fl.Bool("host", false, "print the platform the pin was measured as, nothing for a row that names none")
 	unmeasuredOK := fl.Bool("unmeasured-ok", false, "end green, saying so, on a system whose row says unmeasured (task tools places no browser there)")
 	rest, err := parseInterspersed(fl, args)
 	if err != nil || len(rest) != 0 || *platform == "" {
@@ -49,6 +51,17 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 		talk.Text("gragas-dev browsers: " + err.Error() + "\n")
 		return exitFailed
 	}
+	if *host {
+		_, as, err := readBrowsersRow(yaml, *platform)
+		if un := (*unmeasuredError)(nil); err != nil && (!*unmeasuredOK || !errors.As(err, &un)) {
+			talk.Text("gragas-dev browsers: " + err.Error() + "\n")
+			return exitFailed
+		}
+		if as != "" {
+			(&say.Speaker{W: stdout}).Text(as + "\n")
+		}
+		return exitDone
+	}
 	pin, err := readBrowsersPin(yaml, *platform)
 	if err == nil {
 		err = treepin.Check(folder, pin)
@@ -65,11 +78,21 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 	return exitDone
 }
 
-// readBrowsersPin is the tree digest of the browsers: block of tools.yaml for
-// platform, a line "    <platform>: {tree: browsers2:<hex>}" under "browsers:". A system
+// readBrowsersPin is the tree digest of readBrowsersRow.
+func readBrowsersPin(yaml []byte, platform string) (string, error) {
+	tree, _, err := readBrowsersRow(yaml, platform)
+	return tree, err
+}
+
+// hostField is a row's host: field, the platform its tree was measured as, which the install hands to
+// Playwright as PLAYWRIGHT_HOST_PLATFORM_OVERRIDE, so every system of the row fetches the pinned builds.
+var hostField = regexp.MustCompile(`^(.*), host: ([a-z0-9.-]+)$`)
+
+// readBrowsersRow is the tree digest and host of the browsers: block of tools.yaml for
+// platform, a line "    <platform>: {tree: browsers2:<hex>}", with an optional ", host: <name>", under "browsers:". A system
 // whose browsers are not pinned has a row of its own, "    <platform>: {unmeasured: <why>}",
 // and the step refuses it by name: a system is a key of the data, never a branch here.
-func readBrowsersPin(yaml []byte, platform string) (string, error) {
+func readBrowsersRow(yaml []byte, platform string) (tree, host string, err error) {
 	in := false
 	for line := range strings.SplitSeq(string(yaml), "\n") {
 		switch {
@@ -81,21 +104,24 @@ func readBrowsersPin(yaml []byte, platform string) (string, error) {
 		case in && strings.HasPrefix(line, "    "+platform+":"):
 			v := strings.TrimSpace(strings.TrimPrefix(line, "    "+platform+":"))
 			if why, ok := strings.CutPrefix(v, "{unmeasured:"); ok {
-				return "", &unmeasuredError{platform: platform, why: strings.TrimSuffix(why, "}")}
+				return "", "", &unmeasuredError{platform: platform, why: strings.TrimSuffix(why, "}")}
 			}
 			v = strings.TrimSuffix(strings.TrimPrefix(v, "{tree:"), "}")
 			// A pin of an older format is read too, and treepin.Check refuses
 			// it by name: measure again.
 			v = strings.TrimSpace(v)
+			if m := hostField.FindStringSubmatch(v); m != nil {
+				v, host = m[1], m[2]
+			}
 			for _, prefix := range append([]string{treepin.Prefix}, treepin.Older()...) {
 				if len(v) == len(prefix)+64 && strings.HasPrefix(v, prefix) {
-					return v, nil
+					return v, host, nil
 				}
 			}
-			return "", fmt.Errorf("tools.yaml's browsers pin for %s is not a browsers digest (%s and 64 hex)", platform, treepin.Prefix)
+			return "", "", fmt.Errorf("tools.yaml's browsers pin for %s is not a browsers digest (%s and 64 hex)", platform, treepin.Prefix)
 		}
 	}
-	return "", fmt.Errorf("tools.yaml pins no browsers for %s", platform)
+	return "", "", fmt.Errorf("tools.yaml pins no browsers for %s", platform)
 }
 
 // unmeasuredError is a row that says its system's browsers are not pinned. Only task tools reads it as green

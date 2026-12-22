@@ -589,7 +589,9 @@ browsers:
     # Measured off its system, by one session: two fresh fetches on darwin/arm64 of the
     # ubuntu26.04-x64 builds (PLAYWRIGHT_HOST_PLATFORM_OVERRIDE), each into an empty folder,
     # printed this digest. CI's landing job refuses any other tree on Linux.
-    linux/amd64: {tree: browsers2:942a55120ea2913e2b6607d095a5b81b997dc14cf2aad33f1cb373a69f1559a6}
+    # host names those builds: the install passes it to Playwright, so another Linux (Debian 13,
+    # which Playwright hands its own WebKit) fetches the pinned tree.
+    linux/amd64: {tree: browsers2:942a55120ea2913e2b6607d095a5b81b997dc14cf2aad33f1cb373a69f1559a6, host: ubuntu26.04-x64}
     linux/arm64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
     windows/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
 
