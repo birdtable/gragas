@@ -114,7 +114,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 		return Loaded{}, err
 	}
 	book.Structure = structureOfTags(book.Vocabulary)
-	out = Loaded{Dir: dir, Book: book}
+	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "rule_tags.jsonl"), book.Rules)}
 	for _, file := range files {
 		out.Files = append(out.Files, join(dir, file.Name))
 	}
@@ -291,6 +291,31 @@ func readTags(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
 		rule.Tags = append(rule.Tags, model.RuleTag{Tag: r[1], Dimension: r[2]})
 	}
 	return nil
+}
+
+// OwnerDimension is the dimension whose tag says who answers for a rule, the
+// tag owner.<name>.
+const OwnerDimension = "owner"
+
+// owners gives each rule the owner its tag of that dimension names, and a
+// finding in file for each rule with more than one, which has no one owner.
+func owners(file string, rules []model.Rule) []Finding {
+	var out []Finding
+	for i := range rules {
+		var tags []string
+		for _, t := range rules[i].Tags {
+			if t.Dimension == OwnerDimension {
+				tags = append(tags, t.Tag)
+			}
+		}
+		switch {
+		case len(tags) == 1:
+			rules[i].Owner = strings.TrimPrefix(tags[0], OwnerDimension+".")
+		case len(tags) > 1:
+			out = append(out, Finding{File: file, Msg: fmt.Sprintf("rule %s has the owner tags %s: a rule has one owner, so keep one", rules[i].ID, strings.Join(tags, " and "))})
+		}
+	}
+	return out
 }
 
 func readRelations(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {

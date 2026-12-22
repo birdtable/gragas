@@ -155,6 +155,13 @@ const roomyTotal = 64 * MaxTableFile
 // its target, and the byte cap the caller passes.
 func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[string]model.StoreRows, maxBytes int64) (model.Book, *porttest.World, error) {
 	t.Helper()
+	got, w, err := loadedTables(t, files, links, rows, maxBytes)
+	return got.Book, w, err
+}
+
+// loadedTables is loadTablesWithin with all the load answers.
+func loadedTables(t *testing.T, files, links map[string]string, rows map[string]model.StoreRows, maxBytes int64) (Loaded, *porttest.World, error) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedStore(porttest.StoreSeed{Selects: rows})
 	root := w.Seed("book", files)
@@ -166,7 +173,7 @@ func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[str
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
 	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON}, maxBytes)
-	return got.Book, w, err
+	return got, w, err
 }
 
 // decodeJSON stands for the caller's decoder.
@@ -736,5 +743,34 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	}
 	if want := []string{"book/rules.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
 		t.Errorf("folder %q, files %v, want book and %v", got.Dir, got.Files, want)
+	}
+}
+
+// TestARulesOwnerIsItsOwnerTag: the tag of dimension owner says who answers
+// for a rule, and the tag stays among the rule's tags. A rule with two has no
+// one owner, which is a finding naming both.
+// Risk: a release says of no rule who owns it, and the guard over owners sees
+// nothing.
+func TestARulesOwnerIsItsOwnerTag(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{{ID: "a.b.1", Statement: "a"}, {ID: "a.b.2", Statement: "b"}, {ID: "a.b.3", Statement: "c"}}}
+	tags := map[model.RuleID][]model.RuleTag{
+		"a.b.1": {{Tag: "cli", Dimension: "kind"}, {Tag: "owner.alex", Dimension: "owner"}},
+		"a.b.2": {{Tag: "owner.alex", Dimension: "owner"}, {Tag: "owner.kim", Dimension: "owner"}},
+	}
+	got, _, err := loadedTables(t, map[string]string{"r.jsonl": "{}\n"}, nil, tablesOf(book, "draft", tags), roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := got.Book.Rules
+	if owners := []string{rules[0].Owner, rules[1].Owner, rules[2].Owner}; !slices.Equal(owners, []string{"alex", "", ""}) {
+		t.Errorf("owners %q, want alex and none for the other two", owners)
+	}
+	if !slices.Equal(rules[0].Tags, tags["a.b.1"]) {
+		t.Errorf("tags %v, want the store's rows %v", rules[0].Tags, tags["a.b.1"])
+	}
+	want := []Finding{{File: "rule_tags.jsonl", Msg: "rule a.b.2 has the owner tags owner.alex and owner.kim: a rule has one owner, so keep one"}}
+	if !slices.Equal(got.Findings, want) {
+		t.Errorf("findings %v, want %v", got.Findings, want)
 	}
 }
