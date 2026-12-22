@@ -114,7 +114,7 @@ func TestTheBuiltSeedReachesItsReader(t *testing.T) {
 // encoding/json matches it.
 func FuzzMarked(f *testing.F) {
 	for _, s := range []string{`{"explorer":"marked"}`, `{"explorer":"placeholder"}`, ``, `{}`, `null`, `{"explorer":1}`, `{"explorer":"marked"}x`,
-		`{"Explorer":"marked"}`, `{"explorer":"marked","explorer":null}`, `{"explorer":"placeholder","note":"marked"}`, `[{"explorer":"marked"}]`} {
+		`{"Explorer":"marked"}`, `{"explorer":"marked","explorer":null}`, `{"explorer":"placeholder","note":"marked"}`, `[{"explorer":"marked"}]`, `{"explorer":"marked","n":1e999}`} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, said string) {
@@ -128,6 +128,7 @@ func FuzzMarked(f *testing.F) {
 // whose value is "marked".
 func saysMarked(said string) bool {
 	d := json.NewDecoder(strings.NewReader(said))
+	d.UseNumber() // a number marked() skips may be past float64
 	if open, err := d.Token(); !json.Valid([]byte(said)) || err != nil || open != json.Delim('{') {
 		return false
 	}
