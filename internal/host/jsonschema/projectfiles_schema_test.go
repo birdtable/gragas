@@ -106,6 +106,7 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 		{"lock", "a digest that is not one", strings.Replace(lockGolden(t, "full.json"), lockDigest, "sha256:0", 1)},
 		{"state", "an unknown key", `{"format": 1, "colour": "blue"}`},
 		{"state", "a bad date", `{"format": 1, "last_fetch": "2026-13-01"}`},
+		{"state", "format 1's last fetch in format 2", `{"format": 2, "last_fetch": "2026-12-01"}`},
 		{"manifest", "no parts", `{"format": 1, "kinds": ["service"]}`},
 		{"manifest", "a part twice", `{"format": 1, "parts": ["base", "base"]}`},
 		{"waivers", "an unknown key", `{"format": 1, "waivers": [` + strings.Replace(waiver, `"id"`, `"severity": "low", "id"`, 1) + `]}`},
