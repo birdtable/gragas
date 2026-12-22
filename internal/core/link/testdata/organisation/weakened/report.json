@@ -268,7 +268,7 @@
           "standing": "enforced"
         },
         {
-          "observation": "not observed",
+          "observation": "excluded",
           "rule": "web.forms.2",
           "standing": "planned"
         },

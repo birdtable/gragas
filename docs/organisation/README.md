@@ -10,7 +10,7 @@ The relation is the published `reports` table, one row a project, in the file `r
 COPY (SELECT regexp_extract(filename, '([^/]+)/report\.json$', 1) AS project, json(content) AS body FROM read_text('*/report.json')) TO 'reports.jsonl' (FORMAT json);
 ```
 
-Load it as any table of the store, then run a query with `.read docs/organisation/<name>.sql`.
+A query runs where the store has loaded that rulebook folder, as `.read docs/organisation/<name>.sql`; a plain `duckdb` shell has neither `reports` nor `rules_in_force`.
 
 | File | Answers |
 |---|---|

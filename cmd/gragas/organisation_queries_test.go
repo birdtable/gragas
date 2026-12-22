@@ -70,7 +70,8 @@ func reportsFile(t *testing.T) model.StoreFile {
 func organisationFiles(t *testing.T) []model.StoreFile {
 	t.Helper()
 	rule := `{"rule_id":"go.errors.1","statement":"wrap an error with its cause","strength":"must","status":"active","origin":"authored"}` + "\n"
-	return []model.StoreFile{reportsFile(t), {Name: contract.TableFiles()["rules"], Data: []byte(rule)}}
+	dropped := `{"rule_id":"web.forms.2","statement":"label every form field","strength":"must","status":"active","origin":"authored"}` + "\n"
+	return []model.StoreFile{reportsFile(t), {Name: contract.TableFiles()["rules"], Data: []byte(rule + dropped)}}
 }
 
 func queryText(t *testing.T, name string) string {
@@ -107,7 +108,7 @@ func TestEachOrganisationQueryReturnsItsDocumentedRowsOverTwoReports(t *testing.
 			}}},
 		{"unheld-rules.sql", model.StoreRows{
 			Columns: []string{"project", "rule", "standing"},
-			Rows:    [][]any{{"weakened", "go.errors.1", "enforced"}},
+			Rows:    [][]any{{"weakened", "go.errors.1", "enforced"}, {"weakened", "web.forms.2", "planned"}},
 		}},
 		{"standing-by-project.sql", model.StoreRows{
 			Columns: []string{"project", "standing", "rules"},
