@@ -37,6 +37,9 @@ type upProject struct {
 	given     string
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
+	// places is the text of the file each version places in the project, by
+	// version; one with none places nothing.
+	places map[string]string
 	// files are laid over the project's own, and one that is "" is left out.
 	files map[string]string
 	plant func(t *testing.T, w *porttest.World, pl *porttest.StandinPlugin)
@@ -56,6 +59,17 @@ func upRelease(t *testing.T, version string) map[string]string {
 		coreapi.BundlePath: strings.ReplaceAll(b, `"version": "0.9.0"`, `"version": "`+version+`"`),
 		"package.json":     "{\"name\":\"@example/rulebook\",\"version\":\"" + version + "\"}\n",
 	}
+}
+
+// release is the files of release version as u's source holds them.
+func (u upProject) release(t *testing.T, version string) map[string]string {
+	t.Helper()
+	files := upRelease(t, version)
+	if text, ok := u.places[version]; ok {
+		shipsPlugin(t, files, "standin", places)
+		files["presets/standin/standin.conf"] = text
+	}
+	return files
 }
 
 // upPin is the pin of release version of the stand-in, held to hash.
@@ -90,9 +104,9 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 	w.SeedAssets(realContractSchemas(t))
 	for _, v := range u.lists {
 		if u.git {
-			w.SeedAnnotatedRelease(upFrom, "v"+v, "fixture-parent", upRelease(t, v))
+			w.SeedAnnotatedRelease(upFrom, "v"+v, "fixture-parent", u.release(t, v))
 		} else {
-			w.SeedFolderRelease(upFrom, "v"+v, upRelease(t, v))
+			w.SeedFolderRelease(upFrom, "v"+v, u.release(t, v))
 		}
 	}
 	list := u.withdrawn
@@ -101,13 +115,13 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 	}
 	w.CommitTip(upFrom, "withdrawn.yaml", list)
 	w.Seed(releasesCache, nil)
-	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin, porttest.TreeSum(upRelease(t, u.pin)))}
+	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin, porttest.TreeSum(u.release(t, u.pin)))}
 	if u.lock != "" {
-		r := upRelease(t, u.lock)
+		r := u.release(t, u.lock)
 		files[upLock] = upLockOf(u.lock, porttest.TreeSum(r), r)
 	}
 	if u.installed != "" {
-		maps.Copy(files, below(installedAt, upRelease(t, u.installed)))
+		maps.Copy(files, below(installedAt, u.release(t, u.installed)))
 	}
 	for p, data := range u.files {
 		if data == "" {

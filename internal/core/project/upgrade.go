@@ -21,6 +21,7 @@ import (
 const (
 	UpgradeChanges = "What changes"
 	UpgradeWritten = "What is written where"
+	UpgradePlaced  = "Files the release places"
 	UpgradeRekeyed = "Re-keyed or orphaned"
 	UpgradeCode    = "Checker-code changes"
 )
@@ -44,6 +45,8 @@ type UpgradeInput struct {
 	// Newer is the newest release the source lists that is not withdrawn,
 	// when it is newer than To, "" when none is.
 	Newer string
+	// Placed is what becomes of the files the releases place in the project.
+	Placed Placing
 }
 
 // PinMove is the pin's move with an upgrade to a release it does not name yet:
@@ -59,8 +62,9 @@ type CheckerCode struct{ Name, Publisher, Digest string }
 // PlanUpgrade is the plan of in: the lock moving from From to To, how To was
 // chosen and the pin's own move, a newer release the source lists, the rules
 // that change between them, the consumer actions To's changelog names for
-// the releases after From, the waivers the move makes redundant or re-keys,
-// and the checker code that changes. It writes nothing, so what is written
+// the releases after From, what becomes of each file the releases place in the
+// project, the waivers the move makes redundant or re-keys, and the checker
+// code that changes. It writes nothing, so what is written
 // where says so.
 func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
@@ -83,6 +87,10 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	changes = append(changes, ruleChanges(in)...)
 	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: []string{"nothing: this build plans an upgrade and does not apply it yet"}})
+	if len(in.Placed.Lines) > 0 {
+		delta.Changes = append(delta.Changes, in.Placed.Changes...)
+		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.Lines})
+	}
 	if lines := waiverChanges(in); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})
 	}

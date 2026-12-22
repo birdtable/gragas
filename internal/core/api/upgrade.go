@@ -63,8 +63,9 @@ type upgrading struct {
 // release its lock holds to its target. A project with no lock is not ready,
 // offering init, and so is one whose source, plugins or releases cannot be
 // read. A lock that names another rulebook, a target that is older, withdrawn
-// or not listed, an installed build that is not the release chosen, and a
-// release or an installed file that is not the one a record holds are refused.
+// or not listed, an installed build that is not the release chosen, a release or
+// an installed file that is not the one a record holds, and a placed file
+// someone changed or wrote are refused.
 // A target the lock holds, or a pin that names a folder, is
 // ErrNothingToUpgrade.
 func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk) (*Change, *model.Refusal, error) {
@@ -89,6 +90,9 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 // words, and whether it is one; any other error is passed on.
 func upgradeEnding(err error) (*model.Refusal, bool, error) {
 	stop, ok := errors.AsType[*upgradeStop](err)
+	if ref, refused := errors.AsType[*apply.RefusedError](err); refused {
+		stop, ok = &upgradeStop{word: model.Refused, msg: ref.Reason, hint: ref.Hint}, true
+	}
 	if !ok {
 		return nil, false, err
 	}
@@ -123,12 +127,20 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 		return upgrading{}, err
 	}
 	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version}
-	in, err := r.input(ctx)
+	in, to, err := r.input(ctx)
 	if err != nil {
 		return upgrading{}, err
 	}
 	in.Waivers = rec.Waivers.Waivers
-	u := upgrading{root: l.Root, lock: lockFile, in: in}
+	files, err := placesOf(p.Tree, to.held)
+	if err != nil {
+		return upgrading{}, refusedUpgrade(r.maintainer("to mend release "+in.To), "release %s of %s: %v", in.To, in.Rulebook, err)
+	}
+	var placed []model.Input
+	if in.Placed, placed, err = placing(p.Tree, l.Root, l.Folder, files, rec.Lock.Tools, "gragas upgrade"); err != nil {
+		return upgrading{}, err
+	}
+	u := upgrading{root: l.Root, lock: lockFile, in: in, inputs: placed}
 	for _, f := range []string{l.PinPath, lockFile} {
 		data, err := p.Tree.Read(l.Root, f)
 		if err != nil {
@@ -140,37 +152,38 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 }
 
 // input is what the plan is made from, the waivers aside: the release the lock
-// holds and the target, each read and held, and how the target was chosen.
-func (r upgradeRead) input(ctx context.Context) (project.UpgradeInput, error) {
+// holds and the target, each read and held, and how the target was chosen; and
+// the target itself.
+func (r upgradeRead) input(ctx context.Context) (project.UpgradeInput, pinnedRelease, error) {
 	from, err := r.locked(ctx)
 	if err != nil {
-		return project.UpgradeInput{}, err
+		return project.UpgradeInput{}, pinnedRelease{}, err
 	}
 	src, err := r.source(ctx)
 	if err != nil {
-		return project.UpgradeInput{}, err
+		return project.UpgradeInput{}, pinnedRelease{}, err
 	}
 	builds, err := r.installed(ctx, from)
 	if err != nil {
-		return project.UpgradeInput{}, err
+		return project.UpgradeInput{}, pinnedRelease{}, err
 	}
 	t, err := r.choose(builds, src)
 	if err != nil {
-		return project.UpgradeInput{}, err
+		return project.UpgradeInput{}, pinnedRelease{}, err
 	}
 	if err := r.open(t, src); err != nil {
-		return project.UpgradeInput{}, err
+		return project.UpgradeInput{}, pinnedRelease{}, err
 	}
 	newer := src.newest()
 	if model.CompareVersions(newer, t.version) <= 0 {
 		newer = ""
 	}
 	if t.version == r.lock.ReleaseVersion() {
-		return project.UpgradeInput{}, r.atLock(t, builds, newer)
+		return project.UpgradeInput{}, pinnedRelease{}, r.atLock(t, builds, newer)
 	}
 	to, err := r.target(ctx, t, builds)
 	if err != nil {
-		return project.UpgradeInput{}, err
+		return project.UpgradeInput{}, pinnedRelease{}, err
 	}
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
@@ -182,7 +195,7 @@ func (r upgradeRead) input(ctx context.Context) (project.UpgradeInput, error) {
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash}
 	}
-	return in, nil
+	return in, to, nil
 }
 
 // codeOf is the checker code doc ships, by name, publisher and digest.

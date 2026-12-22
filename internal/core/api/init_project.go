@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -49,8 +50,9 @@ func (f ProjectInit) pin() model.Pin {
 	return model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash}
 }
 
-// projectInitFiles are the files the project form writes: the pin, the lock,
-// the state file and the history its yes is appended to, and no other.
+// projectInitFiles are the files the project form makes a project of: the pin,
+// the lock, the state file and the history its yes is appended to. Beside them
+// it writes the files the release places (placeScope), and no other.
 func projectInitFiles() []string {
 	return []string{projectPinPath, projectLockPath, projectStatePath, format.ProjectHistoryFile}
 }
@@ -120,9 +122,11 @@ func (f ProjectInit) Check(p port.Ports) error {
 // InitProject is the project form of init (S39): it fetches the release the
 // form names, held to the hash given, and plans the three files a project is
 // made of: the pin, the state file and the lock, which names the resolved
-// release and the digest of each of its files. Its yes is one line appended to the
-// project's history, the run's last step. It writes nothing else, and a
-// project that already has any of the three is not this command's to change. A
+// release and the digest of each of its files; and the files the release
+// places for a tool that cannot extend an installed build, each with its
+// digest in the lock. Its yes is one line appended to the project's history,
+// the run's last step. It writes nothing else, and a project that already has
+// any of the three is not this command's to change. A
 // release the cache does not hold is fetched only when rs.Fetch says so,
 // which the command sets for a dry run too, the fetch going to the releases
 // cache and not into the project; the refusal of
@@ -147,33 +151,22 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		var pl model.Plan
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash
 		}
-		targets, pl, err = projectPlan(f, got.held, inputs)
-		if err == nil {
-			pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
-		}
-		if err != nil {
-			return model.Plan{}, err
-		}
-		same, err := heldAlready(inputs, targets)
+		var pl model.Plan
+		targets, pl, err = initPlan(p.Tree, root, f, got, inputs, l.Command)
 		if err != nil {
 			return model.Plan{}, err
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		if same {
-			// a plan with nothing to change, so the run ends done and writes no yes
-			pl, targets = model.Plan{Inputs: inputs, Yes: pl.Yes}, nil
-		}
 		return pl, nil
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := format.ProjectRecord(p.Tree, p.Schema, root, format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: projectInitFiles(), Plan: plan, Render: render, Record: record,
+		Scope: append(projectInitFiles(), placeScope("")), Plan: plan, Render: render, Record: record,
 	}), nil
 }
 
@@ -224,8 +217,21 @@ func projectSummary(f ProjectInit, file string) string {
 	return "what gragas found of this machine's tools, none yet"
 }
 
-// projectPlan is the files, the lock last, and the plan for the release got.
-func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]model.Target, model.Plan, error) {
+// projectOwn is the pin and the state file init writes.
+func projectOwn(f ProjectInit) ([]model.Target, error) {
+	pin, err := project.RenderPin(f.pin())
+	if err != nil {
+		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	return []model.Target{
+		{Path: projectPinPath, Data: pin},
+		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
+	}, nil
+}
+
+// projectPlan is the files, those the release places first and the lock last,
+// and the plan for the release got.
+func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing) ([]model.Target, model.Plan, error) {
 	var files []model.LockFile
 	var plugins []string
 	for _, e := range got.List.Files {
@@ -236,18 +242,11 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 	}
 	lock := model.LockRecord{
 		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
-		Files: files, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{},
+		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: []model.LockPlugin{},
 	}
-	pin, err := project.RenderPin(f.pin())
-	if err != nil {
-		return nil, model.Plan{}, fmt.Errorf("the pin this form would write is refused: %w", err)
-	}
-	targets := []model.Target{
-		{Path: projectPinPath, Data: pin},
-		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
-	}
-	pl := model.Plan{Inputs: inputs}
-	for _, t := range targets {
+	targets := slices.Concat(placed.Targets, own)
+	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
+	for _, t := range own {
 		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)})
 	}
 	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of each of its files"})
@@ -260,6 +259,7 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
+	pl.Sections = append(pl.Sections, placedSection(placed)...)
 	if len(plugins) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
 	}

@@ -99,10 +99,30 @@ type NotReadyError struct {
 
 func (e *NotReadyError) Error() string { return "not ready: " + e.Reason }
 
+// A RefusedError is a plan error a command chooses to end its run on the
+// closing word "refused", with the tree as it was: the plan would lose what
+// someone wrote. The command's registry row declares the word, and Run maps it
+// as it maps a NotReadyError.
+type RefusedError struct {
+	// Reason is what was seen, as the closing line says it.
+	Reason string
+	// Hint is what to do; empty, it is the command again.
+	Hint string
+}
+
+func (e *RefusedError) Error() string { return "refused: " + e.Reason }
+
 // planFailed ends the run on what a plan or render function returned: not
-// ready for a NotReadyError, failed (plan) for any other error, with msg
-// saying what was being done.
+// ready for a NotReadyError, refused for a RefusedError, failed (plan) for any
+// other error, with msg saying what was being done.
 func (r *run) planFailed(err error, msg string) Outcome {
+	if ref, ok := errors.AsType[*RefusedError](err); ok {
+		hint := ref.Hint
+		if hint == "" {
+			hint = r.s.Command
+		}
+		return r.refuse(ref.Reason, nil, hint)
+	}
 	if nr, ok := errors.AsType[*NotReadyError](err); ok {
 		hint := nr.Hint
 		if hint == "" {
