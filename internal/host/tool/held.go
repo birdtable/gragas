@@ -292,9 +292,7 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 			*list = append(*list, p)
 		}
 	}
-	// A step that runs in a folder of the made one may write the made folder
-	// whole, so what is linked at its top lies beneath a granted folder.
-	add(&h.rw, cmp.Or(b.scope.Scratch.Made, l.dir))
+	add(&h.rw, l.dir)
 	add(&h.rw, cmp.Or(l.home, b.t.cfg.Home))
 	for _, v := range l.cache {
 		if _, dir, ok := strings.Cut(v, "="); ok {
@@ -325,7 +323,10 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 		}
 		add(&h.ro, dir)
 	}
-	each(add, &h.ro, append([]string{linked}, b.scope.Scratch.LinkedAbove...))
+	// A step that runs in a folder of the made one reads the made folder, so
+	// what is linked at its top lies beneath a granted folder, and writes the
+	// folder it runs in alone.
+	each(add, &h.ro, append([]string{b.scope.Scratch.Made, linked}, b.scope.Scratch.LinkedAbove...))
 	h.ro = slices.DeleteFunc(h.ro, func(p string) bool { return slices.Contains(h.rw, p) })
 	return &h, nil
 }

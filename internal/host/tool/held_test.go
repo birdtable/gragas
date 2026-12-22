@@ -570,12 +570,11 @@ func TestTheReadOnlyListIsExactlyTheProgramAndTheLinks(t *testing.T) {
 	}
 }
 
-// TestAHeldStepInAFolderOfTheMadeOneMayWriteTheMadeOne: a step bound to a
-// config two folders down starts there, and what it is granted read-write is
-// the made folder and not the config's alone, so a link at the made folder's
-// top lies beneath a grant; read-only stays the program and the links.
-// Planted: the run's folder granted in place of the made one (red).
-func TestAHeldStepInAFolderOfTheMadeOneMayWriteTheMadeOne(t *testing.T) {
+// TestAHeldStepInAFolderOfTheMadeOneWritesThatFolderAlone: a step bound to a
+// config two folders down starts there and writes there alone. The made folder
+// is read-only, so a link at its top lies beneath a grant.
+// Planted: the made folder granted read-write (red).
+func TestAHeldStepInAFolderOfTheMadeOneWritesThatFolderAlone(t *testing.T) {
 	t.Parallel()
 	deps, above, home := private(t), private(t), private(t)
 	_, tl, s, _ := heldStep(t, home, deps)
@@ -588,7 +587,7 @@ func TestAHeldStepInAFolderOfTheMadeOneMayWriteTheMadeOne(t *testing.T) {
 	if _, err := stepRunOf(t, bind(t, tl, s)); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Made), fakeHeld))
+	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Dir), fakeHeld))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -600,10 +599,10 @@ func TestAHeldStepInAFolderOfTheMadeOneMayWriteTheMadeOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{filepath.FromSlash(s.Scratch.Made), home}; !slices.Equal(h.ReadWrite, want) {
+	if want := []string{filepath.FromSlash(s.Scratch.Dir), home}; !slices.Equal(h.ReadWrite, want) {
 		t.Errorf("read-write = %q, want exactly %q", h.ReadWrite, want)
 	}
-	if want := []string{filepath.Dir(real), filepath.FromSlash(deps), filepath.FromSlash(above)}; !slices.Equal(h.ReadOnly, want) {
+	if want := []string{filepath.Dir(real), filepath.FromSlash(s.Scratch.Made), filepath.FromSlash(deps), filepath.FromSlash(above)}; !slices.Equal(h.ReadOnly, want) {
 		t.Errorf("read-only = %q, want exactly %q", h.ReadOnly, want)
 	}
 }
