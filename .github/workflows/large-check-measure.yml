@@ -1,0 +1,130 @@
+# A measuring run, on this red/ branch alone and never merged. It times `gragas check` over the public
+# rulebook at one full sha, five runs with the side-by-side plugin calls and five without, on one
+# runner, and runs the two plugin host tests under the race detector. It reads public repositories
+# only, with no credential, no secret and no cache. It approves the rulebook's pinned plugins in a
+# new, empty home on the runner.
+name: large-check-measure
+on:
+  push:
+    branches: [red/large-check-measure]
+
+permissions:
+  contents: read
+
+env:
+  GRAGAS_REPO: https://github.com/birdtable/gragas
+  WITH: 4a72efe07f82ac827bedac7e8c8cad66d2ceeae6
+  WITHOUT: 430239e614cec69f42b54a92de450fd6db3ba067
+  BOOK_SHA: 26c72a5f5cb9ddb3b2ee19435828263d8df2a6b9
+  GOWORK: 'off'
+  GOFLAGS: -mod=readonly
+  CGO_ENABLED: '1'
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+
+      - name: build both trees
+        run: |
+          set -euo pipefail
+          for side in with without; do
+            sha=$WITH
+            [ "$side" = with ] || sha=$WITHOUT
+            src="$RUNNER_TEMP/src-$side"
+            git init -q "$src"
+            git -C "$src" fetch -q --depth 1 "$GRAGAS_REPO" "$sha"
+            git -C "$src" checkout -q --detach FETCH_HEAD
+            go -C "$src" build -trimpath -o "$RUNNER_TEMP/bin-$side/gragas" ./cmd/gragas
+            echo "$side: gragas $sha"
+          done
+
+      - name: check out the book and approve its pinned plugins
+        run: |
+          set -euo pipefail
+          book="$RUNNER_TEMP/book"
+          git clone -q https://github.com/birdtable/rulebook "$book"
+          cd "$book"
+          git checkout -q -B main "$BOOK_SHA"
+          git update-ref refs/remotes/origin/main "$BOOK_SHA"
+
+          export HOME="$RUNNER_TEMP/home" XDG_STATE_HOME='' XDG_CONFIG_HOME='' XDG_DATA_HOME='' XDG_CACHE_HOME=''
+          umask 022
+          mkdir -p "$HOME/.config/gragas"
+          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" > "$HOME/.config/gragas/settings.yaml"
+
+          # A plugin is approved only where the lock and tools.yaml agree on its digest, and its
+          # pinned release tag of gragas-plugins still is the object tools.yaml names.
+          entries=$(jq -er 'select(.contract == 3) | .plugins[] | "\(.name) \(.version) \(.digest)"' plugins/lock.json)
+          while read -r name version digest; do
+            [[ $name =~ ^[a-z0-9-]+$ && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "bad lock entry"; exit 1; }
+            line=$(grep -E "^  $name@${version//./\\.}: \{tag: $name/v${version//./\\.}, object: [0-9a-f]{40}, commit: [0-9a-f]{40}, digest: \"$digest\"\}$" tools.yaml) || { echo "$name@$version is not pinned at $digest"; exit 1; }
+            object=$(sed -E 's/.* object: ([0-9a-f]{40}),.*/\1/' <<<"$line")
+            remote=$(git ls-remote https://github.com/birdtable/gragas-plugins "refs/tags/$name/v$version" | cut -f1)
+            [ "$remote" = "$object" ] || { echo "the tag $name/v$version is $remote, not $object"; exit 1; }
+            "$RUNNER_TEMP/bin-without/gragas" plugin approve "$name@$version" --digest "$digest" --apply </dev/null
+          done <<<"$entries"
+          "$RUNNER_TEMP/bin-without/gragas" plugin list
+
+      - name: time the check
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/book"
+          export HOME="$RUNNER_TEMP/home" XDG_STATE_HOME='' XDG_CONFIG_HOME='' XDG_DATA_HOME='' XDG_CACHE_HOME=''
+          export GRAGAS_BASE_REF=origin/main
+          rules=$(grep -c . rulebook/rules.jsonl)
+          bindings=$(grep -c . rulebook/bindings.jsonl)
+          echo "book $BOOK_SHA: $rules rules, $bindings bindings, $(nproc) processors"
+          : > "$RUNNER_TEMP/with.times"
+          : > "$RUNNER_TEMP/without.times"
+          for i in 1 2 3 4 5; do
+            # the order turns each round, so neither side always runs second
+            order="without with"
+            [ $((i % 2)) -eq 1 ] || order="with without"
+            for side in $order; do
+              start=$(date +%s%N)
+              code=0
+              "$RUNNER_TEMP/bin-$side/gragas" check > "$RUNNER_TEMP/$side.out" 2>&1 || code=$?
+              ms=$((($(date +%s%N) - start) / 1000000))
+              echo "run $i $side: ${ms} ms, exit $code"
+              [ "$code" -eq 0 ] || { cat "$RUNNER_TEMP/$side.out"; exit 1; }
+              echo "$ms" >> "$RUNNER_TEMP/$side.times"
+            done
+          done
+          echo "--- the check's output with the change"
+          cat "$RUNNER_TEMP/with.out"
+          echo "--- without against with"
+          diff "$RUNNER_TEMP/without.out" "$RUNNER_TEMP/with.out" || true
+          {
+            echo "| side | runs, ms | median, ms |"
+            echo "|---|---|---|"
+            for side in without with; do
+              echo "| $side | $(paste -sd' ' "$RUNNER_TEMP/$side.times") | $(sort -n "$RUNNER_TEMP/$side.times" | sed -n 3p) |"
+            done
+            echo
+            echo "$rules rules, $bindings bindings; the line is a median of 10000 ms or less with the change"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+
+      - name: the plugin host tests under the race detector, 50 times
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/src"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 "$GRAGAS_REPO" "$WITH"
+          git -C "$src" checkout -q --detach FETCH_HEAD
+          go -C "$src" test -race -count 50 -timeout 55m \
+            -run '^(TestTheHostKeepsThePluginsContract|TestTwoOpensAtOnceHoldOneCopy)$' ./internal/host/plugin
