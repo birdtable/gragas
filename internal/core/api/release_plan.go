@@ -225,6 +225,9 @@ func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 // told is what a release is listed with and not refused over.
 func told(b model.Bundle, bumped release.Bumped, expected *release.Level) []string {
 	var out []string
+	if e := b.Book.Identity.Extends; e != nil && !model.PortableSource(e.Source) {
+		out = append(out, fmt.Sprintf("the release names no source for its parent %s: a release carries an https:// or ssh:// address, and rulebook.yaml gives none", e.Rulebook))
+	}
 	for _, r := range b.Book.Rules {
 		for _, x := range r.Bindings {
 			if _, ok := b.Proofs[x.Ref(r.ID)]; !ok && x.Rung < model.MaxRung {

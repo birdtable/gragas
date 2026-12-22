@@ -28,7 +28,6 @@ func bundleDoesNotHold() map[string]string {
 		"Book.Identity.Governance.CheckerProof":          "no place in the contract",
 		"Book.Identity.Governance.CheckerPublishers":     "no place in the contract",
 		"Book.Identity.Governance.CheckerSecondReviewer": "no place in the contract",
-		"Book.Identity.Extends.Source":                   "read from the held copy's identity file, not from the bundle",
 		// In the bundle, not read back.
 		"Book.Identity.Licences":                    "no command reads it in a project",
 		"Book.Identity.Language":                    "no command reads it in a project",

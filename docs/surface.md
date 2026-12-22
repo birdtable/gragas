@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f372b72421fe89eea24e5a7bb61e59669299be5ae7c44ca75ce079c1b0a0c8be`
+Listing digest: `sha256:d1fe3cb1a9dd4c9e23f885ea828571b737877770d8571e5c47191500f5f24b04`
 
-Listing sum: `42db7efbf8db96ee4f069ff9d5cc7b6741d74f898b1696882a1238ee2cca6309`
+Listing sum: `fb7455828c3cc5396ab10476932d8fd05f4c7f61500f52a2c4e9a48e5f7ef205`
 
 ## internal/port
 
@@ -1351,7 +1351,7 @@ Listing sum: `42db7efbf8db96ee4f069ff9d5cc7b6741d74f898b1696882a1238ee2cca6309`
 - `Rulebook` (type) **experimental**: `` struct{Name Slug `json:"name"`; Version Semver `json:"version"`; Kind RulebookKind `json:"kind"`; Licences RulebookLicences `json:"licences"`; Language Language `json:"language"`; DocsURL *URL `json:"docs_url,omitempty"`; ExplorerURL *URL `json:"explorer_url,omitempty"`; Extends *RulebookExtends `json:"extends,omitempty"`; Imports []RulebookImports `json:"imports,omitempty"`; Owners []Text `json:"owners"`; Governance RulebookGovernance `json:"governance"`; Format int `json:"format"`; HandWrittenPresets []Slug `json:"hand_written_presets,omitempty"`; Successor *Slug `json:"successor,omitempty"`} `` - Rulebook is Rulebook: the identity a document carries (entity, spec 16.1).
 - `Rulebook.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Rulebook has no field for, under its exact name, is refused.
 - `Rulebook.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Rulebook.
-- `RulebookExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`} `` - RulebookExtends is has the shape the schema gives it.
+- `RulebookExtends` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`; ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`; Source Text `json:"source,omitempty"`} `` - RulebookExtends is has the shape the schema gives it.
 - `RulebookExtends.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulebookExtends has no field for, under its exact name, is refused.
 - `RulebookExtends.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulebookExtends.
 - `RulebookGovernance` (type) **experimental**: `` struct{Contribution RulebookGovernanceContribution `json:"contribution"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - RulebookGovernance is has the shape the schema gives it.

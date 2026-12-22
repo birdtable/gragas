@@ -97,12 +97,6 @@ func HeldToLock(tree port.Tree, lock *model.LockRecord, book model.Root) error {
 // carries.
 func BundleBook(doc mc.BundleDocument) model.Book { return bundleBook(doc) }
 
-// WithParentSource is the parent's source given to a bundle's book from the
-// held copy's own extends, for the tests of what it refuses.
-func WithParentSource(book *model.Book, held *model.Extends) error {
-	return withParentSource(book, held)
-}
-
 // BookAtLock is the book explain and tools read for l, for the tests of where
 // a release pin's book comes from.
 func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
@@ -160,3 +154,11 @@ func LintRenderOf(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	r, err := lintRender(ctx, p, l, ask)
 	return r.Data, err
 }
+
+// ResolvedOf is the book's chain resolved through its parent.
+func ResolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book) (model.Resolved, error) {
+	return resolvedOf(ctx, p, ask, book)
+}
+
+// Told is what a release of b is listed with and not refused over.
+func Told(b model.Bundle) []string { return told(b, release.Bumped{}, nil) }
