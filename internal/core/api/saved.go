@@ -14,9 +14,13 @@ import (
 // SavedQueries are gragas's queries with those of the rulebook whose files are
 // book, and a finding for each of the rulebook's that takes a shipped name.
 func SavedQueries(assets port.Assets, book []model.StoreFile) ([]asking.Query, []model.Finding, error) {
-	shipped, err := assets.Read(asking.ShippedFile)
-	if err != nil {
-		return nil, nil, fmt.Errorf("the shipped queries: %w", err)
+	var shipped []byte
+	for _, name := range []string{asking.ShippedFile, asking.DocumentsFile} {
+		rows, err := assets.Read(name)
+		if err != nil {
+			return nil, nil, fmt.Errorf("the shipped queries: %w", err)
+		}
+		shipped = append(shipped, rows...)
 	}
 	var own []byte
 	for _, f := range book {

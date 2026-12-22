@@ -22,6 +22,10 @@ import (
 // ships.
 const ShippedFile = "queries/saved_queries.jsonl"
 
+// DocumentsFile is the path of the shipped queries that read a document in
+// steps.
+const DocumentsFile = "queries/document_queries.jsonl"
+
 // RulesForFiles is the name of the shipped query that answers which rules apply
 // to some files.
 const RulesForFiles = "rules-for-files"
