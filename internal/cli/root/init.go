@@ -279,7 +279,7 @@ func (s *session) withGit() (world port.Ports, ok bool) {
 		s.end(ending{word: model.NotReady, what: "init needs git to say who made the rulebook: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"})
 		return world, false
 	case err != nil:
-		s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()})
+		s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})
 		return world, false
 	}
 	world.History = h

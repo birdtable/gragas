@@ -16,7 +16,7 @@ const (
 	// is why it is safe on every system.
 	KindAllow = "allow"
 	// KindLater is an identifier a ban row names and has not
-	// banned yet: the rest of the line names the issue and the row. The
+	// banned yet: the rest of the line says in words what it waits for. The
 	// kind only shrinks against the merge base.
 	KindLater = "later"
 )
@@ -54,8 +54,10 @@ func split(name string) (path, key string) {
 }
 
 var (
-	ruleID   = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[0-9]+$`)
-	laterRow = regexp.MustCompile(`^#[0-9]+ L[0-9]+[a-z]?$`)
+	ruleID = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[0-9]+$`)
+	// cited is an issue's or a plan row's number, which a later line never
+	// gives: its words are read by people who have neither.
+	cited    = regexp.MustCompile(`#[0-9]|\bL[0-9]+[a-z]?\b`)
 	keyShape = regexp.MustCompile(`^(\*|[A-Z][A-Za-z0-9_]*(\.[A-Z][A-Za-z0-9_]*)?)$`)
 	// rootShape is a name the reach passes through that no program can
 	// write: a func, var or const of either case, or a method as .<name>, of
@@ -123,9 +125,7 @@ func shapeProblem(d Decision) string {
 			return fmt.Sprintf("ban %q: a ban names one rule id, as part.concern.n, whose lint row refuses it", d.Rest)
 		}
 	case KindLater:
-		if !laterRow.MatchString(d.Rest) {
-			return fmt.Sprintf("later %q: a later line names the issue and the row that bans it, as #1750 L5", d.Rest)
-		}
+		// Hold refuses a number: this reader also reads the merge base's list.
 	case KindAllow:
 		if key == "*" {
 			return "allow: a whole package is banned or later, never allowed: allow each identifier with its own reason"
@@ -192,6 +192,9 @@ func Hold(c *Census, ds []Decision, lint Lint) []string {
 		}
 		if d.Kind == KindBan {
 			bad = append(bad, banned(d, lint)...)
+		}
+		if d.Kind == KindLater && cited.MatchString(d.Rest) {
+			bad = append(bad, fmt.Sprintf("line %d: %s later %q cites a number: say in words what the row waits for", d.Line, d.Name, d.Rest))
 		}
 	}
 	return bad

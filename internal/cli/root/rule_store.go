@@ -86,7 +86,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	case errors.Is(err, ErrNoGit):
 		return s.noGit()
 	case err != nil:
-		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	id, err := h.Who(ctx, root)
 	if err != nil {
@@ -98,7 +98,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	case errors.As(err, &refused):
 		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
 	case err != nil:
-		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	for _, w := range plan.Writes {
 		s.say(fmt.Sprintf("%s: %s", w.Path, strings.TrimSuffix(string(w.Data), "\n")))
@@ -110,7 +110,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 		if errors.As(err, &refused) {
 			return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
 		}
-		return s.end(ending{word: model.Failed, what: "the plan could not be written: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the plan could not be written: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	s.applied = true
 	return s.end(ending{word: model.Done, what: plan.Summary})

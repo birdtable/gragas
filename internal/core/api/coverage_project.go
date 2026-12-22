@@ -35,7 +35,7 @@ func CoverageProject(ctx context.Context, p port.Ports, start, pinFile string, a
 	}
 	book.Rules = slices.DeleteFunc(slices.Clone(book.Rules), func(r model.Rule) bool {
 		part, _, _ := strings.Cut(string(r.ID), ".")
-		return !slices.Contains(l.Pin.Parts, part)
+		return !slices.Contains(l.Pin.Parts(), part)
 	})
 	held, err := link.Derive(book, model.Grid{}, model.Chain{})
 	if err != nil {

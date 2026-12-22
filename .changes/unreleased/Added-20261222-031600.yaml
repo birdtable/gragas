@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas plugin list <name> --field digest` prints that one locked bundle's digest alone on one line, the same at any terminal width, for a script to read; a name the lock does not hold, or a bundle the listing has a note on, is refused."
+time: 2026-12-22T03:15:00Z

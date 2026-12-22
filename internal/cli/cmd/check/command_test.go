@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -177,7 +178,7 @@ func TestARefusalEndsOnItsWordWithItsLine(t *testing.T) {
 	}
 	s.ref = &ref
 	runCheck(t, s)
-	if e := *s.ended; e.Word != model.NotReady || e.What != "no base ref is named" || e.Next != ref.Hint() {
+	if e := *s.ended; e.Word != model.NotReady || e.What != "no base ref is named" || !slices.Equal(e.Steps, ref.Steps()) {
 		t.Errorf("ended %+v; want the refusal's word, observation and line", e)
 	}
 }

@@ -417,14 +417,15 @@ func under(dir string, root model.Root, what string, links bool, mounts []string
 // volume that ignores ownership is no folder another account was seen to
 // write.
 func wayRefused(what string, root model.Root, u *hosttrust.Unsafe) error {
-	why, fix := "a folder on its way is not trusted", "use folders that root or this account alone can write, with no link on their way"
+	why, words := "a folder on its way is not trusted", "use folders that root or this account alone can write, with no link on their way"
 	if u.Unjudged {
-		why, fix = "the walk cannot judge who may write a folder on its way", "use folders on a disk whose owners this system keeps and reads"
+		why, words = "the walk cannot judge who may write a folder on its way", "use folders on a disk whose owners this system keeps and reads"
 	}
-	if u.Fix != "" {
-		fix = u.Fix
+	fix := u.Fix
+	if len(fix) == 0 {
+		fix = []string{words}
 	}
-	return refused(what+" cannot be compared with the root "+hosttrust.Quote(string(root))+", as "+why+": "+u.Observed, fix)
+	return refused(what+" cannot be compared with the root "+hosttrust.Quote(string(root))+", as "+why+": "+u.Observed, fix...)
 }
 
 // notAbsClean is the words every path that is not an absolute, clean,

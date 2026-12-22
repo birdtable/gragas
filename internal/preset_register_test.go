@@ -187,6 +187,7 @@ const cleanGoMod = "module example.test/p\n\ngo 1.27.1\n\ntoolchain go1.27.4\n"
 
 // TestAPlantedLocalReplaceFailsThePresetAndTheCleanControlPasses.
 func TestAPlantedLocalReplaceFailsThePresetAndTheCleanControlPasses(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	files := map[string]string{"p.go": "// Package p is a plant.\npackage p\n"}
 	if out, ok := lintMod(t, bin, presetModule(t, cleanGoMod, files)); !ok {
@@ -201,6 +202,7 @@ func TestAPlantedLocalReplaceFailsThePresetAndTheCleanControlPasses(t *testing.T
 // TestAPlantedGoOrToolchainLineThatBreaksThePatternFails: the go line and the
 // toolchain line name a release to the patch.
 func TestAPlantedGoOrToolchainLineThatBreaksThePatternFails(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	files := map[string]string{"p.go": "// Package p is a plant.\npackage p\n"}
 	for name, goMod := range map[string]string{
@@ -218,6 +220,7 @@ func TestAPlantedGoOrToolchainLineThatBreaksThePatternFails(t *testing.T) {
 // each blocked row, a file that imports the module, and the report names the
 // module, the row's recommendation and its reason.
 func TestEachBlockedModuleOfThePresetFailsWithItsRecommendation(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	reg := theRegister(t)
 	blocked := reg.Blocked()
@@ -605,6 +608,7 @@ func addCallPlants(t *testing.T, files map[string]string, calls []callRow) (requ
 // replace points at, so the plants build with no network; the run is for
 // linux, where the forbidden call is declared.
 func TestEachDeniedImportAndForbiddenCallOfThePresetFailsWithItsReason(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	reg := theRegister(t)
 	want, _ := wantImports(reg)
@@ -684,6 +688,7 @@ func TestEachDeniedImportAndForbiddenCallOfThePresetFailsWithItsReason(t *testin
 // crawl-pins row denies nothing); an import of the Charm command frame is not
 // reported by any rule, as a product may import Charm directly.
 func TestAYamlV2ImportIsToldTheYamlRowAndACharmImportIsNotRefused(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	reg := theRegister(t)
 	want, _ := wantImports(reg)
@@ -751,6 +756,7 @@ func TestAYamlV2ImportIsToldTheYamlRowAndACharmImportIsNotRefused(t *testing.T) 
 // same in a test file is spared, and exec.LookPath, which starts nothing, is
 // reported nowhere.
 func TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
@@ -795,6 +801,7 @@ func TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot(t *testing.T
 // gragas's own config, the signal journey's file (internal/journeys/
 // signals_test.go) too: it names no syscall, and no path is spared.
 func TestSyscallSigtermIsRefusedEverywhere(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	const body = "import \"syscall\"\n\n// Stop is the signal.\nvar Stop = syscall.SIGTERM\n"
 	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": ".golangci.yml"} {
@@ -840,6 +847,7 @@ func TestSyscallSigtermIsRefusedEverywhere(t *testing.T) {
 // too, so a syscall import there is refused again. The run is for windows,
 // where a file of the host layer that names x/sys/windows is built.
 func TestSyscallAndXSysAreRefusedInEveryFileButTheThreeNamed(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	spared := map[string]string{
 		"internal/host/git/remote_deadline_unix_test.go": "syscall",
