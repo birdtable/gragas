@@ -24,8 +24,11 @@ func TestThePageTakesFromAReleaseWhatItDraws(t *testing.T) {
 		{Path: "changelog.json", Data: []byte(`{"releases":[{"version":"1.1.0","date":"2026-01-02","bump":"minor","release_note":"n",` +
 			`"entries":[{"release":"1.1.0","entity":"rule:go.errors.1","change":"added","sentence":"` + script + `","consumer_action":"","remedy":""}]}]}`)},
 		{Path: "checkers/c/main.go", Data: []byte(script)},
+		{Path: "checkers/</script>.go", Data: []byte(script)},
 		{Path: "health.json", Data: []byte(`{"numbers":[{"name":"a","value":0},{"name":"b","value":null,"reason":"why"}]}`)},
 		{Path: "presets/lint/.lint.yml", Data: []byte(script)},
+		// A name that closes the block: its "/" is a folder's.
+		{Path: "presets/lint/</script>.yml", Data: []byte(script)},
 		{Path: "proof.json", Data: []byte(`{"cells":[{"binding":"go.errors.1#1","result":"pass","inputs":"x"}]}`)},
 		{Path: "rulemap/other.json", Data: []byte(`{"format":1,"rulebook":"n","toward":"other","rows":[{"left":"go.errors.1","mark":"gone","reason":"r","declared":true}]}`)},
 	}
@@ -56,8 +59,10 @@ func TestThePageTakesFromAReleaseWhatItDraws(t *testing.T) {
 		`"health":[{"name":"a","value":0,"reason":""},{"name":"b","value":null,"reason":"why"}],` +
 		`"proof":[{"binding":"go.errors.1#1","result":"pass"}],` +
 		`"rule_maps":[{"toward":"other","rows":[{"left":"go.errors.1","arrived":"","mark":"gone"}]}],` +
-		`"presets":[{"tool":"lint","path":"presets/lint/.lint.yml","size":40,"hash":"sha256:998540f1c6117316ce05df4584cf73de9f5c6be151fc1f51b3bedd49d2fd2201"}],` +
-		`"checkers":[{"path":"checkers/c/main.go","size":40,"hash":"sha256:998540f1c6117316ce05df4584cf73de9f5c6be151fc1f51b3bedd49d2fd2201"}]}`
+		`"presets":[{"tool":"lint","path":"presets/lint/.lint.yml","size":40,"hash":"sha256:998540f1c6117316ce05df4584cf73de9f5c6be151fc1f51b3bedd49d2fd2201"},` +
+		`{"tool":"lint","path":"presets/lint/\u003c/script\u003e.yml","size":40,"hash":"sha256:998540f1c6117316ce05df4584cf73de9f5c6be151fc1f51b3bedd49d2fd2201"}],` +
+		`"checkers":[{"path":"checkers/c/main.go","size":40,"hash":"sha256:998540f1c6117316ce05df4584cf73de9f5c6be151fc1f51b3bedd49d2fd2201"},` +
+		`{"path":"checkers/\u003c/script\u003e.go","size":40,"hash":"sha256:998540f1c6117316ce05df4584cf73de9f5c6be151fc1f51b3bedd49d2fd2201"}]}`
 	if got != want {
 		t.Errorf("the documents are\n%s\nwant\n%s", got, want)
 	}
