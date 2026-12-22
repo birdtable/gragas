@@ -62,7 +62,8 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 
 	rels := t.TempDir()
 	gitIn(t, work, "clone", "-q", "--bare", work, filepath.Join(rels, "s.git"))
-	still(filepath.Join(rels, "s.git"))
+	gittest.SetConfig(t, filepath.Join(rels, "s.git"), "gc.auto", "0")
+	gittest.SetConfig(t, filepath.Join(rels, "s.git"), "maintenance.auto", "false")
 	release := func(id string, files ...string) pinned.Release {
 		t.Helper()
 		dir := filepath.Join(rels, "s", id)
