@@ -36,6 +36,7 @@ internal/core/plugins
 internal/core/plugintest
 internal/core/project
 internal/core/proof
+internal/core/publish
 internal/core/release
 internal/core/wire
 internal/dev/census
@@ -84,3 +85,4 @@ internal/scaletest
 internal/sharedrow
 internal/slots
 internal/wcag
+internal/wording
