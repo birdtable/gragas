@@ -40,9 +40,12 @@ type SwitchAsk struct {
 type switchStop struct {
 	word      model.Word
 	msg, hint string
+	// cause is the release refused that the stop is over, nil for none.
+	cause error
 }
 
 func (e *switchStop) Error() string { return e.msg }
+func (e *switchStop) Unwrap() error { return e.cause }
 
 // switching is one reading of the project for a switch.
 type switching struct {
@@ -103,6 +106,9 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 		return switching{}, err
 	}
 	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, sa.Start, sa.PinFile)
+	if hint, refused := copyHint(err); refused {
+		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), hint: hint, cause: err}
+	}
 	if err != nil {
 		return switching{}, projectNotReady(err)
 	}
@@ -171,7 +177,7 @@ func heldOr(err error, pin pinned) error {
 	if !RefusedRelease(err) {
 		return err
 	}
-	return &switchStop{word: model.Refused, msg: err.Error(),
+	return &switchStop{word: model.Refused, msg: err.Error(), cause: err,
 		hint: wayOut(err, pin.rulebook, "hold "+pin.field+" to the content hash the maintainer of "+pin.rulebook+" gives for release "+pin.version)}
 }
 

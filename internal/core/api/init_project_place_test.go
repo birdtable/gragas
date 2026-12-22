@@ -42,7 +42,7 @@ func shipsPlugin(t *testing.T, tree map[string]string, tool, wiring string, repl
 // extends an installed build, each with its preset file.
 func placingRelease(t *testing.T) map[string]string {
 	t.Helper()
-	tree, _ := parentRelease(standIn(t))
+	tree, _ := parentRelease(followed(t))
 	shipsPlugin(t, tree, "standin", places)
 	shipsPlugin(t, tree, "other", extending)
 	tree["presets/standin/standin.conf"], tree["presets/other/other.conf"] = placedText, "other lines\n"
@@ -290,8 +290,8 @@ func TestAFileThatMovedUnderAnInitsPlanRefusesTheYes(t *testing.T) {
 // is read from its plugin's manifest, and one that is not of the tool, the
 // version and the module it lies with, that this engine does not take, or that
 // names a file the release does not ship, refuses the release and writes
-// nothing. Planted failure: a file placed on the word of a manifest nobody
-// judged.
+// nothing: the run ends refused, and says who mends it. Planted failure: a file
+// placed on the word of a manifest nobody judged, or a run ended failed.
 func TestProjectInitRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -312,8 +312,11 @@ func TestProjectInitRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 			shipsPlugin(t, tree, "standin", places, c.replace...)
 			w, root, f := projectInitWorldOf(t, tree, "")
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-			if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), c.says) {
-				t.Fatalf("outcome = %+v, want it to say %q", out, c.says)
+			if out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), c.says) {
+				t.Fatalf("outcome = %+v, want it refused, saying %q", out, c.says)
+			}
+			if want := "ask the maintainer of fixture-parent to mend release 0.9.0, or name another one with --version"; out.Refusal.Hint() != want {
+				t.Errorf("next = %q, want %q", out.Refusal.Hint(), want)
 			}
 			if got := filesOf(t, w, root); len(got) != 0 {
 				t.Errorf("a refused release left %v", got)

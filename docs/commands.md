@@ -32,6 +32,6 @@ Every command gragas has, from the one registry the program is built from. Any c
 | help | A | listing | nothing | done | help |
 | version | A | listing | nothing | done | version |
 | journal (list, recover, restore) | A | listing | the files an open run changed, and its record (recover) | done, refused | journal |
-| cache (list, clear) | A | listing | the closed runs of the journal, the scratch folders a stopped run left and the tools' cache folders (clear) | done, refused | cache |
+| cache (list, clear) | A | listing | the closed runs of the journal, the scratch folders a stopped run left, the tools' cache folders and the copies of a large rulebook's tables (clear) | done, refused | cache |
 
 Context: R a rulebook's repository, P a project, B both, A anywhere.

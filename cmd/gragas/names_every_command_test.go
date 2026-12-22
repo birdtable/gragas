@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/config"
+	"github.com/birdtable/gragas/internal/core/contract"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 )
 
 // The names mask over a refused or unread row: every command of the tree, run
@@ -17,7 +19,8 @@ import (
 // and in the working folder, at HEAD alone, in the folder alone, and at the
 // merge base, each a test of its own, so no one test holds all their time. A
 // command the tree gains and neither table of sayNotEach holds is red, so a new
-// one cannot forget.
+// one cannot forget. HEAD and the folder together runs check and validate, the
+// two that read both; a command that opens no rulebook runs once.
 // Risk: a command prints a row's refusal as it came, and the name leaves the
 // machine.
 
@@ -100,7 +103,15 @@ func sayNotOver(t *testing.T, c badPlace) {
 	if c.folder {
 		p.spoil(t, c.bad)
 	}
-	sayNotEach(t, p)
+	switch {
+	case !c.head || !c.folder:
+		sayNotEach(t, p, false)
+	case c.says == rulesFile:
+		sayNotEach(t, p, true)
+		p.sayNot(t, "validate")
+	default:
+		p.sayNot(t, "validate")
+	}
 	for _, command := range []string{"validate", "check"} {
 		p.sayNot(t, command, "--sarif")
 	}
@@ -118,8 +129,9 @@ func sayNotOver(t *testing.T, c badPlace) {
 	}
 }
 
-// sayNotEach runs every command of the tree over p.
-func sayNotEach(t *testing.T, p named) {
+// sayNotEach runs over p every command of the tree that runs once, or every
+// other one.
+func sayNotEach(t *testing.T, p named, onceOnly bool) {
 	t.Helper()
 	const name = listedName
 	out := t.TempDir()
@@ -149,6 +161,18 @@ func sayNotEach(t *testing.T, p named) {
 		"gragas contract fixture":  "writes the contract's own example documents and opens no rulebook",
 		"gragas contract validate": "reads the one document it is given and opens no rulebook",
 	}
+	// The commands run once, over a bad row in HEAD and the folder, and why.
+	const cacheOnly = "lists or removes what is kept beside a run and opens no rulebook"
+	const journalOnly = "reads the journal of a command's writes and opens no rulebook"
+	once := map[string]string{
+		"gragas version":         "says what was built and opens no rulebook",
+		"gragas contract":        "lists the contract's documents and opens no rulebook",
+		"gragas contract fields": "lists a document's fields and opens no rulebook",
+		"gragas plugin contract": "says what a plugin is held to and opens no rulebook",
+		"gragas cache":           cacheOnly, "gragas cache list": cacheOnly, "gragas cache clear": cacheOnly,
+		"gragas journal": journalOnly, "gragas journal list": journalOnly,
+		"gragas journal recover": journalOnly, "gragas journal restore": journalOnly,
+	}
 	var tree struct {
 		Commands []struct{ Path, State string }
 	}
@@ -162,7 +186,8 @@ func sayNotEach(t *testing.T, p named) {
 
 	for _, c := range tree.Commands {
 		args, ok := runs[c.Path]
-		if _, skipped := notRun[c.Path]; skipped || c.State != "built" {
+		_, runsOnce := once[c.Path]
+		if _, skipped := notRun[c.Path]; skipped || c.State != "built" || ok && runsOnce != onceOnly {
 			continue
 		}
 		if !ok {
@@ -204,10 +229,18 @@ func namedProject(t *testing.T) named {
 	cfg, dir, _, commit := tablesProject(t)
 	cfg.NamesFile = filepath.Join(t.TempDir(), "names")
 	writeIn(t, filepath.Dir(cfg.NamesFile), "names", listedName+"\n")
+	// One store for every command of this project: a command that reads the
+	// rows the one before it read gets that load, or its refusal, again, and
+	// the load is most of a run's time. A changed byte is another load.
+	store := hoststore.Once(hoststore.New(contract.TableFiles(), nil))
+	t.Cleanup(func() {
+		if err := store.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	run := func(args ...string) (int, string) {
 		t.Helper()
-		_, code, said := loadsOf(t, cfg, dir, args...)
-		return code, said
+		return ranOver(t.Context(), t, cfg, dir, store, args...)
 	}
 	return named{cfg: cfg, dir: dir, run: run, commit: commit, rules: readIn(t, dir, "rules.jsonl")}
 }

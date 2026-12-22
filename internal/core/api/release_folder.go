@@ -214,12 +214,9 @@ func fingerprintOf(ctx context.Context, p port.Ports, files []model.File) (sum s
 // that exists already is refused, for a release folder is written once and
 // never over another. The lock of out is held while the folder is written.
 func writeFolder(ctx context.Context, p port.Ports, out, version string, files []model.File, want string) error {
-	root, err := p.Tree.Open(out)
-	if errors.Is(err, fs.ErrNotExist) {
-		return &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", out), Hint: "make the folder the releases are written in, then run this again"}
-	}
+	root, err := ReleasesFolder(p, out)
 	if err != nil {
-		return fmt.Errorf("open %s: %w", out, err)
+		return err
 	}
 	hold, err := p.Lock.Take(ctx, root, model.RootLock)
 	if err != nil {
@@ -244,6 +241,19 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 		return fmt.Errorf("the release folder written at %s sums to %s, not the %s planned", path.Join(out, version), got, want)
 	}
 	return nil
+}
+
+// ReleasesFolder opens out, the folder releases are written in; one that is
+// not there is refused, by a plan of a release as by its write.
+func ReleasesFolder(p port.Ports, out string) (model.Root, error) {
+	root, err := p.Tree.Open(out)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", out), Hint: "make the folder the releases are written in, then run this again"}
+	}
+	if err != nil {
+		return "", fmt.Errorf("open %s: %w", out, err)
+	}
+	return root, nil
 }
 
 // writeLocked is writeFolder's writes, under the lock of root.

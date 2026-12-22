@@ -193,7 +193,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, sources, "no reader is held for this tool, so its rules were not checked")...)
 	}
 	if len(bs) == 0 {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "no rule of the pinned parts binds a tool, so no tool config was judged"})
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: noneBinds(l.Pin.Parts()) + " binds a tool, so no tool config was judged"})
 	}
 	for _, f := range tool.Findings {
 		cf := ConfigFinding(f)
@@ -241,12 +241,13 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, l, ask.Files.Baselines, date, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
-	installed, rows := installedChecks(ctx, p.Tree, l, units, ask, rep.Book.Identity.Tested)
+	rulebook := atRelease(p.Tree, l.Rulebook, got)
+	installed, rows := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
 	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got})
 	halt = errors.Join(halt, unheld)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
+	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook}).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)

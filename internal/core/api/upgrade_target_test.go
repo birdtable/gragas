@@ -39,6 +39,7 @@ type upProject struct {
 	given     string
 	hash      string // the content hash given on the command
 	run       string // the run's id, "dry-run" when ""
+	book      bool   // the folder holds a rulebook of its own
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
 	// places is the text of the file each version places in the project, by
@@ -205,7 +206,7 @@ func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *
 func upgradeWith(t *testing.T, p port.Ports, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
 	t.Helper()
 	return coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
-		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
+		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, InRulebook: u.book, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
 }
 
 // changesOf is the lines of the plan's first section, what changes.

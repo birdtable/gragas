@@ -94,7 +94,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
 	files, err := placesOf(r.p.Tree, to)
 	if err != nil {
-		return refusedUpgrade(r.maintainer("to mend release "+to.pin.version), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+		return refusedOver(err, r.maintainer("to mend release "+to.pin.version), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
 	const again = "gragas upgrade"
 	if files, err = r.ask.own(r.p.Tree, l.Root, l.Folder, again).into(ctx, files, held); err != nil {

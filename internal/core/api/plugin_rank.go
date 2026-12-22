@@ -127,6 +127,10 @@ func (r *rankers) rank(ctx context.Context, tool, key string, preset, found cano
 		return plugin.WordUnknown
 	}
 	m := pl.Manifest()
+	if !slices.Contains(m.Provides, plugin.OpRank) {
+		// as for a hand-written tool: nothing can say what the pair is worth
+		return plugin.WordUnknown
+	}
 	version, err := r.versionOf(tool, m.ToolVersions)
 	if err != nil {
 		r.err = fmt.Errorf("the plugin %s %s serves no version of %s to rank at: %w", m.Name, m.Version, tool, err)
