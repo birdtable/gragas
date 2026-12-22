@@ -2,13 +2,22 @@ $ gragas init --kind rulebook --name demo --owner team-a --apply
 --- before
 --- after
 5e3096604a282e5e0b4e59e2755440bca7fe8afaf6b21a4f8127f5638e3c9bf9 .gitattributes
-fa030cb93da0cd6c088c42dd7ee2347dd37df8d35944484d4a72581302c53e0a history.jsonl
-90e4a46e3dc3f6d6d2267fd47a69a8cafa79c65855ede4d15a8d97fb6034b8f3 rulebook.yaml
-bc873a2328bb727c92ec889864373140cf7e40e91d1d7ee3d2f3946298e26cf7 structure.yaml
+6f9f110ce88e7094985da066dd4e702bbfdefb8b41f6907b27817b4aaffd82be dimensions.jsonl
+d7c9af2a3230b4e192c15d3b7eb9b876c363245c5bddd7ec00b3b05572ae6530 history.jsonl
+52afc428abae14cd1614110762a19a327bb18e4a10a4abf803101315a4cba853 rulebook.jsonl
+4d046a4074ca2b24c96371a9a064309794af6fd5a6199db828ef8793d79c2dc5 rulebook_owners.jsonl
+adf2f7731741e1199a4c81634f4b71c2577b126e0684baf4b05933004acb6032 tag_relations.jsonl
+3bd41fdf06a06c0cd76a5b13c7ef84b4efae34074190aec0d1c8914f7db27816 tags.jsonl
 --- boundaries
 before-intent
 after-intent
 after-intent
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
 between-files
 between-files
 between-files

@@ -6,8 +6,11 @@
   "msg": "nothing was changed",
   "next": "gragas init --kind rulebook --name demo --owner team-a --apply",
   "changes": [
-    "would make rulebook.yaml",
-    "would make structure.yaml",
+    "would make rulebook.jsonl",
+    "would make rulebook_owners.jsonl",
+    "would make dimensions.jsonl",
+    "would make tags.jsonl",
+    "would make tag_relations.jsonl",
     "would make .gitattributes",
     "would append to history.jsonl"
   ],

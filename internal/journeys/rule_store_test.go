@@ -177,3 +177,31 @@ func TestTheRuleEditAndRetireGoldens(t *testing.T) {
 		uitest.Golden(t, tc.name, scrub(transcript(append([]string{"rule"}, tc.args...), r), dir))
 	}
 }
+
+// TestValidateNamesTheFileAndLineOfASecondRowOfOneKey: two rows of the
+// rulebook's tables that share a key end validate, which names the table file
+// and the line of the second.
+// Risk: a rule written twice passes, or the refusal names no place to mend.
+func TestValidateNamesTheFileAndLineOfASecondRowOfOneKey(t *testing.T) {
+	t.Parallel()
+	dir := newFolder(t)
+	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	if r := ruleRun(t, dir, "new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must", "--apply"); r.code != 0 {
+		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	rules := filepath.Join(dir, "rules.jsonl")
+	line, err := os.ReadFile(rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rules, append(line, line...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v := validateRun(t, dir, "200")
+	out := v.stdout + v.stderr
+	if v.code == 0 || !strings.Contains(out, "rules.jsonl") || !strings.Contains(out, "line 2") {
+		t.Errorf("validate: exit %d\n%s%s\nwant it red, naming rules.jsonl and line 2", v.code, v.stdout, v.stderr)
+	}
+}

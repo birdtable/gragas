@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -30,7 +31,7 @@ var ErrBadTables = errors.New("the rulebook's tables do not make a book")
 
 // The queries LoadTables asks, each in the order a book is built from it.
 const (
-	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id FROM rules ORDER BY rule_id`
+	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by FROM rules ORDER BY rule_id`
 	reasoningQuery = `SELECT rule_id, definition, decision FROM rule_reasoning ORDER BY rule_id`
 	prosQuery      = `SELECT rule_id, generate_subscripts(pros, 1) AS n, unnest(pros) AS pro FROM rule_reasoning ORDER BY rule_id, n`
 	consQuery      = `SELECT rule_id, generate_subscripts(cons, 1) AS n, unnest(cons) AS con FROM rule_reasoning ORDER BY rule_id, n`
@@ -52,49 +53,87 @@ const (
 //	}
 type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error)
 
+// JSONDecoder is the value of a JSON text, a whole number as an int64 and any
+// other as a float64. The format context reads no JSON of its own, so its
+// caller gives this.
+type JSONDecoder func(text string) (any, error)
+
+// TableStore is what LoadTables reads the tables with.
+type TableStore struct {
+	Load  StoreLoad
+	Value JSONDecoder
+}
+
 // LoadTables builds the format context's view of the rulebook at root from its
-// tables. It lists the files under root through the Tree, reads each once,
-// judged, and hands their bytes to the Store by load. The book holds each rule
-// with its tag rows and its standing. It holds no layer, part or concern, and
-// reads nothing from a path or from the spelling of an id.
+// tables. dir is the rulebook's folder under root (FindTables). It lists the
+// folder through the Tree, reads each table file once, judged, and hands their
+// bytes to the Store by store.Load. The answer holds the folder and the files
+// read. The book holds its
+// identity, its vocabulary, terms, sources and decisions, and each rule with its tag rows
+// and its standing. Its layers, parts, concerns and kinds are those its tags
+// give (structureOfTags); nothing is read from a path.
 //
 // maxBytes is the most bytes the files hold in all. The caller passes the
 // contract context's contract.MaxDocument, the most a document read from
 // outside may hold, which this context cannot import. Each read is bounded by
 // what is left of it, so no more is ever held.
-func LoadTables(ctx context.Context, tree port.Tree, root model.Root, load StoreLoad, maxBytes int64) (book model.Book, err error) {
+func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string, store TableStore, maxBytes int64) (out Loaded, err error) {
 	if maxBytes < 0 {
-		return model.Book{}, fmt.Errorf("the rulebook's tables were given a byte cap of %d, which is below zero", maxBytes)
+		return Loaded{}, fmt.Errorf("the rulebook's tables were given a byte cap of %d, which is below zero", maxBytes)
 	}
-	files, err := tableFiles(tree, root, maxBytes)
+	files, err := tableFiles(tree, root, dir, maxBytes)
 	if err != nil {
-		return model.Book{}, err
+		return Loaded{}, err
 	}
-	rb, err := load(ctx, files)
+	rb, err := store.Load(ctx, files)
 	if err != nil {
-		return model.Book{}, fmt.Errorf("loading the rulebook's tables: %w", err)
+		return Loaded{}, fmt.Errorf("loading the rulebook's tables: %w", err)
 	}
 	defer func() { err = errors.Join(err, rb.Close()) }()
 	rules, err := readRules(ctx, rb)
 	if err != nil {
-		return model.Book{}, err
+		return Loaded{}, err
 	}
-	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readStanding} {
+	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readPairs, readStanding, readScopes} {
 		if err := step(ctx, rb, rules); err != nil {
-			return model.Book{}, err
+			return Loaded{}, err
 		}
 	}
-	return model.Book{Rules: rules.list}, nil
+	if err := readBindings(ctx, rb, rules, store.Value); err != nil {
+		return Loaded{}, err
+	}
+	id, err := readIdentity(ctx, rb)
+	if err != nil {
+		return Loaded{}, err
+	}
+	book := model.Book{Identity: id, Rules: rules.list}
+	if err := readEntities(ctx, rb, &book); err != nil {
+		return Loaded{}, err
+	}
+	if book.Vocabulary, err = readVocabulary(ctx, rb); err != nil {
+		return Loaded{}, err
+	}
+	book.Structure = structureOfTags(book.Vocabulary)
+	out = Loaded{Dir: dir, Book: book}
+	for _, file := range files {
+		out.Files = append(out.Files, join(dir, file.Name))
+	}
+	return out, nil
 }
 
-// tableFiles is every file under root, in path order, each read once and
-// judged by the Tree: one name, no link, and no bigger than MaxTableFile.
-func tableFiles(tree port.Tree, root model.Root, maxBytes int64) ([]model.StoreFile, error) {
-	entries, err := tree.List(root, "", model.Every)
+// tableFiles is each table file of the folder dir under root, in name order, each read
+// once and judged by the Tree: one name, no link, and no bigger than
+// MaxTableFile. A table file is a .jsonl file at the folder's top that is not
+// the history: the store refuses one no table names, and the folder's other
+// files (checker code, presets, guides) are not tables.
+func tableFiles(tree port.Tree, root model.Root, dir string, maxBytes int64) ([]model.StoreFile, error) {
+	entries, err := tree.List(root, dir, model.Every)
 	if err != nil {
 		return nil, fmt.Errorf("listing the rulebook's tables: %w", err)
 	}
-	entries = slices.DeleteFunc(entries, func(e model.Entry) bool { return e.Dir })
+	entries = slices.DeleteFunc(entries, func(e model.Entry) bool {
+		return e.Dir || e.Path != join(dir, path.Base(e.Path)) || path.Ext(e.Path) != ".jsonl" || path.Base(e.Path) == HistoryFile
+	})
 	if len(entries) > MaxTableFiles {
 		return nil, fmt.Errorf("the rulebook's tables are in %d files, over the %d they may be in", len(entries), MaxTableFiles)
 	}
@@ -113,7 +152,7 @@ func tableFiles(tree port.Tree, root model.Root, maxBytes int64) ([]model.StoreF
 			return nil, fmt.Errorf("reading the rulebook's table file %s: %w", e.Path, err)
 		}
 		total += int64(len(data))
-		files = append(files, model.StoreFile{Name: e.Path, Data: data})
+		files = append(files, model.StoreFile{Name: path.Base(e.Path), Data: data})
 	}
 	return files, nil
 }
@@ -145,14 +184,17 @@ func ask(ctx context.Context, rb port.Rulebook, table, query string, want ...str
 	}
 	rows := make([][]string, len(got.Rows))
 	for i, r := range got.Rows {
-		rows[i] = make([]string, len(r))
-		for j, c := range r {
-			switch v := c.(type) {
+		if len(r) != len(want) {
+			return nil, fmt.Errorf("%w: %s row %d has %d cells, want %d", ErrBadTables, table, i+1, len(r), len(want))
+		}
+		rows[i] = make([]string, len(want))
+		for j, name := range want {
+			switch v := r[j].(type) {
 			case nil:
 			case string:
 				rows[i][j] = v
 			default:
-				return nil, fmt.Errorf("%w: %s row %d has %T in %s, want text", ErrBadTables, table, i+1, c, want[j])
+				return nil, fmt.Errorf("%w: %s row %d has %T in %s, want text", ErrBadTables, table, i+1, v, name)
 			}
 		}
 	}
@@ -160,7 +202,7 @@ func ask(ctx context.Context, rb port.Rulebook, table, query string, want ...str
 }
 
 func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
-	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id")
+	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by")
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +217,7 @@ func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
 		x.at[id] = len(x.list)
 		x.list = append(x.list, model.Rule{
 			ID: id, Statement: r[1], Strength: model.Strength(r[2]), Status: model.Status(r[3]),
-			Origin: model.Origin(r[4]), ReplacedBy: model.RuleID(r[5]),
+			Origin: model.Origin(r[4]), ReplacedBy: model.RuleID(r[5]), ReviewBy: r[6],
 		})
 	}
 	return x, nil

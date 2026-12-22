@@ -80,3 +80,15 @@ func TestADocumentKeepsItsTextInItsSections(t *testing.T) {
 		}
 	}
 }
+
+// TestReasoningNeedNotGiveADefinition: a row of rule_reasoning with pros and
+// no definition loads, as a rule's reasoning may give either.
+// Risk: a rulebook whose reasoning is pros and cons alone cannot be kept as
+// tables.
+func TestReasoningNeedNotGiveADefinition(t *testing.T) {
+	t.Parallel()
+	got := loaded(tableNamed(t, "rule_reasoning"), []row{{"rule_id": "go.errors.1", "pros": []string{"p"}, "cons": []string{}}})
+	if got != "" {
+		t.Errorf("reasoning with no definition was refused: %s", got)
+	}
+}
