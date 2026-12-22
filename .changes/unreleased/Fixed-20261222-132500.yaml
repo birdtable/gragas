@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**`gragas check` does less work twice over.** It keeps the last two rulebooks it loaded, so it no longer builds the change''s rulebook again after reading the base, and a plugin it has opened once costs less to open again.'
+time: 2026-12-22T13:25:00.000000000+01:00
