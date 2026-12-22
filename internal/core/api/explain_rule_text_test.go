@@ -91,7 +91,7 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 	e.Seed(releasesCache, nil)
 	e.SeedRelease(explainSource, parentTag, e.release)
 
-	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: explainSource, Version: "0.9.0", ContentHash: porttest.TreeSum(e.release), Parts: []string{"go"}, Kinds: []string{"service"}, Format: 1})
+	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: explainSource, Version: "0.9.0", ContentHash: porttest.TreeSum(e.release), Tags: model.DeclaredTags([]string{"go"}, []string{"service"}), Format: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
