@@ -58,12 +58,59 @@ func zodType(t string) (string, bool) {
 	return "", false
 }
 
+// pageDocumentsSchema is the zod schema of model.PageDocuments. A generator
+// imports the leaves only, so it is written here and a test of cmd/gragas holds
+// it to the type.
+const pageDocumentsSchema = `z.strictObject({
+    changelog: z.array(z.strictObject({
+      version: z.string(),
+      date: z.string(),
+      bump: z.string(),
+      entries: z.array(z.strictObject({
+        entity: z.string(),
+        change: z.string(),
+        sentence: z.string(),
+        consumer_action: z.string(),
+        remedy: z.string(),
+        diff: z.string(),
+      })),
+    })),
+    health: z.array(z.strictObject({
+      name: z.string(),
+      value: z.number().nullable(),
+      reason: z.string(),
+    })),
+    proof: z.array(z.strictObject({
+      binding: z.string(),
+      result: z.string(),
+    })),
+    rule_maps: z.array(z.strictObject({
+      toward: z.string(),
+      rows: z.array(z.strictObject({
+        left: z.string(),
+        arrived: z.string(),
+        mark: z.string(),
+      })),
+    })),
+    presets: z.array(z.strictObject({
+      tool: z.string(),
+      path: z.string(),
+      size: z.int(),
+      hash: z.string(),
+    })),
+    checkers: z.array(z.strictObject({
+      path: z.string(),
+      size: z.int(),
+      hash: z.string(),
+    })),
+  })`
+
 // PageRowsModule writes the TypeScript module of the page queries.
 func PageRowsModule(queries []PageQuery) ([]byte, error) {
 	var b strings.Builder
 	b.WriteString("// " + Marker + " from the columns of " + PageQueriesFile + " and of link.PageWords; edits are lost, so edit the source and run task gen.\n")
 	b.WriteString("import * as z from \"zod\";\n")
-	b.WriteString("\n/** The page's rows.json: the version of the program that wrote it, and each page query's rows. */\n")
+	b.WriteString("\n/** The page's rows.json: the version of the program that wrote it, each page query's rows, and what the page takes from a release's files. */\n")
 	b.WriteString("export const RowsDocument = z.strictObject({\n")
 	b.WriteString("  program: z.string(),\n")
 	b.WriteString("  rows: z.strictObject({\n")
@@ -81,7 +128,7 @@ func PageRowsModule(queries []PageQuery) ([]byte, error) {
 		}
 		b.WriteString("      }),\n    ),\n")
 	}
-	b.WriteString("  }),\n});\n")
+	b.WriteString("  }),\n  documents: " + pageDocumentsSchema + ",\n});\n")
 	b.WriteString("\nexport type RowsDocumentValue = z.output<typeof RowsDocument>;\n")
 	return []byte(b.String()), nil
 }

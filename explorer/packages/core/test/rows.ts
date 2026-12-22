@@ -17,6 +17,14 @@ export function bundleOf(): Bundle {
 export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
   return {
     program: unstampedProgram,
+    documents: {
+      changelog: [],
+      health: [],
+      proof: [],
+      rule_maps: [],
+      presets: [],
+      checkers: [],
+    },
     rows: {
       rulebook: [
         {
@@ -130,6 +138,10 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       "rule-settled": bundle.rules.flatMap((r) =>
         r.reasoning_decision === null ? [] : [{ id: r.id }],
       ),
+      "checker-tools": bundle.checker_code.map((c) => ({
+        checker: c.name,
+        tool: c.tool,
+      })),
     },
   };
 }

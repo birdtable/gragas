@@ -13,6 +13,7 @@ import {
 } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { dayStart, setClock, today } from "../../data/index.ts";
+import { rowsOf } from "../../test/rows.ts";
 import { documents, type Bundle } from "../../test/support.ts";
 import { dataOf, earlyDay, lateDay } from "./fixture.ts";
 import {
@@ -294,7 +295,7 @@ describe("the region", () => {
   const rows = {
     state: "ready",
     file: "rows.json",
-    value: { program: "v1.2.0", rows: dataOf(bundle).rows },
+    value: { ...rowsOf(bundle), program: "v1.2.0" },
   } as const;
 
   it("is the rows' until the bundle is there, so no kind is drawn empty unread", () => {
