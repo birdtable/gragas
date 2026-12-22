@@ -178,19 +178,21 @@ func (t *revTree) List(root model.Root, dir string, scope model.Scope) ([]model.
 	if root != t.root {
 		return t.Tree.List(root, dir, scope)
 	}
-	if scope == model.Untracked {
-		return []model.Entry{}, nil
-	}
 	dir, err := t.at("list", dir, false)
 	if err != nil {
 		return nil, err
 	}
+	for p := dir; p != "" && p != "."; p = path.Dir(p) {
+		if _, ok := t.files[p]; ok {
+			return nil, &fs.PathError{Op: "list", Path: dir, Err: errors.New("is not a folder")}
+		}
+	}
+	if scope == model.Untracked {
+		return []model.Entry{}, nil
+	}
 	prefix := ""
 	if dir != "" {
 		prefix = dir + "/"
-		if _, ok := t.files[dir]; ok {
-			return nil, &fs.PathError{Op: "list", Path: dir, Err: errors.New("is not a folder")}
-		}
 	}
 	out := []model.Entry{}
 	seen := map[string]bool{}

@@ -20,6 +20,7 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -271,6 +272,13 @@ type Outside struct {
 	// write, so ReadOwned refuses it: the adapter's test loosens it through
 	// go-files' trusttest, the fake plants its refusal.
 	Refused string
+	// Reach makes the tree's List call reached as each walk starts, with
+	// entry "", and before it reads each entry. Remove takes the path p of
+	// the folder, with all below it, and Put writes the file at p, both
+	// slash-separated and called from inside reached.
+	Reach  func(reached func(walk int, entry string))
+	Remove func(p string)
+	Put    func(p, content string)
 }
 
 // Tree runs the Tree suite against the port build answers.
@@ -289,6 +297,7 @@ func Tree(t *testing.T, build TreeMaker) {
 	treeReading(t, open, files)
 	treeStat(t, open)
 	treeListing(t, open)
+	treeMidway(t, open)
 	treeWithin(t, open)
 	treeWritten(t, open)
 	treeOpenIn(t, open)
@@ -591,6 +600,16 @@ func treeStat(t *testing.T, open opener) {
 	})
 }
 
+func listThroughFile(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	for _, dir := range []string{"README.md", "README.md/x", "README.md/x/y", "rules/a.yaml", "deep/x/y.txt/z"} {
+		got, err := tr.List(root, dir, model.Every)
+		if _, ok := errors.AsType[*fs.PathError](err); !ok || errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), "not a folder") {
+			t.Errorf("List(%q) = %+v, %v, want a *fs.PathError that says it is not a folder", dir, got, err)
+		}
+	}
+}
+
 func treeListing(t *testing.T, open opener) {
 	t.Helper()
 	t.Run("a listing is every file and folder below, sorted by path", func(t *testing.T) {
@@ -615,6 +634,7 @@ func treeListing(t *testing.T, open opener) {
 			t.Errorf("List(rules) = %+v, %v, want rules/a.yaml", got, err)
 		}
 	})
+	rowsOf(t, open, []treeRow{{"a dir that names a file, or goes through one, is an error that says it is not a folder", listThroughFile}})
 	t.Run("a folder that is not there is an empty list, never an error", func(t *testing.T) {
 		tr, root, _, _ := open(t)
 		for _, dir := range []string{"no-such", "no-such/deeper", "rules/no-such"} {
@@ -632,6 +652,117 @@ func treeListing(t *testing.T, open opener) {
 			t.Errorf("Locate of no marker = %v, want fs.ErrNotExist", err)
 		}
 	})
+}
+
+// treeMidway is List's rows for a folder that changes while it is listed: a
+// list is whole or an error. The entry taken away is a folder, which every
+// system misses when it comes to read it.
+func treeMidway(t *testing.T, open opener) {
+	t.Helper()
+	t.Run("an entry gone once, then steady, leaves the whole list", func(t *testing.T) {
+		midwayOnce(t, open)
+	})
+	t.Run("an entry gone at every walk is an error that names it, never a part", func(t *testing.T) {
+		midwayAlways(t, open)
+	})
+	t.Run("the folder gone between two walks is an error, not an empty list", func(t *testing.T) {
+		midwayNoFolder(t, open)
+	})
+	t.Run("the root gone while it is listed is an error that names it", func(t *testing.T) {
+		midwayNoRoot(t, open)
+	})
+	t.Run("a folder that becomes a file while it is listed ends the listing", func(t *testing.T) {
+		midwayToFile(t, open)
+	})
+}
+
+// midway lists dir while reach changes the folder, and answers the paths
+// listed.
+func midway(t *testing.T, open opener, dir string, reach func(o Outside, walk int, entry string)) (got []string, err error) {
+	t.Helper()
+	tr, root, _, o := open(t)
+	if o.Reach == nil || o.Remove == nil || o.Put == nil {
+		t.Fatal("the side gives no way to change the folder while it is listed")
+	}
+	o.Reach(func(walk int, entry string) { reach(o, walk, entry) })
+	entries, err := tr.List(root, dir, model.Every)
+	for _, e := range entries {
+		got = append(got, e.Path)
+	}
+	return got, err
+}
+
+func midwayOnce(t *testing.T, open opener) {
+	t.Helper()
+	got, err := midway(t, open, "deep", func(o Outside, walk int, entry string) {
+		switch {
+		case walk == 1 && entry == "deep/x":
+			o.Remove("deep/x")
+		case walk == 2 && entry == "":
+			o.Put("deep/x/y.txt", "y")
+		}
+	})
+	if want := []string{"deep/x", "deep/x/y.txt"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("List = %v, %v, want %v", got, err, want)
+	}
+}
+
+func midwayAlways(t *testing.T, open opener) {
+	t.Helper()
+	walks := 0
+	got, err := midway(t, open, "", func(o Outside, walk int, entry string) {
+		switch entry {
+		case "":
+			walks = walk
+			if walk > 1 {
+				o.Put("deep/x/y.txt", "y")
+			}
+		case "deep/x":
+			o.Remove("deep/x")
+		}
+	})
+	e, ok := errors.AsType[*fs.PathError](err)
+	if !ok || e.Path != "deep/x" || errors.Is(err, fs.ErrNotExist) || got != nil || walks != 3 {
+		t.Errorf("List = %v, %v after %d walks, want a *fs.PathError of deep/x that is no fs.ErrNotExist after 3", got, err, walks)
+	}
+}
+
+func midwayNoFolder(t *testing.T, open opener) {
+	t.Helper()
+	got, err := midway(t, open, "deep", func(o Outside, walk int, entry string) {
+		if walk == 1 && entry == "deep/x" {
+			o.Remove("deep")
+		}
+	})
+	if _, ok := errors.AsType[*fs.PathError](err); !ok || errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("List = %v, %v, want a *fs.PathError that is no fs.ErrNotExist", got, err)
+	}
+}
+
+func midwayNoRoot(t *testing.T, open opener) {
+	t.Helper()
+	got, err := midway(t, open, "", func(o Outside, walk int, entry string) {
+		if walk == 1 && entry == "deep/x" {
+			o.Remove(".")
+		}
+	})
+	e, ok := errors.AsType[*fs.PathError](err)
+	if !ok || e.Path != "." || errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("List = %v, %v, want a *fs.PathError of . that is no fs.ErrNotExist", got, err)
+	}
+}
+
+func midwayToFile(t *testing.T, open opener) {
+	t.Helper()
+	got, err := midway(t, open, "deep", func(o Outside, walk int, entry string) {
+		if walk == 1 && entry == "deep/x" {
+			o.Remove("deep")
+			o.Put("deep", "a file now")
+		}
+	})
+	if err == nil || errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("List = %v, %v, want an error that is no fs.ErrNotExist", got, err)
+	}
 }
 
 // OwnedMaker makes the Owned under test and plants the files outside every

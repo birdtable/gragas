@@ -172,6 +172,11 @@ type Tree struct {
 	// test can swap the last component there. It is never called outside a
 	// test binary.
 	opening func(path string)
+	// listing, when a test of this package sets it, is called by List as each
+	// walk starts, with entry "", and before it reads each entry, so the
+	// test can change the folder there. It is never called outside a test
+	// binary.
+	listing func(walk int, entry string)
 }
 
 // opened calls opening, which only this package's tests set, through
@@ -179,6 +184,13 @@ type Tree struct {
 func (t *Tree) opened(path string) {
 	if t.opening != nil {
 		t.opening(path)
+	}
+}
+
+// reached calls listing, set and linked as opening is.
+func (t *Tree) reached(walk int, entry string) {
+	if t.listing != nil {
+		t.listing(walk, entry)
 	}
 }
 
@@ -464,10 +476,19 @@ func (t *Tree) Stat(root model.Root, path string) (model.Entry, error) {
 	return e, nil
 }
 
+// mostWalks is how many times List walks a folder under which an entry went
+// away, with no wait between, before it answers an error.
+const mostWalks = 3
+
+// errNotFolder is what List's *fs.PathError holds for a dir that names a file
+// or goes through one.
+var errNotFolder = errors.New("is not a folder")
+
 // List answers the files and folders below dir, sorted by path. The disk
 // cannot say which files a repository's history holds, so only model.Every
 // is served here; History answers the other scopes. It reads the folders
 // alone and opens no file, so every entry's Exec is false: Stat answers it.
+// A walk an entry went away under is thrown away whole and walked again.
 func (t *Tree) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
 	if scope != model.Every {
 		return nil, fmt.Errorf("list %q: the disk lists only %s files, not %s ones", dir, model.Every, scope)
@@ -476,15 +497,54 @@ func (t *Tree) List(root model.Root, dir string, scope model.Scope) ([]model.Ent
 	if err != nil {
 		return nil, err
 	}
-	slash := filepath.ToSlash(name)
-	out := []model.Entry{}
+	for walk := 1; ; walk++ {
+		out, gone, err := t.walk(s, filepath.ToSlash(name), walk)
+		switch {
+		case err == nil:
+			return out, nil
+		case name != "." && s.throughFile(name):
+			return nil, &fs.PathError{Op: "list", Path: dir, Err: errNotFolder}
+		case !errors.Is(err, fs.ErrNotExist) || gone == "" && walk == 1 && name == ".":
+			return nil, s.fail("list", dir, name, err)
+		case gone == "" && walk == 1:
+			// A folder that is not there has nothing in it.
+			return []model.Entry{}, nil
+		case gone == "":
+			return nil, wentAway(dir)
+		case walk == mostWalks:
+			return nil, wentAway(gone)
+		}
+	}
+}
+
+// wentAway is List's error for an entry it could not read a whole list around.
+// It matches no fs.ErrNotExist, which a caller may read as nothing there.
+func wentAway(path string) error {
+	if path == "" {
+		path = "." // the root itself
+	}
+	return &fs.PathError{Op: "list", Path: path, Err: errors.New("went away while it was listed")}
+}
+
+// walk is one walk of the folder at slash in s. gone is the entry an error is
+// of, "" when it is the folder itself, not there at the walk's first step.
+func (t *Tree) walk(s *store, slash string, walk int) (out []model.Entry, gone string, err error) {
+	t.reached(walk, "")
+	out = []model.Entry{}
 	err = fs.WalkDir(s.root.FS(), slash, func(p string, d fs.DirEntry, err error) error {
+		if d != nil {
+			gone = p
+		}
 		if err != nil {
 			return err
 		}
 		if p == slash {
+			if !d.IsDir() {
+				return errNotFolder
+			}
 			return nil
 		}
+		t.reached(walk, p)
 		info, err := d.Info()
 		if err != nil {
 			return fmt.Errorf("dir entry info: %w", err)
@@ -492,14 +552,19 @@ func (t *Tree) List(root model.Root, dir string, scope model.Scope) ([]model.Ent
 		out = append(out, s.entry(p, info))
 		return nil
 	})
-	if errors.Is(err, fs.ErrNotExist) && name != "." {
-		// A folder that is not there has nothing in it.
-		return []model.Entry{}, nil
+	return out, gone, err //nolint:wrapcheck // List words every error of a walk
+}
+
+// throughFile is whether name, or a folder on its way, is there and is no
+// folder. It climbs to the first part that can be read, since systems differ
+// in how they refuse a path through a file.
+func (s *store) throughFile(name string) bool {
+	for p := name; p != "."; p = filepath.Dir(p) {
+		if info, err := s.root.Stat(p); err == nil {
+			return !info.IsDir()
+		}
 	}
-	if err != nil {
-		return nil, s.fail("list", dir, name, err)
-	}
-	return out, nil
+	return false
 }
 
 // ReadOwned answers the whole content of the file at the absolute, clean
