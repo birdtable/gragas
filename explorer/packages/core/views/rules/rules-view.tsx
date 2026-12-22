@@ -156,7 +156,7 @@ function Facet({
         >
           <Select.Value />
         </Select.Trigger>
-        <Select.Portal container={home}>
+        <Select.Portal>
           <Select.Positioner className="gr-facet-positioner" sideOffset={4}>
             <Select.Popup className="gr-facet-popup">
               <Select.List>
