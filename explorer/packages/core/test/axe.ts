@@ -14,6 +14,7 @@ async function run(of: "view" | "page"): Promise<axe.AxeResults> {
   return axe.run(
     { include: [["body"]], exclude: [["[data-base-ui-focus-guard]"]] },
     {
+      elementRef: true,
       rules: Object.fromEntries(
         of === "view" ? pageRules.map((id) => [id, { enabled: false }]) : [],
       ),
@@ -25,12 +26,22 @@ export async function violations(of: "view" | "page"): Promise<string[]> {
   return (await run(of)).violations.map((v) => v.id);
 }
 
+/** Whether a test has decided by its own measure what the engine could not. */
+export type Settled = (rule: string, element: Element) => boolean;
+
 /** The violations and, marked as incomplete, what the engine could not decide,
- * which is a finding too (web.accessibility.1). */
-export async function findings(of: "view" | "page"): Promise<string[]> {
+ * which is a finding too (web.accessibility.1) unless `settled` holds for every
+ * element it names. */
+export async function findings(
+  of: "view" | "page",
+  settled: Settled = () => false,
+): Promise<string[]> {
   const results = await run(of);
+  const open = results.incomplete.filter((r) =>
+    r.nodes.some((n) => n.element === undefined || !settled(r.id, n.element)),
+  );
   return [
     ...results.violations.map((v) => v.id),
-    ...results.incomplete.map((v) => `${v.id} (incomplete)`),
+    ...open.map((r) => `${r.id} (incomplete)`),
   ];
 }

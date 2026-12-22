@@ -5,12 +5,6 @@
 // cover each view's other states (core/views/stories.test.tsx). The same
 // pages are then drawn with their text spacing raised, where nothing may cut
 // its text off (web.accessibility.6; zoom is page.test.ts's).
-import {
-  createExplorerClient,
-  documentBlocks,
-  type DataSource,
-} from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
 import { load } from "js-yaml";
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
@@ -19,35 +13,15 @@ import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
-import { viewIds } from "../src/views.ts";
+import { measured } from "./contrast.ts";
+import { addresses, close, open, views } from "./open-view.tsx";
 
-const views = [...viewIds, "here"] as const;
-type View = (typeof views)[number];
-
-/** Each view at one address that draws it: a view with none does not compile. */
-const addresses = {
-  rules: "#/rules",
-  rule: "#/rules/go.errors.1",
-  relations: "#/relations/rule/go.errors.1",
-  rulebooks: "#/rulebooks",
-  tools: "#/tools",
-  coverage: "#/coverage",
-  standing: "#/standing",
-  health: "#/health",
-  changelog: "#/changelog",
-  terms: "#/terms",
-  attention: "#/attention",
-  here: "#/here",
-} as const satisfies Record<View, string>;
 const widths = [1440, 390] as const;
 
 /** The rows the list may hold: a fix lowers it with its row, nothing raises it. */
-const most = 8;
+const most = 0;
 
 const RowSchema = z.strictObject({
   view: z.string(),
@@ -96,52 +70,6 @@ function against(
 
 const rows = listed(knownText);
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
-const blocks: HTMLScriptElement[] = [];
-
-function inline(file: string, text: string): void {
-  const block = document.createElement("script");
-  block.type = "application/json";
-  block.dataset["file"] = file;
-  block.textContent = text;
-  document.head.append(block);
-  blocks.push(block);
-}
-
-/** The view drawn, its data read. */
-async function open(view: View): Promise<void> {
-  inline("bundle.json", bundleText);
-  inline("report.json", reportText);
-  window.location.hash = addresses[view];
-  const source: DataSource = {
-    base: "http://127.0.0.1:9/",
-    inline: documentBlocks(document),
-  };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
-  const drawn =
-    view === "rules" ? '[data-part="rules-view"]' : `[data-view="${view}"]`;
-  await expect
-    .poll(() => document.querySelector<HTMLElement>(drawn)?.dataset["state"])
-    .toBe("ready");
-}
-
-function close(): void {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
-  for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
-  window.location.hash = "";
-}
-
 afterEach(() => {
   close();
   delete document.documentElement.dataset["theme"];
@@ -173,7 +101,7 @@ describe("the sweep", () => {
           await open(view);
           // The shell has not put the theme back to its own.
           expect(document.documentElement.dataset["theme"]).toBe(theme);
-          const found = await findings("page");
+          const found = await findings("page", measured);
           expect(against(rows, { view, theme, width }, found)).toEqual([]);
         });
       }
@@ -294,7 +222,7 @@ describe("plants", () => {
     flushSync(() => {
       added?.render(plant);
     });
-    return findings("page");
+    return findings("page", measured);
   }
 
   test.each([
@@ -327,6 +255,22 @@ describe("plants", () => {
       `new: rules dark 390: ${rule}`,
     ]);
   });
+
+  test.each([
+    { view: "relations", pair: ".gr-relations-svg text { fill: #bbb }" },
+    { view: "terms", pair: ".gr-terms-mark > [aria-hidden] { color: #ccc }" },
+  ] as const)(
+    "a faint pair the engine cannot measure on $view is found",
+    async ({ view, pair }) => {
+      await open(view);
+      sheet = document.createElement("style");
+      sheet.textContent = pair;
+      document.head.append(sheet);
+      expect(await findings("page", measured)).toContain(
+        "color-contrast (incomplete)",
+      );
+    },
+  );
 
   test.each(["owner", "ticket", "end"])(
     "a row with no %s is refused",
