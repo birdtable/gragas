@@ -114,7 +114,7 @@ func (b *ruleStoreBook) plan(ctx context.Context, p port.Ports, ask RuleAsk, ch 
 	entry, w := ch.entry, ch.w
 	command, err := ask.Record(ch.argv)
 	if err != nil {
-		return nil, maskErr(b.names, err)
+		return nil, b.unsaid(ask.Record, ch.argv)
 	}
 	chain := release.ReadFile(b.history)
 	entry.Format, entry.Number, entry.Previous = model.FormatVersion, chain.Next(), chain.Last()
@@ -129,11 +129,58 @@ func (b *ruleStoreBook) plan(ctx context.Context, p port.Ports, ask RuleAsk, ch 
 	if err := b.loads(ctx, p, writes); err != nil {
 		return nil, err
 	}
-	shown, err := b.shown(ch.was, ch.is, line)
+	told, err := b.told(ask.Record, ch.argv, entry)
+	if err != nil {
+		return nil, err
+	}
+	shown, err := b.shown(ch.was, ch.is, told)
 	if err != nil {
 		return nil, err
 	}
 	return &model.RuleStorePlan{Argv: ch.argv, Command: command, Summary: ch.summary, Rule: ch.rule, Entry: entry, Writes: writes, Shown: shown, Notice: b.notice, Digest: h}, nil
+}
+
+// RuleUnsaid is a plan that was not made, since no line can hold its command's
+// words, and Err says why with each name of the list hidden.
+type RuleUnsaid struct{ Err error }
+
+func (e *RuleUnsaid) Error() string { return e.Err.Error() }
+func (e *RuleUnsaid) Unwrap() error { return e.Err }
+
+// unsaid is why record gives no line for argv, read from the words with their
+// names hidden: a reason quotes the word, and a quoted name is not the name
+// the list holds. When the hidden words do have a line, what no line can hold
+// stood in the name itself, and the reason quotes nothing.
+func (b *ruleStoreBook) unsaid(record Liner, argv []string) error {
+	if _, err := record(b.hidden(argv)); err != nil {
+		return &RuleUnsaid{Err: maskErr(b.names, err)}
+	}
+	return &RuleUnsaid{Err: errors.New("a word of the command holds a name of the names list with a character no line to paste can carry")}
+}
+
+// told is entry's line as a person is shown it: its command is recorded again
+// from the words with their names hidden, since the quoting of a line can
+// split a name. The entry that is written keeps its own command.
+func (b *ruleStoreBook) told(record Liner, argv []string, entry model.HistoryEntry) ([]byte, error) {
+	command, err := record(b.hidden(argv))
+	if err != nil {
+		return nil, &RuleUnsaid{Err: maskErr(b.names, err)}
+	}
+	entry.Command = command
+	line, err := jsonl.Marshal(entry)
+	if err != nil {
+		return nil, fmt.Errorf("write the history entry to show: %w", err)
+	}
+	return line, nil
+}
+
+// hidden is argv with each name of the list hidden in its words.
+func (b *ruleStoreBook) hidden(argv []string) []string {
+	out := make([]string, len(argv))
+	for i, w := range argv {
+		out[i] = b.names.Mask(w)
+	}
+	return out
 }
 
 // shown is a plan's rows as a person is shown them, each name of the list

@@ -91,15 +91,11 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	if err != nil {
 		return s.end(ending{word: model.NotReady, what: "git names no one to make the change as: " + err.Error(), next: "git config user.name"})
 	}
-	var unsaid error // why no line, and so no history entry, can hold the command's words
-	record := func(argv []string) (line string, err error) {
-		line, unsaid = recordLine(argv)
-		return line, unsaid
-	}
-	plan, err := mk(coreapi.RuleAsk{Root: root, Who: id.Name + " <" + id.Email + ">", At: s.p.World.Clock.Now(), Record: record, NamesFile: s.p.Config.NamesFile})
+	plan, err := mk(coreapi.RuleAsk{Root: root, Who: id.Name + " <" + id.Email + ">", At: s.p.World.Clock.Now(), Record: recordLine, NamesFile: s.p.Config.NamesFile})
 	var refused *model.RuleRefused
+	var unsaid *coreapi.RuleUnsaid // no line, and so no history entry, can hold the command's words
 	switch {
-	case unsaid != nil:
+	case errors.As(err, &unsaid):
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
 	case errors.As(err, &refused):
 		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})

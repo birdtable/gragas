@@ -244,6 +244,87 @@ func TestARulePlanShowsTheRowsThatChangeWithNoListedName(t *testing.T) {
 	}
 }
 
+// TestANameThatQuotingSplitsIsHiddenInARulePlan: a name of the names list that
+// holds a quote or a tab is in no row a plan shows, the command of its history
+// entry included, and in no refusal of words no line can hold. The entry that
+// is written keeps the words as they were typed.
+// Risk: the list is read against a line that quoting has already changed, so a
+// private name is told.
+func TestANameThatQuotingSplitsIsHiddenInARulePlan(t *testing.T) {
+	t.Parallel()
+	const list = "/work/private/list.txt"
+	newRule := []string{"new", "--concern", "go.style", "--strength", "should", "--statement"}
+	editRule := []string{"edit", "go.style.1", "--statement"}
+	for _, tc := range []struct {
+		name, pattern, statement string
+		args                     []string
+		rows                     int // 0: the words have no line, so nothing is planned
+	}{
+		{"new, an apostrophe", "zor'blax", "Ask zor'blax first.", newRule, 2},
+		{"edit, an apostrophe", "zor'blax", "Ask zor'blax first.", editRule, 3},
+		{"new, a double quote beside a tab", `zor"blax`, "Ask zor\"blax\tfirst.", newRule, 0},
+		{"edit, a backslash beside a tab", `zor\\blax`, "Ask zor\\blax\tfirst.", editRule, 0},
+		{"edit, a tab in the name", `zor[\t]blax`, "Ask zor\tblax first.", editRule, 0},
+	} {
+		for _, apply := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, apply %v", tc.name, apply), func(t *testing.T) {
+				t.Parallel()
+				args := append(slices.Clone(tc.args), tc.statement)
+				if apply {
+					args = append(args, "--apply")
+				}
+				j := ruleStoreRun(t, args...)
+				j.sc.out.SeedOutside(list, tc.pattern+"\n")
+				j.p.Config.NamesFile = list
+				j.run()
+				want := model.Usage
+				switch {
+				case tc.rows > 0 && apply:
+					want = model.Done
+				case tc.rows > 0:
+					want = model.Declined
+				}
+				if got := j.sc.closing(); got != want {
+					t.Fatalf("the run ended %q, want %q:\n%s", got, want, j.told())
+				}
+				rows := 0
+				for line := range strings.SplitSeq(j.told(), "\n") {
+					if row := strings.Contains(line, ".jsonl "); row {
+						rows++
+					} else if want == model.Declined {
+						continue // the line to run again keeps what the person typed
+					}
+					if strings.Contains(line, "blax") {
+						t.Errorf("a name of the list is told: %s", line)
+					}
+				}
+				if rows != tc.rows {
+					t.Errorf("%d rows are shown, want %d:\n%s", rows, tc.rows, j.told())
+				}
+				if tc.rows > 0 && !strings.Contains(j.told(), "--statement 'Ask <name> first.'") {
+					t.Errorf("the entry's command is not shown with the name hidden:\n%s", j.told())
+				}
+				var entry struct {
+					Command string `json:"command"`
+				}
+				wrote := j.file("history.jsonl")
+				if want != model.Done {
+					if wrote != "" {
+						t.Errorf("an entry was written: %s", wrote)
+					}
+					return
+				}
+				if err := json.Unmarshal([]byte(wrote), &entry); err != nil {
+					t.Fatalf("the history holds no one entry: %v", err)
+				}
+				if words, err := splitLine(entry.Command); err != nil || !slices.Contains(words, tc.statement) {
+					t.Errorf("the entry keeps %q (%v), want the statement as it was typed", entry.Command, err)
+				}
+			})
+		}
+	}
+}
+
 // TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing: words no line
 // can hold end as a wrong use, a names list that may not be read ends not
 // ready, and neither writes a file, --apply or not. A names list that is not
