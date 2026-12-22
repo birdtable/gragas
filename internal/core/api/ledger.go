@@ -140,6 +140,10 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 		return none, err
 	}
 	r := ledgerFile{root: l.Root, file: path.Join(l.Folder, at.name)}
+	// a second record beside an old one would leave the old one's content behind
+	if old, there := oldRecord(p.Tree, l, at.name); there {
+		return none, fmt.Errorf("%s: %w", at.label, &unreadRecord{msg: unread(old), hint: carryOver(old, r.file)})
+	}
 	var have F
 	r.data, err = p.Tree.Read(l.Root, r.file)
 	switch {
@@ -171,7 +175,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 // so it takes the plan's context and may end it with an error.
 type ledgerWrite[G any] struct {
 	plan    func(ctx context.Context, r ledgerRead[G], command string) (model.Plan, error)
-	render  func(G) []byte
+	render  func(G) ([]byte, error)
 	closing func(G) string
 }
 
@@ -199,7 +203,11 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 			if len(d.Changes) == 0 {
 				return nil, nil
 			}
-			t := model.Target{Path: cur.file, Data: rw.render(cur.got)}
+			data, err := rw.render(cur.got)
+			if err != nil {
+				return nil, err
+			}
+			t := model.Target{Path: cur.file, Data: data}
 			if cur.exists {
 				t.Before = apply.DigestBytes(cur.data)
 			}
@@ -221,6 +229,8 @@ func ledgerRefusal(err error) (*model.Refusal, bool, error) {
 		msg, hint, field = wr.Msg, wr.Hint, wr.Field
 	} else if br, ok := errors.AsType[*project.BaselineRefused](err); ok {
 		msg, hint, field = br.Msg, br.Hint, br.Field
+	} else if ur, ok := errors.AsType[*unreadRecord](err); ok {
+		msg, hint = ur.msg, ur.hint
 	} else {
 		return nil, false, err
 	}

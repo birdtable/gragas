@@ -8,6 +8,7 @@ package gatetest
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -31,6 +32,10 @@ type Book struct {
 	Rulebook fs.FS
 	// Root is the repository that pins the release, whose own presets/ Shipped reads.
 	Root string
+	// Stated is the rules of the release's bundle, and Bundled whether it
+	// holds one: gate.Rules takes both, with Rulebook for a release with none.
+	Stated  []pinned.Rule
+	Bundled bool
 }
 
 // Of is the rulebook the repository at root pins, from its releases folder. A pin
@@ -43,7 +48,11 @@ func Of(t testing.TB, root string, environ []string) Book {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Book{Dir: rel.Dir, Rulebook: os.DirFS(filepath.Join(rel.Dir, "rulebook")), Root: root}
+	stated, bundled, err := rel.Stated()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Book{Dir: rel.Dir, Rulebook: os.DirFS(filepath.Join(rel.Dir, "rulebook")), Root: root, Stated: stated, Bundled: bundled}
 }
 
 // Shipped is the set of rules the repository's committed, generated presets ship: every rule id named on a line
@@ -98,7 +107,7 @@ func shippedOf(t testing.TB, presets fs.FS, tool string, compared, out map[strin
 			continue
 		}
 		if !compared[rel] {
-			t.Errorf("presets/%s opens with the generated mark, and no plugin in plugins/lock.yaml writes it, so preset --check compares nothing of it: take the file away, or list its tool in hand_written_presets", rel)
+			t.Errorf("presets/%s opens with the generated mark, and no plugin of the lock in plugins/ writes it, so preset --check compares nothing of it: take the file away, or list its tool in hand_written_presets", rel)
 			continue
 		}
 		for _, id := range generatedRules(string(data)) {
@@ -113,41 +122,65 @@ func firstLine(text string) string {
 	return first
 }
 
-// compared is the preset files below presets/, as "<tool>/<file>", that a plugin of plugins/lock.yaml
-// writes: the manifest's tool and its preset's path, read from plugins/<name>/<version>/plugin.yaml
-// as preset --check reads the locked plugins. A repository with no lock, or a plugin with no
-// preset, writes none.
+// compared is the preset files below presets/ that the locked plugins write (comparedIn), and fails
+// t where it cannot be read.
 func (b Book) compared(t testing.TB) map[string]bool {
 	t.Helper()
-	out := map[string]bool{}
-	plugins := os.DirFS(filepath.Join(b.Root, "plugins"))
-	data, err := fs.ReadFile(plugins, "lock.yaml")
-	if errors.Is(err, fs.ErrNotExist) {
-		return out
-	}
+	out, err := comparedIn(os.DirFS(filepath.Join(b.Root, "plugins")))
 	if err != nil {
 		t.Fatal(err)
+	}
+	return out
+}
+
+// lockForms is the two forms of the plugin lock and the manifest each pins, the one read first first.
+func lockForms() [2]struct{ lock, manifest string } {
+	return [2]struct{ lock, manifest string }{{"lock.json", "manifest.json"}, {"lock.yaml", "plugin.yaml"}}
+}
+
+// comparedIn is the preset files, as "<tool>/<file>", that a plugin of the lock in plugins writes: the
+// manifest's tool and its preset's path, read from <name>/<version>/ as preset --check reads the
+// locked plugins. lock.json is read where it is, and lock.yaml where it is not; with neither it is
+// an error, never an empty answer. A plugin with no preset writes none.
+func comparedIn(plugins fs.FS) (map[string]bool, error) {
+	var data []byte
+	var err error
+	lockName, manifestName := "", ""
+	for _, f := range lockForms() {
+		data, err = fs.ReadFile(plugins, f.lock)
+		if err == nil {
+			lockName, manifestName = f.lock, f.manifest
+			break
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("plugins/%s: %w", f.lock, err)
+		}
+	}
+	if lockName == "" {
+		return nil, errors.New("plugins/ holds neither lock.json nor lock.yaml, so no preset is compared")
 	}
 	lock, err := ordered.ParseStrict(data)
 	if err != nil {
-		t.Fatal(err)
+		return nil, fmt.Errorf("plugins/%s: %w", lockName, err)
 	}
 	m, ok := lock.(*ordered.Map)
 	if !ok {
-		t.Fatal("plugins/lock.yaml is not a map")
+		return nil, fmt.Errorf("plugins/%s is not a map", lockName)
 	}
+	out := map[string]bool{}
 	for _, e := range m.List("plugins") {
 		entry, ok := e.(*ordered.Map)
 		if !ok {
-			t.Fatal("an entry of plugins/lock.yaml's plugins is not a map")
+			return nil, fmt.Errorf("an entry of plugins/%s is not a map", lockName)
 		}
-		manifest, err := fs.ReadFile(plugins, path.Join(entry.Str("name"), entry.Str("version"), "plugin.yaml"))
+		name := path.Join(entry.Str("name"), entry.Str("version"), manifestName)
+		manifest, err := fs.ReadFile(plugins, name)
 		if err != nil {
-			t.Fatal(err)
+			return nil, fmt.Errorf("plugins/%s: %w", name, err)
 		}
 		doc, err := ordered.ParseStrict(manifest)
 		if err != nil {
-			t.Fatal(err)
+			return nil, fmt.Errorf("plugins/%s: %w", name, err)
 		}
 		tool, _ := ordered.Pointer(doc, "/tool")
 		file, ok := ordered.Pointer(doc, "/preset/path")
@@ -156,7 +189,7 @@ func (b Book) compared(t testing.TB) map[string]bool {
 		}
 		out[path.Join(ordered.Str(tool), ordered.Str(file))] = true
 	}
-	return out
+	return out, nil
 }
 
 // handWritten is the tools the book's identity lists in hand_written_presets, none when the book

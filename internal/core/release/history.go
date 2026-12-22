@@ -279,12 +279,46 @@ func historyEntryOf(line []byte) (HistoryEntry, error) {
 		}
 		e.Before = &b
 	}
+	if e.Changed, err = changedField(o); err != nil {
+		return HistoryEntry{}, err
+	}
 	d, err := canon.DigestOf(v)
 	if err != nil {
 		return HistoryEntry{}, fmt.Errorf("the line cannot be digested: %w", err)
 	}
 	e.Digest = model.Digest(d.String())
 	return e, nil
+}
+
+// changedField reads the fields an entry says moved outside the lifecycle.
+func changedField(o canon.Object) ([]model.FieldChange, error) {
+	v, ok := o["changed"]
+	if !ok {
+		return nil, nil
+	}
+	list, ok := v.(canon.Array)
+	if !ok {
+		return nil, fmt.Errorf("changed is not a list")
+	}
+	out := make([]model.FieldChange, len(list))
+	for i, one := range list {
+		m, ok := one.(canon.Object)
+		if !ok {
+			return nil, fmt.Errorf("changed holds a value that is not an object")
+		}
+		var err error
+		if out[i].Field, err = textField(m, "field", true); err != nil {
+			return nil, fmt.Errorf("changed: %w", err)
+		}
+		for key, to := range map[string]*model.Digest{"before": &out[i].Before, "after": &out[i].After} {
+			t, err := textField(m, key, false)
+			if err != nil {
+				return nil, fmt.Errorf("changed: %w", err)
+			}
+			*to = model.Digest(t)
+		}
+	}
+	return out, nil
 }
 
 func intField(o canon.Object, key string) (int, error) {

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -232,7 +233,7 @@ func TestTheDaysToActiveAreHistoryDatesAndOrderedByNumber(t *testing.T) {
 func TestHealthIsAFunctionOfItsInputsOnly(t *testing.T) {
 	t.Parallel()
 	for seed := range uint64(300) {
-		rng := &splitmix{state: seed}
+		rng := configtest.NewDraw(seed)
 		truth, grid, book, history, date := generatedHealth(rng)
 		before := fmt.Sprintf("%#v|%#v|%#v|%#v", truth, grid, book, history)
 		first := release.HealthOf(truth, grid, book, history, date)
@@ -255,7 +256,7 @@ func TestHealthIsAFunctionOfItsInputsOnly(t *testing.T) {
 	}
 }
 
-func generatedHealth(rng *splitmix) (release.HealthTruth, model.ProofGrid, model.Book, []model.HistoryEntry, string) {
+func generatedHealth(rng *configtest.Draw) (release.HealthTruth, model.ProofGrid, model.Book, []model.HistoryEntry, string) {
 	statuses := []model.Status{model.Proposed, model.Trial, model.Active, model.Retired}
 	var book model.Book
 	var truth release.HealthTruth
@@ -282,26 +283,4 @@ func generatedHealth(rng *splitmix) (release.HealthTruth, model.ProofGrid, model
 		grid.Cells = append(grid.Cells, model.Cell{Result: results[rng.IntN(len(results))]})
 	}
 	return truth, grid, book, history, fmt.Sprintf("2026-%02d-%02d", 1+rng.IntN(12), 1+rng.IntN(28))
-}
-
-// splitmix is a small seeded generator (splitmix64), so the inputs are the same
-// on every run and a failing seed is a seed to rerun.
-type splitmix struct{ state uint64 }
-
-func (s *splitmix) next() uint64 {
-	s.state += 0x9e3779b97f4a7c15
-	z := s.state
-	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
-	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
-	return z ^ (z >> 31)
-}
-
-// IntN is a number in [0, n).
-func (s *splitmix) IntN(n int) int { return int(s.next()&0x7fffffff) % n }
-
-// Shuffle permutes n items by swap.
-func (s *splitmix) Shuffle(n int, swap func(i, j int)) {
-	for i := n - 1; i > 0; i-- {
-		swap(i, s.IntN(i+1))
-	}
 }

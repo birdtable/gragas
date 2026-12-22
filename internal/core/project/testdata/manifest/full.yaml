@@ -1,7 +1,0 @@
-format: 1
-parts:
-  - base
-  - web
-kinds:
-  - service
-name: storefront

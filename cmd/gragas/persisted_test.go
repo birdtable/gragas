@@ -83,7 +83,7 @@ func TestEveryPathTheWritePathWritesIsInThePersistedFilesTable(t *testing.T) {
 	rulebook := applied(t, map[string]string{"history.jsonl": "{}\n", "rulebook/rules.json": "{}\n"},
 		[]string{"rulebook/rules.json", "rulebook/ids.lock"}, "history.jsonl", true)
 	project := applied(t, map[string]string{".gragas/lock.json": "x: 1\n"},
-		[]string{".gragas/waivers.yaml", ".gragas/baselines.yaml"}, ".gragas/lock.json", false)
+		[]string{".gragas/waivers.json", ".gragas/baselines.json"}, ".gragas/lock.json", false)
 
 	if len(rulebook) != 3 || len(project) != 3 {
 		t.Fatalf("wrote %v and %v: the walk below checks too little", rulebook, project)

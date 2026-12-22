@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,7 +138,7 @@ func TestAnExemptionsFindingIsOneLineEscaped(t *testing.T) {
 // ASCII, and a row no reader can see is never counted as judged.
 func TestTheExemptionsLineIsPrintable(t *testing.T) {
 	t.Parallel()
-	got := holdExemptions(os.DirFS(t.TempDir()), os.DirFS(t.TempDir()), nil, fakeToday)
+	got := holdExemptions(os.DirFS(t.TempDir()), filesOf(os.DirFS(t.TempDir())), nil, fakeToday)
 	if len(got.findings) != 1 || strings.ContainsFunc(got.line+strings.Join(got.findings, ""), func(r rune) bool { return r < 0x20 || r >= 0x7f }) {
 		t.Errorf("an empty folder holds %+v", got)
 	}
@@ -173,10 +172,10 @@ func TestAGateWithNoPinnedReleaseSaysTheBookIsNotRead(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name string
-		book func(string) (fs.FS, error)
+		book func(string) (rulesOf, error)
 		want string
 	}{
-		{"not placed", func(string) (fs.FS, error) { return nil, errors.New("no release placed; run task tools") }, "run task tools"},
+		{"not placed", func(string) (rulesOf, error) { return nil, errors.New("no release placed; run task tools") }, "run task tools"},
 		{"no reader", nil, "no reader of the pinned rulebook"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

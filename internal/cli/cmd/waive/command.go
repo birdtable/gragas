@@ -26,7 +26,7 @@ func Row() kit.Command {
 			{Line: "gragas waive <id> --path <p> ...", Does: "show the plan"},
 			{Line: "gragas waive <id> ... --apply", Does: "record the waiver"},
 		},
-		Writes:   []string{".gragas/waivers.yaml"},
+		Writes:   []string{".gragas/waivers.json"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -41,7 +41,7 @@ func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "waive <rule>",
 		Short: "Waive a rule for a path, with a reason and an end date",
-		Long: `Add one waiver to the project's waivers file, .gragas/waivers.yaml:
+		Long: `Add one waiver to the project's waivers file, .gragas/waivers.json:
 the rule, by its id or an alias in the release the lock names, the
 path it covers, why, its kind, who answers for it and the day it
 expires. The waiver gets the id w-<n>, one more than the highest in
