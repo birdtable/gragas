@@ -281,7 +281,7 @@ func TestAPluginsSettingRunLineAndBuildAreFilled(t *testing.T) {
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "vet", Version: "1.0.0"}, p)
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"vet"}, Ignore: ".gragas/state.json", Line: markedLine,
-		Source: "example.test/book", Version: "0.9.0",
+		Source: "https://example.test/acme/book.git", Version: "0.9.0",
 		Package: func(plugin.LocateNpm) (string, error) { return "@acme/rules", nil },
 	})
 	if err != nil {
@@ -290,7 +290,7 @@ func TestAPluginsSettingRunLineAndBuildAreFilled(t *testing.T) {
 	want := map[model.WiringKind]string{
 		model.WiringImport:  "@acme/rules/base.json",
 		model.WiringSetting: "line<--config .gragas/presets/vet/vet.conf>",
-		model.WiringInstall: "line<go get example.test/book@v0.9.0>",
+		model.WiringInstall: "line<go get example.test/acme/book@v0.9.0>",
 		model.WiringRun:     "$(go tool vet) run",
 	}
 	for _, l := range got.Lines {

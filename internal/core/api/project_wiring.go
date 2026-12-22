@@ -104,11 +104,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.W
 	}
 	out = append(out, setting...)
 	if len(w.Install) > 0 {
-		words, err := filled(w.Install, map[string]string{modelplugin.HoleSource: ask.Source, modelplugin.HoleVersion: ask.Version})
-		if err != nil {
-			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
-		}
-		text, err := lineOrWords(ask.Line, words)
+		text, err := installText(tool, w.Install, ask)
 		if err != nil {
 			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
 		}

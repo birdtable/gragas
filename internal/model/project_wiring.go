@@ -25,7 +25,7 @@ const (
 
 // WiringKinds is the closed set, in the order the lines are printed.
 func WiringKinds() []WiringKind {
-	return []WiringKind{WiringImport, WiringInstall, WiringHook, WiringCI, WiringPointer, WiringIgnore}
+	return []WiringKind{WiringImport, WiringSetting, WiringInstall, WiringRun, WiringHook, WiringCI, WiringPointer, WiringIgnore}
 }
 
 // The tiers a hook line is for. A tier this set does not name gets no line.
