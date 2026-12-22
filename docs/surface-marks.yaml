@@ -689,5 +689,5 @@ changes:
     reason: "the joined surface of the rules for a file with refuse or warn: the answer for files carries the rules not decided, and no longer the packages that lack a tag. Experimental."
   - step: "b96e702981faae50a937fb56fb119b1ca281e435a6587a8f415ec581d774bd83"
     reason: "model.Binding.Place, the n of a binding's row where a table leaves a gap in it, which the standing rows name the binding by. Experimental."
-  - step: "a506f30aff80efc747ccc4e491c32e48bbfe26cd0cdbdcb9f628cf8b0a350107"
+  - step: "0d21853c8a79a7b3011fb00d8421b97bee2182c5fe9c8c52ea47aedb43c52481"
     reason: "the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental."
