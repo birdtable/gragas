@@ -43,7 +43,9 @@ type projectRead struct {
 	kept  bool
 	// here is the working folder below the root, "" for the root itself.
 	here string
-	book func() (model.Book, error)
+	// noProject says why a folder above the path asked is no nested project.
+	noProject string
+	book      func() (model.Book, error)
 }
 
 // loadAtLock loads the project at start and reads it at the release its lock

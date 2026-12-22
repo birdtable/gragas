@@ -105,6 +105,9 @@ type ledgerAsk[F, Q any, G interface{ Unchanged() bool }] struct {
 	kind ledgerKind[F, Q, G]
 	at   ledgerAt
 	req  Q
+	// held refuses a request the project found cannot hold, before its
+	// release is read; nil refuses none.
+	held func(project.Loaded) error
 }
 
 // readLedger reads the ledger la asks for, and what its request makes of it: the project
@@ -138,6 +141,11 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	}
 	if err != nil {
 		return none, err
+	}
+	if la.held != nil {
+		if err := la.held(l); err != nil {
+			return none, err
+		}
 	}
 	book, err := bookAtLock(ctx, p, l, at.pask)
 	if RefusedRelease(err) {
