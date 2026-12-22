@@ -106,12 +106,18 @@ func shippableBy(book model.Book, chain model.Chain, served map[string]port.Plug
 
 // shippedBy is each binding the presets of served ship, with the file its
 // tool's manifest names, in the order of tool, key and rule: what explain
-// says of where an entry went.
+// says of where an entry went. Only a read of the files says which of several
+// holds a key, and explain starts no tool, so a tool of several is "one of"
+// them all, in the manifest's order, never the first alone.
 func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin) []link.Shipped {
 	by, _ := shippableBy(book, chain, served)
 	var out []link.Shipped
 	for _, tool := range canon.SortedKeys(by) {
-		file := served[tool].Manifest().Preset.Path
+		files := plugins.PresetPaths(served[tool].Manifest())
+		file := strings.Join(files, ", ")
+		if len(files) > 1 {
+			file = "one of " + file
+		}
 		for _, e := range by[tool] {
 			for _, r := range e.Rules {
 				out = append(out, link.Shipped{Rule: r, Binding: e.Binding, File: file})
