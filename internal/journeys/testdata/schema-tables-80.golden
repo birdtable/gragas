@@ -98,6 +98,10 @@ tested_tools       rulebook  tested_tools are the tools, and their versions, the
                              rulebook was tested on.
 tools              rulebook  tools are the checking tools a binding names, by
                              their slug.
+A query can also read what is made from them: rule_standing, rules_in_force,
+words. In a project also: exemption_scopes, file_context, file_rules,
+file_scopes, package_context, package_rules, package_scopes, rule_packages,
+scope_needs, tag_closure, tag_levels.
 
   done       41 tables
 --- stderr
