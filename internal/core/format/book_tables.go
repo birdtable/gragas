@@ -94,7 +94,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err != nil {
 		return Loaded{}, err
 	}
-	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readPairs, readStanding} {
+	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readPairs, readStanding, readScopes} {
 		if err := step(ctx, rb, rules); err != nil {
 			return Loaded{}, err
 		}

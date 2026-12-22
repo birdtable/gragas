@@ -32,6 +32,10 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		standingQuery:  {Columns: []string{"rule_id", "standing"}},
 		pairsQuery:     {Columns: []string{"rule_id", "number", "target"}},
 		bindingsQuery:  {Columns: bindingColumns()},
+
+		matchersQuery:   {Columns: []string{"tag_id", "matcher_kind", "pattern"}},
+		scopesQuery:     {Columns: []string{"rule_id", "scope_id", "tag_id", "dimension_id", "excluded"}},
+		exemptionsQuery: {Columns: []string{"rule_id", "scope_id", "reason", "tag_id", "dimension_id", "excluded"}},
 	}
 	maps.Copy(rows, identityRows())
 	maps.Copy(rows, entityRows())
@@ -69,6 +73,30 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 			add(bindingsQuery, bindingCells(id, b)...)
 		}
 		add(standingQuery, id, standing)
+		// scope is the rows of one scope: a tag a part, a kind and a set of globs.
+		scope := func(q, sid string, parts, paths, kinds []string, head ...any) {
+			row := func(tag, dimension string) {
+				add(q, append(append([]any{id, sid}, head...), tag, dimension, "false")...)
+			}
+			for _, p := range parts {
+				row(p, "part")
+			}
+			if len(paths) > 0 {
+				row(sid+"-paths", "path")
+				for _, g := range paths {
+					add(matchersQuery, sid+"-paths", "path", g)
+				}
+			}
+			for _, k := range kinds {
+				row("kind."+k, "kind")
+			}
+		}
+		if s := r.Scope; s != nil {
+			scope(scopesQuery, id+"-scope", s.Parts, s.Paths, s.Kinds)
+		}
+		for i, x := range r.Exemptions {
+			scope(exemptionsQuery, id+"-x"+strconv.Itoa(i), nil, x.Paths, x.Kinds, x.Reason)
+		}
 	}
 	return rows
 }
@@ -182,7 +210,6 @@ func wholeNumbers(v any) any {
 //   - Relations: kept by kind, each kind in id order, and none when empty.
 //   - Tags and Standing: the store's rows; the YAML has neither.
 func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
-	r.Scope, r.Exemptions = nil, nil
 	r.Aliases, r.Owner, r.ZeroBy = nil, "", ""
 	if rel := r.Relations; rel != nil {
 		c := model.Relations{Relates: slices.Sorted(slices.Values(rel.Relates)), Conflicts: slices.Sorted(slices.Values(rel.Conflicts)),
@@ -223,7 +250,7 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 	}
 	for i := range want {
 		if !reflect.DeepEqual(got.Rules[i], want[i]) {
-			t.Errorf("rule %d:\n got %+v\nwant %+v", i, got.Rules[i], want[i])
+			t.Errorf("rule %d:\n got %#v %#v %#v\nwant %#v %#v %#v", i, got.Rules[i], got.Rules[i].Scope, got.Rules[i].Exemptions, want[i], want[i].Scope, want[i].Exemptions)
 		}
 	}
 	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary}) {
@@ -276,7 +303,7 @@ func TestARulesTagsAreTheStoresAndNeverItsId(t *testing.T) {
 		t.Errorf("tags %v and %v, want only the store's rows %v and none", got.Rules[0].Tags, got.Rules[1].Tags, tags["go.errors.1"])
 	}
 	for _, r := range got.Rules {
-		if r.Scope != nil || r.Standing != "draft" {
+		if r.Scope != nil || r.Exemptions != nil || r.Standing != "draft" {
 			t.Errorf("rule %s: scope %v, standing %q; want no scope and the view's standing", r.ID, r.Scope, r.Standing)
 		}
 	}
@@ -309,6 +336,26 @@ func TestBadTablesAreRefused(t *testing.T) {
 		rows map[string]model.StoreRows
 		says string
 	}{
+		{"a scope with no tag", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", nil, nil, nil) }), `the scope "s" has no tag`},
+		{"a scope that excludes a tag", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", "cli", "kind", "true") }), `excludes the tag "cli"`},
+		{"a scope tag matched by a dependency", edit(func(m map[string]model.StoreRows) {
+			push(m, matchersQuery, "web", "path", "web/**")
+			push(m, matchersQuery, "web", "dependency", nil)
+			push(m, scopesQuery, "a.b.1", "s", "web", "kind", "false")
+		}), `the tag "web" of the scope "s" has a matcher that is no path`},
+		{"a scope that names a layer", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", "base", "layer", "false") }), `names the layer "base"`},
+		{"a rule with two scopes", edit(func(m map[string]model.StoreRows) {
+			push(m, scopesQuery, "a.b.1", "s", "cli", "kind", "false")
+			push(m, scopesQuery, "a.b.1", "u", "cli", "kind", "false")
+		}), `the scopes "s" and "u"`},
+		{"an exemption of paths and kinds", edit(func(m map[string]model.StoreRows) {
+			push(m, matchersQuery, "gen", "path", "gen/**")
+			push(m, exemptionsQuery, "a.b.1", "s", "why", "gen", "path", "false")
+			push(m, exemptionsQuery, "a.b.1", "s", "why", "library", "kind", "false")
+		}), "names both paths and kinds"},
+		{"an exemption of a part", edit(func(m map[string]model.StoreRows) {
+			push(m, exemptionsQuery, "a.b.1", "s", "why", "arch", "part", "false")
+		}), `names the part "arch"`},
 		{"a tag of a rule the rules table lacks", edit(func(m map[string]model.StoreRows) { push(m, tagsQuery, "x.y.9", "go", "language") }), `rule_tags has a row for the rule "x.y.9"`},
 		{"a rule with no standing", edit(func(m map[string]model.StoreRows) { r := m[standingQuery]; r.Rows = r.Rows[:1]; m[standingQuery] = r }), `gives the rule "a.b.2" no standing`},
 		{"a rule with two standings", edit(func(m map[string]model.StoreRows) { push(m, standingQuery, "a.b.1", "draft") }), `"a.b.1" a second standing`},
