@@ -1,0 +1,142 @@
+[
+  {
+    "query": "find",
+    "params": { "words": "Name the error, it's late" },
+    "unordered": true,
+    "rows": [
+      {
+        "rule_id": "ts.errors.1",
+        "length": 2,
+        "held": "error 1",
+        "items": 4,
+        "total": 8,
+        "statement": "Wrap an error with its cause."
+      },
+      {
+        "rule_id": "ts.naming.1",
+        "length": 3,
+        "held": "name 2",
+        "items": 4,
+        "total": 8,
+        "statement": "Name a script for what it does."
+      }
+    ]
+  },
+  {
+    "query": "rules-for-files",
+    "params": {
+      "files": ["src/app.ts", "src/page.css", "tools/run.ts", "not/here.ts"],
+      "all": true
+    },
+    "rows": [
+      {
+        "path": "src/app.ts",
+        "rule_id": "ts.errors.1",
+        "statement": "Wrap an error with its cause.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts",
+        "proposed": "",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "src/app.ts",
+        "rule_id": "ts.errors.2",
+        "statement": "Name the thrown type.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts",
+        "proposed": "proposed",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "src/app.ts",
+        "rule_id": "ts.errors.2",
+        "statement": "Name the thrown type.",
+        "scope_id": "web-packages",
+        "level": "package",
+        "description": "Every package with a page.",
+        "tags": "web",
+        "proposed": "proposed",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "src/app.ts",
+        "rule_id": "ui.structure.1",
+        "statement": "A page fetches in one place.",
+        "scope_id": "web-packages",
+        "level": "package",
+        "description": "Every package with a page.",
+        "tags": "web",
+        "proposed": "",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "src/page.css",
+        "rule_id": "ts.errors.2",
+        "statement": "Name the thrown type.",
+        "scope_id": "web-packages",
+        "level": "package",
+        "description": "Every package with a page.",
+        "tags": "web",
+        "proposed": "proposed",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "src/page.css",
+        "rule_id": "ui.structure.1",
+        "statement": "A page fetches in one place.",
+        "scope_id": "web-packages",
+        "level": "package",
+        "description": "Every package with a page.",
+        "tags": "web",
+        "proposed": "",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "tools/run.ts",
+        "rule_id": "ts.errors.1",
+        "statement": "Wrap an error with its cause.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts",
+        "proposed": "",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "tools/run.ts",
+        "rule_id": "ts.errors.2",
+        "statement": "Name the thrown type.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts",
+        "proposed": "proposed",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "tools/run.ts",
+        "rule_id": "ts.naming.1",
+        "statement": "Name a script for what it does.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts",
+        "proposed": "",
+        "except_in": "",
+        "because": ""
+      }
+    ]
+  }
+]

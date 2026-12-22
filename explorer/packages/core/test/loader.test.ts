@@ -9,7 +9,7 @@ import {
   tableSql,
   type RuleFile,
   type TableSource,
-} from "../data/loader.ts";
+} from "./loader.ts";
 import { openDuckDB, type OpenDuckDB } from "./duckdb.ts";
 
 const folder = fileURLToPath(
@@ -217,7 +217,7 @@ describe("tableSql", () => {
         columns: { scope_id: "VARCHAR" },
       }),
     ).toBe(
-      "CREATE OR REPLACE TABLE scopes AS SELECT * FROM read_json(['it''s.jsonl'], format = 'newline_delimited', columns = {scope_id: 'VARCHAR'})",
+      "CREATE OR REPLACE TABLE scopes AS SELECT * FROM read_json(['it''s.jsonl'], format = 'newline_delimited', columns = {'scope_id': 'VARCHAR'})",
     );
   });
 

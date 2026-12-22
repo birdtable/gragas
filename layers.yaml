@@ -561,12 +561,14 @@ layers:
     holds: "main of the contract generator: the flags, the files, the exit"
     template: "`cmd/gragas-generate`: dev only, not shipped, and apart from gragas-dev so the gate links no generator"
     may:
+      - internal/core/contract
+      - internal/core/link
       - internal/dev/generate
       - internal/dev/generate/pluginwire
       - internal/dev/say
       - internal/exit
       - internal/host/term
-    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it"
+    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from"
 
   - layer: names-entry
     kind: edge
