@@ -191,7 +191,7 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 
 // TestTheQueryGoldens: query at 80 columns against its goldens (cli.look.8):
 // the rows as a table, an answer of no row, a write refused with what to type
-// next, a value typed wrong, and, in a project whose pin names a rulebook kept
+// next, a table that is not there, a name no value was given for, a value typed wrong, and, in a project whose pin names a rulebook kept
 // as YAML, not ready with the reason. Each golden is new and is read by a
 // person in the diff before it lands (tests.generated.5).
 // Risk: a query that answers from no rules, or from a part of them, and looks
@@ -208,6 +208,8 @@ func TestTheQueryGoldens(t *testing.T) {
 		{"query-rows-80", book, 0, []string{"SELECT rule_id, strength, statement, NULL AS none FROM rules ORDER BY rule_id"}},
 		{"query-no-row-80", book, 0, []string{"SELECT rule_id FROM rules WHERE strength = $s", "--param", "s=may"}},
 		{"query-refused-80", book, 5, []string{"DELETE FROM rules"}},
+		{"query-no-table-80", book, 5, []string{"SELECT rule_id FROM ruls"}},
+		{"query-no-value-80", book, 5, []string{"SELECT rule_id FROM rules WHERE strength = $s"}},
 		{"query-usage-80", book, 2, []string{"SELECT $files", "--param", "files=a.go"}},
 		{"query-not-ready-80", projectRepo(t, "gate"), 4, []string{"SELECT rule_id FROM rules"}},
 	} {

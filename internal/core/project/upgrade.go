@@ -49,8 +49,14 @@ type UpgradeInput struct {
 // PinMove is the pin's move with an upgrade to a release it does not name yet:
 // the pin's file, the release and the content hash it holds, and the hash of
 // the new release. The project holds no record of that release, so the hash is
-// the one its source gives.
-type PinMove struct{ File, From, FromHash, Hash string }
+// the one its source gives, or the one given on the command, as By says.
+type PinMove struct{ File, From, FromHash, Hash, By string }
+
+// Who gave the hash of a release the project holds no record of.
+const (
+	BySource  = "the source"
+	ByCommand = "the command"
+)
 
 // CheckerCode is one checker-code artifact a release ships, by name,
 // publisher and digest. Display only.
@@ -72,7 +78,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To},
 			model.Change{Entity: "pin", Field: "content_hash", Before: m.FromHash, After: m.Hash})
 		changes = append(changes, m.File+" moves from release "+m.From+" to "+in.To+", held to content_hash "+m.Hash+
-			", which the source gives: the project holds no record of this release")
+			", which "+m.By+" gives: the project holds no record of this release")
 	}
 	if in.Withdrawn != "" {
 		changes = append(changes, in.Withdrawn)

@@ -79,7 +79,8 @@
         "paths": {
           "type": "array",
           "items": {
-            "$ref": "common.schema.json#/$defs/text"
+            "$ref": "common.schema.json#/$defs/path",
+            "description": "a path or a glob, relative to the repository, with slashes"
           },
           "x-introduced": "1.0",
           "default": []
@@ -106,7 +107,8 @@
         ],
         "properties": {
           "path": {
-            "$ref": "common.schema.json#/$defs/textOrEmpty",
+            "$ref": "common.schema.json#/$defs/pathOrEmpty",
+            "description": "a path or a glob, relative to the repository, with slashes",
             "x-introduced": "1.0",
             "default": ""
           },

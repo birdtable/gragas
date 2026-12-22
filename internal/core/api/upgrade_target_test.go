@@ -35,6 +35,7 @@ type upProject struct {
 	pin, lock string
 	installed string
 	given     string
+	hash      string // the content hash given on the command
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
 	// files are laid over the project's own, and one that is "" is left out.
@@ -136,7 +137,7 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 		u.ask(&ask)
 	}
 	ch, r, err := coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: "dry-run"},
-		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, Project: ask})
+		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: ask})
 	if r != nil || err != nil {
 		if ch != nil {
 			t.Fatalf("Upgrade answers a change beside %v, %v", r, err)
