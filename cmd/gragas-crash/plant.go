@@ -52,7 +52,7 @@ func (p planted) release() error {
 		err = p.open.Done()
 	}
 	if p.tree != nil {
-		err = errors.Join(err, p.tree.Close())
+		err = errors.Join(err, nil)
 	}
 	return err
 }
