@@ -17,6 +17,8 @@ func OfferedViews() []string {
 	return []string{
 		"rules_in_force", "tag_levels", "tag_closure", "scope_needs", "package_context", "file_context",
 		"file_scopes", "package_scopes", "exemption_scopes", "rule_packages", "file_rules", "package_rules",
+		// proposed rules, which no check holds
+		"proposed_rule_packages", "proposed_file_rules", "proposed_package_rules",
 	}
 }
 
