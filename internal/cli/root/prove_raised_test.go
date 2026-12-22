@@ -41,3 +41,42 @@ func TestARaisedExampleIsNotedOnThePlanAndAtTheEnd(t *testing.T) {
 		t.Errorf("a plan that raised none notes %q", got)
 	}
 }
+
+// TestAToolNotRunForWantOfALevelSaysWhyAndBothWaysOn: the note of a tool whose
+// plugin names no config files says why it was not run, names the sandbox
+// setting's level and the isolated one, and says that an earlier result stands
+// only where one does; a tool that also links a folder has a note for each.
+// Risk: a run that leaves a tool out with no way on.
+func TestAToolNotRunForWantOfALevelSaysWhyAndBothWaysOn(t *testing.T) {
+	t.Parallel()
+	const why, earlier = "does not name the config files", "from an earlier run"
+	for name, c := range map[string]struct {
+		link       model.ProveLink
+		notes      int
+		want, lack []string
+	}{
+		"not run":        {model.ProveLink{Tool: "lint-a", Unlisted: true, Unnamed: true}, 1, []string{"lint-a: not run: ", why, "--level sandboxed", "sandbox key", "--level isolated", "you trust"}, []string{earlier, "loads code from"}},
+		"it stands":      {model.ProveLink{Tool: "lint-a", Unlisted: true, Unnamed: true, Stands: true}, 1, []string{why, earlier}, nil},
+		"run":            {model.ProveLink{Tool: "lint-a", Unlisted: true}, 1, []string{why, "no example was weighed"}, []string{"not run"}},
+		"linked as well": {model.ProveLink{Tool: "lint-a", Folder: "node_modules", Unlisted: true, Unnamed: true}, 2, []string{why, "loads code from the project's node_modules"}, nil},
+	} {
+		blocks := (&session{}).proveLead(coreapi.Proved{Linked: []model.ProveLink{c.link}})
+		var text strings.Builder
+		for _, b := range blocks {
+			text.WriteString(b.(model.Note).Text + "\n")
+		}
+		if len(blocks) != c.notes {
+			t.Errorf("%s: %d notes, want %d: %q", name, len(blocks), c.notes, text.String())
+		}
+		for _, w := range c.want {
+			if !strings.Contains(text.String(), w) {
+				t.Errorf("%s: %q does not say %q", name, text.String(), w)
+			}
+		}
+		for _, w := range c.lack {
+			if strings.Contains(text.String(), w) {
+				t.Errorf("%s: %q says %q", name, text.String(), w)
+			}
+		}
+	}
+}

@@ -12,7 +12,8 @@ import (
 // a job of their own at the sandboxed level, whatever level the run was asked
 // for: a tool may load such a file from the folder it runs in. A job of their
 // own also keeps them out of the folders of the other examples, which they
-// would be a config of. Every other case stays in its job, in its order.
+// would be a config of. Every other case stays in its job, in its order. A
+// manifest with no code_configs raises none: links weighs such a tool whole.
 func (w proveWriting) byName(jobs []proof.Job) []proof.Job {
 	var out []proof.Job
 	for _, j := range jobs {

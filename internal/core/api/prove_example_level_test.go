@@ -144,15 +144,15 @@ func TestAnExampleWithAToolsConfigNameIsNotRunWithoutASandbox(t *testing.T) {
 	}
 }
 
-// TestAnExampleIsRunAtTheLevelAskedWhereNoNameIsListed: with an empty list,
-// with none, and with names that are not the example's, both examples share a
+// TestAnExampleIsRunAtTheLevelAskedWhereNoNameIsListed: with an empty list
+// and with names that are not the example's, both examples share a
 // folder at the level asked and nothing is raised; at the sandboxed level
 // asked nothing is raised either. Risk: a rulebook that needs no sandbox asks
 // for one.
 func TestAnExampleIsRunAtTheLevelAskedWhereNoNameIsListed(t *testing.T) {
 	t.Parallel()
 	const at = "lint.config.go"
-	for name, configs := range map[string][]string{"none": nil, "empty": {}, "another": {"config.go", "lint.config.go.bak"}} {
+	for name, configs := range map[string][]string{"empty": {}, "another": {"config.go", "lint.config.go.bak"}} {
 		pw := configExampleWorld(t, at, configs...)
 		got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 		if err != nil {
@@ -191,9 +191,83 @@ func TestARaisedExampleIsPlannedAndKeptAsAnyOther(t *testing.T) {
 	if err != nil || again.Run != 0 || again.Kept != 2 || !again.Current || len(raisedIn(again)) != 0 {
 		t.Errorf("the second plan is %+v, %v; want nothing to run and two kept", again, err)
 	}
-	pw.standin.Facts.CodeConfigs = nil
+	pw.standin.Facts.CodeConfigs = []string{}
 	moved, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil || moved.Run == 0 {
 		t.Errorf("with the name no longer listed the plan is %+v, %v; want the example run again", moved, err)
+	}
+}
+
+// unlistedLink is what a run says of lint-a when its plugin names no config
+// files and no level was given.
+func unlistedLink(stands bool) []model.ProveLink {
+	return []model.ProveLink{{Tool: "lint-a", Unlisted: true, Unnamed: true, Stands: stands}}
+}
+
+// TestAPluginThatNamesNoConfigFilesIsNotRunWithNoLevelGiven: with no
+// code_configs in the manifest and no level given, no example is placed and no
+// step is bound, the tool is named and the run does not end done, on an apply
+// and on a dry run; a result of an earlier run stays and is said to stand.
+// Risk: a missing field is read as an empty list.
+func TestAPluginThatNamesNoConfigFilesIsNotRunWithNoLevelGiven(t *testing.T) {
+	t.Parallel()
+	pw := configExampleWorld(t, "a.go")
+	pw.standin.Facts.CodeConfigs = nil
+	dry, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
+	if err != nil || dry.Run != 0 || dry.Current || !slices.Equal(dry.Linked, unlistedLink(false)) {
+		t.Errorf("the plan is %+v, %v; want nothing to run, the tool named and not current", dry, err)
+	}
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held, _ := levelsOf(pw, "a.go"); len(held) != 0 || len(pw.steps.scopes) != 0 {
+		t.Errorf("the example was placed at %v and %d steps were bound, want neither", held, len(pw.steps.scopes))
+	}
+	if len(got.Cells) != 0 || got.Word != model.Findings || !slices.Equal(got.Linked, unlistedLink(false)) {
+		t.Errorf("got %+v, want no cell, findings and the tool named", got)
+	}
+
+	pw = configExampleWorld(t, "a.go")
+	pw.standin.Facts.CodeConfigs = nil
+	if _, err := coreapi.Prove(t.Context(), pw.ports, named(pw.root, true)); err != nil {
+		t.Fatal(err)
+	}
+	bare := proveAsk(pw.root, true)
+	bare.Run, bare.Force = "prove-bare", true
+	got, err = coreapi.Prove(t.Context(), pw.ports, bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := cellOf(got.Cells, "go.errors.1"); !ok || r != model.TruthPass || got.Word != model.Findings || !slices.Equal(got.Linked, unlistedLink(true)) {
+		t.Errorf("got %q of %+v, want the cell as it was, said to stand, and findings", r, got)
+	}
+}
+
+// TestAPluginThatNamesNoConfigFilesIsRunAtTheLevelGiven: with no code_configs
+// in the manifest a level given by name is the level every example is run at,
+// isolated and sandboxed, and both rules are proven. Risk: a person who chose
+// the level cannot prove a rulebook of their own.
+func TestAPluginThatNamesNoConfigFilesIsRunAtTheLevelGiven(t *testing.T) {
+	t.Parallel()
+	for _, level := range []model.Level{model.Isolated, model.Sandboxed} {
+		pw := configExampleWorld(t, "a.go")
+		pw.standin.Facts.CodeConfigs = nil
+		ask := named(pw.root, true)
+		ask.Level = level
+		got, err := coreapi.Prove(t.Context(), pw.ports, ask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if held, _ := levelsOf(pw, "a.go"); !slices.Equal(held, []model.Level{level, level}) || len(got.Cells) != 2 || got.Word != model.Done {
+			t.Errorf("%s: placed at %v, got %+v, want that level twice and two cells proven", level, held, got)
+		}
+		var want []model.ProveLink
+		if level == model.Isolated {
+			want = []model.ProveLink{{Tool: "lint-a", Unlisted: true}}
+		}
+		if !slices.Equal(got.Linked, want) {
+			t.Errorf("%s: the tools named are %+v, want %+v", level, got.Linked, want)
+		}
 	}
 }

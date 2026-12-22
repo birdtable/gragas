@@ -603,3 +603,5 @@ changes:
     reason: "model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental."
   - step: d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559
     reason: "ProveLink says whether an earlier result stands, experimental"
+  - step: "fb060c4dea43c2fb21cdfed60b753be054217ff8241194f1a65c022a49a2fbae"
+    reason: "model.ProveLink gains Unlisted, a tool whose plugin does not name the config files it runs as code, and prove's help says when such a tool is run; experimental"

@@ -100,7 +100,7 @@ func serveProofWith(t *testing.T, dir, config string, by proofBy, do func(args .
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "preset"], "delivery": "none", "extends": false, "warning": false, ` + by.members +
+	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "preset"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], ` + by.members +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "standin.conf", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
 	pair := provePair(by.bad)
