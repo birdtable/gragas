@@ -60,7 +60,7 @@ func TestNoTwoIdsGiveOnePagePath(t *testing.T) {
 	seen := map[string]string{}
 	for _, id := range []string{
 		"go.errors.1", "Go.errors.1", "part:go", "part~go", "part_3ago", "a_b", "a_5fb",
-		"..", ".", "../x", "x__41", "_41", "A", "a/b", `a\b`, "con", "con.x", "_63on", "com1", "é",
+		"..", ".", "../x", "x__41", "_41", "A", "a/b", `a\ b`, "con", "con.x", "_63on", "com1", "é",
 	} {
 		path, err := docsPath("rules", id)
 		if err != nil {

@@ -136,7 +136,7 @@ func TestARenderingPathThatLeavesTheFolderIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"../a.md", "/etc/hosts", "x/../../a.md"} {
+	for _, path := range []string{"../a.md", "/a.md", "x/../../a.md"} {
 		filestest.WriteFile(t, name, bytes.Replace(written, []byte(`"a.md"`), []byte(`"`+path+`"`), 1))
 		if _, err := coreapi.ReadRenderingManifest(p, root); err == nil {
 			t.Errorf("%s: read", path)
