@@ -82,11 +82,17 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 	var out []model.GateFinding
 	for _, f := range files {
 		at := path.Join(dir, f.Path)
-		why := ""
+		why, what, fix := "", "the installed file ", installedFix
+		if project.Placed(f.Path) {
+			what, fix = "the placed file ", takeRelease
+		}
 		data, err := tree.ReadWithin(root, at, release.MaxFile, port.LinkedName)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			why = "is gone, and " + by + " holds " + f.Digest + " for it"
+			if project.Placed(f.Path) {
+				fix = placeAgain
+			}
 		case errors.Is(err, port.ErrOutside):
 			why = "is reached by a link that leads out of the project, so it was not read"
 		case errors.Is(err, pluginbundle.ErrOverBound):
@@ -100,7 +106,7 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 			}
 		}
 		if why != "" {
-			out = append(out, gateFinding(model.GateInstalledFileDiffers, "file "+f.Path, at, 0, "the installed file "+at+" "+why, installedFix))
+			out = append(out, gateFinding(model.GateInstalledFileDiffers, "file "+f.Path, at, 0, what+at+" "+why, fix))
 		}
 	}
 	return out
