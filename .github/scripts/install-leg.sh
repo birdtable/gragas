@@ -207,7 +207,7 @@ mkdir -p "$work/plugins/golangci-lint"
 cp -R "plugins/golangci-lint/$plugin_version" "$work/plugins/golangci-lint/$plugin_version"
 bundle="$work/plugins/golangci-lint/$plugin_version"
 install=()
-while IFS= read -r w; do install+=("$w"); done < <(awk '/^wiring:/ {w = 1; next} w && /^  install:/ {i = 1; next} i && /^    - / {print substr($0, 7); next} i {exit}' "$bundle/plugin.yaml")
+while IFS= read -r w; do install+=("$w"); done < <(jq -r '.wiring.install[]?' "$bundle/manifest.json" | tr -d '\r')
 if [ "${#install[@]}" -ne 3 ] || [ "${install[0]}" != go ] || [ "${install[1]}" != install ]; then
   fail "the manifest's install line is not the three words go, install and <module>@<version>: ${install[*]}"
 fi

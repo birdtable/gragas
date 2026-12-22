@@ -802,8 +802,8 @@ func fileSet(t *testing.T, root string) map[string]string {
 func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	writeFile(t, filepath.Join(w.src, "bin/run.sh"), "run\n")
-	if err := os.Chmod(filepath.Join(w.src, "bin/run.sh"), 0o700); err != nil {
+	writeFile(t, filepath.Join(w.src, "bin", "run.sh"), "run\n")
+	if err := os.Chmod(filepath.Join(w.src, "bin", "run.sh"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	story(t, w.home, w.src, "add", "-A", ".")

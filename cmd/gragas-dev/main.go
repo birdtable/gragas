@@ -98,7 +98,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            and before a test starts a browser from it; with --print, print the
            folder's digest and check nothing; with --stale, name the folders of older
            pins and check nothing
-  preset-plugins hold root's plugins/lock.yaml to the pins of tools.yaml's plugins:
+  preset-plugins hold root's plugins/lock.json to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
            the run alone (never the account's), and run gragas preset --check over root
            through them; gragas is built from the module here, or with -gragas is the

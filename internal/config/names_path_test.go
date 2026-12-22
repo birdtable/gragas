@@ -29,7 +29,7 @@ func TestTheNamesFilesPathIsNeverInItsRefusal(t *testing.T) {
 		"a relative path":           filepath.Join("zebra-hidden", "list.txt"),
 		"a path that climbs":        filepath.Join(dir, "zebra-hidden") + "/../list.txt",
 		"a path that starts with -": "-zebra-hidden",
-		"a path with a newline":     filepath.Join(dir, "zebra-hidden", "list\nx"),
+		"a path with a newline":     filepath.Join(dir, "zebra-hidden", "list"+"\nx"),
 	}
 	for name, v := range values {
 		t.Run("the key, "+name, func(t *testing.T) {

@@ -92,7 +92,7 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err := private(cache, name+".git"); err != nil {
 		return "", g.failed("the releases cache could not be made", err)
 	}
-	w, err := newWork(rels.text)
+	w, err := newWork(nil, rels.text)
 	if err != nil {
 		return "", g.failed("the releases cache could not be written", err)
 	}
@@ -406,7 +406,7 @@ func parseSource(from string) (value, error) {
 func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 	switch {
 	case src.kind == kindPath:
-		gitDir, err := g.holdSource(ctx, src.text)
+		gitDir, err := g.holdSource(ctx, src)
 		if err != nil {
 			return verb{}, nil, err
 		}
@@ -743,11 +743,12 @@ type work struct {
 // newWork makes a work folder in parent, fresh and private by go-files'
 // confine.MkdirFresh, and its two empty folders in it private by
 // confine.MkdirPrivate. With parent "" the folder is one of the account's own
-// temp folder (hosttrust.FreshFolder), apart from every folder of apart,
-// which a later run takes away if this one is killed. With a parent the
-// folder stays there, beside what is moved out of it.
-func newWork(parent string, apart ...string) (_ work, err error) {
-	dir, remove, err := workFolder(parent, apart)
+// temp folder (hosttrust.FreshFolder), apart from every folder of apart, with
+// mounts config's Mounts, which a later run takes away if this one is killed.
+// With a parent the folder stays there, beside what is moved out of it, and
+// mounts is not read.
+func newWork(mounts []string, parent string, apart ...string) (_ work, err error) {
+	dir, remove, err := workFolder(mounts, parent, apart)
 	if err != nil {
 		return work{}, fmt.Errorf("make the work folder: %w", err)
 	}
@@ -769,9 +770,9 @@ func newWork(parent string, apart ...string) (_ work, err error) {
 }
 
 // workFolder makes the folder of newWork and answers the call that removes it.
-func workFolder(parent string, apart []string) (dir string, remove func() error, err error) {
+func workFolder(mounts []string, parent string, apart []string) (dir string, remove func() error, err error) {
 	if parent == "" {
-		dir, remove, err = hosttrust.FreshFolder(apart, ".gragas-")
+		dir, remove, err = hosttrust.FreshFolder(apart, mounts, ".gragas-")
 		if err != nil {
 			return "", nil, fmt.Errorf("trust fresh folder: %w", err)
 		}
@@ -885,7 +886,7 @@ func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, messa
 	if err != nil {
 		return "", err
 	}
-	w, err := newWork("", dir)
+	w, err := newWork(g.cfg.Mounts, "", dir)
 	if err != nil {
 		return "", g.failed("the commit's folder could not be made", err)
 	}

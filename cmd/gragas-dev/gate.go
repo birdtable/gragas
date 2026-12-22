@@ -275,8 +275,13 @@ func overVars(environ, env []string) []string {
 
 // outputIn is output with environ the program's whole environment.
 func outputIn(ctx context.Context, dir string, environ []string, name string, args ...string) ([]byte, error) {
-	res, err := progRun{name: name, dir: dir, args: args, env: environ, timeout: outputTimeout}.do(ctx)
-	what := strings.Join(append([]string{name}, args...), " ")
+	return outputOf(ctx, progRun{name: name, dir: dir, args: args, env: environ, timeout: outputTimeout})
+}
+
+// outputOf is the stdout of the run r, and an error when the program was not run to its end or did not exit 0.
+func outputOf(ctx context.Context, r progRun) ([]byte, error) {
+	res, err := r.do(ctx)
+	what := strings.Join(append([]string{r.name}, r.args...), " ")
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", what, err)
 	}

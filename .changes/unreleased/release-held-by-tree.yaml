@@ -1,0 +1,9 @@
+kind: Changed
+body: >-
+  **A release is held by the fingerprint of its files, `t2:` and 64 hex digits.** It takes the place of the
+  `sha256:` hash of a release's digest list, in a project's pin and in `extends.content_hash` of a rulebook
+  that extends another. `gragas init` reads it from the message of the release's git tag. Consumer action: a
+  hash in the old form names no release for this version. Follow a release that was made with
+  `gragas release`, and take its hash from `gragas init`, or from `gragas fetch --apply` for a pin that has
+  none yet.
+time: 2026-12-22T07:04:00.00000Z

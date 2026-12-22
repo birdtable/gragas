@@ -2,8 +2,9 @@ $ gragas rule edit go.errors.1 --strength should --apply
 --- exit 0
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
-rules.jsonl: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}\n{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.2","statement":"Wrap errors.","status":"proposed","strength":"must"}
-history.jsonl: {"after":{"status":"proposed"},"before":{"status":"proposed"},"changed":[{"after":"sha256:f86b1f62a8554232b940f4fd9c8d6601aae4767456df3d6cdff55a51f17b5075","before":"sha256:4137b01e139589b7a1d3b3fc4da031d8ce5bb415808734e970c3a58ea0e98f0f","field":"strength"}],"command":"rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:444f1aab2fa88e3f2467cef4bd4725d7557544d1dd77da974f3bd8743759c828","previous":"sha256:0742dd2628b8f777eeb2f63a48caf2f013ce93e866cca87eddeff84c8bc32ecc","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
+rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}
+history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"command":"gragas rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:7ace4fc104aa4fd70a2e5404c324a3f0aec3a9482e9701ba519af24d8bb34828","previous":"sha256:6a51f299257ded7dec43fd66db8d49ee33c8890962e0d90a548e93eea6cf1f46","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   done       edit go.errors.1
 --- stderr
