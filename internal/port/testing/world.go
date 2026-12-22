@@ -47,6 +47,8 @@ type World struct {
 	writeErr map[string]error
 	locks    map[lockKey]int64
 	taken    map[lockKey]int64
+	// listing is what OnList set.
+	listing func(walk int, entry string)
 	// freed is closed, and replaced, whenever another process's hold ends, to
 	// wake a Wait.
 	freed    chan struct{}

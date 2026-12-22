@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**A folder listing is whole or an error.** A folder that is a file, or a path through one, is now an error that says it is not a folder, where an empty list was answered before. A file or folder that goes away while the folder is listed makes gragas list it again, three times in all, and then end with an error that names it, where an empty list was answered before.'
+time: 2026-12-22T15:10:00.000000000+01:00

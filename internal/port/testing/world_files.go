@@ -168,6 +168,54 @@ func (x treePort) Stat(root model.Root, p string) (model.Entry, error) {
 }
 
 func (x treePort) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	t, err := x.listable(root, dir, scope)
+	if err != nil {
+		return nil, err
+	}
+	// As host/fs: a walk an entry went away under is thrown away and walked
+	// again, three walks at most.
+	for walk := 1; ; walk++ {
+		x.reached(walk, "")
+		out, err := x.walk(t, dir, scope, walk)
+		if err != nil {
+			return nil, err
+		}
+		gone := ""
+		for _, e := range out {
+			x.reached(walk, e.Path)
+			if !x.holds(t, e) {
+				gone = e.Path
+				break
+			}
+		}
+		switch {
+		case gone == "":
+			return out, nil
+		case walk == 3:
+			return nil, wentAway(gone)
+		}
+	}
+}
+
+// OnList makes Tree.List call reached as each walk starts, with entry "", and
+// before it reads each entry, so a test changes the folder there.
+func (w *World) OnList(reached func(walk int, entry string)) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.listing = reached
+}
+
+func (x treePort) reached(walk int, entry string) {
+	x.w.mu.Lock()
+	reached := x.w.listing
+	x.w.mu.Unlock()
+	if reached != nil {
+		reached(walk, entry)
+	}
+}
+
+// listable is the tree List walks, once the call is one it answers.
+func (x treePort) listable(root model.Root, dir string, scope model.Scope) (*tree, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	t, err := x.w.rootOf("Tree.List", root)
@@ -180,9 +228,43 @@ func (x treePort) List(root model.Root, dir string, scope model.Scope) ([]model.
 	if scope != model.Every && t.tracked == nil {
 		return nil, x.w.unseeded("Tree.List", "the files of %q were not said to be tracked or not; call Track", root)
 	}
+	return t, nil
+}
+
+func (x treePort) holds(t *tree, e model.Entry) bool {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if e.Dir {
+		return t.isDir(e.Path)
+	}
+	_, ok := t.files[e.Path]
+	return ok
+}
+
+// throughFile is whether dir, or a folder on its way, is a file.
+func (t *tree) throughFile(dir string) bool {
+	for p := dir; p != "."; p = path.Dir(p) {
+		if _, ok := t.files[p]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// walk is what one walk of dir finds. The fake holds no empty folder, so a
+// folder is there while a file is below it.
+func (x treePort) walk(t *tree, dir string, scope model.Scope, walk int) ([]model.Entry, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
 	prefix := ""
 	if dir != "" && dir != "." {
 		prefix = dir + "/"
+		if t.throughFile(dir) {
+			return nil, &fs.PathError{Op: "list", Path: dir, Err: errors.New("is not a folder")}
+		}
+		if walk > 1 && !t.isDir(dir) {
+			return nil, wentAway(dir)
+		}
 	}
 	found := map[string]model.Entry{}
 	for p, c := range t.files {
@@ -203,6 +285,10 @@ func (x treePort) List(root model.Root, dir string, scope model.Scope) ([]model.
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out, nil
+}
+
+func wentAway(p string) error {
+	return &fs.PathError{Op: "list", Path: p, Err: errors.New("went away while it was listed")}
 }
 
 // ReadOwned reads what SeedOutside put at the absolute path, unless

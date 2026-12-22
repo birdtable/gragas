@@ -204,9 +204,13 @@ type Tree interface {
 	// and per folder, sorted by path, in the scope asked. A folder with
 	// nothing in it is an empty list, never an error, and so is a folder that
 	// is not there when each of its parents is a folder or is not there
-	// either: such a missing dir is no fs.ErrNotExist. A dir
-	// through a file, or one that names a file, is not promised either way.
-	// It opens no file, so no entry's Exec is set; Stat
+	// either: such a missing dir is no fs.ErrNotExist. A dir through a file,
+	// or one that names a file, is a *fs.PathError that says it is not a
+	// folder. A list is whole or an error: one an entry went away under is
+	// done again from the start, three times in all and with no wait, and
+	// then is a *fs.PathError that names the entry; so is a dir that was
+	// there and goes away meanwhile. That error is no fs.ErrNotExist. It
+	// opens no file, so no entry's Exec is set; Stat
 	// answers whether a file is runnable.
 	List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error)
 	// Within answers where the file at abs, an absolute path as the host spells
