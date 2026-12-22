@@ -51,9 +51,9 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		t.Fatalf("the %s fixture's pin: %v", name, err)
 	}
 	index := maps.Clone(files)
-	delete(index, ".gragas/state.yaml")
+	delete(index, ".gragas/state.json")
 	base := maps.Clone(index)
-	base[".gragas/baselines.yaml"] = filesBelow(t, path.Join(fixtureProjects, "clean"))[".gragas/baselines.yaml"]
+	base[".gragas/baselines.json"] = filesBelow(t, path.Join(fixtureProjects, "clean"))[".gragas/baselines.json"]
 	w.SeedRepo(root, porttest.Repo{Index: index,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})
@@ -63,7 +63,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		Readers:       coreapi.Readers{Refused: "the conformance suite holds no plugin"},
 		OpenHistory:   func() (port.History, error) { return w.Ports().History, nil },
 		BaseRef:       "origin/main",
-		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml"},
+		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", Baselines: ".gragas/baselines.json", State: ".gragas/state.json"},
 		WithdrawnDays: 30,
 		Engine:        "v" + string(fixtureBundleDoc(t).Versions.Engine),
 	}

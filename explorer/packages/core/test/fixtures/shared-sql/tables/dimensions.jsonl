@@ -1,2 +1,3 @@
 {"dimension_id":"language","description":"What a file is written in.","when_missing":"nothing"}
 {"dimension_id":"surface","description":"What a package shows.","when_missing":"nothing"}
+{"dimension_id":"part","description":"The part of the rulebook a rule is in.","when_missing":"nothing"}

@@ -92,7 +92,7 @@
           "name": "zero-by",
           "type": "string",
           "default": "",
-          "usage": "The date its findings must reach zero, YYYY-MM-DD"
+          "usage": "The zero-by date, YYYY-MM-DD"
         }
       ],
       "exits": [
@@ -230,7 +230,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed)"
+          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed, unread-record)"
         },
         {
           "name": "sarif",
@@ -1441,6 +1441,18 @@
           "usage": "Write the files"
         },
         {
+          "name": "review-by",
+          "type": "string",
+          "default": "",
+          "usage": "The day it is to be reviewed by, YYYY-MM-DD"
+        },
+        {
+          "name": "rule-owner",
+          "type": "string",
+          "default": "",
+          "usage": "Who answers for it: the name in an owner tag"
+        },
+        {
           "name": "statement",
           "type": "string",
           "default": "",
@@ -1451,6 +1463,12 @@
           "type": "string",
           "default": "",
           "usage": "How firmly it binds: must, should or may"
+        },
+        {
+          "name": "zero-by",
+          "type": "string",
+          "default": "",
+          "usage": "The zero-by date, YYYY-MM-DD"
         }
       ],
       "exits": [
@@ -1692,6 +1710,12 @@
       "positionals": "",
       "context": "rulebook",
       "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
         {
           "name": "sarif",
           "type": "bool",

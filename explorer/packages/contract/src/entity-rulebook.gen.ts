@@ -17,6 +17,7 @@ export const RulebookExtends = z.strictObject({
   rulebook: Text,
   version: Semver,
   content_hash: ContentHashOrEmpty.default(""),
+  source: TextOrEmpty.default(""),
 });
 export type RulebookExtends = z.infer<typeof RulebookExtends>;
 
@@ -53,6 +54,7 @@ export const Rulebook = z.strictObject({
   owners: z.array(Text),
   governance: RulebookGovernance,
   format: z.number().int().min(1),
+  hand_written_presets: z.array(Slug).default([]),
   successor: Slug.nullable().default(null),
 });
 export type Rulebook = z.infer<typeof Rulebook>;

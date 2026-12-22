@@ -47,17 +47,21 @@ func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package,
 	return out, nil
 }
 
+// packageIDs are the numbers of pkgs by their folders.
+func packageIDs(pkgs []Package) map[string]int64 {
+	out := make(map[string]int64, len(pkgs))
+	for _, pkg := range pkgs {
+		out[pkg.Path] = pkg.ID
+	}
+	return out
+}
+
 // packageOf is the package the file at p is in: the nearest one at or above
-// it. pkgs holds the root.
-func packageOf(pkgs []Package, p string) int64 {
+// it. ids holds the root.
+func packageOf(ids map[string]int64, p string) int64 {
 	for d := path.Dir(p); ; d = path.Dir(d) {
-		for _, pkg := range pkgs {
-			if pkg.Path == d {
-				return pkg.ID
-			}
-		}
-		if d == "." {
-			return 0
+		if id, ok := ids[d]; ok || d == "." {
+			return id
 		}
 	}
 }

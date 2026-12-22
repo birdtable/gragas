@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,6 +200,133 @@ func TestTablesAreHeldToIDsLockAndTheProseLint(t *testing.T) {
 			if code == 0 || !strings.Contains(said, want) {
 				t.Errorf("gragas %s: exit %d, want %q\n%s", command, code, want, said)
 			}
+		}
+	}
+}
+
+// TestANewRulebookCanMakeItsFirstRelease: the rulebook init wrote, with one
+// rule and nothing typed into its tables, releases.
+// Risk: every new rulebook is refused at its first release for a fact init
+// left out.
+func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	commit()
+	releases := t.TempDir()
+	code, said := run("release", "--releases", releases, "--apply")
+	if code != 0 {
+		t.Fatalf("release --apply: exit %d\n%s", code, said)
+	}
+	if got := readIn(t, dir, "rulebook.jsonl"); !strings.Contains(got, `"min_engine":"0.2.0"`) {
+		t.Errorf("rulebook.jsonl after the release: %s", got)
+	}
+}
+
+// TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn: the release reads the
+// tested adapters from their table, ships them, writes its records and leaves
+// the table as it was, so the next release reads the same set.
+// Risk: the folder is written and the records are not, or the set is lost.
+func TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	const row = `{"name":"lint-adapter","version":"2.0.0"}` + "\n"
+	writeIn(t, dir, "tested_adapters.jsonl", row)
+	// a release names the oldest engine that reads it: said here if init did not
+	if id := readIn(t, dir, "rulebook.jsonl"); !strings.Contains(id, `"min_engine"`) {
+		writeIn(t, dir, "rulebook.jsonl", strings.Replace(id, "{", `{"min_engine":"0.1.0",`, 1))
+	}
+	commit()
+	releases := t.TempDir()
+	code, said := run("release", "--releases", releases, "--apply")
+	if code != 0 {
+		t.Fatalf("release --apply: exit %d\n%s", code, said)
+	}
+	if got := readIn(t, dir, "tested_adapters.jsonl"); got != row {
+		t.Errorf("tested_adapters.jsonl after the release:\n%swant\n%s", got, row)
+	}
+	bundles, err := filepath.Glob(filepath.Join(releases, "*", "bundle.json"))
+	if err != nil || len(bundles) != 1 {
+		t.Fatalf("the bundles written are %q (%v), want one", bundles, err)
+	}
+	data, err := os.ReadFile(bundles[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "lint-adapter") {
+		t.Errorf("the bundle does not ship the tested adapter:\n%s", data)
+	}
+}
+
+// TestCheckNamesARulePastItsZeroByDate: a must rule still planned after the
+// date its row gives is a finding over the tables.
+// Risk: the date is read by nothing, and an overdue rule passes check.
+func TestCheckNamesARulePastItsZeroByDate(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	at := filepath.Join(dir, "rules.jsonl")
+	line, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const overdue = "its zero-by 2026-01-01 has passed"
+	active := strings.Replace(string(line), `"status":"proposed"`, `"status":"active"`, 1)
+	for _, c := range []struct {
+		row  string
+		want bool
+	}{
+		{active, false},
+		{strings.Replace(active, "}\n", `,"zero_by":"2026-01-01"}`+"\n", 1), true},
+	} {
+		if err := os.WriteFile(at, []byte(c.row), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		commit()
+		if _, said := run("check"); strings.Contains(said, overdue) != c.want {
+			t.Errorf("check over %s says the date passed = %v, want %v\n%s", c.row, !c.want, c.want, said)
+		}
+	}
+}
+
+// TestTheRuleCommandsChangeTheRulebooksOwnTables: with the tables in
+// rulebook/, rule new, edit and retire read and write them there, run from the
+// repository's root or from inside the folder.
+// Risk: from the root they take the folder they run in for the rulebook, give
+// a number a rule already has and leave a second set of tables behind.
+func TestTheRuleCommandsChangeTheRulebooksOwnTables(t *testing.T) {
+	t.Parallel()
+	cfg, dir, _, _ := tablesProject(t)
+	book := filepath.Join(dir, "rulebook")
+	if err := os.Mkdir(book, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	names, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	if err != nil || len(names) == 0 {
+		t.Fatalf("the new rulebook's tables: %v, %v", names, err)
+	}
+	for _, name := range names {
+		if err := os.Rename(name, filepath.Join(book, filepath.Base(name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		from, made string
+		args       []string
+	}{
+		{dir, "base.general.2", []string{"rule", "new", "--concern", "base.general", "--statement", "Name it.", "--strength", "may", "--apply"}},
+		{book, "base.general.3", []string{"rule", "new", "--concern", "base.general", "--statement", "Test it.", "--strength", "may", "--apply"}},
+		{dir, "Say why it is so.", []string{"rule", "edit", "base.general.1", "--statement", "Say why it is so.", "--apply"}},
+		{book, "Name it well.", []string{"rule", "edit", "base.general.2", "--statement", "Name it well.", "--apply"}},
+		{dir, `"retired"`, []string{"rule", "retire", "base.general.3", "--apply"}},
+	} {
+		_, code, said := loadsOf(t, cfg, c.from, c.args...)
+		rules, err := os.ReadFile(filepath.Join(book, "rules.jsonl"))
+		if code != 0 || err != nil || !strings.Contains(string(rules), c.made) {
+			t.Errorf("gragas %v in %s: exit %d, %v, want rulebook/rules.jsonl to hold %s\n%s\n%s", c.args, c.from, code, err, c.made, rules, said)
+		}
+	}
+	for _, name := range []string{"rules.jsonl", "history.jsonl"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s beside rulebook/: %v, want none", name, err)
 		}
 	}
 }

@@ -2,23 +2,27 @@ package coreapi_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
 // seedRelease makes release version of bookFrom: the book whose one rule
-// binds key, a bundle of its own and the digest list that holds them. A
+// binds key, a bundle of its own that binds it the same, which is what
+// check reads, and the digest list that holds them. A
 // release fetched is placed in the releases cache. It answers the sum of the
 // cached copy ("" for one not fetched), a pin's content_hash, and the digest
 // of its bundle, which the lock's file digests are held to.
 func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (sum, bundle string) {
 	t.Helper()
-	b := "{\"release\": \"" + version + "\"}\n"
+	b := boundBundle(t, version, key)
 	files := releaseBook(testedAt("0.1.0"), key)
 	files[coreapi.BundlePath] = b
 	w.SeedRelease(bookFrom, "v"+version, files)
@@ -34,6 +38,30 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 		t.Fatal(err)
 	}
 	return sum, digest.Prefixed([]byte(b))
+}
+
+// boundBundle is the fixture bundle without its parent, as release version,
+// its one binding that of lint-a to key at rung 0.
+func boundBundle(t *testing.T, version, key string) string {
+	t.Helper()
+	doc := fixtureBundleDoc(t)
+	parentless(&doc)
+	at := slices.IndexFunc(doc.Bindings, func(b mc.Binding) bool { return b.Rule == "go.errors.1" })
+	if at < 0 {
+		t.Fatal("the fixture bundle binds nothing of go.errors.1")
+	}
+	b := doc.Bindings[at]
+	b.Tool, b.Key, b.Rung, b.Proof = "lint-a", mc.Text(key), 0, nil
+	doc.Bindings = []mc.Binding{b}
+	// the fixture scopes the rule to a kind this pin declares none of
+	at = slices.IndexFunc(doc.Rules, func(r mc.Rule) bool { return r.ID == "go.errors.1" })
+	doc.Rules[at].Scope = nil
+	doc.Identity.Version, doc.Release.Version = mc.Semver(version), mc.Semver(version)
+	data, err := contract.Encode(contract.Bundle, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }
 
 // lockOfRelease is a lock that holds release version of the book, with the
@@ -95,6 +123,10 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+			w.SeedSchemas("v2/document-bundle.schema.json")
+			w.SeedAssets(realContractSchemas(t))
+			w.Seed(releasesCache, nil)
+			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 			lockedSum, lockedBundle := seedRelease(t, w, "1.0.0", "k", c.fetchLocked)
 			sum, pinBundle := seedRelease(t, w, "1.1.0", "absent", true)
 			bundle, fingerprint := lockedBundle, lockedSum
@@ -196,7 +228,7 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 			// the release is read by the one path that reads a pinned release, so its bundle is a real one
-			bundleJSON := standIn(t)
+			bundleJSON := boundBundle(t, "1.1.0", "absent")
 			w.SeedSchemas("v2/document-bundle.schema.json")
 			w.SeedAssets(realContractSchemas(t))
 			rel := releaseBook(testedAt("0.1.0"), "absent")

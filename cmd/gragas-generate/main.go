@@ -345,7 +345,7 @@ func readPageQueries(ctx context.Context, root *os.Root) (queries []generate.Pag
 	if err != nil {
 		return nil, fmt.Errorf("the page queries: %w", err)
 	}
-	rb, err := hoststore.New(contract.TableFiles()).Load(ctx, contract.Tables(), nil, link.StandingDefinitions(), nil)
+	rb, err := hoststore.New(contract.TableFiles(), nil).Load(ctx, contract.Tables(), nil, link.StandingDefinitions(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("load the empty tables: %w", err)
 	}

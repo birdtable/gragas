@@ -56,6 +56,7 @@ func shapeCases() []brokenRows {
 		spoiled("a tool's id is a slug", "tools", tool, "a-tool", "a--tool"),
 		spoiled("a binding's checker is a slug", "bindings", binding, "a-check", "../check"),
 		spoiled("a rule's review date is a date", "rules", dated, "2026-01-02", "soon"),
+		spoiled("a rule's zero-by date is a date", "rules", strings.Replace(dated, "review_by", "zero_by", 1), "2026-01-02", "soon"),
 		spoiled("a source's verified date is a date", "sources", source, "2026-01-02", "2026-1-2"),
 		spoiled("a decision's date is a date", "decisions", heldDecision, "2026-01-02", "2 Jan 2026"),
 		spoiled("what a source says is at most 40 words", "rule_sources", cite, "wrap them", strings.Repeat("w ", 41)),

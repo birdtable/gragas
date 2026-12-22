@@ -1,0 +1,1 @@
+{"baselines":[{"count":4,"created":{"when":"2026-11-05","who":"alex"},"id":"b-wrap","last_counted":{"when":"2026-11-05","who":"alex"},"owner":"alex","rule":"go.errors.1","tool":"golangci-lint","zero_by":"2027-03-01"}],"format":1}

@@ -38,7 +38,7 @@ func pageRulebook(t *testing.T, literal string) port.Rulebook {
 		{Name: "terms.jsonl", Data: []byte(terms)},
 		{Name: "rules.jsonl", Data: []byte(`{"rule_id":"go.errors.1","statement":"Say what is hostile.","strength":"must","status":"active","origin":"authored"}` + "\n")},
 	}
-	rb, err := hoststore.New(contract.TableFiles()).Load(t.Context(), contract.Tables(), nil, nil, files)
+	rb, err := hoststore.New(contract.TableFiles(), nil).Load(t.Context(), contract.Tables(), nil, nil, files)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
