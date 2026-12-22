@@ -146,39 +146,40 @@ describe("the accessibility sweep in the sample docs site", () => {
     await page.viewport(414, 896);
   });
 
-  for (const id of viewIds) {
+  // One mount a view: WebKit refuses more than 100 history calls in 10 s.
+  test.each(viewIds)("%s, in both themes at both widths", async (id) => {
     const at =
       id === "rule"
         ? `/rules/${ruleId}`
         : id === "relations"
           ? `/relations/rule/${ruleId}`
           : `/${id}`;
-    for (const theme of themes) {
-      for (const width of [1440, 390]) {
-        test(`${id} in ${theme} at ${String(width)}`, async () => {
+    // The element paints no ground: a host that asks for a theme draws its
+    // page in it, with its own ink to match.
+    const ground = document.createElement("style");
+    document.head.append(ground);
+    try {
+      const host = visit(`${route}#${at}`);
+      await ready(host, id);
+      const found: string[] = [];
+      for (const theme of themes) {
+        for (const width of [1440, 390]) {
           await page.viewport(width, 900);
-          // The element paints no ground: a host that asks for a theme draws
-          // its page in it, with its own ink to match.
-          const ground = document.createElement("style");
           ground.textContent = `:root { color-scheme: ${theme} }
             body { background: Canvas; color: CanvasText }
             gragas-explorer { --gr-text-ink: CanvasText !important }`;
-          document.head.append(ground);
-          try {
-            const host = visit(`${route}#${at}`);
-            await expect
-              .poll(() => host.querySelector("gragas-explorer"))
-              .not.toBe(null);
-            host
-              .querySelector("gragas-explorer")
-              ?.setAttribute("data-theme", theme);
-            await ready(host, id);
-            expect(await findings("view", measured)).toEqual([]);
-          } finally {
-            ground.remove();
+          host
+            .querySelector("gragas-explorer")
+            ?.setAttribute("data-theme", theme);
+          await ready(host, id);
+          for (const rule of await findings("view", measured)) {
+            found.push(`${theme} ${String(width)}: ${rule}`);
           }
-        });
+        }
       }
+      expect(found).toEqual([]);
+    } finally {
+      ground.remove();
     }
-  }
+  });
 });
