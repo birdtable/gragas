@@ -60,12 +60,11 @@ func holdCommit(ctx context.Context, program string, environ []string, rel pinne
 
 // placeSource puts the source tree of a built release at rel.SourceDir: the
 // tree of the one parent of the commit rel.Commit, which holdCommit has held
-// to the tag and which gragas release tag
-// makes so.
-// A commit with no parent or with two is refused. A release that is not built
-// is its own source, and a source tree already there is left as it is. Each
-// file is written as git stores it, so no attribute of the tree leaves one out
-// or changes it.
+// to the tag and which gragas release tag makes so. A commit with no parent or
+// with two is refused. A release that is not built is its own source. A source
+// tree already there that holds the sum it was placed with is left as it is,
+// and any other is made again. Each file is written as git stores it, so no
+// attribute of the tree leaves one out or changes it.
 func placeSource(ctx context.Context, program string, environ []string, rel pinned.Release) (err error) {
 	built, err := rel.Built()
 	if err != nil {
