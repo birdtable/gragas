@@ -30,7 +30,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // canaryRule is the rule of gitleaks' default config the canary is in the
@@ -69,9 +72,9 @@ func canaryClone(t *testing.T) (dir, token string) {
 }
 
 // scanCount is the line gitleaks logs once it has read a pass's commits,
-// the count gragas-dev secrets holds to git's own (its gitleaksCount). Every
-// pass that ran prints it, red or green, since gragas-dev is red on a pass
-// without it; a run whose program never started cannot.
+// the count hatch secrets holds to git's own. Every pass that ran prints it,
+// red or green, since hatch is red on a pass without it; a run whose program
+// never started cannot.
 var scanCount = regexp.MustCompile(`[0-9]+ commits scanned`)
 
 // neverRan is the reason a member's run is no verdict of the scan, or "":
@@ -105,12 +108,14 @@ func missedCanary(out string, ok bool, token string) string {
 // canaryMember is a member of the Taskfile, and the SCAN it is given, if any.
 type canaryMember struct{ name, scan string }
 
-// canaryMembers are the runs that must each find the canary: secrets and
-// secrets-full as the Taskfile runs them, and the tree pass alone, since
-// secrets-full stops at its first red pass, the history.
+// canaryMembers are the runs that must each find the canary: secrets,
+// ci-secrets (the caller's job of it) and secrets-full as the Taskfile runs
+// them, and the tree pass alone, since secrets-full stops at its first red
+// pass, the history.
 func canaryMembers() []canaryMember {
 	return []canaryMember{
 		{name: "secrets"},
+		{name: "ci-secrets"},
 		{name: "secrets-full"},
 		{name: "secrets-scan", scan: "tree"},
 	}
@@ -223,11 +228,69 @@ func TestASilencedSecretScanFailsTheCanary(t *testing.T) {
 	}
 }
 
-// TestAGateThatNeverStartsIsNeitherVerdict plants a gate that fails to
-// start, a program that is not there, in a copy of the Taskfile beside the
-// repository's own config. Its run is red, as a scan that finds the canary
-// is, and green under no plant, so both checks must name it as a run that
-// never scanned: neither may read its red as the scan's.
+// loosenedRepo is a repository whose root holds a copy of the Taskfile and both
+// configs, as this one's does, with origin/main at its first commit. The base's
+// .gitleaks.toml is base, and the branch past it holds the canary and tip as its
+// .gitleaks.toml, committed or, when staged, only staged.
+func loosenedRepo(t *testing.T, base, tip string, staged bool) (taskfile, dir, token string) {
+	t.Helper()
+	taskfile = silencedRoot(t, base)
+	dir = filepath.Dir(taskfile)
+	wideGit(t, dir, "init", "-q", "-b", "main")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	wideGit(t, dir, "add", "-A")
+	wideGit(t, dir, "commit", "-q", "-m", "base")
+	wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	wideGit(t, dir, "switch", "-q", "-c", "loosen")
+	token = canaryToken()
+	put(t, dir, ".gitleaks.toml", []byte(tip))
+	put(t, dir, canaryPath, []byte("a made-up value: "+token+"\n"))
+	wideGit(t, dir, "add", "-A")
+	if !staged {
+		wideGit(t, dir, "commit", "-q", "-m", "loosen the scan and add the canary")
+	}
+	return taskfile, dir, token
+}
+
+// A branch cannot loosen the rules it is scanned under: the stage and the commits
+// past origin/main are read with the base's .gitleaks.toml, so a change that adds
+// an allow-list path and a secret under it is red, in one commit or on the stage.
+// The control is the same canary with that allow-list already in the base, which is
+// green: it is the config that decides, and the base's is the one read.
+func TestABranchThatLoosensTheScanIsScannedUnderTheBasesRules(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join(root, ".gitleaks.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := string(data)
+	loose := own + "\n[[allowlists]]\npaths = ['''^fixtures/''']\n"
+	for _, c := range []struct {
+		member string
+		staged bool
+	}{{"secrets", false}, {"secrets-staged", true}} {
+		t.Run(c.member, func(t *testing.T) {
+			t.Parallel()
+			taskfile, dir, token := loosenedRepo(t, own, loose, c.staged)
+			out, ok := runCanary(t, taskfile, dir, c.member, "")
+			if why := missedCanary(out, ok, token); why != "" {
+				t.Errorf("a branch that loosens .gitleaks.toml: %s:\n%s", why, strings.ReplaceAll(out, token[4:], "<the canary>"))
+			}
+			taskfile, dir, token = loosenedRepo(t, loose, loose, c.staged)
+			out, ok = runCanary(t, taskfile, dir, c.member, "")
+			if why := silencedMiss(out, ok, token); why != "" {
+				t.Errorf("the control, the allow-list in the base: %s:\n%s", why, strings.ReplaceAll(out, token[4:], "<the canary>"))
+			}
+		})
+	}
+}
+
+// TestAGateThatNeverStartsIsNeitherVerdict plants a scan that fails to
+// start, a tools folder with no program in it, in a copy of the Taskfile
+// beside the repository's own config. Its run is red, as a scan that finds
+// the canary is, and green under no plant, so both checks must name it as a
+// run that never scanned: neither may read its red as the scan's.
 func TestAGateThatNeverStartsIsNeitherVerdict(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join(root, ".gitleaks.toml"))
@@ -236,21 +299,65 @@ func TestAGateThatNeverStartsIsNeitherVerdict(t *testing.T) {
 	}
 	dir, token := canaryClone(t)
 	taskfile := silencedRoot(t, string(data))
-	missing := filepath.Join(filepath.Dir(taskfile), "no-gragas-dev"+filepath.Ext(builtGate(t)))
 	m := canaryMember{name: "secrets-scan", scan: "tree"}
-	out, ok := runCanary(t, taskfile, dir, m.name, m.scan, `GATE="`+filepath.ToSlash(missing)+`"`)
+	out, ok := runCanary(t, taskfile, dir, m.name, m.scan, "TOOLS="+filepath.ToSlash(t.TempDir()))
 	shown := strings.ReplaceAll(out, token[4:], "<the canary>")
 	if ok {
-		t.Fatalf("%s %s with a gate that is not there: green, want red:\n%s", m.name, m.scan, shown)
+		t.Fatalf("%s %s with a program that is not there: green, want red:\n%s", m.name, m.scan, shown)
 	}
 	want := neverRan(out)
 	if want == "" {
-		t.Fatalf("%s %s with a gate that is not there logs a count of commits, so the plant does not stop the scan:\n%s", m.name, m.scan, shown)
+		t.Fatalf("%s %s with a program that is not there logs a count of commits, so the plant does not stop the scan:\n%s", m.name, m.scan, shown)
 	}
 	if got := missedCanary(out, ok, token); got != want {
-		t.Errorf("the canary check reads a gate that never started as %q, want %q:\n%s", got, want, shown)
+		t.Errorf("the canary check reads a program that never started as %q, want %q:\n%s", got, want, shown)
 	}
 	if got := silencedMiss(out, ok, token); got != want {
-		t.Errorf("the plants' check reads a gate that never started as %q, want %q:\n%s", got, want, shown)
+		t.Errorf("the plants' check reads a program that never started as %q, want %q:\n%s", got, want, shown)
+	}
+}
+
+// A squash's subject and body are in no commit when the lander writes them,
+// so secrets-text reads the file that holds them: a token in it is red and
+// its value is not printed, clean text is green with one commit scanned, and
+// a file that is empty or missing is red, never a green scan of nothing. No
+// ref of the repository moves and its tree stays clean.
+func TestASquashsTextIsScannedWhileNoCommitHoldsIt(t *testing.T) {
+	t.Parallel()
+	dir := secretsBase(t)
+	env := gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull)
+	refs := func() string {
+		return string(configtest.MustGit(t, dir, env, "show-ref", "--head")) +
+			string(configtest.MustGit(t, dir, env, "status", "--porcelain", "--untracked-files=all"))
+	}
+	before := refs()
+	token := canaryToken()
+	text := func(body string) string {
+		// a space and a quote in the path, which the member must hand on whole
+		path := filepath.Join(t.TempDir(), "the lander's squash.txt")
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	for name, c := range map[string]struct{ path, want string }{
+		"a token in the body": {text("Land the change\n\nIt was tried with " + token + "\n"), canaryRule},
+		"an empty file":       {text(""), "there is no text to scan"},
+		"no file":             {filepath.Join(t.TempDir(), "none.txt"), "there is no text to scan"},
+	} {
+		out, ok := runSecrets(t, dir, "secrets-text", "TEXT="+c.path)
+		if strings.Contains(out, token[4:]) {
+			t.Errorf("%s: the report holds the token's value", name)
+		}
+		if ok || !strings.Contains(out, c.want) {
+			t.Errorf("%s: ok %v, want red naming %q:\n%s", name, ok, c.want, strings.ReplaceAll(out, token[4:], "<the canary>"))
+		}
+	}
+	out, ok := runSecrets(t, dir, "secrets-text", "TEXT="+text("Land the change\n\nIt was tried by hand.\n"))
+	if !ok || !strings.Contains(out, "1 commits scanned") {
+		t.Errorf("clean text: ok %v, want green with one commit scanned:\n%s", ok, out)
+	}
+	if after := refs(); after != before {
+		t.Errorf("the scan moved a ref or the tree: %q, then %q", before, after)
 	}
 }

@@ -936,7 +936,7 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 			t.Errorf("GOFLAGS=%q must be refused before any member: err %v, output %q", flags, err, out)
 		}
 	}
-	for _, plant := range []string{"GOWORK=/work/other.work", "GOWORK=", "GOTOOLCHAIN=local", "GOTOOLCHAIN=", "GOTOOLCHAIN=auto", "GOPROXY=https://example.org", "GOPROXY="} {
+	for _, plant := range []string{"GOWORK=/work/other.work", "GOWORK=", "GOTOOLCHAIN=local", "GOTOOLCHAIN=", "GOTOOLCHAIN=auto", "GOPROXY=https://example.org", "GOPROXY=https://proxy.golang.org,direct", "GOPROXY="} {
 		name, _, _ := strings.Cut(plant, "=")
 		if out, err := run("-mod=readonly", plant); err == nil || !strings.Contains(out, name+" is '") {
 			t.Errorf("%s must be refused before any member: err %v, output %q", plant, err, out)
@@ -2193,6 +2193,7 @@ func vetHalvesProblem(cross, a, b []string) string {
 // go test's from the test binary's start, so at one value hatch ends a hung run before go test prints its
 // stacks.
 func timeoutProblems(taskfile string) []string {
+	scanTimeout := regexp.MustCompile(`--timeout [0-9]+m\b`)
 	var bad []string
 	minutes := map[string]int{}
 	for _, name := range []string{"TEST_TIMEOUT", "HATCH_TIMEOUT"} {
@@ -2211,8 +2212,12 @@ func timeoutProblems(taskfile string) []string {
 		if strings.HasPrefix(l, "#") {
 			continue
 		}
-		// hatch's own --timeout is the one other, held above.
+		// hatch tests' own --timeout is held above, and the one of hatch secrets
+		// bounds a scan, which runs no test.
 		l = strings.ReplaceAll(l, "--timeout {{.HATCH_TIMEOUT}}", "")
+		if strings.Contains(l, "hatch{{exeExt}} secrets ") {
+			l = scanTimeout.ReplaceAllString(l, "")
+		}
 		// The package list a run takes is no run.
 		runs := strings.Contains(l, "go test ") || (strings.Contains(l, "hatch{{exeExt}} tests ") && !strings.Contains(l, "hatch{{exeExt}} tests packages "))
 		if runs && !strings.Contains(l, "-timeout {{.TEST_TIMEOUT}}") {
@@ -2325,6 +2330,9 @@ func TestEveryGoTestOfTheGateCarriesTheOneTimeout(t *testing.T) {
 	}
 	if len(timeoutProblems(text+"\n      - go test -timeout 5m ./internal\n")) == 0 {
 		t.Error("a go test line with a -timeout of its own is not red")
+	}
+	if len(timeoutProblems(text+"\n      - hatch{{exeExt}} budget --timeout 40m\n")) == 0 {
+		t.Error("a --timeout of a command that is no hatch secrets is not red")
 	}
 	if len(timeoutProblems(strings.Replace(text, "  TEST_TIMEOUT: ", "  TEST_TIMEOUT_X: ", 1))) == 0 {
 		t.Error("a Taskfile with no TEST_TIMEOUT is not red")

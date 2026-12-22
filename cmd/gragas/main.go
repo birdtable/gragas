@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"

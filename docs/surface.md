@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:88ab165f751f318a1957f283d3f60a7c593b189dce3d2df7f68e9c685bb5c51c`
+Listing digest: `sha256:6fdfc99a9b708d3dae6f42257721decb58d81432120892da69f48b9b31f7af20`
 
-Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
+Listing sum: `21052a35d2184d0eee543ae6632d82d9ec51c1ca0423d4d705e98c4dd6240892`
 
 ## internal/port
 
@@ -128,7 +128,7 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Discard` (method) **experimental**: `func(ctx context.Context, root model.Root) error` - Discard removes from the releases cache the folder at root, an absolute folder Medium.Release or Medium.Held answered, and everything in it, so a later Release places the version's files afresh and Held answers ErrNotFetched until then.
-- `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Medium.Release or Medium.Held answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
+- `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Medium.Release or Medium.Held answered, or a Sandbox.Prepare's Root, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.TagFolder` (method) **experimental**: `func(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)` - TagFolder stores folder, an absolute folder that may lie outside root's work tree, in the repository at root: one commit whose tree is every file under folder, whose one parent is the commit HEAD names (none when there is no commit yet), whose author and committer are the identity the repository commits as, and whose message is message; and the annotated tag name on that commit, holding message, by the same identity.
 - `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
 - `Rulebook` (type) **experimental**: `interface{}` - Rulebook is one store, loaded and read only: nothing a caller sends changes a row or a file.
@@ -226,8 +226,8 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `Backings` (func) **experimental**: `func() []Backing` - Backings is the closed set.
 - `BacksCheck` (const) **experimental**: `Backing = "check"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
 - `BacksStatement` (const) **experimental**: `Backing = "statement"` - The two things a citation backs, as the published rule_sources.backs takes them: the rule's statement, or the check that proves it.
-- `Baseline` (type) **experimental**: `struct{ID string; Rule string; Tool string; Count int; Owner string; ZeroBy string; ToolFile string; Created Stamp; Counted Stamp}` - Baseline is one rule's counted debt for one tool (spec 16.7).
-- `Baselines` (type) **experimental**: `struct{Format int; Baselines []Baseline}` - Baselines is a project's baselines file (.gragas/baselines.yaml).
+- `Baseline` (type) **experimental**: `` struct{ID string `json:"id"`; Rule string `json:"rule"`; Tool string `json:"tool"`; Count int `json:"count"`; Owner string `json:"owner"`; ZeroBy string `json:"zero_by"`; ToolFile string `json:"tool_file,omitzero"`; Created Stamp `json:"created"`; Counted Stamp `json:"last_counted"`} `` - Baseline is one rule's counted debt for one tool (spec 16.7).
+- `Baselines` (type) **experimental**: `` struct{Format int `json:"format"`; Baselines []Baseline `json:"baselines"`} `` - Baselines is a project's baselines file (.gragas/baselines.json).
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
@@ -625,7 +625,7 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `OutputJSON` (const) **experimental**: `OutputFormat = "json"` - The three output formats.
 - `OutputLines` (const) **experimental**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **experimental**: `OutputFormat = "sarif"` - The three output formats.
-- `PackageManifest` (type) **experimental**: `struct{Format int; Parts []string; Kinds []string; Name string}` - PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
+- `PackageManifest` (type) **experimental**: `` struct{Format int `json:"format"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds,omitempty"`; Name string `json:"name,omitzero"`} `` - PackageManifest is a package's manifest (<package>/.gragas/manifest.json, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
 - `ParseReleaseVersion` (func) **experimental**: `func(s string) (ReleaseVersion, error)` - ParseReleaseVersion reads a release's version, "major.minor.patch", by semver's strict reading: three numbers, no sign, no "v" and no zero before a digit.
@@ -679,7 +679,7 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `ProjectCheckID` (func) **experimental**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
 - `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
-- `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []WithdrawnList}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
+- `ProjectState` (type) **experimental**: `` struct{Format int `json:"format"`; Tools []StateTool `json:"tools,omitempty"`; LastFetch string `json:"-"`; Withdrawn []WithdrawnList `json:"withdrawn,omitempty"`} `` - ProjectState is a project's state file on one machine (.gragas/state.json, spec 16.4), kept out of version control.
 - `ProjectState.For` (method) **experimental**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
 - `ProjectState.List` (method) **experimental**: `func(source string) WithdrawnList` - List is the list of source as it was last read, the zero list for a source the file holds no list of.
 - `ProjectState.Read` (method) **experimental**: `func(source, day string, releases []string, archived *StateArchive) ProjectState` - Read is s with the list of source made the releases and the archive read on day: the list of another source stays, the rows are sorted by source, and the last fetch is the latest day any of them was read.
@@ -744,7 +744,7 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `RetireStoredRule` (type) **experimental**: `struct{ID RuleID; ReplacedBy RuleID}` - RetireStoredRule is the request of rule retire over the store: the rule stays, its id with it, and its status becomes retired.
 - `RetireTerm` (type) **experimental**: `struct{Slug string; Why Why; Files PlanFiles}` - RetireTerm is the request of term retire: the term stays in its file with the status retired.
 - `Retired` (const) **experimental**: `Status = "retired"` - The four statuses.
-- `Root` (type) **experimental**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, or the engine's own state folder.
+- `Root` (type) **experimental**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, the engine's own state folder, or a folder an adapter placed.
 - `RootLock` (const) **experimental**: `Lock = "root"` - RootLock keeps two writers off one root.
 - `Rule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Tags []RuleTag `json:"-"`; Standing string `json:"-"`} `` - Rule is one rule, from a YAML file or a Markdown block.
 - `RuleBlock` (type) **experimental**: `` struct{Anchor string `json:"anchor"`; Rules []Rule `json:"rules"`} `` - RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the section's anchor, once, and the rules the section's prose shares.
@@ -781,9 +781,9 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `RunRolledBack` (const) **experimental**: `= "rolled back"` - The outcomes of a run of the file journal; an open run has none.
 - `Rung` (type) **experimental**: `int` - Rung is how a binding holds its rule: 0 upstream preset, 1 configured built-in, 2 pattern, 3 own plugin or analyzer, 4 fact held by a policy tool, 5 test or kit, 6 review.
 - `SameName` (func) **experimental**: `func(a, b string) bool` - SameName says whether two names of one step of a path name the same file on some file system gragas runs on: equal once ASCII letters are folded to one case and trailing dots are dropped.
-- `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same inside a container or the OS sandbox, denying network and file access beyond the folder.
+- `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same behind the block of go-proc's sandbox package, denying network and file access beyond the folder.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
-- `Scratch` (type) **experimental**: `struct{Dir string; Level Level; Seconds int; MemoryMiB int; Linked string}` - Scratch is a prepared folder and the level it reached.
+- `Scratch` (type) **experimental**: `struct{Dir string; Root Root; Level Level; Seconds int; MemoryMiB int; Linked string}` - Scratch is a prepared folder and the level it reached.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
@@ -816,7 +816,7 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `SourceStandard` (const) **experimental**: `SourceKind = "standard"` - The seven kinds of source.
 - `SourceStudy` (const) **experimental**: `SourceKind = "study"` - The seven kinds of source.
 - `SourceVendorDocument` (const) **experimental**: `SourceKind = "vendor-document"` - The seven kinds of source.
-- `Stamp` (type) **experimental**: `struct{By string; On string}` - Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes it as who and when.
+- `Stamp` (type) **experimental**: `` struct{By string `json:"who"`; On string `json:"when"`} `` - Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes it as who and when.
 - `Standing` (type) **experimental**: `string` - Standing is what a rule is held as, derived from its status, its effective bindings and their proof, and never typed (spec 17.2, S32).
 - `StandingAdvisory` (const) **experimental**: `Standing = "advisory"` - The six standings.
 - `StandingEnforced` (const) **experimental**: `Standing = "enforced"` - The six standings.
@@ -825,8 +825,8 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `StandingRetired` (const) **experimental**: `Standing = "retired"` - The six standings.
 - `StandingReviewed` (const) **experimental**: `Standing = "reviewed"` - The six standings.
 - `Standings` (func) **experimental**: `func() []Standing` - Standings is the closed set, in the order spec 17.2 lists them.
-- `StateArchive` (type) **experimental**: `struct{Successor string; Date string}` - StateArchive is a rulebook's archive as its withdrawn list, read unsigned, names it: the successor its maintainer names and the day.
-- `StateTool` (type) **experimental**: `struct{Name string; Version string; Tested bool; Step string}` - StateTool is one tool's version as found, against the tested set.
+- `StateArchive` (type) **experimental**: `` struct{Successor string `json:"successor"`; Date string `json:"date"`} `` - StateArchive is a rulebook's archive as its withdrawn list, read unsigned, names it: the successor its maintainer names and the day.
+- `StateTool` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Tested bool `json:"tested"`; Step string `json:"step,omitzero"`} `` - StateTool is one tool's version as found, against the tested set.
 - `Status` (type) **experimental**: `string` - Status is the state of a rule that people type.
 - `StatusGroup` (type) **experimental**: `` struct{Standing Standing `json:"standing"`; Rules []StatusRule `json:"rules"`} `` - StatusGroup is the applying rules of one standing.
 - `StatusRule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Marks []Mark `json:"marks"`; Statement string `json:"statement"`} `` - StatusRule is one applying rule: its id, its marks, and its statement.
@@ -901,11 +901,11 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `VersionRange` (type) **experimental**: `struct{Lower VersionBound; Upper VersionBound}` - VersionRange is a tool version range parsed: a lower bound, an upper bound, or both.
 - `VersionWhole` (func) **experimental**: `func(v string) bool` - VersionWhole is whether v is a semver version written whole, as major.minor.patch with any prerelease and no build: what semver's shorthand 1.0 or 1 is not, so one release has one spelling.
 - `WaiveRule` (type) **experimental**: `struct{Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string}` - WaiveRule is the request of gragas waive: one rule waived for one path of the project, with why, who answers for it and until when (spec 16.6).
-- `Waiver` (type) **experimental**: `struct{ID string; Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string; Created Stamp; Suppression string; State WaiverState; Closed *WaiverClosing}` - Waiver is one waived rule (spec 16.6).
+- `Waiver` (type) **experimental**: `` struct{ID string `json:"id"`; Rule string `json:"rule"`; Path string `json:"path"`; Reason string `json:"reason"`; Kind WaiverKind `json:"kind"`; Owner string `json:"owner"`; Expiry string `json:"expiry"`; Ticket string `json:"ticket,omitzero"`; Created Stamp `json:"created"`; Suppression string `json:"suppression,omitzero"`; State WaiverState `json:"state"`; Closed *WaiverClosing `json:"closed,omitzero"`} `` - Waiver is one waived rule (spec 16.6).
 - `WaiverAcceptedRisk` (const) **experimental**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
 - `WaiverActive` (const) **experimental**: `WaiverState = "active"` - The four states of a waiver.
 - `WaiverClosed` (const) **experimental**: `WaiverState = "closed"` - The four states of a waiver.
-- `WaiverClosing` (type) **experimental**: `struct{Stamp; Why WaiverWhy}` - WaiverClosing is who closed a waiver, when, and why; the record stays.
+- `WaiverClosing` (type) **experimental**: `` struct{Stamp; Why WaiverWhy `json:"why"`} `` - WaiverClosing is who closed a waiver, when, and why; the record stays.
 - `WaiverExpired` (const) **experimental**: `WaiverState = "expired"` - The four states of a waiver.
 - `WaiverFalsePositive` (const) **experimental**: `WaiverKind = "false-positive"` - The four kinds of waiver.
 - `WaiverKind` (type) **experimental**: `string` - WaiverKind is why a waiver stands.
@@ -917,7 +917,7 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `WaiverStates` (func) **experimental**: `func() []WaiverState` - WaiverStates is every state, in the order a refusal names them.
 - `WaiverWhy` (type) **experimental**: `string` - WaiverWhy is why a waiver was closed.
 - `WaiverWhys` (func) **experimental**: `func() []WaiverWhy` - WaiverWhys is every reason, in the order a refusal names them.
-- `Waivers` (type) **experimental**: `struct{Format int; Waivers []Waiver}` - Waivers is a project's waivers file (.gragas/waivers.yaml).
+- `Waivers` (type) **experimental**: `` struct{Format int `json:"format"`; Waivers []Waiver `json:"waivers"`} `` - Waivers is a project's waivers file (.gragas/waivers.json).
 - `WarnArchived` (const) **experimental**: `StatusWarningKind = "archived"` - The kinds of warning.
 - `WarnEngine` (const) **experimental**: `StatusWarningKind = "engine"` - The kinds of warning.
 - `WarnLockMismatch` (const) **experimental**: `StatusWarningKind = "lock"` - The kinds of warning.
@@ -936,7 +936,7 @@ Listing sum: `61bc3e8cbb7a2c4862a7076c5e7e58d1bd5720bd825ddc15f3067b7e2c281b21`
 - `WiringSeen` (type) **experimental**: `` struct{Line string `json:"line"`; File string `json:"file"`; Present bool `json:"present"`} `` - WiringSeen is one line of the wiring a check of the project read for: the line, the file it was read in, and whether that file holds it.
 - `WiringTiers` (func) **experimental**: `func() []string` - WiringTiers is the closed set of hook tiers, in the order printed.
 - `WithdrawRelease` (type) **experimental**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
-- `WithdrawnList` (type) **experimental**: `struct{Source string; Read string; Releases []string; Archived *StateArchive}` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
+- `WithdrawnList` (type) **experimental**: `` struct{Source string `json:"source"`; Read string `json:"read"`; Releases []string `json:"releases,omitempty"`; Archived *StateArchive `json:"archived,omitzero"`} `` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
 - `Words` (func) **experimental**: `func() []Word` - Words returns the closed set, in the order the spec lists the codes.
 - `Yes` (type) **experimental**: `struct{Who string; At int64; Command string; Plan Digest}` - A Yes is the record of the yes a plan adds: a line of history.jsonl in a rulebook and of .gragas/history.jsonl in a project (architecture 5.1).
@@ -1948,3 +1948,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
 - step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.
 - step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.
+- step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
+- step `ec9184192c3ae64220fbeea2ae2d78db62107e53c23d1b2eba6bc637be12ad52` The project's waivers, baselines, manifest and state files are JSON: their model records carry json tags, over the pin's one list of tags and the refusal rows. Experimental.

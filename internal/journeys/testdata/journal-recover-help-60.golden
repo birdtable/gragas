@@ -16,9 +16,7 @@ $ gragas journal recover --help
 
   USAGE
 
-
     gragas journal recover [--flags]
-
 
   FLAGS
 

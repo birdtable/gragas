@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/gragas/internal/port"
 
 	"github.com/birdtable/gragas/internal/exit"

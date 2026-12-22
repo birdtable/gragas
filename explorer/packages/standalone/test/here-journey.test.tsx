@@ -104,13 +104,10 @@ for (const theme of ["light", "dark"] as const) {
       expect(counts.find((c) => c.includes("weaker"))).toMatch(
         /<\s*weaker\s*1/,
       );
-      for (const kind of ["as-set", "excluded"]) {
-        const row = document.querySelector(
-          `[data-part="here-counts"] [data-observation="${kind}"]`,
-        );
-        expect(row?.querySelector('[data-part="dash"]')).not.toBeNull();
-        expect(row?.textContent).not.toMatch(/\b0\b/);
-      }
+      expect(counts).toHaveLength(5);
+      expect(counts.find((c) => c.includes("as-set"))).toMatch(
+        /=\s*as-set\s*0/,
+      );
 
       const weaker = document.querySelector(
         '[data-part="here-entry"][data-kind="weaker"]',
@@ -163,6 +160,40 @@ test("a report from another release has a banner and a mark on each row the bund
   expect(
     marked.map((r) => r.querySelector(".gr-here-id")?.textContent),
   ).toEqual(["go.errors.9"]);
+});
+
+test("as-set rules are counted and named, and no per_rule keeps the dash", async () => {
+  open(
+    changed((r) => ({
+      ...r,
+      sections: r.sections.map((s) => ({
+        ...s,
+        per_rule: s.per_rule.map((p) => ({
+          ...p,
+          observation: "as-set" as const,
+        })),
+      })),
+    })),
+  );
+  await expect.poll(ready).toBe("ready");
+  const rows = document.querySelectorAll('[data-part="here-rule"]');
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows[0]?.textContent).toContain("as-set");
+  const asSet = (): Element | null =>
+    document.querySelector(
+      '[data-part="here-counts"] [data-observation="as-set"]',
+    );
+  expect(asSet()?.textContent).toContain(String(rows.length));
+
+  close();
+  open(
+    changed((r) => ({
+      ...r,
+      sections: r.sections.map((s) => ({ ...s, per_rule: [] })),
+    })),
+  );
+  await expect.poll(ready).toBe("ready");
+  expect(asSet()?.querySelector('[data-part="dash"]')).not.toBeNull();
 });
 
 test("a section the report does not name shows its digest, never a name", async () => {

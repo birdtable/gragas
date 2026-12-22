@@ -3,8 +3,8 @@ package trust
 import (
 	"strings"
 
-	shell "github.com/birdtable/go-console/shell"
 	gotrust "github.com/birdtable/go-files/trust"
+	shell "github.com/birdtable/go-shell/shell"
 )
 
 // fixLine is go-files's fix (gotrust.Fix.Commands) as the lines a

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("[{\"path\":\"C:/x\",\"goos\":\"linux\",\"goarch\":\"amd64\",\"type\":\"Binary\"}]")

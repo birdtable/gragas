@@ -33,8 +33,9 @@ const maxFileLine = 16 << 20
 // canonical line, as go-files' jsonl writes it, its format member judged
 // first, then every member out does not hold refused. It answers the line's
 // members, so a caller can tell a member that is missing from one that is
-// zero.
-func readFile(file, name string, reads int, data []byte, out any) (map[string]any, error) {
+// zero. Each judge sees the members before out does, and says why it refuses
+// them, "" when it does not.
+func readFile(file, name string, reads int, data []byte, out any, judge ...func(format int, members map[string]any) string) (map[string]any, error) {
 	r := reader{file: file, name: name}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, r.refuse(0, "is empty: %s is one JSON object on one line", name)
@@ -64,6 +65,11 @@ func readFile(file, name string, reads int, data []byte, out any) (map[string]an
 		return nil, r.refuse(1, "format %d is not a format of %s, whose first is 1: write \"format\":%d", int64(n), name, reads)
 	case n > float64(reads):
 		return nil, &NewerFile{Path: file, Line: 1, Name: name, Found: int64(n), Reads: reads}
+	}
+	for _, j := range judge {
+		if why := j(int(n), members); why != "" {
+			return nil, r.refuse(1, "%s", why)
+		}
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(data), out, json.RejectUnknownMembers(true)); err != nil {
 		return nil, r.refuse(1, "is not %s: %v", name, err)
@@ -161,11 +167,21 @@ func render(name string, v any) ([]byte, error) {
 	return b, nil
 }
 
+// lastFetch refuses format 1's last_fetch in a later format, by name: each
+// list keeps its own day, so read and dropped it would be a day the file holds
+// and no reader says.
+func lastFetch(format int, members map[string]any) string {
+	if _, has := members["last_fetch"]; !has || format < 2 {
+		return ""
+	}
+	return fmt.Sprintf("last_fetch is not a key of the state file in format %d: each withdrawn list holds the day it was read, under read. Take last_fetch out", format)
+}
+
 // ParseState reads a project's state file (spec 16.4). Every fault is a
 // *FileError naming the file and line; a newer format is a *NewerFile.
 func ParseState(file string, data []byte) (model.ProjectState, error) {
 	var out model.ProjectState
-	if _, err := readFile(file, "the state file", StateFormat, data, &out); err != nil {
+	if _, err := readFile(file, "the state file", StateFormat, data, &out, lastFetch); err != nil {
 		return model.ProjectState{}, err
 	}
 	c := &faults{file: file}
@@ -238,17 +254,21 @@ func ParseManifest(file string, data []byte) (model.PackageManifest, error) {
 // RenderManifest writes m as a manifest's bytes.
 func RenderManifest(m model.PackageManifest) ([]byte, error) { return render("the manifest", m) }
 
-// ParseWaivers reads a project's waivers (spec 16.6). Each waiver needs its
-// id, rule, path, reason, kind, owner, expiry, created and state; an id is
-// not written twice, and closed is there exactly when the state is closed.
-// A project with no waivers file has no waivers: the caller does not call
-// this then.
+// ParseWaivers reads a project's waivers (spec 16.6). The list is required,
+// written empty as [] when there is none. Each waiver needs its id, rule,
+// path, reason, kind, owner, expiry, created and state; an id is not written
+// twice, and closed is there exactly when the state is closed. A project with
+// no waivers file has no waivers: the caller does not call this then.
 func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 	var out model.Waivers
-	if _, err := readFile(file, "the waivers file", WaiversFormat, data, &out); err != nil {
+	members, err := readFile(file, "the waivers file", WaiversFormat, data, &out)
+	if err != nil {
 		return model.Waivers{}, err
 	}
 	c := &faults{file: file}
+	if members["waivers"] == nil {
+		c.fail("", "has no waivers: write it")
+	}
 	seen := map[string]bool{}
 	for i, w := range out.Waivers {
 		what := named("waiver", w.ID, i)
@@ -309,11 +329,12 @@ func writesCount(list any, i int) bool {
 // RenderWaivers writes w as the waivers file's bytes.
 func RenderWaivers(w model.Waivers) ([]byte, error) { return render("the waivers file", w) }
 
-// ParseBaselines reads a project's baselines (spec 16.7). Each baseline
-// needs its id, rule, tool, count, owner, zero_by, created and last_counted;
-// tool_file, where the tool keeps its own, makes the record a pointer and a
-// count. An id is not written twice. A project with no baselines file has no
-// baselines: the caller does not call this then.
+// ParseBaselines reads a project's baselines (spec 16.7). The list is
+// required, written empty as [] when there is none. Each baseline needs its
+// id, rule, tool, count, owner, zero_by, created and last_counted; tool_file,
+// where the tool keeps its own, makes the record a pointer and a count. An id
+// is not written twice. A project with no baselines file has no baselines: the
+// caller does not call this then.
 func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 	var out model.Baselines
 	members, err := readFile(file, "the baselines file", BaselinesFormat, data, &out)
@@ -321,6 +342,9 @@ func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 		return model.Baselines{}, err
 	}
 	c := &faults{file: file}
+	if members["baselines"] == nil {
+		c.fail("", "has no baselines: write it")
+	}
 	seen := map[string]bool{}
 	for i, b := range out.Baselines {
 		what := named("baseline", b.ID, i)

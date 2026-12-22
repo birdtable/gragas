@@ -2,9 +2,11 @@
 # boundary yet (tests.generated.7), one a line: the package path and the
 # constant, then two spaces, a # and what is missing. internal/caps_test.go
 # fails a cap that has no boundary test and is not listed, and a listed cap
-# that has one, so a line leaves when its test lands. gate/baselines.json
-# counts the lines (owed-caps), so the list only falls: a cap added with no
-# test cannot be added here to stay green.
+# that has one, so a line leaves when its test lands. The row owed_caps of
+# gate/baselines.yaml holds the count of the lines, and
+# TestTheGateListsOnlyShrink of internal/gate_shrink_test.go reads the list
+# against the one at the merge base: a cap added with no test cannot be added
+# here to stay green.
 internal/host/jsonschema.maxSchemaErrors  # has no test at its cap
 internal/host/jsonschema.maxMessage  # has no test at its cap
 internal/host/term.maxLine  # has no test at its cap

@@ -1,5 +1,5 @@
 # Writes the goldens of one test on Linux, by dispatch alone: never on a push, a tag or a pull request,
-# by birdtable/ci's go-golden-update, pinned by commit. It runs `go test <package> -run <pattern>
+# by birdtable/ci's go-golden-update, called at main. It runs `go test <package> -run <pattern>
 # -update` at a branch's head and uploads what that changed: each changed or new file, and one
 # `git diff` of them all. It pushes nothing: its token reads the repository's contents alone and the
 # checkout keeps no credential. The agent that builds the change dispatches it and commits the goldens
@@ -50,9 +50,9 @@ permissions:
   contents: read
 
 jobs:
-  # birdtable/ci's go-golden-update at a commit of its main. Its job holds contents: read alone.
+  # birdtable/ci's go-golden-update at its main. Its job holds contents: read alone.
   update:
-    uses: birdtable/ci/.github/workflows/go-golden-update.yml@c02d902165131e1cb1ce12402c23ffdb8204e865 # main
+    uses: birdtable/ci/.github/workflows/go-golden-update.yml@main
     permissions:
       contents: read
     with:

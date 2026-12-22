@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-shell/shell"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )

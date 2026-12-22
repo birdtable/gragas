@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -13,13 +15,15 @@ import (
 	"time"
 )
 
-// runPnpm is `pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args`: the Taskfile's
+// runPnpm is `pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... [--browsers-row GOOS/GOARCH] -- args`: the Taskfile's
 // explorer members start the pinned pnpm (or node) through it, so the Taskfile joins no PATH of its own.
 // The pinned tools folder goes first on the child's PATH, so a program pnpm starts finds the pinned node
 // and never another; pnpm is told not to manage its own version, which would fetch one. The program is
 // found in the tools folder alone, by the path with no suffix, which exec.LookPath completes with the
 // system's own (taskrun.go does the same for task), and a folder with no such program is red, never a
 // search of PATH. The child's streams are this process's, and its exit code is the command's.
+// --browsers-row gives the child the host that tools.yaml's browsers row for that platform names, as
+// PLAYWRIGHT_HOST_PLATFORM_OVERRIDE, so Playwright's install fetches the builds the row's tree was measured on.
 func runPnpm(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("pnpm", flag.ContinueOnError)
@@ -27,6 +31,8 @@ func runPnpm(ctx context.Context, environ []string, args []string, stdout, stder
 	dir := fl.String("C", ".", "the folder the program runs in")
 	tools := fl.String("tools", ".tools/bin", "the folder of the pinned programs")
 	prog := fl.String("program", "pnpm", "pnpm or node")
+	row := fl.String("browsers-row", "", "the platform whose browsers row names the child's Playwright host")
+	toolsYAML := fl.String("tools-yaml", "tools.yaml", "the file holding the browsers rows")
 	var extra []string
 	fl.Func("env", "a variable the child is given, as K=V (repeatable)", func(s string) error {
 		if k, _, ok := strings.Cut(s, "="); !ok || k == "" {
@@ -61,6 +67,16 @@ func runPnpm(ctx context.Context, environ []string, args []string, stdout, stder
 		talk.Text("gragas-dev pnpm: " + err.Error() + "\n")
 		return exitFailed
 	}
+	if *row != "" {
+		host, err := browsersHost(*toolsYAML, *row)
+		if err != nil {
+			talk.Text("gragas-dev pnpm: " + err.Error() + "\n")
+			return exitFailed
+		}
+		if host != "" {
+			env = append(env, "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE="+host)
+		}
+	}
 	res, err := progRun{name: path, dir: *dir, args: rest, env: env, timeout: pnpmTimeout, stdout: stdout, stderr: stderr}.do(ctx)
 	code, why := taskEnd(res.Code, err)
 	if why != "" {
@@ -84,4 +100,14 @@ func pnpmEnv(environ []string, bin string, extra []string) ([]string, error) {
 	out := withoutVars(env, []string{"npm_config_manage_package_manager_versions"})
 	out = append(out, "npm_config_manage_package_manager_versions=false")
 	return append(out, extra...), nil
+}
+
+// browsersHost is the host of platform's browsers row in the file at path, "" for a row that names none.
+func browsersHost(path, platform string) (string, error) {
+	yaml, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("the browsers rows: %w", err)
+	}
+	_, host, err := readBrowsersRow(yaml, platform)
+	return host, err
 }

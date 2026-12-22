@@ -14,6 +14,12 @@ func WithAccount(w Writer, me string) Writer {
 	return w
 }
 
+// WithStep is w telling step each step of a replace: temp, written and placed.
+func WithStep(w Writer, step func(at string)) Writer {
+	w.step = step
+	return w
+}
+
 // ErrRecord is the refusal of an approvals record that is not whole JSON of
 // its form, and ErrNoRoots that of an Approvals that names no root.
 var (

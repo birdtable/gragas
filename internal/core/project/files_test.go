@@ -343,6 +343,14 @@ func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 	refusedAt(t, k, editRow(t, waiverDoc, "path", "../elsewhere.go"), 1, `waiver w-1: path "../elsewhere.go" is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step`)
 }
 
+// TestWaiversAndBaselinesRefuseAMissingList: the list is the file, and its
+// schema requires it, so a file with none is refused and not read as empty.
+func TestWaiversAndBaselinesRefuseAMissingList(t *testing.T) {
+	t.Parallel()
+	refusedAt(t, kindNamed(t, "waivers"), "{\"format\":1}\n", 1, "has no waivers: write it")
+	refusedAt(t, kindNamed(t, "baselines"), "{\"format\":1}\n", 1, "has no baselines: write it")
+}
+
 func TestBaselinesRefuseANegativeCount(t *testing.T) {
 	t.Parallel()
 	refusedAt(t, kinds()[3], editRow(t, baselineDoc, "count", -1), 1, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
@@ -476,6 +484,19 @@ func TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource(t *testing.T) 
 	}
 }
 
+// TestFormatTwoStateRefusesTheFormatOneLastFetch: format 2 keeps the day each
+// list was read in the list itself, so a last_fetch for the whole file is
+// refused by name, and never read and dropped. Planted failure: the key
+// accepted in format 2, the day it holds said nowhere.
+func TestFormatTwoStateRefusesTheFormatOneLastFetch(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "state")
+	const why = "last_fetch is not a key of the state file in format 2: each withdrawn list holds the day it was read, under read. Take last_fetch out"
+	refusedAt(t, k, `{"format":2,"last_fetch":"2026-12-01"}`+"\n", 1, why)
+	refusedAt(t, k, `{"format":2,"last_fetch":"2026-12-02","withdrawn":[{"read":"2026-12-01","source":"a"}]}`+"\n", 1, why)
+	refusedAt(t, k, `{"format":2,"last_fetch":null}`+"\n", 1, why)
+}
+
 func stateRefusal(k kind, doc string) string {
 	_, err := k.parse(k.file, []byte(doc))
 	if err == nil {
@@ -517,6 +538,25 @@ func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 		err := stateRefusal(k, line(archived))
 		if want = "proj/.gragas/state.json:1: the archive: " + want; err != want {
 			t.Errorf("archived: %s = %q; want %q", archived, err, want)
+		}
+	}
+}
+
+// TestAProjectFileOfSixteenMiBIsReadAndOneByteMoreRefused holds the longest
+// line read of a project's file. Planted failure: no bound, the longer line
+// read.
+// boundary: maxFileLine (16 MiB is read, 16 MiB and a byte is refused)
+func TestAProjectFileOfSixteenMiBIsReadAndOneByteMoreRefused(t *testing.T) {
+	t.Parallel()
+	const head, tail = `{"format":2,"tools":[{"name":"`, `","tested":false,"version":"1"}]}`
+	for _, c := range []struct {
+		line int
+		read bool
+	}{{16 << 20, true}, {16<<20 + 1, false}} {
+		doc := head + strings.Repeat("x", c.line-len(head)-len(tail)) + tail + "\n"
+		_, err := project.ParseState("state.json", []byte(doc))
+		if (err == nil) != c.read {
+			t.Errorf("a line of %d bytes: error %.200v, want read %v", c.line, err, c.read)
 		}
 	}
 }

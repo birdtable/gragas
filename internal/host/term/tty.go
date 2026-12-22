@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-console/ui"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/gragas/internal/model"
 )
