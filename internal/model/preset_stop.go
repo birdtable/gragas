@@ -6,6 +6,12 @@ package model
 type PresetStop struct {
 	Word      Word
 	Why, Next string
+	// Cause is why the release is not fit to place a file, nil for any other
+	// stop.
+	Cause error
 }
 
 func (e *PresetStop) Error() string { return e.Why }
+
+// Unwrap is the cause.
+func (e *PresetStop) Unwrap() error { return e.Cause }

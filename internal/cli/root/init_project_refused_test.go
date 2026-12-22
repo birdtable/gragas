@@ -23,16 +23,18 @@ func (brokenMedium) Release(context.Context, string, string) (model.Placed, erro
 }
 
 // TestInitOfAProjectEndsRefusedOverAReleaseRefused: a release that has not the
-// content hash given, or not the one its own tag states, and one that was not
-// built, end init refused with exit code 5, in words and in the document, each
-// with the next step that mends it. A fetch that broke is no refusal: it ends
-// failed with exit code 1. None writes a pin.
+// content hash given, or not the one its own tag states, one that was not
+// built, and one with a plugin that is refused, end init refused with exit code
+// 5, in words and in the document, each with the next step that mends it. A
+// fetch that broke is no refusal: it ends failed with exit code 1. None writes
+// a pin.
 func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 	t.Parallel()
 	zeros := "t2:" + strings.Repeat("0", 64)
 	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
 	for name, c := range map[string]struct {
 		args       []string
+		tree       map[string]string
 		seed       func(j *journalProcess)
 		word       model.Word
 		code       int
@@ -54,6 +56,11 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 			seed: func(j *journalProcess) { j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", source) },
 			word: model.Refused, code: exit.Refused, says: "file-missing",
 			next: "ask the maintainer of demo for a release made with gragas release",
+		},
+		"a plugin that is not its own": {
+			tree: map[string]string{"plugins/standin/1.0.0/manifest.json": "{}\n"},
+			word: model.Refused, code: exit.Refused, says: "the plugin the release ships at plugins/standin/1.0.0 is refused",
+			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
 		},
 		"a fetch that broke": {
 			seed: func(j *journalProcess) {
@@ -82,7 +89,7 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 			}
 			t.Run(title, func(t *testing.T) {
 				t.Parallel()
-				j, _ := releasedInit(t, nil, args...)
+				j, _ := releasedInit(t, c.tree, args...)
 				if c.seed != nil {
 					c.seed(j)
 				}
