@@ -9,8 +9,8 @@ import (
 
 func TestAPagesAnchorsAreThoseTheHostMakes(t *testing.T) {
 	t.Parallel()
-	page := "---\ntitle: \"T\"\n---\n\n# A &lt; b\n\n## Errors\n\n> ### Errors\n\n## `x_y` \\*z\\*\n\n## ???\n\n```\n# not one\n```\n"
-	want := []string{"a--b", "errors", "errors-1", "x_y-z"}
+	page := "---\ntitle: \"T\"\n---\n\n# A &lt; b\n\n## Errors\n\n> ### Errors\n\n## `x_y` \\*z\\*\n\n## ???\n\n### <code>a&#123;b&#125;</code>\n\n```\n# not one\n```\n"
+	want := []string{"a--b", "errors", "errors-1", "x_y-z", "ab"}
 	if got := anchorsOf([]byte(page)); !slices.Equal(got, want) {
 		t.Errorf("anchors = %q, want %q", got, want)
 	}

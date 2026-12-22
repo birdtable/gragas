@@ -41,8 +41,11 @@ func headings(data []byte) []pageHeading {
 	return out
 }
 
-// nodeText is the characters n shows.
+// nodeText is the characters n shows; a tag shows none.
 func nodeText(n markdown.Node) string {
+	if n.Kind == markdown.RawNode {
+		return ""
+	}
 	var b strings.Builder
 	b.WriteString(n.Text)
 	for _, c := range n.Children {
