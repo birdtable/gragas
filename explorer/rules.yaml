@@ -23,7 +23,8 @@ rules:
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.accessibility.6
     status: active
-    task: on the private tracker
+    # Zoom is held by packages/standalone/test/page.test.ts.
+    check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.7
     status: proposed
     task: on the private tracker
