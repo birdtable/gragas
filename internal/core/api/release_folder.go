@@ -55,6 +55,7 @@ func RefusalOf(err error) (*model.Refusal, bool, error) { return refusalOf(err) 
 type folderAsk struct {
 	ask    ReleaseAsk
 	dir    string
+	tables bool
 	maps   []release.RuleMap
 	before model.Changelog
 }
@@ -77,6 +78,13 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	body, err := EncodeBundle(p, b, f.ask.Releases.Contracts)
 	if err := add(FolderBundle, body, err); err != nil {
 		return nil, nil, err
+	}
+	if f.tables {
+		tables, err := releasedTables(p.Tree, f.ask.Root, f.dir, b.Book, plan.Version)
+		if err != nil {
+			return nil, nil, err
+		}
+		files = append(files, tables...)
 	}
 	log, err := contract.EncodeChangelog(changelog)
 	if err := add(FolderChangelog, log, err); err != nil {
