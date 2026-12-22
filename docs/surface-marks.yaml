@@ -585,6 +585,10 @@ changes:
     reason: "port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental."
   - step: "d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f"
     reason: "model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental"
+  - step: "ec9184192c3ae64220fbeea2ae2d78db62107e53c23d1b2eba6bc637be12ad52"
+    reason: "The project's waivers, baselines, manifest and state files are JSON: their model records carry json tags, over the pin's one list of tags and the refusal rows. Experimental."
+  - step: "dc30736b994f96dbd7c2b9f6031ba9f9ddd4cc2322a447cf103d99916a719fd5"
+    reason: "a project check names the record files an earlier gragas wrote: model gains GateUnreadRecord, a waivers or baselines file that is no longer read, after the baseline kinds in ProjectKinds, which --fail-on reads. Experimental."
   - step: "1f681acade3377a23b055308cf7435e58bd835c3ad2a867827224ec9a7280165"
     reason: "model.ProveRequest gains LevelNamed, and prove's help says that a tool that loads packages from the project is run only when --level is given; experimental"
   - step: "e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea"
@@ -603,3 +607,11 @@ changes:
     reason: "model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental."
   - step: d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559
     reason: "ProveLink says whether an earlier result stands, experimental"
+  - step: "c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b"
+    reason: "model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental."
+  - step: 8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be
+    reason: "rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same"
+  - step: "1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b"
+    reason: "model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental"
+  - step: "743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b"
+    reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."

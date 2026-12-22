@@ -77,7 +77,7 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	releasePin(t, dir, source, m[1])
 	ends(t, "fetch --apply of a withdrawn release", run(t, dir, env, "fetch", "--apply"), 0,
 		"warning: release 1.0.0 of example is withdrawn", withdrawReason, "withdrawn list as of ")
-	state, err := os.ReadFile(filepath.Join(dir, ".gragas", "state.yaml"))
+	state, err := os.ReadFile(filepath.Join(dir, ".gragas", "state.json"))
 	if err != nil || !strings.Contains(string(state), "1.0.0") {
 		t.Fatalf("the state file = %q, %v; want 1.0.0 kept withdrawn", state, err)
 	}

@@ -283,7 +283,7 @@ func TestABindingWhoseToolTheTestedSetLeavesOutIsNotRun(t *testing.T) {
 		outside bool
 	}{
 		"the set leaves the tool out": {&model.Tested{Tools: []model.Version{{Name: "other", Version: "9"}}}, model.TruthNotRun, true},
-		"an empty set":                {&model.Tested{}, model.TruthNotRun, true},
+		"a set that names no tool":    {&model.Tested{MinEngine: "0.2.0"}, model.TruthPass, false},
 		"the set names the tool":      {&model.Tested{Tools: []model.Version{{Name: "lint", Version: "1"}}}, model.TruthPass, false},
 		"no set":                      {nil, model.TruthPass, false},
 	} {

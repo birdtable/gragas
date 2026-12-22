@@ -47,7 +47,7 @@ type Definition struct {
 // bytes of files, both handed over by the caller: the port reads no folder,
 // takes no path and holds no table, view or rule of the product. The
 // files are the truth and what Load makes is a copy of them, kept as long as
-// the Rulebook is open (D16, D19).
+// the Rulebook is open.
 type Store interface {
 	// Load makes the store from tables, the ddl values the contract context
 	// declares, checks, the rules over them that a table cannot hold,

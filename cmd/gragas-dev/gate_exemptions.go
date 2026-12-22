@@ -28,7 +28,7 @@ type heldExemptions struct {
 // read is a finding here as well; a book that is not read (bookErr, as when
 // the pinned release is not placed) or whose rule files cannot be read is a
 // finding here too, and every row is then unused.
-func holdExemptions(fsys fs.FS, book fs.FS, bookErr error, today string) heldExemptions {
+func holdExemptions(fsys fs.FS, book rulesOf, bookErr error, today string) heldExemptions {
 	data, err := fs.ReadFile(fsys, project.ExemptionsFile)
 	if err != nil {
 		return heldExemptions{findings: []string{gate.Printable(fmt.Sprintf("%s: cannot be read, so no expiry is judged: %v", project.ExemptionsFile, err))}}
@@ -39,7 +39,7 @@ func holdExemptions(fsys fs.FS, book fs.FS, bookErr error, today string) heldExe
 	case bookErr != nil || book == nil:
 		unread = append(unread, gate.Printable(fmt.Sprintf("rulebook: the pinned release is not read, so every exemption is unused: %v", bookErr)))
 	default:
-		if rules, err := gate.ReadRules(book); err == nil {
+		if rules, err := book(); err == nil {
 			active = gate.ActiveRules(rules)
 		} else {
 			first := err.Error()

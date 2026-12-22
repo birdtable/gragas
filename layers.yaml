@@ -424,11 +424,14 @@ layers:
     template: "`internal/dev/*`: the engine's own tooling, not shipped; an edge for the read of the clone's pin and releases folder"
     product: "gragas's: internal/dev/pinned finds the release gragas's own pin names in the clone's releases folder, a layout of gragas's fetch; it serves no other program, and no platform home is named in this table"
     may:
+      - internal/core/contract
       - internal/core/project
+      - internal/host/assets
       - internal/host/fs
+      - internal/host/jsonschema
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+    why: "supply.intake.2, arch.layers.13: a built release holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge
@@ -550,6 +553,7 @@ layers:
     may:
       - internal/config
       - internal/core/api
+      - internal/core/contract
       - internal/core/format
       - internal/dev/say
       - internal/digest
@@ -557,12 +561,13 @@ layers:
       - internal/host/assets
       - internal/host/fs
       - internal/host/jsonschema
+      - internal/host/store
       - internal/host/term
       - internal/host/trust
       - internal/model
       - internal/model/plugin
       - internal/port
-    why: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file, and a Plugins and a History port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins and its committed_generated against the tracked files, and each port is filled, never nil: arch.ports.5), and nothing else"
+    why: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file, the store that reads a rulebook's tables, and a Plugins and a History port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins and its committed_generated against the tracked files, and each port is filled, never nil: arch.ports.5), and nothing else"
 
   - layer: tmp-entry
     kind: edge

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A refused value from an environment variable now ends with a next step that names the variable, not the settings file. A refused entry of `GRAGAS_MOUNTS` is named by its place in the list, and no part of its path is printed.'
+time: 2026-12-22T09:50:00.000000000+01:00
