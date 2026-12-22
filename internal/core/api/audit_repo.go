@@ -35,7 +35,7 @@ type RepoAudit struct {
 	// Root is the repository, opened for History.
 	Root model.Root
 	// TOML reads a linter config written in TOML; with none it is not read.
-	TOML audit.TOML
+	TOML func(data []byte) (map[string]any, error)
 	// Src reads the work tree by slash-separated paths relative to the root.
 	Src fs.ReadFileFS
 	// Names is the private list as readBookNames read it, nil for none. A list

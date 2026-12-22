@@ -50,6 +50,6 @@ func setsOf(r *Reader, m *ordered.Map) error {
 		}
 		s.Of[word] = names
 	}
-	r.Sets = s
+	r.sets = s
 	return nil
 }
