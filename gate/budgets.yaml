@@ -322,6 +322,8 @@ budgets:
   # 240/1392, 221/357, 221/390 and 219/483; store-search-sentence 303/331, 330/3637, 299/394, 303/527 and 304/610. The files
   # loaded without the copy, once in each run and so not ten times, took 84.0, 87.3, 126.5, 141.7 and 109.2 seconds, and no row
   # holds that.
+  # To be measured again under a load of 20, the machine's threads: a floor taken while other work runs is too high, so until
+  # then the limit is looser than it should be.
   - id: store-file-rules
     kind: measure
     machine: i5-14500
