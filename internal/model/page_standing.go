@@ -21,4 +21,8 @@ type Trials struct {
 	// NotCounted says why they were not counted, "" where they were: no
 	// release listed is then none.
 	NotCounted string
+	// Published is NotCounted in the engine's own words, for a document
+	// others read, since git's words can name a folder of this machine; ""
+	// where NotCounted is already the engine's.
+	Published string
 }

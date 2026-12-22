@@ -1,0 +1,57 @@
+$ gragas explorer --help
+--- exit 0
+--- stdout
+
+  Writes the explorer with the rulebook's rules in it. In a
+  project
+  the rules are those of the pinned release. In a rulebook
+  they are
+  its own files, and every page says that they are
+  unreleased.
+
+  standalone is one page that opens from the folder. iframe
+  has its
+  data beside the page, for a site that serves the folder.
+  element has a script and its data, and no page: serve the
+  folder, load gragas-element.js with a module script, and
+  set
+  src of <gragas-explorer> to the folder's URL, ending in
+  "/".
+
+  In a project with a report, standalone carries
+  .gragas/report.json
+  in the page for its here view: whoever gets the folder can
+  read
+  it. iframe and element never carry it.
+
+  The manifest lists every file the write made. The next
+  write
+  replaces those files, also ones edited by hand, and names
+  the
+  edited ones. If another file is where one has to go,
+  nothing is
+  written.
+
+    gragas explorer --packaging standalone --out site
+    gragas explorer --packaging iframe --out public/rules
+    gragas explorer --packaging standalone --out site --json
+
+  USAGE
+
+    gragas explorer [--flags]
+
+  FLAGS
+
+    --accessible  Plain questions (ACCESSIBLE)
+    --all         Help lists every command, not only those
+                  that run here
+    --config      The settings file (GRAGAS_CONFIG)
+    -h --help     Help for explorer
+    --json        Answer in one JSON document
+    --no-color    No colour (NO_COLOR)
+    --out         The folder to write into
+    --packaging   The form of the explorer: element, iframe,
+                  standalone
+    --plain       Print plainly: nothing moves
+
+--- stderr

@@ -13,7 +13,7 @@ import (
 // writesTreeProblems is where a command of the tree and its annotation part
 // (class 5): a command that takes --apply without the writes
 // annotation, and one that carries it and takes no --apply, unless it says it
-// writes always (docs, which renders and asks no yes). It also reports the
+// writes always (docs and explorer, which render and ask no yes). It also reports the
 // count of commands read, so a walk that reads nothing is not a pass.
 func writesTreeProblems(tree *cobra.Command) (problems []string, read int) {
 	var walk func(c *cobra.Command, at []string)

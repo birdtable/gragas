@@ -34,7 +34,11 @@ const sha = (text: string): string =>
   `sha256:${createHash("sha256").update(text).digest("hex")}`;
 
 function copied(): { out: string; manifest: string } {
-  const one = tree({ "index.html": "page", "assets/a.js": "script" });
+  const one = tree({
+    "NOTICES.txt": "licences",
+    "index.html": "page",
+    "assets/a.js": "script",
+  });
   const two = tree({ "index.js": "element" });
   const out = tree({ ".gitkeep": "", "element/stale.js": "old" });
   writeCopy(
@@ -54,6 +58,7 @@ it("lists each file with its digest, and the tree's", () => {
     version: "v9.8.7",
     digest: sha(
       `${sha("element")}  element/index.js\n` +
+        `${sha("licences")}  standalone/NOTICES.txt\n` +
         `${sha("script")}  standalone/assets/a.js\n` +
         `${sha("page")}  standalone/index.html\n`,
     ),
@@ -65,6 +70,7 @@ it("lists each file with its digest, and the tree's", () => {
       {
         name: "standalone",
         files: [
+          { path: "NOTICES.txt", digest: sha("licences") },
           { path: "assets/a.js", digest: sha("script") },
           { path: "index.html", digest: sha("page") },
         ],
@@ -87,5 +93,14 @@ it("refuses a packaging with no file, and leaves no manifest", () => {
   expect(() => {
     writeCopy(out, [{ name: "element", dist: tree({}) }], "v9.8.7");
   }).toThrow("holds no file");
+  expect(existsSync(join(out, "manifest.json"))).toBe(false);
+});
+
+it("refuses a page with no licence texts, and leaves no manifest", () => {
+  const out = tree({ "manifest.json": "{}" });
+  const dist = tree({ "index.html": "page" });
+  expect(() => {
+    writeCopy(out, [{ name: "standalone", dist }], "v9.8.7");
+  }).toThrow("no NOTICES.txt");
   expect(existsSync(join(out, "manifest.json"))).toBe(false);
 });

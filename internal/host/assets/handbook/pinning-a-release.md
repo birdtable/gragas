@@ -6,7 +6,7 @@ as-of: 2026-11-19
 
 # Pinning a rulebook release by its content hash
 
-This page is for a project that uses a rulebook, and for the rulebook's owner. A rulebook release is not signed: there is no release signing for v1 ([why](../reasons/release-pin-by-hash.md)). A project pins a release by the hash of its content, the way `go.sum` pins a module, and the pin says that nothing changed since the person's yes.
+This page is for a project that uses a rulebook, and for the rulebook's owner. A rulebook release is not signed: there is [no release signing for v1](../../../../docs/reasons/release-pin-by-hash.md). A project pins a release by the hash of its content, the way `go.sum` pins a module, and the pin says that nothing changed since the person's yes.
 
 ## The first pin
 

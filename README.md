@@ -55,6 +55,8 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas schema` | List the tables and columns a query reads |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas docs` | Write the rulebook's pages for a docs site into a folder |
+| `gragas explorer` | Write the explorer for this rulebook into a folder |
+| `gragas handbook` | Read gragas's handbook |
 | `gragas prove` | Run every rule's pairs through its tool and write the proof grid |
 | `gragas release` | Write the rulebook's release folder and print its fingerprint. Takes tag |
 | `gragas withdraw` | Withdraw a release that should not be used |

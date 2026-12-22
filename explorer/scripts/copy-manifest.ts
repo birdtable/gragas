@@ -26,6 +26,12 @@ interface Entry {
 
 export const manifestName = "manifest.json";
 
+// A packaging with a page ships other people's code and fonts as files, so
+// their licence texts go beside it. A packaging with no page carries them in
+// its script.
+const page = "index.html";
+const notices = "NOTICES.txt";
+
 const digest = (bytes: Buffer | string): string =>
   `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 
@@ -67,7 +73,11 @@ export function writeCopy(
   );
   let tree = "";
   const listed = sorted.map(({ name, dist }) => {
-    const entries: Entry[] = files(dist).map((path) => {
+    const built = files(dist);
+    if (built.includes(page) && !built.includes(notices)) {
+      throw new Error(`${name}: ${dist} holds ${page} and no ${notices}`);
+    }
+    const entries: Entry[] = built.map((path) => {
       const bytes = readFileSync(join(dist, path));
       const to = join(out, name, path);
       mkdirSync(join(to, ".."), { recursive: true });

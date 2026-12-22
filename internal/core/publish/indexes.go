@@ -103,6 +103,7 @@ func sections(pages []model.DocsPage) []navSection {
 	for _, s := range []struct{ folder, label string }{
 		{"rules", "Rules"}, {"tags", "Tags"}, {"decisions", "Decisions"},
 		{"sources", "Sources"}, {"terms", "Terms"}, {"guides", "Guides"},
+		{"handbook", "Handbook"},
 	} {
 		section := navSection{label: s.label}
 		for _, p := range pages {

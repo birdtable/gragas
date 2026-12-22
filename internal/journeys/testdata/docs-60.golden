@@ -3,5 +3,5 @@ $ gragas docs --profile docusaurus --out pages-60
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
 
-  done       0 rules exported, 6 files written, 0 removed
+  done       0 rules exported, 15 files written, 0 removed
 --- stderr

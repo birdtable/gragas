@@ -39,8 +39,10 @@ journey in `test/` drives the plugin through this entry in a sample site.
 
 ## What a host copies
 
-`rows.json`, which `gragas explorer` makes, goes into the folder `src` names,
-beside `bundle.json` and its sibling documents. A `src` that points at a
+`gragas explorer --packaging element` writes the data the plugin reads:
+`rows.json` and, under `rulebook/`, the rulebook's documents. Serve that folder
+and name it, ending in a slash, in `src`; the plugin does not use the script
+beside them. A `src` that points at a
 release's `bundle.json` alone no longer draws the views (see `@gragas/element`).
 
 ## What it draws

@@ -25,13 +25,11 @@ const builds = [
     script: "build:embed",
     dist: "dist-embed",
   },
-  { name: "element", pkg: "element", script: "build", dist: "dist" },
-  { name: "plugin-docs", pkg: "plugin-docs", script: "build", dist: "dist" },
   {
-    name: "plugin-portal",
-    pkg: "plugin-portal",
-    script: "build",
-    dist: "dist",
+    name: "element",
+    pkg: "element",
+    script: "build:folder",
+    dist: "dist-folder",
   },
 ];
 

@@ -24,9 +24,18 @@ class it finds.
 
 ## What a host copies
 
-The views are drawn from `rows.json`, and `gragas explorer` makes it, beside
-the page it writes. A host copies `rows.json` into the folder `src` names,
-beside `bundle.json` and its sibling documents, all from the same release. A
+`gragas explorer --packaging element` writes one folder: `gragas-element.js`,
+the element as one script with React inside it, and beside it the data the
+element reads, `rows.json` and, under `rulebook/`, the rulebook's documents. A plain page needs
+nothing else: serve the folder, load the script, which defines
+`<gragas-explorer>`, and set `src` to the folder's URL, ending `/`.
+
+```html
+<script type="module" src="/rulebook/gragas-element.js"></script>
+<gragas-explorer src="/rulebook/"></gragas-explorer>
+```
+
+A host whose build imports this package copies the folder's data alone. A
 release holds no `rows.json`, so a `src` that points at a release's
 `bundle.json` alone no longer draws the views.
 

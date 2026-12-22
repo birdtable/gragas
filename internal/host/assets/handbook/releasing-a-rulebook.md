@@ -10,7 +10,7 @@ This page takes a new rulebook, kept in tables, to its first tagged release.
 
 ## Before you start
 
-Make the folder a git repository, and name git in your [settings file](../settings.md):
+Make the folder a git repository, and name git in your [settings file](../../../../docs/settings.md):
 
 ```yaml
 version: 1
@@ -57,3 +57,19 @@ For the next release, give `--previous` the folder of the last one; gragas compu
 - git names no author for `release tag`: not ready.
 
 A project then takes the release by the hash of its content ([pinning a release](pinning-a-release.md)).
+
+## Opening the explorer
+
+The explorer shows a rulebook's rules in a browser. Run it in the rulebook's repo, or in a project that pins a release:
+
+```text
+gragas explorer --packaging standalone --out site
+```
+
+Then open `site/index.html`. It opens from the folder and needs no server.
+
+- In a rulebook the rules are its own files, and every page says that they are unreleased. In a project they are those of the pinned release.
+- For a site that serves the folder, give `--packaging iframe`, which keeps the data beside the page, or `--packaging element`, which has no page: load `gragas-element.js` with a module script and set `src` of `<gragas-explorer>` to the folder's URL, ending in `/`.
+- In a project with a report, `standalone` carries `.gragas/report.json` in the page, so whoever gets the folder can read it. The other two never carry it.
+- Keep `NOTICES.txt` with the folder wherever you copy it.
+- The next write replaces the files it made, also ones edited by hand, and names the edited ones. If another file is where one has to go, nothing is written.

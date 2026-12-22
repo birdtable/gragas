@@ -28,6 +28,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit --composite false --incremental false --listFiles -p tsconfig.json",
     "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "build:folder": "vite build --config vite.folder.config.ts",
     "test": "vitest run"
   },
   "dependencies": {

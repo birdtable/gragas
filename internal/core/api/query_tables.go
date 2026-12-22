@@ -78,7 +78,8 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return "", nil, unheld, err
 	}
-	trials, err := trialFiles(got.trials)
+	counted := releaseTrials(got.releaseContent, book.Rules)
+	trials, err := trialFiles(counted.Releases)
 	if err != nil {
 		return "", nil, unheld, err
 	}
@@ -86,9 +87,7 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// A release lists no history.jsonl: its bundle holds the history.
 	history, err := historyFiles(got.history)
 	unheld.History = got.fromTables
-	if got.fromTables && anyOnTrial(book.Rules) {
-		unheld.Trials = trialsUncounted("the pinned release holds no bundle, which is where they are counted")
-	}
+	unheld.Trials = counted.NotCounted
 	return "", append(append(files, facts...), history...), unheld, err
 }
 

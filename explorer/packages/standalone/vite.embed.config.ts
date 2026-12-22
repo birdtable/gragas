@@ -4,9 +4,10 @@
 // and refuses one that holds the here view (test/iframe-modules.test.ts).
 import { defineConfig } from "vite";
 import { embedComposition, embedPage } from "./embed-plugin.ts";
+import { noticesFile } from "./notices-file.ts";
 
 export default defineConfig({
-  plugins: [embedComposition(), embedPage()],
+  plugins: [embedComposition(), embedPage(), noticesFile()],
   base: "./",
   build: {
     outDir: "dist-embed",

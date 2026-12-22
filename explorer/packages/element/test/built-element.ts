@@ -60,3 +60,22 @@ export function builtElement(): Promise<string> {
   });
   return once;
 }
+
+let onePromise: Promise<string> | undefined;
+
+// The one file a plain page loads (vite.folder.config.ts), React inside.
+export function builtFolder(): Promise<string> {
+  const outDir = join(builtDir, "folder");
+  onePromise ??= build({
+    root,
+    configFile: `${root}vite.folder.config.ts`,
+    logLevel: "silent",
+    build: { outDir, emptyOutDir: true },
+  }).then(() => {
+    process.once("exit", () => {
+      rmSync(builtDir, { recursive: true, force: true });
+    });
+    return `/@fs${outDir}/gragas-element.js`;
+  });
+  return onePromise;
+}

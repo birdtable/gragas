@@ -36,13 +36,13 @@ Install the tool at the version the rulebook's tested set names. gragas installs
 ```yaml
 version: 1
 tool-paths:
-  /home/me/project:
+  /home/someone/project:
     golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint
 ```
 
-gragas starts no program below the project, not even one that the settings or the tools file names, directly or by a link. So a tool that runs on Node, such as ESLint, is installed in a folder of its own, outside every project, and named in `tool-paths`; the project's own copy in `node_modules` is for your own runs. It reads its configuration only behind the network block, so set `sandbox: netblock` ([settings](../settings.md) says where the block works).
+gragas starts no program below the project, not even one that the settings or the tools file names, directly or by a link. So a tool that runs on Node, such as ESLint, is installed in a folder of its own, outside every project, and named in `tool-paths`; the project's own copy in `node_modules` is for your own runs. It reads its configuration only behind the network block, so set `sandbox: netblock` (the [settings reference](../../../../docs/settings.md) says where the block works).
 
-Write the project's root as `pwd -P` prints it. [settings](../settings.md) gives the order in which gragas looks, and the tools file for a tool that every project shares.
+Write the project's root as `pwd -P` prints it. The [settings reference](../../../../docs/settings.md) gives the order in which gragas looks, and the tools file for a tool that every project shares.
 
 Then `gragas tools` lists each tool with its version and its plugin.
 

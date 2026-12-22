@@ -102,6 +102,13 @@
       "points": 6
     },
     {
+      "command": "explorer",
+      "covers": ["explorer"],
+      "seed": "explored",
+      "args": ["explorer", "--packaging", "iframe", "--out", "site"],
+      "points": 6
+    },
+    {
       "command": "upgrade",
       "covers": ["upgrade"],
       "seed": "behind",

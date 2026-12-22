@@ -537,6 +537,26 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-explorer:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/explorer/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/explorer$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-fetch:
           list-mode: lax
           files: ["**/internal/cli/cmd/fetch/**"]
@@ -545,6 +565,26 @@ linters:
               desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
           allow:
             - github.com/birdtable/gragas/internal/cli/cmd/fetch$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-handbook:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/handbook/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/handbook$
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$

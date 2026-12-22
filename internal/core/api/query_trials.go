@@ -60,6 +60,17 @@ func anyOnTrial(rules []model.Rule) bool {
 	return slices.ContainsFunc(rules, func(r model.Rule) bool { return r.Status == model.Trial })
 }
 
+// releaseTrials are the releases that shipped each rule of rules on trial, as
+// the bundle of the release c lists them. A release with no bundle lists none,
+// which is said where a rule is on trial.
+func releaseTrials(c releaseContent, rules []model.Rule) model.Trials {
+	out := model.Trials{Releases: c.trials}
+	if c.fromTables && anyOnTrial(rules) {
+		out.NotCounted = trialsUncounted("the pinned release holds no bundle, which is where they are counted")
+	}
+	return out
+}
+
 // bookTrials are the release tags that shipped each rule of book now on trial,
 // in version order, as the gate's trial window counts them
 // (release.TrialShipped). dir is the folder of the rulebook at root. With no
@@ -111,13 +122,17 @@ func bookTrials(ctx context.Context, p port.Ports, root model.Root, dir string, 
 // trialsStopped is err, which stopped the count of releases, as why they were
 // not counted where git says so, and as the run's failure where it does not.
 func trialsStopped(err error) (model.Trials, error) {
+	published := trialsUncounted("git did not answer for the repository's history", "gragas query says why")
+	if errors.Is(err, port.ErrNoRev) {
+		published = trialsUncounted("git holds no such commit here", "gragas query says why")
+	}
 	if r, ok := AsRefusal(err); ok {
 		// A clone cut short lacks its tags' history and may lack the tags.
 		way := strings.ReplaceAll(strings.Join(r.Steps(), ", then "), "--unshallow", "--unshallow --tags")
-		return model.Trials{NotCounted: trialsUncounted(r.Observed(), way)}, nil
+		return model.Trials{NotCounted: trialsUncounted(r.Observed(), way), Published: published}, nil
 	}
 	if errors.Is(err, port.ErrUnavailable) || errors.Is(err, port.ErrNoRev) {
-		return model.Trials{NotCounted: trialsUncounted(err.Error())}, nil
+		return model.Trials{NotCounted: trialsUncounted(err.Error()), Published: published}, nil
 	}
 	return model.Trials{}, fmt.Errorf("count the releases of the rules on trial: %w", err)
 }

@@ -264,6 +264,7 @@ export default [
     ignores: [
       "**/dist/**",
       "**/dist-embed/**",
+      "**/dist-folder/**",
       // A coverage run's report, at the workspace root; views/coverage is source.
       "coverage/**",
       "**/.cache/**",

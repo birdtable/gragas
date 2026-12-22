@@ -8,6 +8,7 @@ import { playwright } from "@vitest/browser-playwright";
 import {
   builtDir,
   builtElement,
+  builtFolder,
   builtImports,
 } from "./packages/element/test/built-element.ts";
 import { noEffectCss } from "./packages/element/vite.config.ts";
@@ -156,6 +157,7 @@ function browserProject(
           freePort,
           builtElement,
           builtEmbed,
+          builtFolder,
           reducedMotion,
           systemScheme,
         },
