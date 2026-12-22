@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-sql/ddl"
 	testenv "github.com/birdtable/go-testkit"
 
@@ -658,15 +659,11 @@ func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
 // file a Load opens.
 func TestAPrivateCopyIsThisAccountsAlone(t *testing.T) {
 	t.Parallel()
-	testenv.Modes(t)
 	dir := t.TempDir()
 	if err := private(dir, strings.NewReader("whole")); err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Lstat(filepath.Join(dir, privateName))
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("the private copy is %v, %v; want mode 0600", info, err)
-	}
+	trusttest.Perm(t, filepath.Join(dir, privateName), 0o600)
 }
 
 // TestAPrivateCopyIsWrittenWhereNothingIs: a file or a link at the private
