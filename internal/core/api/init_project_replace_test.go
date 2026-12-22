@@ -150,10 +150,12 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 		other string // the rulebook the form names, when not the pin's
 		again bool   // the form names the pinned release
 		says  string
+		hint  string // what a refusal says to do, when the row holds it
 	}{
-		"a lock beside it":    {tree: sourceTree(), pin: handPin(sum), lock: "{}\n", says: "already there"},
-		"a built release":     {tree: built, pin: handPin(builtSum), says: "already there"},
-		"another tree":        {tree: sourceTree(), pin: handPin("t2:" + strings.Repeat("0", 64)), says: "hash-mismatch"},
+		"a lock beside it": {tree: sourceTree(), pin: handPin(sum), lock: "{}\n", says: "already there"},
+		"a built release":  {tree: built, pin: handPin(builtSum), says: "already there"},
+		"another tree": {tree: sourceTree(), pin: handPin("t2:" + strings.Repeat("0", 64)), says: "hash-mismatch",
+			hint: "hold .gragas/pin.json: content_hash to the content hash"},
 		"a release not there": {tree: sourceTree(), pin: strings.Replace(handPin(sum), "0.8.0", "0.7.0", 1), says: "0.7.0"},
 		"a folder":            {tree: sourceTree(), pin: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n", says: "already there"},
 		"a pin refused":       {tree: sourceTree(), pin: "x", says: "already there"},
@@ -183,6 +185,9 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 			}
 			if out.Word == model.Done || !strings.Contains(said, c.says) {
 				t.Errorf("ends %s, saying %q, want it to say %q", out.Word, said, c.says)
+			}
+			if ref, _, _ := coreapi.RefusalOf(out.Cause); c.hint != "" && (ref == nil || !strings.HasPrefix(ref.Hint(), c.hint)) {
+				t.Errorf("ends with %+v, want what to do as %q", ref, c.hint)
 			}
 			if got := heldFiles(t, w, root); !maps.Equal(got, files) {
 				t.Errorf("the project now holds %v", got)

@@ -17,6 +17,9 @@ import (
 type left struct {
 	why     string
 	refused bool
+	// way is wayOut's words for a refusal that no content hash mends, ""
+	// for any other.
+	way string
 	// unfetched says the release was left out only because the releases
 	// cache does not hold it, which a fetch mends.
 	unfetched bool
@@ -38,7 +41,7 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 		if err != nil {
 			return c, err
 		}
-		c.Parent, c.ParentWhy, c.ParentRefused = f, out.why, out.refused
+		c.Parent, c.ParentWhy, c.ParentRefused, c.ParentWay = f, out.why, out.refused, out.way
 		if out.unfetched {
 			c.ParentFetch = FetchParentLine
 		}
@@ -53,9 +56,10 @@ func composedOf(ctx context.Context, p port.Ports, rs Releases, b model.Book) (f
 			continue
 		}
 		if c.ImportWhy == nil {
-			c.ImportWhy, c.ImportRefused = map[string]string{}, map[string]bool{}
+			c.ImportWhy, c.ImportRefused, c.ImportWay = map[string]string{}, map[string]bool{}, map[string]string{}
 		}
 		c.ImportWhy[pin.name()] = out.why
+		c.ImportWay[pin.name()] = out.way
 		c.ImportRefused[pin.name()] = out.refused
 	}
 	return c, nil
@@ -92,7 +96,7 @@ func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*for
 		if why == "" {
 			why = pe.Msg
 		}
-		return nil, left{why: why, refused: RefusedRelease(err)}, nil
+		return nil, left{why: why, refused: RefusedRelease(err), way: wayOut(err, pin.rulebook, "")}, nil
 	}
 	if err != nil {
 		return nil, left{}, err
