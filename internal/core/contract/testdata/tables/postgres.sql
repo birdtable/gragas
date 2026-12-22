@@ -381,6 +381,14 @@ CREATE TABLE IF NOT EXISTS scopes (
 COMMENT ON TABLE scopes IS E'scopes are the places a rule applies: a set of tags a package or a file must hold, or must not.';
 COMMENT ON COLUMN scopes.scope_id IS E'the scope''s own name, assigned in the rulebook';
 COMMENT ON COLUMN scopes.description IS E'where it applies';
+CREATE TABLE IF NOT EXISTS settings (
+  name TEXT NOT NULL CHECK (name IN ('copy_threshold_rows', 'size_guard_tokens')),
+  value BIGINT NOT NULL CHECK (value >= 1),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE settings IS E'settings are the settings a rulebook sets for the projects it judges, each over gragas''s own value.';
+COMMENT ON COLUMN settings.name IS E'the setting';
+COMMENT ON COLUMN settings.value IS E'the setting''s value: a number of 1 or more';
 CREATE TABLE IF NOT EXISTS sources (
   source_id TEXT NOT NULL CHECK (source_id <> ''),
   kind TEXT NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),

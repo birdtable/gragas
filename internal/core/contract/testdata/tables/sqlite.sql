@@ -247,6 +247,11 @@ CREATE TABLE IF NOT EXISTS scopes (
   description TEXT NOT NULL CHECK (description <> ''),
   PRIMARY KEY (scope_id)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS settings (
+  name TEXT NOT NULL CHECK (name IN ('copy_threshold_rows', 'size_guard_tokens')),
+  value INTEGER NOT NULL CHECK (value >= 1),
+  PRIMARY KEY (name)
+) STRICT;
 CREATE TABLE IF NOT EXISTS sources (
   source_id TEXT NOT NULL CHECK (source_id <> ''),
   kind TEXT NOT NULL CHECK (kind IN ('standard', 'guide', 'study', 'incident', 'decision-record', 'vendor-document', 'own-decision')),
