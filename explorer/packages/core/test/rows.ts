@@ -186,9 +186,9 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
         tool: t.tool,
         version: t.version,
       })),
-      plugins: bundle.adapters_used.map((a) => ({
-        name: a.tool,
-        version: a.adapter_version,
+      "tool-adapters": bundle.tested_set.adapters.map((a) => ({
+        tool: a.adapter,
+        version: a.version,
       })),
       "checker-tools": bundle.checker_code.map((c) => ({
         checker: c.name,

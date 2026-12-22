@@ -1,6 +1,7 @@
 // The tools view's selectors: each tool with its tested and adapter versions,
-// its entries and the rules that hold each, and a standing bar per tool. Pure, so a node test judges it; the page draws what
-// comes back and computes no standing (web.structure.4).
+// its entries and the rules that hold each, and a standing bar per tool. Pure,
+// so a node test judges it; the page draws what comes back and computes no
+// standing (web.structure.4).
 //
 // It reads the page's rows and the tools its preset documents name. An entry is a tool's config line: its tool,
 // its key and the kind of target it sits on. Entries a rule holds at rung 0 are
@@ -67,7 +68,7 @@ export interface ToolRow {
   readonly tool: string;
   /** The version the release was proven on. */
   readonly version: Dashable<string>;
-  /** The version of the plugin of the tool's name, as the lock resolves it. */
+  /** The version of the adapter of the tool's name it was tested with. */
   readonly adapter: Dashable<string>;
   readonly entries: number;
   readonly rules: number;
@@ -146,7 +147,9 @@ function toolRows(
 ): ToolRow[] {
   const standingOf = new Map(rows.rules.map((r) => [r.id, r.standing]));
   const tested = new Map(rows["tool-tested"].map((t) => [t.tool, t.version]));
-  const locked = new Map(rows.plugins.map((p) => [p.name, p.version]));
+  const adapters = new Map(
+    rows["tool-adapters"].map((a) => [a.tool, a.version]),
+  );
   const names = new Set<string>([
     ...tested.keys(),
     ...documents.presets.map((p) => p.tool),
@@ -165,7 +168,7 @@ function toolRows(
     return {
       tool,
       version: dashable(tested.get(tool), "absent.none-recorded"),
-      adapter: dashable(locked.get(tool), "absent.none-recorded"),
+      adapter: dashable(adapters.get(tool), "absent.none-recorded"),
       entries: own.length,
       rules: rules.size,
       standings: standingOrder.flatMap((standing) => {

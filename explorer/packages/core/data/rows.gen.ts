@@ -181,9 +181,9 @@ export const RowsDocument = z.strictObject({
         "version": z.string(),
       }),
     ),
-    "plugins": z.array(
+    "tool-adapters": z.array(
       z.strictObject({
-        "name": z.string(),
+        "tool": z.string(),
         "version": z.string(),
       }),
     ),
