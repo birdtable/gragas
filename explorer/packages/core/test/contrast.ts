@@ -97,13 +97,11 @@ export function measured(rule: string, el: Element): boolean {
 /** The reasons of layout alone for which the engine leaves a pair undecided,
  * by its own messageKey, that the measure here decides. A closed list: under
  * any other reason something may lie between the text and its ground.
+ * Seen on the hosted Mac, whose system font draws a line 21 pixels high in a
+ * box of 20: the text's line is a pixel higher than its box.
  * pseudoContent never goes on it: a pseudo-element, like a box that takes no
  * pointer, is not seen by the hit test below (uncovered). */
-export const layoutReasons: readonly string[] = [
-  "elmPartiallyObscured",
-  "elmPartiallyObscuring",
-  "bgOverlap",
-];
+export const layoutReasons: readonly string[] = ["elmPartiallyObscured"];
 
 /** Whether nothing lies over the text, or between it and `painter`: at the
  * middle and both ends of every box of it, the first thing hit is the element
