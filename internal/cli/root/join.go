@@ -100,21 +100,23 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	return got, ref, nil
 }
 
-// HoldsRulebook is whether the working folder itself holds a rulebook.yaml:
-// one stat of the folder, nothing listed below it.
+// HoldsRulebook is whether the working folder itself holds a rulebook.jsonl or a
+// rulebook.yaml: a stat of each, nothing listed below the folder.
 func (k kitSession) HoldsRulebook(context.Context) (bool, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		return false, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	_, err = k.s.p.World.Tree.Stat(root, "rulebook.yaml")
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+	for _, name := range []string{"rulebook.jsonl", "rulebook.yaml"} {
+		_, err = k.s.p.World.Tree.Stat(root, name)
+		if err == nil {
+			return true, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return false, fmt.Errorf("stat %s: %w", name, err)
+		}
 	}
-	if err != nil {
-		return false, fmt.Errorf("stat rulebook.yaml: %w", err)
-	}
-	return true, nil
+	return false, nil
 }
 
 // HoldsPin is whether a project's pin lies in the working folder or above it,

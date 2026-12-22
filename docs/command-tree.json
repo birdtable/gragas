@@ -602,7 +602,7 @@
         {
           "name": "part",
           "type": "string",
-          "default": "core",
+          "default": "base",
           "usage": "The slug of the first part"
         },
         {

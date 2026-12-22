@@ -7,7 +7,6 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -17,7 +16,7 @@ func initForm() model.InitForm {
 		Name: "demo", Kind: model.KindBase, Version: "1.0.0", Language: "en",
 		Licences: model.Licences{Rules: "CC-BY-4.0", Presets: "MIT"}, Owners: []string{"team-a"},
 		Governance: model.Governance{Contribution: model.ContributionProposals, DecisionRequired: true, TrialReleases: 3, ReviewDays: 90},
-		Layer:      model.Named{Slug: "core", Name: "Core"}, Part: model.Named{Slug: "core", Name: "Core"},
+		Layer:      model.Named{Slug: "core", Name: "Core"}, Part: model.Named{Slug: "base", Name: "Base"},
 	}
 }
 
@@ -30,7 +29,7 @@ func initWorld(t *testing.T) (*porttest.World, model.Root) {
 func initWorldWith(t *testing.T, files map[string]string) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/history.schema.json")
+	w.SeedSchemas("v3/history.schema.json")
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	root := w.Seed("repo", files)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
@@ -46,14 +45,14 @@ func newInit(t *testing.T, w *porttest.World, root model.Root, f model.InitForm)
 	return c
 }
 
-// TestInitWritesIdentityStructureAndTheFirstHistoryLine: an empty folder gets
-// the two files and a first history line that is a literal expected one, the
-// agreed command in it.
-func TestInitWritesIdentityStructureAndTheFirstHistoryLine(t *testing.T) {
+// TestInitWritesItsTablesAndTheFirstHistoryLine: an empty folder gets the table
+// files, a row a line, and a first history line that is a literal expected one,
+// the agreed command in it.
+func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out := newInit(t, w, root, initForm()).Apply(t.Context(), "")
-	if out.Word != model.Done || out.Nothing || len(out.Changes) != 4 {
+	if out.Word != model.Done || out.Nothing || len(out.Changes) != 7 {
 		t.Fatalf("outcome = %+v", out)
 	}
 	plan := string(out.Plan.Digest)
@@ -62,15 +61,21 @@ func TestInitWritesIdentityStructureAndTheFirstHistoryLine(t *testing.T) {
 	if got, _ := w.File(root, "history.jsonl"); strings.TrimSuffix(got, "\n") != want {
 		t.Fatalf("history.jsonl = %q\nwant       %q", got, want)
 	}
-	if got, _ := w.File(root, "rulebook.yaml"); !strings.Contains(got, "version: 1.0.0\n") || !strings.Contains(got, "kind: base\n") {
-		t.Fatalf("rulebook.yaml = %q", got)
+	for name, want := range map[string]string{
+		"rulebook.jsonl": `{"checker_proof":null,"checker_second_reviewer":false,"contract":2,"contribution":"proposals","decision_required":true,"docs_url":null,` +
+			`"kind":"base","language":"en","licence_checker_code":null,"licence_presets":"MIT","licence_rules":"CC-BY-4.0","name":"demo","reasoning_words":0,` +
+			`"review_days":90,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":3,"version":"1.0.0"}` + "\n",
+		"rulebook_owners.jsonl":  `{"checker_publishers":false,"owner_id":"team-a"}` + "\n",
+		"tags.jsonl":             `{"description":"Core","dimension_id":"layer","tag_id":"core"}` + "\n" + `{"description":"Base","dimension_id":"part","tag_id":"base"}` + "\n",
+		"tag_relations.jsonl":    `{"related_tag_id":"core","relation":"implies","tag_id":"base"}` + "\n",
+		"rulebook_extends.jsonl": "",
+	} {
+		if got, _ := w.File(root, name); got != want {
+			t.Errorf("%s = %q\nwant %q", name, got, want)
+		}
 	}
 	if got, _ := w.File(root, ".gitattributes"); got != "/history.jsonl merge=union\n" {
 		t.Fatalf(".gitattributes = %q", got)
-	}
-	l, err := format.Load(t.Context(), w.Ports().Tree, w.Ports().Schema, root)
-	if err != nil || len(l.Findings) != 0 {
-		t.Fatalf("Load = %+v, %v", l, err)
 	}
 }
 
@@ -123,11 +128,11 @@ func TestInitDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out, ok := newInit(t, w, root, initForm()).Preview(t.Context())
-	if !ok || len(out.Plan.Files) != 3 || out.Plan.Digest == "" {
+	if !ok || len(out.Plan.Files) != 6 || out.Plan.Digest == "" {
 		t.Fatalf("preview = %+v, ok %v", out, ok)
 	}
-	if _, there := w.File(root, "rulebook.yaml"); there {
-		t.Fatal("the dry run wrote rulebook.yaml")
+	if _, there := w.File(root, "rulebook.jsonl"); there {
+		t.Fatal("the dry run wrote rulebook.jsonl")
 	}
 }
 
@@ -192,13 +197,11 @@ func TestInitRefusesAFormWithAFlagToChange(t *testing.T) {
 	}
 }
 
-// TestEveryFormInitAcceptsIsARulebookTheSchemaAccepts: a form the init
-// takes writes files that load with no finding, and a form with a version, a
-// part or a name the schema would refuse is refused by init, naming
-// the flag, so no rulebook is made that validate then rejects. Planted
-// failure: a version written unquoted that holds a newline, which injects a
-// key.
-func TestEveryFormInitAcceptsIsARulebookTheSchemaAccepts(t *testing.T) {
+// TestEveryFormInitAcceptsIsWritten: a form the init takes is applied, and a
+// form with a version, a part or a name the store would refuse is refused by
+// init, naming the flag, so no rulebook is made that validate then rejects; the
+// journeys of init read the applied ones back through the store.
+func TestEveryFormInitAcceptsIsWritten(t *testing.T) {
 	t.Parallel()
 	hash := model.Digest("sha256:" + strings.Repeat("c", 64))
 	overlay := func(edit func(*model.Extends)) model.InitForm {
@@ -224,6 +227,7 @@ func TestEveryFormInitAcceptsIsARulebookTheSchemaAccepts(t *testing.T) {
 		{"an overlay", overlay(func(*model.Extends) {}), ""},
 		{"an overlay with a location for a name", overlay(func(e *model.Extends) { e.Rulebook = "example.test/rules/base" }), ""},
 		{"an import of two parts", imported(func(*model.Import) {}), ""},
+		{"a layer and a part of one name", func() model.InitForm { f := initForm(); f.Part.Slug = f.Layer.Slug; return f }(), "--part"},
 		{"a parent version that is two numbers", overlay(func(e *model.Extends) { e.Version = "1.0" }), "--parent-version"},
 		{"a parent version with a newline", overlay(func(e *model.Extends) { e.Version = "1.0.0\nowners: []" }), "--parent-version"},
 		{"a parent name with a newline", overlay(func(e *model.Extends) { e.Rulebook = "base\nx: y" }), "--parent"},
@@ -235,7 +239,7 @@ func TestEveryFormInitAcceptsIsARulebookTheSchemaAccepts(t *testing.T) {
 		{"an import name with a control character", imported(func(i *model.Import) { i.Rulebook = "ot\x00her" }), "--import"},
 	} {
 		w := porttest.NewWorld(t)
-		w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/history.schema.json")
+		w.SeedSchemas("v3/history.schema.json")
 		w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 		root := w.Seed("repo", map[string]string{})
 		w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
@@ -252,11 +256,6 @@ func TestEveryFormInitAcceptsIsARulebookTheSchemaAccepts(t *testing.T) {
 		}
 		if out := c.Apply(t.Context(), ""); out.Word != model.Done {
 			t.Errorf("%s: apply = %+v", tc.name, out)
-			continue
-		}
-		loaded, err := format.Load(t.Context(), w.Ports().Tree, w.Ports().Schema, root)
-		if err != nil || len(loaded.Findings) != 0 {
-			t.Errorf("%s: the files init wrote load with err %v and findings %+v", tc.name, err, loaded.Findings)
 		}
 	}
 }

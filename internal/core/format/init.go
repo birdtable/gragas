@@ -12,8 +12,12 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// InitFiles are the files init writes, in the order they are written.
-func InitFiles() []string { return []string{IdentityFile, StructureFile} }
+// InitFiles are the table files init may write, in the order they are written:
+// a table with no row has no file.
+func InitFiles() []string {
+	return []string{"rulebook.jsonl", "rulebook_owners.jsonl", "rulebook_extends.jsonl", "rulebook_imports.jsonl",
+		"dimensions.jsonl", "tags.jsonl", "tag_relations.jsonl"}
+}
 
 // InitProblem is the first thing wrong with the form, "" when there is none.
 // It is a sentence for a person that names the flag to change.
@@ -47,22 +51,10 @@ func InitProblem(f model.InitForm) string {
 		return importProblem(f.Imports)
 	case !slugRE.MatchString(f.Layer.Slug) || !partRE.MatchString(f.Part.Slug):
 		return "the first layer is a slug and the first part lowercase letters only (--layer, --part)"
+	case f.Layer.Slug == f.Part.Slug:
+		return "the first layer and the first part are both " + fmt.Sprintf("%q", f.Part.Slug) + ", and a tag has one name (--layer, --part)"
 	}
 	return ""
-}
-
-// PlanRulebookInit is the init of a rulebook: the identity and the structure
-// the form makes, with the rulebook as no rule yet. The files hold what a
-// reader of the format reads back, and the same form gives the same bytes.
-// It reads nothing and decides nothing of what is already in the folder.
-func PlanRulebookInit(f model.InitForm) ([]model.Target, error) {
-	if p := InitProblem(f); p != "" {
-		return nil, errors.New(p)
-	}
-	return []model.Target{
-		{Path: IdentityFile, Data: []byte(identityText(f))},
-		{Path: StructureFile, Data: []byte(structureText(f))},
-	}, nil
 }
 
 // InitEntry is the first history entry of a rulebook: the entity names the
@@ -78,7 +70,7 @@ func InitRecord(tree port.Tree, schema port.Schema, root model.Root, f model.Ini
 	return HistoryRecord(tree, schema, root, Loaded{}, InitEntry(f))
 }
 
-// InitInputs reads the four files init could meet, for the plan's input
+// InitInputs reads the files init could meet, for the plan's input
 // set: the digest of each, the empty digest for one that is not there.
 func InitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
 	var out []model.Input
@@ -139,58 +131,6 @@ func partProblem(parts []string) string {
 func hasControl(s string) bool {
 	return strings.ContainsFunc(s, unicode.IsControl)
 }
-
-func identityText(f model.InitForm) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "format: %d\nname: %s\nversion: %s\nkind: %s\nlicences:\n  rules: %s\n", model.FormatVersion, f.Name, f.Version, f.Kind, q(f.Licences.Rules))
-	if f.Licences.CheckerCode != "" {
-		fmt.Fprintf(&b, "  checker_code: %s\n", q(f.Licences.CheckerCode))
-	}
-	if f.Licences.Presets != "" {
-		fmt.Fprintf(&b, "  presets: %s\n", q(f.Licences.Presets))
-	}
-	fmt.Fprintf(&b, "language: %s\n", f.Language)
-	if f.DocsURL != "" {
-		fmt.Fprintf(&b, "docs_url: %s\n", q(f.DocsURL))
-	}
-	if e := f.Extends; e != nil {
-		fmt.Fprintf(&b, "extends:\n  rulebook: %s\n  version: %s\n", q(e.Rulebook), e.Version)
-		if e.Source != "" {
-			fmt.Fprintf(&b, "  source: %s\n", q(e.Source))
-		}
-		if e.ContentHash != "" {
-			fmt.Fprintf(&b, "  content_hash: %s\n", q(string(e.ContentHash)))
-		}
-	}
-	if len(f.Imports) > 0 {
-		b.WriteString("imports:\n")
-	}
-	for _, i := range f.Imports {
-		fmt.Fprintf(&b, "  - rulebook: %s\n    version: %s\n    parts:\n", q(i.Rulebook), i.Version)
-		for _, p := range i.Parts {
-			fmt.Fprintf(&b, "      - %s\n", q(p))
-		}
-		if i.Source != "" {
-			fmt.Fprintf(&b, "    source: %s\n", q(i.Source))
-		}
-		fmt.Fprintf(&b, "    content_hash: %s\n", q(string(i.ContentHash)))
-	}
-	b.WriteString("owners:\n")
-	for _, o := range f.Owners {
-		fmt.Fprintf(&b, "  - %s\n", q(o))
-	}
-	g := f.Governance
-	fmt.Fprintf(&b, "governance:\n  contribution: %s\n  decision_required: %t\n  trial_releases: %d\n  review_days: %d\n", g.Contribution, g.DecisionRequired, g.TrialReleases, g.ReviewDays)
-	return b.String()
-}
-
-func structureText(f model.InitForm) string {
-	return fmt.Sprintf("format: %d\nlayers:\n  - slug: %s\n    name: %s\n    parts:\n      - slug: %s\n        name: %s\n        concerns: []\nkinds: []\n",
-		model.FormatVersion, f.Layer.Slug, q(f.Layer.Name), f.Part.Slug, q(f.Part.Name))
-}
-
-// q is s as a YAML double-quoted scalar, which a JSON string always is.
-func q(s string) string { return fmt.Sprintf("%q", s) }
 
 // The shapes the schemas hold a name, a version, a language and a part to.
 var (

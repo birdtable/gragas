@@ -38,6 +38,13 @@ func required(column, comment string) ddl.Column {
 	return ddl.Column{Name: column, Type: ddl.Text, Check: column + " <> ''", Comment: comment}
 }
 
+// optionalOf is oneOf in a column that may be null.
+func optionalOf(column, comment string, values ...string) ddl.Column {
+	c := oneOf(column, comment, values...)
+	c.Nullable = true
+	return c
+}
+
 // optional is a text column that is null or not empty.
 func optional(column, comment string) ddl.Column {
 	return ddl.Column{Name: column, Type: ddl.Text, Nullable: true, Check: column + " <> ''", Comment: comment}

@@ -5,5 +5,5 @@ gragas  v1.2.3 (abc1234) go<version>
 Add these to the rulebook:
   git ignore        .gragas/state.yaml
 
-  done       4 files written, run <id>
+  done       7 files written, run <id>
 --- stderr

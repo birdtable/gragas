@@ -9,8 +9,8 @@ import (
 
 // TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables: the rulebook row
 // of each kind, an owner, an extended and an imported rulebook, and a tested
-// tool and plugin load. A kind that is none of the five, a contract below 1, a
-// rulebook named twice as an owner, as the one extended or as an import, and a
+// tool and plugin load. A kind that is none of the five, a contract, a count of
+// trial releases or of review days below 1, a rulebook named twice as an owner, as the one extended or as an import, and a
 // tool tested twice are refused.
 // Risk: a closed set drifts from the model's, or a key lets one fact be kept
 // twice.
@@ -73,6 +73,13 @@ func TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables(t *testing.T) {
 	}
 	if got := loaded(tb, []row{own("base", 0)}); !strings.Contains(got, "at least 1") {
 		t.Errorf("a contract of 0 loaded: %q", got)
+	}
+	for _, column := range []string{"trial_releases", "review_days"} {
+		r := own("base", 1)
+		r[column] = 0
+		if got := loaded(tb, []row{r}); !strings.Contains(got, "at least 1") {
+			t.Errorf("a %s of 0 loaded: %q", column, got)
+		}
 	}
 }
 

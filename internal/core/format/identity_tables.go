@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -31,6 +32,12 @@ func rulebookColumns() (text, numbers, flags []string) {
 		[]string{"checker_second_reviewer", "decision_required"}
 }
 
+// rulebookNullable are the text columns of the rulebook table that may be NULL,
+// each read as "".
+func rulebookNullable() []string {
+	return []string{"min_engine", "docs_url", "explorer_url", "checker_proof", "licence_checker_code", "licence_presets"}
+}
+
 // readIdentity is the rulebook's identity as its tables hold it. The rulebook
 // table has exactly one row; none or two is ErrBadTables, and so is a language
 // that is no language tag: nothing fills one in. The tables have no committed
@@ -44,6 +51,10 @@ func readIdentity(ctx context.Context, rb port.Rulebook) (model.RulebookIdentity
 		if err := step(ctx, rb, &id); err != nil {
 			return model.RulebookIdentity{}, err
 		}
+	}
+	// a rulebook that names no engine, tool or plugin was tested on nothing
+	if t := id.Tested; t.MinEngine == "" && len(t.Tools) == 0 && len(t.Plugins) == 0 {
+		id.Tested = nil
 	}
 	return id, nil
 }
@@ -71,8 +82,7 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 		case i < len(texts):
 			var v string
 			v, ok = c.(string)
-			// only the two addresses may be NULL
-			ok = ok || c == nil && (name == "docs_url" || name == "explorer_url")
+			ok = ok || c == nil && slices.Contains(rulebookNullable(), name)
 			text[name] = v
 		case i < len(texts)+len(numbers):
 			var v int64
@@ -169,7 +179,8 @@ func readImports(ctx context.Context, rb port.Rulebook, id *model.RulebookIdenti
 		if !okOther || !okTake || !known {
 			return fmt.Errorf("%w: what rulebook_imports takes, row %d, names no import or is not text", ErrBadTables, i+1)
 		}
-		id.Imports[j].Parts = append(id.Imports[j].Parts, take)
+		// a take is written dimension:name, and a part is its name alone
+		id.Imports[j].Parts = append(id.Imports[j].Parts, strings.TrimPrefix(take, "part:"))
 	}
 	return nil
 }

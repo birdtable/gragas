@@ -64,7 +64,7 @@ func projectUsageFlags() []string {
 }
 
 // TestInitThenValidateEndsDoneWithZeroRules: in an empty folder init --apply
-// writes identity, structure and a first history line, validate reads them
+// writes the tables and a first history line, validate reads them
 // back and ends done with no rule, and a second init ends not ready, already a
 // rulebook (spec S67; the zero-rule rulebook the format now allows).
 func TestInitThenValidateEndsDoneWithZeroRules(t *testing.T) {
@@ -158,7 +158,7 @@ var moments = regexp.MustCompile(`"(at|run|when|plan)":\s*("[^"]*"|[0-9]+)`)
 func writtenBy(t *testing.T, dir string) string {
 	t.Helper()
 	var out strings.Builder
-	for _, name := range []string{"rulebook.yaml", "structure.yaml", "history.jsonl"} {
+	for _, name := range []string{"rulebook.jsonl", "rulebook_owners.jsonl", "dimensions.jsonl", "tags.jsonl", "tag_relations.jsonl", "history.jsonl"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatalf("init wrote no %s: %v", name, err)
@@ -249,13 +249,21 @@ func TestInitAnOverlayNeedsTheHashOfItsParentsRelease(t *testing.T) {
 		if r := initRun(t, dir, "80", args...); r.code != 0 {
 			t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 		}
-		b, err := os.ReadFile(filepath.Join(dir, "rulebook.yaml"))
-		if err != nil {
-			t.Fatal(err)
+		if v := validateRun(t, dir, "80"); v.code != 0 {
+			t.Fatalf("validate: exit %d\n%s%s", v.code, v.stdout, v.stderr)
 		}
-		for _, want := range []string{`content_hash: "` + hashA + `"`, `content_hash: "` + hashB + `"`, `rulebook: "other"`} {
-			if !strings.Contains(string(b), want) {
-				t.Errorf("rulebook.yaml lacks %s:\n%s", want, b)
+		for name, wants := range map[string][]string{
+			"rulebook_extends.jsonl": {`"content_hash":"` + hashA + `"`},
+			"rulebook_imports.jsonl": {`"content_hash":"` + hashB + `"`, `"other_rulebook":"other"`, `"takes":["part:go","part:ts"]`},
+		} {
+			b, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range wants {
+				if !strings.Contains(string(b), want) {
+					t.Errorf("%s lacks %s:\n%s", name, want, b)
+				}
 			}
 		}
 	})
@@ -280,8 +288,8 @@ func TestInitAnOverlayNeedsTheHashOfItsParentsRelease(t *testing.T) {
 			if r.code == 0 || !strings.Contains(r.stdout+r.stderr, tc.flag) {
 				t.Fatalf("exit %d, want a usage line naming %s\n%s%s", r.code, tc.flag, r.stdout, r.stderr)
 			}
-			if _, err := os.Stat(filepath.Join(dir, "rulebook.yaml")); err == nil {
-				t.Error("a refused init wrote rulebook.yaml")
+			if _, err := os.Stat(filepath.Join(dir, "rulebook.jsonl")); err == nil {
+				t.Error("a refused init wrote rulebook.jsonl")
 			}
 		})
 	}
