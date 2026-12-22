@@ -130,7 +130,10 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	ends(t, "upgrade with the pin at the lock's release", newest, 6, "release 1.0.0 is the target: the newest the source lists",
 		"moves from release 0.9.0 to 1.0.0, held to content_hash", "nothing was changed")
 	goldenShown(t, "upgrade-newest-80", scrub(transcript([]string{"upgrade"}, newest), dir))
-	ends(t, "upgrade to the lock's release", run(t, dir, env, "upgrade", "--to", "0.9.0"), 0, "done", "nothing to upgrade", "the source lists release 1.0.0")
+	toLocked := []string{"upgrade", "--to", "0.9.0"}
+	locked := run(t, dir, env, toLocked...)
+	ends(t, "upgrade to the lock's release", locked, 0, "done", "nothing to upgrade", "the source lists release 1.0.0")
+	goldenShown(t, "upgrade-to-locked-80", scrub(transcript(toLocked, locked), dir))
 	ends(t, "upgrade to a release not listed", run(t, dir, env, "upgrade", "--to", "2.0.0"), 5, "refused", "lists no release 2.0.0", "as 1.0.0")
 	ends(t, "upgrade to no release", run(t, dir, env, "upgrade", "--to", ""), 2, "--to is empty")
 	if now := filesBelow(t, dir); !maps.Equal(now, unchanged) {
