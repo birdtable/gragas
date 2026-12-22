@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d62c7a000d02ecf7d3c129be4f865df991f4e7a0cd78b54ff58884523ce96dd0`
+Listing digest: `sha256:d9f5c8a0f84ea7968034bfd42a466ec5e540c229a9ab8e2ae3b52be704d4e9ee`
 
-Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
+Listing sum: `f70e34d0e5149b2d95f3c52db7732c4b1e1e40820116d2398b0bc4c4af15856f`
 
 ## internal/port
 
@@ -197,7 +197,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 
 ## internal/model
 
-735 exported names.
+737 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -293,8 +293,8 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `ClosedByHand` (const) **experimental**: `WaiverWhy = "by-hand"` - The reasons a waiver closes.
 - `ClosedOrphaned` (const) **experimental**: `WaiverWhy = "orphaned"` - The reasons a waiver closes.
 - `ClosedRedundant` (const) **experimental**: `WaiverWhy = "redundant"` - The reasons a waiver closes.
-- `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one.
-- `Closing.Next` (method) **experimental**: `func() string` - Next is the line to type, empty when the word has none.
+- `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one, or the lines, one a step.
+- `Closing.Next` (method) **experimental**: `func() []string` - Next is the lines to type, one a step, a copy; empty when the word has none.
 - `Closing.What` (method) **experimental**: `func() string` - What is the sentence beside the word.
 - `Closing.Word` (method) **experimental**: `func() Word` - Word is the closing word.
 - `Column` (type) **experimental**: `struct{Title string; Priority int}` - Column is one column of a Table.
@@ -586,11 +586,11 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `Must` (const) **experimental**: `Strength = "must"` - The three strengths.
 - `Named` (type) **experimental**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
 - `NewCaused` (func) **experimental**: `func(kind Kind, run, what string, err error) (Caused, error)` - NewCaused is a Caused of kind in run.
-- `NewClosing` (func) **experimental**: `func(w Word, what, next string) (Closing, error)` - NewClosing builds the closing word of a screen.
+- `NewClosing` (func) **experimental**: `func(w Word, what string, next ...string) (Closing, error)` - NewClosing builds the closing word of a screen.
 - `NewDecision` (type) **experimental**: `struct{Slug string; Title, Text string}` - NewDecision is a decision a new rule records: its words.
 - `NewDecisionRecord` (type) **experimental**: `struct{Slug string; Title, Text string; Rejected []string; Sources []string; Rules []RuleID; Bindings []string; Files PlanFiles}` - NewDecisionRecord is a decision recorded on its own: its words, the options it did not take and what it rests on.
 - `NewFailure` (func) **experimental**: `func(kind Kind, run string) (Failure, error)` - NewFailure builds a failure.
-- `NewRefusal` (func) **experimental**: `func(w Word, observed string, valid []string, hint string) (Refusal, error)` - NewRefusal builds a refusal.
+- `NewRefusal` (func) **experimental**: `func(w Word, observed string, valid []string, hint ...string) (Refusal, error)` - NewRefusal builds a refusal.
 - `NewRule` (type) **experimental**: `struct{Part, Concern string; Statement string; Strength Strength; Scope *RuleScope; Definition string; Owner, ReviewBy string; Cite []string; Own bool; Decision *NewDecision; Files PlanFiles}` - NewRule is the request of rule new: a draft rule with its anatomy and no more.
 - `NewScreen` (func) **experimental**: `func(blocks ...Block) (Screen, error)` - NewScreen builds a screen of blocks.
 - `NewSource` (type) **experimental**: `struct{Slug string; Kind SourceKind; Title string; Locator string; Attribution string; Files PlanFiles}` - NewSource is the request of source new: a thing a rule can cite.
@@ -706,9 +706,10 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `RecoverAsk` (type) **experimental**: `struct{Run, Engine string}` - RecoverAsk is the run id the recovery is filed under and the engine's version, for the journal.
 - `Recovered` (type) **experimental**: `` struct{Run string `json:"run"`; Command string `json:"command"`; Completed bool `json:"completed"`} `` - Recovered is one open run a recovery settled.
 - `Recovery` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Run string `json:"run"`; Recovered []Recovered `json:"recovered"`; Observed string `json:"observed,omitempty"`; Hint string `json:"hint,omitempty"`; Why string `json:"why,omitempty"`} `` - Recovery is how a recover ended.
-- `Refusal` (type) **experimental**: `struct{}` - A Refusal is a run that did nothing and says why: the word, what was observed, the valid choices when the set is closed, and the line to type (cli.errors.6).
-- `Refusal.Hint` (method) **experimental**: `func() string` - Hint is the line to type.
+- `Refusal` (type) **experimental**: `struct{}` - A Refusal is a run that did nothing and says why: the word, what was observed, the valid choices when the set is closed, and the line to type (cli.errors.6), or the lines, one a step, when the fix takes more than one.
+- `Refusal.Hint` (method) **experimental**: `func() string` - Hint is the steps as the one string a JSON document holds, joined by newlines.
 - `Refusal.Observed` (method) **experimental**: `func() string` - Observed is what was seen that made the run stop.
+- `Refusal.Steps` (method) **experimental**: `func() []string` - Steps is the lines to type, one a step, a copy: what a screen draws.
 - `Refusal.Valid` (method) **experimental**: `func() []string` - Valid is the closed set of choices, a copy; empty when there is none.
 - `Refusal.Word` (method) **experimental**: `func() Word` - Word is the closing word the refusal ends on.
 - `Refused` (const) **experimental**: `Word = "refused"` - The eight closing words.
@@ -828,6 +829,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `StatusWarning` (type) **experimental**: `` struct{Kind StatusWarningKind `json:"kind"`; Msg string `json:"message"`} `` - StatusWarning is one warning, in a sentence.
 - `StatusWarningKind` (type) **experimental**: `string` - StatusWarningKind is what a warning of status is about.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
+- `StepsOf` (func) **experimental**: `func(err error) []string` - StepsOf is the lines to type that err carries and its words leave out: the steps of a fix that takes two or more, nil for any other error.
 - `StoreFile` (type) **experimental**: `struct{Name string; Data []byte}` - StoreFile is one file of a rulebook as the store takes it: its name, which says which file a refusal is about and, as its base name before ".jsonl", the table its lines are rows of, and its bytes.
 - `StoreRows` (type) **experimental**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
 - `StoreRows.Check` (method) **experimental**: `func() error` - Check answers nil when every row has a cell for each column and every cell is nil, a string, an int64, a float64 or a bool; otherwise an error naming the first row and cell that is not, and its type.
@@ -1940,3 +1942,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
+- step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
