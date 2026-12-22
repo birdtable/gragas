@@ -1,0 +1,76 @@
+package journeys
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+)
+
+// TestAPlainGitAddAfterInitDoesNotTakeTheStateFile: after init has set a
+// project up, git add of everything takes the .gitignore gragas wrote and not
+// this machine's state file.
+// Risk: a .gitignore that says something git reads otherwise, and a state file
+// committed for every other machine to read.
+// Cheaper: the unit test holds the bytes; only git says what they mean to it.
+func TestAPlainGitAddAfterInitDoesNotTakeTheStateFile(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	built := source.release(t, "")
+	dir := newFolder(t)
+	gitIn(t, dir, env, "init", "-q")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	ends(t, "init --apply", run(t, dir, env, append(source.initArgs(built), "--apply")...), 0, "done")
+	read(t, dir, ".gragas/state.json")
+
+	gitIn(t, dir, env, "add", "-A")
+	staged := strings.Fields(gitIn(t, dir, env, "ls-files", "--", ".gragas"))
+	if !slices.Contains(staged, ".gragas/.gitignore") || !slices.Contains(staged, ".gragas/pin.json") || slices.Contains(staged, ".gragas/state.json") {
+		t.Errorf("git add -A took %v; want the .gitignore and the pin, and no state file", staged)
+	}
+}
+
+// TestInitAsksForTheIgnoreLineWhereGitWouldTakeTheStateFile: over a
+// .gitignore of the project's own, init prints the line to add exactly where
+// git does not take the file to name the state file.
+// Risk: an end of a line that init trims and git keeps, or the other way.
+// Cheaper: a unit test has no word from git on what a line's end means.
+func TestInitAsksForTheIgnoreLineWhereGitWouldTakeTheStateFile(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	built := source.release(t, "")
+
+	for _, there := range []string{
+		"state.json\n", "state.json  \n", "state.json\r\n", "state.json \r\n",
+		"state.json\t\n", "state.json\r \n", "state.json\r\r\n", " state.json\n", "state.json\\ \n",
+	} {
+		// a project of the row's own: init prints the lines only while it is
+		// not set up
+		dir := newFolder(t)
+		gitIn(t, dir, env, "init", "-q")
+		gittest.SetConfig(t, dir, "gc.auto", "0")
+		gittest.SetConfig(t, dir, "maintenance.auto", "false")
+		if err := os.MkdirAll(filepath.Join(dir, ".gragas"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		filestest.WriteFile(t, filepath.Join(dir, ".gragas", ".gitignore"), []byte(there))
+		got := run(t, dir, env, source.initArgs(built)...)
+		ends(t, "init, not applied", got, 6, "goes in AGENTS.md")
+
+		filestest.WriteFile(t, filepath.Join(dir, ".gragas", "state.json"), []byte("{}\n"))
+		untracked := strings.Fields(gitIn(t, dir, env, "ls-files", "--others", "--exclude-standard", "--", ".gragas"))
+		takes := slices.Contains(untracked, ".gragas/state.json")
+		if says := strings.Contains(got.stdout, "goes in .gitignore"); says != takes {
+			t.Errorf("over %q git takes the state file: %v, and init asks for the line: %v\n%s%s", there, takes, says, got.stdout, got.stderr)
+		}
+	}
+}

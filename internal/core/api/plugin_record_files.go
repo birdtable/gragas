@@ -1,7 +1,8 @@
 package coreapi
 
-// The files and the preview of a recording: the case name, the
-// dry run's plan and the change that writes the case and the raw output.
+// The files and the preview of a recording: the module it sits beside, the
+// case name, the dry run's plan and the change that writes the case and the
+// raw output.
 
 import (
 	"context"
@@ -17,11 +18,37 @@ import (
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/wire"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// guardModule refuses, before any step runs, a folder whose plugin.wasm is
+// not the module of the installed bundle: a recording then always sits beside
+// the module that made it. An installed bundle that is
+// not there is the host's ErrNotInstalled, as Open says it.
+func guardModule(ctx context.Context, p port.Ports, ask PluginRecordAsk, place recordPlace) *model.Refusal {
+	root := ask.Ask.Root
+	have, err := place.tree.Read(place.root, "plugin.wasm")
+	if err != nil {
+		return newRefusal(model.Refused, fmt.Sprintf("%s/plugin.wasm could not be read: %v", place.dir, err), recordLine(ask))
+	}
+	b, err := p.Bundles.Read(ctx, string(root), place.ref)
+	if err != nil {
+		// Not installed, or not readable: Open tells which, in its own words.
+		return nil
+	}
+	folderSum, installedSum := digest.Prefixed(have), digest.Prefixed(b.Module)
+	if folderSum == installedSum {
+		return nil
+	}
+	return newRefusal(model.Refused,
+		fmt.Sprintf("the plugin.wasm in %s is %s and the installed %s@%s holds %s: a recording sits beside the module that made it", place.dir, folderSum, place.ref.Name, place.ref.Version, installedSum),
+		ask.pasted([]string{"gragas", "plugin", "add", ask.Dir, "--apply"}, "gragas plugin add --help"))
+}
+
+// recordLine is the line that records, with --apply.
 func recordLine(ask PluginRecordAsk) string {
 	argv := []string{"gragas", "plugin", "record", ask.Dir, "--op", ask.Op}
 	// a --case that is no whole number is left out: its own refusal's line
@@ -87,14 +114,14 @@ func refuseOr(err error, ask PluginRecordAsk, place recordPlace, what string) *m
 }
 
 // caseName is the name of the case folder: the number, a dash and the op.
-func caseName(p port.Ports, ask PluginRecordAsk, place recordPlace) (string, error) {
+func caseName(ask PluginRecordAsk, place recordPlace) (string, error) {
 	if ask.Case != "" {
 		if _, err := strconv.Atoi(ask.Case); err != nil {
 			return "", fmt.Errorf("--case names %q: say a whole number", ask.Case)
 		}
 		return ask.Case + "-" + ask.Op, nil
 	}
-	listed, err := p.Tree.List(place.root, "testdata/cases", model.Every)
+	listed, err := place.tree.List(place.root, "testdata/cases", model.Every)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("testdata/cases of %s could not be listed: %w", place.dir, err)
 	}
@@ -114,7 +141,7 @@ func caseName(p port.Ports, ask PluginRecordAsk, place recordPlace) (string, err
 // recording would write. A round after the first is asked for once the first's
 // results are in, so its steps and files are not named here.
 func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool string, first plugin.PlanResponse) *Change {
-	name, nameErr := caseName(p, ask, place)
+	name, nameErr := caseName(ask, place)
 	var cur []model.Target
 	var lines []string
 	spec := Spec{
@@ -135,10 +162,22 @@ func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool st
 				switch {
 				case s.Run != nil:
 					lines = append(lines, fmt.Sprintf("round 0, step %d runs %s %s", i, s.Run.Program, strings.Join(s.Run.Argv, " ")))
-					add(fmt.Sprintf("recordings/%s/0-%d.stdout", tool, i))
+					add(fmt.Sprintf("recordings/%s/%s-0-%d.stdout", tool, name, i))
 				case s.Read != nil:
 					lines = append(lines, fmt.Sprintf("round 0, step %d reads %s", i, s.Read.Glob))
 				}
+			}
+			var writes []string
+			for _, c := range cur {
+				writes = append(writes, c.Path)
+			}
+			stale, err := staleRecordings(p, place.root, tool, name, writes)
+			if err != nil {
+				return model.Plan{}, err
+			}
+			for _, s := range stale {
+				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + s.Path, Before: string(s.Before)})
+				lines = append(lines, "removes "+s.Path+", unless the run writes it again")
 			}
 			if len(first.Steps) == 0 {
 				lines = append(lines, "round 0 asks for no step: the config was enough")
@@ -158,9 +197,10 @@ func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool st
 }
 
 // recordChange is the change that writes what rec holds: the raw output of the
-// steps under testdata/recordings/<tool version>, and the case.
+// steps under testdata/recordings/<tool version>, named by the case, and the
+// case.
 func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool string, rec plugins.Recorded) (*Change, *model.Refusal, error) {
-	name, err := caseName(p, ask, place)
+	name, err := caseName(ask, place)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -181,11 +221,14 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 		{Path: "testdata/cases/" + name + "/response.json", Data: resp},
 	}
 	for _, f := range raw {
-		files = append(files, model.File{Path: "testdata/recordings/" + tool + "/" + f.Path, Data: f.Data})
+		files = append(files, model.File{Path: recordingPrefix(tool, name) + f.Path, Data: f.Data})
 	}
-	var scope []string
+	// The version folder is in scope whole: what of it is removed is weighed
+	// when the plan is made.
+	scope := []string{"testdata/recordings/" + tool + "/**"}
+	var writes []string
 	for _, f := range files {
-		scope = append(scope, f.Path)
+		scope, writes = append(scope, f.Path), append(writes, f.Path)
 	}
 	var cur []model.Target
 	spec := Spec{
@@ -198,7 +241,7 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 			var lines []string
 			for _, f := range files {
 				at := f.Path
-				before, err := p.Tree.Read(place.root, at)
+				before, err := place.tree.Read(place.root, at)
 				var b model.Digest
 				switch {
 				case err == nil:
@@ -214,6 +257,16 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 				cur = append(cur, model.Target{Path: at, Before: b, Data: f.Data})
 				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + at, After: "written"})
 				lines = append(lines, at)
+			}
+			stale, err := staleRecordings(p, place.root, tool, name, writes)
+			if err != nil {
+				return model.Plan{}, err
+			}
+			for _, s := range stale {
+				inputs = append(inputs, model.Input{Path: s.Path, Digest: s.Before})
+				cur = append(cur, s)
+				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + s.Path, Before: string(s.Before)})
+				lines = append(lines, "removes "+s.Path)
 			}
 			if len(lines) == 0 {
 				lines = []string{"nothing to write: the files are what the tool printed"}

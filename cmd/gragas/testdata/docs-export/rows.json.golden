@@ -1,0 +1,29 @@
+{
+  "go.errors.1": {
+    "title": "go.errors.1",
+    "description": "Wrap an error with its cause.",
+    "type": "standard",
+    "status": "active",
+    "owner": [
+      "owner:platform"
+    ],
+    "rule id": "go.errors.1",
+    "strength": "must",
+    "standing": [
+      "planned"
+    ],
+    "sources": [
+      "Working with errors"
+    ],
+    "attribution": [
+      "The Go Authors"
+    ],
+    "url": "https://example.com/fixture-base/rules/go.errors.1",
+    "explorer": "https://example.org/fixture-base/explorer/#/rules/go.errors.1"
+  },
+  "go.errors.2": {
+    "replaced by": "go.errors.1",
+    "url": "https://example.com/fixture-base/rules/go.errors.2",
+    "explorer": "https://example.org/fixture-base/explorer/#/rules/go.errors.2"
+  }
+}

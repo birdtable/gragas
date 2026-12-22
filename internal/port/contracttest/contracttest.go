@@ -273,10 +273,11 @@ type Outside struct {
 	Refused string
 	// Reach makes the tree's List call reached as each walk starts, with
 	// entry "", and before it reads each entry. Remove takes the path p of
-	// the folder, with all below it, and Put writes the file at p, both
+	// the folder, with all below it, and answers the system's refusal where it
+	// would not let all of it go, and Put writes the file at p, both
 	// slash-separated and called from inside reached.
 	Reach  func(reached func(walk int, entry string))
-	Remove func(p string)
+	Remove func(p string) error
 	Put    func(p, content string)
 }
 
@@ -691,12 +692,20 @@ func midway(t *testing.T, open opener, dir string, reach func(o Outside, walk in
 	return got, err
 }
 
+// takeAway removes p in a row that needs it gone: a refusal fails the row.
+func takeAway(t *testing.T, o Outside, p string) {
+	t.Helper()
+	if err := o.Remove(p); err != nil {
+		t.Error(err)
+	}
+}
+
 func midwayOnce(t *testing.T, open opener) {
 	t.Helper()
 	got, err := midway(t, open, "deep", func(o Outside, walk int, entry string) {
 		switch {
 		case walk == 1 && entry == "deep/x":
-			o.Remove("deep/x")
+			takeAway(t, o, "deep/x")
 		case walk == 2 && entry == "":
 			o.Put("deep/x/y.txt", "y")
 		}
@@ -717,7 +726,7 @@ func midwayAlways(t *testing.T, open opener) {
 				o.Put("deep/x/y.txt", "y")
 			}
 		case "deep/x":
-			o.Remove("deep/x")
+			takeAway(t, o, "deep/x")
 		}
 	})
 	e, ok := errors.AsType[*fs.PathError](err)
@@ -730,7 +739,7 @@ func midwayNoFolder(t *testing.T, open opener) {
 	t.Helper()
 	got, err := midway(t, open, "deep", func(o Outside, walk int, entry string) {
 		if walk == 1 && entry == "deep/x" {
-			o.Remove("deep")
+			takeAway(t, o, "deep")
 		}
 	})
 	if _, ok := errors.AsType[*fs.PathError](err); !ok || errors.Is(err, fs.ErrNotExist) || got != nil {
@@ -738,16 +747,36 @@ func midwayNoFolder(t *testing.T, open opener) {
 	}
 }
 
+// midwayNoRoot takes the root away. A system may refuse to delete a folder
+// held open, and then only what is in it goes: a root that a stat still finds,
+// empty, is listed whole and empty. The fake always takes the root away, so
+// the error for a root that is gone is held on every system.
 func midwayNoRoot(t *testing.T, open opener) {
 	t.Helper()
-	got, err := midway(t, open, "", func(o Outside, walk int, entry string) {
+	var there bool
+	var refused error
+	tr, held, dir, o := open(t)
+	if o.Reach == nil || o.Remove == nil {
+		t.Fatal("the side gives no way to change the folder while it is listed")
+	}
+	o.Reach(func(walk int, entry string) {
 		if walk == 1 && entry == "deep/x" {
-			o.Remove(".")
+			refused = o.Remove(".")
+			_, err := os.Stat(dir)
+			there = err == nil
 		}
 	})
+	got, err := tr.List(held, "", model.Every)
+	if there {
+		left, readErr := os.ReadDir(dir)
+		if refused == nil || readErr != nil || len(left) != 0 || len(got) != 0 || err != nil {
+			t.Errorf("the root is still there, holding %v (%v, remove: %v): List = %v, %v, want a refused remove, nothing left and an empty list", left, readErr, refused, got, err)
+		}
+		return
+	}
 	e, ok := errors.AsType[*fs.PathError](err)
 	if !ok || e.Path != "." || errors.Is(err, fs.ErrNotExist) || got != nil {
-		t.Errorf("List = %v, %v, want a *fs.PathError of . that is no fs.ErrNotExist", got, err)
+		t.Errorf("List = %v, %v (remove: %v), want a *fs.PathError of . that is no fs.ErrNotExist", got, err, refused)
 	}
 }
 
@@ -755,7 +784,7 @@ func midwayToFile(t *testing.T, open opener) {
 	t.Helper()
 	got, err := midway(t, open, "deep", func(o Outside, walk int, entry string) {
 		if walk == 1 && entry == "deep/x" {
-			o.Remove("deep")
+			takeAway(t, o, "deep")
 			o.Put("deep", "a file now")
 		}
 	})

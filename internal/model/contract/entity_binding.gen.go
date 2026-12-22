@@ -51,11 +51,21 @@ type Binding struct {
 	// Absent means null.
 	// Constraints: at least 1.
 	Pair *int `json:"pair,omitempty"`
+	// why the binding has no pair to prove it, in words; a binding that states one names no pair.
+	// Decides: whether a binding with no pair is counted as a finding.
+	// Since contract 2.1.
+	// Absent means null.
+	NoPair *Text `json:"no_pair,omitempty"`
 	// relative to the fixture the pair is run in, with slashes.
 	// Display only.
 	// Since contract 1.0.
 	// Absent means "".
 	PairPath PathOrEmpty `json:"pair_path,omitempty"`
+	// the path the bad side of the pair stands at, where it is not pair_path; empty: both sides stand at pair_path.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means "".
+	PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means null.
@@ -86,7 +96,9 @@ func (v Binding) ToCanon() canon.Value {
 	o["run_point"] = v.RunPoint.ToCanon()
 	keep(o, "remedy", v.Remedy.ToCanon(), v.Remedy != "")
 	keepPtr(o, "pair", v.Pair, wholeOf)
+	keepPtr(o, "no_pair", v.NoPair, Text.ToCanon)
 	keep(o, "pair_path", v.PairPath.ToCanon(), v.PairPath != "")
+	keep(o, "pair_path_bad", v.PairPathBad.ToCanon(), v.PairPathBad != "")
 	keepPtr(o, "proof", v.Proof, ProofResult.ToCanon)
 	keepPtr(o, "tightens", v.Tightens, ID.ToCanon)
 	keepPtr(o, "checker", v.Checker, Slug.ToCanon)
@@ -99,7 +111,7 @@ func (v *Binding) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Binding) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rule", "tool", "key", "target_type", "value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "proof", "tightens", "checker")
+	o, err := objectAt(c, at, "rule", "tool", "key", "target_type", "value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "no_pair", "pair_path", "pair_path_bad", "proof", "tightens", "checker")
 	if o == nil {
 		return err
 	}
@@ -116,7 +128,9 @@ func (v *Binding) fromAt(c canon.Value, at string) error {
 		field(o, at, "run_point", &v.RunPoint, readVia[RunPoint]),
 		field(o, at, "remedy", &v.Remedy, readVia[TextOrEmpty]),
 		field(o, at, "pair", &v.Pair, ptrRead(readWhole)),
+		field(o, at, "no_pair", &v.NoPair, ptrRead(readVia[Text])),
 		field(o, at, "pair_path", &v.PairPath, readVia[PathOrEmpty]),
+		field(o, at, "pair_path_bad", &v.PairPathBad, readVia[PathOrEmpty]),
 		field(o, at, "proof", &v.Proof, ptrRead(readVia[ProofResult])),
 		field(o, at, "tightens", &v.Tightens, ptrRead(readVia[ID])),
 		field(o, at, "checker", &v.Checker, ptrRead(readVia[Slug])),

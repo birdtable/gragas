@@ -199,13 +199,13 @@ func TestPluginRecordFilesTheCaseAndTheRawOutputAndTheDryRunWritesNothing(t *tes
 	if !strings.Contains(read(t, dir, authorFolder+"/testdata/cases/1-findings/response.json"), `"findings"`) {
 		t.Error("response.json holds no findings")
 	}
-	if exit := read(t, dir, authorFolder+"/testdata/recordings/1.4.2/0-0.exit"); strings.TrimSpace(exit) == "" {
+	if exit := read(t, dir, authorFolder+"/testdata/recordings/1.4.2/1-findings-0-0.exit"); strings.TrimSpace(exit) == "" {
 		t.Error("the exit of the run step is not recorded")
 	}
-	if out := read(t, dir, authorFolder+"/testdata/recordings/1.4.2/0-0.stdout"); !strings.Contains(out, "src/a.txt:1:no-bad:") {
+	if out := read(t, dir, authorFolder+"/testdata/recordings/1.4.2/1-findings-0-0.stdout"); !strings.Contains(out, "src/a.txt:1:no-bad:") {
 		t.Errorf("the run step's stdout holds no finding on src/a.txt:\n%s", out)
 	}
-	for _, f := range []string{"testdata/cases/1-findings/request.json", "testdata/recordings/1.4.2/0-0.stdout"} {
+	for _, f := range []string{"testdata/cases/1-findings/request.json", "testdata/recordings/1.4.2/1-findings-0-0.stdout"} {
 		if got := read(t, dir, authorFolder+"/"+f); strings.Contains(got, os.TempDir()) || strings.Contains(got, dir) {
 			t.Errorf("%s holds a path of this machine:\n%s", f, got)
 		}

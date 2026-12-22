@@ -179,7 +179,7 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 
 // keeps reports whether the copy r refuses stays where it is: one that is not
 // below the cache, which is not this engine's to remove, and one that has the
-// content hash the caller gave and no bundle. That one is the tree meant, so
+// content hash the caller gave and no bundle or rulebook table. That one is the tree meant, so
 // fetching it again gives the same tree, and every read of it is refused.
 func (w Want) keeps(r *Refused) bool {
 	return r.Cause == Outside || r.Cause == FileMissing && w.ContentHash != ""

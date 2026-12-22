@@ -58,7 +58,7 @@ func echoGragasModule(t *testing.T) string {
 // TestRunGragasStampsTheCallLimitAndPassesTheRunThrough: a call limit given to run-gragas is stamped on the gragas it
 // builds as main's callLimit, and with none nothing is stamped; the build runs with the words given and the caller's
 // environment, and its exit code and output are the command's. Risk: the rulebook member's gragas check on a loaded
-// CI runner holds each plugin call to the product's 5 s though the landing asked for its own bound, so a correct
+// CI runner holds each plugin call to the product's limit though the landing asked for its own bound, so a correct
 // rulebook is red, as a landing's was; or the member's own exit is lost. The row with no limit is the
 // in-test control: the fake says an empty limit.
 func TestRunGragasStampsTheCallLimitAndPassesTheRunThrough(t *testing.T) {
@@ -83,14 +83,14 @@ func TestRunGragasStampsTheCallLimitAndPassesTheRunThrough(t *testing.T) {
 	}
 }
 
-// TestSlowestCallWarnsPastTheProductsLimit: run-gragas names the slowest plugin call a CI run's gragas reported, and
-// adds a GitHub ::warning, never a red, only when its time is past the product's limit, read from planted reports.
-// Risk: CI holds a call to its own longer bound, so a plugin a person's run would end at 5 s lands green and unseen
-// (a review's finding); or the warning fires on a call within the limit and is learned to be ignored. The 5 s and 4.9 s
+// TestSlowestCallIsWarnedOfPastFiveSeconds: run-gragas names the slowest plugin call a CI run's gragas reported, and
+// adds a GitHub ::warning, never a red, only when its time is past 5 s, read from planted reports.
+// Risk: a call far slower than it should be, though within the product's limit, lands green and unseen
+// (a review's finding); or the warning fires on a call within 5 s and is learned to be ignored. The 5 s and 4.9 s
 // rows are the in-test controls: no warning. A report whose plugin or operation is no word a manifest or the contract
 // spells is not gragas's, so a newline, a CR or a % in it never reaches the log as a workflow command or a changed
 // warning; the hyphenated name is the control that a real one still warns.
-func TestSlowestCallWarnsPastTheProductsLimit(t *testing.T) {
+func TestSlowestCallIsWarnedOfPastFiveSeconds(t *testing.T) {
 	t.Parallel()
 	planted := func(ns int64) []byte {
 		return []byte("slowpoke\tplan\t" + strconv.FormatInt(ns, 10) + "\n")
@@ -106,7 +106,7 @@ func TestSlowestCallWarnsPastTheProductsLimit(t *testing.T) {
 		{"at the limit", planted(int64(5 * time.Second)), nil, []string{lead + "slowest plugin call: slowpoke plan took 5s"}},
 		{"past it", planted(int64(5*time.Second + time.Millisecond)), nil, []string{
 			lead + "slowest plugin call: slowpoke plan took 5.001s",
-			"::warning title=slow plugin call::slowpoke's plan call took 5.001s, past the 5s a person's run gives one call",
+			"::warning title=slow plugin call::slowpoke's plan call took 5.001s, past 5s",
 		}},
 		{"no call", nil, nil, []string{lead + "no slowest plugin call was reported: none was made, or gragas could not write it"}},
 		{"unread", nil, os.ErrPermission, []string{lead + "the slowest plugin call was not read: " + os.ErrPermission.Error()}},
@@ -117,7 +117,7 @@ func TestSlowestCallWarnsPastTheProductsLimit(t *testing.T) {
 		{"an upper-case name", []byte("Slowpoke\tplan\t9000000000\n"), nil, []string{lead + "the slowest plugin call's report is not one gragas writes"}},
 		{"a hyphenated name", []byte("slow-poke\tplan\t9000000000\n"), nil, []string{
 			lead + "slowest plugin call: slow-poke plan took 9s",
-			"::warning title=slow plugin call::slow-poke's plan call took 9s, past the 5s a person's run gives one call",
+			"::warning title=slow plugin call::slow-poke's plan call took 9s, past 5s",
 		}},
 	} {
 		if got := slowestLines(row.raw, row.err); !slices.Equal(got, row.want) {
@@ -129,8 +129,8 @@ func TestSlowestCallWarnsPastTheProductsLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if productCallLimit != 5*time.Second || !strings.Contains(string(host), "\n\tTimeLimit = 5 * time.Second\n") {
-		t.Errorf("run-gragas warns past %s, and the plugin host's runtime.go states no TimeLimit of 5 * time.Second; want the one limit", productCallLimit)
+	if slowCallWarning != 5*time.Second || !strings.Contains(string(host), "\n\tTimeLimit = 30 * time.Second\n") {
+		t.Errorf("run-gragas warns past %s; want 5s, under the TimeLimit of 30 * time.Second that the plugin host's runtime.go states", slowCallWarning)
 	}
 }
 

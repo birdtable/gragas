@@ -43,7 +43,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
 		Root: l.Root, Src: readFS{src}, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
-		Shipped: shipped, Pin: l.PinPath,
+		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
 	if unread != nil {

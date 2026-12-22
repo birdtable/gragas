@@ -1,8 +1,12 @@
 Add these to the project, which init prints and does not write:
   import stylist   presets/stylist.json
     goes in the config of stylist at /extends, as a list
+  setting vet      .gragas/presets/vet/vet.conf
+    goes in the config of vet at /files, as a list
   install stylist  npm install --save-dev stylist@latest
     goes in a shell, run once, to get stylist
+  run vet          $(go tool vet) run
+    goes in a shell in the project, to run vet yourself
   hook pre-commit  gragas check
     goes in the pre-commit hook, where check lists the findings and ends 0: name with --fail-on the kinds to stop on
   hook pre-push    gragas check

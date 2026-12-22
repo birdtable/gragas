@@ -6,7 +6,7 @@ $ gragas fetch --apply --json
   "command": "fetch",
   "apply": true,
   "ended": "done",
-  "msg": "release 0.9.0 of fixture-parent from <parent> is fetched, and its files have the pin's content hash t2:8d25e24c0440c789aa77635b26bb34099b6583842e89433d41b24cc7e40089b6 and match its fingerprint",
+  "msg": "release 0.9.0 of fixture-parent from <parent> is fetched, and its files have the pin's content hash t2:76ff834a7c641075c17e381ebf968282a8d0fdbba1da97124b091dc52d55bdee and match its fingerprint",
   "run": "<run>",
   "changes": [
     "fetch release 0.9.0 of fixture-parent from <parent> into the releases cache"
@@ -18,7 +18,7 @@ $ gragas fetch --apply --json
     "version": "0.9.0",
     "source": "<parent>",
     "state": "placed",
-    "content_hash": "t2:8d25e24c0440c789aa77635b26bb34099b6583842e89433d41b24cc7e40089b6",
+    "content_hash": "t2:76ff834a7c641075c17e381ebf968282a8d0fdbba1da97124b091dc52d55bdee",
     "parent": true,
     "withdrawn": {
       "last_fetch": "<last_fetch>"

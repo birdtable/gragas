@@ -78,8 +78,8 @@ func (e *ending) wait(t *testing.T, limit time.Duration, what string) *ending {
 // over the time limit, and gragas goes on: a call of another plugin of the
 // same host, made while the loop's call is held at its module's start,
 // answers as usual, and only then is the loop let run. Once it has ended, the
-// next call of each plugin answers as usual: the other's answer, and the
-// loop's own limit again. No caller sets a deadline and no row waits a set
+// next call of the other plugin answers as usual (the loop's own next call is
+// TestAHostsOwnTimeLimitHoldsItsCalls's, under a short limit). No caller sets a deadline and no row waits a set
 // time, so the load of the machine decides nothing: a call that never ends is
 // red at the test binary's timeout. Planted red: a time limit 2 s longer
 // starts the loop under a deadline past the bracket; a runtime that does not
@@ -111,9 +111,6 @@ func TestC24AnEndlessLoopEndsWithinTheTimeLimit(t *testing.T) {
 	at.heldTo(t, "an endless loop", limitAtCall)
 	if _, err := echoing.Entries(t.Context(), plugin.EntriesRequest{}); err != nil {
 		t.Errorf("the call after an endless loop = %v; want it to answer as usual", err)
-	}
-	if _, err := hostile.Entries(t.Context(), plugin.EntriesRequest{}); limitOf(err) != plugin.LimitTime {
-		t.Errorf("the loop's next call = %v; want over the time limit again", err)
 	}
 }
 

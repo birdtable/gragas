@@ -18,6 +18,12 @@ type Preset struct {
 	// Display only.
 	// Since contract 1.0.
 	Digest Digest `json:"digest"`
+	// The file's path below the rulebook's folder, presets/<tool>/<path>, written only where the tool's plugin declares several preset files. Such a tool has a row for each file, and `entries` on each is the count of the whole tool, so whoever adds up counts a tool once..
+	// Display only.
+	// Since contract 2.1.
+	// Absent means "".
+	Path PathOrEmpty `json:"path,omitempty"`
+	// The entries of the tool the release's presets ship. A tool of several preset files has this whole count on each of its rows..
 	// Display only.
 	// Since contract 1.0.
 	// Absent means 0.
@@ -40,6 +46,7 @@ func (v Preset) ToCanon() canon.Value {
 	o["name"] = v.Name.ToCanon()
 	o["release"] = v.Release.ToCanon()
 	o["digest"] = v.Digest.ToCanon()
+	keep(o, "path", v.Path.ToCanon(), v.Path != "")
 	keep(o, "entries", wholeOf(v.Entries), v.Entries != 0)
 	keep(o, "extends", listOf(v.Extends, PresetExtends.ToCanon), len(v.Extends) > 0)
 	keep(o, "licence", v.Licence.ToCanon(), v.Licence != "")
@@ -52,7 +59,7 @@ func (v *Preset) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Preset) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "tool", "name", "release", "digest", "entries", "extends", "licence")
+	o, err := objectAt(c, at, "tool", "name", "release", "digest", "path", "entries", "extends", "licence")
 	if o == nil {
 		return err
 	}
@@ -61,6 +68,7 @@ func (v *Preset) fromAt(c canon.Value, at string) error {
 		field(o, at, "name", &v.Name, readVia[Slug]),
 		field(o, at, "release", &v.Release, readVia[Semver]),
 		field(o, at, "digest", &v.Digest, readVia[Digest]),
+		field(o, at, "path", &v.Path, readVia[PathOrEmpty]),
 		field(o, at, "entries", &v.Entries, readWhole),
 		field(o, at, "extends", &v.Extends, listRead(readVia[PresetExtends])),
 		field(o, at, "licence", &v.Licence, readVia[TextOrEmpty]),

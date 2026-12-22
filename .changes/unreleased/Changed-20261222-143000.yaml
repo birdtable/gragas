@@ -1,0 +1,3 @@
+kind: Changed
+body: '**A missing example pair is asked only of a proven tool.** `no pair` is a finding for a tool that has a cell in the proof grid or that the tested set names. `gragas preset` and `gragas release` now show what a plugin notes of the preset it wrote, and what was left out of one.'
+time: 2026-12-22T14:30:00Z

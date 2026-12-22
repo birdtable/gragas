@@ -60,7 +60,6 @@ export const explorerReads = {
     "health.numbers[].name",
     "health.numbers[].value",
     "health.numbers[].reason",
-    "rule_map[].rows[].mark",
   ],
   report: [
     "contract",

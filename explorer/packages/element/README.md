@@ -11,7 +11,7 @@ define(); // registers <gragas-explorer>; importing the module registers nothing
 
 ```html
 <gragas-explorer
-  src="/rulebook/bundle.json"
+  src="/rulebook/"
   view="coverage"
   part="go"
   full="https://docs.example/explorer"
@@ -22,11 +22,19 @@ define(); // registers <gragas-explorer>; importing the module registers nothing
 and returns its class. A second call with a name already defined returns the
 class it finds.
 
+## What a host copies
+
+The views are drawn from `rows.json`, and `gragas explorer` makes it, beside
+the page it writes. A host copies `rows.json` into the folder `src` names,
+beside `bundle.json` and its sibling documents, all from the same release. A
+release holds no `rows.json`, so a `src` that points at a release's
+`bundle.json` alone no longer draws the views.
+
 ## Attributes
 
 | attribute          | what it does                                                                                                                                                                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src`              | The URL of the bundle's `bundle.json`. Its sibling documents are read from the same folder. If it is missing, the element shows an empty frame that names the file.                                                                                                                   |
+| `src`              | The URL of the rulebook's folder, ending in a slash, or of its `bundle.json`. `rows.json` and the documents are read from that folder. If `src` is missing, the element shows an empty frame that names the file.                                                                     |
 | `view`             | One of the eleven views: `rules`, `rule`, `relations`, `rulebooks`, `tools`, `coverage`, `standing`, `health`, `changelog`, `terms`, `attention`. Default `rules`. `here` is the standalone explorer's own and is refused, and so is any other name. A refusal shows the error state. |
 | `part`             | A part's short (the slug its rules' ids start with, such as `go`). Views whose search takes a part are narrowed to it. On `coverage`, only that part's row shows.                                                                                                                     |
 | `kind`, `standing` | Presets for the views whose search takes them.                                                                                                                                                                                                                                        |
@@ -90,5 +98,5 @@ the address to `onNavigate` so that the router writes its own URL.
 ```tsx
 import { Hosted } from "@gragas/element";
 
-<Hosted src="/rulebook/bundle.json" location={address} onNavigate={go} />;
+<Hosted src="/rulebook/" location={address} onNavigate={go} />;
 ```

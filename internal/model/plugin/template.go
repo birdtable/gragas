@@ -20,6 +20,8 @@ const (
 	// waiver's id, in waive.comment.
 	HoleEntry  = "entry"
 	HoleWaiver = "waiver"
+	// HoleRule is the tool's own rule name of that entry, in waive.comment.
+	HoleRule = "rule"
 	// HoleFile is the placed file's path, in setting.argv.
 	HoleFile = "file"
 )

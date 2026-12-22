@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A YAML key that is a list or a mapping is refused without its content."
+time: 2026-12-22T20:20:00Z

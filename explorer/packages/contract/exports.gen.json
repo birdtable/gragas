@@ -240,6 +240,42 @@
     "summary": "A proposal as a document (spec 16.1)"
   },
   {
+    "name": "RenderingManifestDocument",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": "The files a docs export wrote into one folder (document)"
+  },
+  {
+    "name": "RenderingManifestDocumentAccepted",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderingsRules",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderingsAttributionKind",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderingsAttribution",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RenderingManifestDocumentRenderings",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "ReportDocument",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
@@ -307,6 +343,18 @@
   },
   {
     "name": "ReportDocumentRenderings",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "ReportDocumentProjectChecksState",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "ReportDocumentProjectChecks",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""
@@ -433,6 +481,18 @@
   },
   {
     "name": "SarifDocumentRuns",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "TrialsDocument",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": "The rules on trial, release by release (document)"
+  },
+  {
+    "name": "TrialsDocumentTrials",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""
@@ -787,6 +847,12 @@
   },
   {
     "name": "RulebookGovernance",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "RulebookSettings",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""

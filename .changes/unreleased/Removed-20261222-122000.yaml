@@ -1,0 +1,3 @@
+kind: Removed
+body: '**The explorer''s attention page no longer lists stale renderings.** No build lists a release''s renderings yet, so the list and the kind "held by a linter, still in review text" never showed an item. A saved link that filters on that kind says the address is wrong.'
+time: 2026-12-22T12:20:00Z

@@ -3,7 +3,8 @@
 export const unreleasedMark = "Unreleased bundle: not a published release.";
 
 export function missingFrame(file: string): string {
-  return `${file} was not found. The explorer has nothing to show until it exists.`;
+  const made = file === "rows.json" ? " `gragas explorer` makes it." : "";
+  return `${file} was not found. The explorer has nothing to show until it exists.${made}`;
 }
 
 export function noRowsFrame(file: string): string {
@@ -15,6 +16,9 @@ export function notReadyFrame(
   documentVersion: string,
   readerVersion: string,
 ): string {
+  if (file === "rows.json") {
+    return `${file} was written by gragas ${documentVersion}, and this page is ${readerVersion}. Open the page that program writes.`;
+  }
   return `${file} is contract ${documentVersion}, and this explorer reads ${readerVersion}. Use the explorer that matches the bundle.`;
 }
 

@@ -19,10 +19,11 @@ import (
 // project's or the lock's, so its caller holds it to its field's
 // characters again and prints it through plugin.Shown.
 const (
-	maxPlace       = 16
-	maxPlaceName   = 128
-	maxWaiveText   = 256
-	maxSettingArgv = 16
+	maxPlace         = 16
+	maxPlaceName     = 128
+	maxWaiveText     = 256
+	maxNameSeparator = 8
+	maxSettingArgv   = 16
 )
 
 // placeName is one name of place: one step, starting with a letter, a digit
@@ -80,10 +81,23 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgeLocate(m); err != nil {
 		return err
 	}
-	if m.Waive != nil {
-		return judgeWaive(m.Waive.Comment)
+	if err := judgePairTrees(m); err != nil {
+		return err
 	}
-	return nil
+	return judgeWaive(m)
+}
+
+// judgePairTrees holds pair_trees and the feature pair-trees to each other.
+func judgePairTrees(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeaturePairTrees)
+	takes := m.PairTrees != nil && *m.PairTrees
+	if takes == (need >= 0) {
+		return nil
+	}
+	if takes {
+		return &ManifestError{Path: "/pair_trees", Why: fmt.Sprintf("pair_trees is true and needs does not name %s, so an engine that does not know the field would not refuse the plugin", plugin.Shown(plugin.FeaturePairTrees))}
+	}
+	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no pair_trees: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePairTrees))}
 }
 
 // judgePlace holds each name of place to one step of the schema's form, and
@@ -190,21 +204,50 @@ func judgeLocate(m plugin.Tool) error {
 }
 
 // judgeWaive holds the waive comment to its bound, to the shown class, and
-// to its placeholders, of which {waiver} stands at least once.
-func judgeWaive(c string) error {
-	const at = "/waive/comment"
+// to its placeholders, of which {waiver} stands at least once; and {rule},
+// name_separator and the feature waive-rule to each other.
+func judgeWaive(m plugin.Tool) error {
+	const at, sepAt = "/waive/comment", "/waive/name_separator"
+	need := slices.Index(m.Needs, plugin.FeatureWaiveRule)
+	alone := func() error {
+		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no waive.name_separator: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureWaiveRule))}
+	}
+	if m.Waive == nil {
+		if need >= 0 {
+			return alone()
+		}
+		return nil
+	}
+	c, sep := m.Waive.Comment, m.Waive.NameSeparator
 	if c == "" || len(c) > maxWaiveText {
 		return &ManifestError{Path: at, Why: fmt.Sprintf("the comment holds %d bytes, and holds 1 to %d", len(c), maxWaiveText)}
 	}
 	if strings.IndexFunc(c, model.Unshowable) >= 0 {
 		return &ManifestError{Path: at, Why: fmt.Sprintf("%s holds a character a screen does not show as written", plugin.Shown(c))}
 	}
-	holes, err := plugin.Holes(c, plugin.HoleEntry, plugin.HoleWaiver)
+	holes, err := plugin.Holes(c, plugin.HoleEntry, plugin.HoleRule, plugin.HoleWaiver)
 	if err != nil {
 		return &ManifestError{Path: at, Why: err.Error()}
 	}
 	if !slices.Contains(holes, plugin.HoleWaiver) {
 		return &ManifestError{Path: at, Why: fmt.Sprintf("%s cites no {waiver}, and the comment cites the waiver it writes for", plugin.Shown(c))}
+	}
+	named := slices.Contains(holes, plugin.HoleRule)
+	switch {
+	case sep == nil && named:
+		return &ManifestError{Path: at, Why: fmt.Sprintf("%s holds {rule} and the manifest holds no waive.name_separator, which says where the rule's name ends", plugin.Shown(c))}
+	case sep == nil && need >= 0:
+		return alone()
+	case sep == nil:
+		return nil
+	case *sep == "" || len(*sep) > maxNameSeparator:
+		return &ManifestError{Path: sepAt, Why: fmt.Sprintf("the separator holds %d bytes, and holds 1 to %d", len(*sep), maxNameSeparator)}
+	case strings.IndexFunc(*sep, model.Unshowable) >= 0:
+		return &ManifestError{Path: sepAt, Why: fmt.Sprintf("%s holds a character a screen does not show as written", plugin.Shown(*sep))}
+	case !named:
+		return &ManifestError{Path: sepAt, Why: "the comment holds no {rule}, so the separator cuts nothing"}
+	case need < 0:
+		return &ManifestError{Path: sepAt, Why: fmt.Sprintf("the manifest holds name_separator and needs does not name %s: a manifest that holds it needs the feature, so an engine without it refuses the plugin", plugin.Shown(plugin.FeatureWaiveRule))}
 	}
 	return nil
 }

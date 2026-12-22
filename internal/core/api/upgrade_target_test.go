@@ -283,6 +283,8 @@ func TestAnUpgradeChoosesItsTarget(t *testing.T) {
 			} else if strings.Contains(all, "which the source gives") {
 				t.Errorf("the pin holds the release, and the plan says its hash comes from the source:\n%s", all)
 			}
+			// the project has no .gitignore of the state file, so the move writes it
+			want = append(want, model.Change{Entity: "file:.gragas/.gitignore", Field: "content", After: "git does not take this machine's state file, state.json"})
 			if !slices.Equal(plan.Delta.Changes, want) {
 				t.Errorf("the delta is %+v, want %+v", plan.Delta.Changes, want)
 			}

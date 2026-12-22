@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,5 +174,24 @@ func TestAGainedCacheVarIsNotApprovedByTheOldYes(t *testing.T) {
 		t.Errorf("since = %+v, want the grant standin changed", again.Since)
 	case len(again.Grants[0].CacheVars) != 2:
 		t.Errorf("the screen shows the cache vars %q, want both", again.Grants[0].CacheVars)
+	}
+}
+
+// TestShowPluginNamesEveryPresetFile: the approval of a plugin that writes
+// several preset files names each. Risk: a yes to one name that
+// covers others nobody read.
+func TestShowPluginNamesEveryPresetFile(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	var b porttest.Bundles
+	manifest := strings.Replace(string(listManifest("alpha", "1.0.0")), `"needs": [], `,
+		`"needs": ["preset-files"], "preset": {"path": "standin.conf", "inputs": [], "mark": true, "more": [{"path": "conf/library.conf"}, {"path": "conf/app.conf"}]}, `, 1)
+	b.Put("r", model.PluginRef{Name: "alpha", Version: "1.0.0"}, []byte(manifest), listWasm())
+	got, err := coreapi.ShowPlugin(context.Background(), &b, w.Ports().Trust, "r", "alpha")
+	if err != nil {
+		t.Fatalf("ShowPlugin = %v", err)
+	}
+	if want := []string{"conf/library.conf", "conf/app.conf"}; got.Preset != "standin.conf" || !slices.Equal(got.PresetMore, want) {
+		t.Errorf("preset = %q and %q, want standin.conf and %q", got.Preset, got.PresetMore, want)
 	}
 }

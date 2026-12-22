@@ -15,6 +15,7 @@ import { createAppRouter } from "./router.tsx";
 const source: DataSource = {
   base: build.dataBase ?? "",
   inline: documentBlocks(document),
+  program: build.program,
 };
 const router = createAppRouter({ client: createExplorerClient(), source });
 

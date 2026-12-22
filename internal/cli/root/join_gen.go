@@ -8,6 +8,7 @@ import (
 	checkcmd "github.com/birdtable/gragas/internal/cli/cmd/check"
 	contractcmd "github.com/birdtable/gragas/internal/cli/cmd/contract"
 	coveragecmd "github.com/birdtable/gragas/internal/cli/cmd/coverage"
+	docscmd "github.com/birdtable/gragas/internal/cli/cmd/docs"
 	explaincmd "github.com/birdtable/gragas/internal/cli/cmd/explain"
 	fetchcmd "github.com/birdtable/gragas/internal/cli/cmd/fetch"
 	journalcmd "github.com/birdtable/gragas/internal/cli/cmd/journal"
@@ -36,6 +37,7 @@ func built() []builtCommand {
 		{Row: checkcmd.Row(), New: checkcmd.New},
 		{Row: contractcmd.Row(), New: contractcmd.New},
 		{Row: coveragecmd.Row(), New: coveragecmd.New},
+		{Row: docscmd.Row(), New: docscmd.New},
 		{Row: explaincmd.Row(), New: explaincmd.New},
 		{Row: fetchcmd.Row(), New: fetchcmd.New},
 		{Row: journalcmd.Row(), New: journalcmd.New},

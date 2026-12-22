@@ -51,6 +51,11 @@ type ReportDocument struct {
 	// Since contract 1.0.
 	// Absent means [].
 	Renderings []ReportDocumentRenderings `json:"renderings,omitempty"`
+	// the project's own checks of rules, as .gragas/checks.json names them; absent: the project has no such file.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means [].
+	ProjectChecks []ReportDocumentProjectChecks `json:"project_checks,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means [].
@@ -80,6 +85,7 @@ func (v ReportDocument) ToCanon() canon.Value {
 	keep(o, "drift", listOf(v.Drift, ReportDocumentDrift.ToCanon), len(v.Drift) > 0)
 	keep(o, "mismatches", listOf(v.Mismatches, ReportDocumentMismatches.ToCanon), len(v.Mismatches) > 0)
 	keep(o, "renderings", listOf(v.Renderings, ReportDocumentRenderings.ToCanon), len(v.Renderings) > 0)
+	keep(o, "project_checks", listOf(v.ProjectChecks, ReportDocumentProjectChecks.ToCanon), len(v.ProjectChecks) > 0)
 	keep(o, "wiring", listOf(v.Wiring, ReportDocumentWiring.ToCanon), len(v.Wiring) > 0)
 	o["trust"] = v.Trust.ToCanon()
 	keepPtr(o, "last_change", v.LastChange, ReportDocumentLastChange.ToCanon)
@@ -92,7 +98,7 @@ func (v *ReportDocument) FromCanon(c canon.Value) error { return v.fromAt(c, "")
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *ReportDocument) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "contract", "format", "versions", "pin", "release", "run_time", "lock_digest", "sections", "waivers", "baselines", "drift", "mismatches", "renderings", "wiring", "trust", "last_change")
+	o, err := objectAt(c, at, "contract", "format", "versions", "pin", "release", "run_time", "lock_digest", "sections", "waivers", "baselines", "drift", "mismatches", "renderings", "project_checks", "wiring", "trust", "last_change")
 	if o == nil {
 		return err
 	}
@@ -110,6 +116,7 @@ func (v *ReportDocument) fromAt(c canon.Value, at string) error {
 		field(o, at, "drift", &v.Drift, listRead(readVia[ReportDocumentDrift])),
 		field(o, at, "mismatches", &v.Mismatches, listRead(readVia[ReportDocumentMismatches])),
 		field(o, at, "renderings", &v.Renderings, listRead(readVia[ReportDocumentRenderings])),
+		field(o, at, "project_checks", &v.ProjectChecks, listRead(readVia[ReportDocumentProjectChecks])),
 		field(o, at, "wiring", &v.Wiring, listRead(readVia[ReportDocumentWiring])),
 		field(o, at, "trust", &v.Trust, readVia[ReportDocumentTrust]),
 		field(o, at, "last_change", &v.LastChange, ptrRead(readVia[ReportDocumentLastChange])),
@@ -456,8 +463,9 @@ type ReportDocumentRenderingsState string
 
 // The values of ReportDocumentRenderingsState.
 const (
-	ReportDocumentRenderingsStateStale  ReportDocumentRenderingsState = "stale"
-	ReportDocumentRenderingsStateEdited ReportDocumentRenderingsState = "edited"
+	ReportDocumentRenderingsStateStale   ReportDocumentRenderingsState = "stale"
+	ReportDocumentRenderingsStateEdited  ReportDocumentRenderingsState = "edited"
+	ReportDocumentRenderingsStateMissing ReportDocumentRenderingsState = "missing"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentRenderingsState.
@@ -508,6 +516,93 @@ func (v *ReportDocumentRenderings) fromAt(c canon.Value, at string) error {
 	return first(
 		field(o, at, "path", &v.Path, readVia[Path]),
 		field(o, at, "state", &v.State, readVia[ReportDocumentRenderingsState]),
+	)
+}
+
+// ReportDocumentProjectChecksState is outside: the rule's part is not in play; no-effect: a tool holds the rule already.
+type ReportDocumentProjectChecksState string
+
+// The values of ReportDocumentProjectChecksState.
+const (
+	ReportDocumentProjectChecksStateWired    ReportDocumentProjectChecksState = "wired"
+	ReportDocumentProjectChecksStateMissing  ReportDocumentProjectChecksState = "missing"
+	ReportDocumentProjectChecksStateOutside  ReportDocumentProjectChecksState = "outside"
+	ReportDocumentProjectChecksStateNoEffect ReportDocumentProjectChecksState = "no-effect"
+)
+
+// ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentProjectChecksState.
+func (v ReportDocumentProjectChecksState) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member ReportDocumentProjectChecksState has no
+// field for, under its exact name, is refused.
+func (v *ReportDocumentProjectChecksState) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *ReportDocumentProjectChecksState) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = ReportDocumentProjectChecksState(x)
+	return err
+}
+
+// ReportDocumentProjectChecks is has the shape the schema gives it.
+type ReportDocumentProjectChecks struct {
+	// Display only.
+	// Since contract 2.1.
+	Rule ID `json:"rule"`
+	// Display only.
+	// Since contract 2.1.
+	Command Text `json:"command"`
+	// the file that runs the command, relative to the repository.
+	// Display only.
+	// Since contract 2.1.
+	File Path `json:"file"`
+	// the script, task or hook in the file, empty for a hook script.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means "".
+	Name TextOrEmpty `json:"name,omitempty"`
+	// outside: the rule's part is not in play; no-effect: a tool holds the rule already.
+	// Display only.
+	// Since contract 2.1.
+	State ReportDocumentProjectChecksState `json:"state"`
+	// why the check is not wired, only at state missing.
+	// Display only.
+	// Since contract 2.1.
+	// Absent means "".
+	Why TextOrEmpty `json:"why,omitempty"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentProjectChecks.
+func (v ReportDocumentProjectChecks) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = v.Rule.ToCanon()
+	o["command"] = v.Command.ToCanon()
+	o["file"] = v.File.ToCanon()
+	keep(o, "name", v.Name.ToCanon(), v.Name != "")
+	o["state"] = v.State.ToCanon()
+	keep(o, "why", v.Why.ToCanon(), v.Why != "")
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member ReportDocumentProjectChecks has no
+// field for, under its exact name, is refused.
+func (v *ReportDocumentProjectChecks) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *ReportDocumentProjectChecks) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "rule", "command", "file", "name", "state", "why")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "command", &v.Command, readVia[Text]),
+		field(o, at, "file", &v.File, readVia[Path]),
+		field(o, at, "name", &v.Name, readVia[TextOrEmpty]),
+		field(o, at, "state", &v.State, readVia[ReportDocumentProjectChecksState]),
+		field(o, at, "why", &v.Why, readVia[TextOrEmpty]),
 	)
 }
 

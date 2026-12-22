@@ -87,7 +87,6 @@ describe("the ready page", () => {
     await rendered.settled();
     const rows = document.querySelectorAll("[data-region='tools'] tbody tr");
     expect(rows.length).toBeGreaterThan(0);
-    expect(document.querySelector("[data-region='unmapped']")).toBeNull();
   });
 
   test("a grouping toggle hands the next query to the host", async () => {

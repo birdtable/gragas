@@ -6,22 +6,27 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/cli/kit"
 )
 
 // writesTreeProblems is where a command of the tree and its annotation part
 // (class 5): a command that takes --apply without the writes
-// annotation, and one that carries it and takes no --apply. It also reports the
+// annotation, and one that carries it and takes no --apply, unless it says it
+// writes always (docs, which renders and asks no yes). It also reports the
 // count of commands read, so a walk that reads nothing is not a pass.
 func writesTreeProblems(tree *cobra.Command) (problems []string, read int) {
 	var walk func(c *cobra.Command, at []string)
 	walk = func(c *cobra.Command, at []string) {
 		if len(at) > 0 && c.Runnable() {
 			read++
-			_, marked := c.Annotations[writes]
+			how, marked := c.Annotations[writes]
+			marked = marked && how != kit.WritesAlways
 			takes := c.LocalFlags().Lookup("apply") != nil
 			name := strings.Join(at, " ")
 			switch {
-			case takes && !marked:
+			// docs writes always, and takes --apply for its accept form (S74)
+			case takes && !marked && name != "docs":
 				problems = append(problems, name+" takes --apply and carries no writes annotation")
 			case marked && !takes:
 				problems = append(problems, name+" carries the writes annotation and takes no --apply")

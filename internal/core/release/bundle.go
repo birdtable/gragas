@@ -32,6 +32,8 @@ type Inputs struct {
 	Guides map[string]string
 	// Grid is the proof grid and its tested set.
 	Grid model.ProofGrid
+	// ProofComplete is HealthTruth's.
+	ProofComplete bool
 	// Proof is the cell a binding's proof summary shows, found by what the
 	// proof context keys a cell by; false for a binding with no cell. nil
 	// reads every binding as having none.
@@ -117,7 +119,7 @@ func AssembleBundle(in Inputs) model.Bundle {
 		}
 	}
 	// the seven numbers of the release, from the truth the caller derived
-	b.Health = healthNumbers(HealthOf(HealthTruth{Coverage: in.Coverage, Held: in.Held}, in.Grid, in.Book, in.Book.History, in.Release.Date))
+	b.Health = healthNumbers(HealthOf(HealthTruth{Coverage: in.Coverage, Held: in.Held, ProofComplete: in.ProofComplete}, in.Grid, in.Book, in.Book.History, in.Release.Date))
 	if in.Derive != nil {
 		deriveInto(&b, *in.Derive)
 	}

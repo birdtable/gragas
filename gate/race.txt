@@ -6,6 +6,7 @@ internal/cli/cmd/cache
 internal/cli/cmd/check
 internal/cli/cmd/contract
 internal/cli/cmd/coverage
+internal/cli/cmd/docs
 internal/cli/cmd/explain
 internal/cli/cmd/fetch
 internal/cli/cmd/journal
@@ -38,6 +39,7 @@ internal/core/plugins
 internal/core/plugintest
 internal/core/project
 internal/core/proof
+internal/core/publish
 internal/core/release
 internal/core/wire
 internal/dev/census

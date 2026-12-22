@@ -49,3 +49,25 @@ func TestAnAddressTypedIsNamedByItsFlag(t *testing.T) {
 		}
 	}
 }
+
+// TestAPieceOfACutValueIsShownByItsLetters: the pieces of a value cut at a
+// comma are repeated where each is a plain word or path, and none of them where one is
+// not, as the pieces of a login are no address any more. Planted failure: each
+// piece judged as an address.
+func TestAPieceOfACutValueIsShownByItsLetters(t *testing.T) {
+	t.Parallel()
+	for typed, want := range map[string]string{
+		"style": "style", "go,tool-config": "go,tool-config", "v1.2_x, B": "v1.2_x, B",
+		"/none/style,src/go": "/none/style,src/go", "https://someone:made,up/too@host.example/r": "(not shown)", "made/up,too@host.example": "(not shown)",
+		"https://someone:made,up@host.example": "(not shown)", "someone:made,up@host.example": "(not shown)",
+		"https://someone:made,up,too@host.example": "(not shown)", "core,https://someone:made,up@host.example": "(not shown)",
+	} {
+		pieces := strings.Split(typed, ",")
+		if got := strings.Join(coreapi.ShownPieces(pieces, pieces), ","); got != want {
+			t.Errorf("%q is repeated as %q, want %q", typed, got, want)
+		}
+	}
+	if got := strings.Join(coreapi.ShownPieces([]string{""}, []string{""}), ","); got != "" {
+		t.Errorf("an empty value is repeated as %q, want it empty", got)
+	}
+}

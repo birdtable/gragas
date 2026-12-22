@@ -1,26 +1,17 @@
-// The fixture bundle the Go side ships, parsed, for this view's stories and
-// browser journey; no hand-written document.
-import { BundleDocument, parse } from "@gragas/contract";
-import type * as z from "zod";
-import type { LoadFailure } from "../../data/index.ts";
-import bundleText from "../../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+// The fixture bundle the Go side ships and the page's rows made from it, for
+// this view's stories and browser journey; no hand-written document.
+import type { LoadFailure, RowsDocumentValue } from "../../data/index.ts";
+import { bundleOf, rowsOf } from "../../test/rows.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
+export { bundleOf, rowsOf };
 
-export function bundleOf(): Bundle {
-  const parsed = parse(BundleDocument, JSON.parse(bundleText));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
-
-/** The bundle with no rule left to look at, for the Empty story's content path. */
-export function bareBundle(): Bundle {
-  return { ...bundleOf(), rules: [], conflicts: [], rendering_manifest: [] };
+export function dataOf(bundle = bundleOf()): RowsDocumentValue {
+  return rowsOf(bundle);
 }
 
 /** The failure the Error and Stale stories show. */
 export function snapshot(): LoadFailure {
-  return { kind: "http", file: "bundle.json", status: 500 };
+  return { kind: "http", file: "rows.json", status: 500 };
 }
 
 /** A day after every review-by the fixture holds, so each active rule is overdue. */

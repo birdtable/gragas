@@ -158,12 +158,15 @@ func undeclaredRefusal(dims []model.Undeclared) string {
 // QueryNotes are the lines beside the rows of an answer: the rules that could
 // not be decided, with what to declare, and what was not checked.
 func QueryNotes(a model.QueryAnswer) []string {
-	var notes []string
+	notes := append([]string(nil), a.Nested...)
 	if a.Undecided != 0 {
 		notes = append(notes, model.Plural(a.Undecided, "rule")+" could not be decided: "+lacking(a.Undeclared, true))
 	}
 	if a.Unaged {
 		notes = append(notes, NotCheckedQueryProofAge)
+	}
+	if a.TrialsUncounted != "" {
+		notes = append(notes, a.TrialsUncounted)
 	}
 	if a.NoHistory {
 		notes = append(notes, notCheckedNoHistory)

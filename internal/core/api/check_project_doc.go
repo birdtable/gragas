@@ -21,11 +21,14 @@ type ProjectDoc struct {
 	Exempt     []string            `json:"exempt"`
 	NotChecked []model.NotChecked  `json:"not_checked"`
 	Own        []model.OwnEntry    `json:"own,omitempty"`
+	// ProjectChecks is absent for a project with no checks file.
+	ProjectChecks []model.HeldRow `json:"project_checks,omitzero"`
 }
 
 // ProjectDocOf is p as the document of a run that ended on word.
 func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
 	return ProjectDoc{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(word),
 		Findings: append([]model.GateFinding{}, p.Findings...), Exempt: append([]string{}, p.Exempt...),
-		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own)}
+		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own),
+		ProjectChecks: slices.Clone(p.ProjectChecks)}
 }

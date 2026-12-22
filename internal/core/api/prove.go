@@ -148,7 +148,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 		out.Word, out.Nothing = model.Done, true
 		return out, nil
 	}
-	pairs, err := proof.LoadPairs(p.Tree, dir, book.Rules)
+	pairs, err := proof.LoadPairs(p.Tree, p.FileNames, dir, book.Rules)
 	if err != nil {
 		return out, fmt.Errorf("load the proof pairs: %w", err)
 	}

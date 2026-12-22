@@ -138,7 +138,7 @@ func Parse(src []byte) (*Doc, error) {
 	s.index()
 	root := goldmark.DefaultParser().Parse(text.NewReader(src))
 	d := &Doc{}
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	section := ""
 	var err error
 	claimed := 0
@@ -254,13 +254,13 @@ func (s *source) paragraph(n *ast.Paragraph) (Paragraph, bool) {
 
 // heading reads a heading that has text. An empty heading has no anchor and
 // no line to stand on, and is left out.
-func (s *source) heading(n *ast.Heading, seen map[string]bool) (Heading, bool) {
+func (s *source) heading(n *ast.Heading, seen map[string]int) (Heading, bool) {
 	_, first, _, ok := s.segText(n)
 	if !ok {
 		return Heading{}, false
 	}
 	plain := strings.TrimSpace(s.plain(n))
-	return Heading{Level: n.Level, Text: plain, Anchor: unique(Slug(plain), seen), Line: first}, true
+	return Heading{Level: n.Level, Text: plain, Anchor: Unique(Slug(plain), seen), Line: first}, true
 }
 
 // plain is the text of a node's inline children, markup removed.
@@ -297,14 +297,20 @@ func Slug(heading string) string {
 	return b.String()
 }
 
-// unique makes an anchor unique: a second "intro" is "intro-1", a third
+// Unique is slug as an anchor no other in used is, and takes it in used: a second "intro" is "intro-1", a third
 // "intro-2", and never an anchor already taken.
-func unique(slug string, used map[string]bool) string {
+// used holds each taken anchor with the number its next equal one is tried at,
+// so that many equal headings cost no more than as many different ones.
+func Unique(slug string, used map[string]int) string {
 	cand := slug
-	for i := 1; used[cand]; i++ {
+	i := max(used[slug], 1)
+	for ; used[cand] > 0; i++ {
 		cand = fmt.Sprintf("%s-%d", slug, i)
 	}
-	used[cand] = true
+	if cand != slug {
+		used[slug] = i
+	}
+	used[cand] = 1
 	return cand
 }
 

@@ -1,42 +1,27 @@
-// The rulebooks view's selectors over the fixture bundle, in node:
-// the chain with its pins, the imports by part, the counts
-// of the rule map, governance and licences per kind, an archived rulebook, the
-// provenance of each rule's layer; and, by absence, no list of projects that pin
-// the chain and no withdrawn list.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import {
-  BundleDocument,
-  FieldListSchema,
-  parse,
-  recordReads,
-  unlisted,
-} from "@gragas/contract";
+// The rulebooks view's selectors over the fixture's rows, in node: the chain
+// with its pins, the imports by part, the counts of the rule map, governance and
+// licences per kind; and, by absence, no list of projects that pin the chain and
+// no withdrawn list.
 import { describe, expect, it } from "vitest";
-import { documents, type Bundle } from "../../test/support.ts";
-import { rulebooksView } from "./selectors.ts";
+import { bundleOf, rowsOf } from "../../test/rows.ts";
+import { ruleMapRows, rulebooksView } from "./selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
-
-const bundle = fixture();
-const view = rulebooksView(bundle);
+const bundle = bundleOf();
+const { rows, documents } = rowsOf(bundle);
+const view = rulebooksView(rows);
 
 describe("the fixture overlay", () => {
   it("shows the parent, the overlay and the import with their pins", () => {
-    expect(view.chain.map((b) => [b.role, b.name, b.version])).toEqual([
+    expect(view?.chain.map((b) => [b.role, b.name, b.version])).toEqual([
       ["parent", "fixture-parent", "0.9.0"],
       ["this", "fixture-base", "1.2.0"],
       ["import", "fixture-other", "0.3.0"],
     ]);
-    expect(view.kind).toBe("overlay");
+    expect(view?.kind).toBe("overlay");
   });
 
-  it("lists the import with the parts it took", () => {
-    expect(view.imports).toEqual([
+  it("lists the import with the parts it took, joined by its rulebook", () => {
+    expect(view?.imports).toEqual([
       {
         rulebook: "fixture-other",
         version: "0.3.0",
@@ -44,25 +29,23 @@ describe("the fixture overlay", () => {
         contentHash: bundle.identity.imports[0]?.content_hash,
       },
     ]);
-    expect(view.chain[2]?.parts).toEqual(["ui"]);
-  });
-
-  it("calls an empty content hash unrecorded, never an empty value", () => {
-    const unrecorded = rulebooksView({
-      ...bundle,
-      identity: {
-        ...bundle.identity,
-        imports: bundle.identity.imports.map((i) => ({
-          ...i,
-          content_hash: "",
-        })),
-      },
+    const two = rulebooksView({
+      ...rows,
+      imports: ["a", "b"].map((rulebook) => ({
+        rulebook,
+        version: "1.0.0",
+        content_hash: "h",
+      })),
+      "import-parts": [
+        { rulebook: "b", part: "go" },
+        { rulebook: "b", part: "sql" },
+      ],
     });
-    expect(unrecorded.imports.map((i) => i.contentHash)).toEqual([null]);
+    expect(two?.imports.map((i) => i.parts)).toEqual([[], ["go", "sql"]]);
   });
 
   it("counts the rule map as kept, tighter, weaker, gone and new", () => {
-    expect(view.ruleMaps).toEqual([
+    expect(ruleMapRows(documents.rule_maps)).toEqual([
       {
         rulebook: "fixture-other",
         kept: 1,
@@ -76,69 +59,46 @@ describe("the fixture overlay", () => {
     ]);
   });
 
-  it("states governance and the licence of each kind", () => {
-    expect(view.governance).toEqual({
+  it("states governance and the licence of each kind, a dash for one not recorded", () => {
+    expect(view?.governance).toEqual({
       contribution: "proposals",
       decisionRequired: true,
       trialReleases: 2,
       reviewDays: 180,
     });
-    expect(view.licences).toEqual([
+    expect(view?.licences).toEqual([
       { kind: "rules", licence: { kind: "value", value: "CC-BY-4.0" } },
       { kind: "checker-code", licence: { kind: "value", value: "Apache-2.0" } },
       { kind: "presets", licence: { kind: "value", value: "MIT" } },
     ]);
-  });
-
-  it("names where each rule's layer came from", () => {
-    const origin = new Map(view.provenance.map((p) => [p.rule, p.origin]));
-    expect(origin.get("base.errors.1")).toBe("imported");
-    expect(origin.get("go.errors.1")).toBe("authored");
-    expect(origin.get("go.errors.2")).toBe("migrated");
-    expect(view.provenance).toHaveLength(bundle.rules.length);
+    const bare = rulebooksView({
+      ...rows,
+      identity: rows.identity.map((i) => ({ ...i, licence_presets: "" })),
+    });
+    expect(bare?.licences[2]?.licence).toEqual({
+      kind: "dash",
+      reason: "absent.none-recorded",
+    });
   });
 });
 
 describe("a rulebook with nothing to chain", () => {
-  const alone: Bundle = {
-    ...bundle,
-    identity: { ...bundle.identity, extends: null, imports: [] },
-    rule_map: [],
-  };
-
   it("shows itself alone, with no parent and no import", () => {
-    const view = rulebooksView(alone);
-    expect(view.chain).toEqual([
-      {
-        role: "this",
-        name: "fixture-base",
-        version: "1.2.0",
-        parts: [],
-      },
+    const alone = rulebooksView({
+      ...rows,
+      extends: [],
+      imports: [],
+      "import-parts": [],
+    });
+    expect(alone?.chain).toEqual([
+      { role: "this", name: "fixture-base", version: "1.2.0", parts: null },
     ]);
-    expect(view.imports).toEqual([]);
-    expect(view.ruleMaps).toEqual([]);
+    expect(alone?.imports).toEqual([]);
+    expect(ruleMapRows([])).toEqual([]);
   });
-});
 
-describe("an archived rulebook", () => {
-  // The successor is a field of the identity (identity.successor).
-  it("shows the successor its identity names, and a dash when it names none", () => {
-    const archived: Bundle = {
-      ...bundle,
-      identity: { ...bundle.identity, kind: "archived" },
-    };
-    expect(rulebooksView(archived).archived).toEqual({
-      successor: { kind: "value", value: "fixture-other" },
-    });
-    const orphan: Bundle = {
-      ...bundle,
-      identity: { ...bundle.identity, kind: "archived", successor: null },
-    };
-    expect(rulebooksView(orphan).archived).toEqual({
-      successor: { kind: "dash", reason: "absent.none-recorded" },
-    });
-    expect(view.archived).toBeNull();
+  it("is no view at all when the rows name no rulebook", () => {
+    expect(rulebooksView({ ...rows, identity: [] })).toBeNull();
   });
 });
 
@@ -154,35 +114,14 @@ describe("what the view does not show", () => {
     ]) {
       expect(names).not.toContain(word);
     }
-    expect(Object.keys(view).sort()).toEqual([
-      "archived",
+    expect(Object.keys(view ?? {}).sort()).toEqual([
       "chain",
       "governance",
       "imports",
       "kind",
       "licences",
       "name",
-      "provenance",
-      "ruleMaps",
       "version",
     ]);
-  });
-
-  it("reads only the bundle, and only fields the list names", () => {
-    const recorder = recordReads(bundle);
-    rulebooksView(recorder.value);
-    const reads = recorder.reads();
-    expect(reads.length).toBeGreaterThan(10);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "rulebooks", "bundle", reads)).toEqual([]);
   });
 });

@@ -164,3 +164,37 @@ func TestTheShownClassOfContract3RefusesEveryControlFormatAndSeparator(t *testin
 		}
 	}
 }
+
+// TestAScriptGrantsManifestNamesAScopedPackage: an interpreted script's
+// manifest names a scoped npm package, "@" opening a step, and nowhere else in
+// one; a climb, a rooted path and a backslash stay refused beside it.
+func TestAScriptGrantsManifestNamesAScopedPackage(t *testing.T) {
+	t.Parallel()
+	s := pluginSchemaV3(t)
+	base := string(encode(t, docs(t, readJSON(t, path.Join(pluginExamplesV3, "manifest.valid.json")))[0]))
+	const from = `"manifest":"node_modules/lint-a/package.json","script_at"`
+	if !strings.Contains(base, from) {
+		t.Fatalf("the valid manifest holds no %s to plant in", from)
+	}
+	for manifest, taken := range map[string]bool{
+		"node_modules/@commitlint/cli/package.json": true,
+		"node_modules/@biomejs/biome/package.json":  true,
+		"@scope/package.json":                       true,
+		"node_modules/lint@a/package.json":          false,
+		"node_modules/@@scope/package.json":         false,
+		"node_modules/@/package.json":               false,
+		"node_modules/@../package.json":             false,
+		"node_modules/@scope/../package.json":       false,
+		"/node_modules/@scope/package.json":         false,
+		`node_modules\\@scope\\package.json`:        false,
+	} {
+		doc := strings.Replace(base, from, `"manifest":"`+manifest+`","script_at"`, 1)
+		ps, err := s.Check(pluginKindsV3()["manifest"], []byte(doc))
+		if err != nil {
+			t.Fatalf("%s: %v", manifest, err)
+		}
+		if (len(ps) == 0) != taken {
+			t.Errorf("manifest %s: problems %v, want taken %v", manifest, ps, taken)
+		}
+	}
+}

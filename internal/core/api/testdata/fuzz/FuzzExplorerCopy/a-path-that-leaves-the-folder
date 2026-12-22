@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"digest\":\"x\",\"packagings\":[{\"name\":\"element\",\"files\":[{\"path\":\"../out.js\",\"digest\":\"y\"}]}]}")

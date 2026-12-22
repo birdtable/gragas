@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  **`gragas query` leaves a nested project's file to that project.** A file in a folder with a pin of its own is in no
+  row of the outer answer: the run names it, with the folder to ask from. Where every file asked about is nested, the
+  run ends not ready with the line to run there, and with `--hook` it exits 0.
+time: 2026-12-22T18:40:00Z

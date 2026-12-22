@@ -16,4 +16,4 @@ governance:
 tested:
   tools:
     - {name: golangci-lint, version: 2.1.0}
-  min_engine: 0.1.0
+  min_engine: 0.3.0

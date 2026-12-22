@@ -10,23 +10,30 @@ import { RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import { rowsOf } from "../../core/test/rows.ts";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
 
 let root: Root | undefined;
 let router: AppRouter | undefined;
 let host: HTMLElement | undefined;
-let block: HTMLScriptElement | undefined;
+const blocks: HTMLScriptElement[] = [];
 const rejections: unknown[] = [];
 const onRejection = (e: PromiseRejectionEvent): void => {
   rejections.push(e.reason);
 };
 
 function open(hash: string): void {
-  block = document.createElement("script");
-  block.type = "application/json";
-  block.dataset["file"] = "bundle.json";
-  block.textContent = bundleText;
-  document.head.append(block);
+  for (const [file, text] of [
+    ["bundle.json", bundleText],
+    ["rows.json", JSON.stringify(rowsOf())],
+  ] as const) {
+    const block = document.createElement("script");
+    block.type = "application/json";
+    block.dataset["file"] = file;
+    block.textContent = text;
+    document.head.append(block);
+    blocks.push(block);
+  }
   window.location.hash = hash;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",
@@ -43,11 +50,10 @@ function close(): void {
   root?.unmount();
   router?.history.destroy();
   host?.remove();
-  block?.remove();
+  for (const b of blocks.splice(0)) b.remove();
   root = undefined;
   router = undefined;
   host = undefined;
-  block = undefined;
 }
 
 let errors: ReturnType<typeof vi.spyOn>;

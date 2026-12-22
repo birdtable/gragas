@@ -495,13 +495,13 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 	})
 	t.Run("Steps", func(t *testing.T) {
 		t.Parallel()
-		contracttest.Steps(t, func(t *testing.T, note func(context.Context, plugin.Noted) error) (port.Steps, plugin.Scope) {
+		contracttest.Steps(t, func(t *testing.T, note func(context.Context, plugin.Noted) error) (port.Steps, plugin.Scope, func(*testing.T)) {
 			t.Helper()
 			w := porttest.NewWorld(t)
 			w.SeedTool("lint-a", model.Found{Path: "/fake/lint-a", Version: "1.2.3"})
 			m := plugin.Tool{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{"--version"}}}}}
 			return w.Ports().Steps, plugin.Scope{Manifest: m, Root: "/work/a", Floor: plugin.LevelIsolated, Note: note,
-				Scratch: model.Scratch{Dir: "/scratch/a", Level: model.Isolated, Seconds: 60}}
+				Scratch: model.Scratch{Dir: "/scratch/a", Level: model.Isolated, Seconds: 60}}, func(*testing.T) { w.ReplaceFolder("/scratch/a") }
 		})
 	})
 	t.Run("Terminal", func(t *testing.T) {
@@ -533,15 +533,16 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			outside := contracttest.Outside{File: filepath.Join(dir, "outside.txt")}
 			w.SeedOutside(outside.File, "outside\n")
 			outside.Reach = w.OnList
-			outside.Remove = func(p string) {
+			outside.Remove = func(p string) error {
 				for f := range files {
 					if p != "." && f != p && !strings.HasPrefix(f, p+"/") {
 						continue
 					}
 					if err := w.Ports().Writer.Remove("/work/tree", f); err != nil && !errors.Is(err, fs.ErrNotExist) {
-						t.Error(err)
+						return fmt.Errorf("take %q away: %w", p, err)
 					}
 				}
+				return nil
 			}
 			outside.Put = func(p, content string) {
 				if err := w.Ports().Writer.Replace("/work/tree", p, []byte(content)); err != nil {

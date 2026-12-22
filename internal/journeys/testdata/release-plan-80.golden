@@ -76,6 +76,15 @@ records
 
 fingerprint
   t2:<sum>
+
+told
+  base.errors.1 ships a binding of golangci-lint with no proof
+  base.errors.2 ships a binding of golangci-lint with no proof
+  base.naming.1 ships a binding of golangci-lint with no proof
+  base.targets.1 ships a binding of sqlfluff with no proof
+  base.targets.1 ships a binding of workflow-lint with no proof
+  and 13 more without a proof: gragas coverage lists every rule's standing,
+  gragas check what it finds
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed

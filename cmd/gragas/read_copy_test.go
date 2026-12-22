@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,5 +146,66 @@ func TestTheReadStoreMainWiresKeepsACopy(t *testing.T) {
 		if len(found) != 1 || len(said) != 0 {
 			t.Errorf("%s: copies %v, said %q; want one and nothing", c.name, found, said)
 		}
+	}
+}
+
+// TestACacheMovedIntoWhatACloneCarriesKeepsNoCopy: a cache folder a variable
+// moved into the working folder, or into the repository around it, is made
+// nowhere and keeps no copy, which is said, and the load answers from the
+// files. Not parallel: it changes the working folder. Risk: a rulebook read
+// from a copy that came with a clone. Planted: copyFolder judging the folder
+// against no root (both red), or against the working folder alone (the second
+// red).
+func TestACacheMovedIntoWhatACloneCarriesKeepsNoCopy(t *testing.T) {
+	b, err := scaletest.Rules(45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		// made is the folders made in an empty one; work and cache are the
+		// working folder and the cache folder in it.
+		made, work, cache string
+	}{
+		{"in the working folder", "work", "work", "work/cache"},
+		{"in the repository around the working folder", "clone/.git", "clone/sub", "clone/cache"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := lockConfig(t)
+			base := filepath.Dir(cfg.StateDir)
+			if err := os.Chmod(base, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			work := filepath.Join(base, filepath.FromSlash(c.work))
+			for _, dir := range []string{filepath.Join(base, filepath.FromSlash(c.made)), work} {
+				if err := os.MkdirAll(dir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Chdir(work)
+			cfg.CacheDir = filepath.Join(base, filepath.FromSlash(c.cache))
+			var said []string
+			s := hoststore.Once(copiedStore(newTree(t), cfg, &hostfs.Lock{Dir: cfg.StateDir, Clock: clock.Clock{}}, func(msg string) { said = append(said, msg) }))
+			rb, err := b.Load(t.Context(), s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows, err := scaletest.FileRules(t.Context(), rb, b.Written())
+			if err != nil || len(rows.Rows) != b.Applying() {
+				t.Errorf("%d rules apply, %v; want %d", len(rows.Rows), err, b.Applying())
+			}
+			if err := rb.Close(); err != nil {
+				t.Error(err)
+			}
+			if err := s.Close(); err != nil {
+				t.Error(err)
+			}
+			if _, err := os.Lstat(cfg.CacheDir); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("the cache folder is there: %v", err)
+			}
+			if !strings.Contains(strings.Join(said, "\n"), "no speed copy is kept") {
+				t.Errorf("said %q; want that no speed copy is kept", said)
+			}
+		})
 	}
 }

@@ -10,6 +10,14 @@ import (
 // is the same word, and a test of the root holds them equal.
 const Writes = "writes"
 
+// WritesAlways is the annotation's value for a command that writes with no
+// --apply.
+const WritesAlways = "always"
+
+// WritesBoth is the annotation's value for a command with a form that writes
+// with no --apply and a form that writes only with it.
+const WritesBoth = "always, and with --apply"
+
 // Contracts are the operations of the contract commands, each one operation of
 // the core, called once. A kind or an entity that is none, and a document in a
 // newer major, are told in the answer and are no error; an error is a read or

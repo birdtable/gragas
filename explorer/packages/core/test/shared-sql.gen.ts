@@ -186,6 +186,11 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     rule_id: "VARCHAR",
     tag_id: "VARCHAR",
   },
+  rule_trials: {
+    rule_id: "VARCHAR",
+    version: "VARCHAR",
+    number: "BIGINT",
+  },
   rulebook: {
     only_row: "BIGINT",
     rule_file_dimensions: "VARCHAR[]",
@@ -197,6 +202,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     min_engine: "VARCHAR",
     docs_url: "VARCHAR",
     explorer_url: "VARCHAR",
+    docs_profile: "VARCHAR",
     statement_words: "BIGINT",
     reasoning_words: "BIGINT",
     contribution: "VARCHAR",
@@ -207,6 +213,8 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     review_days: "BIGINT",
     size_guard_tokens: "BIGINT",
     copy_threshold_rows: "BIGINT",
+    agents_max_file_bytes: "BIGINT",
+    review_max_file_bytes: "BIGINT",
     licence_rules: "VARCHAR",
     licence_checker_code: "VARCHAR",
     licence_presets: "VARCHAR",

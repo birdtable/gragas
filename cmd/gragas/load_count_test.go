@@ -52,7 +52,14 @@ func ranReading(ctx context.Context, t *testing.T, cfg config.Config, dir string
 	w := world(o, cfg)
 	w.Steps = tools(cfg, 0)
 	host := w.Tree.(*hostfs.Tree)
-	t.Cleanup(func() { _ = host.Close() })
+	// A run holds its folders until it ends, as the program does until it
+	// exits: Windows refuses to remove one held open, and a test removes some
+	// between runs.
+	defer func() {
+		if err := host.Close(); err != nil {
+			t.Errorf("close the tree: %v", err)
+		}
+	}()
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}
 	w.Store = hoststore.Once(stores.plain)
 	code := runTree(ctx, root.Process{

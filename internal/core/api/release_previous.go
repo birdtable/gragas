@@ -34,10 +34,11 @@ type previousRelease struct {
 // naming what to give instead. The folder is held to no fingerprint: it is
 // the one the person names.
 func readPrevious(p port.Ports, dir string, contracts port.Schema) (previousRelease, error) {
-	root, dir, err := openTyped(p.Tree, "previous release", dir)
+	root, name, err := openTyped(p.Tree, "previous release", dir)
 	if err != nil {
 		return previousRelease{}, err
 	}
+	p.Tree, dir = typedTree{Tree: p.Tree, dir: dir}, name
 	data, err := previousFile(p, root, dir, FolderBundle)
 	if err != nil {
 		return previousRelease{}, err

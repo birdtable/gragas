@@ -1,6 +1,7 @@
 package root
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -226,6 +227,8 @@ func TestAnAnswerHidesTheAddressTyped(t *testing.T) {
 				j := newJournal(t, map[string]string{"go.mod": "module x\n"}, run...)
 				var out strings.Builder
 				j.p.Stdout = &out
+				// a query reads the history, and there is none here
+				j.p.History = func(string) (port.History, error) { return nil, errors.New("no git here") }
 				code := j.run()
 				all := j.told() + sayOf(j) + out.String()
 				if code == exit.Done || !strings.Contains(all, want) || strings.Contains(all, typedPassword) {

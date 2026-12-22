@@ -34,7 +34,8 @@ type Result struct {
 type Error = model.Error
 
 // Version is what version --json prints: the build, the Go release, the target
-// and the versions of the format and the contract the build reads. A value the
+// the versions of the format and the contract the build reads, and whether it
+// embeds a marked copy of the explorer or the placeholder page. A value the
 // build cannot establish is null, and Notes says why, by field name
 // (cli.output.9).
 type Version struct {
@@ -45,6 +46,7 @@ type Version struct {
 	Go       string            `json:"go"`
 	Target   string            `json:"target"`
 	Format   int               `json:"format"`
+	Explorer string            `json:"explorer"`
 	Notes    map[string]string `json:"notes,omitempty"`
 }
 

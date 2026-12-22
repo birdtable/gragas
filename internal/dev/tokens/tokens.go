@@ -97,6 +97,7 @@ type Document struct {
 	Parts        map[string]Colour `json:"parts"`
 	Spacing      map[string]string `json:"spacing"`
 	Radius       map[string]string `json:"radius"`
+	Size         map[string]string `json:"size"`
 	Shadow       map[string]Shadow `json:"shadow"`
 	Breakpoints  map[string]string `json:"breakpoints"`
 	Fonts        Fonts             `json:"fonts"`
@@ -174,14 +175,14 @@ func (d Document) checkStanding() error {
 	return errors.Join(errs...)
 }
 
-// checkScales holds the spacing, radius and breakpoint scales to words and
+// checkScales holds the spacing, radius, type size and breakpoint scales to words and
 // lengths, and the breakpoints to the three named.
 func (d Document) checkScales() error {
 	var errs []error
 	for _, s := range []struct {
 		name  string
 		scale map[string]string
-	}{{"spacing", d.Spacing}, {"radius", d.Radius}, {"breakpoints", d.Breakpoints}} {
+	}{{"spacing", d.Spacing}, {"radius", d.Radius}, {"size", d.Size}, {"breakpoints", d.Breakpoints}} {
 		if len(s.scale) == 0 {
 			errs = append(errs, fmt.Errorf("%s: none", s.name))
 		}

@@ -130,7 +130,8 @@ func TestValuesBesideTheTable(t *testing.T) {
 // Risk: a word changed in the explorer's catalogue and not in the engine's.
 func TestTheMessageKeysBothSidesShare(t *testing.T) {
 	t.Parallel()
-	const shared = "standing.advisory standing.enforced standing.marked standing.planned standing.proposed " +
+	const shared = "mark.blocked mark.trial mark.unproven " +
+		"standing.advisory standing.enforced standing.marked standing.planned standing.proposed " +
 		"standing.retired standing.reviewed status.active status.proposed status.retired status.trial"
 	words := wording.Words()
 	if len(words) != len(strings.Fields(shared)) {

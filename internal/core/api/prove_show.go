@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/proof"
@@ -12,7 +13,7 @@ import (
 )
 
 // ProofShown is the last grid prove wrote, as the rulebook holds it: prove's
-// show mode reads it and runs nothing.
+// show mode reads it, runs nothing and opens no plugin.
 type ProofShown struct {
 	// File is the grid's path, relative to the root.
 	File string
@@ -31,6 +32,9 @@ type ProofShown struct {
 	Findings []model.GateFinding
 	// Why says what a word other than done is about.
 	Why string
+	// Unaged is a grid that holds results: they are shown as written, and
+	// whether they are still of today's inputs is check's to say.
+	Unaged bool
 	// Names are the book's bindings as a person reads them, by the text a
 	// cell holds. Display only.
 	Names map[string]ProofName
@@ -58,6 +62,7 @@ func ProveShow(ctx context.Context, p port.Ports, root model.Root) (ProofShown, 
 		return out, nil
 	}
 	out.Exists, out.Cells, out.Tested = true, grid.Cells, grid.TestedSet
+	out.Unaged = slices.ContainsFunc(grid.Cells, hasResult)
 	out.Word, out.Why, out.Findings = proveWord(in.rep, grid.Cells)
 	return out, nil
 }

@@ -15,8 +15,9 @@ import (
 // StepsMaker builds the Steps under test and a scope it binds: a manifest
 // whose tool is a grant found here at a version the grant serves, an
 // absolute clean root, a scratch folder that reached isolated, the floor
-// isolated, and note as the scope's Note.
-type StepsMaker func(t *testing.T, note func(context.Context, plugin.Noted) error) (port.Steps, plugin.Scope)
+// isolated, and note as the scope's Note. replace puts another folder at the
+// scratch folder's path.
+type StepsMaker func(t *testing.T, note func(context.Context, plugin.Noted) error) (x port.Steps, s plugin.Scope, replace func(*testing.T))
 
 // errNote is the failure a note answers where a subtest makes it fail.
 var errNote = errors.New("the journal is full")
@@ -64,7 +65,7 @@ func Steps(t *testing.T, build StepsMaker) {
 	t.Helper()
 	t.Run("the bound runner knows its tool", func(t *testing.T) {
 		t.Parallel()
-		x, s := build(t, (&notes{}).note)
+		x, s, _ := build(t, (&notes{}).note)
 		r := bindOrFail(t, x, s)
 		if f := r.Tool(); f.Path == "" || f.Version == "" {
 			t.Errorf("Tool() = %+v, want the program's path and the version it printed", f)
@@ -74,7 +75,7 @@ func Steps(t *testing.T, build StepsMaker) {
 	t.Run("a scope it cannot run under is refused", func(t *testing.T) { stepsRefusesScope(t, build) })
 	t.Run("a manifest with no grant of its tool", func(t *testing.T) {
 		t.Parallel()
-		x, s := build(t, (&notes{}).note)
+		x, s, _ := build(t, (&notes{}).note)
 		s.Manifest.Tool = "no-such-grant"
 		if _, err := x.Bind(t.Context(), s); !errors.Is(err, port.ErrGrant) {
 			t.Errorf("Bind = %v, want port.ErrGrant", err)
@@ -82,9 +83,10 @@ func Steps(t *testing.T, build StepsMaker) {
 	})
 	t.Run("granted looks at the grants", func(t *testing.T) { stepsGranted(t, build) })
 	t.Run("nothing starts before its note, nor when the note fails", func(t *testing.T) { stepsNoteFirst(t, build) })
+	t.Run("a step is held to the folder Bind found", func(t *testing.T) { stepsFolderHeld(t, build) })
 	t.Run("a context that ended", func(t *testing.T) {
 		t.Parallel()
-		x, s := build(t, (&notes{}).note)
+		x, s, _ := build(t, (&notes{}).note)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		if _, err := x.Bind(ctx, s); !errors.Is(err, context.Canceled) {
@@ -93,7 +95,7 @@ func Steps(t *testing.T, build StepsMaker) {
 	})
 	t.Run("a runner that kept no cache sweeps none", func(t *testing.T) {
 		t.Parallel()
-		x, _ := build(t, (&notes{}).note)
+		x, _, _ := build(t, (&notes{}).note)
 		if n, err := x.CachesLeft(); n != 0 || err != nil {
 			t.Errorf("CachesLeft = %d, %v, want 0 and no error", n, err)
 		}
@@ -101,6 +103,27 @@ func Steps(t *testing.T, build StepsMaker) {
 			t.Errorf("SweepCaches = %d, %v, want 0 and no error", n, err)
 		}
 	})
+}
+
+// stepsFolderHeld: with another folder at the scratch folder's path, neither a
+// read nor a run of a runner bound before is answered.
+func stepsFolderHeld(t *testing.T, build StepsMaker) {
+	t.Helper()
+	t.Parallel()
+	for name, step := range map[string]func(tool string) plugin.Step{
+		"a read": func(string) plugin.Step { return plugin.Step{Read: &plugin.Read{Glob: "*.json"}} },
+		"a run":  func(p string) plugin.Step { return plugin.Step{Run: &plugin.Run{Program: p}} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			x, s, replace := build(t, (&notes{}).note)
+			r := bindOrFail(t, x, s)
+			replace(t)
+			if _, err := r.Run(t.Context(), 1, 1, step(s.Manifest.Tool)); !errors.Is(err, port.ErrRefused) {
+				t.Errorf("Run = %v, want port.ErrRefused", err)
+			}
+		})
+	}
 }
 
 // bindOrFail is x bound to s, or the test's end.
@@ -128,7 +151,7 @@ func stepsRefusesScope(t *testing.T, build StepsMaker) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			x, s := build(t, (&notes{}).note)
+			x, s, _ := build(t, (&notes{}).note)
 			change(&s)
 			if _, err := x.Bind(t.Context(), s); !errors.Is(err, port.ErrRefused) {
 				t.Errorf("Bind = %v, want port.ErrRefused", err)
@@ -140,7 +163,7 @@ func stepsRefusesScope(t *testing.T, build StepsMaker) {
 func stepsGranted(t *testing.T, build StepsMaker) {
 	t.Helper()
 	t.Parallel()
-	x, s := build(t, (&notes{}).note)
+	x, s, _ := build(t, (&notes{}).note)
 	r := bindOrFail(t, x, s)
 	if err := r.Granted(plugin.Step{Read: &plugin.Read{Glob: "*.json"}}); err != nil {
 		t.Errorf("Granted of a read = %v, want nil", err)
@@ -170,7 +193,7 @@ func stepsNoteFirst(t *testing.T, build StepsMaker) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			n := &notes{}
-			x, s := build(t, n.note)
+			x, s, _ := build(t, n.note)
 			r := bindOrFail(t, x, s)
 			step := plugin.Step{}
 			if c.run != nil {
@@ -188,7 +211,7 @@ func stepsNoteFirst(t *testing.T, build StepsMaker) {
 	t.Run("a note that fails", func(t *testing.T) {
 		t.Parallel()
 		n := &notes{err: errNote}
-		x, s := build(t, n.note)
+		x, s, _ := build(t, n.note)
 		r := bindOrFail(t, x, s)
 		_, err := r.Run(t.Context(), 2, 3, plugin.Step{Run: &plugin.Run{Program: s.Manifest.Tool, Argv: []string{"a"}}})
 		if !errors.Is(err, errNote) {
@@ -214,7 +237,7 @@ func stepsAskNoted(t *testing.T, build StepsMaker) {
 	t.Run("the ask is noted", func(t *testing.T) {
 		t.Parallel()
 		n := &notes{}
-		x, s := build(t, n.note)
+		x, s, _ := build(t, n.note)
 		r := bindOrFail(t, x, s)
 		got := n.asked()
 		if len(got) != 1 || got[0].Round != 0 || got[0].Step != 0 || got[0].Grant != s.Manifest.Tool || got[0].Program != r.Tool().Path || n.count() != 0 {
@@ -224,7 +247,7 @@ func stepsAskNoted(t *testing.T, build StepsMaker) {
 	t.Run("an ask whose note fails ends Bind", func(t *testing.T) {
 		t.Parallel()
 		n := &notes{askErr: errNote}
-		x, s := build(t, n.note)
+		x, s, _ := build(t, n.note)
 		if _, err := x.Bind(t.Context(), s); !errors.Is(err, errNote) {
 			t.Errorf("Bind with a failing note = %v, want the note's error", err)
 		}

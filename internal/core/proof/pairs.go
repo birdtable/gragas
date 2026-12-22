@@ -18,21 +18,30 @@ import (
 // pairs/<rule id>/<n>/good.* and bad.* (A56, S44).
 const PairsDir = "pairs"
 
-// MostExample is the most bytes one example file may hold. A pair is foreign
-// data from a repository: one past the limit is a finding, never read whole.
+// MostExample is the most bytes one side of a pair may hold, one file or a
+// whole tree. A pair is foreign data from a repository: one past the limit is
+// a finding, never read whole.
 const MostExample = 1 << 20
 
-// Example is one file of a pair: its name in the pair's folder, and its whole
-// content. The name is "good" or "bad" and an extension, which is the pair's
-// language to the tool that reads it.
+// MostTreeFiles is the most files one side of a pair may hold when it is a
+// tree.
+const MostTreeFiles = 64
+
+// Example is one side of a pair. A side that is one file has its name in the
+// pair's folder and its whole content; the name is "good" or "bad" and an
+// extension, which is the pair's language to the tool that reads it. A side
+// that is a tree is the folder good/ or bad/: Name is "good" or "bad", Data is
+// nil and Files are its files, by their paths inside it, sorted. A tree is for
+// an entry that needs more than one file to fire.
 type Example struct {
-	Name string
-	Data []byte
+	Name  string
+	Data  []byte
+	Files []model.File
 }
 
-// Pair is a rule's example pair as the rulebook holds it: a good file and a
-// bad one, the target the rule says they are, and a digest of both that a run
-// keys its result by.
+// Pair is a rule's example pair as the rulebook holds it: a good side and a
+// bad one, both files or both trees, the target the rule says they are, and a
+// digest of both that a run keys its result by.
 type Pair struct {
 	Rule   model.RuleID
 	Number int
@@ -71,16 +80,20 @@ type Loaded struct {
 	Findings []Finding
 }
 
-// side is the half of a pair a file is.
-type side struct {
-	name string
-	data []byte
-}
-
 // folder is one pairs/<id>/<n>/ as the listing shows it, before it is read.
 type folder struct {
-	good, bad []string // the paths of the files named good.* and bad.*
-	big       bool     // a file is over MostExample: the pair is refused
+	good, bad           []string // the paths of the files named good.* and bad.*
+	goodTree, badTree   []string // the paths of the files below good/ and bad/
+	goodBytes, badBytes int64    // what the files of a tree hold together
+	refused             bool     // a file of it has a finding of its own
+	sides               place    // below it, a node for each side, folder and file of the trees taken
+}
+
+// place is one file or folder of a side as its first file spelled it.
+type place struct {
+	spelled string
+	folder  bool
+	below   map[string]*place // by Portable key
 }
 
 // LoadPairs reads pairs/<rule id>/<n>/ below root for the rules of the book.
@@ -91,7 +104,7 @@ type folder struct {
 // its rule does not list, or a folder for no rule is a finding; a binding that
 // names no pair, or one that did not load, is a finding. An error is the
 // Tree's own failure to list or read.
-func LoadPairs(tree port.Tree, root model.Root, rules []model.Rule) (Loaded, error) {
+func LoadPairs(tree port.Tree, names port.FileNames, root model.Root, rules []model.Rule) (Loaded, error) {
 	entries, err := tree.List(root, PairsDir, model.Every)
 	if errors.Is(err, fs.ErrNotExist) {
 		entries, err = nil, nil
@@ -103,7 +116,7 @@ func LoadPairs(tree port.Tree, root model.Root, rules []model.Rule) (Loaded, err
 	for _, r := range rules {
 		known[r.ID] = true
 	}
-	found, out := gather(entries, known)
+	found, out := gather(entries, known, names)
 	for _, r := range rules {
 		pairs, findings, err := loadRule(tree, root, r, found[r.ID])
 		if err != nil {
@@ -116,8 +129,9 @@ func LoadPairs(tree port.Tree, root model.Root, rules []model.Rule) (Loaded, err
 }
 
 // gather sorts the listed files into folders by rule and number, and returns
-// the findings of the names that are not a pair file, or are of no rule.
-func gather(entries []model.Entry, known map[model.RuleID]bool) (map[model.RuleID]map[int]*folder, Loaded) {
+// the findings of the names that are not a pair file, or are of no rule, and
+// of the files a pair may not hold.
+func gather(entries []model.Entry, known map[model.RuleID]bool, names port.FileNames) (map[model.RuleID]map[int]*folder, Loaded) {
 	var out Loaded
 	found := map[model.RuleID]map[int]*folder{}
 	stray := map[string]bool{}
@@ -131,7 +145,7 @@ func gather(entries []model.Entry, known map[model.RuleID]bool) (map[model.RuleI
 		if e.Dir {
 			continue
 		}
-		id, n, file, ok := PairFile(e.Path)
+		id, n, file, ok := named(e)
 		if !ok {
 			note(e.Path, Finding{Msg: fmt.Sprintf("%s is not pairs/<rule id>/<n>/good.* or bad.*", clip(e.Path))})
 			continue
@@ -146,18 +160,104 @@ func gather(entries []model.Entry, known map[model.RuleID]bool) (map[model.RuleI
 		if found[id][n] == nil {
 			found[id][n] = &folder{}
 		}
-		f := found[id][n]
-		switch {
-		case e.Size > MostExample:
-			out.Findings = append(out.Findings, Finding{Rule: id, Pair: n, Msg: fmt.Sprintf("%s is over %d bytes", clip(file), MostExample)})
-			f.big = true
-		case strings.HasPrefix(file, "good."):
-			f.good = append(f.good, e.Path)
-		default:
-			f.bad = append(f.bad, e.Path)
+		if why := found[id][n].take(e, file, names); why != "" {
+			out.Findings = append(out.Findings, Finding{Rule: id, Pair: n, Msg: why})
 		}
 	}
 	return found, out
+}
+
+// take adds the listed file e, which is file inside the folder, or says why a
+// pair may not hold it.
+func (f *folder) take(e model.Entry, file string, names port.FileNames) (why string) {
+	side, inside, tree := strings.Cut(file, "/")
+	var keys []string
+	plain := true
+	if tree {
+		keys, plain = portable(names, inside)
+	}
+	switch {
+	case e.Special && sideName(side):
+		why = fmt.Sprintf("%s is a link or a special file, and a pair holds files", clip(file))
+	case tree && Confine(inside) != nil:
+		why = fmt.Sprintf("%s is not a plain path inside the pair", clip(file))
+	case tree && !plain:
+		why = fmt.Sprintf("%s is not a name every system reads as one file", clip(file))
+	case tree && !f.sides.hold(side, inside, keys):
+		why = fmt.Sprintf("%s: a file or a folder of its path and another of its side are one name on a disk that folds them", clip(file))
+	case e.Size > MostExample:
+		why = fmt.Sprintf("%s is over %d bytes", clip(file), MostExample)
+	case tree && side == "good":
+		f.goodTree, f.goodBytes = append(f.goodTree, e.Path), f.goodBytes+e.Size
+	case tree:
+		f.badTree, f.badBytes = append(f.badTree, e.Path), f.badBytes+e.Size
+	case strings.HasPrefix(file, "good."):
+		f.good = append(f.good, e.Path)
+	default:
+		f.bad = append(f.bad, e.Path)
+	}
+	f.refused = f.refused || why != ""
+	return why
+}
+
+// hold walks inside, a path of side with the Portable keys keys, below p and
+// keeps each step of it. It is false at a step that is one name with a step
+// kept before that is spelled another way, or is a file where that one is a
+// folder. The walk is one step a name, so a deep path costs what it is long.
+func (p *place) hold(side, inside string, keys []string) bool {
+	steps := append([]string{side}, strings.Split(inside, "/")...)
+	keys = append([]string{side}, keys...)
+	for i, step := range steps {
+		next, folder := p.below[keys[i]], i < len(steps)-1
+		if next == nil {
+			if p.below == nil {
+				p.below = map[string]*place{}
+			}
+			next = &place{spelled: step, folder: folder}
+			p.below[keys[i]] = next
+		}
+		if next.spelled != step || next.folder != folder {
+			return false
+		}
+		p = next
+	}
+	return true
+}
+
+// sideName says whether name, one step below a pair's folder, is a side's: a
+// file of it or the folder of its tree.
+func sideName(name string) bool {
+	return name == "good" || name == "bad" || strings.HasPrefix(name, "good.") || strings.HasPrefix(name, "bad.")
+}
+
+// named is pairPath for a listed entry. A link or a special file under a
+// side's name keeps its place, to be refused by name; so does a path inside a
+// tree, which take judges.
+func named(e model.Entry) (id model.RuleID, n int, file string, ok bool) {
+	id, n, file, ok = pairPath(e.Path)
+	side, _, tree := strings.Cut(file, "/")
+	if !ok || e.Special && sideName(side) || tree && (side == "good" || side == "bad") {
+		return id, n, file, ok
+	}
+	_, _, _, ok = PairFile(e.Path)
+	return id, n, file, ok
+}
+
+// tooLarge is why a tree of the folder is past a cap, "" when none is.
+func (f *folder) tooLarge() string {
+	for _, t := range []struct {
+		side  string
+		files int
+		bytes int64
+	}{{"good", len(f.goodTree), f.goodBytes}, {"bad", len(f.badTree), f.badBytes}} {
+		switch {
+		case t.files > MostTreeFiles:
+			return fmt.Sprintf("the %s side holds more than %d files", t.side, MostTreeFiles)
+		case t.bytes > MostExample:
+			return fmt.Sprintf("the %s side is over %d bytes", t.side, MostExample)
+		}
+	}
+	return ""
 }
 
 // loadRule reads the folders found for one rule, and reports its bindings.
@@ -211,57 +311,115 @@ func PairEntries(tree port.Tree, root model.Root, id model.RuleID) ([]model.Entr
 }
 
 // PairFile reads a path below a rulebook's root as pairs/<id>/<n>/<file>, where
-// the file is good. or bad. and an extension. ok is false for any other shape.
+// the file is good. or bad. and an extension, or as a file of a tree,
+// pairs/<id>/<n>/good/<path> or bad/<path>. file is what follows <n>/. ok is
+// false for any other shape, and for a path inside a tree that is not a plain
+// one (Confine).
 func PairFile(p string) (id model.RuleID, n int, file string, ok bool) {
-	parts := strings.Split(p, "/")
-	if len(parts) != 4 || parts[0] != PairsDir || parts[1] == "" {
+	id, n, file, ok = pairPath(p)
+	if !ok {
+		return "", 0, "", false
+	}
+	side, inside, tree := strings.Cut(file, "/")
+	if tree {
+		if (side != "good" && side != "bad") || Confine(inside) != nil {
+			return "", 0, "", false
+		}
+		return id, n, file, true
+	}
+	stem, ext, dotted := strings.Cut(file, ".")
+	if !dotted || ext == "" || (stem != "good" && stem != "bad") {
+		return "", 0, "", false
+	}
+	return id, n, file, true
+}
+
+// pairPath cuts p into the rule id, the number and what follows of
+// pairs/<id>/<n>/<rest>.
+func pairPath(p string) (id model.RuleID, n int, rest string, ok bool) {
+	parts := strings.SplitN(p, "/", 4)
+	if len(parts) != 4 || parts[0] != PairsDir || parts[1] == "" || parts[3] == "" {
 		return "", 0, "", false
 	}
 	n, err := strconv.Atoi(parts[2])
 	if err != nil || n < 1 || strconv.Itoa(n) != parts[2] {
 		return "", 0, "", false
 	}
-	stem, ext, dotted := strings.Cut(parts[3], ".")
-	if !dotted || ext == "" || (stem != "good" && stem != "bad") {
-		return "", 0, "", false
-	}
 	return model.RuleID(parts[1]), n, parts[3], true
 }
 
-// pairOf reads the two files of one folder. why is "" for a whole pair, else
-// the sentence of its finding; err is the Tree's failure.
+// pairOf reads the files of one folder. why is "" for a whole pair, else the
+// sentence of its finding; err is the Tree's failure.
 func pairOf(tree port.Tree, root model.Root, id model.RuleID, n int, f *folder, listed map[int]model.TargetType) (Pair, string, error) {
 	target, ok := listed[n]
+	trees := [2]bool{len(f.goodTree) > 0, len(f.badTree) > 0}
 	switch {
-	case f.big:
-		return Pair{}, "a file is too large to read", nil
+	case f.refused:
+		return Pair{}, "a file of it is refused", nil
 	case !ok:
 		return Pair{}, "the rule does not list this pair", nil
-	case len(f.good) == 0 || len(f.bad) == 0:
+	case trees[0] && len(f.good) > 0, trees[1] && len(f.bad) > 0:
+		return Pair{}, "a pair holds good.* or good/, not both, and the same of bad", nil
+	case len(f.good)+len(f.goodTree) == 0 || len(f.bad)+len(f.badTree) == 0:
 		return Pair{}, "a pair holds one good.* and one bad.*", nil
 	case len(f.good) > 1 || len(f.bad) > 1:
 		return Pair{}, "a pair holds one good.* and one bad.*, and this holds more", nil
+	case trees[0] != trees[1]:
+		return Pair{}, "one side is a folder and the other a file, and both sides are of one kind", nil
 	}
-	var sides [2]side
-	for i, p := range [2]string{f.good[0], f.bad[0]} {
-		data, err := tree.Read(root, p)
-		if err != nil {
-			return Pair{}, "", fmt.Errorf("read %s: %w", clip(p), err)
-		}
-		sides[i] = side{name: p[strings.LastIndex(p, "/")+1:], data: data}
-		if _, err := plant(data); err != nil {
-			return Pair{}, fmt.Sprintf("%s: %v", clip(sides[i].name), err), nil
-		}
+	if why := f.tooLarge(); why != "" {
+		return Pair{}, why, nil
 	}
 	var sum bytes.Buffer
-	for _, s := range sides {
-		sum.WriteString(s.name + "\x00" + strconv.Itoa(len(s.data)) + "\x00")
-		sum.Write(s.data)
+	var sides [2]Example
+	for i, side := range [2]struct {
+		name        string
+		file, files []string
+	}{{"good", f.good, f.goodTree}, {"bad", f.bad, f.badTree}} {
+		at := PairsDir + "/" + string(id) + "/" + strconv.Itoa(n) + "/"
+		paths := side.file
+		if trees[i] {
+			paths = slices.Sorted(slices.Values(side.files))
+			sides[i].Name = side.name
+		}
+		// Each file is read within the bytes its side has left, so one that
+		// grew after it was listed fails the read and is never read whole.
+		left := int64(MostExample)
+		for _, p := range paths {
+			data, err := tree.ReadWithin(root, p, left, port.AnyName)
+			if err != nil {
+				return Pair{}, "", fmt.Errorf("read %s: %w", clip(p), err)
+			}
+			left -= int64(len(data))
+			name := strings.TrimPrefix(p, at)
+			if _, err := plant(data); err != nil {
+				return Pair{}, fmt.Sprintf("%s: %v", clip(name), err), nil
+			}
+			sum.WriteString(name + "\x00" + strconv.Itoa(len(data)) + "\x00")
+			sum.Write(data)
+			if trees[i] {
+				sides[i].Files = append(sides[i].Files, model.File{Path: strings.TrimPrefix(name, side.name+"/"), Data: data})
+				continue
+			}
+			sides[i] = Example{Name: name, Data: data}
+		}
 	}
-	return Pair{
-		Rule: id, Number: n, Target: target,
-		Good:   Example{Name: sides[0].name, Data: sides[0].data},
-		Bad:    Example{Name: sides[1].name, Data: sides[1].data},
-		Digest: model.Digest(digest.Prefixed(sum.Bytes())),
-	}, "", nil
+	return Pair{Rule: id, Number: n, Target: target, Good: sides[0], Bad: sides[1], Digest: model.Digest(digest.Prefixed(sum.Bytes()))}, "", nil
 }
+
+// portable is the key of each step of p, and whether each is a
+// name every system reads as one file, and the same one.
+func portable(names port.FileNames, p string) ([]string, bool) {
+	var keys []string
+	for step := range strings.SplitSeq(p, "/") {
+		key, err := names.Portable(step)
+		if err != nil {
+			return nil, false
+		}
+		keys = append(keys, key)
+	}
+	return keys, true
+}
+
+// Tree is whether the pair's sides are trees of files.
+func (p Pair) Tree() bool { return len(p.Good.Files) > 0 }

@@ -7,9 +7,27 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
 )
+
+// TestPresetStartsNoListInAProject: a project has no upstream list, so preset
+// --start-upstream is refused there, as the golden shows. Risk: the flag read
+// past and the presets written as if it were not given.
+func TestPresetStartsNoListInAProject(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	built := source.release(t, "")
+	dir := newFolder(t)
+	ends(t, "init --apply", run(t, dir, env, append(source.initArgs(built), "--apply")...), 0, "done")
+	args := []string{"preset", "--start-upstream", "golangci-lint"}
+	r := run(t, dir, env, args...)
+	ends(t, "preset --start-upstream in a project", r, 5, "refused")
+	uitest.Golden(t, "preset-start-upstream-project-80", scrub(transcript(args, r), dir))
+}
 
 // initArgs sets a new project up on release r.
 func (s builtSource) initArgs(r builtRelease) []string {

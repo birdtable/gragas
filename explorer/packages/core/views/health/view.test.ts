@@ -2,18 +2,10 @@
 // the seven numbers as the release computed them, in S29's order; the two sets
 // of an overlay with the missing one a dash that cites the contract gap; the
 // proof pass rate's honest counts; the changes of the release from the
-// changelog; and, by absence, no number that is not in the bundle.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import {
-  BundleDocument,
-  FieldListSchema,
-  HealthNumbersReason,
-  parse,
-  recordReads,
-  unlisted,
-} from "@gragas/contract";
+// changelog; and, by absence, no number that the release does not hold.
+import { BundleDocument, HealthNumbersReason, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
+import { rowsOf } from "../../test/rows.ts";
 import { documents, type Bundle } from "../../test/support.ts";
 import { createSay } from "../../messages/index.ts";
 import { healthNames, healthView, reasonKeys } from "./selectors.ts";
@@ -25,7 +17,8 @@ function fixture(): Bundle {
 }
 
 const bundle = fixture();
-const view = healthView(bundle);
+const page = rowsOf(bundle);
+const view = healthView(page);
 
 describe("the fixture overlay", () => {
   it("has the own set with the seven numbers in the order of S29", () => {
@@ -64,7 +57,10 @@ describe("the fixture overlay", () => {
       own?.kind === "value"
         ? own.value.find((t) => t.name === "proof-pass-rate")
         : undefined;
-    expect(rate?.proof).toEqual({ ran: 4, passed: 3, notRun: 13 });
+    expect(rate?.proof).toEqual({
+      kind: "value",
+      value: { ran: 4, passed: 3, notRun: 13 },
+    });
   });
 
   it("shows no change against the previous release as a dash", () => {
@@ -89,15 +85,8 @@ describe("the fixture overlay", () => {
 
 describe("a base rulebook", () => {
   it("has one set and no second set to dash", () => {
-    const base = healthView({
-      ...bundle,
-      identity: {
-        ...bundle.identity,
-        kind: "base",
-        extends: null,
-        imports: [],
-      },
-    });
+    const identity = page.rows.identity.map((i) => ({ ...i, kind: "base" }));
+    const base = healthView({ ...page, rows: { ...page.rows, identity } });
     expect(base.sets.map((s) => s.role)).toEqual(["own"]);
   });
 });
@@ -106,17 +95,16 @@ describe("a number the release has no value for", () => {
   const held = (
     name: string,
     value: number | null,
-    reason: HealthNumbersReason | null,
-  ): ReturnType<typeof healthView> =>
-    healthView({
-      ...bundle,
-      health: {
-        ...bundle.health,
-        numbers: bundle.health.numbers.map((n) =>
-          n.name === name ? { ...n, value, reason } : n,
-        ),
-      },
+    reason: string,
+  ): ReturnType<typeof healthView> => {
+    const health = page.documents.health.map((n) =>
+      n.name === name ? { ...n, value, reason } : n,
+    );
+    return healthView({
+      ...page,
+      documents: { ...page.documents, health },
     });
+  };
   const tile = (seen: ReturnType<typeof healthView>, name: string): unknown => {
     const own = seen.sets[0]?.tiles;
     return own?.kind === "value"
@@ -133,10 +121,16 @@ describe("a number the release has no value for", () => {
   });
 
   it("is not a number whose value is 0", () => {
-    expect(tile(held("rules-held", 0, null), "rules-held")).toEqual({
+    expect(tile(held("rules-held", 0, ""), "rules-held")).toEqual({
       kind: "value",
       value: 0,
     });
+  });
+
+  it("is none recorded for a reason the contract does not name", () => {
+    expect(
+      tile(held("rules-held", null, "no such reason"), "rules-held"),
+    ).toEqual({ kind: "dash", reason: "absent.none-recorded" });
   });
 
   it("has words of its own for each reason", () => {
@@ -146,30 +140,12 @@ describe("a number the release has no value for", () => {
   });
 });
 
-describe("the bundle's own words", () => {
-  it("shows no number the bundle does not hold", () => {
-    const held = new Set(bundle.health.numbers.map((n) => n.value));
+describe("the release's own words", () => {
+  it("shows no number the release does not hold", () => {
+    const held = new Set(page.documents.health.map((n) => n.value));
     const shown = view.sets
       .flatMap((s) => (s.tiles.kind === "value" ? s.tiles.value : []))
       .flatMap((t) => (t.value.kind === "value" ? [t.value.value] : []));
     expect(shown.filter((v) => !held.has(v))).toEqual([]);
-  });
-
-  it("reads only the bundle, and only fields the list names", () => {
-    const recorder = recordReads(bundle);
-    healthView(recorder.value);
-    const reads = recorder.reads();
-    expect(reads.length).toBeGreaterThan(3);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "health", "bundle", reads)).toEqual([]);
   });
 });

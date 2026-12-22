@@ -41,7 +41,7 @@ func ExplainEntry(book model.Book, grid model.Grid, held []model.Held, shipped [
 
 func explained(id model.RulebookIdentity, r model.Rule, grid model.Grid, held []model.Held, shipped []Shipped) model.ExplainedRule {
 	out := model.ExplainedRule{Rule: r.ID, Status: r.Status, Standing: model.Standing(r.Status), Marks: []model.Mark{}, Bindings: []model.ExplainedBinding{},
-		Page: model.RulePage(id.DocsURL, r.ID), Explorer: model.RulePage(id.ExplorerURL, r.ID)}
+		Page: model.RulePage(id.DocsURL, r.ID), Explorer: model.ExplorerLink(id.ExplorerURL, r.ID)}
 	if i := slices.IndexFunc(held, func(h model.Held) bool { return h.Rule == r.ID }); i >= 0 {
 		out.Standing, out.Marks = held[i].Standing, append(out.Marks, held[i].Marks...)
 	}

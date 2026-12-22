@@ -75,6 +75,9 @@ const (
 	// GateUnmapped is an entry a tool's upstream set holds that no rule
 	// explains (S7, S47).
 	GateUnmapped GateKind = "unmapped tool entry"
+	// GateOldList is a tool's upstream list read from a version older than the
+	// newest the tested set names.
+	GateOldList GateKind = "upstream list older than the tested version"
 	// GateNoAdapter is a binding to a tool no installed plugin serves, which
 	// the identity does not list as hand-written.
 	GateNoAdapter GateKind = "binding with no adapter"
@@ -92,7 +95,7 @@ const (
 // LinkKinds are the kinds of the link's findings, in the order a listing
 // groups them.
 func LinkKinds() []GateKind {
-	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset, GateRefused}
+	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset, GateRefused, GateOldList}
 }
 
 // LinkCheck is the id a SARIF result of a link finding of kind carries,
@@ -159,9 +162,10 @@ type RulebookCheck struct {
 }
 
 // Word is how check ends in a rulebook: findings when validate, the gate or
-// the proof grid found one, otherwise done. A notice never changes it (S40).
+// the proof grid found one, otherwise done. A notice never changes it (S40),
+// and nor does a finding of an exported file.
 func (c RulebookCheck) Word() Word {
-	if len(c.Gate) > 0 || len(c.Proof) > 0 {
+	if slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return !f.Kind.Rendering() }) || len(c.Proof) > 0 {
 		return Findings
 	}
 	return c.Validation.Word()
@@ -234,7 +238,26 @@ const (
 	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
 	// still in the project and no longer read.
 	GateUnreadRecord GateKind = "unread-record"
+	// GateProjectCheckMissing is an entry of the checks file that holds
+	// nothing: the script or the wiring it names is not there, or the project
+	// has no such rule.
+	GateProjectCheckMissing GateKind = "project-check-missing"
+	// GateRenderingStale is an exported file whose source has moved since it
+	// was written.
+	GateRenderingStale GateKind = "rendering-stale"
+	// GateRenderingEdited is an exported file that is not what was written,
+	// or a manifest that lists what no export writes.
+	GateRenderingEdited GateKind = "rendering-edited"
+	// GateRenderingMissing is a file a manifest lists that is gone.
+	GateRenderingMissing GateKind = "rendering-missing"
 )
+
+// Rendering is whether k is a kind of an exported file: check says one in a
+// rulebook as in a project, and it ends neither on findings unless --fail-on
+// names it.
+func (k GateKind) Rendering() bool {
+	return k == GateRenderingStale || k == GateRenderingEdited || k == GateRenderingMissing
+}
 
 // ProjectKinds are the kinds of the project check, in the order a listing
 // groups them.
@@ -242,7 +265,8 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
+		GateRenderingStale, GateRenderingEdited, GateRenderingMissing}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -311,11 +335,14 @@ const (
 	// CauseBaseCopy: a file's copy at the merge base is past the read cap and
 	// the file now holds a counted line, which cannot be told from an old one.
 	CauseBaseCopy GateCause = "base-copy"
+	// CauseConfig: a tool config changed and what it switches off cannot be
+	// told.
+	CauseConfig GateCause = "config"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CauseTool, CauseHistory, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy}
+	return []GateCause{CauseTool, CauseHistory, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
 }
 
 // NotChecked is a row of the project check that says something was not
@@ -353,6 +380,9 @@ type ProjectCheck struct {
 	// Own are the entries the project's own settings add to the files a release
 	// places, or change in them: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
+	// ProjectChecks are the entries of the project's checks file, nil when it
+	// has none.
+	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
 	// Nested are the folders below the pin's that are projects of their own,
 	// which the check read no manifest or config set of. The document names
 	// each in a row of NotChecked; this is what the closing line counts.
@@ -411,6 +441,11 @@ func (p ProjectCheck) Word() Word {
 		return NotReady
 	}
 	return Done
+}
+
+// FailOn is whether a finding of one of the kinds listed is in the check.
+func (c RulebookCheck) FailOn(kinds []GateKind) bool {
+	return slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return slices.Contains(kinds, f.Kind) })
 }
 
 // FailOn is whether a finding of one of the kinds listed is in the check.

@@ -22,7 +22,7 @@ import { PortalExplorer } from "@gragas/plugin-portal";
 export function StandardsPage() {
   return (
     <PortalExplorer
-      src="/rulebook/bundle.json"
+      src="/rulebook/"
       base="/standards"
       location={useLocation()}
       navigate={useNavigate()}
@@ -37,6 +37,12 @@ export function StandardsPage() {
 ```
 
 The journeys in `test/` mount this same page in a sample portal.
+
+## What a host copies
+
+`rows.json`, which `gragas explorer` makes, goes into the folder `src` names,
+beside `bundle.json` and its sibling documents. A `src` that points at a
+release's `bundle.json` alone no longer draws the views (see `@gragas/element`).
 
 ## What it draws
 

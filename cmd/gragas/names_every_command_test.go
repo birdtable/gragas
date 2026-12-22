@@ -155,6 +155,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		"gragas upgrade": nil, "gragas validate": nil, "gragas version": nil,
 		"gragas waive":    {"base.general.1", "--reason", "later"},
 		"gragas withdraw": {"v1.0.0", "--reason", "wrong"},
+		"gragas docs":     {"--profile", "docusaurus", "--out"}, // each run adds a folder of its own
 		"gragas cache":    nil, "gragas cache list": nil, "gragas cache clear": nil, "gragas contract": nil,
 		"gragas contract fields": {"rule"}, "gragas journal": nil, "gragas journal list": nil,
 		"gragas journal recover": nil, "gragas journal restore": {"0"}, "gragas init": {"--kind", "rulebook", "--name", "r", "--owner", "me"},
@@ -197,6 +198,10 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 			t.Errorf("%s is in neither table: give its arguments here, or why it cannot run", c.Path)
 			continue
 		}
+		if c.Path == "gragas docs" {
+			// one shared folder would end some runs at its lock, which proves nothing
+			args = append(slices.Clone(args), t.TempDir())
+		}
 		p.sayNot(t, append(strings.Fields(c.Path)[1:], args...)...)
 	}
 }
@@ -207,10 +212,11 @@ const listedName = "zorbquux"
 // badRow writes a row that holds listedName into the rulebook at dir.
 type badRow func(t *testing.T, dir string)
 
+// refusedRows breaks a check of the tables, whose finding says the row's id:
+// the store's words for a line it could not load say nothing of what it holds.
 func refusedRows(t *testing.T, dir string) {
 	t.Helper()
-	row := strings.Replace(readIn(t, dir, "rules.jsonl"), "base.general.1", listedName+".general.1", 1)
-	writeIn(t, dir, "rules.jsonl", row+row)
+	writeIn(t, dir, "rules.jsonl", strings.Replace(readIn(t, dir, "rules.jsonl"), "base.general.1", listedName+".general.x", 1))
 }
 
 func unreadTake(t *testing.T, dir string) {

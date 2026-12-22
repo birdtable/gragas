@@ -12,7 +12,10 @@ import {
   ChangelogPage,
   changelogSearchSchema,
 } from "@gragas/core/views/changelog";
-import { CoveragePage, coverageSearch } from "@gragas/core/views/coverage";
+import {
+  CoveragePage,
+  coverageSearchSchema,
+} from "@gragas/core/views/coverage";
 import { HealthPage } from "@gragas/core/views/health";
 import {
   RelationsPage,
@@ -42,7 +45,7 @@ export const manifests = {
     Page: RulebooksPage,
   }),
   tools: defineView(toolsManifest),
-  coverage: defineView({ search: coverageSearch, Page: CoveragePage }),
+  coverage: defineView({ search: coverageSearchSchema, Page: CoveragePage }),
   standing: defineView(standingManifest),
   health: defineView({ search: noSearchSchema, Page: HealthPage }),
   changelog: defineView({

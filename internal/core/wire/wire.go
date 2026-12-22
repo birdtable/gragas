@@ -70,11 +70,13 @@ const MaxReadFiles = plugin.MaxReadFiles
 
 // Features is the one list of features the engine speaks in contract 2:
 // cache-vars, a grant's cache_vars, off-entries, a preset entry switched
-// off, and tool-baseline, the manifest's baseline. A request carries it and
-// nothing else does: Open, `plugin test` and `gragas plugin contract --json`
-// read this value, not a copy of it.
+// off, preset-files, further preset files, refusal-list, every refusal of a
+// preset in one error, pair-trees, pair_trees, tool-baseline, the manifest's
+// baseline, and waive-rule, {rule} in its waive comment. A request carries it
+// and nothing else does: Open, `plugin test` and `gragas plugin contract
+// --json` read this value, not a copy of it.
 func Features() []string {
-	return []string{plugin.FeatureCacheVars, plugin.FeatureOffEntries, plugin.FeatureToolBaseline}
+	return []string{plugin.FeatureCacheVars, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePresetFiles, plugin.FeatureRefusalList, plugin.FeatureToolBaseline, plugin.FeatureWaiveRule}
 }
 
 // RequestError is a request the engine would send that breaks a rule of the

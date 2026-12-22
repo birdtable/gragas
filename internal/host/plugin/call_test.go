@@ -328,7 +328,7 @@ func TestADeclaredMemoryPastTheLimitIsRefusedBeforeItRuns(t *testing.T) {
 }
 
 // TestASpinEndsOnTime: a module that never yields runs under a deadline
-// TimeLimit from its call (atStart.heldTo) and ends over the time limit. Its
+// its limit from its call (atStart.heldTo) and ends over the time limit. Its
 // caller sets no deadline, so the call can end only on its own, however long
 // the runtime takes to close the module. A caller's ctx that ends first is
 // its own error, and no limit. Planted red: a call made under a limit 2 s
@@ -340,12 +340,14 @@ func TestASpinEndsOnTime(t *testing.T) {
 	spin := spinning()
 	t.Run("the time limit", func(t *testing.T) {
 		t.Parallel()
-		at := watchStart(TimeLimit)
+		// a limit of its own: the product's is C24's to hold
+		const limit = 5 * time.Second
+		at := watchStart(limit)
 		rt, cm, least := compiledUnder(t, at.on(context.WithoutCancel(t.Context())), spin)
-		limitAtCall := limitFrom(t.Context(), TimeLimit)
-		_, err := run(t.Context(), callContext, rt, cm, least, nil)
+		limitAtCall := limitFrom(t.Context(), limit)
+		_, err := run(t.Context(), callsWithin(limit), rt, cm, least, nil)
 		if limitOf(err) != plugin.LimitTime {
-			t.Errorf("a spin = %v; want over the time limit of %s", err, TimeLimit)
+			t.Errorf("a spin = %v; want over the time limit of %s", err, limit)
 		}
 		at.heldTo(t, "a spin", limitAtCall)
 	})

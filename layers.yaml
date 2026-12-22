@@ -177,6 +177,7 @@ layers:
       - internal/core/plugintest
       - internal/core/project
       - internal/core/proof
+      - internal/core/publish
       - internal/core/release
       - internal/core/wire
       - internal/digest
@@ -220,7 +221,7 @@ layers:
       - internal/core/release
     holds: "the bounded contexts, each its own package under internal/core/, listed under contexts: and pure"
     template: >-
-      `core`: the decisions. The template keeps its core in one package, internal/core; gragas has nine
+      `core`: the decisions. The template keeps its core in one package, internal/core; gragas has ten
       contexts, and arch.ports.8 asks that no context import another, through an independence contract listing
       them, so each is its own package under internal/core/ (go.layout.1 names internal/core/ the
       domain) and the contexts: table is that contract. A context that reads another declares
@@ -284,6 +285,33 @@ layers:
       - io
       - slices
       - strings
+    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context"
+
+  - layer: publish
+    kind: pure
+    packages:
+      - internal/core/publish
+    holds: "the publish context (domain 6, its export half): docs export and docs profiles, the pages of the rulebook made from the store's rows and the placement a docs host takes"
+    template: >-
+      `core`: a context like the core row's, in its own row for what it does not import: it asks the store by its
+      own SELECTs, derives nothing and writes no file
+    may:
+      - internal/markdown
+      - internal/model
+      - internal/ordered
+      - internal/port
+      - internal/wording
+    std:
+      - context
+      - errors
+      - fmt
+      - net/url
+      - regexp
+      - slices
+      - strconv
+      - strings
+      - time
+      - unicode
     why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context"
 
   - layer: contract
@@ -567,8 +595,9 @@ layers:
       - internal/dev/generate/pluginwire
       - internal/dev/say
       - internal/exit
+      - internal/host/store
       - internal/host/term
-    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from"
+    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from, and the columns internal/host/store says each page query gives on those empty tables, which the types of the page's rows are written from"
 
   - layer: names-entry
     kind: edge
@@ -1680,6 +1709,7 @@ contexts:
     - audit
     - contract
     - plugins
+    - publish
 
 # The explorer's modules (docs/architecture.md section 8.2) and what each may
 # import, rendered into the ESLint boundary configuration. A name ending in /*

@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--gr-space-1);
-  padding-left: var(--gr-space-3);
+  padding-inline-start: var(--gr-space-3);
   background: var(--gr-ground-surface);
   border: 1px solid var(--gr-control-border);
   border-radius: var(--gr-radius-full);

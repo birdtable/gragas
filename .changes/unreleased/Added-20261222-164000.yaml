@@ -1,0 +1,3 @@
+kind: Added
+body: '**Every refusal of a preset is named at once.** A plugin told the new feature `refusal-list` sends each entry it refuses, up to 100, in one answer; `gragas check`, `gragas preset` and `gragas release` name them all, each with its rule. A plugin that sends one refusal is read as before.'
+time: 2026-12-22T16:40:00Z

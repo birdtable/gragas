@@ -4,12 +4,12 @@
 const documents = "document";
 
 export const keys = {
-  bundle: () => [documents, "bundle"] as const,
   report: () => [documents, "report"] as const,
   proof: () => [documents, "proof"] as const,
+  rows: () => [documents, "rows"] as const,
 } as const;
 
 export type DocumentKey =
-  | ReturnType<typeof keys.bundle>
   | ReturnType<typeof keys.report>
-  | ReturnType<typeof keys.proof>;
+  | ReturnType<typeof keys.proof>
+  | ReturnType<typeof keys.rows>;

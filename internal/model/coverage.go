@@ -17,10 +17,13 @@ type UpstreamSet struct {
 }
 
 // Upstream is the flattened upstream set of one tool, read from the
-// rulebook's tree. Written by upgrade; coverage only reads it.
+// rulebook's tree. Written by preset; coverage and check read it.
 type Upstream struct {
 	// Tool is the tool's slug. Decides: whose bindings adopt the sets.
 	Tool string `json:"tool"`
+	// ToolVersion is the tool version Observed was read from, "" in a file of
+	// version 1. Decides: whether the list is older than the tested set.
+	ToolVersion string `json:"tool_version,omitempty"`
 	// Sets are the upstream presets. Decides.
 	Sets []UpstreamSet `json:"sets"`
 	// Observed is every entry key the upstream config holds now. Decides:

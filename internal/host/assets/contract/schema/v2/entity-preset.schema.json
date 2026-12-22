@@ -27,9 +27,16 @@
       "$ref": "common.schema.json#/$defs/digest",
       "x-introduced": "1.0"
     },
+    "path": {
+      "$ref": "common.schema.json#/$defs/pathOrEmpty",
+      "default": "",
+      "description": "The file's path below the rulebook's folder, presets/<tool>/<path>, written only where the tool's plugin declares several preset files. Such a tool has a row for each file, and `entries` on each is the count of the whole tool, so whoever adds up counts a tool once.",
+      "x-introduced": "2.1"
+    },
     "entries": {
       "type": "integer",
       "minimum": 0,
+      "description": "The entries of the tool the release's presets ship. A tool of several preset files has this whole count on each of its rows.",
       "x-introduced": "1.0",
       "default": 0
     },

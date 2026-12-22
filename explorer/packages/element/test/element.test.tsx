@@ -17,6 +17,7 @@ import {
   viewIds,
   type NavigateDetail,
 } from "../src/index.ts";
+import { rowsOf } from "../../core/views/terms/fixture.ts";
 
 const say = createMessages("en");
 const base = `${location.origin}/hosted/`;
@@ -30,6 +31,7 @@ const hostColour = (...channels: number[]): string =>
 
 function serve(text: string): void {
   worker.use(
+    http.get(`${base}rows.json`, () => HttpResponse.json(rowsOf())),
     http.get(src, () =>
       HttpResponse.text(text, {
         headers: { "Content-Type": "application/json" },
@@ -155,6 +157,23 @@ describe("the accessibility sweep in a plain host page", () => {
       }
     }
   }
+});
+
+describe("Retry on a failed load", () => {
+  test("asks for rows.json again and draws the terms view", async () => {
+    const element = mount({ src, view: "terms" });
+    // Before the element's first read, which starts after this task.
+    worker.use(
+      http.get(`${base}rows.json`, () => HttpResponse.error(), { once: true }),
+    );
+    const retry = (): HTMLButtonElement | undefined =>
+      [...(element.shadowRoot?.querySelectorAll("button") ?? [])].find(
+        (b) => b.textContent === "Retry",
+      );
+    await expect.poll(retry, { timeout: 10_000 }).toBeDefined();
+    retry()?.click();
+    await ready(element, "terms");
+  });
 });
 
 // The two frames the element draws in place of a view.
@@ -313,11 +332,9 @@ describe("the view attribute", () => {
       .toBe(words);
   });
 
-  test("names the bundle file when src is missing", async () => {
+  test("names rows.json when src is missing", async () => {
     const element = mount({ view: "rules" });
-    await expect
-      .poll(() => text(element))
-      .toContain(missingFrame("bundle.json"));
+    await expect.poll(() => text(element)).toContain(missingFrame("rows.json"));
   });
 });
 

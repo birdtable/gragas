@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+  **Every proof has to be run again once, with `gragas prove`.** How a verdict is judged changed, so an earlier
+  result no longer counts.
+time: 2026-12-22T20:25:00Z

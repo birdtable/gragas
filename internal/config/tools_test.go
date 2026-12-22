@@ -261,3 +261,13 @@ func FuzzParseTools(f *testing.F) {
 		}
 	})
 }
+
+// TestTheToolsFileDoesNotShowAKeyThatIsAMapping: the refusal of its YAML holds
+// none of the key's words.
+func TestTheToolsFileDoesNotShowAKeyThatIsAMapping(t *testing.T) {
+	t.Parallel()
+	_, err := config.ParseTools("tools.yaml", []byte("version: 1\ntools: {{token: made-up}: 1}\n"))
+	if err == nil || !strings.Contains(err.Error(), "got a mapping, not shown") || strings.Contains(err.Error(), "made-up") {
+		t.Errorf("ParseTools = %v; want the key's kind alone", err)
+	}
+}

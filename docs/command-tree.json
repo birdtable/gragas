@@ -230,7 +230,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed, unread-record)"
+          "usage": "end on findings when one is of this kind, below a pin or, for an exported file, in a rulebook (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed, unread-record, project-check-missing, rendering-stale, rendering-edited, rendering-missing)"
         },
         {
           "name": "sarif",
@@ -439,6 +439,69 @@
         }
       ],
       "json_kind": "coverage"
+    },
+    {
+      "path": "gragas docs",
+      "state": "built",
+      "positionals": "",
+      "context": "both",
+      "flags": [
+        {
+          "name": "accept-omissions",
+          "type": "bool",
+          "default": "false",
+          "usage": "Show the fields the profile leaves out, and ask to accept that"
+        },
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "out",
+          "type": "string",
+          "default": "",
+          "usage": "The folder to write into"
+        },
+        {
+          "name": "profile",
+          "type": "string",
+          "default": "",
+          "usage": "The docs host: docusaurus, markdown, or your own profiles/\u003cname\u003e.json"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "findings",
+          "code": 1
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "docs"
     },
     {
       "path": "gragas explain",
@@ -1189,6 +1252,12 @@
           "type": "bool",
           "default": "false",
           "usage": "Fail when a file would change"
+        },
+        {
+          "name": "start-upstream",
+          "type": "string",
+          "default": "",
+          "usage": "Start the list of one tool's own entries"
         }
       ],
       "exits": [

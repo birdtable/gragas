@@ -446,7 +446,7 @@
       "rule": "go.errors.1"
     }
   ],
-  "contract": "2.0",
+  "contract": "2.2",
   "coverage": {
     "bindings_to_rules": [
       "container-lint/one-process",
@@ -795,6 +795,7 @@
     }
   ],
   "identity": {
+    "docs_profile": "markdown",
     "docs_url": "https://example.com/fixture-base/",
     "explorer_url": "https://example.org/fixture-base/explorer/",
     "extends": {
@@ -987,7 +988,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "2.0",
+    "contract": "2.2",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -1037,7 +1038,7 @@
           "version": "0.2.0"
         }
       ],
-      "minimum_engine": "0.1.0",
+      "minimum_engine": "0.3.0",
       "plugins": [
         {
           "plugin": "wrapcheck-plugin",
@@ -1671,7 +1672,7 @@
         "version": "0.2.0"
       }
     ],
-    "minimum_engine": "0.1.0",
+    "minimum_engine": "0.3.0",
     "plugins": [
       {
         "plugin": "wrapcheck-plugin",
@@ -1690,7 +1691,7 @@
     ]
   },
   "versions": {
-    "contract": "2.0",
+    "contract": "2.2",
     "engine": "0.1.0"
   }
 }

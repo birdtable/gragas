@@ -218,6 +218,24 @@ Two things stop a node tool behind the block, and the refusal names each:
 - **A shim in place of node.** A version manager may put a script named `node` first on PATH. Put the
   folder of node's own program before it.
 
+### Which reads need the block
+
+A plugin's read of a tool's config runs behind the block of `sandbox` when one of these holds, and
+needs no block when none does:
+
+- **The plugin's manifest names a dependency folder** (`resolve_from`), which gragas links into the
+  read's folder. The `tsc` plugin names `node_modules`, so its read needs the block for that link
+  alone: its TypeScript config is stated as data.
+- **The manifest says the config can load code** (`config_loads_code: true`), or does not say. The
+  `conftest` plugin says that it can. `golangci-lint` 2.0.0 does not say, so its read needs the block
+  whatever the config is called.
+- **The config is not JSON or YAML by its name** (it ends in json, yml or yaml). `golangci-lint` states
+  from 3.0.0 on that its config loads no code, so a YAML or JSON config needs no block and a TOML one
+  does. A `gitleaks` plugin's read of `.gitleaks.toml` needs it too.
+
+This is about a plugin's read. `gragas check` reads `.gitleaks.toml` with gragas's own reader, which
+needs no block.
+
 ## Environment
 
 | Variable | Default | Holds | Refused when |

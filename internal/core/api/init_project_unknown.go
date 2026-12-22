@@ -19,10 +19,10 @@ func (f ProjectInit) unknownNames(book model.Book) error {
 	}
 	var why []string
 	if len(parts) > 0 {
-		why = append(why, f.unknownWords("--parts", "part", parts, partsOf(book)))
+		why = append(why, f.unknownWords("--parts", "part", ShownPieces(parts, f.Parts), partsOf(book)))
 	}
 	if len(kinds) > 0 {
-		why = append(why, f.unknownWords("--kinds", "kind", kinds, kindsOf(book)))
+		why = append(why, f.unknownWords("--kinds", "kind", ShownPieces(kinds, f.Kinds), kindsOf(book)))
 	}
 	if len(why) == 0 {
 		return nil
@@ -46,7 +46,7 @@ func (c ProjectChoices) UnknownKinds(f ProjectInit) string {
 	if len(unknown) == 0 {
 		return ""
 	}
-	return f.unknownWords("--kinds", "kind", unknown, kindsOf(c.Book))
+	return f.unknownWords("--kinds", "kind", ShownPieces(unknown, f.Kinds), kindsOf(c.Book))
 }
 
 // unknownWords says that flag gives names that are no word (a part, a kind) of

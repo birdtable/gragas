@@ -17,26 +17,35 @@ import (
 // root, from the grid and the chain explain reads. A rulebook the store
 // refuses has none: the load that follows says why. proofs says that the grid
 // holds results, whose age a query does not compare.
-func bookStandingFiles(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema) (files []model.StoreFile, proofs bool, err error) {
+func bookStandingFiles(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema) (files []model.StoreFile, proofs bool, uncounted string, err error) {
 	rep, err := LoadBook(ctx, p, root)
 	if err != nil || rep.Refused {
-		return nil, false, err
+		return nil, false, "", err
 	}
 	g, err := proof.Read(p.Tree, root, rep.Dir, gridDecoder(p, contracts))
 	if err != nil {
-		return nil, false, fmt.Errorf("read the proof grid: %w", err)
+		return nil, false, "", fmt.Errorf("read the proof grid: %w", err)
 	}
 	chain, err := presetChain(ctx, p, root, rep.Book)
 	if err != nil {
-		return nil, false, err
+		return nil, false, "", err
 	}
 	files, err = standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), chain)
 	if err != nil {
-		return nil, false, err
+		return nil, false, "", err
 	}
+	trials, err := bookTrials(ctx, p, root, rep.Dir, rep.Book)
+	if err != nil {
+		return nil, false, "", err
+	}
+	trialRows, err := trialFiles(trials.Releases)
+	if err != nil {
+		return nil, false, "", err
+	}
+	files = append(files, trialRows...)
 	// Only here: a project's query reads no chain, and holds no conflict.
 	conflicts, err := conflictFiles(chain)
-	return append(files, conflicts...), slices.ContainsFunc(g.Cells, hasResult), err
+	return append(files, conflicts...), slices.ContainsFunc(g.Cells, hasResult), trials.NotCounted, err
 }
 
 // NotCheckedQueryProofAge is what a query of a rule's standing says beside its

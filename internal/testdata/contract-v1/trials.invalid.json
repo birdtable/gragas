@@ -1,0 +1,6 @@
+[
+  {"name": "an unknown field", "patch": [{"op":"add","path":"/0/trials/0/note","value":"x"}], "problem": "Additional properties are not allowed ('note' was unexpected)"},
+  {"name": "a trial with no release", "patch": [{"op":"remove","path":"/0/trials/0/release"}], "problem": "'release' is a required property"},
+  {"name": "a release that is not a version", "patch": [{"op":"replace","path":"/0/trials/0/release","value":"next"}], "problem": "does not match"},
+  {"name": "a missing contract", "patch": [{"op":"remove","path":"/0/contract"}], "problem": "'contract' is a required property"}
+]

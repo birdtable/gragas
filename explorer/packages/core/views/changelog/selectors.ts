@@ -1,16 +1,17 @@
-// The changelog view's selectors: the bundle's changelog grouped by
-// release, newest first, each release with its bump kind and date, and each
-// change with its consumer action, its remedy and its diff link. They read the
-// one parsed bundle and nothing else (web.structure.5). The view cannot say
+// The changelog view's selectors: the releases of the changelog, newest first,
+// each with its bump kind and date, and each change with its consumer action,
+// its remedy and its diff link. They read the page's rows and documents and
+// nothing else (web.structure.5). The view cannot say
 // which action applies to a given project: upgrade works that out from the
 // lock, so an action is shown as the changelog states it. A change whose action
-// the bundle leaves empty is "none", said as such; a value the bundle does not
-// state is a dash with its reason (web.states.5).
-import type { BundleDocument } from "@gragas/contract";
-import type * as z from "zod";
+// the changelog leaves empty is "none", said as such; a value it does not state
+// is a dash with its reason (web.states.5).
+import { Url } from "@gragas/contract";
+import type { RowsDocumentValue } from "../../data/index.ts";
 import { dashable, type Dashable } from "../../messages/index.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
+type Entry =
+  RowsDocumentValue["documents"]["changelog"][number]["entries"][number];
 
 /** The kinds of change the changelog records, in the contract's order. */
 export const changeKinds = [
@@ -24,7 +25,8 @@ export const changeKinds = [
 ] as const;
 export type ChangeKind = (typeof changeKinds)[number];
 
-export type BumpKind = "major" | "minor" | "patch";
+const bumpKinds = ["major", "minor", "patch"] as const;
+export type BumpKind = (typeof bumpKinds)[number];
 
 /** What the consumer does about a change: nothing, or the sentence the changelog gives. */
 export type ActionFilter = "some" | "none";
@@ -37,12 +39,13 @@ export interface Filters {
 export type EntityKind = "rule" | "term" | "checker-code" | "other";
 
 export interface ChangeRow {
-  /** The entity as the bundle names it: `rule:go.errors.1`. */
+  /** The entity as the changelog names it: `rule:go.errors.1`. */
   readonly entity: string;
   readonly entityKind: EntityKind;
   /** The part of the entity after its kind: `go.errors.1`. */
   readonly id: string;
-  readonly change: ChangeKind;
+  /** Absent when the changelog's word is none of the contract's. */
+  readonly change: ChangeKind | undefined;
   readonly sentence: Dashable<string>;
   /** The consumer action, or "none" when the changelog states none. */
   readonly action:
@@ -50,7 +53,7 @@ export interface ChangeRow {
     | { readonly kind: "given"; readonly text: string };
   readonly remedy: Dashable<string>;
   readonly diff: string | null;
-  /** The entity is a rule the bundle holds, so its rule view exists. */
+  /** The entity is a rule the rulebook holds, so its rule view exists. */
   readonly ruleView: boolean;
   /** The change retires or replaces the entity. */
   readonly leaves: boolean;
@@ -73,7 +76,7 @@ export interface ChangelogView {
   readonly releaseCount: number;
   readonly changeCount: number;
   readonly shown: number;
-  /** The kinds of change present in the bundle, in the contract's order. */
+  /** The kinds of change present, in the contract's order. */
   readonly kinds: readonly ChangeKind[];
 }
 
@@ -98,19 +101,20 @@ function entityKindOf(kind: string): EntityKind {
   return "other";
 }
 
-function rowOf(
-  entry: Bundle["changelog"][number],
-  rules: ReadonlySet<string>,
-): ChangeRow {
+// The page's schema takes any text for a kind, a bump and a link. Each is drawn
+// only when it is one the contract takes: an unknown word is a dash, and no
+// other scheme than the contract's is an address on the page.
+function rowOf(entry: Entry, rules: ReadonlySet<string>): ChangeRow {
   const colon = entry.entity.indexOf(":");
   const kind = colon < 0 ? "" : entry.entity.slice(0, colon);
   const id = colon < 0 ? entry.entity : entry.entity.slice(colon + 1);
   const entityKind = entityKindOf(kind);
+  const change = changeKinds.find((k) => k === entry.change);
   return {
     entity: entry.entity,
     entityKind,
     id,
-    change: entry.change,
+    change,
     sentence: dashable(
       entry.sentence === "" ? null : entry.sentence,
       "absent.none-recorded",
@@ -123,9 +127,9 @@ function rowOf(
       entry.remedy === "" ? null : entry.remedy,
       "absent.none-recorded",
     ),
-    diff: entry.diff,
+    diff: Url.safeParse(entry.diff).data ?? null,
     ruleView: entityKind === "rule" && rules.has(id),
-    leaves: entry.change === "retired" || entry.change === "replaced",
+    leaves: change === "retired" || change === "replaced",
   };
 }
 
@@ -138,39 +142,35 @@ function passes(row: ChangeRow, filters: Filters): boolean {
   return true;
 }
 
-/** The changelog of the bundle, grouped by release and filtered. */
+/** The changelog of the release, grouped by release and filtered. */
 export function changelogView(
-  bundle: Bundle,
+  { rows, documents }: RowsDocumentValue,
   filters: Filters = {},
 ): ChangelogView {
-  const rules = new Set(bundle.rules.map((r) => r.id));
-  const byRelease = new Map<string, Bundle["changelog"]>();
-  for (const entry of bundle.changelog) {
-    byRelease.set(entry.release, [
-      ...(byRelease.get(entry.release) ?? []),
-      entry,
-    ]);
-  }
-  const blocks = [...byRelease.entries()]
-    .sort(([a], [b]) => newestFirst(a, b))
-    .map(([version, entries]): ReleaseBlock => {
-      const bump = entries.find((e) => e.bump !== null)?.bump ?? null;
-      const date = entries.find((e) => e.date !== null)?.date ?? null;
-      return {
-        version,
-        bump: dashable(bump, "absent.not-in-bundle"),
-        date: dashable(date, "absent.not-in-bundle"),
-        total: entries.length,
-        rows: entries
-          .map((e) => rowOf(e, rules))
-          .filter((row) => passes(row, filters)),
-      };
-    });
-  const present = new Set(bundle.changelog.map((e) => e.change));
+  const rules = new Set(rows.rules.map((r) => r.id));
+  const releases = [...documents.changelog].sort((a, b) =>
+    newestFirst(a.version, b.version),
+  );
+  const blocks = releases.map(
+    ({ version, bump, date, entries }): ReleaseBlock => ({
+      version,
+      bump: dashable(
+        bumpKinds.find((k) => k === bump),
+        "absent.none-recorded",
+      ),
+      date: dashable(date === "" ? null : date, "absent.none-recorded"),
+      total: entries.length,
+      rows: entries
+        .map((e) => rowOf(e, rules))
+        .filter((row) => passes(row, filters)),
+    }),
+  );
+  const all = releases.flatMap((r) => r.entries);
+  const present = new Set(all.map((e) => e.change));
   return {
     releases: blocks.filter((b) => b.rows.length > 0),
     releaseCount: blocks.length,
-    changeCount: bundle.changelog.length,
+    changeCount: all.length,
     shown: blocks.reduce((n, b) => n + b.rows.length, 0),
     kinds: changeKinds.filter((k) => present.has(k)),
   };

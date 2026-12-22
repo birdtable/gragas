@@ -59,6 +59,9 @@ type Process struct {
 	// document from outside is read by: a parent's bundle (A50). World's
 	// Schema holds the format's. nil in a build that reads no such document.
 	Contract port.Schema
+	// Explorer is the word for the explorer the program embeds, read once by
+	// main through the Assets port.
+	Explorer string
 	// Readers are the tool configs check reads, loaded once by
 	// main through the Assets port. The zero value holds none.
 	Readers coreapi.Readers

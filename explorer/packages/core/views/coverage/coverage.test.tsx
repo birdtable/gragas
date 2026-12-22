@@ -11,7 +11,7 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./coverage.stories.tsx";
 import { CoverageRegion, type CoverageRegionProps } from "./coverage.tsx";
-import { bundleOf } from "./fixture.ts";
+import { bundleOf, rowsOf } from "./fixture.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -130,11 +130,11 @@ describe("the default story", () => {
       draw({
         region: {
           state: "ready",
-          file: "bundle.json",
-          value: {
+          file: "rows.json",
+          value: rowsOf({
             ...bundle,
             rules: bundle.rules.filter((r) => !r.id.startsWith("web.")),
-          },
+          }),
         },
         chosen: null,
         onRetry: () => undefined,

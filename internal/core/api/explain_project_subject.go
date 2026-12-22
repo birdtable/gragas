@@ -204,11 +204,7 @@ func packageDir(sc project.Scope, manifest, pinFolder string) string {
 // the line that answers it from there. A folder above the path whose pin makes
 // no project is noted in r.noProject: the path is answered here.
 func (r *projectRead) nestedAt(rel string, isDir bool) error {
-	dir := rel
-	if e, err := r.p.Tree.Stat(r.l.Root, rel); rel != "" && err == nil && !e.Dir {
-		dir = path.Dir(rel)
-	}
-	n := project.NestedAbove(r.p.Tree, r.p.FileNames, r.l, dir)
+	n := project.NestedAbove(r.p.Tree, r.p.FileNames, r.l, folderOfPath(r.p.Tree, r.l.Root, rel))
 	if len(n.Projects) == 0 {
 		if len(n.Refused) > 0 {
 			last := n.Refused[len(n.Refused)-1]
@@ -217,20 +213,33 @@ func (r *projectRead) nestedAt(rel string, isDir bool) error {
 		return nil
 	}
 	folder := n.Projects[len(n.Projects)-1]
-	inner := "."
-	if below, ok := strings.CutPrefix(rel, folder+"/"); ok {
-		inner = below
-		if isDir {
-			inner += "/"
-		}
-		// no file name is read back as a flag or a rule id
-		inner = "./" + inner
-	}
-	in, err := maskNested(r.p.Owned, r.ask.NamesFile, &project.InNested{Path: rel, Folder: folder, Line: []string{"gragas", "explain", inner}})
+	in, err := maskNested(r.p.Owned, r.ask.NamesFile, &project.InNested{Path: rel, Folder: folder, Line: []string{"gragas", "explain", typedBelow(folder, rel, isDir)}})
 	if err != nil {
 		return err
 	}
 	return &loadNotReady{in}
+}
+
+// folderOfPath is the folder rel, a path below root, is asked about in: its own
+// where it is a file.
+func folderOfPath(tree port.Tree, root model.Root, rel string) string {
+	if e, err := tree.Stat(root, rel); rel != "" && err == nil && !e.Dir {
+		return path.Dir(rel)
+	}
+	return rel
+}
+
+// typedBelow is rel as it is typed in folder, the nested project it lies in.
+func typedBelow(folder, rel string, isDir bool) string {
+	below, ok := strings.CutPrefix(rel, folder+"/")
+	if !ok {
+		return "."
+	}
+	if isDir {
+		below += "/"
+	}
+	// no file name is read back as a flag or a rule id
+	return "./" + below
 }
 
 // ToolsProject is the tools of the project around start against the release

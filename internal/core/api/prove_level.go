@@ -3,6 +3,8 @@ package coreapi
 // The level each example of a proof is run at, by the name it is placed at.
 
 import (
+	"slices"
+
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -21,7 +23,7 @@ func (w proveWriting) byName(jobs []proof.Job) []proof.Job {
 		rest, held := j, j
 		rest.Cases, held.Cases, held.Level = nil, nil, model.Sandboxed
 		for _, c := range j.Cases {
-			if proof.Places(c) && namesCodeConfig(w.p.FileNames, listed, c.Binding.PairPath) {
+			if proof.Places(c) && slices.ContainsFunc(placedPaths(c), func(p string) bool { return namesCodeConfig(w.p.FileNames, listed, p) }) {
 				held.Cases = append(held.Cases, c)
 				continue
 			}
@@ -32,6 +34,18 @@ func (w proveWriting) byName(jobs []proof.Job) []proof.Job {
 				out = append(out, part)
 			}
 		}
+	}
+	return out
+}
+
+// placedPaths is every path the example of c is placed at, on either side.
+func placedPaths(c proof.Case) []string {
+	if !c.Pair.Tree() {
+		return []string{c.Binding.PairPath}
+	}
+	var out []string
+	for _, f := range slices.Concat(c.Pair.Good.Files, c.Pair.Bad.Files) {
+		out = append(out, c.Binding.PairPath+"/"+f.Path)
 	}
 	return out
 }

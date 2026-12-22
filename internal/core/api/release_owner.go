@@ -70,8 +70,15 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 	folders := slices.Clone(in.Checkers)
 	for i, c := range folders {
 		if !checkerName(c.Name) || c.Name == GoAnalyzers {
+			called := ShownPieces([]string{c.Name}, []string{c.Name})[0]
+			// the = it was cut at may be a login's own, and so may a slash at its
+			// start, which would make a path of the whole. A folder that starts with
+			// an @ is no reason to repeat a name that is refused
+			if model.SecretFault(strings.TrimLeft(c.Name, "/")+"="+c.Dir) != "" {
+				called = notShown
+			}
 			return nil, &release.Refusal{
-				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", ShownFile(c.Name)),
+				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", called),
 				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers,
 			}
 		}
@@ -141,17 +148,17 @@ func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := holdsNoGit(p, root, name); err != nil {
+		if err := holdsNoGit(p, root, c.Dir, name); err != nil {
 			return nil, nil, err
 		}
 		at := path.Join(folderCheckers, c.Name)
 		got, err := filesBelow(p, root, "", at)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("read the checker folder %s: %w", name, folderCause(c.Dir, err))
 		}
 		sum, err := p.Remote.SumFiles(ctx, root)
 		if err != nil {
-			return nil, nil, fmt.Errorf("sum the checker folder %s: %w", name, err)
+			return nil, nil, fmt.Errorf("sum the checker folder %s: %w", name, folderCause(c.Dir, err))
 		}
 		if unlike := release.Unlike(sum.Files, entriesOf(got, at)); unlike != "" {
 			return nil, nil, &release.Refusal{
@@ -165,19 +172,19 @@ func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File
 	return files, inputs, nil
 }
 
-// holdsNoGit refuses the checker folder dir, opened as root, where a .git
-// stands in it at any depth, a repository's folder or the file that stands for
-// one: a tag holds no such path, and the folder's treesum leaves its own out,
-// so the release would ship what its digest does not cover.
-func holdsNoGit(p port.Ports, root model.Root, dir string) error {
+// holdsNoGit refuses the checker folder typed as dir, shown as name and opened
+// as root, where a .git stands in it at any depth, a repository's folder or the
+// file that stands for one: a tag holds no such path, and the folder's treesum
+// leaves its own out, so the release would ship what its digest does not cover.
+func holdsNoGit(p port.Ports, root model.Root, dir, name string) error {
 	entries, err := p.Tree.List(root, "", model.Every)
 	if err != nil {
-		return fmt.Errorf("list the checker folder %s: %w", dir, err)
+		return fmt.Errorf("list the checker folder %s: %w", name, folderCause(dir, err))
 	}
 	for _, e := range entries {
 		if at := link.GitIn(e.Path); at != "" && !e.Dir {
 			return &release.Refusal{
-				Msg:  fmt.Sprintf("the checker folder %s holds %s, a repository's own, which no release can hold", dir, at),
+				Msg:  fmt.Sprintf("the checker folder %s holds %s, a repository's own, which no release can hold", name, at),
 				Hint: "give a folder of the checker's files alone, with no .git in it",
 			}
 		}

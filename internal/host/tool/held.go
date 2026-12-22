@@ -272,7 +272,7 @@ func (e *noBlock) Is(target error) bool {
 // folder, the run's Home, each cache variable's folder of the grant and the
 // Home's kept cache; read-only, the folder of the program's real path, that
 // of its script's packages (packagesOf), and the folder linked into the
-// scratch folder (linked, "" for none). A program's or a script's folder that
+// scratch folder and those above it (linked, as stillLinked answers them). A program's or a script's folder that
 // is the root of its volume, that holds the project root or the account's
 // home, or that lies in the project is refused (tooWide), and so is a script's
 // that the trust walk refuses. go-proc
@@ -281,7 +281,7 @@ func (e *noBlock) Is(target error) bool {
 // folder named twice is named once, read-write when it is both, and go-proc
 // refuses a read-only folder beneath a read-write one, so the step is then
 // not run.
-func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error) {
+func (b *bound) holding(l launch, f model.Found, linked []string) (*holding, error) {
 	var h holding
 	add := func(list *[]string, p string) {
 		if p == "" {
@@ -326,9 +326,49 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 	// A step that runs in a folder of the made one reads the made folder, so
 	// what is linked at its top lies beneath a granted folder, and writes the
 	// folder it runs in alone.
-	each(add, &h.ro, append([]string{b.scope.Scratch.Made, linked}, b.scope.Scratch.LinkedAbove...))
+	each(add, &h.ro, append([]string{b.scope.Scratch.Made}, linked...))
 	h.ro = slices.DeleteFunc(h.ro, func(p string) bool { return slices.Contains(h.rw, p) })
 	return &h, nil
+}
+
+// A linked folder is granted by where it really is, and what stands at its path
+// can change after the runner is bound. So Bind keeps each one's real path, and
+// a step is granted that path only while the folder still has it.
+
+// linkedReal is the real path of each folder linked into the scratch folder, by
+// the path it was linked by; "" for one that does not resolve.
+func linkedReal(sc model.Scratch) map[string]string {
+	real := map[string]string{}
+	for _, p := range append([]string{sc.Linked}, sc.LinkedAbove...) {
+		if p == "" {
+			continue
+		}
+		at, err := confine.Resolve(filepath.FromSlash(p))
+		if err != nil {
+			at = ""
+		}
+		real[p] = at
+	}
+	return real
+}
+
+// stillLinked is the real path of each linked folder of paths, the one it had
+// at Bind, "" passed over; one that has another now, or none, is refused by its
+// path, for the step of the grant name.
+func (b *bound) stillLinked(name string, paths []string) ([]string, error) {
+	var reals []string
+	for _, p := range paths {
+		if p == "" {
+			continue
+		}
+		at, err := confine.Resolve(filepath.FromSlash(p))
+		if err != nil || at != b.linked[p] {
+			return nil, refused(name+" asks for the sandboxed level, and the linked folder "+hosttrust.Quote(p)+" no longer has the real path it had when the runner was bound",
+				"run the command again")
+		}
+		reals = append(reals, at)
+	}
+	return reals, nil
 }
 
 // each adds every one of paths to list.

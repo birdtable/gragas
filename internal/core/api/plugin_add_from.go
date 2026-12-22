@@ -33,21 +33,23 @@ const LocalSource = "local"
 // a file that is not regular is refused by the port or here, never followed.
 // The add approves nothing: the plan says so and names plugin approve.
 func PluginAddFrom(ctx context.Context, p port.Ports, dir string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
-	root, dir, err := openTyped(p.Tree, "bundle", dir)
+	root, name, err := openTyped(p.Tree, "bundle", dir)
 	if err != nil {
 		return nil, nil, err
 	}
 	folder := path.Clean(string(root))
-	ref := model.PluginRef{Name: path.Base(path.Dir(folder)), Version: path.Base(folder)}
-	if ref.Name == "." || ref.Name == "/" || ref.Version == "." || ref.Version == "/" {
-		return nil, nil, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", dir)
+	ref, err := refOfFolder(folder, dir, name)
+	if err != nil {
+		return nil, nil, err
 	}
-	source, err := bundleSource(p, ask.Root, folder)
+	in := p
+	in.Tree = typedTree{Tree: p.Tree, dir: dir}
+	source, err := bundleSource(in, ask.Root, folder, name)
 	if err != nil {
 		return nil, nil, err
 	}
 	bounds := pluginbundle.DefaultBounds().Held()
-	files, err := readBundleFolder(p, root, dir, bounds)
+	files, err := readBundleFolder(in, root, name, bounds)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -72,6 +74,63 @@ func typedFolder(tree port.Tree, dir string) (root model.Root, name string, err 
 	return root, name, nil
 }
 
+// folderCause is what a refusal says of err, met in the folder dir after it
+// opened: err as it is, or for a dir that typedFolder does not show, its cause
+// alone, since a system's error holds the path it was asked for.
+func folderCause(dir string, err error) error {
+	if model.SecretFault(dir) == "" {
+		return err
+	}
+	// the cause as it is: each caller says which folder
+	return errors.Join(project.CauseOf(err))
+}
+
+// typedTree is a tree for what is read of the folder typed as dir once it is
+// open: an error of a read is what folderCause says of it.
+type typedTree struct {
+	port.Tree
+	dir string
+}
+
+func (t typedTree) said(err error) error {
+	if err == nil {
+		return nil
+	}
+	return folderCause(t.dir, err)
+}
+
+func (t typedTree) Read(root model.Root, p string) ([]byte, error) {
+	data, err := t.Tree.Read(root, p)
+	return data, t.said(err)
+}
+
+func (t typedTree) ReadWithin(root model.Root, p string, max int64, names port.Names) ([]byte, error) {
+	data, err := t.Tree.ReadWithin(root, p, max, names)
+	return data, t.said(err)
+}
+
+func (t typedTree) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
+	es, err := t.Tree.List(root, dir, scope)
+	return es, t.said(err)
+}
+
+func (t typedTree) Within(root model.Root, abs string) (string, error) {
+	rel, err := t.Tree.Within(root, abs)
+	return rel, t.said(err)
+}
+
+// refOfFolder is the plugin that the opened folder is of, by the last two names
+// of its path. A folder with no such two is refused, by its shown name, and so
+// is one typed as an address, dir, that has a login in them.
+func refOfFolder(folder, dir, shown string) (model.PluginRef, error) {
+	ref := model.PluginRef{Name: path.Base(path.Dir(folder)), Version: path.Base(folder)}
+	none := ref.Name == "." || ref.Name == "/" || ref.Version == "." || ref.Version == "/"
+	if none || model.SecretFault(dir) != "" && model.SecretFault(ref.Name+"/"+ref.Version) != "" {
+		return model.PluginRef{}, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", shown)
+	}
+	return ref, nil
+}
+
 // openTyped is typedFolder, its error a sentence in which what names the
 // folder.
 func openTyped(tree port.Tree, what, dir string) (model.Root, string, error) {
@@ -83,8 +142,9 @@ func openTyped(tree port.Tree, what, dir string) (model.Root, string, error) {
 }
 
 // bundleSource is what the lock records of the folder: "file:" and its path
-// relative to the project in slash form, or LocalSource outside it.
-func bundleSource(p port.Ports, project model.Root, folder string) (string, error) {
+// relative to the project in slash form, or LocalSource outside it. shown names
+// the folder in a refusal.
+func bundleSource(p port.Ports, project model.Root, folder, shown string) (string, error) {
 	if folder == path.Clean(string(project)) {
 		return "file:.", nil
 	}
@@ -95,7 +155,7 @@ func bundleSource(p port.Ports, project model.Root, folder string) (string, erro
 	case errors.Is(err, port.ErrOutside):
 		return LocalSource, nil
 	}
-	return "", fmt.Errorf("where the bundle %s lies in the project could not be told: %w", folder, err)
+	return "", fmt.Errorf("where the bundle %s lies in the project could not be told: %w", shown, err)
 }
 
 // readBundleFolder reads every file of the opened folder, by path below it, sorted.

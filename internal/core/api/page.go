@@ -1,0 +1,137 @@
+package coreapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/asking"
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// RowsFile is the name of the page's rows: the data block that holds them, and
+// the file beside a hosted page.
+const RowsFile = "rows.json"
+
+// ErrPageBlock is the refusal of a page that has no single empty block for the
+// rows.
+var ErrPageBlock = errors.New("the page has no single empty data block for " + RowsFile)
+
+// pageDocument is the page's rows as it reads them. The page and the program
+// ship together, so it is no part of the published contract: program is the
+// version of the program that wrote it, and a page of another version does not
+// read it. Rows holds each page query's rows by its name.
+type pageDocument struct {
+	Program string `json:"program"`
+	// Released is false for a page of a working build. No table holds it:
+	// the program that writes the page knows.
+	Released bool                        `json:"released"`
+	Rows     map[string][]map[string]any `json:"rows"`
+	// Documents stands apart from Rows: what a release's files hold, not
+	// what the store answers.
+	Documents model.PageDocuments `json:"documents"`
+}
+
+// PageRulebook loads files as PageRows reads them: the rulebook's tables, the
+// standing tables, filled from standing, and the history table, with the views
+// of standing.
+// The caller closes the answer.
+func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile, standing model.PageStanding) (port.Rulebook, error) {
+	conflicts, err := conflictFiles(model.Chain{Conflicts: standing.Open})
+	if err != nil {
+		return nil, fmt.Errorf("the page's conflicts: %w", err)
+	}
+	shipped, err := trialFiles(standing.Trials.Releases)
+	if err != nil {
+		return nil, fmt.Errorf("the page's trials: %w", err)
+	}
+	all := slices.Concat(files, conflicts, shipped)
+	for table, places := range map[string][]model.BindingPlace{"binding_proofs": standing.Proven, "blocked_bindings": standing.Blocked} {
+		var data []byte
+		for _, at := range places {
+			line, err := json.Marshal(at)
+			if err != nil {
+				return nil, fmt.Errorf("the page's standing rows: %w", err)
+			}
+			data = append(append(data, line...), '\n')
+		}
+		if len(data) > 0 {
+			all = append(all, model.StoreFile{Name: contract.StandingTableFiles()[table], Data: data})
+		}
+	}
+	tables := slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.HistoryTables())
+	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.StandingDefinitions(), all)
+	if err != nil {
+		return nil, fmt.Errorf("the page's rulebook: %w", err)
+	}
+	return pageBook{Rulebook: rb, notChecked: notCheckedRows(standing)}, nil
+}
+
+// pageBook is a page's rulebook with the rows no table holds: what the other
+// rows could not be made from.
+type pageBook struct {
+	port.Rulebook
+	notChecked []map[string]any
+}
+
+// notCheckedRows are the rows of the "not-checked" set, none where all was
+// counted.
+func notCheckedRows(standing model.PageStanding) []map[string]any {
+	rows := []map[string]any{}
+	if why := standing.Trials.NotCounted; why != "" {
+		rows = append(rows, map[string]any{"what": "rule-trials", "why": why})
+	}
+	return rows
+}
+
+// PageRows is the explorer page's rows.json: the page queries run on rb, which
+// holds the rulebook's tables, the standing tables and the link context's
+// views, and the documents of a release's files, none for a rulebook with no
+// release. program is the version of the program that writes it, and released
+// says whether the page is of a release.
+func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files []model.File, program string, released bool) ([]byte, error) {
+	documents, err := pageDocuments(files)
+	if err != nil {
+		return nil, err
+	}
+	queries, err := assets.Read(asking.PageQueriesFile)
+	if err != nil {
+		return nil, fmt.Errorf("the page queries: %w", err)
+	}
+	rows, err := asking.PageRows(ctx, rb, queries)
+	if err != nil {
+		return nil, fmt.Errorf("page rows: %w", err)
+	}
+	if b, ok := rb.(pageBook); ok {
+		rows["not-checked"] = b.notChecked
+	}
+	out, err := json.Marshal(pageDocument{Program: program, Released: released, Rows: rows, Documents: documents})
+	if err != nil {
+		return nil, fmt.Errorf("write the page's rows: %w", err)
+	}
+	return out, nil
+}
+
+// PutRows is page with document in its empty block for the rows. Every "<" of
+// the document is written as \u003c, which JSON reads as the same character,
+// so no text of a rulebook can end the block or open another tag. In JSON a
+// "<" stands only inside a string, where the escape is allowed.
+func PutRows(page, document []byte) ([]byte, error) {
+	if !json.Valid(document) {
+		return nil, errors.New("the page's rows are not JSON")
+	}
+	open := []byte(`<script type="application/json" data-file="` + RowsFile + `">`)
+	empty := append(bytes.Clone(open), "</script>"...)
+	if bytes.Count(page, open) != 1 || bytes.Count(page, empty) != 1 {
+		return nil, ErrPageBlock
+	}
+	safe := bytes.ReplaceAll(document, []byte("<"), []byte(`\u003c`))
+	filled := append(bytes.Clone(open), safe...)
+	return bytes.Replace(page, empty, append(filled, "</script>"...), 1), nil
+}

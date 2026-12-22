@@ -20,15 +20,18 @@ type releaseContent struct {
 	book model.Book
 	code []mc.CheckerCode
 	maps []model.BundleRuleMap
-	// history is the bundle's; a release read from its table files holds none.
-	history []mc.HistoryEntry
+	// trials and history are what the bundle holds of each rule's releases on
+	// trial and of the rulebook's history. The tables hold neither.
+	trials  map[model.RuleID][]string
+	history []historyRow
 	// fromTables says the release has no bundle.
 	fromTables bool
 }
 
 // bundleContent is the content a release's bundle says.
 func bundleContent(doc mc.BundleDocument) releaseContent {
-	return releaseContent{book: bundleBook(doc), code: doc.CheckerCode, maps: contract.RuleMapsOf(doc), history: doc.History}
+	return releaseContent{book: bundleBook(doc), code: doc.CheckerCode, maps: contract.RuleMapsOf(doc),
+		trials: contract.TrialShippedOf(doc), history: bundleHistory(doc.History)}
 }
 
 // keptTable is a release's tree that answers the read of its rulebook table

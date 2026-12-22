@@ -15,7 +15,8 @@ import (
 // pin and the state file, and the lock last, which holds each placed file by
 // its digest. own is what is at the files init
 // writes itself. A project init already set up is planned only for a placed
-// file that is gone, and otherwise for nothing. o says where the project is and
+// file that is gone, and otherwise for nothing. Either way the .gitignore of
+// the state file is written where it is missing. o says where the project is and
 // what a refusal of a placed file says to type after.
 func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input) ([]model.Target, model.Plan, error) {
 	made, err := projectOwn(f, own)
@@ -67,6 +68,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		// done and writes no yes
 		pl.Delta.Changes, pl.Sections = placed.Changes, placedSection(placed)
 		targets = placed.Targets
+	}
+	if t, c, ok := stateIgnoreWrite(o.tree, o.root, ""); ok {
+		targets = slices.Insert(targets, 0, t)
+		pl.Delta.Changes = append(pl.Delta.Changes, c)
+		pl.Inputs = append(pl.Inputs, model.Input{Path: t.Path})
 	}
 	return targets, pl, nil
 }
