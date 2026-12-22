@@ -73,6 +73,18 @@ func TestProjectFileSchemasTakeTheGoldens(t *testing.T) {
 	}
 }
 
+// TestTheStateSchemaTakesAKeptArchive: a source's list keeps the archive it
+// named, its successor and day, as the Go reader reads it and the writer
+// writes it. Planted failure: the key left out of the schema, so an editor
+// marks a file gragas wrote.
+func TestTheStateSchemaTakesAKeptArchive(t *testing.T) {
+	t.Parallel()
+	doc := `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "https://example.com/next.git", "date": "2026-11-10"}}]}`
+	if probs, err := projectSchema(t).Check("v1/state.schema.json", []byte(doc)); err != nil || len(probs) != 0 {
+		t.Errorf("the state schema refuses a list that keeps its archive: %v, %v", probs, err)
+	}
+}
+
 // TestProjectFileSchemasTakeTheFixtureProjects: the conformance suite's
 // projects hold each file in the form its schema takes.
 func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
@@ -107,6 +119,9 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 		{"state", "an unknown key", `{"format": 1, "colour": "blue"}`},
 		{"state", "a bad date", `{"format": 1, "last_fetch": "2026-13-01"}`},
 		{"state", "format 1's last fetch in format 2", `{"format": 2, "last_fetch": "2026-12-01"}`},
+		{"state", "an archive with no successor", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"date": "2026-11-10"}}]}`},
+		{"state", "an archive with no date", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "s"}}]}`},
+		{"state", "an unknown key in an archive", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "s", "date": "2026-11-10", "why": "w"}}]}`},
 		{"manifest", "no parts", `{"format": 1, "kinds": ["service"]}`},
 		{"manifest", "a part twice", `{"format": 1, "parts": ["base", "base"]}`},
 		{"waivers", "an unknown key", `{"format": 1, "waivers": [` + strings.Replace(waiver, `"id"`, `"severity": "low", "id"`, 1) + `]}`},
