@@ -520,6 +520,9 @@ func (t *Tree) List(root model.Root, dir string, scope model.Scope) ([]model.Ent
 // wentAway is List's error for an entry it could not read a whole list around.
 // It matches no fs.ErrNotExist, which a caller may read as nothing there.
 func wentAway(path string) error {
+	if path == "" {
+		path = "." // the root itself
+	}
 	return &fs.PathError{Op: "list", Path: path, Err: errors.New("went away while it was listed")}
 }
 

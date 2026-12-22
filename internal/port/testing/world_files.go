@@ -251,20 +251,33 @@ func (t *tree) throughFile(dir string) bool {
 	return false
 }
 
+// under is the prefix of the paths below dir, once dir is a folder a walk can
+// list. The root too is there while a file is below it, once a walk was thrown
+// away.
+func (t *tree) under(dir string, walk int) (string, error) {
+	if dir == "" || dir == "." {
+		if walk > 1 && len(t.files) == 0 {
+			return "", wentAway(".")
+		}
+		return "", nil
+	}
+	if t.throughFile(dir) {
+		return "", &fs.PathError{Op: "list", Path: dir, Err: errors.New("is not a folder")}
+	}
+	if walk > 1 && !t.isDir(dir) {
+		return "", wentAway(dir)
+	}
+	return dir + "/", nil
+}
+
 // walk is what one walk of dir finds. The fake holds no empty folder, so a
 // folder is there while a file is below it.
 func (x treePort) walk(t *tree, dir string, scope model.Scope, walk int) ([]model.Entry, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	prefix := ""
-	if dir != "" && dir != "." {
-		prefix = dir + "/"
-		if t.throughFile(dir) {
-			return nil, &fs.PathError{Op: "list", Path: dir, Err: errors.New("is not a folder")}
-		}
-		if walk > 1 && !t.isDir(dir) {
-			return nil, wentAway(dir)
-		}
+	prefix, err := t.under(dir, walk)
+	if err != nil {
+		return nil, err
 	}
 	found := map[string]model.Entry{}
 	for p, c := range t.files {

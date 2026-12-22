@@ -668,6 +668,9 @@ func treeMidway(t *testing.T, open opener) {
 	t.Run("the folder gone between two walks is an error, not an empty list", func(t *testing.T) {
 		midwayNoFolder(t, open)
 	})
+	t.Run("the root gone while it is listed is an error that names it", func(t *testing.T) {
+		midwayNoRoot(t, open)
+	})
 	t.Run("a folder that becomes a file while it is listed ends the listing", func(t *testing.T) {
 		midwayToFile(t, open)
 	})
@@ -733,6 +736,19 @@ func midwayNoFolder(t *testing.T, open opener) {
 	})
 	if _, ok := errors.AsType[*fs.PathError](err); !ok || errors.Is(err, fs.ErrNotExist) || got != nil {
 		t.Errorf("List = %v, %v, want a *fs.PathError that is no fs.ErrNotExist", got, err)
+	}
+}
+
+func midwayNoRoot(t *testing.T, open opener) {
+	t.Helper()
+	got, err := midway(t, open, "", func(o Outside, walk int, entry string) {
+		if walk == 1 && entry == "deep/x" {
+			o.Remove(".")
+		}
+	})
+	e, ok := errors.AsType[*fs.PathError](err)
+	if !ok || e.Path != "." || errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("List = %v, %v, want a *fs.PathError of . that is no fs.ErrNotExist", got, err)
 	}
 }
 

@@ -523,7 +523,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			outside.Reach = w.OnList
 			outside.Remove = func(p string) {
 				for f := range files {
-					if f != p && !strings.HasPrefix(f, p+"/") {
+					if p != "." && f != p && !strings.HasPrefix(f, p+"/") {
 						continue
 					}
 					if err := w.Ports().Writer.Remove("/work/tree", f); err != nil && !errors.Is(err, fs.ErrNotExist) {
