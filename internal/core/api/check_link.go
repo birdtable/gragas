@@ -50,7 +50,7 @@ func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport
 func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport) (out linkChecked, err error) {
 	book := rep.Book
 	rk := newRankers(p.Plugins, root).reading(book.Identity)
-	conflicts := link.Conflicts(book, rk.of(ctx))
+	chain := link.ChainOf(book, rk.of(ctx))
 	served, err := presetPlugins(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return out, errors.Join(err, rk.close())
@@ -73,7 +73,7 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			return out, err
 		}
 	}
-	held, err := link.Derive(book, model.Grid{}, model.Chain{Conflicts: conflicts})
+	held, err := link.Derive(book, model.Grid{}, chain)
 	if err != nil {
 		return out, fmt.Errorf("derive what is held: %w", err)
 	}
@@ -81,12 +81,13 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return out, err
 	}
-	stale, n, err := stalePresets(ctx, p, root, book, served)
+	stale, n, err := stalePresets(ctx, p, root, book, chain, served)
 	if err != nil {
 		return out, err
 	}
-	f := link.Facts{Book: book, Conflicts: conflicts, Coverage: link.Coverage(book, held, up),
-		Today: p.Clock.Now().UTC().Format("2006-01-02"), Unserved: unserved, OutOfRange: outOfRange(book.Identity.Tested, served), Stale: stale}
+	f := link.Facts{Book: book, Conflicts: chain.Conflicts, Coverage: link.Coverage(book, held, up),
+		Today: p.Clock.Now().UTC().Format("2006-01-02"), Unserved: unserved,
+		UnservedTargets: link.UnservedTargets(book, targetsOf(served)), OutOfRange: outOfRange(book.Identity.Tested, served), Stale: stale}
 	return linkChecked{findings: link.Findings(f), presets: n}, nil
 }
 
@@ -117,8 +118,8 @@ func outOfRange(tested *model.Tested, served map[string]port.Plugin) []link.Rang
 // stalePresets generates the presets of the tools of served and compares each
 // with the committed file, as preset --check does: the files that differ,
 // and how many were compared. A book that makes no file compares none.
-func stalePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, served map[string]port.Plugin) ([]link.StalePreset, int, error) {
-	gen, err := generatePresets(ctx, p, root, book, served)
+func stalePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.StalePreset, int, error) {
+	gen, err := generatePresets(ctx, p, root, book, chain, served)
 	if err != nil || len(gen.Files) == 0 {
 		return nil, 0, err
 	}

@@ -8,9 +8,16 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// Conflicts is the entry conflicts of the resolved rulebook (S8, S32): each
-// tool entry that two or more bindings name with different values, options or
-// severity, in the order the entries first appear in the rules. The same entry
+// ChainOf is the resolved chain of the rulebook (S8, S32), the one reading of
+// it that its check, its presets and its release share: its entry conflicts,
+// and the bindings a tighter one replaces.
+//
+// A conflict is a tool entry that two or more bindings name with different
+// values, options or severity, in the order the entries first appear in the
+// rules. A preset holds one entry of a key, so the bindings of a key are one
+// entry whatever target each names; only a tool the identity lists in
+// hand_written_presets, whose owners write its settings themselves, is judged
+// by target. The same entry
 // with the same value held by two rules is the many-to-many case and is not a
 // conflict. Values are compared through the rank op of the plugin that serves
 // the tool, so two spellings it reads as one value,
@@ -26,27 +33,40 @@ import (
 // words: a stricter value by the plugin's rank or a stricter severity, with
 // the same options and nothing looser (options carry no word).
 // Where it is not tighter, the two stay in conflict and the importer resolves.
+// So do a trial rule's binding and the active rule's it tightens: a trial takes
+// no active check's place.
 //
 // A conflict is resolved, and has a Winner, when a rule that is one of its
 // sides declares a conflicts relation with another side (or is named by one)
 // and a decision not since superseded cites the winning rule's binding on the
-// entry. gragas never picks a winner itself: with no such decision the
-// conflict is open and blocks each of its bindings.
+// entry. A trial rule wins over no active rule: a decision that names one leaves
+// the conflict open. gragas never picks a winner itself: with no such decision the
+// conflict is open and blocks each of its bindings. Which of them the presets
+// hold is each side's Ships.
 //
 // rank answers the Rank of a tool's plugin; nil, or a nil Rank, ranks none.
-func Conflicts(book model.Book, rank func(tool string) Rank) []model.Conflict {
+func ChainOf(book model.Book, rank func(tool string) Rank) model.Chain {
 	order, groups := holders(book)
-	var out []model.Conflict
+	var out model.Chain
 	for _, ref := range order {
 		var r Rank
 		if rank != nil {
 			r = rank(ref.Tool)
 		}
-		if c, ok := conflictOf(book, ref, withoutTightened(r, groups[ref]), r); ok {
-			out = append(out, c)
+		live, gone := splitTightened(r, groups[ref])
+		for _, h := range gone {
+			out.Tightened = append(out.Tightened, h.ref())
+		}
+		if c, ok := conflictOf(book, live, r); ok {
+			out.Conflicts = append(out.Conflicts, c)
 		}
 	}
 	return out
+}
+
+// Conflicts is the entry conflicts of ChainOf.
+func Conflicts(book model.Book, rank func(tool string) Rank) []model.Conflict {
+	return ChainOf(book, rank).Conflicts
 }
 
 // held is a binding with the rule that holds it.
@@ -57,9 +77,14 @@ type held struct {
 
 func (h held) binding() model.Binding { return h.b }
 
+func (h held) ref() model.BindingRef { return h.b.Ref(h.rule.ID) }
+
+func (h held) trial() bool { return h.rule.Status == model.Trial }
+
 // holders is the entries the rules hold, in the order they first appear, each
 // with its bindings in the order of the rules: only the bindings of an active or
-// trial rule, at rung 0 to 5.
+// trial rule, at rung 0 to 5. An entry has no target where a preset holds one of
+// it for them all, which is every tool that is not hand-written.
 func holders(book model.Book) ([]model.EntryRef, map[model.EntryRef][]held) {
 	var order []model.EntryRef
 	groups := map[model.EntryRef][]held{}
@@ -71,7 +96,10 @@ func holders(book model.Book) ([]model.EntryRef, map[model.EntryRef][]held) {
 			if b.Rung >= model.MaxRung {
 				continue
 			}
-			ref := model.EntryRef{Tool: b.Tool, Target: b.Target, Key: b.Key}
+			ref := model.EntryRef{Tool: b.Tool, Key: b.Key}
+			if slices.Contains(book.Identity.HandWrittenPresets, b.Tool) {
+				ref.Target = b.Target
+			}
 			if _, ok := groups[ref]; !ok {
 				order = append(order, ref)
 			}
@@ -81,36 +109,39 @@ func holders(book model.Book) ([]model.EntryRef, map[model.EntryRef][]held) {
 	return order, groups
 }
 
-// withoutTightened is the bindings less each one that a binding of a child
-// tightens: the child's wins over it (S70).
-func withoutTightened(r Rank, hs []held) []held {
+// splitTightened is the bindings that stand, and those that a binding of a
+// child tightens at the same target: the child's wins over each (S70), but a
+// trial rule's never over an active rule's.
+func splitTightened(r Rank, hs []held) (live, tightened []held) {
 	gone := make([]bool, len(hs))
 	for i, c := range hs {
 		if c.b.Tightens == "" {
 			continue
 		}
 		for j, p := range hs {
-			if i != j && p.rule.ID == c.b.Tightens && tightensBinding(r, c.b, p.b) {
+			if i != j && p.rule.ID == c.b.Tightens && p.b.Target == c.b.Target && (p.trial() || !c.trial()) && tightensBinding(r, c.b, p.b) {
 				gone[j] = true
 			}
 		}
 	}
-	var live []held
 	for i, h := range hs {
-		if !gone[i] {
+		if gone[i] {
+			tightened = append(tightened, h)
+		} else {
 			live = append(live, h)
 		}
 	}
-	return live
+	return live, tightened
 }
 
 // conflictOf is the conflict the bindings of one entry make, if they make one:
 // two or more that differ in value, options or severity.
-func conflictOf(book model.Book, ref model.EntryRef, hs []held, r Rank) (model.Conflict, bool) {
+func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 	if len(hs) < 2 {
 		return model.Conflict{}, false
 	}
-	c := model.Conflict{Entry: ref}
+	first := hs[0].b
+	c := model.Conflict{Entry: model.EntryRef{Tool: first.Tool, Target: first.Target, Key: first.Key}}
 	for _, aspect := range []string{model.DiffValue, model.DiffOptions, model.DiffSeverity} {
 		if aspectDiffers(r, aspect, hs, held.binding) {
 			c.Differs = append(c.Differs, aspect)
@@ -119,13 +150,50 @@ func conflictOf(book model.Book, ref model.EntryRef, hs []held, r Rank) (model.C
 	if len(c.Differs) == 0 {
 		return model.Conflict{}, false
 	}
+	c.Winner, c.TrialNamed = winner(book, c.Entry, hs, r)
+	stands := standing(hs, c.Winner, r)
 	for _, h := range hs {
-		c.Sides = append(c.Sides, model.ConflictSide{
-			Ref: h.b.Ref(h.rule.ID), Rule: h.rule.ID, Value: h.b.Value, Options: h.b.Options, Severity: h.b.Severity,
-		})
+		s := model.ConflictSide{
+			Ref: h.ref(), Ships: len(stands) > 0 && sameStatement(r, stands[0], h),
+			Rule: h.rule.ID, Value: h.b.Value, Options: h.b.Options, Severity: h.b.Severity,
+		}
+		if h.b.Target != first.Target {
+			s.Target = h.b.Target
+		}
+		c.Sides = append(c.Sides, s)
 	}
-	c.Winner = winner(book, ref, c.Sides)
 	return c, true
+}
+
+// standing are the bindings whose one statement the presets hold of a conflict:
+// the winner's, or, with none, the active rules' where they agree, for only a
+// trial rule states the entry otherwise. None is a conflict the presets hold
+// nothing of.
+func standing(hs []held, winner model.RuleID, r Rank) []held {
+	stands := having(hs, func(h held) bool { return h.rule.ID == winner })
+	if winner == "" {
+		stands = having(hs, func(h held) bool { return !h.trial() })
+	}
+	if !agree(r, stands) {
+		return nil
+	}
+	return stands
+}
+
+// having are the bindings that is says yes to.
+func having(hs []held, is func(held) bool) []held {
+	return slices.DeleteFunc(slices.Clone(hs), func(h held) bool { return !is(h) })
+}
+
+// agree is whether the bindings all state the entry alike.
+func agree(r Rank, hs []held) bool {
+	return !slices.ContainsFunc(hs, func(h held) bool { return !sameStatement(r, hs[0], h) })
+}
+
+// sameStatement is whether the bindings are the same in value, options and
+// severity.
+func sameStatement(r Rank, a, b held) bool {
+	return sameAspect(r, model.DiffValue, a.b, b.b) && sameAspect(r, model.DiffOptions, a.b, b.b) && sameAspect(r, model.DiffSeverity, a.b, b.b)
 }
 
 // aspectDiffers says whether any two of the bindings differ in the aspect.
@@ -166,20 +234,30 @@ func tightensBinding(r Rank, child, parent model.Binding) bool {
 // winner is the rule a decision names as the winner of the conflict, or "":
 // a rule of the conflict declares a conflicts relation with another rule of it,
 // and a decision not superseded cites the winner's binding on the entry as
-// "<rule id> <tool> <key>". One winner only; two named is no decision.
-func winner(book model.Book, ref model.EntryRef, sides []model.ConflictSide) model.RuleID {
-	ids := make([]model.RuleID, len(sides))
-	for i, s := range sides {
-		ids[i] = s.Rule
+// "<rule id> <tool> <key>". One winner only; two named is no decision, and nor
+// is one whose own bindings state the entry two ways. A trial rule named while
+// an active rule holds the entry is no winner either, and is the trial answered:
+// a trial takes no active check away (S8).
+func winner(book model.Book, ref model.EntryRef, hs []held, r Rank) (won, trial model.RuleID) {
+	ids := make([]model.RuleID, len(hs))
+	for i, h := range hs {
+		ids[i] = h.rule.ID
 	}
 	if !declaresConflict(book, ids) {
-		return ""
+		return "", ""
 	}
 	named := namedWinners(book, ref, ids)
 	if len(named) != 1 {
-		return ""
+		return "", ""
 	}
-	return named[0]
+	its := having(hs, func(h held) bool { return h.rule.ID == named[0] })
+	if !agree(r, its) {
+		return "", ""
+	}
+	if its[0].trial() && slices.ContainsFunc(hs, func(h held) bool { return !h.trial() }) {
+		return "", named[0]
+	}
+	return named[0], ""
 }
 
 // declaresConflict is whether one of the rules declares a conflicts relation

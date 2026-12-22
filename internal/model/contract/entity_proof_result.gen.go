@@ -121,6 +121,7 @@ const (
 	ProofResultReasonToolMissing    ProofResultReason = "tool missing"
 	ProofResultReasonLimitHit       ProofResultReason = "limit hit"
 	ProofResultReasonSandboxMissing ProofResultReason = "sandbox missing"
+	ProofResultReasonToolFailed     ProofResultReason = "tool failed"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote ProofResultReason.

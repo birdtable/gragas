@@ -1256,7 +1256,7 @@ tasks:
       - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE --max-target-megabytes 0'
         timeout: 5m
       # hatch reads what the push changes as a whole; this reads each commit of it, for a home path with an account name.
-      - cmd: sh gate/home-paths.sh . gate/home-paths.allow
+      - cmd: sh gate/home-paths.sh . gate/public-text/patterns.json
         timeout: 5m
 
   # The stage is read beside the commits: a squash staged on its base (git merge --squash on a detached

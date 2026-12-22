@@ -41,6 +41,8 @@ type Inputs struct {
 	// Conflicts are the link context's findings of the open entry conflicts,
 	// which the release was made over on a yes.
 	Conflicts []model.GateFinding
+	// Chain is the resolved chain the conflicts and the presets are of.
+	Chain model.Chain
 	// Checkers are the checker code artifacts the rulebook declares.
 	Checkers []model.Checker
 	// CheckerFiles are the files of each of the rulebook's own artifacts, by
@@ -80,6 +82,7 @@ func AssembleBundle(in Inputs) model.Bundle {
 		Grid:      in.Grid,
 		Coverage:  in.Coverage,
 		Conflicts: in.Conflicts,
+		Chain:     in.Chain,
 		Checkers:  in.Checkers,
 		Adapters:  in.Adapters,
 		Presets:   in.Presets,

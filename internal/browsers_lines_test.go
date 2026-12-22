@@ -40,8 +40,8 @@ const browsersPinCmd = "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
 const browsersPathEnv = "PLAYWRIGHT_BROWSERS_PATH"
 
 // browsersPathValue is the one value of browsersPathEnv, wherever the file sets it: the folder the pin
-// check reads is the constant browsersFolder of cmd/gragas-dev/browsers.go, so a browser started from any other folder
-// runs browsers no check read.
+// check reads is .tools/playwright-<version>, at the version tools.yaml's browsers: block pins, so a browser started
+// from any other folder runs browsers no check read.
 const browsersPathValue = "{{.ROOT_DIR}}/.tools/playwright-1.65.0"
 
 // browsersPathSet is browsersPathEnv set to browsersPathValue in a command line: a shell assignment of the value

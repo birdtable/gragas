@@ -23,16 +23,22 @@ func linkCheckWorld(t *testing.T, rules string, applied bool) (*porttest.World, 
 	t.Helper()
 	w, root := presetBook(t, rules, nil)
 	if applied {
-		c, ref, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
-		if err != nil || ref != nil {
-			t.Fatal(ref, err)
-		}
-		if out := c.Apply(context.Background(), ""); out.Word != model.Done {
-			t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
-		}
+		applyPresets(t, w, root)
 	}
 	seedBookRepo(w, root, rules)
 	return w, root
+}
+
+// applyPresets writes the book's presets, as preset --apply would.
+func applyPresets(t *testing.T, w *porttest.World, root model.Root) {
+	t.Helper()
+	c, ref, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
+	if err != nil || ref != nil {
+		t.Fatal(ref, err)
+	}
+	if out := c.Apply(context.Background(), ""); out.Word != model.Done {
+		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
+	}
 }
 
 // seedBookRepo seeds root's history with HEAD at its merge base with
@@ -174,18 +180,20 @@ func TestALinkFindingIsASARIFResultUnderItsKindsCheck(t *testing.T) {
 	}
 }
 
-// TestAPluginWhoseRankFailsEndsCheckOnTheError (fail closed): two active
-// rules set lint-a source: wrap-errors to values that differ as text, so
-// check asks the plugin to rank them; a rank that errors ends the run on the
-// plugin's error, naming it, where a rank of the same lists no finding. Risk:
-// a broken plugin read as an entry conflict, with the fix gragas rebind.
-func TestAPluginWhoseRankFailsEndsCheckOnTheError(t *testing.T) {
+// TestAPluginWhoseRankFailsEndsCheckAndPresetOnTheError (fail closed): two
+// active rules set lint-a source: wrap-errors to values that differ as text, so
+// the plugin is asked to rank them, by check and by preset alike; a rank that
+// errors ends either run on the plugin's error, naming it, where a rank of the
+// same lists no finding. Risk: a broken plugin read as an entry conflict, with
+// the fix gragas rebind, or a preset written with the entry left out.
+func TestAPluginWhoseRankFailsEndsCheckAndPresetOnTheError(t *testing.T) {
 	t.Parallel()
 	rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1) +
 		"    pairs:\n      - number: 1\n        target: source\n" +
 		"    bindings:\n      - tool: lint-a\n        target: source\n        key: wrap-errors\n        value: false\n        severity: error\n"
-	for _, broken := range []bool{false, true} {
-		w, root := linkCheckWorld(t, rules, true)
+	for _, breaks := range []bool{false, true} {
+		w, root := linkCheckWorld(t, rules, false)
+		broken := false
 		p := servedBy(w, root, "a-lint", "1.0.0", "lint-a")
 		p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
 		p.Facts.Extends = true
@@ -195,11 +203,16 @@ func TestAPluginWhoseRankFailsEndsCheckOnTheError(t *testing.T) {
 			}
 			return plugin.RankResponse{Words: []plugin.Word{plugin.WordSame}}, nil
 		}
+		applyPresets(t, w, root)
+		broken = breaks
 		ports := w.Ports()
 		ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
 			OpenHistory: func() (port.History, error) { return ports.History, nil }}
 		out, ref, err := coreapi.CheckRulebook(context.Background(), ports, ask)
 		if broken {
+			if _, _, err := coreapi.Preset(context.Background(), ports, changeAsk(root, "gragas preset")); err == nil || !strings.Contains(err.Error(), "could not rank lint-a at wrap-errors") {
+				t.Errorf("a failed rank: preset = %v; want the plugin's error", err)
+			}
 			if ref != nil || err == nil || !strings.Contains(err.Error(), "could not rank lint-a at wrap-errors") {
 				t.Errorf("a failed rank: check = %+v, %v, %v; want the plugin's error", out.Gate, ref, err)
 			}

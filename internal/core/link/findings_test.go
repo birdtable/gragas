@@ -92,6 +92,9 @@ func TestEachLinkFindingHasAPlantAndACleanControl(t *testing.T) {
 		{"an unserved bound tool, and an unserved tool no active rule binds",
 			link.Facts{Unserved: []string{fdTool}}, link.Facts{Unserved: []string{"zq-other"}},
 			model.GateNoAdapter, "x.a.1", "gragas plugin add <folder>, with a plugin of " + fdTool},
+		{"a target the tool's plugin does not serve, and none",
+			link.Facts{UnservedTargets: []link.UnservedTarget{{Rule: "x.a.1", Tool: fdTool, Target: "code"}}}, link.Facts{},
+			model.GateNoAdapter, "x.a.1", "gragas rebind x.a.1, to a target the plugin of " + fdTool + " serves"},
 		{"a tested version out of range, and an unbound tool's",
 			link.Facts{OutOfRange: []link.Range{{Tool: fdTool, Tested: "9.0.0", Served: ">=1 <2"}}},
 			link.Facts{OutOfRange: []link.Range{{Tool: "zq-other", Tested: "9.0.0", Served: ">=1 <2"}}},
@@ -158,9 +161,10 @@ func allPlanted(tool string) link.Facts {
 	c := fdConflict(false)
 	c.Entry.Tool = tool
 	return link.Facts{Book: b, Today: "2026-11-17",
-		Stale:      []link.StalePreset{{Tool: tool, Path: "presets/" + tool + "/a.conf", First: "line 1 differs"}},
-		OutOfRange: []link.Range{{Tool: tool, Tested: "9.0.0", Served: ">=1 <2"}},
-		Unserved:   []string{tool},
+		Stale:           []link.StalePreset{{Tool: tool, Path: "presets/" + tool + "/a.conf", First: "line 1 differs"}},
+		OutOfRange:      []link.Range{{Tool: tool, Tested: "9.0.0", Served: ">=1 <2"}},
+		Unserved:        []string{tool},
+		UnservedTargets: []link.UnservedTarget{{Rule: "x.a.2", Tool: tool, Target: "code"}},
 		Coverage: model.Coverage{Rules: []model.CoverRule{fdPlanned("x.a.3", "2025-01-01")},
 			Unmapped: []model.CoverUnmapped{{Tool: tool, Entry: "e1"}}},
 		Conflicts: []model.Conflict{c}}
@@ -195,6 +199,7 @@ func TestTheLinkFindingTextsAreStable(t *testing.T) {
 		"zq-tool's upstream set holds e1, which no rule explains",
 		"x.a.1 binds zq-tool, and no installed plugin writes a preset for it, so its entries reach no preset",
 		"x.a.2 binds zq-tool, and no installed plugin writes a preset for it, so its entries reach no preset",
+		"x.a.2 binds zq-tool at code, which its installed plugin does not serve, so its entries there reach no preset",
 		"x.a.1 binds zq-tool, and the tested set names zq-tool 9.0.0, outside the tool versions >=1 <2 its plugin serves",
 		"x.a.2 binds zq-tool, and the tested set names zq-tool 9.0.0, outside the tool versions >=1 <2 its plugin serves",
 		"presets/zq-tool/a.conf is not what the book generates for zq-tool: line 1 differs",
