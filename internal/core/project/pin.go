@@ -64,8 +64,6 @@ func (e *PinError) Error() string { return e.String() }
 // (spec 15.4).
 type CopyRefused struct {
 	PinError
-	// Pin is the pin as its file holds it.
-	Pin model.Pin
 	// Locked is whether the copy is the lock's release, which the pin was
 	// bumped past, and not the pin's.
 	Locked bool
