@@ -146,3 +146,17 @@ func SuppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 
 // PathRules is the answer of an explain of a path from the rows that apply.
 func PathRules(rows []project.IndexRow) []model.PathRule { return pathRules(rows) }
+
+// PresetFolderOf is the preset files of a release folder of b, for the test
+// that they are the ones its check judged.
+func PresetFolderOf(ctx context.Context, p port.Ports, root model.Root, b model.Bundle) ([]model.File, error) {
+	files, _, err := presetFolder(ctx, p, root, b.Book, b.Chain)
+	return files, err
+}
+
+// LintRenderOf is the text of the preset the release l holds makes for a
+// project to extend, for the tests of what it refuses.
+func LintRenderOf(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) ([]byte, error) {
+	r, err := lintRender(ctx, p, l, ask)
+	return r.Data, err
+}

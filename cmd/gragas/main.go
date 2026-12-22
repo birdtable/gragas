@@ -119,7 +119,8 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},
 
 		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
-		Store: hoststore.New(storeFiles()),
+		// A command loads a rulebook once, however many of its steps read it.
+		Store: hoststore.Once(hoststore.New(storeFiles())),
 	}
 }
 
@@ -367,7 +368,7 @@ func main() {
 		steps = 0
 	}
 	w.Steps = tools(cfg, steps)
-	code := root.Execute(ctx, root.Process{
+	code := runTree(ctx, root.Process{
 		Args:        os.Args[1:],
 		Stdout:      os.Stdout,
 		Stamped:     version,
@@ -390,6 +391,20 @@ func main() {
 		NoQuoting:   noQuoting,
 	})
 	os.Exit(code)
+}
+
+// runTree is the command tree's run, and then the letting go of the rulebook
+// the store kept: main ends on os.Exit, which runs no deferred call, so this is
+// where the loaded rulebook's folder is removed, however the command ended. A
+// removal that fails is said on stderr, and the command's ending stands.
+func runTree(ctx context.Context, p root.Process) int {
+	code := root.Execute(ctx, p)
+	if kept, ok := p.World.Store.(io.Closer); ok {
+		if err := kept.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "gragas: the loaded rulebook's folder was not removed:", err)
+		}
+	}
+	return code
 }
 
 // dialect is the shell the run's lines to paste are written for: the one

@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   entry_value JSON,
   options JSON,
   severity VARCHAR NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
-  reason VARCHAR CHECK (reason <> '' AND severity = 'off'),
+  reason VARCHAR CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
   rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point VARCHAR NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy VARCHAR CHECK (remedy <> ''),
@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   decided_on VARCHAR NOT NULL CHECK (decided_on <> ''),
   supersedes VARCHAR CHECK (supersedes <> ''),
   superseded_by VARCHAR CHECK (superseded_by <> ''),
+  position BIGINT CHECK (position >= 1),
   PRIMARY KEY (decision_id)
 );
 COMMENT ON TABLE decisions IS 'decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.';
@@ -79,6 +80,7 @@ COMMENT ON COLUMN decisions.who IS 'who decided it';
 COMMENT ON COLUMN decisions.decided_on IS 'the day, YYYY-MM-DD';
 COMMENT ON COLUMN decisions.supersedes IS 'the decision this one replaces';
 COMMENT ON COLUMN decisions.superseded_by IS 'the decision that replaced this one';
+COMMENT ON COLUMN decisions.position IS 'where the decision stands among those of its day, from 1; none comes last';
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
@@ -208,7 +210,7 @@ COMMENT ON COLUMN lock_tools.path IS 'the file''s slash-separated path';
 COMMENT ON COLUMN lock_tools.digest IS 'the file''s digest';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id VARCHAR NOT NULL,
-  definition VARCHAR NOT NULL CHECK (definition <> ''),
+  definition VARCHAR CHECK (definition <> ''),
   pros VARCHAR[] NOT NULL,
   cons VARCHAR[] NOT NULL,
   decision VARCHAR CHECK (decision <> ''),
@@ -266,11 +268,83 @@ COMMENT ON COLUMN rule_tags.tag_id IS 'the thing it has';
 CREATE TABLE IF NOT EXISTS rulebook (
   only_row BIGINT DEFAULT 1 NOT NULL CHECK (only_row = 1),
   rule_file_dimensions VARCHAR[] NOT NULL,
+  contract BIGINT NOT NULL CHECK (contract >= 1),
+  language VARCHAR NOT NULL CHECK (language <> ''),
+  kind VARCHAR NOT NULL CHECK (kind IN ('base', 'overlay', 'companion', 'fork', 'archived')),
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  min_engine VARCHAR CHECK (min_engine <> ''),
+  docs_url VARCHAR CHECK (docs_url <> ''),
+  explorer_url VARCHAR CHECK (explorer_url <> ''),
+  statement_words BIGINT NOT NULL CHECK (statement_words >= 0),
+  reasoning_words BIGINT NOT NULL CHECK (reasoning_words >= 0),
+  contribution VARCHAR NOT NULL CHECK (contribution IN ('open', 'proposals', 'closed')),
+  checker_second_reviewer BOOLEAN NOT NULL,
+  checker_proof VARCHAR CHECK (checker_proof IN ('isolated', 'sandboxed')),
+  decision_required BOOLEAN NOT NULL,
+  trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
+  review_days BIGINT NOT NULL CHECK (review_days >= 1),
+  licence_rules VARCHAR NOT NULL CHECK (licence_rules <> ''),
+  licence_checker_code VARCHAR CHECK (licence_checker_code <> ''),
+  licence_presets VARCHAR CHECK (licence_presets <> ''),
   PRIMARY KEY (only_row)
 );
-COMMENT ON TABLE rulebook IS 'rulebook is the one row that says how the rulebook is laid out in files.';
+COMMENT ON TABLE rulebook IS 'rulebook is the one row that says who the rulebook is and how it is laid out in files.';
 COMMENT ON COLUMN rulebook.only_row IS '1: there is one row';
 COMMENT ON COLUMN rulebook.rule_file_dimensions IS 'the dimensions whose tag names a rule''s folder and file, in order';
+COMMENT ON COLUMN rulebook.contract IS 'the contract version the files hold';
+COMMENT ON COLUMN rulebook.language IS 'the authoritative language, a tag such as en';
+COMMENT ON COLUMN rulebook.kind IS 'what the rulebook is';
+COMMENT ON COLUMN rulebook.name IS 'the rulebook''s own name';
+COMMENT ON COLUMN rulebook.version IS 'the release the files are';
+COMMENT ON COLUMN rulebook.min_engine IS 'the oldest engine that reads the release';
+COMMENT ON COLUMN rulebook.docs_url IS 'the base of the published pages, display only';
+COMMENT ON COLUMN rulebook.explorer_url IS 'the base of the explorer''s pages, display only';
+COMMENT ON COLUMN rulebook.statement_words IS 'the most words a statement has, 0 for the engine''s own';
+COMMENT ON COLUMN rulebook.reasoning_words IS 'the most words a rule''s reasoning has, 0 for the engine''s own';
+COMMENT ON COLUMN rulebook.contribution IS 'how it takes changes from others';
+COMMENT ON COLUMN rulebook.checker_second_reviewer IS 'true: checker code needs a second reviewer';
+COMMENT ON COLUMN rulebook.checker_proof IS 'the level checker code is asked to reach';
+COMMENT ON COLUMN rulebook.decision_required IS 'true: a change of a rule names a decision';
+COMMENT ON COLUMN rulebook.trial_releases IS 'the releases a rule is on trial for';
+COMMENT ON COLUMN rulebook.review_days IS 'the days between reviews of a rule';
+COMMENT ON COLUMN rulebook.licence_rules IS 'the licence of the rules';
+COMMENT ON COLUMN rulebook.licence_checker_code IS 'the licence of the checker code';
+COMMENT ON COLUMN rulebook.licence_presets IS 'the licence of the presets';
+CREATE TABLE IF NOT EXISTS rulebook_extends (
+  other_rulebook VARCHAR NOT NULL CHECK (other_rulebook <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  source VARCHAR CHECK (source <> ''),
+  content_hash VARCHAR NOT NULL CHECK (content_hash <> ''),
+  PRIMARY KEY (other_rulebook)
+);
+COMMENT ON TABLE rulebook_extends IS 'rulebook_extends is the rulebook the rulebook extends, at most one row.';
+COMMENT ON COLUMN rulebook_extends.other_rulebook IS 'the rulebook it extends or imports';
+COMMENT ON COLUMN rulebook_extends.version IS 'the release of it that is read';
+COMMENT ON COLUMN rulebook_extends.source IS 'where it is fetched from';
+COMMENT ON COLUMN rulebook_extends.content_hash IS 'the hash of its files';
+CREATE TABLE IF NOT EXISTS rulebook_imports (
+  other_rulebook VARCHAR NOT NULL CHECK (other_rulebook <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  source VARCHAR CHECK (source <> ''),
+  content_hash VARCHAR NOT NULL CHECK (content_hash <> ''),
+  takes VARCHAR[] NOT NULL,
+  PRIMARY KEY (other_rulebook)
+);
+COMMENT ON TABLE rulebook_imports IS 'rulebook_imports are the rulebooks the rulebook imports, each with the tags it takes, written dimension:name.';
+COMMENT ON COLUMN rulebook_imports.other_rulebook IS 'the rulebook it extends or imports';
+COMMENT ON COLUMN rulebook_imports.version IS 'the release of it that is read';
+COMMENT ON COLUMN rulebook_imports.source IS 'where it is fetched from';
+COMMENT ON COLUMN rulebook_imports.content_hash IS 'the hash of its files';
+COMMENT ON COLUMN rulebook_imports.takes IS 'the tags it takes, each dimension:name, [] for all';
+CREATE TABLE IF NOT EXISTS rulebook_owners (
+  owner_id VARCHAR NOT NULL CHECK (owner_id <> ''),
+  checker_publishers BOOLEAN NOT NULL,
+  PRIMARY KEY (owner_id)
+);
+COMMENT ON TABLE rulebook_owners IS 'rulebook_owners are who owns the rulebook.';
+COMMENT ON COLUMN rulebook_owners.owner_id IS 'the owner''s name';
+COMMENT ON COLUMN rulebook_owners.checker_publishers IS 'true: the owner may publish checker code';
 CREATE TABLE IF NOT EXISTS rules (
   rule_id VARCHAR NOT NULL CHECK (rule_id <> ''),
   statement VARCHAR NOT NULL CHECK (statement <> ''),
@@ -278,6 +352,7 @@ CREATE TABLE IF NOT EXISTS rules (
   status VARCHAR NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
   origin VARCHAR NOT NULL CHECK (origin IN ('authored', 'migrated')),
   replaced_by_rule_id VARCHAR CHECK (replaced_by_rule_id <> ''),
+  review_by VARCHAR CHECK (review_by <> ''),
   PRIMARY KEY (rule_id)
 );
 COMMENT ON TABLE rules IS 'rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.';
@@ -287,6 +362,7 @@ COMMENT ON COLUMN rules.strength IS 'how binding the rule is';
 COMMENT ON COLUMN rules.status IS 'where it is in its life';
 COMMENT ON COLUMN rules.origin IS 'written for this rulebook, or carried from an older one';
 COMMENT ON COLUMN rules.replaced_by_rule_id IS 'the rule that replaces this one, when it is retired';
+COMMENT ON COLUMN rules.review_by IS 'the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding';
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id VARCHAR NOT NULL,
   tag_id VARCHAR NOT NULL,
@@ -358,12 +434,16 @@ CREATE TABLE IF NOT EXISTS tags (
   tag_id VARCHAR NOT NULL CHECK (tag_id <> ''),
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
+  position BIGINT CHECK (position >= 1),
+  name VARCHAR CHECK (name <> ''),
   PRIMARY KEY (tag_id)
 );
 COMMENT ON TABLE tags IS 'tags are the values of a dimension a package or a file can hold.';
 COMMENT ON COLUMN tags.tag_id IS 'the tag''s own name';
 COMMENT ON COLUMN tags.dimension_id IS 'the dimension the tag is a value of';
 COMMENT ON COLUMN tags.description IS 'what holding the tag says';
+COMMENT ON COLUMN tags.position IS 'where the tag stands among its siblings, from 1; none comes last';
+COMMENT ON COLUMN tags.name IS 'what the tag is called, when not by its description';
 CREATE TABLE IF NOT EXISTS terms (
   term_id VARCHAR NOT NULL CHECK (term_id <> ''),
   definition VARCHAR NOT NULL CHECK (definition <> ''),
@@ -376,11 +456,29 @@ COMMENT ON COLUMN terms.term_id IS 'the term''s slug';
 COMMENT ON COLUMN terms.definition IS 'what the word means';
 COMMENT ON COLUMN terms.literal IS 'the header name, package or other literal it stands for';
 COMMENT ON COLUMN terms.status IS 'a retired term stays in the file and no statement may use it';
+CREATE TABLE IF NOT EXISTS tested_plugins (
+  name VARCHAR NOT NULL CHECK (name <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
+);
+COMMENT ON TABLE tested_plugins IS 'tested_plugins are the plugins, and their versions, the rulebook was tested on. The lock_plugins table is a project''s lock, so no key points at it.';
+COMMENT ON COLUMN tested_plugins.name IS 'the plugin';
+COMMENT ON COLUMN tested_plugins.version IS 'the version it was tested at';
+CREATE TABLE IF NOT EXISTS tested_tools (
+  tool_id VARCHAR NOT NULL CHECK (tool_id <> ''),
+  version VARCHAR NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (tool_id)
+);
+COMMENT ON TABLE tested_tools IS 'tested_tools are the tools, and their versions, the rulebook was tested on.';
+COMMENT ON COLUMN tested_tools.tool_id IS 'the tool';
+COMMENT ON COLUMN tested_tools.version IS 'the version it was tested at';
 CREATE TABLE IF NOT EXISTS tools (
   tool_id VARCHAR NOT NULL CHECK (tool_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
+  hand_written_presets BOOLEAN NOT NULL,
   PRIMARY KEY (tool_id)
 );
 COMMENT ON TABLE tools IS 'tools are the checking tools a binding names, by their slug.';
 COMMENT ON COLUMN tools.tool_id IS 'the tool''s slug';
 COMMENT ON COLUMN tools.description IS 'what the tool checks';
+COMMENT ON COLUMN tools.hand_written_presets IS 'true: the tool''s presets are written by hand, not rendered';

@@ -25,6 +25,9 @@ type GateIn struct {
 	Base        model.Book
 	BaseHistory []byte
 	NoBase      bool
+	// Kept is history.jsonl of a merge base whose book is not compared with
+	// HEAD's: each of its lines is still held.
+	Kept []byte
 	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
 	// the rulebook stands now: a base whose history began again at a restart
 	// since the merge base holds the branch to the restart.
@@ -104,7 +107,7 @@ func Gate(in GateIn) []model.GateFinding {
 // is held to the restart naming the merge base's last entry.
 func rewritten(in GateIn, c Chain) []model.GateFinding {
 	if in.NoBase {
-		return nil
+		return lost(in)
 	}
 	base, at := split(in.BaseHistory)
 	now, _ := split(in.History)
@@ -122,6 +125,28 @@ func rewritten(in GateIn, c Chain) []model.GateFinding {
 		}
 		out = append(out, gateFinding(model.GateRewritten, in.HistoryFile, at[i], "history:"+in.HistoryFile,
 			fmt.Sprintf("line %d of %s at the merge base is %s: every line the merge base holds stays as it is", at[i], in.HistoryFile, what),
+			"put back the merge base's lines as they are: history.jsonl only grows"))
+	}
+	return out
+}
+
+// lost lists each line of Kept that history.jsonl holds nowhere. It asks
+// whether a line is there and not how often, so a repair may drop one of two
+// that a union merge doubled.
+func lost(in GateIn) []model.GateFinding {
+	base, at := split(in.Kept)
+	now, _ := split(in.History)
+	held := map[string]bool{}
+	for _, line := range now {
+		held[string(line)] = true
+	}
+	var out []model.GateFinding
+	for i, line := range base {
+		if held[string(line)] {
+			continue
+		}
+		out = append(out, gateFinding(model.GateRewritten, in.HistoryFile, at[i], "history:"+in.HistoryFile,
+			fmt.Sprintf("line %d of %s at the merge base is removed or rewritten: every line the merge base holds stays", at[i], in.HistoryFile),
 			"put back the merge base's lines as they are: history.jsonl only grows"))
 	}
 	return out

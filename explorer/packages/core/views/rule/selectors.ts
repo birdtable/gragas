@@ -130,6 +130,7 @@ const notRun = {
   "tool missing": "proof.reason.tool-missing",
   "limit hit": "proof.reason.limit-hit",
   "sandbox missing": "proof.reason.sandbox-missing",
+  "tool failed": "proof.reason.tool-failed",
 } as const;
 
 function proofOf(binding: Binding): Dashable<readonly ProofCell[]> {

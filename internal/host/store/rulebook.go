@@ -1,11 +1,14 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -243,4 +246,149 @@ func cell(v any) any {
 	default:
 		return fmt.Sprint(x)
 	}
+}
+
+// Once is s with the last rulebook it loaded kept, so that the steps of a
+// command that read one rulebook load it once. What is asked for is the same
+// when every name is: of the tables, the checks and the definitions, and of
+// the files with their bytes. A changed byte is another load. The rulebook
+// kept is closed when another takes its place and no caller holds it, and the
+// last one by the store's Close: without it its folder stays on disk.
+func Once(s port.Store) *OnceStore {
+	return &OnceStore{inner: s}
+}
+
+// OnceStore is the store Once answers. Its Close is the caller's, when the
+// process is done with the store.
+type OnceStore struct {
+	inner port.Store
+	mu    sync.Mutex
+	last  *kept
+}
+
+// kept is one answer of the store: a rulebook and the handles on it, or the
+// rulebook's refusal.
+type kept struct {
+	asked   asked
+	rb      port.Rulebook
+	refusal error
+	held    int
+	evicted bool
+}
+
+// Load answers a handle on the rulebook kept when it was asked for before,
+// and else loads it from the store beneath.
+func (l *OnceStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("Store.Load: %w", err)
+	}
+	now := askedOf(tables, checks, definitions, files)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.last == nil || !l.last.asked.same(now) {
+		rb, err := l.inner.Load(ctx, tables, checks, definitions, files)
+		if err != nil && !errors.Is(err, port.ErrRulebookRefused) {
+			return nil, err
+		}
+		if err := l.evict(); err != nil {
+			// The new rulebook is nobody's yet, so it is closed here.
+			if rb != nil {
+				err = errors.Join(err, rb.Close())
+			}
+			return nil, err
+		}
+		l.last = &kept{asked: now, rb: rb, refusal: err}
+	}
+	if l.last.refusal != nil {
+		return nil, l.last.refusal
+	}
+	l.last.held++
+	return &handle{of: l, kept: l.last}, nil
+}
+
+// Close closes the rulebook kept, whatever handles are on it, since the
+// process is done with the store: a handle closed afterwards closes it again,
+// which does nothing. A second Close does nothing either.
+func (l *OnceStore) Close() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	old := l.last
+	l.last = nil
+	if old == nil || old.rb == nil {
+		return nil
+	}
+	if err := old.rb.Close(); err != nil {
+		return fmt.Errorf("Store.Close: %w", err)
+	}
+	return nil
+}
+
+// evict lets go of the rulebook kept; the caller holds mu.
+func (l *OnceStore) evict() error {
+	old := l.last
+	l.last = nil
+	if old == nil || old.rb == nil {
+		return nil
+	}
+	old.evicted = true
+	if old.held > 0 {
+		return nil
+	}
+	return old.rb.Close()
+}
+
+// handle is one caller's hold on a kept rulebook.
+type handle struct {
+	of     *OnceStore
+	kept   *kept
+	closed bool
+}
+
+func (h *handle) Select(ctx context.Context, query string, params ...any) (model.StoreRows, error) {
+	h.of.mu.Lock()
+	closed := h.closed
+	h.of.mu.Unlock()
+	if closed {
+		return model.StoreRows{}, fmt.Errorf("Rulebook.Select: %w", port.ErrClosed)
+	}
+	return h.kept.rb.Select(ctx, query, params...)
+}
+
+func (h *handle) Close() error {
+	h.of.mu.Lock()
+	defer h.of.mu.Unlock()
+	if h.closed {
+		return nil
+	}
+	h.closed = true
+	h.kept.held--
+	if h.kept.evicted && h.kept.held == 0 {
+		return h.kept.rb.Close()
+	}
+	return nil
+}
+
+// asked is what a Load was asked for, held in its own bytes.
+type asked struct {
+	tables      []string
+	checks      []port.TableCheck
+	definitions []port.Definition
+	files       []model.StoreFile
+}
+
+func askedOf(tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) asked {
+	a := asked{checks: slices.Clone(checks), definitions: slices.Clone(definitions), files: make([]model.StoreFile, len(files))}
+	for _, t := range tables {
+		a.tables = append(a.tables, t.Name)
+	}
+	for i, f := range files {
+		a.files[i] = model.StoreFile{Name: f.Name, Data: bytes.Clone(f.Data)}
+	}
+	slices.SortFunc(a.files, func(x, y model.StoreFile) int { return strings.Compare(x.Name, y.Name) })
+	return a
+}
+
+func (a asked) same(b asked) bool {
+	return slices.Equal(a.tables, b.tables) && slices.Equal(a.checks, b.checks) && slices.Equal(a.definitions, b.definitions) &&
+		slices.EqualFunc(a.files, b.files, func(x, y model.StoreFile) bool { return x.Name == y.Name && bytes.Equal(x.Data, y.Data) })
 }

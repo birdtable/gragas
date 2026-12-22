@@ -26,6 +26,9 @@ func digestOrNone(data []byte) model.Digest {
 // readRuleBook reads every file of the rulebook the tables name, and the
 // history, through the Tree.
 func readRuleBook(p port.Ports, root model.Root) (*ruleStoreBook, error) {
+	if _, err := findBook(p.Tree, root); errors.Is(err, errBothForms) {
+		return nil, err
+	}
 	b := &ruleStoreBook{root: root, files: map[string][]byte{}}
 	for _, name := range contract.TableFiles() {
 		data, err := p.Tree.Read(root, name)

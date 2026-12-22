@@ -124,8 +124,12 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		run = fmt.Sprintf("prove-%d-%s", w.p.Clock.Now().UnixNano(), digest.Hex([]byte(w.ask.Root))[:8])
 	}
 	r := proveRead{p: w.p, root: w.ask.Root, served: w.served, level: w.ask.Level}
+	var failed []model.GateFinding
+	tell := func(j proof.Job, err error) {
+		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), "mend what it says, then gragas prove --apply"))
+	}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run)})
+		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell})
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
 	}
@@ -143,6 +147,10 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		return out, err
 	}
 	out.Word, out.Why, out.Findings = proveWord(w.rep, cells)
+	if len(failed) > 0 {
+		out.Findings = append(out.Findings, failed...)
+		out.Word, out.Why = model.Findings, model.Plural(len(out.Findings), "proof finding")
+	}
 	return out, nil
 }
 

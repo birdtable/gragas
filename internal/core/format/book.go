@@ -256,3 +256,15 @@ func (r reader) exists(file string) bool {
 func (r reader) add(file string, line int, msg string) {
 	r.out.Findings = append(r.out.Findings, Finding{File: file, Line: line, Msg: msg})
 }
+
+// ReadHistory is the history of the rulebook in the folder dir under root,
+// which is kept beside its tables and is none of them, with a finding for each
+// line with a problem. A folder with no history holds none.
+func ReadHistory(tree port.Tree, schema port.Schema, root model.Root, dir string) ([]model.HistoryEntry, []Finding, error) {
+	var out Loaded
+	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: &out}
+	if err := r.history(); err != nil {
+		return nil, nil, err
+	}
+	return out.Book.History, out.Findings, nil
+}

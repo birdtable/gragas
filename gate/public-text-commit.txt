@@ -1,4 +1,4 @@
 # The birdtable/ci commit whose public-text/ files gate/public-text holds copies of. The push tier runs the
 # copy on a person's machine, so this is a full commit. To move it, write the new commit here and run
 # task public-text-patterns.
-3cd7d4de6010d354fd7f66ea5e2df14bec7444fb
+1ae000cbcb9f71585c62da8082fc7f1be0779be7

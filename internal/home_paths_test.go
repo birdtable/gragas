@@ -13,7 +13,7 @@ import (
 func TestTheHomePathPlantsAreRed(t *testing.T) {
 	t.Parallel()
 	// The scripts and the list are read here so Go's test cache keys on them.
-	for _, name := range []string{"gate/home-paths.sh", "gate/home-paths-plants.sh", "gate/home-paths.allow"} {
+	for _, name := range []string{"gate/home-paths.sh", "gate/home-paths-plants.sh", "gate/public-text/patterns.json"} {
 		read(t, name)
 	}
 	cmd := exec.CommandContext(t.Context(), "sh", "gate/home-paths-plants.sh")
