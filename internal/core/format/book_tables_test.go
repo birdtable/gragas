@@ -236,6 +236,8 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 		t.Fatalf("fixture/base has %d rules: the fixture this compares moved", len(yaml.Rules))
 	}
 	first := yaml.Rules[0].ID
+	// An exemption by paths, which a tag holds in the tables.
+	yaml.Rules[0].Exemptions = []model.Exemption{{Paths: []string{"gen/**"}, Kinds: []string{}, Reason: "generated"}}
 	tags := map[model.RuleID][]model.RuleTag{first: {{Tag: "go", Dimension: "language"}, {Tag: "cli", Dimension: "kind"}}}
 	got, _, err := loadTables(t, map[string]string{"rules.jsonl": "{}\n"}, tablesOf(yaml, "in force", tags))
 	if err != nil {
