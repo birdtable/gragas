@@ -147,8 +147,8 @@ tools:
   answers another version than its line in the tools file, it is refused; when it answers one the
   grant does not take, the run is not ready. A found program, and every folder above it, is held to
   the same owner and mode check before it is asked anything, whichever file named it.
-- **gragas starts no program below the project**, not even one the settings or the tools file
-  names, by a link neither. A commit can put a program there, so a pull request could choose what
+- **gragas starts no program below the project**, not even one that the settings or the tools file
+  names, directly or by a link. A commit can put a program there, so a pull request could choose what
   gragas runs. A tool the project has in its own `node_modules` is for your own runs. When no other
   is named, the not-found line says that it is there and that one outside the project has to be named.
 - **A script is run by its interpreter.** When the plugin's grant names an interpreter, such as
