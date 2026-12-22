@@ -7,22 +7,13 @@
 // which Chromium has and WebKit does not), their sum, the cumulative layout
 // shift, is at most 0.1. At 320 and 390 the page never scrolls sideways.
 import { fixtureDocuments } from "../../core/test/rows.ts";
-import {
-  createExplorerClient,
-  documentBlocks,
-  type DataSource,
-} from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
-import { createRoot, type Root } from "react-dom/client";
+import { documentBlocks, type DataSource } from "@gragas/core";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import * as z from "zod";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import { mount, unmount } from "./app.tsx";
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 const blocks: HTMLScriptElement[] = [];
 
 function inline(file: string, text: string): void {
@@ -42,21 +33,12 @@ function open(hash: string): void {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
+  mount({ source });
 }
 
 function close(): void {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  unmount();
   for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
 }
 
 afterEach(() => {

@@ -7,6 +7,7 @@
 // (`#/attention?kind=overdue`), a link a keyboard reaches. The view is the
 // rulebook's, never one project's. `AttentionRegion` is plain props and imports
 // no data layer (react.components.1); `AttentionPage` is the one orchestrator.
+import { InRulebookLanguage } from "../language.tsx";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
@@ -33,6 +34,7 @@ import {
   EmptyFrame,
   ErrorFrame,
   Link,
+  ServerText,
 } from "../../parts/index.ts";
 import { rowsRegion } from "../../selectors/index.ts";
 import {
@@ -233,13 +235,15 @@ function Further({ view }: Readonly<{ view: AttentionView }>): ReactElement {
           <ul className="gr-attention-items">
             {view.conflicts.map((c) => (
               <li key={c.n} data-part="attention-conflict">
-                <p>{c.message}</p>
+                <p>
+                  <ServerText text={c.message} lang="en" />
+                </p>
                 <p className="gr-attention-mark">
                   {say("attention.conflicts.fix")}:{" "}
                   {c.fix.kind === "dash" ? (
                     <Dash reason={say(c.fix.reason)} />
                   ) : (
-                    c.fix.value
+                    <ServerText text={c.fix.value} lang="en" />
                   )}
                 </p>
                 <ul className="gr-attention-options">
@@ -353,11 +357,13 @@ export function AttentionRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content
-          rows={region.value.rows}
-          today={today}
-          filters={filters ?? {}}
-        />
+        <InRulebookLanguage rows={region.value.rows}>
+          <Content
+            rows={region.value.rows}
+            today={today}
+            filters={filters ?? {}}
+          />
+        </InRulebookLanguage>
       ) : null}
     </section>
   );

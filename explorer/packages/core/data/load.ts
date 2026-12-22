@@ -48,9 +48,13 @@ function describe(failure: LoadFailure): string {
   return `${failure.file}: ${failure.kind}`;
 }
 
+/** What was thrown, as the error a LoadError keeps as its cause. */
+const asError = (thrown: unknown): Error =>
+  thrown instanceof Error ? thrown : new Error(String(thrown));
+
 export class LoadError extends Error {
   readonly failure: LoadFailure;
-  constructor(failure: LoadFailure, cause?: unknown) {
+  constructor(failure: LoadFailure, cause?: Error) {
     super(describe(failure), { cause });
     this.name = "LoadError";
     this.failure = failure;
@@ -93,7 +97,7 @@ async function fetched(
       redirect: "error",
     });
   } catch (cause) {
-    throw new LoadError({ kind: "disconnected", file }, cause);
+    throw new LoadError({ kind: "disconnected", file }, asError(cause));
   }
   if (response.status === 404) throw new LoadError({ kind: "missing", file });
   if (!response.ok) {
@@ -102,7 +106,7 @@ async function fetched(
   try {
     return await response.text();
   } catch (cause) {
-    throw new LoadError({ kind: "disconnected", file }, cause);
+    throw new LoadError({ kind: "disconnected", file }, asError(cause));
   }
 }
 
@@ -114,7 +118,7 @@ function json(file: DocumentFile, text: string): unknown {
     const message = cause instanceof Error ? cause.message : "not JSON";
     throw new LoadError(
       { kind: "invalid", file, problems: [{ path: "", message }] },
-      cause,
+      asError(cause),
     );
   }
 }

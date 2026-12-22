@@ -167,3 +167,46 @@ describe("the controls", () => {
     }
   });
 });
+
+test("with no rule at all, offers the handbook and blames no filter", () => {
+  shown = render(
+    createElement(RulesView, {
+      ...ready,
+      region: { state: "empty", file: "rows.json", why: "no-rows" },
+    }),
+  );
+  const text = shown.container.textContent;
+  expect(text).toContain("no rules");
+  expect(text).toContain("read the handbook");
+  expect(text).not.toContain("No rules match");
+});
+
+test("when a filter matches none, says so and offers no handbook", () => {
+  shown = render(
+    createElement(RulesView, { ...ready, filters: { q: "no such words" } }),
+  );
+  const text = shown.container.textContent;
+  expect(text).toContain("No rules match these filters.");
+  expect(text).not.toContain("handbook");
+});
+
+test.each([
+  [
+    "the rulebook's own",
+    fixtureRows.rulebook.map((r) => ({ ...r, language: "fr" })),
+    "fr",
+  ],
+  ["English where the rows name none", [], "en"],
+])("marks each statement in %s language", (_, rulebook, lang) => {
+  const value = { ...fixtureRows, rulebook };
+  shown = render(
+    createElement(RulesView, {
+      ...ready,
+      region: { state: "ready", file: "rows.json", value },
+    }),
+  );
+  const marks = shown.container.querySelectorAll("[data-part='server-text']");
+  expect([...new Set([...marks].map((m) => m.getAttribute("lang")))]).toEqual([
+    lang,
+  ]);
+});

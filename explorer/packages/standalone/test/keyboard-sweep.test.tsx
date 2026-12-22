@@ -6,7 +6,8 @@
 // and activates is the journeys' and the parts' tests.
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { rootIn } from "../../core/test/root.ts";
 import { commands, page, server, userEvent } from "vitest/browser";
 import {
   afterAll,
@@ -310,7 +311,7 @@ describe("plants", () => {
     host = document.createElement("div");
     document.head.append(sheet);
     document.querySelector("main")?.append(host);
-    added = createRoot(host);
+    added = rootIn(host);
     flushSync(() => {
       added?.render(plant);
     });

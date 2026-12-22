@@ -107,7 +107,7 @@ describe("the default story", () => {
     expect(shown.container.querySelector('a[href*="lang="]')).toBeNull();
     expect(shown.container.textContent).not.toContain("ranslation");
     expect(
-      shown.container.querySelector('#term-gate p[lang="en"]'),
+      shown.container.querySelector('#term-gate p [lang="en"]'),
     ).not.toBeNull();
   });
 

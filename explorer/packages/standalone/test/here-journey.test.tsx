@@ -4,25 +4,22 @@
 // another release, a section the report does not name, the no-report state and
 // a file that is not a report. A console error or an unhandled rejection fails it.
 import {
-  createExplorerClient,
   documentBlocks,
   type DataSource,
   type ReportValue,
 } from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
-import { createRoot, type Root } from "react-dom/client";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import { rowsOf } from "../../core/test/rows.ts";
-import { HereRegion } from "../src/here/here.tsx";
+import { HereRegion } from "../src/here/here.container.tsx";
 import { openedFrom } from "../src/here/selectors.ts";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import { mount, unmount } from "./app.tsx";
+import type { ReactElement } from "react";
+import type { Root } from "react-dom/client";
+import { rootIn } from "../../core/test/root.ts";
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 const blocks: HTMLScriptElement[] = [];
 const rejections: unknown[] = [];
 const onRejection = (e: PromiseRejectionEvent): void => {
@@ -38,10 +35,14 @@ function inline(file: string, text: string): void {
   blocks.push(block);
 }
 
-function mount(): void {
+let root: Root | undefined;
+let host: HTMLElement | undefined;
+
+/** One region alone, with no app around it. */
+function show(element: ReactElement): void {
   host = document.createElement("div");
   document.body.append(host);
-  root = createRoot(host);
+  root = rootIn(host, element);
 }
 
 function open(report: string = reportText): void {
@@ -53,19 +54,12 @@ function open(report: string = reportText): void {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  mount();
-  root?.render(<RouterProvider router={router} />);
+  mount({ source });
 }
 
 function close(): void {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  unmount();
   for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
 }
 
 /** The weakened report with some of its fields changed. */
@@ -81,6 +75,10 @@ beforeEach(() => {
   window.addEventListener("unhandledrejection", onRejection);
 });
 afterEach(() => {
+  root?.unmount();
+  host?.remove();
+  root = undefined;
+  host = undefined;
   close();
   window.location.hash = "";
   window.removeEventListener("unhandledrejection", onRejection);
@@ -214,8 +212,7 @@ test("a section the report does not name shows its digest, never a name", async 
 });
 
 test("with no report, it says how to make one and offers to open a file", async () => {
-  mount();
-  root?.render(
+  show(
     <HereRegion
       region={{
         state: "empty",
@@ -238,8 +235,7 @@ test("with no report, it says how to make one and offers to open a file", async 
 });
 
 test("a file that is not a report is refused, and a report file is shown", async () => {
-  mount();
-  root?.render(
+  show(
     <HereRegion
       region={{
         state: "empty",

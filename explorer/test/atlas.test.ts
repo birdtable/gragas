@@ -21,7 +21,7 @@ const read = (file: string): string =>
   readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
 /** The cells that wait. Lower it when one stops waiting; never raise it. */
-const WAITING = 17;
+const WAITING = 6;
 
 const packagings = [
   "standalone",
@@ -32,7 +32,6 @@ const packagings = [
 ] as const;
 type Packaging = (typeof packagings)[number];
 
-const WaitsSchema = z.strictObject({ waits: z.string().min(10) });
 const LineSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
   says: z.string().min(5),
@@ -46,8 +45,13 @@ const ViewSchema = z.strictObject({
   packagings: z.array(z.enum(packagings)).min(1),
   shows: z.array(LineSchema).min(1),
   cannot: z.array(LineSchema),
+  // The pages the docs command writes for the view, with the lines it can't
+  // show there, or that it writes none. cmd/gragas holds these to the command.
   markdown: z.union([
-    WaitsSchema,
+    z.strictObject({
+      pages: z.array(z.string().min(1)).min(1),
+      cant: z.record(z.string(), z.string().min(10)).optional(),
+    }),
     z.strictObject({ none: z.string().min(10) }),
   ]),
   data: z.record(z.string(), z.array(z.string()).min(1)),
@@ -126,8 +130,7 @@ const lines = (atlas: Atlas): Atlas["every"]["shows"] =>
   [atlas.every, ...atlas.views].flatMap((v) => [...v.shows, ...v.cannot]);
 
 const waiting = (atlas: Atlas): number =>
-  lines(atlas).filter((l) => l.waits !== undefined).length +
-  atlas.views.filter((v) => "waits" in v.markdown).length;
+  lines(atlas).filter((l) => l.waits !== undefined).length;
 
 /** What one side holds and the other lacks, named. */
 function differ(

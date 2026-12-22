@@ -10,6 +10,8 @@
         "empty-frame/TitleOnly",
         "empty-frame/WithHint",
         "link/Internal",
+        "server-text/OtherLanguage",
+        "server-text/Sentence",
         "tabs/FirstSelected",
         "tabs/SecondSelected",
         "tile/Plain",

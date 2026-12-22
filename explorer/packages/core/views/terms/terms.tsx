@@ -3,6 +3,7 @@
 // imports no data layer, so the element and the iframe mount it with rows in
 // hand (react.components.1). `TermsPage` is the one orchestrator that asks the
 // cache. Every word is the message module's.
+import { InRulebookLanguage } from "../language.tsx";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactElement } from "react";
 import * as z from "zod";
@@ -28,6 +29,7 @@ import {
   EmptyFrame,
   ErrorFrame,
   Link,
+  ServerText,
 } from "../../parts/index.ts";
 import { rowsRegion } from "../../selectors/index.ts";
 import { termsView, type TermRow } from "./selectors.ts";
@@ -54,11 +56,9 @@ const termId = (slug: string): string => `term-${slug}`;
 
 function TermItem({
   row,
-  language,
   focused,
 }: Readonly<{
   row: TermRow;
-  language: string;
   focused: boolean;
 }>): ReactElement {
   useEffect(() => {
@@ -91,7 +91,9 @@ function TermItem({
         </dd>
         <dt>{say("terms.definition")}</dt>
         <dd data-part="terms-definition">
-          <p lang={language}>{row.definition}</p>
+          <p>
+            <ServerText text={row.definition} />
+          </p>
         </dd>
         <dt>{say("terms.used-by")}</dt>
         <dd>
@@ -136,12 +138,7 @@ function Content({
       </p>
       <ul className="gr-terms-list" aria-label={say("shell.view.terms")}>
         {view.rows.map((row) => (
-          <TermItem
-            key={row.slug}
-            row={row}
-            language={view.language}
-            focused={row.slug === focus}
-          />
+          <TermItem key={row.slug} row={row} focused={row.slug === focus} />
         ))}
       </ul>
     </>
@@ -201,7 +198,9 @@ export function TermsRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content document={region.value} focus={focus} />
+        <InRulebookLanguage rows={region.value.rows}>
+          <Content document={region.value} focus={focus} />
+        </InRulebookLanguage>
       ) : null}
     </section>
   );
