@@ -20,7 +20,7 @@ $ gragas --help
     gragas explain <id>                        say what holds a rule
     gragas explain <tool> <key>                say which rules hold it
     gragas query "SELECT rule_id FROM rules"   list the rules
-    gragas query "SELECT * FROM rules" --json  as one JSON document
+    gragas query --file main.go                list the rules for a file
     gragas preset                              show the preset files that are
   new or differ
     gragas preset --check                      name each file that differs,
@@ -91,7 +91,7 @@ $ gragas --help
                                           rulebook's bindings
     prove [<id> ...] [--flags]            Run every rule's pairs through its
                                           tool and write the proof grid
-    query <select> [--flags]              Answer one question about the rules,
+    query [select] [--flags]              Answer one question about the rules,
                                           asked in SQL
     release [command] [--flags]           Write the rulebook's release folder
                                           and print its fingerprint

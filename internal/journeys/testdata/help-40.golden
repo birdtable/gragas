@@ -36,8 +36,8 @@ $ gragas --help
   say which rules hold it
     gragas query "SELECT rule_id FROM
   rules"   list the rules
-    gragas query "SELECT * FROM rules"
-  --json  as one JSON document
+    gragas query --file main.go
+  list the rules for a file
     gragas preset
   show the preset files that are new or
   differ
@@ -172,7 +172,7 @@ $ gragas --help
                          through its
                          tool and write
                          the proof grid
-    query <select> [--flags]
+    query [select] [--flags]
                          Answer one
                          question about
                          the rules,
