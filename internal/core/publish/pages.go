@@ -24,10 +24,10 @@ type docsBook struct {
 	credits map[string][]string
 }
 
-// DocsPages are the pages of every rule and every tag of the store rb, in the
-// form profile gives, in the order of their paths. Every value comes from a
-// SELECT over the published tables and views, standing among them: none is
-// worked out here.
+// DocsPages are the pages of every rule, tag, decision, source and term of
+// the store rb, in the form profile gives, in the order of their paths. Every
+// value comes from a SELECT over the published tables and views, standing
+// among them: none is worked out here.
 func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile) ([]model.DocsPage, error) {
 	book, err := readDocsBook(ctx, rb, profile)
 	if err != nil {
@@ -41,7 +41,11 @@ func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile)
 	if err != nil {
 		return nil, fmt.Errorf("docs pages: %w", err)
 	}
-	pages := slices.Concat(rules, tags)
+	references, err := book.referencePages(ctx, rb)
+	if err != nil {
+		return nil, fmt.Errorf("docs pages: %w", err)
+	}
+	pages := slices.Concat(rules, tags, references)
 	slices.SortFunc(pages, func(a, b model.DocsPage) int { return strings.Compare(a.Path, b.Path) })
 	return pages, nil
 }
