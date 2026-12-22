@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // artifactsName is the file goreleaser writes beside the archives naming
@@ -77,9 +76,10 @@ func readBuilt(raw []byte, dist, repo string, systems []system) (map[system]stri
 
 // inside is rel, a path goreleaser wrote relative to the project folder repo,
 // as an absolute path, when it names a file inside dist; anything else is an
-// error.
+// error. rel is held to the rule an archive's names are, so a Windows volume
+// is refused on every system.
 func inside(dist, repo, rel string) (string, error) {
-	if rel == "" || filepath.IsAbs(rel) || strings.Contains(rel, `\`) {
+	if !safeName(rel) {
 		return "", fmt.Errorf("the path %q is not a relative path", rel)
 	}
 	p, err := filepath.Abs(filepath.Join(repo, filepath.FromSlash(rel)))

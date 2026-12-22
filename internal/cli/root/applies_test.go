@@ -1,7 +1,7 @@
 package root
 
 import (
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/spf13/cobra"
 )
 

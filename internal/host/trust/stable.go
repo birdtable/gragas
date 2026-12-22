@@ -119,56 +119,11 @@ func refusal(err error) error {
 // of apart. It answers the folder and the call that removes it and all it
 // holds, which the caller makes when the run ends.
 func RunHome(apart []string) (dir string, remove func() error, err error) {
-	return fresh(homeApp, apart, homePrefix)
-}
-
-// homeApp is the app whose account temp folder holds the stable tmp and every
-// Home, the folder SweepHomes reads; workApp is the app whose account temp
-// folder holds every FreshFolder, and nothing else. Neither is inside the
-// other.
-const (
-	homeApp = "gragas"
-	workApp = "gragas-work"
-)
-
-// homePrefix starts the name of every Home RunHome makes, and of no folder
-// FreshFolder makes, so SweepHomes takes the one and never the other.
-const homePrefix = "run-"
-
-// FreshFolder makes a folder of its own for one use in the account's own temp
-// folder for gragas-work (appdirs.Temp, <temp>/gragas-work-<uid> on Unix),
-// fresh, at mode 0700 (confine.MkdirFresh), named prefix and a random tail,
-// kept apart from the folders of apart. It is not in the folder of the Homes
-// and the stable tmp, so a work tree made in it is not inside the folder
-// StableTemp, RunHome and SweepHomes keep apart from that tree. It is never
-// swept: SweepHomes reads only the folder of the Homes, and takes only a Home
-// there, so a FreshFolder lives as long as its use, and the caller removes it
-// with the call it answers when the use ends. A killed use's
-// leftover is found under gragas-work alone. A prefix that
-// starts as a Home's is refused, a second guard.
-func FreshFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
-	if strings.HasPrefix(prefix, homePrefix) {
-		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
-	}
-	return fresh(workApp, apart, prefix)
-}
-
-// fresh is RunHome and FreshFolder: a folder named prefix and a random tail,
-// made fresh in the account's temp folder for app, and its removal.
-func fresh(app string, apart []string, prefix string) (dir string, remove func() error, err error) {
-	kept, err := workTrees(apart)
+	parent, root, err := accountRoot(homeApp, apart)
 	if err != nil {
 		return "", nil, err
 	}
-	parent, err := accountTemp(app, gotrust.Who{Apart: kept})
-	if err != nil {
-		return "", nil, refusal(err)
-	}
-	root, err := os.OpenRoot(parent)
-	if err != nil {
-		return "", nil, fmt.Errorf("open root: %w", err)
-	}
-	made, name, err := confine.MkdirFresh(root, prefix)
+	made, name, err := confine.MkdirFresh(root, homePrefix)
 	if err != nil {
 		return "", nil, errors.Join(err, root.Close())
 	}
@@ -184,6 +139,51 @@ func fresh(app string, apart []string, prefix string) (dir string, remove func()
 	}, nil
 }
 
+// homeApp is the app whose account temp folder holds the stable tmp and every
+// Home, the folder SweepHomes reads; workApp is the app whose account temp
+// folder holds every FreshFolder and its lock file, and nothing else. Neither
+// is inside the other.
+const (
+	homeApp = "gragas"
+	workApp = "gragas-work"
+)
+
+// homePrefix starts the name of every Home RunHome makes, and of no folder
+// FreshFolder makes, so SweepHomes takes the one and never the other.
+const homePrefix = "run-"
+
+// accountRoot is the account's own temp folder for app, made and judged by the
+// trust walk as accountTemp says, apart from the folders of apart, and that
+// folder opened as a root, which the caller closes.
+func accountRoot(app string, apart []string) (parent string, root *os.Root, err error) {
+	kept, err := workTrees(apart)
+	if err != nil {
+		return "", nil, err
+	}
+	parent, err = accountTemp(app, gotrust.Who{Apart: kept})
+	if err != nil {
+		return "", nil, refusal(err)
+	}
+	root, err = os.OpenRoot(parent)
+	if err != nil {
+		return "", nil, fmt.Errorf("open root: %w", err)
+	}
+	return parent, root, nil
+}
+
+// entriesOf is every entry of the folder root is opened at.
+func entriesOf(root *os.Root) ([]os.DirEntry, error) {
+	dir, err := root.Open(".")
+	if err != nil {
+		return nil, fmt.Errorf("root open: %w", err)
+	}
+	entries, err := dir.ReadDir(-1)
+	if err := errors.Join(err, dir.Close()); err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
 // SweepHomes removes every Home of RunHome that no live run can hold: each
 // run-* folder in the account's temp folder not written in for older, the longest a step lives. A younger one is
 // held, and left; so is any name RunHome could not have made. Every removal is
@@ -192,27 +192,12 @@ func fresh(app string, apart []string, prefix string) (dir string, remove func()
 // go-files' confine.RemoveAllOwned counts a Home, or a name in it, that is
 // going or gone as removed.
 func SweepHomes(apart []string, older time.Duration) (err error) {
-	kept, err := workTrees(apart)
+	_, root, err := accountRoot(homeApp, apart)
 	if err != nil {
 		return err
 	}
-	parent, err := accountTemp(homeApp, gotrust.Who{Apart: kept})
-	if err != nil {
-		return refusal(err)
-	}
-	root, err := os.OpenRoot(parent)
-	if err != nil {
-		return fmt.Errorf("open root: %w", err)
-	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	dir, err := root.Open(".")
-	if err != nil {
-		return fmt.Errorf("root open: %w", err)
-	}
-	entries, err := dir.ReadDir(-1)
-	if cerr := dir.Close(); err == nil {
-		err = cerr
-	}
+	entries, err := entriesOf(root)
 	if err != nil {
 		return err
 	}

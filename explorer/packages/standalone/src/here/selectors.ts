@@ -1,7 +1,7 @@
-// What the here view draws from one report (report schema v1, which carries
-// neither as-set nor excluded): the entries from drift[], the six observation counts of
-// spec 17.4 where the report carries the kind and a dash where it cannot, the
-// rules of each section as per_rule has them, and the waivers with their age.
+// What the here view draws from one report: the entries from drift[], the
+// observation counts of spec 17.4 (the four drift kinds from drift[], as-set
+// from per_rule, a dash where the report has no per_rule), the rules of each
+// section as per_rule has them, and the waivers with their age.
 // Pure: no document, no cache, no words.
 import { parse, ReportDocument } from "@gragas/contract";
 import type * as z from "zod";
@@ -10,24 +10,29 @@ type Report = z.output<typeof ReportDocument>;
 type Drift = Report["drift"][number];
 type PerRule = Report["sections"][number]["per_rule"][number];
 
-/** The six observations of spec 17.4, in its order. */
+/** The observations the view counts, in the order of spec 17.4. */
 export const observations = [
   "as-set",
   "tighter",
   "weaker",
   "absent",
   "unmapped",
-  "excluded",
 ] as const;
 export type Observation = (typeof observations)[number];
 
-/** drift[].kind carries four of the six; v1 has no kind for as-set or excluded (#258). */
-const carried: ReadonlySet<Observation> = new Set([
-  "tighter",
-  "weaker",
-  "absent",
-  "unmapped",
-]);
+/** How a rule row says the config stands for the rule. */
+const ruleObservations = [
+  "held",
+  "not held",
+  "not observed",
+  "as-set",
+] as const;
+export type RuleObservation = (typeof ruleObservations)[number];
+
+// The report contract: a value a reader does not show reads as not observed,
+// never as held.
+const shownAs = (value: PerRule["observation"]): RuleObservation =>
+  ruleObservations.find((o) => o === value) ?? "not observed";
 
 export type HereCount =
   | {
@@ -46,7 +51,7 @@ export interface HereRule {
   readonly rule: string;
   readonly standing: PerRule["standing"];
   readonly marks: PerRule["marks"];
-  readonly observation: PerRule["observation"];
+  readonly observation: RuleObservation;
   readonly provenance: PerRule["provenance"];
   /** The rule is not in the bundle the page shows: a report from another release. */
   readonly otherRelease: boolean;
@@ -78,15 +83,20 @@ export function hereView(
     readonly rules: ReadonlySet<string>;
   } | null,
 ): HereView {
-  const counts = observations.map((observation): HereCount =>
-    carried.has(observation)
-      ? {
+  const rows = report.sections.flatMap((s) => s.per_rule);
+  const counts = observations.map((observation): HereCount => {
+    if (observation !== "as-set") {
+      const count = report.drift.filter((d) => d.kind === observation).length;
+      return { observation, kind: "count", count };
+    }
+    return rows.length === 0
+      ? { observation, kind: "dash" }
+      : {
           observation,
           kind: "count",
-          count: report.drift.filter((d) => d.kind === observation).length,
-        }
-      : { observation, kind: "dash" },
-  );
+          count: rows.filter((r) => r.observation === observation).length,
+        };
+  });
   const other =
     bundle !== null && bundle.release !== report.release.version
       ? { report: report.release.version, bundle: bundle.release }
@@ -98,7 +108,7 @@ export function hereView(
       rule: r.rule,
       standing: r.standing,
       marks: r.marks,
-      observation: r.observation,
+      observation: shownAs(r.observation),
       provenance: r.provenance,
       otherRelease: other !== null && bundle?.rules.has(r.rule) !== true,
     })),

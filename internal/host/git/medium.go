@@ -54,7 +54,14 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 	if err != nil {
 		return nil, nil, fmt.Errorf("the versions folder %s could not be read: %w", clip([]byte(from)), err)
 	}
-	var versions, notes []string
+	versions, notes := folderVersions(entries)
+	slices.SortFunc(versions, versionCompare)
+	return versions, notes, nil
+}
+
+// folderVersions is the versions among the entries of a versions folder, in
+// their order, and one note for each entry that is none.
+func folderVersions(entries []fs.DirEntry) (versions, notes []string) {
 	for _, e := range entries {
 		if e.Name() == WithdrawnFile {
 			continue
@@ -65,8 +72,7 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 		}
 		versions = append(versions, e.Name())
 	}
-	slices.SortFunc(versions, versionCompare)
-	return versions, notes, nil
+	return versions, notes
 }
 
 // tagVersions is Versions of a git source. A URL's tags are listed by

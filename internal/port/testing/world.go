@@ -57,6 +57,8 @@ type World struct {
 	tagInfos map[string]map[string]model.TagInfo
 	tips     map[string]*tipRepo // each source's default branch, by source
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
+	// held are the roots the Tree has opened and so holds open.
+	held map[model.Root]bool
 	// unopened are the roots Medium.Release placed and no Tree.Open has opened
 	// since: the Tree, the Writer, the FileJournal and the Lock refuse them, as
 	// host/fs refuses a root its Tree did not open; Tree.Open, and the git
@@ -120,7 +122,7 @@ func NewWorld(t Reporter) *World {
 	return &World{
 		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{},
 		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, fileJournals: map[model.Root]*fileJournal{},
-		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, tips: map[string]*tipRepo{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{},
+		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, tips: map[string]*tipRepo{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{}, held: map[model.Root]bool{},
 		commits: map[model.Root]*commitLog{}, tools: map[string]model.Found{},
 		reach: map[model.Level]model.Level{}, missing: map[model.Level]bool{},
 		schemas: map[string]bool{}, assets: map[string]string{},

@@ -259,12 +259,10 @@ export function HerePage(): ReactElement {
   const report = useQuery<Loaded<Report>>({
     queryKey: keys.report(),
     queryFn: skipToken,
-    staleTime: Infinity,
   });
   const bundle = useQuery<Loaded<Bundle>>({
     queryKey: keys.bundle(),
     queryFn: skipToken,
-    staleTime: Infinity,
   });
   const b = bundle.data?.value;
   return (

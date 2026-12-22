@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+  **The temp folders of a killed run are taken away by the next one.** Each run now holds a lock on the temp
+  folders it works in, and the next run removes those whose lock is free. Folders left by an older version have
+  no lock and stay, so remove those by hand. The volume the temp folder is on must support file locks: where it
+  does not, the run is refused, and the refusal names the folder.
+time: 2026-12-22T11:00:00.00000Z
