@@ -34,8 +34,11 @@ type ProveAsk struct {
 	// Run is the journal id of the run; an empty one is made from the clock.
 	Run   string
 	Level model.Level
-	Force bool
-	Apply bool
+	// LevelNamed is that --level was given: at the isolated level a tool that
+	// loads from a folder of the project is run only then.
+	LevelNamed bool
+	Force      bool
+	Apply      bool
 	// Only holds the run to the rules it names, each word a rule's id or a
 	// part's slug, or an alias of either; empty is every rule. The cells of the
 	// rules it leaves out are kept as they stand. A word that names neither is
@@ -75,9 +78,15 @@ type Proved struct {
 	// Unserved are the tools the book binds that no case of the run is for:
 	// no plugin serves the tool, or the tested set names no version of it.
 	Unserved []string
+	// Missing is why each tool of Unserved that was looked for and is not ready
+	// could not be run, in the words of the find.
+	Missing map[string]string
 	// Unversioned are the tools of Unserved whose version this machine could
 	// not ask for: the sandboxed level, with no sandbox to give.
 	Unversioned []string
+	// Linked are the tools whose cases link a folder of the project, in the
+	// order of the jobs.
+	Linked []model.ProveLink
 	// PairFindings are what the pairs' load found, each in its own words.
 	PairFindings []string
 	// Cells are the grid: as it stands on a dry run, as written on an apply.
@@ -175,18 +184,18 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	versions, unversioned, err := proveVersions(ctx, p, ask, book, served)
+	versions, unversioned, missing, err := proveVersions(ctx, p, ask, book, served)
 	if err != nil {
 		return out, err
 	}
-	out.Unversioned = unversioned
+	out.Unversioned, out.Missing = unversioned, missing
 	var tools []proof.Tool
 	tools, out.Unserved = proveTools(book, served, gen, versions)
 	jobs, err := proof.Jobs(book.Rules, pairs.Pairs, tools)
 	if err != nil {
 		return out, fmt.Errorf("plan the jobs: %w", err)
 	}
-	w := proveWriting{p: p, ask: ask, rep: rep, served: served}
+	w := proveWriting{p: p, ask: ask, rep: rep, served: served, stuck: map[string]string{}}
 	if err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return out, err
 	}
@@ -197,6 +206,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 // them is for a tool this machine runs, else the plan, and with Apply the
 // write.
 func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[model.RuleID]bool, out Proved) (Proved, error) {
+	jobs, stuck := w.ready(jobs, chosen, &out)
 	held, outside := proveOnly(jobs, chosen)
 	if len(held) == 0 {
 		out.Word, out.Why = model.NotReady, "no tool the book binds can be run on this machine: "+joinNames(out.Unserved)
@@ -205,10 +215,14 @@ func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[mode
 		}
 		return out, nil
 	}
-	if err := w.plan(jobs, held, outside, &out); err != nil || !w.ask.Apply {
-		return out, err
+	err := w.plan(jobs, held, outside, &out)
+	if err == nil && w.ask.Apply {
+		out, err = w.write(ctx, out)
 	}
-	return w.write(ctx, out)
+	if err == nil {
+		w.unrun(stuck, &out)
+	}
+	return out, err
 }
 
 // proveBook reads the rulebook under root, refusing a root with none and a
@@ -234,27 +248,6 @@ func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) 
 		return BookReport{}, "", fmt.Errorf("the rulebook's folder could not be opened: %w", err)
 	}
 	return in.rep, dir, nil
-}
-
-// proveGridAt is the grid at file below root, proof.Path in a rulebook's
-// folder, as proof.Read reads it for explain too, and the bytes it was decoded
-// from: nil when there is no file. The bytes are taken as the read hands them
-// to the decoder, not read a second time, so the write keeps and compares the
-// very bytes whose cells it planned against. It is read by the root and the
-// path the write replaces, so the bytes a second run compares are the bytes
-// the first one wrote.
-func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.ProofGrid, error) {
-	var data []byte
-	decode := gridDecoder(p, p.Schema)
-	dir := strings.TrimSuffix(strings.TrimSuffix(file, proof.Path), "/")
-	grid, err := proof.Read(p.Tree, root, dir, func(b []byte) (model.ProofGrid, error) {
-		data = b
-		return decode(b)
-	})
-	if err != nil {
-		return nil, model.ProofGrid{}, fmt.Errorf("read the proof grid: %w", err)
-	}
-	return data, grid, nil
 }
 
 // proofJudged is what is wrong with the proof of rep's bindings in cells, by

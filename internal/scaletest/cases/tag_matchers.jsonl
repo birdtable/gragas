@@ -1,0 +1,4 @@
+{"tag_id":"typescript","matcher_kind":"path","pattern":"**/*.ts"}
+{"tag_id":"generated","matcher_kind":"path","pattern":"**/*.gen.ts"}
+{"tag_id":"app","matcher_kind":"declared","name":"app"}
+{"tag_id":"library","matcher_kind":"declared","name":"library"}

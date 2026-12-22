@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -26,6 +27,10 @@ func TestProjectNextNamesTheEditOfAPinThatDidNotLoad(t *testing.T) {
 			"edit .gragas/pin.json:1, then run gragas fetch"},
 		{"a pin that is a folder", map[string]string{git: "gitdir: x\n", pin + "/inside": "a\n"},
 			"edit .gragas/pin.json, then run gragas fetch"},
+		{"a YAML pin of a release, whose init line is filled", map[string]string{git: "gitdir: x\n", ".gragas/pin.yaml": "rulebook: example\nsource: https://example.com/book.git\nversion: 1.0.0\ncontent_hash: t2:" + strings.Repeat("a", 64) + "\nparts: [go]\nformat: 3\n"},
+			"gragas init --kind project --rulebook example --from https://example.com/book.git --version 1.0.0 --content-hash t2:" + strings.Repeat("a", 64) + " --parts go"},
+		{"a YAML pin of a folder, which makes no line", map[string]string{git: "gitdir: x\n", ".gragas/pin.yaml": "rulebook: example\nsource: book\nparts: [go]\nformat: 1\n"},
+			"edit .gragas/pin.yaml, then run gragas fetch"},
 		{"a pin newer than this gragas reads", map[string]string{git: "gitdir: x\n", pin: `{"format":99,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"},
 			"install a gragas that reads pin format 99"},
 		{"a source that is not there", map[string]string{git: "gitdir: x\n", pin: `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"},
@@ -39,9 +44,12 @@ func TestProjectNextNamesTheEditOfAPinThatDidNotLoad(t *testing.T) {
 			if err == nil {
 				t.Fatal("CheckProjectAt of the project = nil; want it not ready")
 			}
-			if got := coreapi.ProjectNext(err, "gragas fetch"); got != c.want {
+			if got := coreapi.ProjectNext(err, "gragas fetch", spaced); got != c.want {
 				t.Errorf("ProjectNext(%v) = %q, want %q", err, got, c.want)
 			}
 		})
 	}
 }
+
+// spaced is a line maker that puts a space between the words.
+func spaced(argv []string) (string, error) { return strings.Join(argv, " "), nil }

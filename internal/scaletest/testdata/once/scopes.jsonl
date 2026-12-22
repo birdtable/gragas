@@ -1,0 +1,3 @@
+{"scope_id":"typescript","description":"Every TypeScript file."}
+{"scope_id":"generated","description":"Every file a tool writes."}
+{"scope_id":"web-app","description":"Every package that is a web app."}
