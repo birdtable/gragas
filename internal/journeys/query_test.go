@@ -159,7 +159,7 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 	}
 
 	const files = "SELECT unnest($files) AS path"
-	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/etc/hosts", "a\x1b[2Jb.go", "a\u202eb.go"} {
+	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/outside/main.go", "a\x1b[2Jb.go", "a\u202eb.go"} {
 		refused("a hostile name in --file", "", files, "--file", name)
 		refused("a hostile name in --files-from", "a.go\n"+name+"\n", files, "--files-from", "-")
 	}
@@ -276,7 +276,7 @@ func TestAQuerySaysNoListedName(t *testing.T) {
 	} {
 		for _, args := range [][]string{c.args, append(slices.Clone(c.args), "--json")} {
 			r := queryRun(t, dir, env, "", args...)
-			if said := r.stdout + r.stderr; r.code != c.code || strings.Contains(said, listed) || !strings.Contains(said, "name>") && !strings.Contains(said, "name\\u003e") {
+			if said := r.stdout + r.stderr; r.code != c.code || strings.Contains(said, listed) || !strings.Contains(said, "name>") && !strings.Contains(said, "u003cname") {
 				t.Errorf("%s, %q: exit %d, want %d and the name hidden\n%s", what, args, r.code, c.code, said)
 			}
 		}
