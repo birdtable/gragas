@@ -567,7 +567,7 @@ expected:
 # The browsers Vitest's browser mode starts, Chromium's headless shell, its
 # ffmpeg and WebKit. Playwright's own `playwright install`, run by
 # the pinned node at the version explorer/pnpm-lock.yaml holds, places them in
-# .tools/playwright, and there is no unpacker of our own. Neither the CDN nor
+# .tools/playwright-<version>, and there is no unpacker of our own. Neither the CDN nor
 # the npm package publishes a checksum, so the pin is the tree digest
 # (go-files treesum, a link kept only when its target stays inside the folder)
 # of the folder as first fetched over https and measured here: a first-fetch

@@ -122,7 +122,7 @@ func TestThePaletteTheTerminalEmbedsIsWhatTheDocumentGenerates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(have) != string(want) {
-		t.Fatal(tokens.PaletteFile + " is not what the document generates; run make gen")
+		t.Fatal(tokens.PaletteFile + " is not what the document generates; run task gen")
 	}
 	if !strings.Contains(string(have), `"$generated"`) {
 		t.Error("palette.json does not name its generator")
