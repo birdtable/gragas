@@ -56,8 +56,9 @@ func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLi
 // dir alone where none does, so the sandbox refuses naming it. The walk goes
 // down from the root and enters folders alone, so it takes no step through a
 // link; a dir behind one counts as the folder above the link. A folder of the
-// walk that cannot be listed is an error: what it holds is not known, and the
-// config must not be judged by another folder's packages.
+// walk, or on the way to a resolve_from, that cannot be listed is an error, and
+// so is a name that differs from the disk's by case alone: what stands there is
+// not known, and the config must not be judged by another folder's packages.
 func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]string, error) {
 	if m.ResolveFrom == nil || tree == nil {
 		return []string{dir}, nil
@@ -72,17 +73,21 @@ func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]strin
 	}
 	at, holds := ".", []string(nil)
 	for i := 0; ; i++ {
-		list, err := fs.ReadDir(view, at)
+		here, err := stands(view, at, *m.ResolveFrom)
 		if err != nil {
-			return nil, fmt.Errorf("the folder %q cannot be listed for %s: %w", at, *m.ResolveFrom, err)
+			return nil, err
 		}
-		if stands(view, at, *m.ResolveFrom) {
+		if here {
 			holds = append(holds, path.Join(at))
 		}
 		if i == len(steps) {
 			break
 		}
-		if !slices.ContainsFunc(list, func(e fs.DirEntry) bool { return e.Name() == steps[i] && e.IsDir() }) {
+		e, err := namedIn(view, at, steps[i], *m.ResolveFrom)
+		if err != nil {
+			return nil, err
+		}
+		if e == nil || !e.IsDir() {
 			break
 		}
 		at = path.Join(at, steps[i])
@@ -99,21 +104,34 @@ func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]strin
 
 // stands is whether something stands at p below the folder at, reached through
 // folders alone: a link at p itself stands there too, for the sandbox to judge.
-func stands(view fs.FS, at, p string) bool {
+func stands(view fs.FS, at, p string) (bool, error) {
 	steps := strings.Split(p, "/")
 	for i, step := range steps {
-		list, err := fs.ReadDir(view, at)
-		if err != nil {
-			return false
-		}
-		if !slices.ContainsFunc(list, func(e fs.DirEntry) bool {
-			return e.Name() == step && (i == len(steps)-1 || e.IsDir())
-		}) {
-			return false
+		e, err := namedIn(view, at, step, p)
+		if err != nil || e == nil || (i < len(steps)-1 && !e.IsDir()) {
+			return false, err
 		}
 		at = path.Join(at, step)
 	}
-	return true
+	return true, nil
+}
+
+// namedIn is the entry name of the folder at, nil when there is none. It
+// refuses a folder that cannot be listed, and an entry that is name on a file
+// system that folds case and not on one that does not; resolveFrom names what
+// was looked for.
+func namedIn(view fs.FS, at, name, resolveFrom string) (fs.DirEntry, error) {
+	list, err := fs.ReadDir(view, at)
+	if err != nil {
+		return nil, fmt.Errorf("the folder %q cannot be listed for %s: %w", at, resolveFrom, err)
+	}
+	if i := slices.IndexFunc(list, func(e fs.DirEntry) bool { return e.Name() == name }); i >= 0 {
+		return list[i], nil
+	}
+	if i := slices.IndexFunc(list, func(e fs.DirEntry) bool { return model.SameName(e.Name(), name) }); i >= 0 {
+		return nil, fmt.Errorf("%q stands where %q is looked for, for %s, and only some file systems read the two as one name", path.Join(at, list[i].Name()), name, resolveFrom)
+	}
+	return nil, nil
 }
 
 // intoProject is the first package in a linked dependency folder that is a link
@@ -174,9 +192,11 @@ func packagesIn(view fs.FS, from string) []string {
 }
 
 // within is the scratch folder the run is in: sc itself, or the config's folder
-// of it where sc has the project's shape. Release takes sc.
+// of it where sc has the project's shape, with sc's folder as the one a step
+// may write. Release takes sc.
 func (d depLinks) within(sc model.Scratch) model.Scratch {
 	if d.under != "" {
+		sc.Made = sc.Dir
 		sc.Dir = path.Join(sc.Dir, d.under)
 		sc.Root = model.Root(sc.Dir)
 	}
@@ -187,7 +207,7 @@ func (d depLinks) within(sc model.Scratch) model.Scratch {
 // reach, where there is one.
 func (d depLinks) saidOf(tree port.Tree, root model.Root, err error) error {
 	if to := intoProject(tree, root, d); to != "" {
-		return fmt.Errorf("%w; %s is a link into the project's own files, which a sandboxed read does not reach", err, to)
+		return fmt.Errorf("%w; %s is a link into the project's own files, which a sandboxed read does not reach, and that may be why", err, to)
 	}
 	return err
 }

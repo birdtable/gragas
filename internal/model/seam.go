@@ -120,6 +120,10 @@ const (
 type Scratch struct {
 	// Dir is the absolute folder, slash-separated.
 	Dir string
+	// Made is the folder Prepare made, where Dir is a folder of it that a
+	// step starts in: a step at the sandboxed level may write Made whole.
+	// It is "" where Dir is the made folder.
+	Made string
 	// Root names Dir for an adapter that opens and closes the folder itself,
 	// as Remote.Sum does. The Tree never opened it, so nothing holds the
 	// folder open when it is released.

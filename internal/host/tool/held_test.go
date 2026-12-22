@@ -569,3 +569,41 @@ func TestTheReadOnlyListIsExactlyTheProgramAndTheLinks(t *testing.T) {
 		t.Errorf("read-only = %q, want exactly %q", h.ReadOnly, want)
 	}
 }
+
+// TestAHeldStepInAFolderOfTheMadeOneMayWriteTheMadeOne: a step bound to a
+// config two folders down starts there, and what it is granted read-write is
+// the made folder and not the config's alone, so a link at the made folder's
+// top lies beneath a grant; read-only stays the program and the links.
+// Planted: the run's folder granted in place of the made one (red).
+func TestAHeldStepInAFolderOfTheMadeOneMayWriteTheMadeOne(t *testing.T) {
+	t.Parallel()
+	deps, above, home := private(t), private(t), private(t)
+	_, tl, s, _ := heldStep(t, home, deps)
+	s.Scratch.LinkedAbove = []string{filepath.ToSlash(above)}
+	s.Scratch.Made = s.Scratch.Dir
+	s.Scratch.Dir += "/pkg/sub"
+	if err := os.MkdirAll(filepath.FromSlash(s.Scratch.Dir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stepRunOf(t, bind(t, tl, s)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Made), fakeHeld))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h exit.Held
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(filepath.FromSlash(tl.Ran()[len(tl.Ran())-1].Argv[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{filepath.FromSlash(s.Scratch.Made), home}; !slices.Equal(h.ReadWrite, want) {
+		t.Errorf("read-write = %q, want exactly %q", h.ReadWrite, want)
+	}
+	if want := []string{filepath.Dir(real), filepath.FromSlash(deps), filepath.FromSlash(above)}; !slices.Equal(h.ReadOnly, want) {
+		t.Errorf("read-only = %q, want exactly %q", h.ReadOnly, want)
+	}
+}

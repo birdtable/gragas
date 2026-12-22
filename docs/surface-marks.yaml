@@ -655,3 +655,5 @@ changes:
     reason: "model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental."
   - step: "70175ea0751a7862fd1da97532b19a38b4898a7c6008fa631c289c597e2cf970"
     reason: "model.Prepare gains Above, the further folders linked into a scratch folder beside Resolve, and model.Scratch gains LinkedAbove, the folders they point at, which a step at the sandboxed level is granted read-only as Linked is; experimental"
+  - step: "b4046dc155a7d805801bb5d9438c903eb1206c6426b4b48350c1d2057078b1dd"
+    reason: "model.Scratch gains Made, the folder Prepare made where Dir is a folder of it that a step starts in: a step at the sandboxed level may write Made whole; experimental"

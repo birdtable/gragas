@@ -222,7 +222,7 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func(), err error) {
 	end = func() {}
 	if b.t.cfg.Home == "" {
-		home, ended, herr := b.t.runHome("step", string(b.scope.Root), b.scope.Scratch.Dir)
+		home, ended, herr := b.t.runHome("step", string(b.scope.Root), made(b.scope.Scratch))
 		if herr != nil {
 			return end, herr
 		}

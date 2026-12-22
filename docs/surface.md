@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:76df6e7e798ef66eedfcc16dc6c83196050b0d28cc859ec199490090643b1a46`
+Listing digest: `sha256:e5ff43f7aa11d5d1fe06ca1cb52cdc58bbf23f7fc5d17af2061d5bae0ee0512d`
 
-Listing sum: `4c58e0a2b9956913d5c778c03fe91b25798a9249cf8dd1feb08d5ab50e2bd858`
+Listing sum: `005d4e640f3d411955e32e998375ab642aaafeadf6428682014f2cba7ea48a35`
 
 ## internal/port
 
@@ -829,7 +829,7 @@ Listing sum: `4c58e0a2b9956913d5c778c03fe91b25798a9249cf8dd1feb08d5ab50e2bd858`
 - `SameName` (func) **experimental**: `func(a, b string) bool` - SameName says whether two names of one step of a path name the same file on some file system gragas runs on: equal once ASCII letters are folded to one case and trailing dots are dropped.
 - `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same behind the block of go-proc's sandbox package, denying network and file access beyond the folder.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
-- `Scratch` (type) **experimental**: `struct{Dir string; Root Root; Level Level; Seconds int; MemoryMiB int; Linked string; LinkedAbove []string}` - Scratch is a prepared folder and the level it reached.
+- `Scratch` (type) **experimental**: `struct{Dir string; Made string; Root Root; Level Level; Seconds int; MemoryMiB int; Linked string; LinkedAbove []string}` - Scratch is a prepared folder and the level it reached.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
@@ -2082,3 +2082,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.
 - step `f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068` model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental.
 - step `70175ea0751a7862fd1da97532b19a38b4898a7c6008fa631c289c597e2cf970` model.Prepare gains Above, the further folders linked into a scratch folder beside Resolve, and model.Scratch gains LinkedAbove, the folders they point at, which a step at the sandboxed level is granted read-only as Linked is; experimental
+- step `b4046dc155a7d805801bb5d9438c903eb1206c6426b4b48350c1d2057078b1dd` model.Scratch gains Made, the folder Prepare made where Dir is a folder of it that a step starts in: a step at the sandboxed level may write Made whole; experimental

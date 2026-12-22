@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -152,6 +153,77 @@ func TestAFolderThatCannotBeListedRefusesTheRead(t *testing.T) {
 	_, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: "pkg/x.js", Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig})
 	if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), `"pkg"`) {
 		t.Errorf("err = %v, want the folder pkg named as not listed", err)
+	}
+	if len(sb.prepared) != 0 {
+		t.Errorf("prepared %+v, want none", sb.prepared)
+	}
+}
+
+// TestAFolderOnTheWayThatIsNotKnownRefusesTheRead: a folder on the way to a
+// resolve_from of two steps that cannot be listed, and a name that differs by
+// case alone, on the walk or on the way, refuse the read.
+// Planted: either read as nothing there.
+func TestAFolderOnTheWayThatIsNotKnownRefusesTheRead(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, resolve, config, unlisted, want string
+		files                                 []string
+	}{
+		{name: "not listed on the way", resolve: "vendor/node_modules", config: "pkg/x.js", unlisted: "pkg/vendor", want: `"pkg/vendor"`,
+			files: []string{"vendor/node_modules/a/i.js", "pkg/vendor/node_modules/b/i.js"}},
+		{name: "case on the walk", resolve: "node_modules", config: "pkg/x.js", want: `"Pkg" stands where "pkg"`,
+			files: []string{"node_modules/a/i.js", "Pkg/node_modules/b/i.js", "Pkg/x.js"}},
+		{name: "case on the way", resolve: "node_modules", config: "x.js", want: `"Node_Modules" stands where "node_modules"`,
+			files: []string{"Node_Modules/a/i.js"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			// The config is on the disk as it is named, or, in the walk's row,
+			// in the folder that folds to its own.
+			files := map[string]string{}
+			for _, f := range c.files {
+				files[f] = "{}"
+			}
+			if c.name != "case on the walk" {
+				files[c.config] = "{}"
+			}
+			w, a, p, sb := closureWorld(t, files, nil, "*.none", model.Sandboxed)
+			p.Facts.ResolveFrom = &c.resolve
+			a.Writer = nil
+			a.Tree = unlisted{Tree: w.Ports().Tree, at: c.unlisted}
+			call, _, why := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+			if call == nil {
+				t.Fatalf("no call: %q", why)
+			}
+			text := "{}"
+			_, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: c.config, Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig})
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("err = %v, want it to hold %s", err, c.want)
+			}
+			if len(sb.prepared) != 0 {
+				t.Errorf("prepared %+v, want none", sb.prepared)
+			}
+		})
+	}
+}
+
+// TestARecordOverAnUnlistedFolderIsRefused: a record passes the walk's refusal
+// on and prepares nothing.
+// Planted: the record's links dropped with the error.
+func TestARecordOverAnUnlistedFolderIsRefused(t *testing.T) {
+	t.Parallel()
+	w, root := recordWorld(t, listsT, func(m *plugin.Tool) {
+		m.ConfigLoadsCode, m.ResolveFrom = new(false), new("node_modules")
+	})
+	w.Seed("/repo", map[string]string{"pkg/a.json": "{}\n", "node_modules/a/i.js": "", "pkg/node_modules/b/i.js": ""})
+	ports := w.Ports()
+	sb := &scriptedSandbox{level: model.Sandboxed}
+	ports.Sandbox, ports.Tree = sb, unlisted{Tree: ports.Tree, at: "pkg"}
+	ask := coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record author/p/1.0.0"), Dir: "/repo/author/p/1.0.0", Op: "entries", Apply: true,
+		Config: []string{"pkg/a.json"}}
+	_, ref, err := coreapi.PluginRecord(t.Context(), ports, ask)
+	if said := fmt.Sprint(ref, err); !strings.Contains(said, `"pkg"`) {
+		t.Errorf("PluginRecord: %s, want the folder pkg named", said)
 	}
 	if len(sb.prepared) != 0 {
 		t.Errorf("prepared %+v, want none", sb.prepared)

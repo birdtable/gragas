@@ -292,7 +292,9 @@ func (b *bound) holding(l launch, f model.Found, linked string) (*holding, error
 			*list = append(*list, p)
 		}
 	}
-	add(&h.rw, l.dir)
+	// A step that runs in a folder of the made one may write the made folder
+	// whole, so what is linked at its top lies beneath a granted folder.
+	add(&h.rw, cmp.Or(b.scope.Scratch.Made, l.dir))
 	add(&h.rw, cmp.Or(l.home, b.t.cfg.Home))
 	for _, v := range l.cache {
 		if _, dir, ok := strings.Cut(v, "="); ok {
@@ -493,3 +495,6 @@ func closed(what string, err error) error {
 	}
 	return nil
 }
+
+// made is the folder the Sandbox made for s.
+func made(s model.Scratch) string { return cmp.Or(s.Made, s.Dir) }
