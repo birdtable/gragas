@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:e183158e869b527501acf5360cdef7289981d3cf478c6d7f55117b689c6eaa6a`
+Listing digest: `sha256:7b5e321388f323c7509eaadb1d3ee9bcd325063915102c0ff6f278727576b674`
 
-Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
+Listing sum: `2c6e9b3eeb1429931d0f09e6f5932b0c4217dc7e29f71c134a27599bf678986c`
 
 ## internal/port
 
@@ -721,7 +721,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `RebindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; ToTool *string; ToTarget *TargetType; ToKey *string; Value *any; Options map[string]any; ValueFile string; Severity *Severity; Reason *string; Remedy *string; Pair *int; PairPath *string; Loosens func(old, next Binding) bool; Why *Why; Files PlanFiles}` - RebindRule is the request of rebind: the binding of the rule at Tool, Target and Key is changed.
 - `RecoverAsk` (type) **experimental**: `struct{Run, Engine string}` - RecoverAsk is the run id the recovery is filed under and the engine's version, for the journal.
 - `Recovered` (type) **experimental**: `` struct{Run string `json:"run"`; Command string `json:"command"`; Completed bool `json:"completed"`} `` - Recovered is one open run a recovery settled.
-- `Recovery` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Run string `json:"run"`; Recovered []Recovered `json:"recovered"`; Observed string `json:"observed,omitempty"`; Hint string `json:"hint,omitempty"`; Why string `json:"why,omitempty"`} `` - Recovery is how a recover ended.
+- `Recovery` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Run string `json:"run"`; Recovered []Recovered `json:"recovered"`; Observed string `json:"observed,omitempty"`; Hint string `json:"hint,omitempty"`; Why string `json:"why,omitempty"`; Steps []string `json:"-"`} `` - Recovery is how a recover ended.
 - `Refusal` (type) **experimental**: `struct{}` - A Refusal is a run that did nothing and says why: the word, what was observed, the valid choices when the set is closed, and the line to type (cli.errors.6), or the lines, one a step, when the fix takes more than one.
 - `Refusal.Hint` (method) **experimental**: `func() string` - Hint is the steps as the one string a JSON document holds, joined by newlines.
 - `Refusal.Observed` (method) **experimental**: `func() string` - Observed is what was seen that made the run stop.
@@ -766,7 +766,7 @@ Listing sum: `1051684a0d7abd76197af4ef57e14fdcdc295e2c74b706f3f5b76b3e643cea3d`
 - `RuleRefused` (type) **experimental**: `struct{Msg, Hint string}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
 - `RuleRefused.Error` (method) **experimental**: `func() string`
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
-- `RuleStorePlan` (type) **experimental**: `struct{Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
+- `RuleStorePlan` (type) **experimental**: `struct{Argv []string; Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Shown []string; Notice string; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
 - `RuleTag` (type) **experimental**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
 - `RuleText` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; HeldBy []HeldBy `json:"held_by"`; Pair *RulePair `json:"pair,omitempty"`; NoPair string `json:"no_pair,omitempty"`} `` - RuleText is what a release says of one rule.
 - `RuleWrite` (type) **experimental**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
@@ -1969,6 +1969,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1fac0a4a59fef3ba307d2b4aa3b1b1df7415c34ec96d99609494d318604370a8` model gains Vocabulary, Dimension and VocabularyTag, and Book carries the vocabulary its tables hold, which the bundle's structure is built from. Experimental.
 - step `7f9e9a56d73dd72e65b876510314f01115fe5828e0856d6c64a331a4ec88d636` model gains BrokenCheck and BrokenChecks: the refusal of Store.Load carries every check that found a row, with the rows. Experimental.
 - step `32863c6e5f4ec43f6c022d4b2c85ee1d8e9c8760ff26a3abb657b32268a3e632` model.Validation gains Refused, the mark that the store refused the tables, hidden from the JSON, so no caller knows a refusal by the words of a finding; experimental
+- step `f2b269e830c6fc0888f72a50943adae177b03645240fbfc77643be0b3f6fcb35` a rule plan says its command word by word and the rows it shows: model.RuleStorePlan gains Argv, Shown and Notice, so a front end quotes the command for its own shell and shows no more than the rows that change. Experimental.
+- step `296ac90cacd270147a9ceaa70977004dee3e480c91305557de2c305252cbe2fa` a failed recovery carries the lines to type: model.Recovery gains Steps, which its document leaves to the ending's hint and next. Experimental.
 - step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.
 - step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.
 - step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
