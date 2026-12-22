@@ -41,8 +41,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-shell/shell"
 )
 
 // The bounds of every run (cli.process.2). A run that prints past MaxOutput

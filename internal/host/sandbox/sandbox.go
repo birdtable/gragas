@@ -159,7 +159,7 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 	}
 	s.keep(name, held)
 	return model.Scratch{
-		Dir: filepath.ToSlash(dir), Level: p.Level,
+		Dir: filepath.ToSlash(dir), Root: model.Root(filepath.ToSlash(dir)), Level: p.Level,
 		Seconds: or(p.Seconds, Seconds), MemoryMiB: p.MemoryMiB,
 		Linked: p.Resolve.Dir,
 	}, nil

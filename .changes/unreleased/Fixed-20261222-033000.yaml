@@ -1,3 +1,3 @@
 kind: Fixed
-body: "`gragas plugin test` ends done, not not-ready, for a plugin that provides no plan whose other checks pass: C13 asks nothing of it."
-time: 2026-12-22T03:30:00Z
+body: '**`gragas journal recover --apply` no longer says done when it was refused.** In a folder another account owns, the interrupted run could not be rolled back, but the command ended done, with "no run was open", and exit code 0. It now ends refused, exit code 5, with whose folder it is and what to type, and the `--json` document says the same. Any ending the command does not know is now failed, never done.'
+time: 2026-12-22T03:30:00.000000000+01:00

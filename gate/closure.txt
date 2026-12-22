@@ -24,6 +24,7 @@ github.com/birdtable/go-files
 github.com/birdtable/go-gitrun
 github.com/birdtable/go-proc
 github.com/birdtable/go-run
+github.com/birdtable/go-shell
 github.com/birdtable/go-sql
 github.com/catppuccin/go
 github.com/charmbracelet/colorprofile
