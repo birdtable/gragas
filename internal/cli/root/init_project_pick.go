@@ -23,7 +23,8 @@ import (
 type readChoices func(f initFlags, kinds []string) (coreapi.ProjectChoices, error)
 
 // askParts asks which parts to follow, as a picker over the release when it can
-// be read, and as a list to type when it cannot, saying why.
+// be read, and as a list to type when it cannot, saying why. An answer that is
+// no number of the picker is said, and the question asked again.
 func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags, read readChoices) []string {
 	const typed = "The parts of the rulebook to follow, comma separated"
 	if read == nil {
@@ -40,21 +41,21 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 	for _, line := range pickerLines(got.Layers) {
 		s.say(line)
 	}
-	answer, ok := s.askFor(ctx, cmd, "The numbers of the parts to follow, comma separated; an empty answer keeps the ticked ones", "--parts")
-	if !ok {
-		return coreapi.TickedParts(got.Layers)
+	for {
+		answer, ok := s.askFor(ctx, cmd, "The numbers of the parts to follow, comma separated; an empty answer keeps the ticked ones", "--parts")
+		if !ok {
+			return coreapi.TickedParts(got.Layers)
+		}
+		numbers, bad := numbersOf(answer)
+		if bad == "" {
+			picked, outside := coreapi.PickParts(got.Layers, numbers)
+			if outside == 0 {
+				return coreapi.TickedParts(picked)
+			}
+			bad = strconv.Itoa(outside)
+		}
+		s.say(bad + " is not a number of the list")
 	}
-	numbers, bad := numbersOf(answer)
-	if bad != "" {
-		s.say(bad + " is not a number of the list, so no part is chosen")
-		return nil
-	}
-	picked, outside := coreapi.PickParts(got.Layers, numbers)
-	if outside != 0 {
-		s.say(fmt.Sprintf("%d is not a number of the list, so no part is chosen", outside))
-		return nil
-	}
-	return coreapi.TickedParts(picked)
 }
 
 func (s *session) askPartList(ctx context.Context, cmd *cobra.Command, question string) []string {

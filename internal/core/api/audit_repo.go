@@ -27,7 +27,10 @@ const DefaultBase = "origin/main"
 type RepoAudit struct {
 	// NoGit says git cannot be set up, which leaves every check of the three
 	// unjudged and History unset.
-	NoGit   bool
+	NoGit bool
+	// Parts are the pinned parts whose rules Rules are, none for a whole
+	// rulebook.
+	Parts   []string
 	History port.History
 	// Root is the repository, opened for History.
 	Root model.Root

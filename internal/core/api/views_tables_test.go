@@ -32,7 +32,7 @@ var readTable = regexp.MustCompile(`(?i)\b(?:FROM|JOIN)\s+([a-z_]+)`)
 func TestEveryTableAViewReadsIsPublishedOrAProjectFact(t *testing.T) {
 	t.Parallel()
 	known := slices.Clone(projectFactTables())
-	for _, tb := range contract.Tables() {
+	for _, tb := range append(contract.Tables(), contract.StandingTables()...) {
 		known = append(known, tb.Name)
 	}
 	for _, d := range link.Definitions() {
@@ -67,7 +67,7 @@ func TestTheDefinitionsAreOneSelectEachAndNamedOnce(t *testing.T) {
 			t.Errorf("definition %s holds more than one statement", d.Name)
 		}
 	}
-	if len(link.Definitions()) != 13 {
-		t.Errorf("the link context hands over %d definitions, want the 11 evaluation views and 2 of standing", len(link.Definitions()))
+	if len(link.Definitions()) != 16 {
+		t.Errorf("the link context hands over %d definitions, want the 14 evaluation views and 2 of standing", len(link.Definitions()))
 	}
 }

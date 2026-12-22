@@ -99,7 +99,7 @@ func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args 
 	if !asked {
 		return
 	}
-	p := s.place()
+	p := s.place(ctx)
 	tree.Long = rootLong(p, all)
 	for _, sub := range tree.Commands() {
 		if !listedIn(commands(), sub, p, all) {
@@ -110,8 +110,8 @@ func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args 
 
 // helpAsJSON answers a help request under --json: the document on standard
 // output and nothing else. It returns the exit code.
-func (s *session) helpAsJSON(tree *cobra.Command, args []string) int {
+func (s *session) helpAsJSON(ctx context.Context, tree *cobra.Command, args []string) int {
 	all := slices.Contains(beforeDashes(args), "--all")
-	s.document(helpDoc(commands(), tree, helpTarget(tree, args), s.place(), all))
+	s.document(helpDoc(commands(), tree, helpTarget(tree, args), s.place(ctx), all))
 	return exit.Done
 }

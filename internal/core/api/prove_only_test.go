@@ -55,41 +55,44 @@ func cellOf(cells []model.Cell, rule string) (model.Truth, bool) {
 	return "", false
 }
 
-// TestProveHeldToOneRuleRunsItsCasesAndKeepsTheOthersCells: both rules pass;
-// then, forced and held to go.errors.3 with a tool that now finds nothing,
-// only go.errors.3's case runs and fails, and go.errors.1's cell, which would
-// fail too if run, is kept passing. The word is the whole grid's: findings.
-func TestProveHeldToOneRuleRunsItsCasesAndKeepsTheOthersCells(t *testing.T) {
+// TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool: go.errors.1 and
+// go.errors.3 place their examples in one tool's folders. A first run held to
+// go.errors.3 runs both, and leaves a grid a full run has nothing to run in.
+// Risk: a cell keyed beside the chosen rules alone, which every later read
+// takes for out of date.
+func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
 	t.Parallel()
 	rules, pairs := twoBoundRules()
 	pw := newProveWorld(t, rules, pairs)
-	first, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first.Word != model.Done || len(first.Cells) != 2 {
-		t.Fatalf("the first run is %+v, want done with two cells", first)
-	}
-	pw.steps.bad = ""
 	ask := proveAsk(pw.root, true)
-	ask.Run, ask.Force, ask.Only = "run-2", true, []string{"go.errors.3"}
+	ask.Only = []string{"go.errors.3"}
 	var told [][2]int
 	ask.Judged = func(done, of int) { told = append(told, [2]int{done, of}) }
 	got, err := coreapi.Prove(t.Context(), pw.ports, ask)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(told) != 1 || told[0] != [2]int{1, 1} {
-		t.Errorf("judged %v, want one event, 1 of 1", told)
+	if got.Word != model.Done || got.Run != 2 || got.Kept != 0 {
+		t.Fatalf("got %+v, want done with both cases run", got)
 	}
-	if got.Word != model.Findings || got.Run != 1 || got.Kept != 1 || !got.Wrote {
-		t.Fatalf("got %+v, want findings, one case run and one cell kept", got)
+	if len(told) < 2 || told[0] != [2]int{0, 2} || told[1][0] == 0 || told[len(told)-1] != [2]int{2, 2} {
+		t.Errorf("judged %v, want 0 of 2 once, first, and 2 of 2 last", told)
 	}
-	if r, _ := cellOf(got.Cells, "go.errors.1"); r != model.TruthPass {
-		t.Errorf("go.errors.1's cell is %q, want it kept passing", r)
+	full, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if r, _ := cellOf(got.Cells, "go.errors.3"); r != model.TruthFail {
-		t.Errorf("go.errors.3's cell is %q, want it run again and failing", r)
+	if !full.Current || full.Run != 0 || full.Kept != 2 {
+		t.Fatalf("a full dry run after it is %+v, want both cells kept", full)
+	}
+	again := proveAsk(pw.root, true)
+	again.Run, again.Only = "run-2", []string{"go.errors.3"}
+	kept, err := coreapi.Prove(t.Context(), pw.ports, again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Run != 0 || kept.Kept != 2 || kept.Wrote {
+		t.Fatalf("a second run held to the rule is %+v, want nothing run or written", kept)
 	}
 }
 

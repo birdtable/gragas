@@ -47,6 +47,8 @@ type World struct {
 	writeErr map[string]error
 	locks    map[lockKey]int64
 	taken    map[lockKey]int64
+	// listing is what OnList set.
+	listing func(walk int, entry string)
 	// freed is closed, and replaced, whenever another process's hold ends, to
 	// wake a Wait.
 	freed    chan struct{}
@@ -349,13 +351,18 @@ func notExist(op, p string) error {
 	return &fs.PathError{Op: op, Path: p, Err: fs.ErrNotExist}
 }
 
-// isDir is whether some file of t lies below p.
+// isDir is whether some file or link of t lies below p.
 func (t *tree) isDir(p string) bool {
 	if p == "" {
 		return true
 	}
 	for f := range t.files {
 		if strings.HasPrefix(f, p+"/") {
+			return true
+		}
+	}
+	for l := range t.links {
+		if strings.HasPrefix(l, p+"/") {
 			return true
 		}
 	}

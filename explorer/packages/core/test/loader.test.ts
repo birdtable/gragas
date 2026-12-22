@@ -217,7 +217,7 @@ describe("tableSql", () => {
         columns: { scope_id: "VARCHAR" },
       }),
     ).toBe(
-      "CREATE OR REPLACE TABLE scopes AS SELECT * FROM read_json(['it''s.jsonl'], format = 'newline_delimited', columns = {scope_id: 'VARCHAR'})",
+      "CREATE OR REPLACE TABLE scopes AS SELECT * FROM read_json(['it''s.jsonl'], format = 'newline_delimited', columns = {'scope_id': 'VARCHAR'})",
     );
   });
 

@@ -1,0 +1,13 @@
+$ gragas query SELECT rule_id FROM rules ORDER BY rule_id --size-guard 1
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rule_id
+go.errors.1
+
+  done       rows 1 to 1 of 2 rows; 1 left out: the answer is about 8 tokens,
+  over the 1-token guard
+    gragas query 'SELECT rule_id FROM rules ORDER BY rule_id' --size-guard 1
+--offset 1
+--- stderr

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -35,6 +34,9 @@ type ProjectInit struct {
 	Wiring model.ProjectWiring
 	// replaced is the pin the plan replaces, nil when there is none.
 	replaced *model.Pin
+	// kept says the project has the pin this form says, of a built release and
+	// with no lock: it stays as it is, and the files beside it are made.
+	kept bool
 	// unread is why AtItsHash could not read the release, nil when it could.
 	unread error
 }
@@ -148,10 +150,12 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 // release and the digest of each of its files; and the files the release
 // places for a tool that cannot extend an installed build, each with its
 // digest in the lock. Its yes is one line appended to the project's history,
-// the run's last step. It writes nothing else, and a project that already has
-// any of the three is not this command's to change, but for a pin written by
-// hand to the rulebook's source (SourcePin), which the plan names and
-// replaces, leaving a state file that is there. A
+// the run's last step. Beside them it writes the .gitignore of the state
+// file where that is missing, and nothing else, and a project that already has
+// any of the three is not this command's to change, but for a pin with no lock
+// (UnlockedPin): one written by hand to the rulebook's source, which the plan
+// names and replaces, and one of a built release, which stays as it is and gets
+// the lock it lacks. A state file that is there stays too. A
 // release the cache does not hold is fetched only when rs.Fetch says so,
 // which the command sets for a dry run too, the fetch going to the releases
 // cache and not into the project; the refusal of
@@ -172,13 +176,13 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		f, err := f.replacing(ctx, p, root)
+		f, err := f.overPin(ctx, p, root)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash
@@ -186,7 +190,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		var pl model.Plan
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: l.Command}, f, got, inputs)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		return pl, nil
@@ -195,7 +199,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	record := format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(projectInitFiles(), placeScope("")), Plan: plan, Render: render, Record: record,
+		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath), Plan: plan, Render: render, Record: record,
 	}), nil
 }
 
@@ -233,12 +237,4 @@ func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports) ProjectInit {
 
 // releaseBook is the release's rules, with their scope and the bindings the
 // release gives them, and its structure.
-func releaseBook(r pinnedRelease) model.Book {
-	book := contract.BookOf(r.doc)
-	at := make(map[model.RuleID]int, len(book.Rules))
-	for i, rule := range book.Rules {
-		at[rule.ID] = i
-	}
-	attach(book.Rules, at, r.doc.Bindings)
-	return book
-}
+func releaseBook(r pinnedRelease) model.Book { return r.book }

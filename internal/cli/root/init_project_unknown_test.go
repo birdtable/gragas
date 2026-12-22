@@ -1,0 +1,91 @@
+package root
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// kindsInit is releasedInit over a release that states the kinds go and library.
+func kindsInit(t *testing.T, args ...string) *journalProcess {
+	t.Helper()
+	bundle := strings.Replace(demoBundle(t), `"kinds": []`, `"kinds": [{"slug": "go", "name": "Go"}, {"slug": "library", "name": "Library"}]`, 1)
+	j, _ := releasedInit(t, map[string]string{"bundle.json": bundle}, args...)
+	return j
+}
+
+const (
+	unknownParts = "--parts gives core, web, which release 1.0.0 of demo does not have; its parts are base, std"
+	unknownKinds = "--kinds gives rust, which release 1.0.0 of demo does not have; its kinds are go, library"
+)
+
+// TestInitOfAProjectEndsUsageOnANameTheReleaseDoesNotHave: parts and a kind the
+// release does not have end init with exit code 2, all in one answer, with and
+// without --apply, and nothing is written in the folder. Nothing is asked, at a
+// terminal too, as the flags answered.
+// Risk: a script with a wrong part that ends done.
+func TestInitOfAProjectEndsUsageOnANameTheReleaseDoesNotHave(t *testing.T) {
+	t.Parallel()
+	args := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "core,base,web", "--kinds", "go,rust"}
+	for name, more := range map[string][]string{"the plan": nil, "--apply": {"--apply"}, "--json": {"--json"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := kindsInit(t, append(slices.Clone(args), more...)...)
+			var out strings.Builder
+			if name == "--json" {
+				j.p.Stdout = &out
+			}
+			code := j.run()
+			if said := j.told() + sayOf(j) + out.String(); code != exit.Usage || !strings.Contains(said, unknownParts+"; "+unknownKinds) {
+				t.Errorf("exit %d, want %d, saying\n%s; %s\n%s", code, exit.Usage, unknownParts, unknownKinds, said)
+			}
+			if j.has(pinPath) || j.has(".gragas/lock.json") || j.has(".gragas/history.jsonl") {
+				t.Error("the run wrote into the folder")
+			}
+		})
+	}
+}
+
+// TestInitAsksAgainForANameTheReleaseDoesNotHave: at a terminal a number that is
+// not in the list of parts, or a kind the release does not have, is said, and
+// the same question asked again until it is answered; an empty answer gives no
+// kind.
+// Risk: a person who mistypes starts again from the first question, or is asked
+// for ever.
+func TestInitAsksAgainForANameTheReleaseDoesNotHave(t *testing.T) {
+	t.Parallel()
+	given := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0"}
+	for name, c := range map[string]struct {
+		args, answers []string
+		asked         int // the questions, the yes one of them
+		says          string
+		tags          string
+	}{
+		"a number not in the list": {args: []string{"--kinds", "go"}, answers: []string{"", "7", "x", "2", "y"}, asked: 5, says: "7 is not a number of the list\nx is not", tags: `["part:base","part:std","kind:go"]`},
+		"a kind, then another":     {args: []string{"--parts", "base"}, answers: []string{"", "go, rust", "go", "y"}, asked: 4, says: unknownKinds, tags: `["part:base","kind:go"]`},
+		"a kind, then none":        {args: []string{"--parts", "base"}, answers: []string{"", "rust", "", "y"}, asked: 4, says: unknownKinds, tags: `["part:base"]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := kindsInit(t, append(slices.Clone(given), c.args...)...)
+			j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: c.answers})
+			if code := j.run(); code != exit.Done || j.sc.closing() != model.Done {
+				t.Fatalf("exit %d, want the project made\n%s", code, j.told())
+			}
+			if said := strings.Join(j.sc.out.Said, "\n"); !strings.Contains(said, c.says) {
+				t.Errorf("init says\n%s\nwant %q", said, c.says)
+			}
+			asked := j.sc.out.Asked
+			if len(asked) != c.asked || asked[1] != asked[2] {
+				t.Errorf("init asked %q, want %d questions, the second twice", asked, c.asked)
+			}
+			if pin := j.file(pinPath); !strings.Contains(pin, `"tags":`+c.tags) {
+				t.Errorf("the pin is\n%s\nwant its tags %s", pin, c.tags)
+			}
+		})
+	}
+}

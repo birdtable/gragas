@@ -35,8 +35,8 @@ type ProjectWiringAsk struct {
 // ProjectWiringOf is every line the project form of init prints: for each
 // tool the import and the install line of its adapter, read from the plugin
 // host, then the hook lines per tier, the CI line, the pointer line for
-// AGENTS.md and the ignore line of the state file. No line names a file. It reads and
-// writes nothing of the project. A tool with no adapter on this host gets no import
+// AGENTS.md and, where gragas does not write it, the ignore line of the state
+// file. No line names a file. It reads and writes nothing of the project. A tool with no adapter on this host gets no import
 // and no install line and is named in Without. A command line that the line
 // maker cannot make is an error that names the line, and none is printed.
 func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
@@ -66,7 +66,10 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	if err := closePresetPlugins(by); err != nil {
 		return model.ProjectWiring{}, err
 	}
-	own, err := ownLines(ask)
+	// gragas writes the .gitignore of the state file where it is missing, so
+	// the line is the person's only where a file there does not say it
+	missing, names := stateIgnore(p.Tree, ask.Root, "")
+	own, err := ownLines(ask, !missing && !names)
 	if err != nil {
 		return model.ProjectWiring{}, err
 	}
@@ -135,8 +138,8 @@ func lineOrWords(line LineMaker, argv []string) (string, error) {
 const PointerLine = "This project's rules are held by gragas: `gragas --help` lists its commands, `gragas status` says where the project stands, `gragas explain <path>` gives the rules a file is held to, and `gragas explain <id>` explains one rule."
 
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
-// pointer and the ignore line.
-func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
+// pointer and, when ignore says so, the ignore line.
+func ownLines(ask ProjectWiringAsk, ignore bool) ([]model.WiringLine, error) {
 	// the words the printed lines run are gragas's own, made by the line maker
 	check, err := lineOrWords(ask.Line, []string{"gragas", "check"})
 	if err != nil {
@@ -145,13 +148,16 @@ func ownLines(ask ProjectWiringAsk) ([]model.WiringLine, error) {
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
-	return []model.WiringLine{
+	out := []model.WiringLine{
 		hook(model.TierPreCommit, check, "the pre-commit hook"),
 		hook(model.TierPrePush, check, "the pre-push hook"),
 		{Kind: model.WiringCI, Text: check, Where: "one step of your CI"},
 		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
-		{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"},
-	}, nil
+	}
+	if ignore {
+		out = append(out, model.WiringLine{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"})
+	}
+	return out, nil
 }
 
 // WithoutAdapter is the one row of the plan that names the tools with no

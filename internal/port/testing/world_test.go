@@ -520,6 +520,22 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			dir := t.TempDir()
 			outside := contracttest.Outside{File: filepath.Join(dir, "outside.txt")}
 			w.SeedOutside(outside.File, "outside\n")
+			outside.Reach = w.OnList
+			outside.Remove = func(p string) {
+				for f := range files {
+					if p != "." && f != p && !strings.HasPrefix(f, p+"/") {
+						continue
+					}
+					if err := w.Ports().Writer.Remove("/work/tree", f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+						t.Error(err)
+					}
+				}
+			}
+			outside.Put = func(p, content string) {
+				if err := w.Ports().Writer.Replace("/work/tree", p, []byte(content)); err != nil {
+					t.Error(err)
+				}
+			}
 			return w.Ports().Tree, "/work/tree", outside
 		})
 	})
@@ -874,4 +890,17 @@ func TestTheFakeHistoryNamesTheCommitWhoseMessageItCannotGiveWhole(t *testing.T)
 // assertion (port.History).
 type mergeBases interface {
 	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
+}
+
+// TestAListThroughAFileIsRefusedAsNotAFolder: the fake gives a path through a
+// file its own reason, held by value, as host/fs does.
+func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/book", map[string]string{"a": "x", "d/b": "x"})
+	for _, p := range []string{"a", "a/x", "a/x/y", "d/b", "d/b/z"} {
+		if got, err := w.Ports().Tree.List(root, p, model.Every); !errors.Is(err, porttest.ErrNotFolder) {
+			t.Errorf("List(%q) = %+v, %v, want the not-a-folder refusal", p, got, err)
+		}
+	}
 }

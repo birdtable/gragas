@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`check` in a rulebook now lists an entry a plugin refuses as a finding, with the tool, the key, the rule and the plugin's words, and goes on with the other tools; the run ended on that error before. `preset`, `prove` and `release` still refuse, naming each tool."
+time: 2026-12-22T14:00:00.000000000+01:00

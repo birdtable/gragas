@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -174,7 +175,7 @@ func failedChecks(p model.PluginTest) []int {
 }
 
 // TestPluginTestReadsABundleThroughThePort: the files of a good bundle, its
-// module tried through the port, pass all 23 checks or are not asked them,
+// module tried through the port, pass all 24 checks or are not asked them,
 // and the run is done; the engine's own contract number and features are the
 // ones the checks are held to.
 func TestPluginTestReadsABundleThroughThePort(t *testing.T) {
@@ -184,8 +185,8 @@ func TestPluginTestReadsABundleThroughThePort(t *testing.T) {
 	if got.Word() != model.Done || !slices.Equal(got.Cases, []string{"1-entries", "2-plan", "3-plan"}) {
 		t.Fatalf("PluginTest = %+v, want done and the three cases", got)
 	}
-	if len(got.Checks) != 23 {
-		t.Errorf("%d checks, want C1 to C23", len(got.Checks))
+	if len(got.Checks) != model.PluginChecks {
+		t.Errorf("%d checks, want C1 to C23 and C25", len(got.Checks))
 	}
 	for _, c := range got.Checks {
 		if c.N >= 5 && c.N <= 17 && c.Status != model.CheckPassed {
@@ -299,6 +300,34 @@ func TestAMergeCaseThatIsWellFormedPassesC9(t *testing.T) {
 		if c.N == 9 && c.Status != model.CheckPassed {
 			t.Errorf("C9 with a merge case in order: %s %v, want passed", c.Status, c.What)
 		}
+	}
+}
+
+// TestPluginTestHoldsTheManifestToTheOpener: C25 is the plugins port's Judge
+// of the manifest as read, and its refusal is the check's reason.
+func TestPluginTestHoldsTheManifestToTheOpener(t *testing.T) {
+	t.Parallel()
+	files := pluginBundle()
+	w := porttest.NewWorld(t)
+	w.Seed("plugins/lint-a/2.0.0", files)
+	w.PluginsOf().Trial = pluginModule(t, files, nil)
+	var judged []string
+	w.PluginsOf().OnJudge = func(m plugin.Tool) error {
+		judged = append(judged, m.Name)
+		return fmt.Errorf("%w: planted", port.ErrManifest)
+	}
+	got, err := coreapi.PluginTest(t.Context(), w.Ports(), "plugins/lint-a/2.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(judged, []string{"lint-a"}) {
+		t.Errorf("Judge was asked of %v, want the bundle's manifest once", judged)
+	}
+	if failed := failedChecks(got); !slices.Equal(failed, []int{model.PluginOpenerCheck}) {
+		t.Errorf("failed %v, want C25 alone", failed)
+	}
+	if said := strings.Join(got.Checks[len(got.Checks)-1].What, "\n"); !strings.Contains(said, "planted") {
+		t.Errorf("C25 says %q, want the opener's reason", said)
 	}
 }
 

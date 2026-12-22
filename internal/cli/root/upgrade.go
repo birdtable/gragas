@@ -40,6 +40,10 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
 	}
+	book, err := k.HoldsRulebook(ctx)
+	if err != nil {
+		return s.uncheckedFolder(err)
+	}
 	pask := k.projectAsk(string(here))
 	pask.Releases = s.releases(true, "")
 	s.applied = applyGiven(c)
@@ -48,6 +52,6 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, Version: given["to"], ContentHash: given["content-hash"], Project: pask})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Project: pask})
 	})
 }

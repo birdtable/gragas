@@ -90,6 +90,9 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", e.Asked, e.Rule)})
 	}
 	out = append(out, ruleBlocks(e.Says)...)
+	if e.NoProject != "" {
+		out = append(out, model.Note{Text: e.NoProject})
+	}
 	out = append(out, pathBlocks(e)...)
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}
@@ -185,15 +188,23 @@ func pathBlocks(e model.ProjectExplained) []model.Block {
 	return nil
 }
 
-// heldBy is who holds a rule as a table cell: each tool with its keys, or "no
-// tool".
+// mostKeys is the keys of one tool a cell names; the JSON document has all.
+const mostKeys = 5
+
+// heldBy is who holds a rule as a table cell: each tool with its first keys
+// and the count of the rest, or "no tool". A longer cell would pad every row
+// of the table out to it.
 func heldBy(hs []model.HeldBy) string {
 	if len(hs) == 0 {
 		return "no tool"
 	}
 	var parts []string
 	for _, h := range hs {
-		parts = append(parts, "tool "+h.Tool+" "+strings.Join(h.Keys, ", "))
+		keys, more := h.Keys, ""
+		if n := len(keys) - mostKeys; n > 0 {
+			keys, more = keys[:mostKeys], fmt.Sprintf(" and %d more", n)
+		}
+		parts = append(parts, "tool "+h.Tool+" "+strings.Join(keys, ", ")+more)
 	}
 	return strings.Join(parts, "; ")
 }

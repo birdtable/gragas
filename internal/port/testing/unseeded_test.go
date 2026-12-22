@@ -258,6 +258,11 @@ func unseededTable() []unseededCase {
 			_, err := p.Plugins.Open(ctx, "/x", model.PluginRef{Name: "standin", Version: "1.0.0"})
 			return err
 		}},
+		// Judge reads only the manifest it is given; the stand-in refuses none
+		// unless it was scripted to.
+		{method: "Plugins.Judge", pure: true, call: func(_ context.Context, p port.Ports) error {
+			return p.Plugins.Judge(plugin.Tool{})
+		}},
 		// A module nobody scripted is no module a plugin's is: the try is
 		// port.ErrModule, and nothing ran.
 		{method: "Plugins.Try", answers: port.ErrModule, call: func(ctx context.Context, p port.Ports) error {

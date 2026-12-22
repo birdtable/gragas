@@ -28,7 +28,9 @@ func markedLine(argv []string) (string, error) { return "line<" + strings.Join(a
 func wiringWorld(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	root := w.Seed("proj", map[string]string{})
+	// a .gitignore of the project's own beside the state file, so the ignore
+	// line is the person's to write
+	root := w.Seed("proj", map[string]string{".gragas/.gitignore": "cache/\n"})
 	st := w.PluginsOf()
 	st.Install(string(root), model.PluginRef{Name: "eslint", Version: "1.0.0"}, wiringPlugin("eslint", &plugin.Wiring{
 		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormList},
@@ -188,7 +190,7 @@ func TestAWordNoLineCanCarryEndsTheWiringNamingTheLine(t *testing.T) {
 // form carries one wiring row for them, and the files it writes are the same.
 func TestTheDryRunPlanNamesTheToolsWithNoAdapterInOneRow(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
 	f.Wiring = model.ProjectWiring{Without: []string{"nosuch", "other"}}
 	pl, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
 	if !ok {

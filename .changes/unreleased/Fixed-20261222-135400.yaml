@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas explain <file>` names the first five keys of each tool that holds a rule and counts the rest, so its table is no longer padded to the longest list; `--json` still has every key."
+time: 2026-12-22T13:54:00.000000000+01:00

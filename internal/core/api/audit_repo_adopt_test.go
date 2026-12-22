@@ -9,6 +9,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -92,6 +93,12 @@ func TestAShallowCheckoutEndsInAFindingThatNamesTheFetchDepth(t *testing.T) {
 	got := debt(a)
 	if len(got) != 1 || !strings.Contains(got[0].Missing, "fetch-depth: 0") {
 		t.Errorf("findings %v, want the one that names fetch-depth: 0", got)
+	}
+	// Its remedy is its own, not that of a counted line.
+	for _, f := range coreapi.CheckRepo(context.Background(), a).Gate {
+		if f.Kind == model.GateCounts && f.Fix != "fetch the history, or set base-ref to a ref this clone has" {
+			t.Errorf("fix %q, want the history's", f.Fix)
+		}
 	}
 	for _, n := range coreapi.CheckRepo(context.Background(), a).NotChecked {
 		if strings.Contains(n.Why, "merge base") {

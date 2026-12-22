@@ -95,6 +95,19 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	if err != nil {
 		return BookReport{}, model.Validation{}, err
 	}
+	repo, err := p.Tree.FS(root)
+	if err != nil {
+		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
+	}
+	_, unknown, refused, err := projectSettings(repo)
+	if err != nil {
+		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
+	}
+	// these come after the report was masked, and quote the file's words
+	for _, f := range append(unknown, refused...) {
+		f.Msg, f.Entity, f.File = rep.names.Mask(f.Msg), rep.names.Mask(f.Entity), rep.names.Mask(f.File)
+		rep.Findings = append(rep.Findings, f)
+	}
 	findings := rep.Findings
 	if written := writtenTables(rep.Dir, rep.files); len(written) > 0 {
 		for i := range written {

@@ -1,0 +1,9 @@
+$ gragas query SELECT $files --param files=a.go
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      --param cannot be named files: $files is the list of the paths
+  given with --file or --files-from
+    gragas query --help
+--- stderr

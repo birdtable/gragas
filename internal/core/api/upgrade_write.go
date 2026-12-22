@@ -24,7 +24,7 @@ import (
 
 // upgradeScope are the files an upgrade of the project in folder may write.
 func upgradeScope(folder string, ua UpgradeAsk) []string {
-	out := []string{placeScope(folder)}
+	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath)}
 	for _, name := range []string{ua.PinFile, ua.Project.Files.Lock, ua.Project.Files.State, ua.Project.Files.Waivers, format.ProjectHistoryFile} {
 		if name != "" {
 			out = append(out, path.Join(folder, name))
@@ -94,7 +94,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
 	files, err := placesOf(r.p.Tree, to)
 	if err != nil {
-		return refusedUpgrade(r.maintainer("to mend release "+to.pin.version), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+		return refusedOver(err, r.maintainer("to mend release "+to.pin.version), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
 	const again = "gragas upgrade"
 	if files, err = r.ask.own(r.p.Tree, l.Root, l.Folder, again).into(ctx, files, held); err != nil {
@@ -165,6 +165,11 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
 	u.targets = append(u.targets, w.lockAt.target(data))
+	if t, c, ok := stateIgnoreWrite(w.r.p.Tree, l.Root, l.Folder); ok {
+		u.targets = slices.Insert(u.targets, 0, t)
+		u.in.Ignore = &c
+		u.inputs = append(u.inputs, model.Input{Path: t.Path})
+	}
 	return u, nil
 }
 

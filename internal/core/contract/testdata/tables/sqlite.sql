@@ -203,6 +203,8 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required INTEGER NOT NULL CHECK (decision_required IN (0, 1)),
   trial_releases INTEGER NOT NULL CHECK (trial_releases >= 1),
   review_days INTEGER NOT NULL CHECK (review_days >= 1),
+  size_guard_tokens INTEGER CHECK (size_guard_tokens >= 1),
+  copy_threshold_rows INTEGER CHECK (copy_threshold_rows >= 1),
   licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code TEXT CHECK (licence_checker_code <> ''),
   licence_presets TEXT CHECK (licence_presets <> ''),

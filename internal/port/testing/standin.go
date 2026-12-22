@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -17,9 +18,11 @@ import (
 // "key", "key severity" or "-key" (off), and the "run" it asks for lists them.
 // The wasm standin of internal/dev/standin gives the same answer to the same
 // request, and the suite of internal/port/contracttest holds the two to the
-// same cases. A test that needs another answer overwrites a field.
+// same cases. It serves the tool versions of its manifest, so a test that needs
+// another version sets Facts.ToolVersions. A test that needs another answer
+// overwrites a field.
 func NewStandinPlugin() *StandinPlugin {
-	return &StandinPlugin{
+	p := &StandinPlugin{
 		Facts: plugin.Tool{
 			Name: "standin", Version: "1.0.0", Tool: "standin", ToolVersions: ">=1.0.0 <2.0.0",
 			Targets: []plugin.Target{plugin.TargetSource},
@@ -28,10 +31,62 @@ func NewStandinPlugin() *StandinPlugin {
 			},
 			Extends: true, Warning: true, ConfigLoadsCode: new(false),
 		},
-		OnPlan: standinPlan, OnEntries: standinEntries, OnFindings: standinFindings,
-		OnRank: standinRank, OnPreset: standinPreset,
+	}
+	p.unserved = p.standinUnserved
+	p.OnPlan = heldTo(p, plugin.OpPlan, standinPlan)
+	p.OnEntries = heldTo(p, plugin.OpEntries, standinEntries)
+	p.OnFindings = heldTo(p, plugin.OpFindings, standinFindings)
+	p.OnRank = heldTo(p, plugin.OpRank, standinRank)
+	p.OnPreset = heldTo(p, plugin.OpPreset, standinPreset)
+	return p
+}
+
+// heldTo is on held to what the standin holds every request to before it
+// answers: what p does not serve is unsupported, and a body that is no request
+// of op is a bug, in that order.
+func heldTo[Q interface{ ToCanon() canon.Value }, A any, P interface {
+	*Q
+	FromCanon(v canon.Value) error
+}](p *StandinPlugin, op plugin.Op, on func(Q) (A, error)) func(Q) (A, error) {
+	return func(in Q) (A, error) {
+		var none A
+		body := in.ToCanon()
+		if err := p.standinUnserved(body); err != nil {
+			return none, err
+		}
+		if err := P(new(Q)).FromCanon(body); err != nil {
+			return none, standinError(plugin.CodeBug, "", "the body is no request of %s: %v", op, err)
+		}
+		return on(in)
 	}
 }
+
+// standinUnserved is the error for a body that names what the standin does not
+// serve: a tool version outside its manifest's range, a target it does not
+// read, a for the contract does not name. A member that is absent or ill-typed
+// is none of them: the body is no request then.
+func (p *StandinPlugin) standinUnserved(body canon.Value) error {
+	o, ok := body.(canon.Object)
+	if !ok {
+		return nil
+	}
+	if v, ok := o["tool_version"].(canon.String); ok {
+		if err := p.standinServes(string(v)); err != nil {
+			return err
+		}
+	}
+	if t, ok := o["target"].(canon.String); ok && t != canon.String(plugin.TargetSource) {
+		return standinError(plugin.CodeUnsupported, "/target", "the standin serves source only")
+	}
+	if f, ok := o["for"].(canon.String); ok && !plugin.For(f).Valid() {
+		return standinError(plugin.CodeUnsupported, "/for", "the standin serves no for %q", string(f))
+	}
+	return nil
+}
+
+// standinConfigs are the names the standin reads its config under, the second
+// one the engine reads as data: a plan given another refuses it with the path.
+func standinConfigs() []string { return []string{"standin.conf", "standin.json"} }
 
 // standinError is a plugin's own error with a path.
 func standinError(code plugin.Code, path, format string, args ...any) error {
@@ -39,9 +94,6 @@ func standinError(code plugin.Code, path, format string, args ...any) error {
 }
 
 func standinPlan(in plugin.PlanRequest) (plugin.PlanResponse, error) {
-	if in.Target != plugin.TargetSource {
-		return plugin.PlanResponse{}, standinError(plugin.CodeUnsupported, "/target", "the standin serves source only")
-	}
 	if in.For == plugin.ForRun {
 		// A run over fixtures checks them, so a proof's pair is judged; a run
 		// over none lists.
@@ -52,6 +104,9 @@ func standinPlan(in plugin.PlanRequest) (plugin.PlanResponse, error) {
 		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "standin", Argv: argv}}}}, nil
 	}
 	for i, c := range in.Config {
+		if names := standinConfigs(); !slices.Contains(names, c.Path) {
+			return plugin.PlanResponse{}, standinError(plugin.CodeRefused, "/config/"+strconv.Itoa(i)+"/path", "the standin reads %s, not %s", strings.Join(names, " or "), c.Path)
+		}
 		if text, isText := textOf(c.Data); isText {
 			if why := standinReaches(text); why != "" {
 				return plugin.PlanResponse{}, standinError(plugin.CodeRefused, "/config/"+strconv.Itoa(i)+"/data", "the standin hands no tool this config: %s", why)
@@ -151,9 +206,6 @@ func entryOf(line, at string) (plugin.Entry, error) {
 }
 
 func standinEntries(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-	if in.Target != plugin.TargetSource {
-		return plugin.EntriesResponse{}, standinError(plugin.CodeUnsupported, "/target", "the standin serves source only")
-	}
 	text, at, err := sourceOf(in)
 	if err != nil {
 		return plugin.EntriesResponse{}, err
@@ -280,4 +332,23 @@ func standinPreset(in plugin.PresetRequest) (plugin.PresetResponse, error) {
 		b.WriteString("\n")
 	}
 	return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: b.String()}}}, nil
+}
+
+// standinServes is nil where the standin serves the tool version v. A version
+// that is not of three parts is judged by its major, as standin.wasm judges it;
+// one with no number for a major is left to the request's own reading.
+func (p *StandinPlugin) standinServes(v string) error {
+	served, err := model.ParseRange(p.Facts.ToolVersions)
+	if err != nil {
+		return fmt.Errorf("the standin's own tool_versions: %w", err)
+	}
+	in, err := model.InRange(served, v)
+	if err != nil {
+		major, _, _ := strings.Cut(v, ".")
+		in, err = model.InRange(served, major+".0.0")
+	}
+	if err == nil && !in {
+		return standinError(plugin.CodeUnsupported, "/tool_version", "the standin serves tool versions %s, not %s", p.Facts.ToolVersions, v)
+	}
+	return nil
 }

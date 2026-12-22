@@ -25,6 +25,9 @@ import (
 // pin at PinFile, read through Project.
 type UpgradeAsk struct {
 	Start, PinFile string
+	// InRulebook says Start holds a rulebook of its own, so check reads that and
+	// no pin there: the upgrade then sends nobody to init (notByInit).
+	InRulebook bool
 	// Version is the release given on the command, "" for none, and
 	// ContentHash the hash its tree must have, "" for none.
 	Version, ContentHash string
@@ -155,13 +158,20 @@ func upgradeEnding(err error) (*model.Refusal, bool, error) {
 	return &r, true, nerr
 }
 
-// readUpgrade reads what an upgrade plans from: the project's pin and records,
+// readUpgrade is what readMove reads. Where it stops on what init would cure, in
+// a folder that holds a rulebook, the stop says so instead (notByInit).
+func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
+	u, err := readMove(ctx, p, who, ua)
+	return u, ua.notByInit(err)
+}
+
+// readMove reads what an upgrade plans from: the project's pin and records,
 // the release its lock holds, what the source lists and withdraws, the
 // installed builds, and the target those choose, held to every record of it;
 // and it makes the files the yes writes, by who. The pin's and the records'
 // digests are taken before the source is read, so a file changed during the
 // fetch is one the plan does not hold.
-func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
+func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
 	if err := ctx.Err(); err != nil {
 		return upgrading{}, err
 	}
@@ -250,8 +260,8 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	}
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
-		Old: bundleBook(from.doc).Rules, New: bundleBook(to.doc).Rules,
-		OldCode: codeOf(from.doc), NewCode: codeOf(to.doc), Changelog: log,
+		Old: from.book.Rules, New: to.book.Rules,
+		OldCode: codeOf(from.code), NewCode: codeOf(to.code), Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
 		Chosen:    t.how, Newer: newer,
 	}
@@ -264,10 +274,10 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	return upgradeGot{in: in, src: src, to: to}, nil
 }
 
-// codeOf is the checker code doc ships, by name, publisher and digest.
-func codeOf(doc mc.BundleDocument) []project.CheckerCode {
-	out := make([]project.CheckerCode, 0, len(doc.CheckerCode))
-	for _, c := range doc.CheckerCode {
+// codeOf is the checker code a release ships, by name, publisher and digest.
+func codeOf(code []mc.CheckerCode) []project.CheckerCode {
+	out := make([]project.CheckerCode, 0, len(code))
+	for _, c := range code {
 		out = append(out, project.CheckerCode{Name: string(c.Name), Publisher: string(c.Publisher), Digest: string(c.Digest)})
 	}
 	return out

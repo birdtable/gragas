@@ -25,6 +25,15 @@ func projectInitWorld(t *testing.T, bundle string) (*porttest.World, model.Root,
 	return projectInitWorldOf(t, tag, "")
 }
 
+// followed is the stand-in bundle, which states no part, with the parts base and
+// std for a project to follow.
+func followed(t *testing.T) string {
+	t.Helper()
+	return strings.Replace(standIn(t), `"layers": [],
+    "parts": []`, `"layers": [{"slug": "base", "name": "Base", "order": 1}],
+    "parts": [{"slug": "base", "name": "Base", "layer": "base", "order": 1}, {"slug": "std", "name": "Standard", "layer": "base", "order": 2}]`, 1)
+}
+
 // projectInitWorldOf is projectInitWorld over the release tree given, whose
 // tag is annotated with the message a release has and names commit ("" for the
 // one the fake names). The form's content hash is the tree's fingerprint.
@@ -59,12 +68,12 @@ func newProjectInit(t *testing.T, w *porttest.World, root model.Root, f coreapi.
 // the lock, the lock naming the release and the digest of its bundle and
 // holding no yes, and appends the yes to the project's history as its first
 // line: who, when, the plan that was accepted and the command. The folder
-// holds no other file than those four.
-// Planted failure: a file written outside the four, a yes in the lock, or a
+// holds no other file than those four and the .gitignore of the state file.
+// Planted failure: a file written outside them, a yes in the lock, or a
 // history without the plan's line.
 func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingElse(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done || out.Nothing {
 		t.Fatalf("outcome = %+v", out)
@@ -83,7 +92,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Fatalf("the lock written does not read: %v", err)
 	}
 	if lock.Version != "0.9.0" || lock.Release != "fixture-parent" || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
-		return f.Path == coreapi.BundlePath && f.Digest == digest.Prefix+digest.Hex([]byte(standIn(t)))
+		return f.Path == coreapi.BundlePath && f.Digest == digest.Prefix+digest.Hex([]byte(followed(t)))
 	}) {
 		t.Errorf("the lock names %s %s and files %+v", lock.Release, lock.Version, lock.Files)
 	}
@@ -107,7 +116,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Error("no state file written")
 	}
 	for _, p := range filesOf(t, w, root) {
-		if !slices.Contains([]string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
+		if !slices.Contains([]string{".gragas/.gitignore", ".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
 			t.Errorf("init wrote %s, which the plan does not name", p)
 		}
 	}
@@ -118,7 +127,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 // leaves the folder as it was.
 func TestProjectInitAPlanFetchesNothingAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
 	out, _ := newProjectInit(t, w, root, f, false).Preview(t.Context())
 	if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), "fetches nothing") {
 		t.Errorf("preview = %+v, want it to say it fetches nothing", out)
@@ -148,7 +157,7 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 	}
 	t.Run("the same release", func(t *testing.T) {
 		t.Parallel()
-		w, root, f := projectInitWorld(t, standIn(t))
+		w, root, f := projectInitWorld(t, followed(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 		before, _ := w.File(root, ".gragas/lock.json")
 		out := again(w, root, f)
@@ -161,7 +170,7 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 	})
 	t.Run("another pin", func(t *testing.T) {
 		t.Parallel()
-		w, root, f := projectInitWorld(t, standIn(t))
+		w, root, f := projectInitWorld(t, followed(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 		before, _ := w.File(root, ".gragas/pin.json")
 		f.Parts = []string{"base", "forms"}
@@ -175,7 +184,7 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 	})
 	t.Run("a history kept and no other file", func(t *testing.T) {
 		t.Parallel()
-		w, root, f := projectInitWorld(t, standIn(t))
+		w, root, f := projectInitWorld(t, followed(t))
 		newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 		for _, p := range []string{".gragas/pin.json", ".gragas/state.json", ".gragas/lock.json"} {
 			if err := w.Ports().Writer.Remove(root, p); err != nil {
@@ -199,10 +208,10 @@ func TestProjectInitTwiceIsDoneWithNothingToDo(t *testing.T) {
 // is not the release's, so nothing is written.
 func TestProjectInitRefusesAReleaseAtAnotherHashAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
 	f.ContentHash = "t2:" + strings.Repeat("0", 64)
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-	if out.Word == model.Done {
+	if out.Word != model.Refused {
 		t.Fatalf("outcome = %+v, want a refusal", out)
 	}
 	if got := filesOf(t, w, root); len(got) != 0 {
@@ -212,7 +221,7 @@ func TestProjectInitRefusesAReleaseAtAnotherHashAndWritesNothing(t *testing.T) {
 
 func TestProjectInitNamesTheFlagOfAFormThatIsWrong(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
 	for flag, edit := range map[string]func(*coreapi.ProjectInit){
 		"--rulebook":     func(f *coreapi.ProjectInit) { f.Rulebook = "" },
 		"--from":         func(f *coreapi.ProjectInit) { f.Source = "" },
@@ -252,7 +261,7 @@ func filesOf(t *testing.T, w *porttest.World, root model.Root) []string {
 // and what is said names the part and never the text.
 func TestProjectInitRefusesASourceThatHoldsASecretAndNeverShowsIt(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
 	for _, src := range []string{"https://user:hunter2@example.com/book.git", "https://example.com/book.git?token=hunter2", "https://user@example.com/book.git"} {
 		g := f
 		g.Source = src
@@ -268,7 +277,7 @@ func TestProjectInitRefusesASourceThatHoldsASecretAndNeverShowsIt(t *testing.T) 
 // them.
 func releaseWithPlugins(t *testing.T) map[string]string {
 	t.Helper()
-	tree, _ := parentRelease(standIn(t))
+	tree, _ := parentRelease(followed(t))
 	tree["plugins/alpha.wasm"] = "alpha wasm bytes"
 	tree["plugins/beta.wasm"] = "beta wasm bytes"
 	return tree
@@ -348,8 +357,8 @@ func TestThePlanListsEachPluginWithItsDigest(t *testing.T) {
 // so nothing states its fingerprint.
 func folderInitWorld(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectInit, string) {
 	t.Helper()
-	w, root, f := projectInitWorld(t, standIn(t))
-	tree, _ := parentRelease(standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
+	tree, _ := parentRelease(followed(t))
 	w.SeedFolderRelease(bookFrom, "v0.9.0", tree)
 	hash := porttest.TreeSum(tree)
 	f.ContentHash = ""
@@ -389,7 +398,7 @@ func TestProjectInitRefusesAVersionsFolderAtAnotherHash(t *testing.T) {
 	w, root, f, _ := folderInitWorld(t)
 	f.ContentHash = "t2:" + strings.Repeat("0", 64)
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-	if out.Word == model.Done {
+	if out.Word != model.Refused {
 		t.Fatalf("outcome = %+v, want a refusal", out)
 	}
 	if got := filesOf(t, w, root); len(got) != 0 {

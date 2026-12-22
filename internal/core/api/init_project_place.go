@@ -14,7 +14,8 @@ import (
 // pin and the state file, and the lock last, which holds each placed file by
 // its digest. own is what is at the files init
 // writes itself. A project init already set up is planned only for a placed
-// file that is gone, and otherwise for nothing. o says where the project is and
+// file that is gone, and otherwise for nothing. Either way the .gitignore of
+// the state file is written where it is missing. o says where the project is and
 // what a refusal of a placed file says to type after.
 func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input) ([]model.Target, model.Plan, error) {
 	made, err := projectOwn(f, own)
@@ -25,6 +26,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	// release is refused as that, not for the files that release placed.
 	if _, err := f.held(own, made); err != nil {
 		return nil, model.Plan{}, err
+	}
+	book := releaseBook(got)
+	if digestIn(own, projectPinPath) == "" || f.replaced != nil {
+		if err := f.unknownNames(book); err != nil {
+			return nil, model.Plan{}, err
+		}
 	}
 	files, err := placesOf(o.tree, got)
 	if err != nil {
@@ -42,8 +49,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
+	if digestIn(own, projectPinPath) == "" {
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
+	}
 	pl.Inputs = slices.Concat(own, inputs)
-	pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
+	pl.Sections = append(pl.Sections, summarySection(f, book))
 	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, err
@@ -54,7 +64,31 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		pl.Delta.Changes, pl.Sections = placed.Changes, placedSection(placed)
 		targets = placed.Targets
 	}
+	if t, c, ok := stateIgnoreWrite(o.tree, o.root, ""); ok {
+		targets = slices.Insert(targets, 0, t)
+		pl.Delta.Changes = append(pl.Delta.Changes, c)
+		pl.Inputs = append(pl.Inputs, model.Input{Path: t.Path})
+	}
 	return targets, pl, nil
+}
+
+// besideBook is what a first pin changes in a folder that keeps a rulebook in
+// its rulebook/ folder, one line, and none where no rulebook is there: check read
+// that rulebook from here, and reads the project once there is a pin. Inside
+// rulebook/ it still reads the rulebook, but not one in the old layout, which has
+// no identity file there.
+func besideBook(tree port.Tree, root model.Root) []string {
+	const reads = "gragas check in this folder reads the project from then on"
+	for _, at := range []struct{ file, line string }{
+		{"rulebook/rulebook.jsonl", reads + ", and the rulebook from inside rulebook/"},
+		{"rulebook/rulebook.yaml", reads + ", and the rulebook from inside rulebook/"},
+		{"rulebook/parts.yaml", reads + ", and not the rulebook in rulebook/"},
+	} {
+		if _, err := tree.Stat(root, at.file); err == nil {
+			return []string{at.line}
+		}
+	}
+	return nil
 }
 
 // lockedTools is the tool files of the lock in the root, none when there is no

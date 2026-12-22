@@ -62,7 +62,18 @@ func TestTheTreeAdapterPassesTheTreeSuite(t *testing.T) {
 		write(t, dir, files)
 		out := t.TempDir()
 		write(t, out, map[string]string{"names": "outside\n"})
-		return newTree(t), dir, contracttest.Outside{File: filepath.Join(out, "names")}
+		tr := newTree(t)
+		at := func(p string) string { return filepath.Join(dir, filepath.FromSlash(p)) }
+		return tr, dir, contracttest.Outside{
+			File:  filepath.Join(out, "names"),
+			Reach: func(reached func(int, string)) { hostfs.OnList(tr, reached) },
+			Remove: func(p string) {
+				if err := os.RemoveAll(at(p)); err != nil {
+					t.Error(err)
+				}
+			},
+			Put: func(p, content string) { write(t, dir, map[string]string{p: content}) },
+		}
 	})
 }
 
@@ -209,4 +220,23 @@ func mustGetwd(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return d
+}
+
+// TestAListThroughAFileIsRefusedAsNotAFolder: the contract row holds the
+// error's operation and path, which a list that lost its entry has too, so the
+// reason is held here, by value.
+func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, map[string]string{"a": "x", "d/b": "x"})
+	tr := newTree(t)
+	root, err := tr.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"a", "a/x", "a/x/y", "d/b", "d/b/z"} {
+		if got, err := tr.List(root, p, model.Every); !errors.Is(err, hostfs.ErrNotFolder) {
+			t.Errorf("List(%q) = %+v, %v, want the not-a-folder refusal", p, got, err)
+		}
+	}
 }

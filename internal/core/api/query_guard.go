@@ -1,0 +1,93 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/asking"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// namedAsk is a query as it runs: what was asked, the name of the saved query
+// it is, if one, and its paths as the project has them.
+type namedAsk struct {
+	q     model.QueryAsk
+	name  string
+	files []string
+}
+
+// guarded resolves the settings of the call, runs q on rb, has judge say what
+// the answer leaves open, and holds the rows of an answer to the size guard. A
+// refused answer has no rows, so it has no cut. judge is nil where there is no
+// project to judge by.
+func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, in namedAsk, judge func(model.QueryAnswer) (model.QueryAnswer, error)) (model.QueryAnswer, error) {
+	q := in.q
+	settings, findings, err := settingsOf(ctx, rb, own, q.Flags)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	a := model.QueryAnswer{Findings: findings}
+	if a.Rows, err = selected(ctx, rb, q, in.name, in.files); err != nil {
+		return model.QueryAnswer{}, err
+	}
+	if judge != nil {
+		if a, err = judge(a); err != nil || a.Refused != "" {
+			return a, err
+		}
+	}
+	if q.Offset > len(a.Rows.Rows) {
+		return model.QueryAnswer{}, pastAnswer(q.Offset, len(a.Rows.Rows))
+	}
+	a.Rows, a.Cut = asking.Guard(a.Rows, q.Offset, settings.SizeGuard.Value)
+	return a, nil
+}
+
+// holdNext marks a cut whose next command would hold a listed name: the
+// command repeats what was typed, and one with a name hidden would not run.
+func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut) {
+	if names == nil || cut == nil {
+		return
+	}
+	cut.NextHidden = holdsName(names, q)
+}
+
+// holdsName says whether what was typed of q holds a listed name.
+func holdsName(names *format.Names, q model.QueryAsk) bool {
+	typed := append([]string{q.SQL}, q.Files...)
+	for _, v := range q.Params {
+		typed = append(typed, v.Name+"="+v.Value)
+	}
+	return slices.ContainsFunc(typed, func(s string) bool { return names.Mask(s) != s })
+}
+
+// settingsOf is SettingsInForce, a value that cannot be held being the
+// query's refusal.
+func settingsOf(ctx context.Context, rb port.Rulebook, own fs.FS, flags map[string]int) (model.Settings, []model.Finding, error) {
+	settings, findings, err := SettingsInForce(ctx, rb, own, flags)
+	if refused, ok := errors.AsType[*settingRefused](err); ok {
+		err = &model.QueryRefused{Err: err, Msg: refused.Msg}
+	}
+	return settings, findings, err
+}
+
+// pastAnswer is the usage of an offset past the rows the answer has.
+func pastAnswer(offset, rows int) error {
+	return &model.QueryUsage{Msg: fmt.Sprintf("--offset %d is past the answer, which has %s", offset, model.Plural(rows, "row"))}
+}
+
+// maskQueryErr is err with each name of the list hidden, also in the words of a
+// refusal, which a command prints by themselves: the engine's can quote a row.
+func maskQueryErr(names *format.Names, err error) error {
+	if usage, ok := errors.AsType[*model.QueryUsage](err); ok && names != nil {
+		return &model.QueryUsage{Msg: names.Mask(usage.Msg)}
+	}
+	if refused, ok := errors.AsType[*model.QueryRefused](err); ok && names != nil {
+		return &model.QueryRefused{Msg: names.Mask(refused.Msg), Err: maskErr(names, refused.Err)}
+	}
+	return maskErr(names, err)
+}
