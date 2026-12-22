@@ -327,3 +327,40 @@ func TestTheReleaseFillsTheInstallAndExtendsLines(t *testing.T) {
 		t.Errorf("Package = %q, %v, want @acme/rules", name, err)
 	}
 }
+
+// TestThePrintedExtendsLineResolvesAfterTheFixtureInstall: the release is put
+// where its install puts it, and the printed line names a file there.
+// Risk: a line a person pastes that their tool cannot resolve.
+func TestThePrintedExtendsLineResolvesAfterTheFixtureInstall(t *testing.T) {
+	t.Parallel()
+	tag, _ := parentRelease(followed(t))
+	tag["package.json"] = `{"name": "@acme/rules", "version": "0.9.0"}`
+	tag["presets/lint.json"] = "{}\n"
+	w, root, f := projectInitWorldOf(t, tag, "")
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	p := wiringPlugin("lint", &plugin.Wiring{
+		Import: &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/presets/lint.json"},
+	})
+	p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint", Version: "1.0.0"}, p)
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), f.Releasing(t.Context(), w.Ports(), root,
+		coreapi.ProjectWiringAsk{Root: root, Tools: []string{"lint"}, Ignore: ".gragas/state.json", Line: markedLine}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	installed := map[string]string{}
+	for file, data := range tag {
+		installed["node_modules/@acme/rules/"+file] = data
+	}
+	after := w.Seed("installed", installed)
+	for _, l := range got.Lines {
+		if l.Kind != model.WiringImport {
+			continue
+		}
+		if _, err := w.Ports().Tree.Read(after, "node_modules/"+l.Text); err != nil {
+			t.Errorf("the printed line %q resolves to no file: %v", l.Text, err)
+		}
+		return
+	}
+	t.Error("no extends line was printed")
+}
