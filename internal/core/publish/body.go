@@ -13,6 +13,9 @@ import (
 // A section's body is Markdown a rulebook wrote, and a docs host may run what
 // it reads there. So the body is written anew from its tree: only what this
 // file writes can stand on the page, and every other character is escaped.
+// Code a host would run, should it see the code end elsewhere, keeps no live
+// character either: only a fence at the top of the body holds such code as it
+// is.
 
 // anchorOf is the anchor a heading of a page gets after those in taken: its
 // slug, numbered as the docs hosts number an equal one.
@@ -27,7 +30,20 @@ type bodyWriter struct{ own map[string]bool }
 func (w bodyWriter) write(src string) string {
 	// a docs host ends a line at a lone CR, which the parser here does not
 	src = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\r", "\n")
-	return w.blocks(markdown.Tree([]byte(src)).Children, "\n\n")
+	var out []string
+	for _, n := range markdown.Tree([]byte(src)).Children {
+		var s string
+		if n.Kind == markdown.CodeNode {
+			// no block holds it, so every host sees where its fence ends
+			s = codeBlock(n.Info, n.Text)
+		} else {
+			s = w.block(n)
+		}
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, "\n\n")
 }
 
 func (w bodyWriter) blocks(nodes []markdown.Node, between string) string {
@@ -55,6 +71,9 @@ func (w bodyWriter) block(n markdown.Node) string {
 	case markdown.QuoteNode:
 		return prefixed(w.blocks(n.Children, "\n\n"), "> ", "> ")
 	case markdown.CodeNode:
+		if live(n.Text) {
+			return preOpen + codeText(strings.TrimSuffix(n.Text, "\n")) + preClose
+		}
 		return codeBlock(n.Info, n.Text)
 	case markdown.BreakNode:
 		return "***"
@@ -113,11 +132,13 @@ func (w bodyWriter) list(n markdown.Node) string {
 }
 
 // item is the blocks of a list's item. A blank line stands between them, or a
-// host may read a line as part of the block above it, a row of a table among
-// them. In a tight list only a list that can interrupt a paragraph, one that
-// begins with words and at 1 if numbered, follows on the next line.
+// host may read a line as part of the block above it. In a tight list only a
+// list that can interrupt a paragraph, one that begins with words and at 1 if
+// numbered, follows on the next line, and never after a table, which would
+// take it for one more row.
 func (w bodyWriter) item(nodes []markdown.Node, between string) string {
 	var b strings.Builder
+	var above markdown.NodeKind
 	for _, n := range nodes {
 		s := w.block(n)
 		if s == "" {
@@ -126,12 +147,13 @@ func (w bodyWriter) item(nodes []markdown.Node, between string) string {
 		interrupts := n.Kind == markdown.ListNode && (strings.HasPrefix(s, "- ") || strings.HasPrefix(s, "1. "))
 		switch {
 		case b.Len() == 0:
-		case interrupts:
+		case interrupts && above != markdown.TableNode:
 			b.WriteString(between)
 		default:
 			b.WriteString("\n\n")
 		}
 		b.WriteString(s)
+		above = n.Kind
 	}
 	return b.String()
 }
@@ -259,9 +281,56 @@ func longestRun(s string, mark rune) int {
 	return longest
 }
 
+// The only tags a body is written with.
+const (
+	codeOpen  = "<code>"
+	codeClose = "</code>"
+	preOpen   = "<pre><code>"
+	preClose  = "</code></pre>"
+)
+
+var (
+	// moduleCode is a line of code that begins as a module's does, after any
+	// marks of a quote or a list.
+	moduleCode  = regexp.MustCompile(`(?m)^(?:[ \t]|> ?|[-*] |\d+\. )*(?:import|export)\b`)
+	moduleStart = regexp.MustCompile(`^ *(?:import|export)\b`)
+)
+
+// live is whether a host would run code it did not see as code.
+func live(code string) bool {
+	return strings.ContainsAny(code, "<{}") || moduleCode.MatchString(code)
+}
+
+// codeText is code on one line for a host to show between the tags: letters,
+// digits and single spaces as they are, and every other character as a
+// reference, so that no mark is left to read.
+func codeText(code string) string {
+	first := -1 // the letter that would begin a module's line
+	if moduleStart.MatchString(code) {
+		first = len(code) - len(strings.TrimLeft(code, " "))
+	}
+	var b strings.Builder
+	last := rune(0)
+	for i, r := range code {
+		switch {
+		case i != first && (unicode.IsLetter(r) || unicode.IsDigit(r)):
+			b.WriteRune(r)
+		case r == ' ' && last != ' ' && last != '\n':
+			b.WriteByte(' ')
+		default:
+			b.WriteString("&#" + strconv.Itoa(int(r)) + ";")
+		}
+		last = r
+	}
+	return b.String()
+}
+
 func codeSpan(code string, cell bool) string {
 	if code == "" {
 		return ""
+	}
+	if live(code) {
+		return codeOpen + codeText(code) + codeClose
 	}
 	if cell && strings.Contains(code, `\|`) {
 		// no escape keeps this pipe in its cell, so the code goes out as text
