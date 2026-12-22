@@ -245,7 +245,7 @@ func fakeGragasModule(t *testing.T) (stateVar, src string) {
 // the member is stamped on the gragas it builds as main's callLimit, and the
 // member says the limit and how long preset --check ran; with none, nothing
 // is stamped, and the binary holds the product's limit. Risk: a test that
-// asks for its own bound runs a gragas held to the product's 5 s anyway, so
+// asks for its own bound runs a gragas held to the product's limit anyway, so
 // load still turns a correct preset red; or the gate's own run, which asks
 // none, is stamped. The row with no limit is the in-test control: the fake
 // answers its plain sentence, with no limit in it.

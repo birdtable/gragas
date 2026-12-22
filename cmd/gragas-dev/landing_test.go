@@ -364,7 +364,7 @@ func TestLandingMembersStopsWhenItIsStopped(t *testing.T) {
 // TestLandingMembersGivesEachMemberTheCallLimit: landing members with -call-limit gives each member's task CALL_LIMIT on
 // its command line, the duration as Go writes it, and with none gives none. Risk: the members run with the environment
 // cut to the allowlist, so a limit on task landing's own command line reaches no member, and the rulebook member's
-// gragas check holds each plugin call to the product's 5 s on a loaded runner, red over a correct rulebook. The row
+// gragas check holds each plugin call to the product's limit on a loaded runner, red over a correct rulebook. The row
 // with no limit is the in-test control: the same members, called with no variable.
 func TestLandingMembersGivesEachMemberTheCallLimit(t *testing.T) {
 	t.Parallel()

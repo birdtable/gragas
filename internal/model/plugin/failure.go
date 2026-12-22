@@ -103,7 +103,11 @@ func (e *LimitError) Error() string {
 		}
 		return msg
 	}
-	return "the plugin's call went over its limit of " + string(e.What)
+	msg := "the plugin's call went over its limit of " + string(e.What)
+	if e.What == LimitTime {
+		msg += "; the machine may be busy, so run it again; if it ends the same way each time, the plugin is at fault"
+	}
+	return msg
 }
 
 // AnswerError is an answer that fails its schema or a rule of the wire.

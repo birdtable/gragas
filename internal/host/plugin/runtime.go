@@ -19,11 +19,13 @@ import (
 const (
 	// TimeLimit is how long one call may run, from the start of its
 	// instance to the end of its run, measured by the wall clock; the
-	// module's compile at Open is outside it. It is the product's, and main
+	// module's compile at Open is outside it. It ends a loop that never does, and
+	// is long enough that a busy machine does not end a call that is only
+	// slow. It is the product's, and main
 	// sets no other: Config.TimeLimit sets one only for a test, in process or
 	// by a binary a test's build stamped (gragas-dev preset-plugins
 	// -call-limit), which no release build does.
-	TimeLimit = 5 * time.Second
+	TimeLimit = 30 * time.Second
 	// MemoryLimit is the most linear memory one instance may hold, in bytes.
 	MemoryLimit = 256 << 20
 	// ResponseLimit is the most bytes a module may write to stdout in one call.

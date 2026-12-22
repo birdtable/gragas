@@ -71,7 +71,7 @@ func callLimitTasks(taskfile string) map[string][]string {
 // callLimitTaskfileProblems is what is wrong with a Taskfile's text for the call limit: a task that runs gragas check or
 // preset itself, with no limit stamped; a gragas-dev command that builds gragas for a real preset check, or runs members
 // that do, without the run's CALL_LIMIT; and a re-entry of task into a tier that reaches such a check without passing
-// CALL_LIMIT on. Risk: a CI landing sets CALL_LIMIT and a member's gragas holds each plugin call to the product's 5 s on
+// CALL_LIMIT on. Risk: a CI landing sets CALL_LIMIT and a member's gragas holds each plugin call to the product's limit on
 // a loaded runner, red over a correct rulebook, as a landing's rulebook member was.
 func callLimitTaskfileProblems(taskfile string) []string {
 	tasks := callLimitTasks(taskfile)

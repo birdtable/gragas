@@ -321,7 +321,7 @@ const ownLimit = 200 * time.Millisecond
 // an endless loop of either ends over the time limit. The caller's context
 // has no deadline, so the call can end only on its own, and how long the loop
 // takes to stop decides nothing. That a context ending stops an endless loop
-// is C24's. Each call has a host of its own (atStart). Risk: the field set
+// is C24's. The loop's next call ends the same way. Each call has a host of its own (atStart). Risk: the field set
 // and a call still held to the product's limit, so a test that sets it waits,
 // and fails, as before. Planted red: either call made with callContext in
 // place of the host's limit starts under a deadline TimeLimit away.
@@ -365,6 +365,9 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 				t.Errorf("%s of an endless loop = %v; want over the time limit", name, err)
 			}
 			at.heldTo(t, name, limitAtCall)
+			if err := call(t.Context()); limitOf(err) != plugin.LimitTime {
+				t.Errorf("the next %s of an endless loop = %v; want over the time limit again", name, err)
+			}
 		})
 	}
 }

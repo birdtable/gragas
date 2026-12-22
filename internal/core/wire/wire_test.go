@@ -397,7 +397,7 @@ func TestTheResultsOfARequestAreHeldToTheContract(t *testing.T) {
 // over is taken.
 // boundary: MaxEntriesInput
 // Risk: a plugin is asked to read a megabyte of entries and runs out its
-// call's five seconds, where it should have been refused at once.
+// call's time, where it should have been refused at once.
 func TestAnEntriesRequestIsCappedAt64KiBBeforeThePluginIsReached(t *testing.T) {
 	t.Parallel()
 	c := codec(t)

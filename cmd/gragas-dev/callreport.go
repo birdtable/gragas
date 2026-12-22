@@ -15,10 +15,10 @@ import (
 // held to this one by its test).
 const callReportName = "gragas-call-report.json"
 
-// productCallLimit is the plugin host's TimeLimit, the time a person's run
-// gives one call (internal/host/plugin, held to it by the test): a CI run
-// holds a call longer, so a call past this lands green, and is warned of.
-const productCallLimit = 5 * time.Second
+// slowCallWarning is the time past which a call is warned of. It is below the
+// plugin host's TimeLimit, which ends a call: a call near that limit lands
+// green, and on a busier machine it would not.
+const slowCallWarning = 5 * time.Second
 
 // stamps are what buildGragas stamps on main: the call limit, none at zero,
 // and the call report's path, none when empty.
@@ -52,7 +52,7 @@ var reportWord = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // reportLine: the plugin, the operation and the time in nanoseconds, a tab
 // between each, and a newline. It names the slowest call's plugin,
 // operation and time, and adds a GitHub ::warning when the time is past the
-// product's limit. It is never red: a report that is missing or unread is
+// warning's threshold. It is never red: a report that is missing or unread is
 // said and the run's code stands.
 func slowestLines(raw []byte, err error) []string {
 	const lead = "gragas-dev run-gragas: "
@@ -69,8 +69,8 @@ func slowestLines(raw []byte, err error) []string {
 	}
 	plugin, op, took := f[0], f[1], time.Duration(ns)
 	lines := []string{fmt.Sprintf("%sslowest plugin call: %s %s took %s", lead, plugin, op, took)}
-	if took > productCallLimit {
-		lines = append(lines, fmt.Sprintf("::warning title=slow plugin call::%s's %s call took %s, past the %s a person's run gives one call", plugin, op, took, productCallLimit))
+	if took > slowCallWarning {
+		lines = append(lines, fmt.Sprintf("::warning title=slow plugin call::%s's %s call took %s, past %s", plugin, op, took, slowCallWarning))
 	}
 	return lines
 }
