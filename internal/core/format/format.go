@@ -24,6 +24,9 @@ import (
 // not run.
 const NamesNoticeFile = "names check"
 
+// NamesUnlisted is that notice's words where no names list was given.
+const NamesUnlisted = "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"
+
 // The two files this part reads, and the schemas that hold them.
 const (
 	IdentityFile    = "rulebook.yaml"
@@ -316,7 +319,7 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	out.Doubled = map[string]Site{}
 	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: &out, ids: map[model.RuleID]string{}, refs: &[]ref{}, slugs: &[]slugRef{}, cites: &[]citeRef{}, prose: &[]proseItem{}, opts: opts}
 	if opts.Names == nil {
-		out.Notices = append(out.Notices, Finding{File: NamesNoticeFile, Msg: "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"})
+		out.Notices = append(out.Notices, Finding{File: NamesNoticeFile, Msg: NamesUnlisted})
 	}
 	return out, r.loadRest(out.Book.Structure)
 }

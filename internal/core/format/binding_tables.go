@@ -2,11 +2,8 @@ package format
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -43,7 +40,7 @@ func readPairs(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
 	return nil
 }
 
-func readBindings(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+func readBindings(ctx context.Context, rb port.Rulebook, x *ruleIndex, decode JSONDecoder) error {
 	rows, err := ask(ctx, rb, "bindings", bindingsQuery, bindingColumns()...)
 	if err != nil {
 		return err
@@ -53,7 +50,7 @@ func readBindings(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
 		if err != nil {
 			return err
 		}
-		b, err := bindingRow(r)
+		b, err := bindingRow(r, decode)
 		if err != nil {
 			return err
 		}
@@ -64,7 +61,7 @@ func readBindings(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
 
 // bindingRow is one row of bindingsQuery as a binding. Its value and options
 // are kept as written and not interpreted, since link owns what they mean.
-func bindingRow(r []string) (model.Binding, error) {
+func bindingRow(r []string, decode JSONDecoder) (model.Binding, error) {
 	cell := map[string]string{}
 	for i, name := range bindingColumns() {
 		cell[name] = r[i]
@@ -84,10 +81,10 @@ func bindingRow(r []string) (model.Binding, error) {
 			return b, err
 		}
 	}
-	if b.Value, err = jsonValue("entry_value", cell["entry_value"]); err != nil {
+	if b.Value, err = jsonValue(decode, "entry_value", cell["entry_value"]); err != nil {
 		return b, err
 	}
-	options, err := jsonValue("options", cell["options"])
+	options, err := jsonValue(decode, "options", cell["options"])
 	if err != nil {
 		return b, err
 	}
@@ -109,40 +106,14 @@ func number(table, column, text string) (int, error) {
 	return n, nil
 }
 
-// jsonValue is the value of a JSON cell, nil for NULL. A whole number is an
-// int64 and any other a float64.
-func jsonValue(column, text string) (any, error) {
+// jsonValue is the value of a JSON cell of bindings, nil for NULL.
+func jsonValue(decode JSONDecoder, column, text string) (any, error) {
 	if text == "" {
 		return nil, nil
 	}
-	d := json.NewDecoder(strings.NewReader(text))
-	d.UseNumber()
-	var v any
-	if err := d.Decode(&v); err != nil {
-		return nil, fmt.Errorf("%w: bindings has %q in %s, which is not JSON", ErrBadTables, text, column)
+	v, err := decode(text)
+	if err != nil {
+		return nil, fmt.Errorf("%w: bindings has %q in %s, which is not JSON: %w", ErrBadTables, text, column, err)
 	}
-	return plainNumbers(v), nil
-}
-
-func plainNumbers(v any) any {
-	switch x := v.(type) {
-	case json.Number:
-		if n, err := x.Int64(); err == nil {
-			return n
-		}
-		f, _ := x.Float64() // the decoder took it for a number
-		return f
-	case []any:
-		out := slices.Clone(x)
-		for i := range out {
-			out[i] = plainNumbers(out[i])
-		}
-		return out
-	case map[string]any:
-		for k := range x {
-			x[k] = plainNumbers(x[k])
-		}
-		return x
-	}
-	return v
+	return v, nil
 }

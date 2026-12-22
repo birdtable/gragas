@@ -16,6 +16,10 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// TablesEntity is the entity of the finding that says the store refused a
+// rulebook's table files.
+const TablesEntity = "rulebook tables"
+
 // ValidateRulebook loads the rulebook's files into the store with the
 // published tables, every rule over them (contract.TableChecks) and the standing
 // definitions, which read the published tables alone (the views that answer
@@ -78,7 +82,7 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root) ([]model
 		if dir != "" {
 			msg = dir + ": " + msg
 		}
-		return []model.Finding{{Entity: "rulebook tables", Msg: msg}}, nil
+		return []model.Finding{{Entity: TablesEntity, Msg: msg}}, nil
 	}
 	return nil, nil
 }

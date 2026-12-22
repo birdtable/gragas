@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -121,6 +122,13 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, err
 	}
+	// A folder that holds the rulebook table's file is a rulebook in the store form.
+	switch dir, err := format.FindTables(p.Tree, root, contract.TableFiles()["rulebook"]); {
+	case err == nil:
+		return loadTableBook(ctx, p, root, dir, heldNames{names, notice}, compose)
+	case !errors.Is(err, format.ErrNoBook):
+		return BookReport{}, maskErr(names, err)
+	}
 	l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names, Statements: statements})
 	if nr, ok := errors.AsType[*format.NotReady](err); ok {
 		return BookReport{Dir: l.Dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, nr))
@@ -141,7 +149,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	listed, unlisted := handWrittenFindings(ctx, p, root, l)
+	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(l.Dir, format.IdentityFile))
 	found, notices = append(found, listed...), append(notices, unlisted...)
 	tracked, untracked := trackedBuildFindings(ctx, p, root, l)
 	found, notices = append(found, tracked...), append(notices, untracked...)

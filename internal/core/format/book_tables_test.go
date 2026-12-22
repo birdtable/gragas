@@ -137,8 +137,40 @@ func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[str
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	got, err := LoadTables(context.Background(), p.Tree, root, "", load, maxBytes)
+	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON}, maxBytes)
 	return got.Book, w, err
+}
+
+// decodeJSON stands for the caller's decoder.
+func decodeJSON(text string) (any, error) {
+	d := json.NewDecoder(strings.NewReader(text))
+	d.UseNumber()
+	var v any
+	err := d.Decode(&v)
+	return wholeNumbers(v), err
+}
+
+func wholeNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		if n, err := x.Int64(); err == nil {
+			return n
+		}
+		f, err := x.Float64()
+		if err != nil {
+			return x.String()
+		}
+		return f
+	case []any:
+		for i := range x {
+			x[i] = wholeNumbers(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = wholeNumbers(x[k])
+		}
+	}
+	return v
 }
 
 // targetOf is the YAML loader's rule as the target holds it. Each change is
@@ -292,8 +324,20 @@ func TestBadTablesAreRefused(t *testing.T) {
 			r.Columns = []string{"standing", "rule_id"}
 			m[standingQuery] = r
 		}), "rule_standing answered the columns"},
+		{"a pair number that is no number", edit(func(m map[string]model.StoreRows) { push(m, pairsQuery, "a.b.1", "one", "go") }), `example_pairs has "one" in number`},
+		{"a binding of a rule the rules table lacks", edit(func(m map[string]model.StoreRows) { push(m, bindingsQuery, bindingCells("x.y.9", model.Binding{})...) }), `bindings has a row for the rule "x.y.9"`},
+		{"options that are no mapping", edit(func(m map[string]model.StoreRows) {
+			cells := bindingCells("a.b.1", model.Binding{})
+			cells[5] = "[1]"
+			push(m, bindingsQuery, cells...)
+		}), "options that are no mapping"},
+		{"a value that is not JSON", edit(func(m map[string]model.StoreRows) {
+			cells := bindingCells("a.b.1", model.Binding{})
+			cells[4] = "{"
+			push(m, bindingsQuery, cells...)
+		}), "which is not JSON"},
 		{"a rule twice", edit(func(m map[string]model.StoreRows) {
-			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil)
+			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil)
 		}), `the rule "a.b.1" twice`},
 		{"reasoning twice", edit(func(m map[string]model.StoreRows) {
 			push(m, reasoningQuery, "a.b.1", nil, nil)
@@ -429,7 +473,7 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, "", load, 8)
+	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, "", TableStore{Load: load, Value: decodeJSON}, 8)
 	const want = "reading the rulebook's table file c.jsonl: read c.jsonl: it is over the 4 bytes allowed"
 	if err == nil || !strings.Contains(err.Error(), want) || len(w.StoreLoaded()) != 0 {
 		t.Errorf("%v, %d loads; want refused saying %q and nothing loaded", err, len(w.StoreLoaded()), want)
@@ -608,7 +652,7 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	got, err := LoadTables(context.Background(), p.Tree, root, "book", load, roomyTotal)
+	got, err := LoadTables(context.Background(), p.Tree, root, "book", TableStore{Load: load, Value: decodeJSON}, roomyTotal)
 	if err != nil {
 		t.Fatal(err)
 	}

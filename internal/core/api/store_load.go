@@ -2,6 +2,10 @@ package coreapi
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -14,8 +18,46 @@ import (
 // checks the contract context declares and the views the link context keeps,
 // which only core/api may bring together (arch.ports.6).
 func storeLoad(p port.Ports) format.StoreLoad {
-	definitions := link.Definitions()
+	definitions := link.StandingDefinitions()
 	return func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, contract.Tables(), contract.TableChecks(), definitions, files)
 	}
+}
+
+// jsonValue is the decoder of the tables' JSON cells (format.JSONDecoder).
+func jsonValue(text string) (any, error) {
+	d := json.NewDecoder(strings.NewReader(text))
+	d.UseNumber()
+	var v any
+	if err := d.Decode(&v); err != nil {
+		return nil, fmt.Errorf("decode: %w", err)
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return nil, fmt.Errorf("decode: more than one value")
+	}
+	return plainNumbers(v), nil
+}
+
+// plainNumbers is v with each number an int64, or a float64 where it is none.
+func plainNumbers(v any) any {
+	switch x := v.(type) {
+	case json.Number:
+		if n, err := x.Int64(); err == nil {
+			return n
+		}
+		f, err := x.Float64()
+		if err != nil {
+			return x.String() // past what a float64 holds: kept as written
+		}
+		return f
+	case []any:
+		for i := range x {
+			x[i] = plainNumbers(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = plainNumbers(x[k])
+		}
+	}
+	return v
 }

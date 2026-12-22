@@ -53,10 +53,21 @@ const (
 //	}
 type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error)
 
+// JSONDecoder is the value of a JSON text, a whole number as an int64 and any
+// other as a float64. The format context reads no JSON of its own, so its
+// caller gives this.
+type JSONDecoder func(text string) (any, error)
+
+// TableStore is what LoadTables reads the tables with.
+type TableStore struct {
+	Load  StoreLoad
+	Value JSONDecoder
+}
+
 // LoadTables builds the format context's view of the rulebook at root from its
 // tables. dir is the rulebook's folder under root (FindTables). It lists the
 // folder through the Tree, reads each table file once, judged, and hands their
-// bytes to the Store by load. The answer holds the folder and the files
+// bytes to the Store by store.Load. The answer holds the folder and the files
 // read. The book holds its
 // identity, its vocabulary, terms, sources and decisions, and each rule with its tag rows
 // and its standing. It holds no layer, part or concern, and
@@ -66,7 +77,7 @@ type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook
 // contract context's contract.MaxDocument, the most a document read from
 // outside may hold, which this context cannot import. Each read is bounded by
 // what is left of it, so no more is ever held.
-func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string, load StoreLoad, maxBytes int64) (out Loaded, err error) {
+func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string, store TableStore, maxBytes int64) (out Loaded, err error) {
 	if maxBytes < 0 {
 		return Loaded{}, fmt.Errorf("the rulebook's tables were given a byte cap of %d, which is below zero", maxBytes)
 	}
@@ -74,7 +85,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err != nil {
 		return Loaded{}, err
 	}
-	rb, err := load(ctx, files)
+	rb, err := store.Load(ctx, files)
 	if err != nil {
 		return Loaded{}, fmt.Errorf("loading the rulebook's tables: %w", err)
 	}
@@ -83,10 +94,13 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err != nil {
 		return Loaded{}, err
 	}
-	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readPairs, readBindings, readStanding} {
+	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readPairs, readStanding} {
 		if err := step(ctx, rb, rules); err != nil {
 			return Loaded{}, err
 		}
+	}
+	if err := readBindings(ctx, rb, rules, store.Value); err != nil {
+		return Loaded{}, err
 	}
 	id, err := readIdentity(ctx, rb)
 	if err != nil {
