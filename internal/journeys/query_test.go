@@ -251,8 +251,10 @@ func TestTheQueryGoldens(t *testing.T) {
 
 // TestAQuerySaysNoListedName: with a names list held, a name of it in a cell,
 // in a column's name, in the words the engine refuses a query with or in a
-// path a query is asked about is hidden, on a terminal and in the document.
-// Risk: query prints what every other command hides.
+// path a query is asked about is hidden, on a terminal and in the document. A
+// cut answer whose next command would hold one writes no command.
+// Risk: query prints what every other command hides. Planted: the refusal's
+// own words handed on as the engine gives them.
 func TestAQuerySaysNoListedName(t *testing.T) {
 	t.Parallel()
 	const listed = "zebraword"
@@ -276,6 +278,20 @@ func TestAQuerySaysNoListedName(t *testing.T) {
 			r := queryRun(t, dir, env, "", args...)
 			if said := r.stdout + r.stderr; r.code != c.code || strings.Contains(said, listed) || !strings.Contains(said, "name>") && !strings.Contains(said, "name\\u003e") {
 				t.Errorf("%s, %q: exit %d, want %d and the name hidden\n%s", what, args, r.code, c.code, said)
+			}
+		}
+	}
+	for what, args := range map[string][]string{
+		"in the query": {"SELECT rule_id, 1 AS " + listed + " FROM rules ORDER BY rule_id"},
+		"in --param":   {"SELECT rule_id FROM rules WHERE rule_id <> $who ORDER BY rule_id", "--param", "who=" + listed},
+		"in --file":    {"SELECT rule_id FROM rules WHERE NOT list_contains($files, rule_id) ORDER BY rule_id", "--file", listed},
+	} {
+		args = append(args, "--size-guard", "1")
+		for _, args := range [][]string{args, append(slices.Clone(args), "--json")} {
+			r := queryRun(t, dir, env, "", args...)
+			said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
+			if r.code != 0 || strings.Contains(said, listed) || !strings.Contains(said, "the same command with --offset 1") {
+				t.Errorf("a cut answer, the name %s, %q: exit %d, want 0, no name and no command\n%s", what, args, r.code, said)
 			}
 		}
 	}

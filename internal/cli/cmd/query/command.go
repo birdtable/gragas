@@ -147,9 +147,14 @@ func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.Que
 	end := kit.Ending{Word: model.Done, What: what, Lead: lead(a)}
 	if left > 0 {
 		end.What += fmt.Sprintf("; %d left out: the answer is about %d tokens, over the %d-token guard", left, cut.Tokens, cut.Limit)
-		next, err := s.Line(again(c, s, sql, in, cut.From+n))
-		if err != nil {
-			next = fmt.Sprintf("the same command with --%s %d (%s)", fromFlag, cut.From+n, err)
+		next := fmt.Sprintf("the same command with --%s %d", fromFlag, cut.From+n)
+		if !cut.NextHidden {
+			line, err := s.Line(again(c, s, sql, in, cut.From+n))
+			if err == nil {
+				next = line
+			} else {
+				next += fmt.Sprintf(" (%s)", err)
+			}
 		}
 		end.Next, doc.Cut.Next = next, next
 	}
