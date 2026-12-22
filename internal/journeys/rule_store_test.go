@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -175,6 +176,47 @@ func TestTheRuleEditAndRetireGoldens(t *testing.T) {
 		{"rule-retire-apply-80", []string{"retire", "go.errors.2", "--replaced-by", "go.errors.1", "--apply"}},
 	} {
 		r := ruleRun(t, dir, tc.args...)
+		uitest.Golden(t, tc.name, scrub(transcript(append([]string{"rule"}, tc.args...), r), dir))
+	}
+}
+
+// TestTheRulePromoteAndDemoteGoldens: rule promote puts a must rule that holds
+// a source and an example pair on trial, on a decision of the rulebook, and
+// rule demote takes it back, each plan shown and each applied, with every flag
+// the two words take. Each golden is new and is
+// read by a reviewer in the diff before it lands.
+// Risk: the plan of a step a rule takes, or its report once written, changes
+// shape unseen, or a flag of the two words is never run.
+func TestTheRulePromoteAndDemoteGoldens(t *testing.T) {
+	t.Parallel()
+	dir := newFolder(t)
+	if r := fixedClockRun(t, dir, "80", append([]string{"init"}, append(initFlags(), "--part", "go", "--apply")...)...); r.code != 0 {
+		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	if r := ruleRun(t, dir, "new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must", "--apply"); r.code != 0 {
+		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	for name, row := range map[string]string{
+		"sources.jsonl":       `{"source_id":"go-blog","kind":"standard","title":"The Go blog","locator":"https://go.dev/blog","verified":"2026-11-02"}`,
+		"rule_sources.jsonl":  `{"rule_id":"go.errors.1","n":1,"source_id":"go-blog","backs":"statement"}`,
+		"example_pairs.jsonl": `{"rule_id":"go.errors.1","number":1,"target":"source"}`,
+		"decisions.jsonl":     `{"decision_id":"wrap","title":"Wrap","text":"Wrap errors.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"sam","decided_on":"2026-11-02"}`,
+	} {
+		filestest.WriteFile(t, filepath.Join(dir, name), []byte(row+"\n"))
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"rule-promote-80", []string{"promote", "go.errors.1", "--decision", "wrap"}},
+		{"rule-promote-apply-80", []string{"promote", "go.errors.1", "--decision", "wrap", "--apply"}},
+		{"rule-demote-80", []string{"demote", "go.errors.1", "--reason", "superseded"}},
+		{"rule-demote-apply-80", []string{"demote", "go.errors.1", "--reason", "superseded", "--apply"}},
+	} {
+		r := ruleRun(t, dir, tc.args...)
+		if r.code != 0 && slices.Contains(tc.args, "--apply") {
+			t.Fatalf("%s: exit %d\n%s%s", tc.name, r.code, r.stdout, r.stderr)
+		}
 		uitest.Golden(t, tc.name, scrub(transcript(append([]string{"rule"}, tc.args...), r), dir))
 	}
 }
