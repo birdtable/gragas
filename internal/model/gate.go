@@ -207,7 +207,8 @@ const (
 	// GateInstalledFileDiffers is a file the lock holds a digest for that the
 	// project's copy holds with another digest, or does not hold: a file of the
 	// release in the project's installed build, or one init placed below
-	// .gragas/presets. A file that is gone is a loss of enforcement as an edited
+	// .gragas/presets; or a placed file that is not what the release and the
+	// project's own settings make now. A file that is gone is a loss of enforcement as an edited
 	// one is. The CI line init prints fails on it, as on GateUpgradeOwed.
 	GateInstalledFileDiffers GateKind = "installed-file-differs"
 	// GateUntestedVersion is a tool the run found at a version the pinned

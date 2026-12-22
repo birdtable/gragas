@@ -45,8 +45,8 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 	if err != nil {
 		c.unchecked("the files below " + path.Join(l.Folder, ".gragas", presetsDir) + " were not checked: " + err.Error())
 	}
-	lock := l.Records.Lock
-	held := lock != nil && slices.ContainsFunc(lock.Tools, func(f model.LockFile) bool { return project.Placed(f.Path) })
+	rec := l.Records.Lock
+	held := rec.ReleaseVersion() != "" && slices.ContainsFunc(rec.Tools, func(f model.LockFile) bool { return project.Placed(f.Path) })
 	switch {
 	case len(kept) == 0 && !held:
 		return c.out, nil
@@ -55,7 +55,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 			return l.PinPath + " names a folder, and only a release places a file in a project"
 		})
 		return c.out, nil
-	case lock.ReleaseVersion() == "":
+	case rec.ReleaseVersion() == "":
 		c.unread(kept, func(string, string) string {
 			return "the project has no lock, which holds each placed file by its digest"
 		})
