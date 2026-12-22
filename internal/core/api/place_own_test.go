@@ -339,11 +339,25 @@ func TestAProjectsOwnSettingsThatAreNoPlainFileAreNotRead(t *testing.T) {
 // TestAFileTheLockHoldsAsPlacedIsNotTheProjectsOwn: a lock that holds
 // project.json as a file gragas placed, under a release that merges the
 // project's own at that path, is refused by name, for the run would take away
-// what it had just merged. Risk: a setting that holds for one run alone.
+// what it had just merged. A lock that holds it in other letter case is refused
+// the same, since a disk that folds names has one file at both. Risk: a setting
+// that holds for one run alone, or gragas's own file read as the project's.
 func TestAFileTheLockHoldsAsPlacedIsNotTheProjectsOwn(t *testing.T) {
 	t.Parallel()
+	for _, held := range []string{ownAt, ".gragas/presets/standin/Project.JSON"} {
+		t.Run(held, func(t *testing.T) {
+			t.Parallel()
+			isHeldAsPlaced(t, held)
+		})
+	}
+}
+
+// isHeldAsPlaced fails t unless project.json is refused under a lock that holds
+// the path held.
+func isHeldAsPlaced(t *testing.T, held string) {
+	t.Helper()
 	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn()}
-	lock := strings.Replace(presetHolds(t, u, ""), `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(ownText))+`","path":"`+ownAt+`"}]`, 1)
+	lock := strings.Replace(presetHolds(t, u, ""), `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(ownText))+`","path":"`+held+`"}]`, 1)
 	u.files = map[string]string{upLock: lock, ownAt: ownText}
 	u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { joins(w, rootOf(t, w)) }
 	w, root, _, change := presetIn(t, u)

@@ -28,6 +28,8 @@ type toPlace struct {
 	// merges is, by tool, the file of the project's own that the release's
 	// plugin merges into one it places.
 	merges map[string]plugin.Merge
+	// targets are, by tool, what the plugin the release ships for it reads.
+	targets map[string][]plugin.Target
 	// tested is the release's tested set, which chooses a tool's plugin.
 	tested *model.Tested
 	// inputs are the project's own files that were looked for, one that is
@@ -109,7 +111,9 @@ func (o ownSettings) into(ctx context.Context, from toPlace, held []model.LockFi
 	return from, nil
 }
 
-// read is the settings file name of tool, and whether the project keeps one.
+// read is the settings file name of tool, and whether the project keeps one. A
+// path the lock holds is this one also where only its letters' case differs, for
+// a disk that folds names has one file at both.
 func (o ownSettings) read(tool, name string, held []model.LockFile) (ownFile, bool, error) {
 	at := path.Join(".gragas", presetsDir, tool, name)
 	f := ownFile{path: path.Join(o.folder, at), data: []byte{}}
@@ -123,7 +127,7 @@ func (o ownSettings) read(tool, name string, held []model.LockFile) (ownFile, bo
 		}
 		return f, false, fmt.Errorf("%s could not be read: %w", f.path, err)
 	}
-	if slices.ContainsFunc(held, func(h model.LockFile) bool { return h.Path == at }) {
+	if slices.ContainsFunc(held, func(h model.LockFile) bool { return model.SameName(h.Path, at) }) {
 		return f, false, &apply.RefusedError{Reason: f.path + " is where the project keeps its own settings for " + tool + ", and the lock holds it as a file gragas placed",
 			Hint: "move " + f.path + " away, type " + o.again + ", then put it back"}
 	}
