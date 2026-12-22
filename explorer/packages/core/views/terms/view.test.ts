@@ -94,11 +94,11 @@ describe("the terms a rule uses (gragas#1685, line 1)", () => {
       const fromTerms = view.rows
         .filter((r) => r.usedBy.includes(rule.id))
         .map((r) => r.slug);
-      expect(termsUsedBy(bundle, rule.id)).toEqual(fromTerms);
+      expect(termsUsedBy(rows.rows, rule.id)).toEqual(fromTerms);
     }
   });
 
-  it("is empty for a rule the bundle does not hold", () => {
-    expect(termsUsedBy(bundle, "no.such.rule")).toEqual([]);
+  it("is empty for a rule the rows do not hold", () => {
+    expect(termsUsedBy(rows.rows, "no.such.rule")).toEqual([]);
   });
 });

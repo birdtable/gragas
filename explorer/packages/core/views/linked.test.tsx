@@ -19,8 +19,8 @@ afterEach(() => {
 
 const region = {
   state: "ready",
-  file: "bundle.json",
-  value: bundleOf(),
+  file: "rows.json",
+  value: rowsOf(),
 } as const;
 const retry = (): void => undefined;
 const draw = (id: string): ReactElement =>
@@ -28,7 +28,9 @@ const draw = (id: string): ReactElement =>
 
 describe("a term and a rule, linked both ways", () => {
   const bundle = bundleOf();
-  const rule = bundle.rules.find((r) => termsUsedBy(bundle, r.id).length > 0);
+  const rule = bundle.rules.find(
+    (r) => termsUsedBy(rowsOf(bundle).rows, r.id).length > 0,
+  );
 
   test("the fixture has a rule that uses a term", () => {
     expect(rule).toBeDefined();
@@ -40,7 +42,9 @@ describe("a term and a rule, linked both ways", () => {
     const links = [
       ...shown.container.querySelectorAll('[data-part="rule-term"] a'),
     ].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(termsUsedBy(bundle, rule.id).map(termHref));
+    expect(links).toEqual(
+      termsUsedBy(rowsOf(bundle).rows, rule.id).map(termHref),
+    );
     shown.unmount();
 
     for (const link of links) {

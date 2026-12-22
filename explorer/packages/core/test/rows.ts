@@ -63,6 +63,61 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       "rule-owners": bundle.rules.flatMap((r) =>
         r.owner === "" ? [] : [{ id: r.id, owner: r.owner }],
       ),
+      "rule-pairs": bundle.rules.flatMap((r) =>
+        r.pairs.map((p) => ({
+          id: r.id,
+          number: p.number,
+          target: p.target_type,
+        })),
+      ),
+      "rule-bindings": bundle.rules.flatMap((r) =>
+        bundle.bindings
+          .filter((b) => b.rule === r.id)
+          .map((b) => ({
+            id: r.id,
+            tool: b.tool,
+            key: b.key,
+            rung: b.rung,
+            run_point: b.run_point,
+            remedy: b.remedy,
+            pair_path: b.pair_path,
+            question:
+              b.rung === 6 && typeof b.value === "string" ? b.value : "",
+            proven: b.proof?.result === "pass",
+          })),
+      ),
+      "rule-decisions": bundle.rules.flatMap((r) =>
+        bundle.decisions
+          .filter((d) => d.cites.rules.includes(r.id))
+          .map((d) => ({
+            id: r.id,
+            slug: d.slug,
+            title: d.title,
+            who: d.who,
+            date: d.date,
+          })),
+      ),
+      "rule-sources": bundle.rules.flatMap((r) =>
+        r.sources.flatMap((slug) =>
+          bundle.sources
+            .filter((s) => s.slug === slug)
+            .map((s) => ({
+              id: r.id,
+              slug,
+              title: s.title,
+              kind: s.kind,
+              locator: s.locator,
+            })),
+        ),
+      ),
+      "rule-relations": bundle.rules.flatMap((r) =>
+        r.relations.map((l) => ({ id: r.id, kind: l.kind, rule: l.rule })),
+      ),
+      "rule-replacements": bundle.rules.flatMap((r) =>
+        r.status === "retired" && r.replaced_by !== null
+          ? [{ id: r.id, replacement: r.replaced_by }]
+          : [],
+      ),
     },
   };
 }

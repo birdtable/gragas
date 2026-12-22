@@ -115,16 +115,7 @@ describe("navigation by keyboard", () => {
 });
 
 describe("addresses", () => {
-  test("a name a rule used to go by resolves to the current rule", async () => {
-    open("#/rules/go.errs.1");
-    await seen(titleOf("rule"));
-    expect(window.location.hash).toBe("#/rules/go.errors.1");
-    await expect
-      .poll(() => document.querySelector("[data-part='rule-id']")?.textContent)
-      .toBe("go.errors.1");
-  });
-
-  test("a name no rule has gone by is the not-found page", async () => {
+  test("an id no rule has is the not-found page", async () => {
     open("#/rules/no.such.rule");
     await seen(say("shell.not-found.heading"));
     expect(heading()).toBe(say("shell.not-found.heading"));

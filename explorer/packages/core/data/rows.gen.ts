@@ -70,6 +70,57 @@ export const RowsDocument = z.strictObject({
         "mark": z.enum(["trial", "blocked", "unproven"]),
       }),
     ),
+    "rule-pairs": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "number": z.int(),
+        "target": z.string(),
+      }),
+    ),
+    "rule-bindings": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "tool": z.string(),
+        "key": z.string(),
+        "rung": z.int(),
+        "run_point": z.string(),
+        "remedy": z.string(),
+        "pair_path": z.string(),
+        "question": z.string(),
+        "proven": z.boolean(),
+      }),
+    ),
+    "rule-decisions": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "slug": z.string(),
+        "title": z.string(),
+        "who": z.string(),
+        "date": z.string(),
+      }),
+    ),
+    "rule-sources": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "slug": z.string(),
+        "title": z.string(),
+        "kind": z.string(),
+        "locator": z.string(),
+      }),
+    ),
+    "rule-relations": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "kind": z.string(),
+        "rule": z.string(),
+      }),
+    ),
+    "rule-replacements": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "replacement": z.string(),
+      }),
+    ),
   }),
 });
 

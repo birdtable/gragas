@@ -4,13 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BundleDocument, ReportDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
-import {
-  currentRuleId,
-  indexById,
-  joinById,
-  ruleTable,
-  shown,
-} from "../index.ts";
+import { indexById, joinById, ruleTable, shown } from "../index.ts";
 import {
   documents,
   field,
@@ -207,18 +201,5 @@ describe("no selector joins by array position", () => {
       true,
       true,
     ]);
-  });
-});
-
-describe("currentRuleId", () => {
-  it("resolves a rule's id to itself and an alias to the current id", () => {
-    const { bundle } = bundleAndReport();
-    expect(currentRuleId(bundle, "go.errors.1")).toBe("go.errors.1");
-    expect(currentRuleId(bundle, "go.errs.1")).toBe("go.errors.1");
-  });
-
-  it("answers null for a name no rule has", () => {
-    const { bundle } = bundleAndReport();
-    expect(currentRuleId(bundle, "go.nothing.1")).toBeNull();
   });
 });

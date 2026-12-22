@@ -50,6 +50,8 @@ export const defaultMessages = {
 
   "absent.not-in-bundle": "not in the bundle",
   "absent.none-recorded": "none recorded",
+  "absent.not-on-page": "not on this page yet",
+  "absent.not-proven": "no pass recorded",
   "absent.not-run": "not run",
   "absent.decision-gap":
     "this bundle is older than contract 1.2 and does not say which decision a rule names",
@@ -302,7 +304,6 @@ export const defaultMessages = {
   "rule.missing": "No rule goes by {id}.",
   "rule.anatomy": "What it says",
   "rule.reasoning": "Reasoning",
-  "rule.aliases": "Also known as",
   "rule.pairs": "Pairs",
   "rule.pairs.line": "pair {number}, a {target}",
   "rule.bindings": "Bindings",
@@ -310,7 +311,6 @@ export const defaultMessages = {
   "rule.binding.line": "rung {rung}, runs {point}",
   "rule.binding.remedy": "Remedy",
   "rule.binding.proof": "Proof",
-  "rule.binding.proof.line": "{result} at the {level} level, tool {version}",
   "rule.decisions": "Decisions",
   "rule.decisions.none": "No decision cites this rule.",
   "rule.decision.line": "{title}, {who}, {date}",

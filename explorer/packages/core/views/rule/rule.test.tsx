@@ -1,10 +1,10 @@
 // The rule view's page in a real browser, both engines (gragas#2396): it draws
-// each panel from the fixture bundle, and a retired rule says so. The links
+// each panel from the fixture's rows, and a retired rule says so. The links
 // between a rule and its terms are followed both ways in ../linked.test.tsx.
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";
-import { bundleOf } from "./fixture.ts";
+import { bundleOf, rowsOf } from "./fixture.ts";
 import { RuleRegion, ruleSearchSchema } from "./rule.tsx";
 
 let shown: Rendered | undefined;
@@ -15,12 +15,17 @@ afterEach(() => {
 
 const region = {
   state: "ready",
-  file: "bundle.json",
-  value: bundleOf(),
+  file: "rows.json",
+  value: rowsOf(),
 } as const;
 const retry = (): void => undefined;
 const draw = (id: string): ReactElement =>
-  createElement(RuleRegion, { region, id, onRetry: retry });
+  createElement(RuleRegion, {
+    region,
+    history: bundleOf().history,
+    id,
+    onRetry: retry,
+  });
 
 describe("the rule page", () => {
   test("takes no search", () => {

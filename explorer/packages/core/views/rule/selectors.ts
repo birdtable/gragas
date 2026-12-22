@@ -1,28 +1,17 @@
-// The rule view's selectors: what one rule says, why, how it is
-// held, how it is proven and how it got here, read from the parsed bundle and
-// nothing else. Pure, so a node test judges it: no network, no document, no
-// clock. A value the bundle does not state is a dash with its reason, never a
-// blank or a zero (web.states.5). The proof cells are the bindings' own proof
-// summaries; the proof grid is never read.
+// The rule view's selectors: what one rule says, why, how it is held, how it
+// is proven and how it got here, read from the page's rows. The history is
+// still read from the bundle. Pure, so a node test judges it: no network, no
+// document, no clock. A value nothing states is a dash with its reason, never a
+// blank or a zero (web.states.5). The engine says what is proven; the page
+// works out none of it.
 import type { BundleDocument } from "@gragas/contract";
 import type * as z from "zod";
-import type { Destination } from "../../data/index.ts";
+import type { Destination, RowsDocumentValue } from "../../data/index.ts";
 import { dash, dashable, type Dashable } from "../../messages/index.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
-type Rule = Bundle["rules"][number];
-type Binding = Bundle["bindings"][number];
-
-/** A binding's id is the one its proof names: rule, tool and key. */
-export function bindingId(binding: Binding): string {
-  return `${binding.rule}/${binding.tool}/${binding.key}`;
-}
-
-export interface ProofCell {
-  readonly result: "pass" | "fail" | "not run" | "reviewed";
-  readonly level: "fixture" | "pair" | "project";
-  readonly toolVersion: string;
-}
+export type Rows = RowsDocumentValue["rows"];
+export type History = z.output<typeof BundleDocument>["history"];
+type Binding = Rows["rule-bindings"][number];
 
 export interface BindingRow {
   readonly id: string;
@@ -34,18 +23,13 @@ export interface BindingRow {
   readonly runPoint: string;
   readonly remedy: Dashable<string>;
   readonly pairPath: Dashable<string>;
-  /**
-   * The cells of the binding's proof summary. The contract has one ProofResult per binding, so one cell, and not
-   * one per tested tool version (contract gap 3).
-   */
-  readonly proof: Dashable<readonly ProofCell[]>;
+  /** A pass the grid records for the binding, or a dash: there is none. */
+  readonly proof: Dashable<"pass">;
   /** For a rung-6 binding (S51): the review question and when it applies. */
   readonly review: {
     readonly question: Dashable<string>;
     readonly applies: string;
   } | null;
-  /** The waiver syntax the bundle records for the binding's adapter. */
-  readonly waiver: Dashable<string>;
   readonly destination: Destination;
 }
 
@@ -59,10 +43,9 @@ export interface DecisionRow {
 
 export interface SourceRow {
   readonly slug: string;
-  readonly title: Dashable<string>;
-  readonly kind: Dashable<string>;
-  readonly locator: Dashable<string>;
-  readonly attribution: Dashable<string>;
+  readonly title: string;
+  readonly kind: string;
+  readonly locator: string;
   readonly destination: Destination;
 }
 
@@ -85,12 +68,11 @@ export interface RelationRow {
 export interface RuleView {
   readonly id: string;
   readonly statement: string;
-  readonly strength: Rule["strength"];
-  readonly status: Rule["status"];
-  readonly standing: Rule["standing"];
-  readonly marks: Rule["marks"];
-  readonly aliases: readonly string[];
-  /** The anatomy: the contract states a definition and a reasoning; the rest is a gap of it. */
+  readonly strength: string;
+  readonly status: string;
+  readonly standing: Rows["rules"][number]["standing"];
+  readonly marks: readonly string[];
+  /** The anatomy: the rows state a definition and a reasoning; the rest is not on the page yet. */
   readonly anatomy: {
     readonly definition: string;
     readonly reasoning: Dashable<string>;
@@ -105,12 +87,6 @@ export interface RuleView {
   readonly bindings: readonly BindingRow[];
   readonly decisions: readonly DecisionRow[];
   readonly sources: readonly SourceRow[];
-  readonly history: readonly HistoryRow[];
-  readonly translations: readonly {
-    readonly language: string;
-    readonly field: string;
-    readonly stale: boolean;
-  }[];
   readonly relations: readonly RelationRow[];
   /** Set for a retired rule: the panel and the link to its replacement. */
   readonly retired: {
@@ -120,159 +96,79 @@ export interface RuleView {
   readonly relationsLink: Destination;
 }
 
-export type RuleViewResult =
-  | { readonly kind: "found"; readonly view: RuleView }
-  | { readonly kind: "redirect"; readonly to: string }
-  | { readonly kind: "missing"; readonly id: string };
-
-const notRun = {
-  "no pair": "proof.reason.no-pair",
-  "tool missing": "proof.reason.tool-missing",
-  "limit hit": "proof.reason.limit-hit",
-  "sandbox missing": "proof.reason.sandbox-missing",
-  "tool failed": "proof.reason.tool-failed",
-} as const;
-
-function proofOf(binding: Binding): Dashable<readonly ProofCell[]> {
-  const proof = binding.proof;
-  if (proof === null) return dash("absent.not-run");
-  if (proof.result === "not run") {
-    return dash(notRun[proof.reason]);
-  }
-  return {
-    kind: "value",
-    value: [
-      {
-        result: proof.result,
-        level: proof.run_level,
-        toolVersion: proof.tool_version,
-      },
-    ],
-  };
-}
-
 function bindingRow(binding: Binding): BindingRow {
-  const question =
-    typeof binding.value === "string" && binding.value !== ""
-      ? binding.value
-      : null;
+  const id = `${binding.id}/${binding.tool}/${binding.key}`;
+  const recorded = (text: string): Dashable<string> =>
+    dashable(text === "" ? null : text, "absent.none-recorded");
   return {
-    id: bindingId(binding),
+    id,
     tool: binding.tool,
     key: binding.key,
     entry: `${binding.tool}/${binding.key}`,
     rung: binding.rung,
     runPoint: binding.run_point,
-    remedy: dashable(
-      binding.remedy === "" ? null : binding.remedy,
-      "absent.none-recorded",
-    ),
-    pairPath: dashable(
-      binding.pair_path === "" ? null : binding.pair_path,
-      "absent.none-recorded",
-    ),
-    proof: proofOf(binding),
+    remedy: recorded(binding.remedy),
+    pairPath: recorded(binding.pair_path),
+    proof: binding.proven
+      ? { kind: "value", value: "pass" }
+      : dash("absent.not-proven"),
     review:
       binding.rung === 6
         ? {
-            question: dashable(question, "absent.not-in-bundle"),
+            question: recorded(binding.question),
             applies: binding.run_point,
           }
         : null,
-    waiver: dash("absent.not-in-bundle"),
-    destination: {
-      route: "relations",
-      kind: "binding",
-      id: bindingId(binding),
-    },
+    destination: { route: "relations", kind: "binding", id },
   };
 }
 
-/**
- * The view of the rule `id`: found, a redirect when `id` is an alias of a rule
- * (the URL moves to the current id), or missing. The bundle's order is kept
- * everywhere; nothing is sorted by position.
- */
-export function ruleView(bundle: Bundle, id: string): RuleViewResult {
-  const rule = bundle.rules.find((r) => r.id === id);
-  if (rule === undefined) {
-    const aliased = bundle.rules.find((r) => r.aliases.includes(id));
-    return aliased === undefined
-      ? { kind: "missing", id }
-      : { kind: "redirect", to: aliased.id };
-  }
-  const sources = new Map(bundle.sources.map((s) => [s.slug, s]));
-  const entity = `rule:${rule.id}`;
-  const view: RuleView = {
-    id: rule.id,
-    statement: rule.statement,
+/** The view of the rule `id`, in the rows' order, or null: no rule has the id. */
+export function ruleView(rows: Rows, id: string): RuleView | null {
+  const rule = rows.rules.find((r) => r.id === id);
+  const prose = rows["rule-prose"].find((r) => r.id === id);
+  if (rule === undefined || prose === undefined) return null;
+  const own = <T extends { readonly id: string }>(all: readonly T[]): T[] =>
+    all.filter((r) => r.id === id);
+  const notOnPage = dash("absent.not-on-page");
+  const replacement = own(rows["rule-replacements"])[0]?.replacement;
+  return {
+    id,
+    statement: prose.statement,
     strength: rule.strength,
     status: rule.status,
     standing: rule.standing,
-    marks: [...rule.marks],
-    aliases: rule.aliases,
+    marks: own(rows.marks).map((m) => m.mark),
     anatomy: {
-      definition: rule.statement,
+      definition: prose.statement,
       reasoning: dashable(
-        rule.reasoning === "" ? null : rule.reasoning,
+        prose.reasoning === "" ? null : prose.reasoning,
         "absent.none-recorded",
       ),
-      pros: dash("absent.not-in-bundle"),
-      cons: dash("absent.not-in-bundle"),
-      example: dash("absent.not-in-bundle"),
+      pros: notOnPage,
+      cons: notOnPage,
+      example: notOnPage,
     },
-    pairs: rule.pairs.map((p) => ({
+    pairs: own(rows["rule-pairs"]).map((p) => ({
       number: p.number,
-      targetType: p.target_type,
+      targetType: p.target,
     })),
-    bindings: bundle.bindings.filter((b) => b.rule === rule.id).map(bindingRow),
-    decisions: bundle.decisions
-      .filter((d) => d.cites.rules.includes(rule.id))
-      .map((d) => ({
-        slug: d.slug,
-        title: d.title,
-        who: d.who,
-        date: d.date,
-        destination: { route: "relations", kind: "decision", id: d.slug },
-      })),
-    sources: rule.sources.map((slug): SourceRow => {
-      const source = sources.get(slug);
-      return {
-        slug,
-        title: dashable(source?.title, "absent.not-in-bundle"),
-        kind: dashable(source?.kind, "absent.not-in-bundle"),
-        locator: dashable(
-          source === undefined || source.locator === "" ? null : source.locator,
-          "absent.none-recorded",
-        ),
-        attribution: dashable(
-          source === undefined || source.attribution === ""
-            ? null
-            : source.attribution,
-          "absent.none-recorded",
-        ),
-        destination: { route: "relations", kind: "source", id: slug },
-      };
-    }),
-    history: bundle.history
-      .filter((h) => h.entity === entity)
-      .map((h) => ({
-        number: h.number,
-        kind: h.kind,
-        when: h.when,
-        who: h.who,
-        plan: h.plan,
-        // The status a step moved the rule to is in `after`, an untyped record the field list cannot name (a
-        // contract gap, raised on the PR): a dash until the contract types it.
-        status: dash("absent.not-in-bundle"),
-        decision: dashable(h.decision, "absent.none-recorded"),
-      })),
-    translations: rule.translations.map((t) => ({
-      language: t.language,
-      field: t.field,
-      stale: t.stale,
+    bindings: own(rows["rule-bindings"]).map(bindingRow),
+    decisions: own(rows["rule-decisions"]).map((d) => ({
+      slug: d.slug,
+      title: d.title,
+      who: d.who,
+      date: d.date,
+      destination: { route: "relations", kind: "decision", id: d.slug },
     })),
-    relations: rule.relations.map((r) => ({
+    sources: own(rows["rule-sources"]).map((source) => ({
+      slug: source.slug,
+      title: source.title,
+      kind: source.kind,
+      locator: source.locator,
+      destination: { route: "relations", kind: "source", id: source.slug },
+    })),
+    relations: own(rows["rule-relations"]).map((r) => ({
       kind: r.kind,
       rule: r.rule,
       destination: { route: "rule", id: r.rule },
@@ -281,14 +177,33 @@ export function ruleView(bundle: Bundle, id: string): RuleViewResult {
       rule.status === "retired"
         ? {
             replacement: dashable(
-              rule.replaced_by === null
+              replacement === undefined
                 ? null
-                : ({ route: "rule", id: rule.replaced_by } as const),
+                : ({ route: "rule", id: replacement } as const),
               "absent.none-recorded",
             ),
           }
         : null,
-    relationsLink: { route: "relations", kind: "rule", id: rule.id },
+    relationsLink: { route: "relations", kind: "rule", id },
   };
-  return { kind: "found", view };
+}
+
+/** The steps of the rule's own history, in the history's order. */
+export function ruleHistory(
+  history: History,
+  id: string,
+): readonly HistoryRow[] {
+  return history
+    .filter((h) => h.entity === `rule:${id}`)
+    .map((h) => ({
+      number: h.number,
+      kind: h.kind,
+      when: h.when,
+      who: h.who,
+      plan: h.plan,
+      // The status a step moved the rule to is in `after`, an untyped record the field list cannot name (a
+      // contract gap, raised on the PR): a dash until the contract types it.
+      status: dash("absent.not-in-bundle"),
+      decision: dashable(h.decision, "absent.none-recorded"),
+    }));
 }

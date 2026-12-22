@@ -246,3 +246,62 @@ func TestThePageReadsWhatARuleIsFiledUnder(t *testing.T) {
 		}
 	}
 }
+
+// TestThePageReadsAWholeRule: the rule view joins nothing, so its sets carry a
+// rule's pairs, bindings, decisions, sources, links and replacement, each in
+// the order the view draws it.
+func TestThePageReadsAWholeRule(t *testing.T) {
+	t.Parallel()
+	lines := func(name string, rows ...string) model.StoreFile {
+		return model.StoreFile{Name: name, Data: []byte(strings.Join(rows, "\n") + "\n")}
+	}
+	binding := func(n, entry, value, rung string) string {
+		return `{"rule_id":"go.errors.2","n":` + n + `,"tool_id":"t","target":"go","entry":"` + entry +
+			`","entry_value":` + value + `,"severity":"error","rung":` + rung + `,"run_point":"review"}`
+	}
+	decision := func(slug, day string) string {
+		return `{"decision_id":"` + slug + `","title":"T","text":"x","rejected":[],"cited_sources":[],"cited_bindings":[],"cited_rules":["go.errors.2"],"who":"w","decided_on":"` + day + `"}`
+	}
+	source := func(id string) string {
+		return `{"source_id":"` + id + `","kind":"study","title":"S","locator":"l"}`
+	}
+	cited := func(n, id, location string) string {
+		return `{"rule_id":"go.errors.2","n":` + n + `,"source_id":"` + id + `","backs":"statement","location":"` + location + `"}`
+	}
+	link := func(kind, to string) string {
+		return `{"rule_id":"go.errors.2","relation":"` + kind + `","related_rule_id":"` + to + `"}`
+	}
+	rb := pageRulebookWith(t, []model.BindingPlace{{Rule: "go.errors.2", N: 2}}, nil, "",
+		lines("rules.jsonl",
+			`{"rule_id":"go.errors.2","statement":"A rule.","strength":"must","status":"active","origin":"authored"}`,
+			`{"rule_id":"go.errors.3","statement":"A rule.","strength":"must","status":"retired","origin":"authored","replaced_by_rule_id":"go.errors.2"}`),
+		lines("tools.jsonl", `{"tool_id":"t","description":"d","hand_written_presets":false}`),
+		lines("example_pairs.jsonl", `{"rule_id":"go.errors.2","number":1,"target":"go"}`),
+		lines("bindings.jsonl", binding("1", "a person looks", `"Is it said?"`, "6"), binding("2", "e", `{"k":1}`, "1")),
+		lines("decisions.jsonl", decision("later", "2026-02-01"), decision("sooner", "2026-01-01")),
+		lines("sources.jsonl", source("a"), source("b")),
+		lines("rule_sources.jsonl", cited("1", "b", "1"), cited("2", "a", "2"), cited("3", "b", "3")),
+		lines("rule_relations.jsonl", link("covers", "go.errors.1"), link("relates", "go.errors.3"), link("conflicts", "go.errors.1")),
+	)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
+	if err != nil {
+		t.Fatalf("the rows: %v", err)
+	}
+	for _, want := range []string{
+		`"rule-pairs":[{"id":"go.errors.2","number":1,"target":"go"}]`,
+		`"rule-bindings":[{"id":"go.errors.2","key":"a person looks","pair_path":"","proven":false,"question":"Is it said?","remedy":"","run_point":"review","rung":6,"tool":"t"},` +
+			`{"id":"go.errors.2","key":"e","pair_path":"","proven":true,"question":"","remedy":"","run_point":"review","rung":1,"tool":"t"}]`,
+		`"rule-decisions":[{"date":"2026-01-01","id":"go.errors.2","slug":"sooner","title":"T","who":"w"},` +
+			`{"date":"2026-02-01","id":"go.errors.2","slug":"later","title":"T","who":"w"}]`,
+		`"rule-sources":[{"id":"go.errors.2","kind":"study","locator":"l","slug":"b","title":"S"},` +
+			`{"id":"go.errors.2","kind":"study","locator":"l","slug":"a","title":"S"}]`,
+		`"rule-relations":[{"id":"go.errors.2","kind":"see-also","rule":"go.errors.3"},` +
+			`{"id":"go.errors.2","kind":"conflicts-with","rule":"go.errors.1"},` +
+			`{"id":"go.errors.2","kind":"refines","rule":"go.errors.1"}]`,
+		`"rule-replacements":[{"id":"go.errors.3","replacement":"go.errors.2"}]`,
+	} {
+		if !strings.Contains(string(doc), want) {
+			t.Errorf("the rows hold no %s:\n%s", want, doc)
+		}
+	}
+}

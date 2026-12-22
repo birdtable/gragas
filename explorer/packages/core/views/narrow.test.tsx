@@ -72,9 +72,15 @@ function regions<T>(value: T): readonly (readonly [string, DataState<T>])[] {
 const ruleId = bundleOf().rules[0]?.id ?? "";
 
 function rulePage(bundle: Bundle): Case[] {
-  return regions(bundle).map(([name, region]) => ({
+  return regions(rowsOf(bundle)).map(([name, region]) => ({
     name,
-    ui: () => createElement(RuleRegion, { region, id: ruleId, onRetry: none }),
+    ui: () =>
+      createElement(RuleRegion, {
+        region,
+        history: bundle.history,
+        id: ruleId,
+        onRetry: none,
+      }),
   }));
 }
 
