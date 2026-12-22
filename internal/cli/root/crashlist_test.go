@@ -96,7 +96,7 @@ func crashListProblems(rows []crashRow, writers []string, tests string) []string
 func crashTests(t *testing.T) string {
 	t.Helper()
 	var out strings.Builder
-	for _, at := range [][]string{{"journeys", "crash_test.go"}, {"host", "fs", "approvals_crash_test.go"}} {
+	for _, at := range [][]string{{"journeys", "crash_test.go"}, {"journeys", "crash_clear_test.go"}, {"host", "fs", "approvals_crash_test.go"}} {
 		src, err := os.ReadFile(filepath.Join(append([]string{"..", ".."}, at...)...))
 		if err != nil {
 			t.Fatal(err)
@@ -220,14 +220,18 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // release writes the release folder outside every root, file by file under
 // the releases folder's lock, and sums it against the plan.
 func outsideWriters() []string {
-	return []string{"cache clear", "fetch", "release", "release tag"}
+	return []string{"fetch", "release", "release tag"}
 }
 
 // scriptedWriters are the commands a scripted crash test covers: journal
 // recover is the roll-back the scripted kill inside the roll-back exercises,
-// and plugin approve records an approval in the machine's trust record,
-// outside every root, in one write its test kills at each step.
-func scriptedWriters() []string { return []string{"journal recover", "plugin approve"} }
+// plugin approve records an approval in the machine's trust record,
+// outside every root, in one write its test kills at each step, and cache
+// clear writes no file of a root: it removes what is past its age, and its
+// test kills it between any two removals.
+func scriptedWriters() []string {
+	return []string{"cache clear", "journal recover", "plugin approve"}
+}
 
 // TestTheWritersComeFromTheAnnotation (on): a family
 // writes when any command of it carries the writes annotation, whatever its

@@ -16,6 +16,15 @@ package coreapi
 // the cache folders through the Steps, each by the rule its sweep removes
 // by; the clear takes the root lock (store.consistency.1), and calls the
 // file journal's Forget, the Sandbox's Sweep and the Steps'.
+//
+// A clear keeps no record of its own, as a write does, because the sweep is
+// one: it writes no file of the root and only removes what the next clear
+// would remove, so a clear killed part way has nothing to roll back, and the
+// next one takes up where it stopped. Killed between two removals, it leaves
+// each run whole or gone. Killed inside the removal of one, it can leave that
+// run closed with some of its copies missing, never open: JournalRestore says
+// such a run is Damaged and no line for any file of it, and the next clear
+// forgets it (docs/reasons/cache-clear-is-its-own-record.md).
 
 import (
 	"context"

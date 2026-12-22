@@ -84,8 +84,8 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	l := cfg.Look(false, 0, root.Flags(line))
 	out := term.New(term.Options{Out: stdout, Columns: l.Columns, ColorBits: l.ColorBits, Accessible: l.Accessible})
 	w := world(out, cfg, clk, b)
-	w.Steps = tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
-		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Cache: config.ToolsDir(cfg.CacheDir)})
+	w.Steps = countingSteps{Steps: tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
+		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Cache: config.ToolsDir(cfg.CacheDir)}), b: b}
 	remote, medium := sources(*releases, config.ReleasesDir(cfg.CacheDir))
 	code := root.Execute(ctx, root.Process{
 		Args:        line,
@@ -115,8 +115,8 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	return code
 }
 
-// world is cmd/gragas's ports, with the clock fixed and the writer and the
-// file journal counted by b.
+// world is cmd/gragas's ports, with the clock fixed and the writer, the file
+// journal and the Sandbox's sweep counted by b.
 func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port.Ports {
 	a := assets.New()
 	tree := &hostfs.Tree{}
@@ -127,7 +127,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Owned:        tree,
 		Writer:       countingWriter{Writer: writer, b: b},
 		Lock:         lock,
-		Sandbox:      sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts}),
+		Sandbox:      countingSandbox{Sandbox: sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts}), b: b},
 		Clock:        clk,
 		Schema:       jsonschema.Embedded(a, formatSchemas, contractSchemas),
 		Assets:       a,

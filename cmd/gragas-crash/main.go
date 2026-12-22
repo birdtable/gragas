@@ -308,8 +308,8 @@ func (c child) recoverRoot(ctx context.Context) int {
 }
 
 // bounds numbers the boundaries between effects: one before and one after
-// every run begun or ended, and file write, each with the stage of the
-// run it falls in.
+// every run begun, ended or forgotten, every sweep and every file write, each
+// with the stage of the run it falls in.
 type bounds struct {
 	stop   int
 	out    *say
@@ -461,7 +461,8 @@ func (b *bounds) cut(path string, line []byte, put func(data []byte) error) erro
 }
 
 // countingFileJournal counts the boundaries of the file journal: one on each
-// side of Begin, Recover and every operation of the change Begin answers.
+// side of Begin, Recover, Forget and every operation of the change Begin
+// answers.
 // Under the planted intent-late bug, Begin begins no run and answers a change
 // that writes straight through w.
 type countingFileJournal struct {
@@ -496,6 +497,39 @@ func (c countingFileJournal) Recover(r model.Root) error {
 	err := c.FileJournal.Recover(r)
 	c.b.at()
 	return err
+}
+
+func (c countingFileJournal) Forget(r model.Root, run string) error {
+	c.b.at()
+	err := c.FileJournal.Forget(r, run)
+	c.b.at()
+	return err
+}
+
+// countingSandbox and countingSteps count the two sweeps a cache clear makes
+// after the journal's: a boundary on each side of each.
+type countingSandbox struct {
+	port.Sandbox
+	b *bounds
+}
+
+func (c countingSandbox) Sweep() (int, []string, error) {
+	c.b.at()
+	n, inUse, err := c.Sandbox.Sweep()
+	c.b.at()
+	return n, inUse, err
+}
+
+type countingSteps struct {
+	port.Steps
+	b *bounds
+}
+
+func (c countingSteps) SweepCaches() (int, error) {
+	c.b.at()
+	n, err := c.Steps.SweepCaches()
+	c.b.at()
+	return n, err
 }
 
 // countingChange is the change of one run with a boundary on each side of

@@ -110,6 +110,9 @@ type commandRoot struct {
 	// releases is the folder, from the root, the child reads every rulebook
 	// source from (gragas-crash run -releases), "" for none.
 	releases string
+	// clock is the child's clock in Unix seconds (gragas-crash run -at), "" for
+	// the one it keeps.
+	clock string
 	// judged is whether the last recovery's check found a run in the
 	// journal to judge.
 	judged bool
@@ -260,7 +263,7 @@ func in(folder string) string {
 	return " in " + folder
 }
 
-// run is the child's run mode with the root's tags.
+// run is the child's run mode with the root's tags, releases and clock.
 func (r *commandRoot) run() []string {
 	out := []string{"run"}
 	for _, n := range r.tags {
@@ -268,6 +271,9 @@ func (r *commandRoot) run() []string {
 	}
 	if r.releases != "" {
 		out = append(out, "-releases", r.releases)
+	}
+	if r.clock != "" {
+		out = append(out, "-at", r.clock)
 	}
 	return out
 }
