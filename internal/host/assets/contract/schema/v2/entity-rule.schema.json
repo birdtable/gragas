@@ -265,7 +265,8 @@
               "refines",
               "see-also"
             ],
-            "x-introduced": "1.0"
+            "x-introduced": "1.0",
+            "x-decides": "which of a rule's lists of related rules a release read back holds the relation in, so which pairs of rules are held to conflict"
           },
           "rule": {
             "$ref": "common.schema.json#/$defs/id",
