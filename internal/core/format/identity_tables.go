@@ -22,13 +22,14 @@ const (
 	handPresetToolQuery = `SELECT tool_id FROM tools WHERE hand_written_presets ORDER BY tool_id`
 )
 
-// The cells of rulebookQuery's row that are text, in the query's order, then
-// the ones that are numbers, then the ones that are true or false.
-var (
-	rulebookText    = []string{"kind", "name", "version", "min_engine", "docs_url", "explorer_url", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"}
-	rulebookNumbers = []string{"statement_words", "reasoning_words", "trial_releases", "review_days"}
-	rulebookFlags   = []string{"checker_second_reviewer", "decision_required"}
-)
+// rulebookColumns is the columns of rulebookQuery's row, in the query's order:
+// those that are text, then those that are numbers, then those that are true or
+// false.
+func rulebookColumns() (text, numbers, flags []string) {
+	return []string{"kind", "name", "version", "min_engine", "docs_url", "explorer_url", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
+		[]string{"statement_words", "reasoning_words", "trial_releases", "review_days"},
+		[]string{"checker_second_reviewer", "decision_required"}
+}
 
 // readIdentity is the rulebook's identity as its tables hold it. The rulebook
 // table has exactly one row; none or two is ErrBadTables. The tables have no
@@ -52,7 +53,8 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 	if err != nil {
 		return none, fmt.Errorf("reading rulebook: %w", err)
 	}
-	want := slices.Concat(rulebookText, rulebookNumbers, rulebookFlags)
+	texts, numbers, flags := rulebookColumns()
+	want := slices.Concat(texts, numbers, flags)
 	if !slices.Equal(got.Columns, want) {
 		return none, fmt.Errorf("%w: rulebook answered the columns %v, want %v", ErrBadTables, got.Columns, want)
 	}
@@ -65,13 +67,13 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 	for i, c := range got.Rows[0] {
 		var ok bool
 		switch name := want[i]; {
-		case i < len(rulebookText):
+		case i < len(texts):
 			var v string
 			v, ok = c.(string)
 			// only the two addresses may be NULL
 			ok = ok || c == nil && (name == "docs_url" || name == "explorer_url")
 			text[name] = v
-		case i < len(rulebookText)+len(rulebookNumbers):
+		case i < len(texts)+len(numbers):
 			var v int64
 			v, ok = c.(int64)
 			number[name] = int(v)

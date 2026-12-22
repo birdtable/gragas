@@ -403,7 +403,7 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 // extends one, imports one and was tested.
 func identityRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
-		rulebookQuery: {Columns: slices.Concat(rulebookText, rulebookNumbers, rulebookFlags), Rows: [][]any{{
+		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
 			"base", "base", "1.2.0", "0.9.0", "https://docs.example", nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
 			int64(40), int64(0), int64(2), int64(180), true, false}}},
 		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},

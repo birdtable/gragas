@@ -154,14 +154,17 @@ func ask(ctx context.Context, rb port.Rulebook, table, query string, want ...str
 	}
 	rows := make([][]string, len(got.Rows))
 	for i, r := range got.Rows {
-		rows[i] = make([]string, len(r))
-		for j, c := range r {
-			switch v := c.(type) {
+		if len(r) != len(want) {
+			return nil, fmt.Errorf("%w: %s row %d has %d cells, want %d", ErrBadTables, table, i+1, len(r), len(want))
+		}
+		rows[i] = make([]string, len(want))
+		for j, name := range want {
+			switch v := r[j].(type) {
 			case nil:
 			case string:
 				rows[i][j] = v
 			default:
-				return nil, fmt.Errorf("%w: %s row %d has %T in %s, want text", ErrBadTables, table, i+1, c, want[j])
+				return nil, fmt.Errorf("%w: %s row %d has %T in %s, want text", ErrBadTables, table, i+1, v, name)
 			}
 		}
 	}
