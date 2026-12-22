@@ -505,6 +505,46 @@ describe("plants", () => {
     ]);
   });
 
+  test("a pair is measured only where nothing lies over its text", () => {
+    const at = document.createElement("div");
+    at.style.cssText =
+      "position: fixed; inset: 0 auto auto 0; z-index: 9999; inline-size: 300px";
+    document.body.append(at);
+    onTestFinished(() => {
+      at.remove();
+    });
+    const pair = (into: ParentNode, css: string): HTMLElement => {
+      const box = document.createElement("div");
+      const p = document.createElement("p");
+      box.style.cssText =
+        "position: relative; background: #fff; padding-block: 2em";
+      p.style.cssText = `margin: 0; color: #000; ${css}`;
+      p.textContent = "good words";
+      box.append(p);
+      into.append(box);
+      return p;
+    };
+    const covered = pair(at, "background: #fff");
+    const over = document.createElement("div");
+    over.style.cssText = "position: absolute; inset: 0; background: #000";
+    covered.after(over);
+    // Taller than its own box, and on its ancestor's ground.
+    const tall = pair(at, "font-size: 20px; line-height: 0.8");
+    const words = document.createRange();
+    words.selectNodeContents(tall);
+    expect(words.getBoundingClientRect().height).toBeGreaterThan(
+      tall.getBoundingClientRect().height,
+    );
+    const host = document.createElement("div");
+    at.append(host);
+    const shadowed = pair(host.attachShadow({ mode: "open" }), "");
+    expect(
+      [covered, tall, shadowed].map((el) => weighed(el, "layout", ["layout"])),
+    ).toEqual(["open", "met", "met"]);
+    over.remove();
+    expect(weighed(covered, "layout", ["layout"])).toBe("met");
+  });
+
   test.each(["owner", "ticket", "end"])(
     "a row with no %s is refused",
     (field) => {
