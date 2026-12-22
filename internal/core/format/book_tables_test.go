@@ -30,6 +30,7 @@ func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.Ru
 		standingQuery:  {Columns: []string{"rule_id", "standing"}},
 	}
 	maps.Copy(rows, identityRows())
+	maps.Copy(rows, entityRows())
 	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
 	for _, r := range book.Rules {
 		id := string(r.ID)
@@ -132,8 +133,8 @@ func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
 
 // TestLoadTablesGivesTheYAMLBookForTheOldFixture: the rows the tables hold of
 // fixture/base load to the YAML loader's rules, but for the differences
-// targetOf lists. The book holds nothing else but its identity: structure and
-// the rest are not loaded. The store's answers are rows tablesOf builds
+// targetOf lists. What else the book holds is
+// held by the tests of the identity and of the entities. The store's answers are rows tablesOf builds
 // from the YAML book, seeded in the fake Store, so this holds how the loader
 // reads the rows, not how a store makes them.
 func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
@@ -160,8 +161,8 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 			t.Errorf("rule %d:\n got %+v\nwant %+v", i, got.Rules[i], want[i])
 		}
 	}
-	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules}) {
-		t.Errorf("the book holds more than its identity and its rules: %+v", got)
+	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions}) {
+		t.Errorf("the book holds more than its identity, rules, terms, sources and decisions: %+v", got)
 	}
 }
 
@@ -462,6 +463,53 @@ func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
 		_, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows)
 		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) {
 			t.Errorf("%s: %v, want ErrBadTables saying %q", c.name, err, c.says)
+		}
+	}
+}
+
+// entityRows is the rows the tables hold of one term, one source and two
+// decisions, one of them with lists.
+func entityRows() map[string]model.StoreRows {
+	return map[string]model.StoreRows{
+		termsQuery: {Columns: []string{"term_id", "definition", "literal", "status"}, Rows: [][]any{{"port", "a seam", nil, "active"}}},
+		citedQuery: {Columns: []string{"source_id", "kind", "title", "locator", "attribution", "verified"}, Rows: [][]any{{"rfc-1", "standard", "RFC 1", "rfc:1", nil, "2026-01-02"}}},
+		decisionsQuery: {Columns: []string{"decision_id", "title", "text", "who", "decided_on", "supersedes", "superseded_by"}, Rows: [][]any{
+			{"new", "New", "why", "ann", "2026-02-01", "old", nil}, {"old", "Old", "was", "bo", "2026-01-01", nil, "new"}}},
+		decisionListsQuery: {Columns: []string{"decision_id", "list", "n", "item"}, Rows: [][]any{
+			{"new", "bindings", int64(1), "a.b.1 lint max"}, {"new", "rejected", int64(1), "x"}, {"new", "rejected", int64(2), "y"},
+			{"new", "rules", int64(1), "a.b.1"}, {"new", "sources", int64(1), "rfc-1"}}},
+	}
+}
+
+// TestLoadTablesReadsTheTermsSourcesAndDecisions: each is what its table
+// holds, a decision's lists in their order and no cites where it cites nothing.
+func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
+	t.Parallel()
+	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.Book{
+		Terms:   []model.Term{{Slug: "port", Definition: "a seam", Status: "active"}},
+		Sources: []model.Source{{Slug: "rfc-1", Kind: "standard", Title: "RFC 1", Locator: "rfc:1", Verified: "2026-01-02"}},
+		Decisions: []model.Decision{
+			{Slug: "new", Title: "New", Text: "why", Who: "ann", Date: "2026-02-01", Supersedes: "old", Rejected: []string{"x", "y"},
+				Cites: &model.Cites{Sources: []string{"rfc-1"}, Rules: []model.RuleID{"a.b.1"}, Bindings: []string{"a.b.1 lint max"}}},
+			{Slug: "old", Title: "Old", Text: "was", Who: "bo", Date: "2026-01-01", SupersededBy: "new"},
+		},
+	}
+	if !reflect.DeepEqual(got.Terms, want.Terms) || !reflect.DeepEqual(got.Sources, want.Sources) || !reflect.DeepEqual(got.Decisions, want.Decisions) {
+		t.Errorf("got %+v, %+v, %+v\nwant %+v, %+v, %+v", got.Terms, got.Sources, got.Decisions, want.Terms, want.Sources, want.Decisions)
+	}
+	for _, c := range []struct {
+		name string
+		cell int
+		to   any
+	}{{"a list of no decision", 0, "gone"}, {"a list of no name", 1, "else"}, {"an item that is no text", 3, int64(1)}} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[decisionListsQuery].Rows[0][c.cell] = c.to
+		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
+			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
 		}
 	}
 }
