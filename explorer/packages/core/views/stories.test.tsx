@@ -4,8 +4,10 @@
 // of calls to the story's `onRetry` is the request counter here; the data
 // layer's own test holds that a retry is a new request (data.test.ts).
 import { createElement, type ReactElement } from "react";
-import { afterEach, describe, expect, test } from "vitest";
-import { violations } from "../test/axe.ts";
+import { page } from "vitest/browser";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { measured } from "../../standalone/test/contrast.ts";
+import { findings, violations } from "../test/axe.ts";
 import { render, themes, words, type Rendered } from "../test/render.tsx";
 import * as attention from "./attention/attention.stories.tsx";
 import * as changelog from "./changelog/changelog.stories.tsx";
@@ -80,7 +82,12 @@ function requestsOnRetry(ui: (onRetry: () => void) => ReactElement): {
   return { buttons: buttons.length, requests };
 }
 
+const widths = [1440, 390] as const;
+
 let shown: Rendered | undefined;
+afterAll(async () => {
+  await page.viewport(414, 896);
+});
 afterEach(() => {
   shown?.unmount();
   shown = undefined;
@@ -100,12 +107,15 @@ for (const [view, module] of Object.entries(modules)) {
   describe(`${view}`, () => {
     for (const [name, args] of stories) {
       for (const theme of themes) {
-        test(`${name} in ${theme} passes the accessibility engine`, async () => {
-          shown = render(createElement(component, args), { theme });
-          await shown.settled();
-          expect(document.body.textContent.length).toBeGreaterThan(0);
-          expect(await violations("view")).toEqual([]);
-        });
+        for (const width of widths) {
+          test(`${name} in ${theme} at ${String(width)} passes the accessibility engine`, async () => {
+            await page.viewport(width, 900);
+            shown = render(createElement(component, args), { theme });
+            await shown.settled();
+            expect(document.body.textContent.length).toBeGreaterThan(0);
+            expect(await findings("view", measured)).toEqual([]);
+          });
+        }
       }
     }
 
@@ -143,5 +153,21 @@ describe("plants", () => {
     );
     await shown.settled();
     expect(await violations("view")).toContain("button-name");
+  });
+
+  test("text the engine cannot decide on is a finding", async () => {
+    // Both of the gradient's ends are the system's own colours, so it is
+    // neither a literal nor a ground the engine can name.
+    const sheet = document.createElement("style");
+    sheet.textContent =
+      ".plant-gradient { color: CanvasText; background: linear-gradient(Canvas, Canvas) }";
+    document.head.append(sheet);
+    shown = render(<p className="plant-gradient">words on a gradient</p>);
+    await shown.settled();
+    expect(await violations("view")).toEqual([]);
+    expect(await findings("view", measured)).toEqual([
+      "color-contrast (incomplete)",
+    ]);
+    sheet.remove();
   });
 });
