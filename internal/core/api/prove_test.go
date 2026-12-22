@@ -44,6 +44,8 @@ type proveWorld struct {
 	root  model.Root
 	ports port.Ports
 	steps *sidedSteps
+	// plugin is the stand-in installed, for a row that changes its manifest.
+	plugin *porttest.StandinPlugin
 }
 
 func newProveWorld(t *testing.T, rules string, more map[string]string) proveWorld {
@@ -100,7 +102,7 @@ func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]
 	ports := w.Ports()
 	s := &sidedSteps{Steps: ports.Steps, bad: "errors.go:1:wrap-errors:wrap the error\n"}
 	ports.Steps = s
-	return proveWorld{w: w, root: root, ports: ports, steps: s}
+	return proveWorld{w: w, root: root, ports: ports, steps: s, plugin: p}
 }
 
 // seedGridAssets seeds the contract's schemas, which the grid is read with.

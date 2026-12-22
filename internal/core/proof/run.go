@@ -1,6 +1,7 @@
 package proof
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -92,6 +93,13 @@ type Job struct {
 	// code it stands for is here, so a cell is stale once that code changes.
 	// A checker missing from it is keyed as no code.
 	Checkers map[string]model.Digest
+	// Resolve, when not the zero Link, is the folder the tool finds what the
+	// config imports in, linked into every folder of the job. Resolved is
+	// what stands for it in each cell's key: the packages found there, each
+	// as name and version. A job with a link and nothing to key it by is not
+	// run by RunHeld (ErrResolveUnkeyed).
+	Resolve  model.Link
+	Resolved []string
 }
 
 // Request is what Run is asked: the root, the level, the limits, the jobs and
@@ -117,11 +125,11 @@ type Request struct {
 	// (cli.commands.13). Over a run the counts add up to every case asked.
 	Judged func(j Job, n int)
 	// Resolve, when not the zero Link, is linked into every scratch folder
-	// the run makes, as the folder the tool finds its plugins in. The zero
-	// Link links none. A cell is keyed by the tool, its version and its plugin
-	// and never by the content of this folder, so only a run that writes no
-	// grid, Run, may carry one: RunHeld refuses it (ErrResolveUnkeyed). Job
-	// and its Inputs are unchanged by it.
+	// the run makes, as the folder the tool finds its plugins in, for a job
+	// that names none of its own. The zero Link links none. No cell's key
+	// holds anything of this folder, so only a run that writes no grid, Run,
+	// may carry one: RunHeld refuses it (ErrResolveUnkeyed). A grid-writing
+	// run links a folder through Job.Resolve, keyed by Job.Resolved.
 	Resolve model.Link
 }
 
@@ -163,7 +171,8 @@ func Run(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell
 // back no lock. A Request with a Resolve link is refused, ErrResolveUnkeyed,
 // before any folder is made.
 func RunHeld(ctx context.Context, ports port.Ports, req Request) (cells []model.Cell, err error) {
-	if req.Resolve != (model.Link{}) {
+	unkeyed := func(j Job) bool { return j.Resolve != (model.Link{}) && len(j.Resolved) == 0 }
+	if req.Resolve != (model.Link{}) || slices.ContainsFunc(req.Jobs, unkeyed) {
 		return nil, ErrResolveUnkeyed
 	}
 	return runJobs(ctx, ports, req)
@@ -496,7 +505,7 @@ func fixturesOf(j Job, batch []placed, files func(placed) []model.File) []model.
 
 // prepare makes the folder of one side and refuses a level lower than asked.
 func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures []model.File) (model.Scratch, error) {
-	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB, Resolve: req.Resolve})
+	sc, err := sb.Prepare(ctx, model.Prepare{Level: req.Level, Fixtures: fixtures, Config: j.Config, Seconds: req.Seconds, MemoryMiB: req.MemoryMiB, Resolve: cmp.Or(j.Resolve, req.Resolve)})
 	if errors.Is(err, port.ErrUnavailable) {
 		if req.Level == model.Sandboxed {
 			return model.Scratch{}, &sandboxGone{err}
