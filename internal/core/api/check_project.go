@@ -193,7 +193,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, sources, "no reader is held for this tool, so its rules were not checked")...)
 	}
 	if len(bs) == 0 {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "no rule of the pinned parts binds a tool, so no tool config was judged"})
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: noneBinds(l.Pin.Parts()) + " binds a tool, so no tool config was judged"})
 	}
 	for _, f := range tool.Findings {
 		cf := ConfigFinding(f)

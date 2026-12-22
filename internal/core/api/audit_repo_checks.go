@@ -15,11 +15,27 @@ import (
 
 // The checks a repository run makes from what it read: names and counts.
 
-// What the names check and the counts say when no rule binds them.
-const (
-	noNamesRule = "no rule of the rulebook binds the names key, so the names check did not run"
-	noCountRule = "no rule of the rulebook binds a count key, so the counts did not run"
-)
+// What the names check and the counts say when no rule binds them: of the
+// whole rulebook, or of a project's pinned parts.
+func noNamesRule(parts []string) string {
+	return noneBinds(parts) + " binds the names key, so the names check did not run"
+}
+
+func noCountRule(parts []string) string {
+	return noneBinds(parts) + " binds a count key, so the counts did not run"
+}
+
+// noneBinds says which rules were looked at: those of parts, and every rule
+// of the rulebook when there are none.
+func noneBinds(parts []string) string {
+	switch len(parts) {
+	case 0:
+		return "no rule of the rulebook"
+	case 1:
+		return "none of the rules of the part " + parts[0]
+	}
+	return "none of the rules of the parts " + strings.Join(parts, ", ")
+}
 
 // namesIn is what the names check reads: the tracked paths, the takes of the
 // texts read (tracked and given), and why each given text that was not read was not.
@@ -33,7 +49,7 @@ func (r *repoRun) names(ctx context.Context, a RepoAudit, n namesIn, base string
 	in := audit.NamesInput{Rules: audit.RepoRules(a.Rules)}
 	switch {
 	case !audit.RepoRules(a.Rules).Has(audit.KeyNames):
-		r.row(audit.KeyNames, noNamesRule)
+		r.row(audit.KeyNames, noNamesRule(a.Parts))
 		return
 	case a.NamesErr != nil:
 		r.cannot(audit.KeyNames, model.CauseNamesList, namesNotRead(a.NamesErr))
@@ -139,7 +155,7 @@ func (a RepoAudit) counted(p string) bool {
 // nobody edits closes it.
 func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base string, baseErr error) {
 	if rules := audit.RepoRules(a.Rules); !rules.Has(audit.KeyDebt) && !rules.Has(audit.KeyDirective) {
-		r.row(audit.KeyCounts, noCountRule)
+		r.row(audit.KeyCounts, noCountRule(a.Parts))
 		return
 	}
 	if baseErr != nil {

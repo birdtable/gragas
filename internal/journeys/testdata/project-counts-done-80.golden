@@ -3,7 +3,7 @@ $ gragas check --fail-on counts
 gragas  v1.2.3 (abc1234) go<version>
 
 Not checked
-  no rule of the pinned parts binds a tool, so no tool config was judged
+  none of the rules of the part go binds a tool, so no tool config was judged
   task: a member's timeout holds only from go-task 3.53.1; this check cannot see
   the go-task version
 
