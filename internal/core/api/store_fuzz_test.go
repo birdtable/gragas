@@ -59,3 +59,21 @@ func FuzzTableCell(f *testing.F) {
 		walk(v)
 	})
 }
+
+// FuzzNotJSON (tests.generated.1): whatever a docs profile holds, asking where
+// it stops being JSON does not panic, a file that is not JSON is always said to
+// be none, and the line said is one of the file's.
+func FuzzNotJSON(f *testing.F) {
+	for _, s := range []string{"", "{}", "{\n\"a\": }", "[1,\n2", "1e999", "\n\n{", "{} {}"} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		line, bad := notJSON(data)
+		if !bad && !json.Valid(data) {
+			t.Fatalf("%q is not JSON and passes", data)
+		}
+		if bad && (line < 1 || line > 1+bytes.Count(data, []byte("\n"))) {
+			t.Errorf("%q: line %d is no line of it", data, line)
+		}
+	})
+}
