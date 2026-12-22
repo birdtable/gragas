@@ -185,6 +185,9 @@ func releaseBuildProblems(script string, cross []string) []string {
 	if strings.Contains(script, "-Wl,-no_uuid") {
 		out = append(out, "release-build.sh links the darwin binary with -no_uuid, and macOS refuses to start a binary without an LC_UUID")
 	}
+	if !strings.Contains(script, `elif [ "${1:-}" != engine ]; then`) {
+		out = append(out, "release-build.sh asks engine for TAG, which the container go-release builds it in is not given")
+	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
 	last := -1
@@ -386,6 +389,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a system dropped":           {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"a warm rebuild":             {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
 		"verify ahead of check":      {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
+		"engine asked for a tag":     {plant(script, `elif [ "${1:-}" != engine ]; then`, "else"), "asks engine for TAG"},
 		"a darwin link with no uuid": {plant(script, `darwin_*) ext=""`, `darwin_*) ext="-Wl,-no_uuid"`), "without an LC_UUID"},
 		"no engine held":             {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
 		"no verify":                  {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},

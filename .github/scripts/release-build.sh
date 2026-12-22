@@ -18,7 +18,8 @@
 #             host's started behind the network block (supply.release.6).
 # hatch is run by go tool at the version tools/go.mod pins, as the hooks run it, and it fetches
 # goreleaser held to the sha256 tools.yaml pins. No cache is restored.
-# Run from the root of the tag's checkout, with TAG (the v* tag) set, as go-release sets it.
+# Run from the root of the tag's checkout, with TAG (the v* tag) set, as go-release sets it; engine takes
+# VERSION and no TAG.
 # internal/release_workflow_test.go holds this file.
 set -euo pipefail
 
@@ -33,7 +34,8 @@ export SYSTEMS GOFLAGS GOWORK GOTOOLCHAIN
 # version goreleaser's snapshot names its archives with (.goreleaser.yaml's snapshot.version_template).
 if [ -n "${DRY_RUN:-}" ]; then
   TAG="v${VERSION:?a dry run names no VERSION}"
-else
+elif [ "${1:-}" != engine ]; then
+  # Not for engine: go-release runs it in a container that is not given TAG, and it takes VERSION alone.
   : "${TAG:?TAG names no tag}"
 fi
 
