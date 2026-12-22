@@ -779,7 +779,7 @@ layers:
       - strconv
       - strings
       - time
-    why: "arch.layers.7: a leaf imports nothing of gragas's; it takes a time with its zone, so it reads no clock and no zone file"
+    why: "arch.layers.7: a leaf imports nothing of gragas's; internal/wording takes a time with its zone, so it reads no clock and no zone file"
 
   - layer: pathglob
     kind: pure
