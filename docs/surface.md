@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:6c54fdf71ab48a456ddf8f8da23145e08ae255d854ae82094921c47950a281d4`
+Listing digest: `sha256:f3004344ae03c3fb5b8bd6e7d1853097ceb4304fe148918d592e4edae348fcad`
 
-Listing sum: `b96048537b1acca26a1ffb6213975523c0e3f150c9f979c3bd6373f092045116`
+Listing sum: `531506652f42314079f99afb9ffca64042b29cde64613a9416e7d04b999fe2fc`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `b96048537b1acca26a1ffb6213975523c0e3f150c9f979c3bd6373f092045116`
 
 ## internal/model
 
-792 exported names.
+793 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -598,7 +598,7 @@ Listing sum: `b96048537b1acca26a1ffb6213975523c0e3f150c9f979c3bd6373f092045116`
 - `Lock` (type) **experimental**: `string` - Lock names one of the three locks a run takes.
 - `LockFile` (type) **experimental**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
 - `LockPlugin` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest string `json:"digest"`} `` - LockPlugin is a plugin entry of the lock.
-- `LockRecord` (type) **experimental**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockRecord` (type) **experimental**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written,omitempty"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
 - `LockRecord.ReleaseVersion` (method) **experimental**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `LogLock` (const) **experimental**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
 - `MapMark` (type) **experimental**: `string` - MapMark is what the rule arrived at is against the rule left, on one row of a rule map (S28).
@@ -806,7 +806,7 @@ Listing sum: `b96048537b1acca26a1ffb6213975523c0e3f150c9f979c3bd6373f092045116`
 - `RuleWrite` (type) **experimental**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
 - `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
-- `RulebookIdentity` (type) **experimental**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
+- `RulebookIdentity` (type) **experimental**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
 - `RunCommit` (const) **experimental**: `RunPoint = "commit"` - The seven run points.
 - `RunDeploy` (const) **experimental**: `RunPoint = "deploy"` - The seven run points.
 - `RunDone` (const) **experimental**: `= "done"` - The outcomes of a run of the file journal; an open run has none.
@@ -992,6 +992,7 @@ Listing sum: `b96048537b1acca26a1ffb6213975523c0e3f150c9f979c3bd6373f092045116`
 - `WithdrawnList` (type) **experimental**: `` struct{Source string `json:"source"`; Read string `json:"read"`; Releases []string `json:"releases,omitempty"`; Archived *StateArchive `json:"archived,omitzero"`} `` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
 - `Word` (type) **experimental**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
 - `Words` (func) **experimental**: `func() []Word` - Words returns the closed set, in the order the spec lists the codes.
+- `WrittenFile` (type) **experimental**: `` struct{Path string `json:"path"`; Digest Digest `json:"digest"`; Plugin string `json:"plugin"`} `` - WrittenFile is one file gragas wrote into a project through a plugin: what it holds as its own there.
 - `Yes` (type) **experimental**: `struct{Who string; At int64; Command string; Plan Digest}` - A Yes is the record of the yes a plan adds: a line of history.jsonl in a rulebook and of .gragas/history.jsonl in a project (architecture 5.1).
 
 ## internal/model/contract
@@ -2114,3 +2115,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `4731bc656b0ff786b4e4ff7ebf8c704f43590e95aac9ae3bec400674be1c4db6` model.FormatEngine gives way to model.DocumentsEngine, the oldest gragas that reads contract 2.1: init writes it as a new rulebook's min_engine and release refuses one below it. Experimental.
 - step `6142a12455a6b7a7bf69c4d9a9eb37b88338ffdeb90e2a44c88abaee083ea156` model.Upstream and the upstream set entity gain ToolVersion, and model.GateOldList is a link finding added at the end of LinkKinds: a list read from a version older than the tested one. Experimental.
 - step `c2d9b0f18c65262a65938cb6fb1236b13d43b849b0aad7092bb6235451ee7f69` the joined surface of contract 2.1 with the upstream list of a tool; each one's own step above says what it changes. Experimental.
+- step `99b4be11b427649e0fd99f998c65511c81ceab8d9a67c0d059845c5b079b91e6` model.WrittenFile and LockRecord.Written are the lock's form 2, and RulebookIdentity gains DocsProfile. Experimental.
