@@ -103,6 +103,17 @@ func (f ProjectInit) CheckRelease(p port.Ports) error {
 	return f.checkPin(p)
 }
 
+// CheckSource judges the source as CheckRelease does and before the version is
+// known: a source is asked for its versions only once it holds. The rulebook
+// may be asked for later, so one not given yet is no fault here.
+func (f ProjectInit) CheckSource(p port.Ports) error {
+	if strings.TrimSpace(f.Rulebook) == "" {
+		f.Rulebook = "any"
+	}
+	f.Version = "1.0.0"
+	return f.CheckRelease(p)
+}
+
 // Check judges the form as InitProject does, and writes and fetches nothing: a
 // flag that is wrong is named, and the pin the form would write is read as a pin
 // file is, so a source that holds a secret is refused. A command calls it

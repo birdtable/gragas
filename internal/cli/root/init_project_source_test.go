@@ -35,19 +35,30 @@ func (c askCounter) Held(ctx context.Context, from, version string) (model.Place
 }
 
 // TestInitOfAProjectJudgesTheSourceBeforeAnyRead: a source the pin would not
-// take is refused before any read, and its value is in nothing the run says or
-// asks.
+// take is refused before it is asked for its versions or a release, and its
+// value is in nothing the run says or asks. One a pin written by hand names is
+// refused with that pin.
 func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 	t.Parallel()
-	const from = "https://u:" + "hunter2" + "@example.test/demo.git"
+	const from = "https://u:hunter2@example.test/demo.git"
+	hand := map[string]string{pinPath: `{"content_hash":"t2:` + strings.Repeat("ab", 32) + `","format":1,"rulebook":"demo","source":"` + from +
+		`","tags":["part:base"],"version":"0.8.0"}` + "\n"}
+	const refused = "source holds"
 	for name, c := range map[string]struct {
+		files         map[string]string
 		args, answers []string
+		code          int
+		says          string
 	}{
-		"answered": {answers: []string{"demo", from, "1.0.0", "", "core", "go", "n"}},
+		"answered":                  {answers: []string{"demo", from, "1.0.0", "", "core", "go", "n"}, code: exit.Usage, says: refused},
+		"no version":                {args: []string{"--rulebook", "demo", "--from", from, "--parts", "core"}, code: exit.Usage, says: refused},
+		"no version and no name":    {args: []string{"--from", from}, code: exit.Usage, says: refused},
+		"no version, at a terminal": {args: []string{"--from", from}, answers: []string{"demo", "1.0.0", "", "core", "go", "n"}, code: exit.Usage, says: refused},
+		"a pin by hand":             {files: hand, code: exit.NotReady, says: "already pinned"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j := initProcess(t, nil, append([]string{"--kind", "project"}, c.args...)...)
+			j := initProcess(t, c.files, append([]string{"--kind", "project"}, c.args...)...)
 			var asked atomic.Int32
 			j.p.Config.CacheDir = fakeCache()
 			j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
@@ -57,8 +68,8 @@ func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 			}
 			code := j.run()
 			all := j.told() + sayOf(j) + strings.Join(j.sc.out.Asked, "\n")
-			if code != exit.Usage || !strings.Contains(all, "source holds") {
-				t.Errorf("exit %d, want usage and the source refused\n%s", code, all)
+			if code != c.code || !strings.Contains(all, c.says) {
+				t.Errorf("exit %d, want %d and %q said\n%s", code, c.code, c.says, all)
 			}
 			if asked.Load() != 0 {
 				t.Errorf("the source was asked %d times, want never", asked.Load())
