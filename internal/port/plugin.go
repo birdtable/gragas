@@ -76,6 +76,10 @@ type Plugin interface {
 	// Preset writes the tool's file from entries; it answers CodeRefused,
 	// with the path of the option, for one it cannot write.
 	Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)
+	// Merge combines the preset with the project's own file; it answers
+	// CodeRefused for a setting it cannot take, and CodeUnsupported where the
+	// plugin merges nothing.
+	Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error)
 	// Close frees what Open took. A plugin is not called after it.
 	Close() error
 }

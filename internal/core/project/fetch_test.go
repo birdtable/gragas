@@ -16,7 +16,7 @@ func releaseFiles() map[string]string { return map[string]string{"parts.yaml": "
 
 // firstPin pins the release v1.0.0 by its version alone, with no content
 // hash: a first pin, which fetch reads and Load refuses.
-const firstPin = `{"format":1,"parts":["base"],"rulebook":"rulebook","source":"` + releaseFrom + `","version":"1.0.0"}` + "\n"
+const firstPin = `{"format":1,"rulebook":"rulebook","source":"` + releaseFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n"
 
 // releaseSum is the sum of the release's tree as the world's Remote sums it,
 // read from a world of its own so the world under test fetches nothing.

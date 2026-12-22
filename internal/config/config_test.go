@@ -469,7 +469,7 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	file := filepath.Join(folders(t, home).Config, "settings.yaml")
 	tools := filepath.Join(folders(t, home).Config, "tools.yaml")
-	unsafe := refusing{"can be written by its group", "chmod go-w '" + file + "'"}
+	unsafe := refusing{"can be written by its group", []string{"chmod go-w '" + file + "'"}}
 	tests := []struct {
 		name  string
 		env   map[string]string
@@ -484,11 +484,11 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 			config.Refused, "the settings file " + file + " can be written by its group, and it names the programs gragas runs, so it is not read. Fix it with `chmod go-w '" + file + "'`"},
 		{"a file this system cannot check is not ready", home, nil, map[string]error{file: fmt.Errorf("%s: no owner here: %w", file, errors.ErrUnsupported)},
 			config.NotReady, "the settings file " + file + " exists, and its owner and mode cannot be checked"},
-		{"an unsafe tools file is refused", home, map[string]string{file: "version: 1\n"}, map[string]error{tools: refusing{"is not a regular file", ""}},
+		{"an unsafe tools file is refused", home, map[string]string{file: "version: 1\n"}, map[string]error{tools: refusing{"is not a regular file", nil}},
 			config.Refused, "the tools file " + tools + " is not a regular file"},
-		{"the tools key moves the file checked", home, map[string]string{file: fmt.Sprintf("version: 1\ntools: %q\n", filepath.Join(dir, "t", "tools.yaml"))}, map[string]error{filepath.Join(dir, "t", "tools.yaml"): refusing{"is owned by account 7", ""}},
+		{"the tools key moves the file checked", home, map[string]string{file: fmt.Sprintf("version: 1\ntools: %q\n", filepath.Join(dir, "t", "tools.yaml"))}, map[string]error{filepath.Join(dir, "t", "tools.yaml"): refusing{"is owned by account 7", nil}},
 			config.Refused, "the tools file " + filepath.Join(dir, "t", "tools.yaml") + " is owned by account 7"},
-		{"an unsafe tools file with no settings file is refused", home, nil, map[string]error{tools: refusing{"can be written by others", ""}},
+		{"an unsafe tools file with no settings file is refused", home, nil, map[string]error{tools: refusing{"can be written by others", nil}},
 			config.Refused, "the tools file " + tools + " can be written by others"},
 		{"a GRAGAS_CONFIG that climbs is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ConfigVar: filepath.Join(dir, "x") + "/../s.yaml"}, nil, nil,
 			config.Refused, fmt.Sprintf("GRAGAS_CONFIG must be a clean path: write %q", filepath.Join(dir, "s.yaml"))},
@@ -802,10 +802,13 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 }
 
 // refusing is a reader's refusal, as host/fs's Unsafe gives one.
-type refusing struct{ why, fix string }
+type refusing struct {
+	why string
+	fix []string
+}
 
-func (r refusing) Error() string              { return r.why }
-func (r refusing) Refusal() (why, fix string) { return r.why, r.fix }
+func (r refusing) Error() string                       { return r.why }
+func (r refusing) Refusal() (why string, fix []string) { return r.why, r.fix }
 
 // TestAKeyWrittenTwiceIsRefusedAtItsSecondLine: a file that says two things
 // is ambiguous, so neither is taken, at the top and in a table (cli.config.2).
@@ -1042,4 +1045,29 @@ func systemRowNames(t testing.TB) map[string]bool {
 		names[name] = true
 	}
 	return names
+}
+
+// TestAFixOfTwoStepsIsNotInTheSentence: a settings file or a tools file refused
+// with a fix of two steps gives them as the problem's steps and leaves them out
+// of its sentence; one of one step is in the sentence alone. Risk: two commands
+// run together inside one pair of backticks. Planted: the steps joined into the
+// sentence.
+func TestAFixOfTwoStepsIsNotInTheSentence(t *testing.T) {
+	t.Parallel()
+	home := map[string]string{appdirs.HomeVar: filepath.Join(t.TempDir(), "h")}
+	at := folders(t, home).Config
+	for _, name := range []string{"settings.yaml", "tools.yaml"} {
+		file := filepath.Join(at, name)
+		for _, fix := range [][]string{{"chmod o-w a"}, {"chmod o-w a", "chmod o-w b"}} {
+			_, err := config.Load(env(home), "", reader(nil, map[string]error{file: refusing{"can be written by others", fix}}))
+			p, ok := errors.AsType[*config.Problem](err)
+			if !ok || p.Kind != config.Refused {
+				t.Fatalf("%s: %v, want it refused", name, err)
+			}
+			said := strings.HasSuffix(p.What, "so it is not read. Fix it with `chmod o-w a`")
+			if one := len(fix) == 1; said != one || one && p.Steps != nil || !one && !slices.Equal(p.Steps, fix) || strings.Contains(p.What, "\n") {
+				t.Errorf("%s, a fix of %d: what %q, steps %q", name, len(fix), p.What, p.Steps)
+			}
+		}
+	}
 }

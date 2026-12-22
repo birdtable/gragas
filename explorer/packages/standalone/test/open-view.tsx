@@ -1,0 +1,81 @@
+// The standalone app's twelve views by their addresses, for the tests that walk
+// every one of them: each drawn over the fixture bundle, and taken down again.
+import {
+  createExplorerClient,
+  documentBlocks,
+  type DataSource,
+} from "@gragas/core";
+import { RouterProvider } from "@tanstack/react-router";
+import { createRoot, type Root } from "react-dom/client";
+import { expect } from "vitest";
+import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
+import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import { viewIds } from "../src/views.ts";
+
+export const views = [...viewIds, "here"] as const;
+export type View = (typeof views)[number];
+
+/** Each view at one address that draws it: a view with none does not compile. */
+export const addresses = {
+  rules: "#/rules",
+  rule: "#/rules/go.errors.1",
+  relations: "#/relations/rule/go.errors.1",
+  rulebooks: "#/rulebooks",
+  tools: "#/tools",
+  coverage: "#/coverage",
+  standing: "#/standing",
+  health: "#/health",
+  changelog: "#/changelog",
+  terms: "#/terms",
+  attention: "#/attention",
+  here: "#/here",
+} as const satisfies Record<View, string>;
+let root: Root | undefined;
+let router: AppRouter | undefined;
+let host: HTMLElement | undefined;
+const blocks: HTMLScriptElement[] = [];
+
+function inline(file: string, text: string): void {
+  const block = document.createElement("script");
+  block.type = "application/json";
+  block.dataset["file"] = file;
+  block.textContent = text;
+  document.head.append(block);
+  blocks.push(block);
+}
+
+/** The view drawn, its data read. */
+export async function open(view: View): Promise<void> {
+  inline("bundle.json", bundleText);
+  inline("report.json", reportText);
+  window.location.hash = addresses[view];
+  const source: DataSource = {
+    base: "http://127.0.0.1:9/",
+    inline: documentBlocks(document),
+  };
+  router = createAppRouter({ client: createExplorerClient(), source });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(<RouterProvider router={router} />);
+  const drawn =
+    view === "rules" ? '[data-part="rules-view"]' : `[data-view="${view}"]`;
+  // A loaded machine takes longer than the poll's one second to draw a view.
+  await expect
+    .poll(() => document.querySelector<HTMLElement>(drawn)?.dataset["state"], {
+      timeout: 10_000,
+    })
+    .toBe("ready");
+}
+
+export function close(): void {
+  root?.unmount();
+  router?.history.destroy();
+  host?.remove();
+  for (const b of blocks.splice(0)) b.remove();
+  root = undefined;
+  router = undefined;
+  host = undefined;
+  window.location.hash = "";
+}

@@ -27,6 +27,8 @@
 
 [data-view="tools"] [data-region="tools"] {
   overflow-x: auto;
+  /* Room for the focus ring, which a scrolling box would cut off. */
+  padding: 4px;
 }
 
 [data-view="tools"] [data-region="group"] {

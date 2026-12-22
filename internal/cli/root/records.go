@@ -22,7 +22,7 @@ var _ kit.Records = kitSession{}
 func (k kitSession) folder() (model.Root, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
-		return "", kit.Said{What: "the working folder could not be opened: " + err.Error()}
+		return "", kit.Said{What: "the working folder could not be opened: " + err.Error(), Steps: model.StepsOf(err)}
 	}
 	return root, nil
 }
@@ -60,7 +60,7 @@ func (k kitSession) CacheList(ctx context.Context) (model.CacheListing, error) {
 	if errors.Is(err, port.ErrCarried) {
 		// A state folder a clone carries ends the listing refused, as the
 		// recorder's lock ends a run that writes there.
-		return model.CacheListing{}, kit.Refusing{What: err.Error(), Next: carriedFix + joinArgv(k.s.rec.argv)}
+		return model.CacheListing{}, kit.Refusing{What: err.Error(), Next: carriedFix + k.s.again(k.s.rec.argv)}
 	}
 	if err != nil {
 		return got, fmt.Errorf("list cache: %w", err)
@@ -178,7 +178,7 @@ func (k kitSession) WithRun(what string) string { return k.s.withRun(what) }
 func (s *session) folder() (model.Root, bool) {
 	root, err := s.p.World.Tree.Open("")
 	if err != nil {
-		s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
+		s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
 		return "", false
 	}
 	return root, true

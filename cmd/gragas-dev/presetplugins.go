@@ -101,7 +101,7 @@ func (p pluginPin) ref() string { return p.name + "@" + p.version }
 
 var (
 	// pluginPinLine's version is the manifest schema's and the lock's: three
-	// whole numbers with no leading zero, so semver orders it (PR 2394).
+	// whole numbers with no leading zero, so semver orders it.
 	pluginPinLine = regexp.MustCompile(`^  ([a-z0-9]+(?:-[a-z0-9]+)*)@((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)): \{(.*)\}$`)
 	hex40         = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	bundleDigest  = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -537,7 +537,7 @@ func (r *approvedRun) approve(ctx context.Context, dir string) error {
 
 // done takes the run's folder away.
 func (r *approvedRun) done() error {
-	if err := os.RemoveAll(r.tmp); err != nil {
+	if err := removeTree(r.tmp); err != nil {
 		return fmt.Errorf("remove the run folder: %w", err)
 	}
 	return nil

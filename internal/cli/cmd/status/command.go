@@ -96,9 +96,9 @@ func ended(s kit.Session, err error) int {
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again), "gragas version")})
 	}
 	if said, ok := errors.AsType[kit.Said](err); ok {
-		return s.End(kit.Ending{Word: model.Failed, What: said.What})
+		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the project could not be read: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the project could not be read: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // summary is the sentence beside the closing word.

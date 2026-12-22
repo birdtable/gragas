@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas plugin test` fails C9 for a plugin whose manifest names a merge when a project file sent at any path but the merge's file is not refused, and when no merge case sends a project file and is answered ok, so a plugin that passed before can fail now: its merge has to show the refusal by such a case."
+time: 2026-12-22T03:25:00Z

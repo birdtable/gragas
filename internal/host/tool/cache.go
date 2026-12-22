@@ -9,7 +9,6 @@ package tool
 // environment sets (Reserved).
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -207,7 +206,7 @@ func cacheHeld(root *os.Root, what string, mounts []string) (err error) {
 	}
 	err = hosttrust.Held(f, hosttrust.Folder, mounts)
 	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-		return refused(what+u.Observed, u.Fix)
+		return refused(what+u.Observed, u.Fix...)
 	}
 	if errors.Is(err, gotrust.ErrMount) {
 		return refused(what+"it is on a disk whose owners are not judged", hosttrust.MountFix)
@@ -227,7 +226,10 @@ func cacheHeld(root *os.Root, what string, mounts []string) (err error) {
 // refusals, and nothing starts; any other fault is the make's own.
 func cacheRefusal(what string, err error) error {
 	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-		return refused(what+u.Observed, cmp.Or(u.Fix, "point the cache folder at a folder of this account's, outside the project, that only it can write"))
+		if len(u.Fix) == 0 {
+			return refused(what+u.Observed, "point the cache folder at a folder of this account's, outside the project, that only it can write")
+		}
+		return refused(what+u.Observed, u.Fix...)
 	}
 	if f, ok := errors.AsType[*hosttrust.Failed](err); ok {
 		return refused(what+f.Error(), "point the cache folder at a folder this account can read")

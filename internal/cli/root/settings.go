@@ -14,12 +14,12 @@ import (
 // endSettings draws the ending of the settings problem err and returns its
 // exit code. A refusal carries the problem's own next line where config
 // gives one, as for a variable that names no value it takes (unset it, or
-// set it to one), and else "edit the settings file", since the fix is in
-// the file.
+// set it to one), or the steps that fix a file gragas will not read, and else
+// "edit the settings file", since the fix is in the file.
 func (s *session) endSettings(err error) int {
 	p, ok := errors.AsType[*config.Problem](err)
 	if !ok {
-		return s.end(ending{word: model.Failed, what: "the settings could not be read: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the settings could not be read: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	switch p.Kind {
 	case config.NotReady:
@@ -28,6 +28,9 @@ func (s *session) endSettings(err error) int {
 		return s.end(ending{word: model.Failed, what: p.What})
 	case config.Refused:
 		// below, with any kind this build does not know: refused
+	}
+	if len(p.Steps) > 0 {
+		return s.end(ending{word: model.Refused, what: p.What, steps: p.Steps})
 	}
 	next := p.Next
 	if next == "" {
