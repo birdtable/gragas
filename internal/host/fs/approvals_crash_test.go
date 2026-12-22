@@ -58,8 +58,9 @@ func (m machine) recordOrNone(t *testing.T) []byte {
 	return b
 }
 
-// TestAnApproveKilledAtAnyStepLeavesTheOldRecordOrTheNew is the crash
-// injection of Trust.Approve (store.recovery.2): a process of its own approves
+// TestACrashInAnApproveLeavesTheOldRecordOrTheNew is the crash
+// injection of Trust.Approve (store.recovery.2), which gate/crash.json names
+// for plugin approve: a process of its own approves
 // and is killed by the system's kill once the file aside is made and empty,
 // once it is written whole, and once the rename is done, over a record and on a
 // machine with none. The record is then byte for byte the old one before the
@@ -70,7 +71,7 @@ func (m machine) recordOrNone(t *testing.T) []byte {
 // answers yes for an approval no run finished.
 // Planted: Approve writing the record in place (os.WriteFile), and a kill
 // that never fell.
-func TestAnApproveKilledAtAnyStepLeavesTheOldRecordOrTheNew(t *testing.T) {
+func TestACrashInAnApproveLeavesTheOldRecordOrTheNew(t *testing.T) {
 	t.Parallel()
 	for _, seeded := range []bool{true, false} {
 		seed := func(t *testing.T) machine {

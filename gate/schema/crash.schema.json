@@ -15,8 +15,9 @@
         "required": ["command", "covers"],
         "properties": {
           "command": {"type": "string", "pattern": "^[a-z][a-z-]*$"},
-          "covers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z-]*( [a-z][a-z-]*)*$"}, "description": "each command of the family that writes, by its path under the root, named here: a workload kills one of them, and they share its write path"},
-          "seed": {"enum": ["empty", "v2", "unwritten", "proved", "tagged", "project", "behind"], "description": "the root the workload starts from: an empty git folder, the planted v2 rulebook, the history rulebook with an active rule bound by hand to a tool setting and the preset deleted, so preset has a file to write, the promote journeys' rulebook with a rule bound to the standin on its pair and the standin plugin approved, so prove has a case to run, the history rulebook committed in a git repository that tagged it v1.0.0, so withdraw has a release of its own to withdraw, a project that pins the check journeys' book from a folder, with no waivers or baselines file yet, so waive has a waiver to add and baseline a baseline to record, or a project whose pin and lock are at the first of the two releases a folder in it holds, with a waiver of a rule the second retires, so upgrade has all its files to write"},
+          "covers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z-]*( [a-z][a-z-]*)*$"}, "description": "each command of the family that writes, by its path under the root, named here: a workload kills one of them, and they share its write path; a command with a write path of its own has a row of its own"},
+          "seed": {"enum": ["empty", "v2", "unwritten", "proved", "tagged", "project", "behind", "authored", "added"], "description": "the root the workload starts from: an empty git folder, the planted v2 rulebook, the history rulebook with an active rule bound by hand to a tool setting and the preset deleted, so preset has a file to write, the promote journeys' rulebook with a rule bound to the standin on its pair and the standin plugin approved, so prove has a case to run and plugin record a step to record, the history rulebook committed in a git repository that tagged it v1.0.0, so withdraw has a release of its own to withdraw, a project that pins the check journeys' book from a folder, with no waivers or baselines file yet, so waive has a waiver to add and baseline a baseline to record, or a project whose pin and lock are at the first of the two releases a folder in it holds, with a waiver of a rule the second retires, so upgrade has all its files to write, the promote journeys' rulebook with the author's folder of a plugin in it, not added yet, or the same with that version added and the author's next one beside it"},
+          "root": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*(/[a-z0-9][a-z0-9.-]*)*$", "description": "the folder, from the seed's root, whose files the workload changes and whose journal holds that change's run; left out when it is the seed's root itself. The journey recovers and reads both"},
           "args": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}, "contains": {"const": "--apply"}},
           "points": {"type": "integer", "minimum": 4},
           "scripted": {"type": "string", "pattern": "^TestACrash[A-Za-z]+$"},
@@ -27,8 +28,8 @@
         },
         "oneOf": [
           {"required": ["seed", "args", "points"], "not": {"anyOf": [{"required": ["scripted"]}, {"required": ["outside"]}]}},
-          {"required": ["scripted", "why"], "not": {"anyOf": [{"required": ["args"]}, {"required": ["outside"]}]}},
-          {"required": ["outside", "exit"], "not": {"anyOf": [{"required": ["args"]}, {"required": ["scripted"]}]}}
+          {"required": ["scripted", "why"], "not": {"anyOf": [{"required": ["args"]}, {"required": ["root"]}, {"required": ["outside"]}]}},
+          {"required": ["outside", "exit"], "not": {"anyOf": [{"required": ["args"]}, {"required": ["root"]}, {"required": ["scripted"]}]}}
         ]
       }
     }

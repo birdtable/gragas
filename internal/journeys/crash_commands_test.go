@@ -45,9 +45,23 @@ const minPoints = 4
 // A workload is one row of the crash list that is crash-injected.
 type workload struct {
 	Command string   `json:"command"`
+	Covers  []string `json:"covers"`
 	Seed    string   `json:"seed"`
-	Args    []string `json:"args"`
-	Points  int      `json:"points"`
+	// Root is the folder, from the seed's root, the command changes and keeps
+	// its journal for, "" for the seed's root itself.
+	Root   string   `json:"root"`
+	Args   []string `json:"args"`
+	Points int      `json:"points"`
+}
+
+// name is what the workload's subtests and its golden are called: the one
+// command it covers, its words joined by a dash, or its family when it stands
+// for more than one, since a family may have a workload for each command.
+func (w workload) name() string {
+	if len(w.Covers) == 1 {
+		return strings.ReplaceAll(w.Covers[0], " ", "-")
+	}
+	return w.Command
 }
 
 // workloads are the crash list's workload rows; none fails, since the list
@@ -65,10 +79,15 @@ func workloads(t *testing.T) []workload {
 		t.Fatalf("%s: %v", crashListFile, err)
 	}
 	out := slices.DeleteFunc(doc.Crash, func(w workload) bool { return w.Args == nil })
+	names := map[string]bool{}
 	for _, w := range out {
 		if w.Points < minPoints {
-			t.Fatalf("%s: %s kills at %d points, fewer than one in each of the %d stages", crashListFile, w.Command, w.Points, minPoints)
+			t.Fatalf("%s: %s kills at %d points, fewer than one in each of the %d stages", crashListFile, w.name(), w.Points, minPoints)
 		}
+		if names[w.name()] {
+			t.Fatalf("%s: two workloads are called %s, so one golden would hold both", crashListFile, w.name())
+		}
+		names[w.name()] = true
 	}
 	if len(out) == 0 {
 		t.Fatalf("%s holds no workload, so no command is killed", crashListFile)
@@ -81,6 +100,10 @@ func workloads(t *testing.T) []workload {
 type commandRoot struct {
 	dir, state string
 	env        map[string]string
+	// at is the workload's Root: the folder of dir the change's own run is
+	// journalled for, "" for dir. A run of dir's own journal may come before
+	// it, so the checker reads both.
+	at string
 	// tags are the tags the child's one commit carries (gragas-crash run
 	// -tag): the child starts no git, so a git tag in the root is not read.
 	tags []string
@@ -113,12 +136,16 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = projectRepo(t, "gate")
 	case "behind":
 		dir = behindRepo(t)
+	case "authored", "added":
+		// a rulebook with a plugin's author folder in it, not added yet
+		dir = promoteRepo(t)
+		put(t, filepath.Join(dir, authored, "1.0.0"), bundleOf(t, "lint-a", "1.0.0"))
 	default:
-		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
+		t.Fatalf("%s: the seed %q is none the journey knows", w.name(), w.Seed)
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
-	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
+	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env, at: w.Root}
 	if w.Seed == "behind" {
 		root.releases = "releases"
 	}
@@ -137,6 +164,14 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		// holds the same history, with a pair whose bad side it finds
 		serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return root.runTo(t, nil, args...) })
 	}
+	if w.Seed == "added" {
+		// the plugin added in the crash child, so each root holds the same
+		// history, and then the author's next version beside the one added
+		if r := root.runTo(t, nil, "plugin", "add", authored+"/1.0.0", "--apply"); r.code != 0 {
+			t.Fatalf("plugin add: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+		put(t, filepath.Join(dir, authored, "1.1.0"), bundleOf(t, "lint-a", "1.1.0"))
+	}
 	if w.Seed == "unwritten" {
 		// a binding is in the rulebook and its preset file is not: preset
 		// has something to write only where the file is not there
@@ -146,6 +181,10 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	}
 	return root
 }
+
+// authored is the author's folder of the plugin the seeds authored and added
+// hold, from the root, with a folder in it for each version.
+const authored = "author/lint-a"
 
 // behindRepo is a project whose pin and lock are at release 0.9.0 of the
 // parent stand-in, with a waiver of the rule release 1.0.0 retires. The
@@ -184,7 +223,10 @@ func boundRepo(t *testing.T) string {
 
 // child is the crash child's binary over this root: it starts in the root,
 // in the isolated environment with this root's variables on top.
-func (r *commandRoot) child() *testenv.Binary {
+func (r *commandRoot) child() *testenv.Binary { return r.childIn("") }
+
+// childIn is child started in folder, a folder of the root by its slash path.
+func (r *commandRoot) childIn(folder string) *testenv.Binary {
 	// The env as the system the child is built for reads it (placed): on Windows,
 	// where appdirs reads only LOCALAPPDATA and USERPROFILE, a raw env would put
 	// every child's lock and journal in one shared folder.
@@ -193,7 +235,24 @@ func (r *commandRoot) child() *testenv.Binary {
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		kv = append(kv, k+"="+env[k])
 	}
-	return testenv.Build("cmd/gragas-crash").Dir(r.dir).Env(kv...)
+	return testenv.Build("cmd/gragas-crash").Dir(filepath.Join(r.dir, filepath.FromSlash(folder))).Env(kv...)
+}
+
+// folders are the folders of the root whose journals a run of the workload
+// writes: the root, and the workload's own when it has one.
+func (r *commandRoot) folders() []string {
+	if r.at == "" {
+		return []string{""}
+	}
+	return []string{"", r.at}
+}
+
+// in says which of the root's folders a finding is about, "" for the root.
+func in(folder string) string {
+	if folder == "" {
+		return ""
+	}
+	return " in " + folder
 }
 
 // run is the child's run mode with the root's tags.
@@ -212,7 +271,13 @@ func (r *commandRoot) run() []string {
 // flags before --.
 func (r *commandRoot) runTo(t *testing.T, flags []string, line ...string) result {
 	t.Helper()
-	res := r.child().Run(append(append(append(r.run(), flags...), "--"), line...)...)
+	return r.runIn(t, "", flags, line...)
+}
+
+// runIn is runTo with the child started in a folder of the root.
+func (r *commandRoot) runIn(t *testing.T, folder string, flags []string, line ...string) result {
+	t.Helper()
+	res := r.childIn(folder).Run(append(append(append(r.run(), flags...), "--"), line...)...)
 	if res.Code == -1 {
 		t.Fatalf("could not run gragas-crash:\n%s", res.Stderr)
 	}
@@ -366,14 +431,14 @@ func (r *commandRoot) hasJournal(t *testing.T) bool {
 	return found
 }
 
-// listed is each run of the root's journal and its state, open or the
-// outcome its close records, as journal list --json reads them through the
+// listed is each run of the journal of a folder of the root and its state,
+// open or the outcome its close records, as journal list --json reads them through the
 // Journal port, run in the child over this root as cmd/gragas runs it. The
 // checker never reads the fields of a line, so a form of the line that moves
 // cannot blind it, and a journal the port refuses fails the test.
-func (r *commandRoot) listed(t *testing.T) map[string]string {
+func (r *commandRoot) listed(t *testing.T, folder string) map[string]string {
 	t.Helper()
-	res := r.runTo(t, nil, "journal", "list", "--json")
+	res := r.runIn(t, folder, nil, "journal", "list", "--json")
 	var l struct {
 		Runs []struct {
 			Run   string `json:"run"`
@@ -381,7 +446,7 @@ func (r *commandRoot) listed(t *testing.T) map[string]string {
 		} `json:"runs"`
 	}
 	if res.code != 0 {
-		t.Fatalf("journal list --json exited %d: the journal could not be read through the port\n%s%s", res.code, res.stdout, res.stderr)
+		t.Fatalf("journal list --json%s exited %d: the journal could not be read through the port\n%s%s", in(folder), res.code, res.stdout, res.stderr)
 	}
 	if err := json.Unmarshal([]byte(res.stdout), &l); err != nil {
 		t.Fatalf("journal list --json printed %q, not a listing: %v", res.stdout, err)
@@ -396,17 +461,30 @@ func (r *commandRoot) listed(t *testing.T) map[string]string {
 	return out
 }
 
-// openRuns is the runs the root's journal holds with no close.
-func (r *commandRoot) openRuns(t *testing.T) []string {
+// openRuns is the runs the journals of the root's folders hold with no
+// close, by folder; a folder with none is not in it.
+func (r *commandRoot) openRuns(t *testing.T) map[string][]string {
 	t.Helper()
-	var out []string
-	for run, state := range r.listed(t) {
-		if state == "open" {
-			out = append(out, run)
+	out := map[string][]string{}
+	for _, folder := range r.folders() {
+		for run, state := range r.listed(t, folder) {
+			if state == "open" {
+				out[folder] = append(out[folder], run)
+			}
 		}
+		slices.Sort(out[folder])
 	}
-	slices.Sort(out)
+	maps.DeleteFunc(out, func(_ string, runs []string) bool { return len(runs) == 0 })
 	return out
+}
+
+// count is how many runs open holds over every folder.
+func count(open map[string][]string) int {
+	n := 0
+	for _, runs := range open {
+		n += len(runs)
+	}
+	return n
 }
 
 // whole is one workload run whole in a fresh root: the root before, the
@@ -416,20 +494,36 @@ type whole struct {
 	stages        []string
 }
 
+// changed is how many files the command made, changed or removed.
+func (w whole) changed() int {
+	n := 0
+	for p, sum := range w.after {
+		if w.before[p] != sum {
+			n++
+		}
+	}
+	for p := range w.before {
+		if _, ok := w.after[p]; !ok {
+			n++
+		}
+	}
+	return n
+}
+
 func runWhole(t *testing.T, w workload) whole {
 	t.Helper()
 	r := seeded(t, w)
 	before := r.snapshot(t)
 	res := r.runTo(t, nil, w.Args...)
 	if res.code != 0 {
-		t.Fatalf("%s: the whole run exited %d\n%s%s", w.Command, res.code, res.stdout, res.stderr)
+		t.Fatalf("%s: the whole run exited %d\n%s%s", w.name(), res.code, res.stdout, res.stderr)
 	}
 	out := whole{before: before, after: r.snapshot(t), stages: boundariesOf(t, res)}
 	if len(out.stages) == 0 || sameFiles(out.before, out.after) {
-		t.Fatalf("%s: the whole run numbered %d boundaries and changed the root %t: it proves nothing", w.Command, len(out.stages), !sameFiles(out.before, out.after))
+		t.Fatalf("%s: the whole run numbered %d boundaries and changed the root %t: it proves nothing", w.name(), len(out.stages), !sameFiles(out.before, out.after))
 	}
 	if open := r.openRuns(t); len(open) > 0 {
-		t.Fatalf("%s: the whole run left %v open", w.Command, open)
+		t.Fatalf("%s: the whole run left %v open", w.name(), open)
 	}
 	return out
 }
@@ -524,12 +618,12 @@ func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter(t *testing.T) {
 	seed, count := crashSettings(t)
 	all := count > shortPoints
 	for _, w := range workloads(t) {
-		t.Run(w.Command, func(t *testing.T) {
+		t.Run(w.name(), func(t *testing.T) {
 			t.Parallel()
 			whole := runWhole(t, w)
 			at := killPoints(seed, whole.stages, w.Points, all)
 			if len(at) < w.Points {
-				t.Fatalf("%s numbers %d boundaries, fewer than its %d points", w.Command, len(whole.stages), w.Points)
+				t.Fatalf("%s numbers %d boundaries, fewer than its %d points", w.name(), len(whole.stages), w.Points)
 			}
 			for _, s := range []string{"before-intent", "after-intent", "between-files", "after-record"} {
 				// a run that writes no record (preset) has no boundary after one
@@ -537,10 +631,10 @@ func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter(t *testing.T) {
 					continue
 				}
 				if !slices.ContainsFunc(at, func(n int) bool { return whole.stages[n] == s }) {
-					t.Errorf("seed %d: no kill point of %s falls %s", seed, w.Command, s)
+					t.Errorf("seed %d: no kill point of %s falls %s", seed, w.name(), s)
 				}
 			}
-			t.Logf("crash %s: seed %d, boundaries %v of %d (%s=%d runs them again)", w.Command, seed, at, len(whole.stages), seedVar, seed)
+			t.Logf("crash %s: seed %d, boundaries %v of %d (%s=%d runs them again)", w.name(), seed, at, len(whole.stages), seedVar, seed)
 			judged, proved := make([]bool, len(at)), make([]bool, len(at))
 			t.Run("kills", func(t *testing.T) {
 				for i, n := range at {
@@ -565,9 +659,9 @@ func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter(t *testing.T) {
 			// zero boundaries proved is a red, not a pass: a checker that
 			// found no run to judge proved nothing
 			j, p := trues(judged), trues(proved)
-			t.Logf("crash %s: killed at %d boundaries, %d with a run to judge, %d proved", w.Command, len(at), j, p)
+			t.Logf("crash %s: killed at %d boundaries, %d with a run to judge, %d proved", w.name(), len(at), j, p)
 			if p == 0 {
-				t.Errorf("seed %d: %s was killed at %d boundaries and none left a run in the journal that the checker proved", seed, w.Command, len(at))
+				t.Errorf("seed %d: %s was killed at %d boundaries and none left a run in the journal that the checker proved", seed, w.name(), len(at))
 			}
 		})
 	}
@@ -588,7 +682,9 @@ func trues(bs []bool) int {
 // journal held what it must at the kill (no run before the intent, the one
 // run to recover after it and before the record, at most that one once the
 // record is written), journal recover --apply ends done (a lock still held
-// ends it busy), and the root is before or after with no run open.
+// ends it busy), and the root is before or after with no run open. A
+// workload that changes a folder of the root keeps that change's run in the
+// folder's journal, so the runs of both are counted and both are recovered.
 func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 	t.Helper()
 	var bad []string
@@ -598,44 +694,49 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 	}
 	held := r.openRuns(t)
 	switch {
-	case stage == "before-intent" && len(held) != 0:
+	case stage == "before-intent" && count(held) != 0:
 		bad = append(bad, fmt.Sprintf("killed before the intent, the journal holds %v open", held))
-	case (stage == "after-intent" || stage == "between-files") && len(held) != 1:
+	case (stage == "after-intent" || stage == "between-files") && count(held) != 1:
 		bad = append(bad, fmt.Sprintf("killed %s, the journal holds %v open, want the one run journal recover rolls back", stage, held))
-	case stage == "after-record" && len(held) > 1:
+	case stage == "after-record" && count(held) > 1:
 		bad = append(bad, fmt.Sprintf("killed after the record, the journal holds %v open, want the run or none", held))
 	}
-	if len(held) > 0 {
-		bad = append(bad, r.readRefused(t, stage, held)...)
+	for _, folder := range slices.Sorted(maps.Keys(held)) {
+		bad = append(bad, r.readRefused(t, folder, stage, held[folder])...)
 	}
-	rec := r.runTo(t, nil, "journal", "recover", "--apply")
-	if rec.code != 0 {
-		bad = append(bad, fmt.Sprintf("journal recover --apply exited %d after the kill (a lock still held ends it busy)\n%s%s", rec.code, rec.stdout, rec.stderr))
+	for _, folder := range r.folders() {
+		if rec := r.runIn(t, folder, nil, "journal", "recover", "--apply"); rec.code != 0 {
+			bad = append(bad, fmt.Sprintf("journal recover --apply exited %d after the kill%s (a lock still held ends it busy)\n%s%s", rec.code, in(folder), rec.stdout, rec.stderr))
+		}
 	}
-	if len(held) > 0 {
-		read := r.runTo(t, nil, reader)
+	for _, folder := range slices.Sorted(maps.Keys(held)) {
+		read := r.runIn(t, folder, nil, reader)
 		said := read.stdout + read.stderr
-		// a root put back before init or migrate holds no rulebook to read:
-		// the reader refuses (exit 5) saying so, and names no open run
+		// a root put back before init or migrate, and a folder that is no
+		// rulebook's, hold none to read: the reader refuses (exit 5) saying so,
+		// and names no open run
 		noBook := read.code == 5 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
 		if read.code != 0 && !noBook {
-			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s exited %d, want it read\n%s", stage, reader, read.code, said))
+			bad = append(bad, fmt.Sprintf("killed %s and recovered, gragas %s%s exited %d, want it read\n%s", stage, reader, in(folder), read.code, said))
 		}
 	}
 	if end := endState(r.snapshot(t), w); end != "before" && end != "after" {
 		bad = append(bad, "after the kill and the recovery the root is neither before nor after the command: "+end)
 	}
-	after := r.listed(t)
-	r.judged = len(after) > 0
+	r.judged = false
+	for _, folder := range r.folders() {
+		after := r.listed(t, folder)
+		r.judged = r.judged || len(after) > 0
+		for _, run := range slices.Sorted(maps.Keys(after)) {
+			if after[run] == "open" {
+				bad = append(bad, fmt.Sprintf("after the recovery run %s%s is open", run, in(folder)))
+			}
+		}
+	}
 	if !r.judged && stage != "before-intent" {
 		// killed past the intent, the run was journalled: a journal that lists
 		// no run is a checker with no run to judge, and red
 		bad = append(bad, "killed "+stage+", the journal lists no run after the recovery: the checker has no run to judge")
-	}
-	for _, run := range slices.Sorted(maps.Keys(after)) {
-		if after[run] == "open" {
-			bad = append(bad, fmt.Sprintf("after the recovery run %s is open", run))
-		}
 	}
 	return bad
 }
@@ -645,16 +746,16 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 // every writing command's run may have left half written.
 const reader = "validate"
 
-// readRefused is what is wrong with a reading command over a root whose
+// readRefused is what is wrong with a reading command in a folder of the root whose
 // journal holds the runs held open, none when it holds, and reads nothing
 // (A37, architecture 5.2). Killed, the run left no lock held: it was
 // interrupted, and the reader ends not ready (exit 4), naming the first run
 // and journal recover. Stopped with its lock still held (stage "held"), the
 // run is writing now, and the reader ends busy (exit 3) and names no
 // recovery.
-func (r *commandRoot) readRefused(t *testing.T, stage string, held []string) []string {
+func (r *commandRoot) readRefused(t *testing.T, folder, stage string, held []string) []string {
 	t.Helper()
-	read := r.runTo(t, nil, reader)
+	read := r.runIn(t, folder, nil, reader)
 	said := read.stdout + read.stderr
 	code, word, next, want := 4, "not ready", "gragas journal recover --apply", "not ready naming the run and journal recover"
 	if stage == "held" {
@@ -663,7 +764,7 @@ func (r *commandRoot) readRefused(t *testing.T, stage string, held []string) []s
 	if read.code == code && strings.Contains(said, word) && strings.Contains(said, held[0]) && strings.Contains(said, next) {
 		return nil
 	}
-	return []string{fmt.Sprintf("%s with %v open, gragas %s exited %d; want %s\n%s", stage, held, reader, read.code, want, said)}
+	return []string{fmt.Sprintf("%s with %v open, gragas %s%s exited %d; want %s\n%s", stage, held, reader, in(folder), read.code, want, said)}
 }
 
 // checkRecovered fails the test with what recovered finds.
@@ -675,10 +776,14 @@ func checkRecovered(t *testing.T, r *commandRoot, w whole, stage string) {
 }
 
 // TestTheCommandCrashCheckerGoesRedOnItsPlants: the checker, recovered, is
-// held to planted failures on the first workload, each beside a control
-// that passes it (gates.plants.1). Planted: a write path that writes its
-// first file before it journals anything of the run, its intent first
-// (store.consistency.4), so recovery has nothing to roll back; and a lock
+// held to planted failures, each beside a control
+// that passes it (gates.plants.1). Planted on every workload
+// that changes more than one file, since one file written whole is the root
+// after and no half: a write path that
+// writes its first file before it journals anything of the run, its intent first
+// (store.consistency.4), so recovery has nothing to roll back; the control is
+// the kills of TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter. Planted
+// on the first workload: a lock
 // still held, a run of the command stopped and not killed, so journal
 // recover ends busy. The control is the same command killed unplanted at
 // its first boundary between files. The refusal: the child refuses a plant
@@ -692,14 +797,21 @@ func TestTheCommandCrashCheckerGoesRedOnItsPlants(t *testing.T) {
 	if between < 0 {
 		t.Fatalf("%s numbers no boundary between files", w.Command)
 	}
-	t.Run("a write before the intent", func(t *testing.T) {
-		t.Parallel()
-		planted := seeded(t, w)
-		planted.killAt(t, -1, "", "intent-late", w.Args...)
-		if bad := recovered(t, planted, whole, "planted"); len(bad) == 0 {
-			t.Error("the planted write before the intent passed the checker")
-		}
-	})
+	for _, w := range workloads(t) {
+		t.Run("a write before the intent of "+w.name(), func(t *testing.T) {
+			t.Parallel()
+			whole := runWhole(t, w)
+			if whole.changed() < 2 {
+				return
+			}
+			planted := seeded(t, w)
+			planted.killAt(t, -1, "", "intent-late", w.Args...)
+			bad := recovered(t, planted, whole, "planted")
+			if !slices.ContainsFunc(bad, func(b string) bool { return strings.Contains(b, "neither before nor after the command") }) {
+				t.Errorf("the planted write before the intent left a root the checker does not call half written: %q", bad)
+			}
+		})
+	}
 	t.Run("a lock still held", func(t *testing.T) {
 		t.Parallel()
 		held := seeded(t, w)
@@ -755,7 +867,7 @@ func TestTheCommandCrashCheckerGoesRedOnItsPlants(t *testing.T) {
 func TestTheCrashGoldens(t *testing.T) {
 	t.Parallel()
 	for _, w := range workloads(t) {
-		t.Run(w.Command, func(t *testing.T) {
+		t.Run(w.name(), func(t *testing.T) {
 			t.Parallel()
 			whole := runWhole(t, w)
 			var b strings.Builder
@@ -787,7 +899,7 @@ func TestTheCrashGoldens(t *testing.T) {
 				}
 			}
 			fmt.Fprintf(&b, "--- boundaries\n%s\n", strings.Join(whole.stages, "\n"))
-			uitest.Golden(t, "crash-"+w.Command, b.String())
+			uitest.Golden(t, "crash-"+w.name(), b.String())
 		})
 	}
 }
