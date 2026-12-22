@@ -303,6 +303,7 @@ func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
 		"someone@host.example": false, "team-a": false, "CC-BY-4.0": false, "made-up@host.example:org/r": false,
 		"https://host.example/by/4.0?lang=en#top": false, "https://host.example/@team": false,
 		"https://someone:made-up@host.example/r": true, "https://made-up@host.example": true, " https://someone:made/up@host.example": true,
+		"https:/someone:made-up@host.example/r": true, `https:\\someone:made-up@host.example`: true, "note: made-up@host.example": false,
 	} {
 		f := initForm()
 		f.Owners = append(f.Owners, typed)

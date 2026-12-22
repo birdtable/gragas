@@ -48,7 +48,7 @@ func SchemaTables(name string) model.SchemaTables {
 	for _, t := range all {
 		out.Known = append(out.Known, t.Name)
 	}
-	out.Usage = fmt.Sprintf("there is no table %q", name)
+	out.Usage = fmt.Sprintf("there is no table %q", ShownWord(name))
 	views := schemaViews()
 	if i := slices.IndexFunc(views, func(v model.SchemaView) bool { return v.Name == name }); i >= 0 {
 		out.Usage = fmt.Sprintf("a query can read %s, which is made from the tables, and its columns are not listed. It holds: %s", name, strings.TrimSuffix(views[i].Comment, "."))

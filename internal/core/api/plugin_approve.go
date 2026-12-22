@@ -108,7 +108,7 @@ func ApprovePlugin(ctx context.Context, b port.Bundles, t port.Trust, root model
 		if digest == "" {
 			return got, fmt.Errorf("%w: it is %s, and no digest was given", ErrDigestGiven, got.Digest)
 		}
-		return got, fmt.Errorf("%w: it is %s, and %s was given", ErrDigestGiven, got.Digest, modelplugin.Shown(string(digest)))
+		return got, fmt.Errorf("%w: it is %s, and %s was given", ErrDigestGiven, got.Digest, modelplugin.Shown(ShownWord(string(digest))))
 	}
 	err = t.Approve(ctx, model.Approval{Digest: got.Digest, Ref: got.Name + "@" + got.Version, Grants: got.GrantsDigest, Held: got.Held})
 	if err != nil {
@@ -143,7 +143,7 @@ func pluginRefOf(ctx context.Context, b port.Bundles, root model.Root, ref strin
 	}
 	switch len(hit) {
 	case 0:
-		return model.PluginRef{}, fmt.Errorf("%w: the lock holds none called %s", ErrNoSuchPlugin, modelplugin.Shown(ref))
+		return model.PluginRef{}, fmt.Errorf("%w: the lock holds none called %s", ErrNoSuchPlugin, modelplugin.Shown(ShownWord(ref)))
 	case 1:
 		return hit[0], nil
 	}

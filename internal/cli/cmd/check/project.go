@@ -41,7 +41,7 @@ func kindsFor(given bool, values []string) ([]model.GateKind, error) {
 	for _, v := range values {
 		k := model.GateKind(strings.TrimSpace(v))
 		if !slices.Contains(model.ProjectKinds(), k) {
-			return nil, fmt.Errorf("--%s names %q, which is no kind of finding: %s", failOnFlag, v, kindList())
+			return nil, fmt.Errorf("--%s names %q, which is no kind of finding: %s", failOnFlag, coreapi.ShownWord(v), kindList())
 		}
 		out = append(out, k)
 	}

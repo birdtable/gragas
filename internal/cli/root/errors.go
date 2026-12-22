@@ -6,12 +6,14 @@ package root
 
 import (
 	"errors"
-	"github.com/birdtable/gragas/internal/exit"
 	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
 )
 
 // errorHandler writes an error the tree returned. A command's own exit code
@@ -28,10 +30,14 @@ func (s *session) errorHandler(tree *cobra.Command, args []string) func(io.Write
 }
 
 // usageMessage is err said for a person, a line an element, with the line to
-// type next in backticks, and that line.
+// type next in backticks, and that line. When a word of args is an address that
+// may hold a login, that is said in err's place, and nothing of it.
 func usageMessage(tree *cobra.Command, args []string, err error) (lines []string, next string) {
 	msg := strings.TrimSpace(strings.SplitN(err.Error(), "\n", 2)[0])
 	c, _, ferr := tree.Find(args)
+	if why := coreapi.AddressTyped(args); why != "" {
+		msg = why // cobra's text repeats the word it did not take
+	}
 	switch {
 	case strings.HasPrefix(msg, "unknown command"):
 		if len(args) > 0 {

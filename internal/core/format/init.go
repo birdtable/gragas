@@ -112,11 +112,11 @@ func addressProblem(f model.InitForm) string {
 		named = append(named, struct{ what, flag, value string }{"an owner", "--owner", o})
 	}
 	for _, n := range named {
-		if urlRE.MatchString(noSpace(n.value)) && docsLogin(n.value) {
+		if urlRE.MatchString(noSpace(n.value)) && AddressLogin(n.value) {
 			return n.what + " is an address that holds a user or a password before its host, so it is not shown: write it without one (" + n.flag + ")"
 		}
 	}
-	if docsLogin(f.DocsURL) {
+	if AddressLogin(f.DocsURL) {
 		return "the address of the published pages holds a user or a password before its host, so it is not shown: write it without one (--docs-url)"
 	}
 	if f.Extends != nil {
@@ -172,13 +172,13 @@ func partProblem(parts []string) string {
 	return ""
 }
 
-// docsLogin says that docs, the address of the published pages, holds a user
-// or a password before its host. A page's address may hold a query, a
+// AddressLogin says that docs, the address of a page, holds a user or a
+// password before its host. A page's address may hold a query, a
 // fragment, a percent sign, and an @ in its path. A character no address
 // holds is passed over, as a browser does, and a password with a slash in it
 // shows as a port that is no number. One that starts with digits and then a
 // slash, as in someone:12/34@host, reads as a port and a path, and passes.
-func docsLogin(docs string) bool {
+func AddressLogin(docs string) bool {
 	host := docsStartRE.ReplaceAllString(noSpace(docs), "")
 	if end := strings.IndexAny(host, `/\?#`); end >= 0 {
 		host = host[:end]
@@ -204,7 +204,7 @@ func hasControl(s string) bool {
 
 // The shapes the schemas hold a name, a version, a language and a part to.
 var (
-	urlRE    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
+	urlRE    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:[/\\]`)
 	slugRE   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	partRE   = regexp.MustCompile(`^[a-z]+$`)
 	digestRE = regexp.MustCompile(`^t2:[0-9a-f]{64}$`)

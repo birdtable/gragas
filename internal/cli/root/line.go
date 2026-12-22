@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -173,15 +174,15 @@ func quoted(d shell.Dialect, argv []string) (string, error) {
 			// Windows PowerShell hands a program another
 			// argv than any quoting of this word says. The kit's text names
 			// the index of the probe, so the index here is argv's own.
-			return "", fmt.Errorf("the argument at index %d can't be passed safely to PowerShell: %q: %w", i, w, shell.ErrPowerShellArg)
+			return "", fmt.Errorf("the argument at index %d can't be passed safely to PowerShell: %q: %w", i, coreapi.ShownWord(w), shell.ErrPowerShellArg)
 		case errors.Is(bad, shell.ErrControl):
 			// A tab, or a character the screen draws as
 			// nothing, which no line to paste carries in any shell. The kit's
 			// text names the probe's index, so the index here is argv's own
 			// and the word is shown escaped.
-			return "", fmt.Errorf("the argument at index %d holds a character no line to paste can carry: %q: %w", i, w, shell.ErrControl)
+			return "", fmt.Errorf("the argument at index %d holds a character no line to paste can carry: %q: %w", i, coreapi.ShownWord(w), shell.ErrControl)
 		case bad != nil:
-			return "", fmt.Errorf("%q cannot be written in a line to paste, so none is printed: %w", w, bad)
+			return "", fmt.Errorf("%q cannot be written in a line to paste, so none is printed: %w", coreapi.ShownWord(w), bad)
 		}
 	}
 	return "", fmt.Errorf("no line to paste is printed: %w", err)
@@ -201,8 +202,13 @@ func (s *session) dialect() shell.Dialect {
 // (Process.NoQuoting), no argv gives a line. A gragas command that gives no
 // line by model.ErrInWords is said in words in the line's place
 // (inWords), so the run's word is not changed by it, and the reason is said
-// once on standard error; any other program's step is the caller's to say.
+// once on standard error; any other program's step is the caller's to say. A
+// word that is an address that may hold a login (coreapi.AddressTyped) gives no
+// line and no words: the error says which flag it was given to.
 func (s *session) line(argv []string) (string, error) {
+	if why := coreapi.AddressTyped(argv); why != "" {
+		return "", errors.New(why)
+	}
 	var err error
 	if s.p.NoQuoting != nil {
 		err = noLine{noQuotingWhy(s.p.NoQuoting)}

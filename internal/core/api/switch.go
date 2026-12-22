@@ -202,7 +202,7 @@ func switchable(l project.Loaded, sa SwitchAsk) error {
 	switch {
 	case !versionText(sa.Version):
 		return &switchStop{word: model.Refused, hint: "name the release to switch to by its version, as 1.2.0",
-			msg: fmt.Sprintf("the switch names %s at %q, which is not a version", sa.Rulebook, sa.Version)}
+			msg: fmt.Sprintf("the switch names %s at %q, which is not a version", ShownWord(sa.Rulebook), ShownWord(sa.Version))}
 	case l.Pin.Version == "":
 		return &switchStop{word: model.Refused, hint: "gragas status",
 			msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: a switch plans from a release, and there is none to leave"}

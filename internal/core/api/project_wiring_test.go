@@ -264,3 +264,34 @@ func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
 		})
 	}
 }
+
+// TestAnInstallStepWithAnAddressIsSaidWithoutIt: a plugin whose install words
+// hold an address that may hold a login gets its step said in words, naming the
+// tool and nothing of the address, and every other line is there. Planted
+// failures: the wiring ended by it, and the step's words printed.
+func TestAnInstallStepWithAnAddressIsSaidWithoutIt(t *testing.T) {
+	t.Parallel()
+	refusing := func(argv []string) (string, error) {
+		if why := coreapi.AddressTyped(argv); why != "" {
+			return "", errors.New(why)
+		}
+		return markedLine(argv)
+	}
+	for _, address := range []string{"git+https://host.example/x@v1", "https://someone:made-up@host.example/x"} {
+		w, root := wiringWorld(t)
+		p := wiringPlugin("tool-a", &plugin.Wiring{Install: []string{"get", address}})
+		w.PluginsOf().Install(string(root), model.PluginRef{Name: "tool-a", Version: "1.0.0"}, p)
+		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+			Root: root, Tools: []string{"tool-a", "eslint"}, Ignore: ".gragas/state.json", Line: refusing,
+		})
+		if err != nil || len(got.Lines) != 8 {
+			t.Fatalf("%s: %+v, %v, want the eight lines of two tools", address, got.Lines, err)
+		}
+		if l := got.Lines[2]; l.Kind != model.WiringInstall || !strings.HasPrefix(l.Text, "install tool-a by hand") || !strings.HasSuffix(l.Text, "so it is not shown") || strings.Contains(l.Text, "host.example") {
+			t.Errorf("%s: %+v, want the step in words without the address", address, l)
+		}
+		if l := got.Lines[1]; l.Text != "line<npm install --save-dev eslint>" {
+			t.Errorf("%s: %+v, want the other tool's own line", address, l)
+		}
+	}
+}

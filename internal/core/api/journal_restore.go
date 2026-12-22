@@ -135,7 +135,7 @@ func sayLine(line Liner, argv []string, p string) (string, error) {
 	case errors.Is(err, model.ErrInWords):
 		return "", nil
 	case err != nil:
-		return "", fmt.Errorf("%w: %q: %w", ErrNoLine, p, err)
+		return "", fmt.Errorf("%w: %q: %w", ErrNoLine, ShownWord(p), err)
 	}
 	return said, nil
 }
@@ -148,9 +148,9 @@ func vetPath(ports port.Ports, line Liner, p string) error {
 		return nil
 	}
 	if _, err := line([]string{"rm", "--", p}); err != nil && !errors.Is(err, model.ErrInWords) {
-		return fmt.Errorf("%w: %q: %w", ErrNoLine, p, err)
+		return fmt.Errorf("%w: %q: %w", ErrNoLine, ShownWord(p), err)
 	}
-	return fmt.Errorf("%w: %q", ErrUnsafePath, p)
+	return fmt.Errorf("%w: %q", ErrUnsafePath, ShownWord(p))
 }
 
 // wayBack is the file and the argv that put k back: rm of a file the run

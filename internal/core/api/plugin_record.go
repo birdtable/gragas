@@ -239,7 +239,8 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	for _, name := range ask.Config {
 		data, err := p.Tree.Read(root, name)
 		if err != nil {
-			return in, nil, fmt.Errorf("the config %s could not be read: %w", name, err)
+			called, cause := typedFile(name)
+			return in, nil, fmt.Errorf("the config %s could not be read: %w", called, cause(err))
 		}
 		cfg = append(cfg, model.File{Path: path.Base(name), Data: data})
 		d := bytesOfFile(data)
@@ -248,7 +249,8 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	for _, name := range ask.Fixtures {
 		data, err := p.Tree.Read(root, name)
 		if err != nil {
-			return in, nil, fmt.Errorf("the fixture %s could not be read: %w", name, err)
+			called, cause := typedFile(name)
+			return in, nil, fmt.Errorf("the fixture %s could not be read: %w", called, cause(err))
 		}
 		fix = append(fix, model.File{Path: name, Data: data})
 		in.plan.Fixtures = append(in.plan.Fixtures, name)
@@ -274,7 +276,7 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	}
 	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: in.level, Seconds: recordSeconds, Config: cfg, Fixtures: fix, Resolve: links.resolve, Above: links.above})
 	if err != nil && by != "" {
-		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", by, err)
+		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", ShownFile(by), err)
 	}
 	if err != nil {
 		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", unstated(m, ask.Config, "", err))

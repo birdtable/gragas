@@ -253,3 +253,17 @@ func TestTheClosingLineCountsTheNestedProjects(t *testing.T) {
 		}
 	}
 }
+
+// TestAKindTypedAsAnAddressIsNotShown: --fail-on names a value that is no kind
+// of finding as it was typed, and says of an address with a login that it is
+// not shown. Planted failure: the value printed as it came.
+func TestAKindTypedAsAnAddressIsNotShown(t *testing.T) {
+	t.Parallel()
+	for typed, want := range map[string]string{"https://someone:made-up@host.example/r": `names "(not shown)", which`, "no-such": `names "no-such", which`} {
+		s := inProject(model.ProjectCheck{})
+		runCheck(t, s, "--fail-on", typed)
+		if e := s.ended; e == nil || e.Word != model.Usage || !strings.Contains(e.What, want) || strings.Contains(e.What, "made-up") {
+			t.Errorf("--fail-on %s: ended %+v, want usage saying %s", typed, e, want)
+		}
+	}
+}

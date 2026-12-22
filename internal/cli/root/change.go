@@ -38,6 +38,9 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		return exit.Failed
 	}
 	argv, end := ruleArgv(c, args)
+	if code, ok := s.noAddressTyped(c, append(slices.Clone(argv), "--confirm", pr.confirmed)); !ok {
+		return code
+	}
 	record, line, err := s.planLinesAt(argv, end)
 	if err == nil && pr.name != "" {
 		_, line, err = s.planLinesAt(slices.Concat(argv[:end], []string{"--confirm", pr.name}, argv[end:]), end+2)
@@ -94,6 +97,16 @@ func (s *session) noGit() int {
 func applyGiven(c *cobra.Command) bool {
 	on, err := c.Flags().GetBool("apply")
 	return err == nil && on
+}
+
+// noAddressTyped ends the run as a usage error, ok false, when argv, the words
+// of c, hold an address that may hold a login (coreapi.AddressTyped): before a
+// plan is made, so none, its journal or the history holds it.
+func (s *session) noAddressTyped(c *cobra.Command, argv []string) (code int, ok bool) {
+	if why := coreapi.AddressTyped(argv); why != "" {
+		return s.end(ending{word: model.Usage, what: why, next: helpLine(c)}), false
+	}
+	return 0, true
 }
 
 // ruleArgv is the words of applies, before --apply and any quoting, and the

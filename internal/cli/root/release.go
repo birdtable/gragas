@@ -34,6 +34,11 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	if !ok {
 		return s.die("the release command was run with %T, not a cobra command", cmd)
 	}
+	// judged here, for the records' own line is made after the folder is written
+	argv, _ := ruleArgv(c, nil)
+	if code, ok := s.noAddressTyped(c, argv); !ok {
+		return code
+	}
 	if req.Releases == "" {
 		return s.end(ending{word: model.Usage, what: "--releases names the folder releases are written in", next: helpLine(c)})
 	}
@@ -246,7 +251,7 @@ func ownerInputs(req model.ReleaseRequest) (coreapi.OwnerInputs, error) {
 	for _, c := range req.Checkers {
 		name, dir, ok := strings.Cut(c, "=")
 		if !ok || name == "" || dir == "" {
-			return coreapi.OwnerInputs{}, fmt.Errorf("--checker %q is not name=folder", c)
+			return coreapi.OwnerInputs{}, fmt.Errorf("--checker %q is not name=folder", coreapi.ShownFile(c))
 		}
 		in.Checkers = append(in.Checkers, coreapi.OwnerFolder{Name: name, Dir: dir})
 	}
