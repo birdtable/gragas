@@ -14,7 +14,7 @@ import (
 
 // TestThePushHookRefusesPrivateTextInATagMessage pushes annotated tags through hooks/pre-push in a repository of
 // the test's own, whose pre-push task is the leak member's hatch leak and nothing else. A tag whose message holds a
-// home path is refused, and a tag with a clean message passes. No hook is armed: the script is run by name.
+// word of the names list is refused, and a tag with a clean message passes. No hook is armed: the script is run by name.
 func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -65,9 +65,8 @@ func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 	if out, err := push("v0.0.0-clean", "a clean message"); err != nil {
 		t.Fatalf("a tag with a clean message is refused: %v\n%s", err, out)
 	}
-	// Built here, so no home path sits in this file.
-	private := "built in " + "/home" + "/nobody-planted/src"
-	if out, err := push("v0.0.0-plant", private); err == nil || !strings.Contains(out, "public-text refused") {
-		t.Errorf("a tag whose message holds a home path: %v\n%s\nwant public-text refused", err, out)
+	// The word of the names file made above, which stands for private text and names nothing.
+	if out, err := push("v0.0.0-plant", "about zzdummyword"); err == nil || !strings.Contains(out, "names refused") {
+		t.Errorf("a tag whose message holds a listed word: %v\n%s\nwant names refused", err, out)
 	}
 }
