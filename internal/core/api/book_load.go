@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -34,6 +33,8 @@ var (
 type BookReport struct {
 	// Dir is the folder of rulebook.yaml below the root, "" for the root.
 	Dir string
+	// tables says the rulebook is kept as tables.
+	tables bool
 	// Book is the identity and the structure; a file with a finding is the
 	// zero value.
 	Book model.Book
@@ -125,12 +126,12 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 	if err != nil {
 		return BookReport{}, err
 	}
-	// A folder that holds the rulebook table's file is a rulebook in the store form.
-	switch dir, err := format.FindTables(p.Tree, root, contract.TableFiles()["rulebook"]); {
-	case err == nil:
-		return loadTableBook(ctx, p, root, dir, heldNames{names, notice}, compose)
-	case !errors.Is(err, format.ErrNoBook):
+	at, err := bookToLoad(p.Tree, root)
+	if err != nil {
 		return BookReport{}, maskErr(names, err)
+	}
+	if at.tables {
+		return loadTableBook(ctx, p, root, at.dir, heldNames{names, notice}, compose)
 	}
 	l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names, Statements: statements})
 	if nr, ok := errors.AsType[*format.NotReady](err); ok {

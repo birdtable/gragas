@@ -1,0 +1,153 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/config"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+)
+
+// tablesProject is a repository whose rulebook init wrote as tables, with one
+// rule, and a commit, which check holds HEAD's history against.
+func tablesProject(t *testing.T) (config.Config, string, func(...string) (int, string), func()) {
+	t.Helper()
+	cfg := lockConfig(t)
+	// The state folder is trusted only where no other account may write.
+	if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Settings.Programs.Git = configtest.Git(t)
+	cfg.BaseRef = "base"
+	dir := t.TempDir()
+	run := func(args ...string) (int, string) {
+		t.Helper()
+		_, code, said := loadsOf(t, cfg, dir, args...)
+		return code, said
+	}
+	commit := func() {
+		t.Helper()
+		for _, args := range [][]string{{"add", "-A"}, {"commit", "-qm", "state", "--allow-empty"}, {"branch", "-f", "base"}} {
+			configtest.MustGit(t, dir, nil, args...)
+		}
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"commit", "-qm", "start", "--allow-empty"}} {
+		configtest.MustGit(t, dir, nil, args...)
+	}
+	for _, args := range [][]string{
+		{"init", "--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply"},
+		{"rule", "new", "--concern", "base.general", "--statement", "Say why.", "--strength", "must", "--apply"},
+	} {
+		if code, said := run(args...); code != 0 {
+			t.Fatalf("gragas %v: exit %d\n%s", args, code, said)
+		}
+	}
+	return cfg, dir, run, commit
+}
+
+// TestEveryCommandRunsOverARulebookKeptAsTables: with no rulebook.yaml
+// anywhere, each command that reads a rulebook reads the tables, check at its
+// base and its head too.
+// Risk: a command still looks for rulebook.yaml and is lost after the move.
+func TestEveryCommandRunsOverARulebookKeptAsTables(t *testing.T) {
+	t.Parallel()
+	_, _, run, commit := tablesProject(t)
+	commit()
+	releases := t.TempDir()
+	for _, args := range [][]string{
+		{"validate"}, {"check"}, {"explain", "base.general.1"}, {"coverage"}, {"tools"}, {"preset"}, {"fetch"},
+		{"release", "--releases", releases},
+		{"withdraw", "v1.0.0", "--reason", "wrong"}, {"status"}, {"baseline"}, {"prove"},
+		{"waive", "base.general.1", "--reason", "later"}, {"explain", "--project"}, {"check", "--project"}, {"upgrade"},
+		{"rule", "edit", "base.general.1", "--statement", "Say why not."},
+	} {
+		code, said := run(args...)
+		t.Logf("gragas %v: exit %d\n%s", args, code, said)
+		if strings.Contains(said, "rulebook.yaml") {
+			t.Errorf("gragas %v: exit %d, and it speaks of rulebook.yaml\n%s", args, code, said)
+		}
+	}
+	for _, args := range [][]string{{"validate"}, {"check"}, {"explain", "base.general.1"}, {"coverage"}} {
+		if code, said := run(args...); code != 0 {
+			t.Errorf("gragas %v: exit %d\n%s", args, code, said)
+		}
+	}
+}
+
+// TestARulebookInBothFormsIsRefused: tables and a rulebook.yaml at one depth
+// are never half read.
+// Risk: one command judges the tables and another the old files.
+func TestARulebookInBothFormsIsRefused(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	commit()
+	if err := os.WriteFile(filepath.Join(dir, "rulebook.yaml"), []byte("never read\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"validate"}, {"explain", "base.general.1"}, {"coverage"}, {"check"}, {"rule", "edit", "base.general.1", "--statement", "Say why not."}} {
+		if code, said := run(args...); code == 0 || !strings.Contains(said, "both forms") {
+			t.Errorf("gragas %v: exit %d, want a refusal that names both forms\n%s", args, code, said)
+		}
+	}
+}
+
+// TestTheShallowerOfTwoFormsIsTheRulebook: a rulebook.yaml kept deeper than
+// the tables is a fixture, as a deeper second rulebook.yaml is.
+// Risk: a repository with a YAML fixture cannot move to tables.
+func TestTheShallowerOfTwoFormsIsTheRulebook(t *testing.T) {
+	t.Parallel()
+	_, dir, run, _ := tablesProject(t)
+	if err := os.MkdirAll(filepath.Join(dir, "fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "fixture", "rulebook.yaml"), []byte("never read: [\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"validate"}, {"explain", "base.general.1"}} {
+		if code, said := run(args...); code != 0 {
+			t.Errorf("gragas %v: exit %d\n%s", args, code, said)
+		}
+	}
+}
+
+// TestCheckOverAMoveOfForm: a base in the old form under a head in tables
+// compares nothing and says so, without reading the old files; the other way
+// round is refused.
+// Risk: the change that moves a project over cannot land, or a move back
+// passes with nothing compared.
+func TestCheckOverAMoveOfForm(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	old := filepath.Join(dir, "rulebook.yaml")
+	tables := filepath.Join(dir, "rulebook.jsonl")
+	kept, err := os.ReadFile(tables)
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := func(from, to string, data []byte) {
+		t.Helper()
+		if err := os.Remove(from); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(to, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move(tables, old, []byte("never read: [\n"))
+	commit()
+	move(old, tables, kept)
+	configtest.MustGit(t, dir, nil, "add", "-A")
+	configtest.MustGit(t, dir, nil, "commit", "-qm", "move")
+	if code, said := run("check"); code != 0 || !strings.Contains(said, "in the old form, so nothing is compared with it") {
+		t.Errorf("check over a move to tables: exit %d\n%s", code, said)
+	}
+	commit()
+	move(tables, old, []byte("never read\n"))
+	configtest.MustGit(t, dir, nil, "add", "-A")
+	configtest.MustGit(t, dir, nil, "commit", "-qm", "back")
+	if code, said := run("check"); code == 0 || !strings.Contains(said, "holds it in the old form") {
+		t.Errorf("check over a move back to the old form: exit %d, want a refusal\n%s", code, said)
+	}
+}

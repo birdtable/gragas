@@ -31,8 +31,8 @@ type writtenBook struct {
 // loadWritten reads the rulebook under root in the form its folder holds. A
 // rulebook the store refuses is an error: nothing is written to it.
 func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *format.Names) (writtenBook, error) {
-	dir, err := format.FindTables(p.Tree, root, contract.TableFiles()["rulebook"])
-	if errors.Is(err, format.ErrNoBook) {
+	at, err := findBook(p.Tree, root)
+	if errors.Is(err, format.ErrNoBook) || err == nil && !at.tables {
 		l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names})
 		if nr, ok := errors.AsType[*format.NotReady](err); ok {
 			return writtenBook{}, fmt.Errorf("%w: %w", ErrNotReady, nr)
@@ -45,6 +45,7 @@ func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *form
 	if err != nil {
 		return writtenBook{}, fmt.Errorf("load the book: %w", err)
 	}
+	dir := at.dir
 	r, err := loadTableBook(ctx, p, root, dir, heldNames{names: names}, nil)
 	if err != nil {
 		return writtenBook{}, fmt.Errorf("load the book: %w", err)

@@ -36,7 +36,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		return load(ctx, f)
 	}
 	l, err := format.LoadTables(ctx, p.Tree, root, dir, format.TableStore{Load: kept, Value: jsonValue}, contract.MaxDocument)
-	r := BookReport{Dir: dir, names: names, clashed: map[model.RuleID]format.Site{}}
+	r := BookReport{Dir: dir, tables: true, names: names, clashed: map[model.RuleID]format.Site{}}
 	switch {
 	case errors.Is(err, port.ErrRulebookRefused), errors.Is(err, format.ErrBadTables):
 		msg := err.Error()
