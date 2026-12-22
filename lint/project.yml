@@ -296,11 +296,6 @@ overrides: |
         - path: ^internal/journeys/blocked_test\.go$
           linters: [depguard]
           text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-        # The admin-group test gives a folder to a group with os.Chown, which
-        # go-files' trusttest has no helper for; a second file is not spared.
-        - path: ^internal/host/trust/trust_test\.go$
-          linters: [forbidigo]
-          text: "arch\\.ports\\.24: the meaning of an account"
         # go.layout.3: no replace lines, but seven: go.mod replaces go-files, go-run, go-testkit,
         # go-socket, go-console and go-proc each at its pin. The text names the paths; internal/closure_test.go
         # holds each target.

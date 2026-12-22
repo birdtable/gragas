@@ -276,22 +276,20 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 	}
 }
 
-// TestTheAccountBanSparesTheAdminGroupTestAlone holds the one exclusion of the
-// account and owner ban: os.Chown in internal/host/trust/trust_test.go is
-// not reported, and the same call is in a second test beside it, in the
+// TestTheAccountBanSparesNoFile holds that the account and owner ban has no
+// exclusion: os.Chown is reported in two tests of internal/host/trust, in the
 // package's own code, in another folder of the host layer and in the core.
-// Planted failure: the four files are the failure; an exclusion widened to the
-// folder, to the host layer or to every test leaves one of them unreported.
-func TestTheAccountBanSparesTheAdminGroupTestAlone(t *testing.T) {
+// Planted failure: the five files are the failure; an exclusion of a file, of
+// the folder, of the host layer or of every test leaves one of them unreported.
+func TestTheAccountBanSparesNoFile(t *testing.T) {
 	const call = "\n\nimport \"os\"\n\n// Own gives a file to an account.\nfunc Own() error { return os.Chown(\"a\", 0, 0) }\n"
-	const spared = "internal/host/trust/trust_test.go"
-	refused := []string{"internal/host/trust/second_test.go", "internal/host/trust/trust.go", "internal/host/fs/fs.go", "internal/core/proof/proof.go"}
+	refused := []string{"internal/host/trust/trust_test.go", "internal/host/trust/second_test.go", "internal/host/trust/trust.go", "internal/host/fs/fs.go", "internal/core/proof/proof.go"}
 	files, _ := osBanModule(t, nil)
-	files[spared] = "package trust" + strings.Replace(call, "Own", "own", 2)
-	files[refused[0]] = "package trust" + strings.ReplaceAll(call, "Own", "ownSecond")
-	files[refused[1]] = "package trust" + call
-	files[refused[2]] = "package fs" + call
-	files[refused[3]] = "package proof" + call
+	files[refused[0]] = "package trust" + strings.Replace(call, "Own", "own", 2)
+	files[refused[1]] = "package trust" + strings.ReplaceAll(call, "Own", "ownSecond")
+	files[refused[2]] = "package trust" + call
+	files[refused[3]] = "package fs" + call
+	files[refused[4]] = "package proof" + call
 	bin := pinnedLint(t)
 	out, ok := lint(t, bin, writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",
 		"--enable-only=forbidigo", "--max-issues-per-linter=0", "--max-same-issues=0", "--allow-parallel-runners", "./..."))
@@ -307,8 +305,5 @@ func TestTheAccountBanSparesTheAdminGroupTestAlone(t *testing.T) {
 		if !reported(file) {
 			t.Errorf("os.Chown in %s is not reported:\n%s", file, out)
 		}
-	}
-	if reported(spared) {
-		t.Errorf("os.Chown in %s is reported, and that file is spared by name:\n%s", spared, out)
 	}
 }
