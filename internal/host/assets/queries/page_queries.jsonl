@@ -18,3 +18,4 @@
 {"description":"the explorer page's own: the rules whose reasoning names the decision that settled them","name":"rule-settled","sql":"SELECT rule_id AS id FROM rule_reasoning WHERE decision IS NOT NULL ORDER BY rule_id"}
 {"description":"the explorer page's own: the version each tool was tested at","name":"tool-tested","sql":"SELECT tool_id AS tool, version FROM tested_tools ORDER BY tool_id"}
 {"description":"the explorer page's own: the plugins the lock resolves, with their versions","name":"plugins","sql":"SELECT name, version FROM lock_plugins ORDER BY name"}
+{"description":"the explorer page's own: the tool each checker-code declaration is run by, as the bindings that name it say","name":"checker-tools","sql":"SELECT DISTINCT checker, tool_id AS tool FROM bindings WHERE checker IS NOT NULL ORDER BY checker, tool"}

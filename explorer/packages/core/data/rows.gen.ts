@@ -1,7 +1,7 @@
 // Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl and of link.PageWords; edits are lost, so edit the source and run task gen.
 import * as z from "zod";
 
-/** The page's rows.json: the version of the program that wrote it, and each page query's rows. */
+/** The page's rows.json: the version of the program that wrote it, each page query's rows, and what the page takes from a release's files. */
 export const RowsDocument = z.strictObject({
   program: z.string(),
   rows: z.strictObject({
@@ -148,6 +148,55 @@ export const RowsDocument = z.strictObject({
         "version": z.string(),
       }),
     ),
+    "checker-tools": z.array(
+      z.strictObject({
+        "checker": z.string(),
+        "tool": z.string(),
+      }),
+    ),
+  }),
+  documents: z.strictObject({
+    changelog: z.array(z.strictObject({
+      version: z.string(),
+      date: z.string(),
+      bump: z.string(),
+      entries: z.array(z.strictObject({
+        entity: z.string(),
+        change: z.string(),
+        sentence: z.string(),
+        consumer_action: z.string(),
+        remedy: z.string(),
+        diff: z.string(),
+      })),
+    })),
+    health: z.array(z.strictObject({
+      name: z.string(),
+      value: z.number().nullable(),
+      reason: z.string(),
+    })),
+    proof: z.array(z.strictObject({
+      binding: z.string(),
+      result: z.string(),
+    })),
+    rule_maps: z.array(z.strictObject({
+      toward: z.string(),
+      rows: z.array(z.strictObject({
+        left: z.string(),
+        arrived: z.string(),
+        mark: z.string(),
+      })),
+    })),
+    presets: z.array(z.strictObject({
+      tool: z.string(),
+      path: z.string(),
+      size: z.int(),
+      hash: z.string(),
+    })),
+    checkers: z.array(z.strictObject({
+      path: z.string(),
+      size: z.int(),
+      hash: z.string(),
+    })),
   }),
 });
 

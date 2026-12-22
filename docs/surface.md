@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:306800569f469234d4fea21ab6aebf1958630120f64c8e49dd048e0e30fab9f1`
+Listing digest: `sha256:09c91ef488b9341da16ffa23ad5ecff882e10558c3d288d1dcd9393eb02e2975`
 
-Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
+Listing sum: `e2257866d8f118b9b44bd2ab4665df706cbb8de8e2992b973fa57d67ee391502`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
 
 ## internal/model
 
-773 exported names.
+783 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -233,6 +233,7 @@ Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
+- `BindingPlace` (type) **experimental**: `` struct{Rule RuleID `json:"rule_id"`; N int `json:"n"`} `` - BindingPlace names one binding of a rule by its place in the rule's list, from 1: what a row of the standing tables holds.
 - `BindingRef` (type) **experimental**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **experimental**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
@@ -650,6 +651,15 @@ Listing sum: `4bd0f0be6c61224ee9150a766ef9a340bc356f829ada90296d3b6e937593200e`
 - `OutputLines` (const) **experimental**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **experimental**: `OutputFormat = "sarif"` - The three output formats.
 - `PackageManifest` (type) **experimental**: `struct{Format int; Parts []string; Kinds []string; Name string}` - PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
+- `PageCell` (type) **experimental**: `` struct{Binding string `json:"binding"`; Result string `json:"result"`} `` - PageCell is one cell of proof.json.
+- `PageDocuments` (type) **experimental**: `` struct{Changelog []PageRelease `json:"changelog"`; Health []PageHealth `json:"health"`; Proof []PageCell `json:"proof"`; RuleMaps []PageRuleMap `json:"rule_maps"`; Presets []PagePreset `json:"presets"`; Checkers []PageSourceFile `json:"checkers"`} `` - PageDocuments is what the explorer page takes from the files of a release, apart from the rows of the store: of each document only the fields a view draws, as the file holds them.
+- `PageEntry` (type) **experimental**: `` struct{Entity string `json:"entity"`; Change string `json:"change"`; Sentence string `json:"sentence"`; ConsumerAction string `json:"consumer_action"`; Remedy string `json:"remedy"`; Diff string `json:"diff"`} `` - PageEntry is one change of a release.
+- `PageHealth` (type) **experimental**: `` struct{Name string `json:"name"`; Value *float64 `json:"value"`; Reason string `json:"reason"`} `` - PageHealth is one number of health.json: its value, or the reason it has none.
+- `PageMapRow` (type) **experimental**: `` struct{Left string `json:"left"`; Arrived string `json:"arrived"`; Mark string `json:"mark"`} `` - PageMapRow is one row of a rule map.
+- `PagePreset` (type) **experimental**: `` struct{Tool string `json:"tool"`; PageSourceFile} `` - PagePreset is one preset file of a release, under the tool it is for.
+- `PageRelease` (type) **experimental**: `` struct{Version string `json:"version"`; Date string `json:"date"`; Bump string `json:"bump"`; Entries []PageEntry `json:"entries"`} `` - PageRelease is one release of changelog.json.
+- `PageRuleMap` (type) **experimental**: `` struct{Toward string `json:"toward"`; Rows []PageMapRow `json:"rows"`} `` - PageRuleMap is one file of rulemap/: the rulebook it maps toward, which a bundle's rule map names as its rulebook, and the rows.
+- `PageSourceFile` (type) **experimental**: `` struct{Path string `json:"path"`; Size int `json:"size"`; Hash string `json:"hash"`} `` - PageSourceFile is a file of a release by name, size and hash.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `PairText` (type) **experimental**: `` struct{File string `json:"file"`; Text string `json:"text"`} `` - PairText is one file of an example pair: its path in the release and its text, as committed.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
@@ -2032,3 +2042,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
+- step `965487a86c8ff66acb36c834d76c3c2fb0861e6647be9b6dd26a0ed478a5f4f4` model gains PageDocuments and the types in it: what the explorer page takes from a release's own files. Experimental.

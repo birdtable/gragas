@@ -17,6 +17,14 @@ export function bundleOf(): Bundle {
 export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
   return {
     program: unstampedProgram,
+    documents: {
+      changelog: [],
+      health: [],
+      proof: [],
+      rule_maps: [],
+      presets: [],
+      checkers: [],
+    },
     rows: {
       rulebook: [
         {
@@ -142,6 +150,10 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       plugins: bundle.adapters_used.map((a) => ({
         name: a.tool,
         version: a.adapter_version,
+      })),
+      "checker-tools": bundle.checker_code.map((c) => ({
+        checker: c.name,
+        tool: c.tool,
       })),
     },
   };

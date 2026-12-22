@@ -69,7 +69,7 @@ func pageRulebookWith(t *testing.T, proven, blocked []model.BindingPlace, litera
 // script into the page its reader opens.
 func TestThePageRowsCannotLeaveTheirBlock(t *testing.T) {
 	t.Parallel()
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), pageRulebook(t, ""), "v0.0.0-dev")
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), pageRulebook(t, ""), nil, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}
@@ -114,7 +114,7 @@ func (f oneFile) Read(string) ([]byte, error) { return f.data, nil }
 func TestAPageQueryThatGivesNoValueIsRefused(t *testing.T) {
 	t.Parallel()
 	queries := []byte(`{"description":"d","name":"literals","sql":"SELECT literal FROM terms"}` + "\n")
-	_, err := coreapi.PageRows(t.Context(), oneFile{data: queries}, pageRulebook(t, ""), "v0.0.0-dev")
+	_, err := coreapi.PageRows(t.Context(), oneFile{data: queries}, pageRulebook(t, ""), nil, "v0.0.0-dev")
 	if err == nil || !strings.Contains(err.Error(), `"literals"`) || !strings.Contains(err.Error(), `"literal"`) {
 		t.Errorf("err = %v, want one naming the query and the column", err)
 	}
@@ -145,7 +145,7 @@ func TestThePageReadsWhatTheEngineDerived(t *testing.T) {
 	}
 	rows := func(proven []model.BindingPlace) string {
 		rb := pageRulebookWith(t, proven, at("go.errors.3"), "", files...)
-		doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
+		doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, nil, "v0.0.0-dev")
 		if err != nil {
 			t.Fatalf("the rows: %v", err)
 		}
@@ -190,7 +190,7 @@ func TestThePageReadsTheKindsOfAScope(t *testing.T) {
 			`{"scope_id":"s2","tag_id":"kind.cli","is_excluded":false}`),
 		lines("rule_scopes.jsonl", `{"rule_id":"go.errors.1","scope_id":"s"}`, `{"rule_id":"go.errors.1","scope_id":"s2"}`),
 	)
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, nil, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}
@@ -231,7 +231,7 @@ func TestThePageReadsWhatARuleIsFiledUnder(t *testing.T) {
 		lines("bindings.jsonl", entry("1", "vet", "a", "3", ""), entry("2", "lint", "b", "1", `,"remedy":"lint --fix"`),
 			entry("3", "lint", "c", "4", "")),
 	)
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, nil, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}
@@ -285,7 +285,7 @@ func TestThePageReadsAWholeRule(t *testing.T) {
 		lines("rule_sources.jsonl", cited("1", "b", "1"), cited("2", "a", "2"), cited("3", "b", "3")),
 		lines("rule_relations.jsonl", link("covers", "go.errors.1"), link("relates", "go.errors.3"), link("conflicts", "go.errors.1")),
 	)
-	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev")
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, nil, "v0.0.0-dev")
 	if err != nil {
 		t.Fatalf("the rows: %v", err)
 	}

@@ -30,6 +30,9 @@ var ErrPageBlock = errors.New("the page has no single empty data block for " + R
 type pageDocument struct {
 	Program string                      `json:"program"`
 	Rows    map[string][]map[string]any `json:"rows"`
+	// Documents stands apart from Rows: what a release's files hold, not
+	// what the store answers.
+	Documents model.PageDocuments `json:"documents"`
 }
 
 // PageRulebook loads files as PageRows reads them: the rulebook's tables and
@@ -63,8 +66,13 @@ func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile, pr
 
 // PageRows is the explorer page's rows.json: the page queries run on rb, which
 // holds the rulebook's tables, the standing tables and the link context's
-// views, written by the program of version program.
-func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program string) ([]byte, error) {
+// views, and the documents of a release's files, none for a rulebook with no
+// release. program is the version of the program that writes it.
+func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files []model.File, program string) ([]byte, error) {
+	documents, err := pageDocuments(files)
+	if err != nil {
+		return nil, err
+	}
 	queries, err := assets.Read(asking.PageQueriesFile)
 	if err != nil {
 		return nil, fmt.Errorf("the page queries: %w", err)
@@ -73,7 +81,7 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program
 	if err != nil {
 		return nil, fmt.Errorf("page rows: %w", err)
 	}
-	out, err := json.Marshal(pageDocument{Program: program, Rows: rows})
+	out, err := json.Marshal(pageDocument{Program: program, Rows: rows, Documents: documents})
 	if err != nil {
 		return nil, fmt.Errorf("write the page's rows: %w", err)
 	}
