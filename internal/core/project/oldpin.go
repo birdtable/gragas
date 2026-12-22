@@ -25,8 +25,9 @@ type OldPin struct {
 // Unwrap is the PinError, so a reader that knows only a pin refused finds it.
 func (e *OldPin) Unwrap() error { return &e.PinError }
 
-// oldPinKeys are the keys a YAML pin held that the init line says, or, for
-// format, that init writes by itself.
+// oldPinKeys are the keys a YAML pin held that the init line says, or that
+// init answers by itself: format, and the version and content_hash of the
+// newest release.
 func oldPinKeys() []string {
 	return []string{"format", "rulebook", "source", "version", "content_hash", "parts", "kinds"}
 }
@@ -42,7 +43,9 @@ func oldPin(tree port.Tree, names port.FileNames, root model.Root, old, dir stri
 // oldPinInit is the init line's words for the YAML pin at old, and how the
 // refusal says the project is moved on. A pin that does not give a pin this
 // gragas would take makes no line, and none of its values is said, as a
-// source can hold a secret.
+// source can hold a secret. The line names no version and no content hash:
+// the version such a pin names was made before gragas release and holds no
+// bundle, so init would refuse it.
 func oldPinInit(tree port.Tree, names port.FileNames, root model.Root, old, dir string) ([]string, string) {
 	again := fmt.Sprintf("take it out, and lock.yaml and state.yaml beside it, then set the project up again with gragas init --kind project in %s", shown(dir))
 	unread := again + ": no line is filled from this file, so answer init's questions from it"
@@ -63,10 +66,11 @@ func oldPinInit(tree port.Tree, names port.FileNames, root model.Root, old, dir 
 	if len(parts) != len(doc.List("parts")) || len(kinds) != len(doc.List("kinds")) || !pinTakes(names, pin) {
 		return nil, unread
 	}
-	argv := []string{"gragas", "init", "--kind", "project", "--rulebook", pin.Rulebook, "--from", pin.Source, "--version", pin.Version, "--content-hash", pin.ContentHash, "--parts", strings.Join(parts, ",")}
+	argv := []string{"gragas", "init", "--kind", "project", "--rulebook", pin.Rulebook, "--from", pin.Source, "--parts", strings.Join(parts, ",")}
 	if len(kinds) > 0 {
 		argv = append(argv, "--kinds", strings.Join(kinds, ","))
 	}
+	again += "; the version it names was made before gragas release, so init plans the newest one"
 	var lost []string
 	for _, k := range doc.Keys() {
 		if !slices.Contains(oldPinKeys(), k) {
