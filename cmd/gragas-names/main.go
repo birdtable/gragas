@@ -30,11 +30,13 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/assets"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
@@ -57,7 +59,8 @@ func main() {
 func world(cfg config.Config) (port.Ports, func() error) {
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
 	schema := jsonschema.Embedded(assets.New(), "format/schema")
-	return port.Ports{Tree: tree, Owned: tree, Schema: schema, Plugins: noPlugins{}, History: noHistory{}}, tree.Close
+	return port.Ports{Tree: tree, Owned: tree, Schema: schema, Store: hoststore.New(contract.TableFiles()),
+		Plugins: noPlugins{}, History: noHistory{}}, tree.Close
 }
 
 // Env is what the run reads from the machine, so a test hands it doubles.
