@@ -23,9 +23,6 @@ nolint internal/host/trust/bind_test.go paralleltest # the settings plant, one o
 nolint cmd/gragas/standin_module_test.go paralleltest # the standin module's cases, each held to the host's five-second limit: run beside the package's parallel tests on a loaded runner one was held past it, so the row runs before they resume
 nolint internal/port/runs.go iface # Runs is used outside the package that declares it (cli/root, the cmd mains, port/testing); iface looks for a use inside it only
 nolint internal/port/runs.go iface # TOML is used outside the package that declares it (cli/root, the cmd mains, port/testing); iface looks for a use inside it only
-exec-args cmd/gragas-dev/boards.go # node runs each board script the loop names, build.mjs then seed.mjs, from the copied inputs
-exec-args cmd/gragas-dev/fuzz.go # go test with the fuzz flags fuzzArgs builds from the target table, the fuzz time and the worker count
-exec-args cmd/gragas-new/check.go # git ls-files under gitenv.ReadArgs, which adds -C and the read-only config to the fixed words
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
 exec-args cmd/gragas-new/copy_test.go # test: go vet and go test of the scaffolded verb's packages, named by the case
@@ -36,10 +33,6 @@ exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, wit
 exec-args internal/lintdiff_test.go # test: golangci-lint of a planted tree, with the case's one linter and flags
 exec-args internal/preset_parallel_test.go # test: the serial-list lint, with the written config and the listed packages
 exec-args internal/preset_parallel_test.go # test: the serial-list lint, with the written config and the listed packages
-exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
-exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
-exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
-exec-args internal/repo/repotest/repotest.go # test helper: task with the tier's name and settings, and go build of gragas-dev into a temp folder
 exec-args internal/repo/tools/preset_plugins_member_test.go # test: go build of gragas with the stamped call limit, and the built gate's preset-plugins run on a temp tree
 exec-args internal/repo/tools/preset_plugins_member_test.go # test: go build of gragas with the stamped call limit, and the built gate's preset-plugins run on a temp tree
 exec-args internal/repo/tools/tools_rebuild_test.go # test: go tool buildid of each built tool, and task tools-go with the test's gate
