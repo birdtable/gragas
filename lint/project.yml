@@ -196,6 +196,9 @@ forbid-extra: |
   - pattern: ^os\.Readlink$
     pkg: ^os$
     msg: "arch.ports.24: outside a test, a link's target is read with go-files' confine.Readlink"
+  - pattern: ^os\.(Remove|RemoveAll)$
+    pkg: ^os$
+    msg: "arch.ports.24: outside a test, a file or a tree is removed with go-files' confine.Remove or RemoveAll"
   - pattern: ^os\.File\.Chown$
     pkg: ^os$
     msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
@@ -267,6 +270,9 @@ overrides: |
         - path: _test\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: outside a test, a link's target is read with go-files' confine\\.Readlink"
+        - path: _test\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: outside a test, a file or a tree is removed with go-files' confine\\.Remove"
         # filepath.EvalSymlinks is banned in the tests of host/fs and in every .go
         # file that is no test. RE2 has no lookahead, so "no test" is spelt as the
         # endings that are not _test.go.

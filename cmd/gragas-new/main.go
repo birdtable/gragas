@@ -23,6 +23,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/dev/newcommand"
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -145,13 +146,24 @@ func makeCommand(dir string, args []string, apply bool, out *say.Speaker) error 
 
 // write lays the plan down: new files that must not exist. A file already made
 // is removed when a later step fails.
+// unmake removes from dir the files write made, through go-files' confine.
+func unmake(dir string, made []string) (err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", dir, err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	for _, path := range made {
+		err = errors.Join(err, confine.Remove(root, filepath.FromSlash(path)))
+	}
+	return err
+}
+
 func write(dir string, plan newcommand.Plan) (err error) {
 	var made []string
 	defer func() {
-		if err != nil {
-			for _, p := range made {
-				err = errors.Join(err, os.Remove(p))
-			}
+		if err != nil && len(made) > 0 {
+			err = errors.Join(err, unmake(dir, made))
 		}
 	}()
 	for _, path := range slices.Sorted(maps.Keys(plan.Files)) {
@@ -164,7 +176,7 @@ func write(dir string, plan newcommand.Plan) (err error) {
 		if err != nil {
 			return fmt.Errorf("open file: %w", err)
 		}
-		made = append(made, full)
+		made = append(made, path)
 		_, werr := io.WriteString(f, text)
 		if err := errors.Join(werr, f.Close()); err != nil {
 			return err

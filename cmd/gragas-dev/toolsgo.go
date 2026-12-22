@@ -7,7 +7,6 @@ import (
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -148,7 +147,7 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 			continue
 		}
 		target := filepath.Join(binDir, name)
-		if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := removeFile(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			problems = append(problems, "tools-go: "+name+" fails its pins and cannot be removed before its build: "+err.Error())
 			continue
 		}

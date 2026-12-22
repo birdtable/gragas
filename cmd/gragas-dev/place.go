@@ -53,7 +53,7 @@ func place(src, dst string) (replaced bool, err error) {
 	case err != nil:
 		return false, fmt.Errorf("read file: %w", err)
 	case digest.Hex(have) == digest.Hex(program):
-		if err := os.Remove(src); err != nil {
+		if err := removeFile(src); err != nil {
 			return false, fmt.Errorf("remove the source of a program already in place: %w", err)
 		}
 		return false, nil
@@ -64,7 +64,7 @@ func place(src, dst string) (replaced bool, err error) {
 	if err := writeProgram(dst, program); err != nil {
 		return false, err
 	}
-	if err := os.Remove(src); err != nil {
+	if err := removeFile(src); err != nil {
 		return true, fmt.Errorf("remove the source of a placed program: %w", err)
 	}
 	return true, nil

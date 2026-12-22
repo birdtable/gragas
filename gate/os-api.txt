@@ -636,8 +636,8 @@ os.ProcessState.SystemTime ban arch.ports.24
 os.ProcessState.UserTime ban arch.ports.24
 os.ReadDir allow the file API: it takes a host path, which the system reads in its own form, and joins names inside os with the system's separator, as filepath.Join does
 os.Readlink ban arch.ports.24
-os.Remove later the callers' move to go-files' confine.Remove
-os.RemoveAll later the callers' move to go-files' confine.RemoveAll
+os.Remove ban arch.ports.24
+os.RemoveAll ban arch.ports.24
 os.Rename ban arch.shared.8
 os.Root allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.Root.Chmod ban arch.ports.24

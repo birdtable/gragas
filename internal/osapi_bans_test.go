@@ -39,6 +39,7 @@ const (
 	// are not.
 	banMode     = "arch.ports.24: outside a test, no hard link is made and no mode is set by name"
 	banReadlink = "arch.ports.24: outside a test, a link's target is read with go-files' confine.Readlink"
+	banRemove   = "arch.ports.24: outside a test, a file or a tree is removed with go-files' confine.Remove or RemoveAll"
 	banResolve  = "arch.ports.24: a test of host/fs resolves a root with confine.Resolve"
 )
 
@@ -90,6 +91,8 @@ func osBanPlants() []osBanPlant {
 		{"os.Chmod", `"os"`, "", "_ = os.Chmod", banMode, "forbidigo"},
 		{"os.Readlink", `"os"`, "", "_ = os.Readlink", banReadlink, "forbidigo"},
 		{"path/filepath.EvalSymlinks", `"path/filepath"`, "", "_ = filepath.EvalSymlinks", banResolve, "forbidigo"},
+		{"os.Remove", `"os"`, "", "_ = os.Remove", banRemove, "forbidigo"},
+		{"os.RemoveAll", `"os"`, "", "_ = os.RemoveAll", banRemove, "forbidigo"},
 		{"os.Chdir", `"os"`, "", "_ = os.Chdir", banRun, "forbidigo"},
 		{"os.File.Chdir", `"os"`, "f *os.File", "_ = f.Chdir", banRun, "forbidigo"},
 		{"os.Clearenv", `"os"`, "", "_ = os.Clearenv", banRun, "forbidigo"},
@@ -272,7 +275,7 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 			t.Errorf("the plant of %s (%q) is not reported at %s with %q by %s", p.name, p.line+p.imports, at, p.says, p.linter)
 		}
 	}
-	all := []string{banProc, banLink, banRun, banTemp, banPath, banWrite, banSocket, banExport, banBuild, banSyslog, banRPC, banUser, banUnsafe, banOwner, banMode, banReadlink, banResolve}
+	all := []string{banProc, banLink, banRun, banTemp, banPath, banWrite, banSocket, banExport, banBuild, banSyslog, banRPC, banUser, banUnsafe, banOwner, banMode, banReadlink, banResolve, banRemove}
 	for _, l := range report {
 		if !strings.HasPrefix(l, "control/") {
 			continue
@@ -334,7 +337,7 @@ func TestTheAccountBanSparesTheAdminGroupTestAlone(t *testing.T) {
 // the test files leaves a plant unreported, and one dropped reports the test.
 func TestTheBansOutsideATestSpareATestAlone(t *testing.T) {
 	const calls = "\n\nimport (\n\t\"os\"\n\t\"path/filepath\"\n)\n\n// Use makes the calls.\nfunc Use() {\n" +
-		"\t_ = os.Link\n\t_ = os.Chmod\n\t_ = os.Readlink\n\t_ = filepath.EvalSymlinks\n}\n"
+		"\t_ = os.Link\n\t_ = os.Chmod\n\t_ = os.Readlink\n\t_ = filepath.EvalSymlinks\n\t_ = os.RemoveAll\n}\n"
 	const spared, fsTest = "internal/core/proof/proof_test.go", "internal/host/fs/fs_test.go"
 	refused := []string{"internal/core/proof/proof.go", "internal/core/proof/latest.go", "internal/repo/repotest/repotest.go"}
 	files, _ := osBanModule(t, nil)
@@ -354,7 +357,7 @@ func TestTheBansOutsideATestSpareATestAlone(t *testing.T) {
 			return strings.HasPrefix(l, file+":") && strings.Contains(l, says)
 		})
 	}
-	for _, says := range []string{banMode, banReadlink, banResolve} {
+	for _, says := range []string{banMode, banReadlink, banResolve, banRemove} {
 		for _, file := range refused {
 			if !reported(file, says) {
 				t.Errorf("%s does not report %q:\n%s", file, says, out)

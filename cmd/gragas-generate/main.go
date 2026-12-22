@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/term"
 
+	"github.com/birdtable/go-files/confine"
 	whole "github.com/birdtable/go-files/write"
 )
 
@@ -181,8 +182,8 @@ func writeGenerated(root *os.Root, made map[string][]byte, stale, gone []string,
 		out.Text("wrote " + p + "\n")
 	}
 	for _, p := range gone {
-		if err := root.Remove(filepath.FromSlash(p)); err != nil {
-			return fmt.Errorf("root remove: %w", err)
+		if err := confine.Remove(root, filepath.FromSlash(p)); err != nil {
+			return fmt.Errorf("remove: %w", err)
 		}
 		out.Text("removed " + p + "\n")
 	}

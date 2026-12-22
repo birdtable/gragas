@@ -537,7 +537,7 @@ func (r *approvedRun) approve(ctx context.Context, dir string) error {
 
 // done takes the run's folder away.
 func (r *approvedRun) done() error {
-	if err := os.RemoveAll(r.tmp); err != nil {
+	if err := removeTree(r.tmp); err != nil {
 		return fmt.Errorf("remove the run folder: %w", err)
 	}
 	return nil
