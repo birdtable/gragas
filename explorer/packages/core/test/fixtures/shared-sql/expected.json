@@ -1,5 +1,55 @@
 [
   {
+    "query": "agent-index",
+    "params": {},
+    "rows": [
+      {
+        "dimension": "",
+        "tag": "",
+        "rules": 2,
+        "unchecked": 2,
+        "guide": false,
+        "repository": false,
+        "open": "ts.errors.1: Wrap an error with its cause.\nts.naming.1: Name a script for what it does."
+      },
+      {
+        "dimension": "",
+        "tag": "",
+        "rules": 1,
+        "unchecked": 1,
+        "guide": false,
+        "repository": true,
+        "open": "ui.structure.1: A page fetches in one place."
+      }
+    ]
+  },
+  {
+    "query": "agent-rules",
+    "params": {},
+    "rows": [
+      {
+        "rulebook": "rules",
+        "part": "ts",
+        "tags": "lang-ts",
+        "excluded": "",
+        "patterns": "**/*.ts",
+        "rule_id": "ts.errors.1",
+        "statement": "Wrap an error with its cause.",
+        "docs_url": ""
+      },
+      {
+        "rulebook": "rules",
+        "part": "ts",
+        "tags": "lang-ts",
+        "excluded": "",
+        "patterns": "**/*.ts",
+        "rule_id": "ts.naming.1",
+        "statement": "Name a script for what it does.",
+        "docs_url": ""
+      }
+    ]
+  },
+  {
     "query": "find",
     "params": { "words": "Name the error, it's late" },
     "unordered": true,
