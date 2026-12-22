@@ -217,7 +217,9 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if rs.Contracts == nil {
 		return pinnedRelease{}, fmt.Errorf("this build reads no contract document, so the bundle of the %s %s cannot be read", pin.role, pin.name())
 	}
-	doc, err := contract.ReadBundle(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets})
+	// data has the digest of the bytes got.List.Bundle was parsed from
+	doc, err := contract.ReadBundle(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets, Parsed: got.List.Bundle})
+	got.List.Bundle = nil // the model holds it from here
 	if _, ok := errors.AsType[*contract.NotReady](err); ok {
 		return pinnedRelease{}, &ParentError{Msg: "the bundle of the " + pin.role + " " + pin.name() + ": " + err.Error(), Err: err}
 	}
