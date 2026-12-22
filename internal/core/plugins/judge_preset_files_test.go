@@ -2,6 +2,7 @@ package plugins_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -112,6 +113,30 @@ func TestAPresetAnswerHoldsEveryDeclaredFileOnce(t *testing.T) {
 			t.Errorf("%s: refused: %v", name, err)
 		case row.at != "" && (!errors.As(err, &ae) || ae.Path != row.at):
 			t.Errorf("%s: err = %v, want an AnswerError at %q", name, err, row.at)
+		}
+	}
+}
+
+// TestJudgeHoldsPresetMoreToItsCount (boundary: maxMore): sixteen further
+// files pass and seventeen are refused at /preset/more.
+// Risk: a manifest the schema refuses is opened.
+func TestJudgeHoldsPresetMoreToItsCount(t *testing.T) {
+	t.Parallel()
+	for n, at := range map[int]string{16: "", 17: "/preset/more"} {
+		m := severalFiles()
+		extra := m.Preset.More[0]
+		m.Preset.More = nil
+		for i := range n {
+			e := extra
+			e.Path = fmt.Sprintf("conf/more%d.json", i)
+			m.Preset.More = append(m.Preset.More, e)
+		}
+		if at == "" {
+			if err := plugins.Judge(m); err != nil {
+				t.Errorf("Judge of %d further files = %v, want nil", n, err)
+			}
+		} else if me := refusal(t, m); me.Path != at {
+			t.Errorf("%d further files: refused at %q: %s; want %q", n, me.Path, me.Why, at)
 		}
 	}
 }

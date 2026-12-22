@@ -19,7 +19,7 @@ func TestAnInstallLineNamesAModuleNotAnAddress(t *testing.T) {
 		{"an https address", "https://example.test/acme/book.git", "1.5.0", "line<go get -tool example.test/acme/book@v1.5.0>"},
 		{"an ssh address", "ssh://git@example.test:2222/acme/book", "0.3.0", "line<go get -tool example.test/acme/book@v0.3.0>"},
 		{"a later major version", "https://example.test/acme/book", "3.0.0", "install vet from release 3.0.0 at https://example.test/acme/book by hand: from major version 2"},
-		{"a path", "/srv/releases/book", "1.5.0", "at /srv/releases/book by hand: where the release is fetched from names no module"},
+		{"a path", "../releases/book", "1.5.0", "at ../releases/book by hand: where the release is fetched from names no module"},
 		{"a word with a space", "https://example.test/a book", "1.5.0", "by hand: what the release fills in is no word"},
 		{"no release read", "", "", "install vet by hand: gragas read no release"},
 	} {

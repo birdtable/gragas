@@ -29,7 +29,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 		"package.json":        `{"scripts": {"check:authz": "tsx scripts/authz.ts", "gate": "npm run check:authz && tsc"}}`,
 		"Taskfile.yml":        "tasks:\n  check:\n    cmds:\n      - cmd: npm run check:authz\n  short: npm run gone\n  other:\n    desc: npm run check:authz\n    cmds:\n      - echo # npm run check:authz\n",
 		"lefthook.yml":        "pre-commit:\n  commands:\n    authz:\n      run: npm run check:authz\n",
-		".husky/pre-commit":   "#!/bin/sh\n# npm run gate\nnpm run check:authz;\n",
+		".husky/pre-commit":   "# npm run gate\nnpm run check:authz;\n",
 		"svc/package.json":    `{"scripts": {"check": "wildcard-bans"}}`,
 		"svc/.husky/pre-push": "npm run check\n",
 	}
@@ -144,7 +144,7 @@ func FuzzHeldWiring(f *testing.F) {
 	f.Add(uint8(0), []byte(`{"scripts":{"x":"npm run x"}}`), "npm run x", "x")
 	f.Add(uint8(1), []byte("tasks:\n  x:\n    cmds:\n      - cmd: npm run x\n"), "npm run x", "x")
 	f.Add(uint8(2), []byte("x:\n  jobs:\n    - run: npm run x\n"), "npm run x", "x")
-	f.Add(uint8(3), []byte("#!/bin/sh\nnpm run x\n"), "npm run x", "")
+	f.Add(uint8(3), []byte("# a hook\nnpm run x\n"), "npm run x", "")
 	f.Add(uint8(1), []byte("a: &a [*a]\ntasks: *a\n"), "x", "x")
 	f.Fuzz(func(t *testing.T, kind uint8, data []byte, command, name string) {
 		if command == "" {
