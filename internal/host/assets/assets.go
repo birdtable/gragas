@@ -9,8 +9,8 @@
 // never skips it silently; the adapter hides that file, and .gitkeep, from
 // Read and List.
 //
-// The explorer is the marked copy that `make explorer-copy` writes into
-// explorer-copy/ and nobody commits. Without it, the adapter answers the
+// The explorer is a marked copy written into explorer-copy/, which nobody
+// commits. Without it, the adapter answers the
 // placeholder page of explorer-placeholder/, which is data and carries
 // PlaceholderMarker for the release recipe to refuse. Both answer under the
 // path explorer/.

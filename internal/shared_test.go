@@ -22,7 +22,7 @@ import (
 // exclusion in .golangci.yml and every ban under the rule has a banned row,
 // each banned row's export is in its owner, and each shared-module export is
 // in the module's source at the version go.mod pins. The registry's schema is
-// held by make gen, which reads it through gate/schema/shared.schema.json.
+// held by task gen, which reads it through gate/schema/shared.schema.json.
 
 // sharedRegistry is the registry and the table of the tree.
 func sharedRegistry(t *testing.T) (*layers.Shared, *layers.Table) {

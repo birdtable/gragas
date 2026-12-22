@@ -28,7 +28,7 @@
 // new file and then its folder. There is no checkpoint, since nothing is
 // buffered here between writes; a run cut short between two writes will be
 // found and rolled back from the file journal by the next run that writes
-// (M0b-04, M0b-05), not by this package.
+// not by this package.
 //
 // A store makes a file 0644 and a folder 0755 whatever the umask, so others
 // may read what it makes. No secret goes in a store, the file journal and

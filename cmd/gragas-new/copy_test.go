@@ -228,7 +228,7 @@ func TestTheCopysLintersAreTheConfigsOwn(t *testing.T) {
 	}
 }
 
-// generated are the files make gen writes from a new command's folder, the
+// generated are the files task gen writes from a new command's folder, the
 // only ones of the tree a new command may change.
 const joined = "internal/cli/root/join_gen.go"
 
@@ -308,7 +308,7 @@ func strays(n newcommand.Name, added, changed, removed []string) []string {
 }
 
 // TestANewCommandChangesNoHandWrittenFileOutsideItsPackage: the generator runs
-// into a copy and make gen's join runs over it; the diff of the copy against
+// into a copy and task gen's join runs over it; the diff of the copy against
 // the repository holds the new package, the core's files of the same name and
 // the generated join, and nothing else (done when 1). Planted: a hand
 // edit of a file of the root, and a file added beside it, are each told.
