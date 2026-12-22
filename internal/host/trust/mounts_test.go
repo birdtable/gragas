@@ -248,5 +248,10 @@ func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 	o, ok := errors.AsType[*Owned](err)
 	if !ok || !strings.Contains(o.Why, MountsVar) || !strings.Contains(o.Why, "the mount "+mine) || !slices.Equal(o.Fix, []string{readMountEntryFix}) || !errors.Is(err, gotrust.ErrMountEntry) || o.Reason != MountEntry {
 		t.Errorf("a read with a mount of this account's = %#v; want refused, naming %s and the mount, with readMountEntryFix and the reason MountEntry", err, MountsVar)
+		return
+	}
+	// the place and a reason with no path, which config says in its words
+	if place, reason := o.MountsEntry(); place != 1 || reason == "" || strings.Contains(reason, mine) {
+		t.Errorf("the refusal's entry = %d, %q; want the 1st and a reason that does not hold it", place, reason)
 	}
 }
