@@ -204,3 +204,32 @@ func TestThePageReadsWhatARuleIsFiledUnder(t *testing.T) {
 		}
 	}
 }
+
+// TestThePageReadsWhatARulebookIsBuiltOn: the identity row, the parent, the
+// imports by their rulebook, and the parts of each in the order written, none
+// for an import of every part.
+func TestThePageReadsWhatARulebookIsBuiltOn(t *testing.T) {
+	t.Parallel()
+	hash := "t2:" + strings.Repeat("a", 64)
+	imported := func(name, takes string) string {
+		return `{"other_rulebook":"` + name + `","version":"0.3.0","content_hash":"` + hash + `","takes":[` + takes + `]}`
+	}
+	rb := pageRulebook(t, "",
+		model.StoreFile{Name: "rulebook_extends.jsonl", Data: []byte(`{"other_rulebook":"parent","version":"0.9.0","content_hash":"` + hash + `"}` + "\n")},
+		model.StoreFile{Name: "rulebook_imports.jsonl", Data: []byte(imported("z", `"part:sql","part:go"`) + "\n" + imported("a", "") + "\n")},
+	)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev", nil)
+	if err != nil {
+		t.Fatalf("the rows: %v", err)
+	}
+	for _, want := range []string{
+		`"identity":[{"contribution":"closed","decision_required":false,"kind":"base","licence_checker_code":"x","licence_presets":"x","licence_rules":"x","name":"n","review_days":90,"trial_releases":1,"version":"1.0.0"}]`,
+		`"extends":[{"rulebook":"parent","version":"0.9.0"}]`,
+		`"imports":[{"content_hash":"` + hash + `","rulebook":"a","version":"0.3.0"},{"content_hash":"` + hash + `","rulebook":"z","version":"0.3.0"}]`,
+		`"import-parts":[{"part":"sql","rulebook":"z"},{"part":"go","rulebook":"z"}]`,
+	} {
+		if !strings.Contains(string(doc), want) {
+			t.Errorf("the rows hold no %s:\n%s", want, doc)
+		}
+	}
+}

@@ -3,14 +3,12 @@
 // width; every state it declares draws; the chain shows the parent, this
 // rulebook and the import with their pins; the view names no project that pins
 // the chain.
-import { FieldListSchema } from "@gragas/contract";
 import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
-import fieldsText from "../../../../contract/fields.json?raw";
 import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { bundleOf } from "./fixture.ts";
+import { fixtureRows } from "./fixture.ts";
 import * as stories from "./rulebooks.stories.tsx";
 import { RulebooksRegion, type RulebooksRegionProps } from "./rulebooks.tsx";
 
@@ -31,10 +29,11 @@ const table = {
 const names = Object.keys(table);
 const args = (name: string): RulebooksRegionProps => {
   const found = Object.entries(table).find(([n]) => n === name)?.[1].args;
-  if (found?.region === undefined || found.onRetry === undefined) {
+  const { region, maps, onRetry, onRetryMaps } = found ?? {};
+  if (!region || !maps || !onRetry || !onRetryMaps) {
     throw new Error(`${name} has no args`);
   }
-  return { region: found.region, onRetry: found.onRetry };
+  return { region, maps, onRetry, onRetryMaps };
 };
 const draw = (props: RulebooksRegionProps): ReactElement =>
   createElement(RulebooksRegion, props);
@@ -95,15 +94,9 @@ describe("the default story", () => {
     expect(text[2]).toContain("ui");
   });
 
-  test("draws each import's fingerprint, a field the list names", () => {
-    const list = FieldListSchema.parse(JSON.parse(fieldsText));
-    expect(
-      list.views
-        .filter((row) => row.view === "rulebooks")
-        .flatMap((row) => row.reads.flatMap((read) => read.fields)),
-    ).toContain("identity.imports[].content_hash");
+  test("draws each import's fingerprint", () => {
     shown = render(draw(args("Default")));
-    const hash = bundleOf().identity.imports[0]?.content_hash ?? "";
+    const hash = fixtureRows.imports[0]?.content_hash ?? "";
     expect(hash).toMatch(/^t2:[0-9a-f]{64}$/);
     expect(
       shown.container.querySelector('[data-part="rulebooks-hash"]')
@@ -111,31 +104,52 @@ describe("the default story", () => {
     ).toBe(`fingerprint: ${hash}`);
   });
 
-  test("says an empty fingerprint is unrecorded", () => {
-    const bundle = bundleOf();
+  const withRows = (
+    rows: Partial<typeof fixtureRows>,
+  ): RulebooksRegionProps => ({
+    ...args("Default"),
+    region: {
+      state: "ready",
+      file: "rows.json",
+      value: { ...fixtureRows, ...rows },
+    },
+  });
+
+  test("says an import with no part written takes every part", () => {
+    shown = render(draw(withRows({ "import-parts": [] })));
+    const imports = shown.container.querySelector(
+      '[data-part="rulebooks-imports"]',
+    );
+    expect(imports?.textContent).toContain("every part");
+    expect(boxes()[2]?.textContent).toContain("every part");
+  });
+
+  test("says so when the rows name no rulebook", () => {
+    shown = render(draw(withRows({ identity: [] })));
+    expect(shown.container.textContent).toContain("no rulebook");
+    expect(boxes()).toHaveLength(0);
+  });
+
+  test("keeps the chain when the rule maps fail to load, and retries them alone", () => {
+    const retried: string[] = [];
     shown = render(
       draw({
         ...args("Default"),
-        region: {
-          state: "ready",
+        maps: {
+          state: "error",
           file: "bundle.json",
-          value: {
-            ...bundle,
-            identity: {
-              ...bundle.identity,
-              imports: bundle.identity.imports.map((i) => ({
-                ...i,
-                content_hash: "",
-              })),
-            },
-          },
+          cause: { kind: "http", file: "bundle.json", status: 500 },
+          retry: true,
         },
+        onRetry: () => retried.push("rows"),
+        onRetryMaps: () => retried.push("maps"),
       }),
     );
-    expect(
-      shown.container.querySelector('[data-part="rulebooks-hash"]')
-        ?.textContent,
-    ).toBe("fingerprint: unrecorded");
+    expect(boxes()).toHaveLength(3);
+    const maps = shown.container.querySelector('[data-part="rulebooks-maps"]');
+    expect(maps?.textContent).toContain("bundle.json");
+    maps?.querySelector("button")?.click();
+    expect(retried).toEqual(["maps"]);
   });
 
   test("the rule map shows kept, tighter, weaker, gone and new", () => {
@@ -162,41 +176,11 @@ describe("the default story", () => {
     expect(licences?.textContent).toContain("MIT");
   });
 
-  test("names no project that pins the chain, and draws no archived section for a live rulebook", () => {
+  test("names no project that pins the chain", () => {
     shown = render(draw(args("Default")));
     const text = (shown.container.textContent ?? "").toLowerCase();
     expect(text).not.toContain("project");
     expect(text).not.toContain("withdrawn");
-    expect(
-      shown.container.querySelector('[data-part="rulebooks-archived"]'),
-    ).toBeNull();
-  });
-
-  test("an archived rulebook shows its successor, and a dash when it names none", () => {
-    const bundle = bundleOf();
-    const props = (successor: string | null): RulebooksRegionProps => ({
-      region: {
-        state: "ready",
-        file: "bundle.json",
-        value: {
-          ...bundle,
-          identity: { ...bundle.identity, kind: "archived", successor },
-        },
-      },
-      onRetry: () => undefined,
-    });
-    shown = render(draw(props("fixture-other")));
-    const section = shown.container.querySelector(
-      '[data-part="rulebooks-archived"]',
-    );
-    expect(section?.textContent).toContain("fixture-other");
-    shown.unmount();
-    shown = render(draw(props(null)));
-    expect(
-      shown.container.querySelector(
-        '[data-part="rulebooks-archived"] [data-part="dash"]',
-      ),
-    ).not.toBeNull();
   });
 });
 

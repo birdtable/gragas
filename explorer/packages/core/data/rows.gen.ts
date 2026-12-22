@@ -64,6 +64,39 @@ export const RowsDocument = z.strictObject({
         "owner": z.string(),
       }),
     ),
+    "identity": z.array(
+      z.strictObject({
+        "name": z.string(),
+        "version": z.string(),
+        "kind": z.string(),
+        "contribution": z.string(),
+        "decision_required": z.boolean(),
+        "trial_releases": z.int(),
+        "review_days": z.int(),
+        "licence_rules": z.string(),
+        "licence_checker_code": z.string(),
+        "licence_presets": z.string(),
+      }),
+    ),
+    "extends": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "version": z.string(),
+      }),
+    ),
+    "imports": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "version": z.string(),
+        "content_hash": z.string(),
+      }),
+    ),
+    "import-parts": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "part": z.string(),
+      }),
+    ),
     "standing": z.array(
       z.strictObject({
         "id": z.string(),

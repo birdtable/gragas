@@ -108,30 +108,10 @@
         {
           "document": "bundle",
           "fields": [
-            "identity.extends.rulebook",
-            "identity.extends.version",
-            "identity.governance.contribution",
-            "identity.governance.decision_required",
-            "identity.governance.review_days",
-            "identity.governance.trial_releases",
-            "identity.imports[].content_hash",
-            "identity.imports[].parts[]",
-            "identity.imports[].rulebook",
-            "identity.imports[].version",
-            "identity.kind",
-            "identity.licences.checker_code",
-            "identity.licences.presets",
-            "identity.licences.rules",
-            "identity.name",
-            "identity.successor",
-            "identity.version",
             "rule_map[].rows[].arrived",
             "rule_map[].rows[].left",
             "rule_map[].rows[].mark",
-            "rule_map[].rulebook",
-            "rules[].id",
-            "rules[].origin",
-            "rules[].scope.parts[]"
+            "rule_map[].rulebook"
           ]
         }
       ]
