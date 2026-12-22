@@ -108,7 +108,7 @@ A pair that proves a secret scanner needs a bad example holding a token the scan
 
 ## What a rule needs to leave proposed (S24)
 
-The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. Promoting a rule refuses a rule that lacks a field, names every one that is missing, and the list says what it asks for:
+The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. No command promotes a rule yet. A promotion is to refuse a rule that lacks a field and to name every one that is missing, and the list says what it asks for:
 
 - Every rule needs at least one source before it leaves proposed. The owner's own recorded decision counts as a source of kind `own-decision`.
 - A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the promotion is refused and the rule stays where it was.

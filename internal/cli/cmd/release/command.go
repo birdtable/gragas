@@ -26,7 +26,7 @@ func Row() kit.Command {
 			{Line: "gragas release --releases <path>", Does: "show the plan"},
 			{Line: "gragas release --releases <path> --apply", Does: "write the folder"},
 		},
-		Writes:   []string{"<releases>/<version>/", "the tag v<version> and its commit (release tag)"},
+		Writes:   []string{"<releases>/<version>/", "the version and the tested set in the rulebook, and a line of history.jsonl (release)", "the tag v<version> and its commit (release tag)"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady, model.Busy},
 		JSONKind: "plan",
 	}
