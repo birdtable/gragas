@@ -40,7 +40,7 @@ func upgradeWaiver(id, rule string, state model.WaiverState) model.Waiver {
 
 func upgradeIn() project.UpgradeInput {
 	return project.UpgradeInput{Rulebook: "acme", From: "1.2.0", To: "1.3.0", Old: upgradeFrom(), New: upgradeTo(),
-		Files: project.UpgradeFiles{Waivers: "waivers.yaml", Lock: "lock.json", History: "history.jsonl"}}
+		Files: project.UpgradeFiles{Waivers: "waivers.json", Lock: "lock.json", History: "history.jsonl"}}
 }
 
 // TestAnUpgradePlanSaysWhatEachRuleDoesAndEachFileItWrites: the plan's delta
@@ -190,13 +190,13 @@ func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 func TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
-	in.Files.State = "state.yaml"
+	in.Files.State = "state.json"
 	in.Pin = &project.PinMove{File: "pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new", By: project.ByCommand}
 	in.Waivers = []model.Waiver{upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive), upgradeWaiver("w-2", "go.dead.3", model.WaiverExpired)}
 	delta, secs := project.PlanUpgrade(in)
 	want := []string{
-		"waivers.yaml: 1 waiver re-keyed, and 1 redundant waiver kept and marked closed",
-		"state.yaml: what the source withdraws, as read today",
+		"waivers.json: 1 waiver re-keyed, and 1 redundant waiver kept and marked closed",
+		"state.json: what the source withdraws, as read today",
 		"pin.json: release 1.3.0 and its content_hash",
 		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
 		"history.jsonl: one line for this yes",

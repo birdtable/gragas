@@ -4,7 +4,7 @@ $ gragas rule edit go.errors.1 --strength should --apply
 gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
 rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}
-history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"command":"gragas rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:7ace4fc104aa4fd70a2e5404c324a3f0aec3a9482e9701ba519af24d8bb34828","previous":"sha256:6a51f299257ded7dec43fd66db8d49ee33c8890962e0d90a548e93eea6cf1f46","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"changed":[{"after":"sha256:f86b1f62a8554232b940f4fd9c8d6601aae4767456df3d6cdff55a51f17b5075","before":"sha256:4137b01e139589b7a1d3b3fc4da031d8ce5bb415808734e970c3a58ea0e98f0f","field":"strength"}],"command":"gragas rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:7ace4fc104aa4fd70a2e5404c324a3f0aec3a9482e9701ba519af24d8bb34828","previous":"sha256:8dbfa70098e1bbc43b3805f67870d29d4c7694ad2aa93c025f44e0e18bf04e96","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   done       edit go.errors.1
 --- stderr

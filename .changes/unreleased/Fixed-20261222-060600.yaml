@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**A refusal always ends on a line to type.** `check --fail-on` with a kind that does not exist, and `explain` in a project it cannot load, ended in `the run could not say how it ended`. The first now ends as a usage error that names the kinds, and the second as not ready with what is wrong.'
+time: 2026-12-22T06:06:00Z

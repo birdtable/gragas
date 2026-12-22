@@ -17,7 +17,7 @@ suppression
   the waiver (no plugin on this host for task)
 
 what is written where
-  .gragas/waivers.yaml: made, with one waiver
+  .gragas/waivers.json: made, with one waiver
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed

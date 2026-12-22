@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/waivers.yaml", "this machine's state file, .gragas/state.yaml", ".gragas/history.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/waivers.json", "this machine's state file, .gragas/state.json", ".gragas/history.jsonl"},
 		JSONKind: "plan",
 	}
 }
@@ -64,10 +64,10 @@ lint file is left as it is: gragas preset writes it from the release
 the lock then names.
 
 With --apply it writes, in the project's .gragas folder:
-  waivers.yaml   a waiver of a rule with a new id names that id, and
+  waivers.json   a waiver of a rule with a new id names that id, and
                  one the release leaves without a rule is marked
                  closed and kept
-  state.yaml     the releases the source withdraws, when the file is
+  state.json     the releases the source withdraws, when the file is
                  this machine's own
   pin.json       the release and its content_hash, when the pin names
                  another

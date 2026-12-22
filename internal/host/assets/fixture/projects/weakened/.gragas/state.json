@@ -1,0 +1,1 @@
+{"format":2,"tools":[{"name":"golangci-lint","tested":true,"version":"2.1.0"},{"name":"stylelint","tested":true,"version":"16.0.0"}],"withdrawn":[{"read":"2026-11-05","releases":["1.2.0"],"source":"https://example.com/fixture-base.git"}]}

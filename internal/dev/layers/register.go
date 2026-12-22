@@ -110,7 +110,7 @@ var (
 )
 
 // ourSourceWords are what a source of ours would name: a source of a row is a module's own page or an upstream
-// issue, never a document of the fleet, an audit, an answer or a target-state file.
+// issue, never an internal document, an audit, an answer or a target-state file.
 func ourSource(u *url.URL) string {
 	path := strings.ToLower(u.Path)
 	for _, w := range []string{"audit", "answers", "target-state", "target_state", "/decisions/"} {

@@ -2,3 +2,4 @@
 {"tag_id":"generated","matcher_kind":"path","pattern":"**/*.gen.ts"}
 {"tag_id":"app","matcher_kind":"declared","name":"app"}
 {"tag_id":"library","matcher_kind":"declared","name":"library"}
+{"tag_id":"ts","matcher_kind":"declared","name":"part:ts"}

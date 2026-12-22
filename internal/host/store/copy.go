@@ -97,6 +97,9 @@ type Cache struct {
 	// Writer puts a copy in place whole, so a reader sees no copy or all of
 	// it, and removes the copies a sweep drops.
 	Writer port.Writer
+	// Mounts are config.Config's Mounts, as New takes them, for the private
+	// folder of a Load from the files and of one that opens a copy.
+	Mounts []string
 	// Report is told of a fault of the cache, which fails no Load: a damaged
 	// copy, a lock or a write refused, an old copy the sweep could not remove.
 	// Nil is not told.
@@ -116,8 +119,8 @@ type Cache struct {
 // copy: the digest kept beside a copy shows damage, not a change made on
 // purpose, since whoever can write the copy can write its digest. The change
 // that first calls WithCache holds that by a test.
-func WithCache(files map[string]string, c *Cache) port.Store {
-	return adapter{files: maps.Clone(files), limits: limits(), cache: c}
+func WithCache(files map[string]string, c *Cache, fill ...string) port.Store {
+	return adapter{files: maps.Clone(files), mounts: slices.Clone(c.Mounts), fill: slices.Clone(fill), limits: limits(), cache: c}
 }
 
 // loadFresh loads the files into a private folder and opens the store there.
@@ -269,7 +272,7 @@ func (c *Cache) open(ctx context.Context, folder, name string, l query.Limits) (
 	if want == "" || !plain(folder, name) {
 		return want, nil, errNoCopy
 	}
-	dir, remove, err := trust.FreshFolder(nil, nil, "store-")
+	dir, remove, err := trust.FreshFolder(nil, c.Mounts, "store-")
 	if err != nil {
 		return want, nil, fmt.Errorf("store: load: the private folder: %w", err)
 	}
@@ -353,32 +356,47 @@ func versions() string {
 	return info.String()
 }
 
-// keyOf is the digest of everything a Load writes from: the versions of the
-// program that writes, the tables as the statements DuckDB is given (tables),
-// each check, each definition, the file of each table, and each file handed
-// in, in name order. Every field is written after its length, so no two loads
-// share a key unless they write the same database.
-func keyOf(program string, tables []string, checks []port.TableCheck, definitions []port.Definition, tableFiles map[string]string, files []model.StoreFile) string {
+// written is everything a Load writes a store from: the versions of the
+// program that writes, the tables as the statements DuckDB is given, the
+// statements that fill the derived ones in order, each check, each definition,
+// the file of each table, and each file handed in.
+type written struct {
+	program     string
+	tables      []string
+	fill        []string
+	checks      []port.TableCheck
+	definitions []port.Definition
+	tableFiles  map[string]string
+	files       []model.StoreFile
+}
+
+// key is the digest of w, its files in name order. Every field is written
+// after its length, so no two loads share a key unless they write the same
+// database.
+func (w written) key() string {
 	h := digest.New()
 	field := func(kind string, parts ...string) {
 		for _, p := range append([]string{kind}, parts...) {
 			h.Write([]byte(strconv.Itoa(len(p)) + ":" + p))
 		}
 	}
-	field("program", program)
-	for _, s := range tables {
+	field("program", w.program)
+	for _, s := range w.tables {
 		field("table", s)
 	}
-	for _, c := range checks {
+	for _, s := range w.fill {
+		field("fill", s)
+	}
+	for _, c := range w.checks {
 		field("check", c.Name, c.Query)
 	}
-	for _, d := range definitions {
+	for _, d := range w.definitions {
 		field("definition", d.Name, d.Query)
 	}
-	for _, t := range slices.Sorted(maps.Keys(tableFiles)) {
-		field("file of", t, tableFiles[t])
+	for _, t := range slices.Sorted(maps.Keys(w.tableFiles)) {
+		field("file of", t, w.tableFiles[t])
 	}
-	sorted := slices.SortedFunc(slices.Values(files), func(a, b model.StoreFile) int { return strings.Compare(a.Name, b.Name) })
+	sorted := slices.SortedFunc(slices.Values(w.files), func(a, b model.StoreFile) int { return strings.Compare(a.Name, b.Name) })
 	for _, f := range sorted {
 		field("file", f.Name, string(f.Data))
 	}

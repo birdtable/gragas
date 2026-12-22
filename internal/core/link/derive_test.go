@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -155,30 +156,18 @@ func TestAPassRecordedForOneBindingDoesNotCarryToAnotherAfterAnUnbindOrAReorder(
 	}
 }
 
-// gen is a deterministic generator (splitmix64) for the property tests: the
-// same seed makes the same cases, so a failure names the case that fails.
-type gen struct{ state uint64 }
-
-func (g *gen) intn(n int) int {
-	g.state += 0x9e3779b97f4a7c15
-	z := g.state
-	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
-	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
-	return int((z ^ (z >> 31)) % uint64(n))
-}
-
 // randomRule builds one rule from the generator.
-func randomRule(rng *gen, id string) (model.Rule, model.Grid) {
+func randomRule(rng *configtest.Draw, id string) (model.Rule, model.Grid) {
 	r := model.Rule{
 		ID:       model.RuleID(id),
-		Status:   model.Statuses()[rng.intn(4)],
-		Strength: model.Strengths()[rng.intn(3)],
+		Status:   model.Statuses()[rng.IntN(4)],
+		Strength: model.Strengths()[rng.IntN(3)],
 		Pairs:    []model.Pair{{Number: 1}},
 	}
 	g := model.Grid{}
-	for range rng.intn(4) {
-		r.Bindings = append(r.Bindings, bind(model.Rung(rng.intn(7)), rng.intn(3)))
-		g[r.Bindings[len(r.Bindings)-1].Ref(r.ID)] = model.Truths()[rng.intn(4)]
+	for range rng.IntN(4) {
+		r.Bindings = append(r.Bindings, bind(model.Rung(rng.IntN(7)), rng.IntN(3)))
+		g[r.Bindings[len(r.Bindings)-1].Ref(r.ID)] = model.Truths()[rng.IntN(4)]
 	}
 	return r, g
 }
@@ -195,11 +184,11 @@ func merge(a, b model.Grid) model.Grid {
 // order, and retiring it changes that row and no other.
 func TestStandingIsAFunctionOfTheRulesOwnStatusBindingsAndCells(t *testing.T) {
 	t.Parallel()
-	rng := &gen{state: 185}
+	rng := configtest.NewDraw(185)
 	for n := range 300 {
 		var rules []model.Rule
 		grid := model.Grid{}
-		for i := range 1 + rng.intn(6) {
+		for i := range 1 + rng.IntN(6) {
 			r, g := randomRule(rng, fmt.Sprintf("p.c.%d", i+1))
 			rules = append(rules, r)
 			grid = merge(grid, g)
@@ -216,7 +205,7 @@ func TestStandingIsAFunctionOfTheRulesOwnStatusBindingsAndCells(t *testing.T) {
 			}
 		}
 		// Retire one: only its row moves.
-		k := rng.intn(len(rules))
+		k := rng.IntN(len(rules))
 		retired := append([]model.Rule(nil), rules...)
 		retired[k].Status = model.Retired
 		after, _ := link.Derive(model.Book{Rules: retired}, grid, model.Chain{}) // a generated invalid rule has no row
@@ -237,7 +226,7 @@ func TestStandingIsAFunctionOfTheRulesOwnStatusBindingsAndCells(t *testing.T) {
 // reviewed, and a grid kept from other bindings proves none of them.
 func TestUnprovenIsNeverEnforced(t *testing.T) {
 	t.Parallel()
-	rng := &gen{state: 1850}
+	rng := configtest.NewDraw(1850)
 	for n := range 300 {
 		r, _ := randomRule(rng, "p.c.1")
 		_, stale := randomRule(rng, "p.c.1") // a grid of other bindings, all of them possibly pass

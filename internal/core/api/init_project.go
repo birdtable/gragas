@@ -42,7 +42,7 @@ type ProjectInit struct {
 const (
 	projectPinPath   = ".gragas/pin.json"
 	projectLockPath  = ".gragas/lock.json"
-	projectStatePath = ".gragas/state.yaml"
+	projectStatePath = ".gragas/state.json"
 )
 
 // pin is the pin this form writes.
@@ -223,10 +223,11 @@ func projectOwn(f ProjectInit) ([]model.Target, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
-	return []model.Target{
-		{Path: projectPinPath, Data: pin},
-		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
-	}, nil
+	state, err := project.RenderState(model.ProjectState{Format: project.StateFormat})
+	if err != nil {
+		return nil, fmt.Errorf("init: the state file: %w", err)
+	}
+	return []model.Target{{Path: projectPinPath, Data: pin}, {Path: projectStatePath, Data: state}}, nil
 }
 
 // projectPlan is the files, those the release places first and the lock last,
