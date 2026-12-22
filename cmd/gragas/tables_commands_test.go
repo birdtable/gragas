@@ -204,6 +204,24 @@ func TestTablesAreHeldToIDsLockAndTheProseLint(t *testing.T) {
 	}
 }
 
+// TestANewRulebookCanMakeItsFirstRelease: the rulebook init wrote, with one
+// rule and nothing typed into its tables, releases.
+// Risk: every new rulebook is refused at its first release for a fact init
+// left out.
+func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	commit()
+	releases := t.TempDir()
+	code, said := run("release", "--releases", releases, "--apply")
+	if code != 0 {
+		t.Fatalf("release --apply: exit %d\n%s", code, said)
+	}
+	if got := readIn(t, dir, "rulebook.jsonl"); !strings.Contains(got, `"min_engine":"0.2.0"`) {
+		t.Errorf("rulebook.jsonl after the release: %s", got)
+	}
+}
+
 // TestCheckNamesARulePastItsZeroByDate: a must rule still planned after the
 // date its row gives is a finding over the tables.
 // Risk: the date is read by nothing, and an overdue rule passes check.

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b8ee18a8af9826d9fe974a1d8dd57724c20536ad505396cd8e9f17b924b2a818`
+Listing digest: `sha256:4a3ed42a478c0538aef248a14e151ffbb8c406bfaaa8222cbc016f59fa2d349d`
 
-Listing sum: `dffbff44552a4388f909afcd44840b084edc6303d29628c9e0a8bb64d15a69b4`
+Listing sum: `6a3222cef14b795fb0a24aa3c5fb264f203b50275f256e30667ff702c5015cd6`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `dffbff44552a4388f909afcd44840b084edc6303d29628c9e0a8bb64d15a69b4`
 
 ## internal/model
 
-778 exported names.
+779 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -456,6 +456,7 @@ Listing sum: `dffbff44552a4388f909afcd44840b084edc6303d29628c9e0a8bb64d15a69b4`
 - `FixedLine` (type) **experimental**: `` struct{Key string `json:"key"`; Value string `json:"value,omitempty"`; Items []string `json:"items,omitempty"`} `` - FixedLine is one top-level key the preset file carries, with the same value in every file written: the tool's version marker, or the folder its main file reads rules from.
 - `FolderTag` (type) **experimental**: `struct{Tag string; Object string; Commit string; Tree string; Parent string}` - FolderTag is what Remote.TagFolder made of a release folder: one commit whose tree is the folder's, and the annotated tag on it.
 - `Format3Words` (func) **experimental**: `func() []string` - Format3Words is every backs word format 3 takes, in its schema's order: the table's words, with threshold read only.
+- `FormatEngine` (const) **experimental**: `= "0.2.0"` - FormatEngine is the oldest gragas that reads the tables a rulebook of FormatVersion is kept in, which a new rulebook names as the oldest engine of its releases.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
@@ -2040,6 +2041,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `e8e84ca78fffb5d100d33994748a2cf8b82c8753c572a51f3bb9723e19bd01b0` model gains TableRewrite, the table files validate rewrites in their canonical form under --apply. Experimental.
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
+- step `8a36238a9c2135d6b7989ad681771b46d15eed238c8f456685d73b9df3a6f322` model gains FormatEngine, the oldest gragas that reads the current format, which init writes as a new rulebook's min_engine. Experimental.
 - step `c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b` model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental.
 - step `8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be` rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same
 - step `1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b` model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental

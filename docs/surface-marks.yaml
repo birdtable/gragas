@@ -609,6 +609,8 @@ changes:
     reason: "model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental."
   - step: d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559
     reason: "ProveLink says whether an earlier result stands, experimental"
+  - step: "8a36238a9c2135d6b7989ad681771b46d15eed238c8f456685d73b9df3a6f322"
+    reason: "model gains FormatEngine, the oldest gragas that reads the current format, which init writes as a new rulebook's min_engine. Experimental."
   - step: "c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b"
     reason: "model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental."
   - step: 8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be

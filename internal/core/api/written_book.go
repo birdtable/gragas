@@ -72,6 +72,19 @@ func (b writtenBook) releaseFiles() []string {
 	return []string{below(b.Dir, files["rulebook"]), below(b.Dir, files["tested_tools"]), below(b.Dir, files["tested_plugins"])}
 }
 
+// identityName is the name of the file that says who the rulebook under root
+// is: rulebook.yaml, or the rulebook table's file.
+func identityName(tree port.Tree, root model.Root) (string, error) {
+	at, err := findBook(tree, root)
+	if err != nil {
+		return "", fmt.Errorf("load the book: %w", err)
+	}
+	if at.tables {
+		return contract.TableFiles()["rulebook"], nil
+	}
+	return format.IdentityFile, nil
+}
+
 // releaseTargets are the writes of a release's version and tested set: the
 // version and the oldest engine into the one row of the rulebook table, and
 // the two tables of what it was tested on replaced whole. A file that would
