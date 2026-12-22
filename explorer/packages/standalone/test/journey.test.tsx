@@ -2,6 +2,7 @@
 // router, chrome and the core's block reader (documentBlocks, the page's one
 // reader), with the fixture bundle the Go side ships
 // inlined as script blocks by this harness. Keys go through the keyboard.
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
   createExplorerClient,
   documentBlocks,
@@ -32,7 +33,7 @@ function inline(file: string, text: string): void {
 }
 
 function open(hash: string, bundle: string = bundleText): void {
-  inline("bundle.json", bundle);
+  for (const { file, text } of fixtureDocuments(bundle)) inline(file, text);
   inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {
