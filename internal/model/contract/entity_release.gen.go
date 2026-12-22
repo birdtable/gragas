@@ -32,7 +32,7 @@ type Release struct {
 	// Since contract 1.0.
 	// Absent means null.
 	TestedSet *TestedSet `json:"tested_set,omitempty"`
-	// Display only.
+	// Decides: whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused.
 	// Since contract 1.0.
 	// Absent means null.
 	Health *Health `json:"health,omitempty"`
