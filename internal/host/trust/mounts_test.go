@@ -73,7 +73,7 @@ func entriesJudged(t *testing.T, mine string) bool {
 // entry: an *Unsafe that names it, with MountEntryFix, never Unjudged.
 func entryRefused(err error, m string) bool {
 	u, ok := errors.AsType[*Unsafe](err)
-	return ok && strings.HasPrefix(u.Observed, "the mount "+m) && u.Fix == MountEntryFix && !u.Unjudged
+	return ok && strings.HasPrefix(u.Observed, "the mount "+m) && slices.Equal(u.Fix, []string{MountEntryFix}) && !u.Unjudged
 }
 
 // TestAMountGoFilesRefusesIsNamedWithItsFix: go-files judges
@@ -118,7 +118,7 @@ func TestAnEntryIsSaidInTheWordsOfTheSetting(t *testing.T) {
 		`the mounts named as trusted hold "/work/disk", a link, which any account that can change it points at another disk`: "the mount /work/disk, a link, which any account that can change it points at another disk",
 		"/work/disk is refused": "the mount /work/disk: /work/disk is refused",
 	} {
-		if got := mountEntry(&gotrust.Unsafe{Path: "/work/disk", Observed: observed}); got.Observed != want || got.Fix != MountEntryFix {
+		if got := mountEntry(&gotrust.Unsafe{Path: "/work/disk", Observed: observed}); got.Observed != want || !slices.Equal(got.Fix, []string{MountEntryFix}) {
 			t.Errorf("%q = %q, %q; want %q, MountEntryFix", observed, got.Observed, got.Fix, want)
 		}
 	}
@@ -158,7 +158,7 @@ func TestANosuidRefusalNeverGetsTheChownFix(t *testing.T) {
 		refusal := &gotrust.Unsafe{Path: p, Observed: observed}
 		err := owned(p, "uid:1000", fmt.Errorf("%w: %w", refusal, gotrust.ErrMount))
 		o, ok := errors.AsType[*Owned](err)
-		if !ok || o.Why != strings.TrimPrefix(observed, p+" ") || o.Fix != readMountFix || strings.Contains(o.Fix, "chown") || !errors.Is(err, gotrust.ErrMount) {
+		if !ok || o.Why != strings.TrimPrefix(observed, p+" ") || !slices.Equal(o.Fix, []string{readMountFix}) || !errors.Is(err, gotrust.ErrMount) {
 			t.Errorf("ErrMount on %q = %#v; want go-files' words, readMountFix and ErrMount kept", observed, err)
 		}
 	}
@@ -175,8 +175,8 @@ func nosuidProblems(r *Unsafe, dir string) []string {
 	if !strings.Contains(r.Observed, dir) || !strings.Contains(r.Observed, "mounted nosuid") {
 		out = append(out, "the refusal does not name the mount: "+r.Observed)
 	}
-	if r.Fix != MountFix || !strings.Contains(r.Fix, MountsVar) || !strings.Contains(r.Fix, "the "+MountsKey+" setting") {
-		out = append(out, "the fix is not the mount's, naming "+MountsVar+" and the "+MountsKey+" setting: "+r.Fix)
+	if !slices.Equal(r.Fix, []string{MountFix}) || !strings.Contains(MountFix, MountsVar) || !strings.Contains(MountFix, "the "+MountsKey+" setting") {
+		out = append(out, "the fix is not the mount's, naming "+MountsVar+" and the "+MountsKey+" setting: "+strings.Join(r.Fix, "\n"))
 	}
 	if !r.Unjudged {
 		out = append(out, "the refusal is not unjudged")
@@ -214,7 +214,7 @@ func TestTheWalksNosuidRefusalNamesTheMountAndItsFix(t *testing.T) {
 				t.Errorf("%s: the plant %#v gives %q, want a problem saying %q", s.Name, plant, p, says)
 			}
 		}
-		if c := s.unsafe(dir, u, u); c.Fix == MountFix || c.Unjudged {
+		if c := s.unsafe(dir, u, u); slices.Contains(c.Fix, MountFix) || c.Unjudged {
 			t.Errorf("%s: the control, no ErrMount beside the refusal = %#v; want no MountFix, judged", s.Name, c)
 		}
 	}
@@ -246,7 +246,7 @@ func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 		return
 	}
 	o, ok := errors.AsType[*Owned](err)
-	if !ok || !strings.Contains(o.Why, MountsVar) || !strings.Contains(o.Why, "the mount "+mine) || o.Fix != readMountEntryFix || !errors.Is(err, gotrust.ErrMountEntry) || o.Reason != MountEntry {
+	if !ok || !strings.Contains(o.Why, MountsVar) || !strings.Contains(o.Why, "the mount "+mine) || !slices.Equal(o.Fix, []string{readMountEntryFix}) || !errors.Is(err, gotrust.ErrMountEntry) || o.Reason != MountEntry {
 		t.Errorf("a read with a mount of this account's = %#v; want refused, naming %s and the mount, with readMountEntryFix and the reason MountEntry", err, MountsVar)
 	}
 }

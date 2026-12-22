@@ -33,7 +33,7 @@ func ledgerChange[R any](ctx context.Context, k kitSession, cmd kit.Cmd, arg str
 	name := c.Name()
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
-		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	at := coreapi.LedgerAsk{Start: string(here), PinFile: pinPath, Project: k.projectAsk(string(here))}
 	s.applied = applyGiven(c)

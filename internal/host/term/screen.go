@@ -66,7 +66,7 @@ func (l Look) Screen(screen model.Screen) (string, error) {
 			}))
 		case model.Closing:
 			blankBefore(&b) // the gap before the word, as the kit draws it
-			b.WriteString(l.Closing(Ending{Word: x.Word(), What: Strip(x.What()), Next: Strip(x.Next())}))
+			b.WriteString(l.Closing(Ending{Word: x.Word(), What: Strip(x.What()), Next: x.Next()}))
 		}
 	}
 	return b.String(), nil

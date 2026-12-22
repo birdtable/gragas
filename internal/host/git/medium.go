@@ -146,7 +146,7 @@ func (g *Git) remoteTagNames(ctx context.Context, src value) ([]string, error) {
 	if err != nil {
 		if strings.HasPrefix(src.text, "ssh://") && hostKeyUnknown(err) {
 			host, port := hostOf(src.text)
-			return nil, knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
+			return nil, knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host " + host + " (port " + cmp.Or(port, "22") + ")")
 		}
 		return nil, g.answer("git ls-remote of the source's tags failed", err)
 	}

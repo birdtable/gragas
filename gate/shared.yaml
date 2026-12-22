@@ -133,9 +133,6 @@ shared:
     status: local
     decision: walk-splits-by-what-it-walks
     since: 0.1.0
-  # Walking an fs.FS: nine product sites in nine files walk one that
-  # Tree.List does not take, an embed.FS, a port's view or a root's FS(), so
-  # the row is later and bans nothing.
   # The match of a path against a glob has one home, internal/pathglob: the
   # grammar check stands in front of doublestar, so a pattern that starts with a
   # name wildcard and not **/ is judged in one place, and no second matcher can
@@ -149,16 +146,33 @@ shared:
       - call: path/filepath.Match
     status: local
     since: 0.1.0
+  # Walking an fs.FS: Tree.List takes a root and a path in it, and no fs.FS, so
+  # ten packages that hold an embed.FS, a view or a root's FS() walk it
+  # themselves, each named here with its why. The ban is on everywhere else. An
+  # allowance is a package's, so a second walk inside one of them passes;
+  # the list only shrinks, and a package whose last walk goes leaves it
+  # (internal/shared_walk_test.go). Test files are spared, as in the walk row.
   - capability: walk-fs
     owner: internal/host/fs
     export: Tree.List
     primitives:
       - call: io/fs.WalkDir
+    allow:
+      - {package: cmd/gragas-dev, why: "goPackages lists the Go packages of the fs.FS its caller hands it, which Tree.List does not take", decision: walk-fs-ban-allows-by-name}
+      - {package: cmd/gragas-generate, why: "readTree reads the plugin fixture through the os.Root it was opened with, in a dev program that holds no host/fs Tree", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/core/api, why: "a check finds the manifests of a work tree that git does not list through the fs.FS it is handed, and the core imports no adapter", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/core/audit, why: "the audit reads the project through the fs.FS in its input, and the core imports no adapter", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/dev/gate, why: "ReadRules reads the rulebook from the fs.FS its caller hands it, which Tree.List does not take", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/dev/newcommand, why: "Drift compares the templates with the goldens in the fs.FS its caller hands it, which Tree.List does not take", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/host/assets, why: "the assets are an embed.FS inside the program, which no path on the disk names", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/host/tool, why: "a read step lists its scratch folder through the os.Root that holds it, and an adapter imports no other adapter", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/host/treepin, why: "Package digests an installed package folder through the os.Root it opened, and an adapter imports no other adapter", decision: walk-fs-ban-allows-by-name}
+      - {package: internal/port/contracttest, why: "the contract test holds the fs.FS view of a tree to what Tree.List answers, so it walks the view itself", decision: walk-fs-ban-allows-by-name}
     tests:
-      spared: "test files walk the temp trees they build"
-      until: "the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go"
-    status: later
-    until: "the nine product sites that walk an fs.FS call host/fs Tree.List: internal/host/assets/assets.go, internal/host/tool/step_read.go, internal/core/audit/osfiles.go, internal/port/contracttest/contracttest.go, cmd/gragas-dev/main.go, cmd/gragas-generate/main.go, internal/dev/gate/rules.go, internal/dev/newcommand/newcommand.go and internal/repo/gatetest/gatetest.go"
+      spared: "test files walk the trees and the views they build"
+      until: "the test files that walk an fs.FS list it through one helper"
+      decision: walk-fs-ban-allows-by-name
+    status: local
     since: 0.1.0
   # Reading YAML: the one strict reader, which refuses
   # a key twice, an anchor and a merge key. The register's own-yaml-v3 rule in

@@ -26,7 +26,7 @@ import (
 // for a name the registry does not declare. The caller builds, vets, lints and
 // tests the copy; TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs does
 // (arch.templates.2, tests.runners.11).
-func check(ctx context.Context, dir, dst string, out *say.Speaker) error {
+func check(ctx context.Context, environ []string, dir, dst string, out *say.Speaker) error {
 	sample := newcommand.Name{Group: command.SampleGroup, Verb: command.SampleVerb}
 	drift, err := newcommand.Drift(command.Files, command.Golden, sample)
 	if err != nil {
@@ -47,7 +47,7 @@ func check(ctx context.Context, dir, dst string, out *say.Speaker) error {
 	if !ok {
 		return errors.New("no free verb of the base list to try the generator with")
 	}
-	if err := copyTree(ctx, dir, dst); err != nil {
+	if err := copyTree(ctx, environ, dir, dst); err != nil {
 		return err
 	}
 	if err := makeCommand(dst, []string{n.Verb}, true, &say.Speaker{W: discard{}}); err != nil {
@@ -78,7 +78,7 @@ func (discard) Write(p []byte) (int, error) { return len(p), nil }
 // The live tree is read for the list and the bytes at this moment and never
 // again, so what another package writes into it afterwards is not in the copy.
 // What leftOut names is not copied.
-func copyTree(ctx context.Context, src, dst string) error {
+func copyTree(ctx context.Context, environ []string, src, dst string) error {
 	if err := linkTools(src, dst); err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func copyTree(ctx context.Context, src, dst string) error {
 	// the folder, so the command sets no Dir: a relative src would be read twice.
 	cmd := exec.CommandContext(ctx, "git")
 	cmd.Args = append(cmd.Args, gitenv.ReadArgs(src, "ls-files", "-z", "--cached")...)
-	cmd.Env = gitenv.Env(cmd.Environ(), gitenv.NoGlobalConfig()...)
+	cmd.Env = gitenv.Env(environ, gitenv.NoGlobalConfig()...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

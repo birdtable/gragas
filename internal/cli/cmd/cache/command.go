@@ -106,9 +106,9 @@ func runList(c *cobra.Command, s kit.Session) int {
 	case isRefused:
 		return s.End(kit.Ending{Word: model.Refused, What: refused.What, Next: refused.Next})
 	case isSaid:
-		return s.End(kit.Ending{Word: model.Failed, What: said.What})
+		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})
 	case err != nil:
-		return s.End(kit.Ending{Word: model.Failed, What: "the cache could not be listed: " + err.Error()})
+		return s.End(kit.Ending{Word: model.Failed, What: "the cache could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
 	}
 	if s.JSON() {
 		s.Document(got)
@@ -169,9 +169,9 @@ func runClear(c *cobra.Command, s kit.Session) int {
 	said, isSaid := errors.AsType[kit.Said](err)
 	switch {
 	case isSaid:
-		return s.End(kit.Ending{Word: model.Failed, What: said.What})
+		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})
 	case err != nil:
-		return s.End(kit.Ending{Word: model.Failed, What: err.Error()})
+		return s.End(kit.Ending{Word: model.Failed, What: err.Error(), Steps: model.StepsOf(err)})
 	}
 	kept := fmt.Sprintf("%s kept, %s open and never cleared", model.Plural(plan.Keep, "closed run"), model.Plural(plan.Open, "run"))
 	if !s.Applying() {
@@ -189,7 +189,7 @@ func runClear(c *cobra.Command, s kit.Session) int {
 	}
 	got, err := s.CacheClear(c.Context())
 	if err != nil {
-		return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(err.Error())})
+		return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(err.Error()), Steps: model.StepsOf(err)})
 	}
 	if got.Word == model.Busy {
 		s.Data(got)

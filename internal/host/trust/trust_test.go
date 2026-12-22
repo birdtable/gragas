@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -110,7 +111,7 @@ func TestARefusalForAnotherOwnerSaysHowToHandItOver(t *testing.T) {
 func TestAMountItCannotJudgeIsNotFixedByAnotherFolder(t *testing.T) {
 	t.Parallel()
 	mount := fmt.Errorf("/repo/bin/git is on a file system a disk backs: %w", gotrust.ErrMount)
-	line := git().moveLine(mount)
+	line := strings.Join(git().moveLine(mount), "\n")
 	for _, want := range []string{"the way the disk under it is mounted is why", MountsVar, "the " + MountsKey + " setting"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("the fix of a name on a mount not judged is %q, want it to hold %q", line, want)
@@ -119,10 +120,10 @@ func TestAMountItCannotJudgeIsNotFixedByAnotherFolder(t *testing.T) {
 	if strings.Contains(line, "move git") {
 		t.Errorf("the fix of a name on a mount not judged is %q, which moves git to another folder on the same disk", line)
 	}
-	if got, want := git().moveLine(errors.New("in a sticky folder")), "move git to a folder of this account's, and set programs.git to its path there"; got != want {
+	if got, want := git().moveLine(errors.New("in a sticky folder")), "move git to a folder of this account's, and set programs.git to its path there"; !slices.Equal(got, []string{want}) {
 		t.Errorf("the fix of another refusal with none of go-files's own is %q, want %q", got, want)
 	}
-	if got := (Subject{Name: "the key"}).moveLine(errors.New("x")); got != "" {
+	if got := (Subject{Name: "the key"}).moveLine(errors.New("x")); len(got) != 0 {
 		t.Errorf("the fix for a subject with no setting is %q, want none", got)
 	}
 }
@@ -171,19 +172,19 @@ func raw(t *testing.T, p string, last Kind) *gotrust.Unsafe {
 	return u
 }
 
-// fixedAsGoFiles fails t unless fix, the line Walk gave, holds every word of
-// the commands go-files' refusal u gives on this system: the system's fix,
+// fixedAsGoFiles fails t unless fix, the lines Walk gave, is one a step and
+// each holds every word of its step of the commands go-files' refusal u gives on this system: the system's fix,
 // and no one system's words. A refusal go-files gives no
 // command for fails it too.
-func fixedAsGoFiles(t *testing.T, fix string, u *gotrust.Unsafe) {
+func fixedAsGoFiles(t *testing.T, fix []string, u *gotrust.Unsafe) {
 	t.Helper()
 	steps, ok := u.Fix.Commands()
-	if !ok || len(steps) == 0 {
-		t.Fatalf("go-files gives no command for %q: %+v", u.Observed, u.Fix)
+	if !ok || len(steps) == 0 || len(steps) != len(fix) {
+		t.Fatalf("the fix %q is not one line a step of go-files' for %q: %+v", fix, u.Observed, u.Fix)
 	}
-	for _, s := range steps {
+	for i, s := range steps {
 		for _, w := range s.Argv {
-			if !strings.Contains(fix, w) {
+			if !strings.Contains(fix[i], w) {
 				t.Errorf("fix %q leaves out %q of go-files' command %q", fix, w, s.Argv)
 			}
 		}
@@ -234,7 +235,7 @@ func TestARealPlantIsRefusedInItsSubjectsWords(t *testing.T) {
 		p := filepath.Dir(program(t))
 		u, g := refused(t, git(), p, Who{}), raw(t, p, Program)
 		want := "move git to a folder of this account's, and set programs.git to its path there"
-		if g.Fix != (gotrust.Fix{}) || !strings.HasPrefix(u.Observed, "git at "+p+" ") || u.Fix != want || u.Owned {
+		if g.Fix != (gotrust.Fix{}) || !strings.HasPrefix(u.Observed, "git at "+p+" ") || !slices.Equal(u.Fix, []string{want}) || u.Owned {
 			t.Errorf("%+v (go-files' fix %+v): want git at the folder, no fix of go-files', the move line, not owned", u, g.Fix)
 		}
 	})

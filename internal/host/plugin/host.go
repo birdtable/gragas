@@ -31,6 +31,7 @@ type Codec interface {
 	DecodeFindings(data []byte) (plugin.FindingsResponse, error)
 	DecodeRank(data []byte, pairs int) (plugin.RankResponse, error)
 	DecodePreset(data []byte, mark string) (plugin.PresetResponse, error)
+	DecodeMerge(data []byte) (plugin.MergeResponse, error)
 }
 
 // Config is what a Host is made with, every field of it needed.

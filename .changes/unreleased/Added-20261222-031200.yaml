@@ -1,0 +1,3 @@
+kind: Added
+body: '`gragas check` reports a project''s own settings file for an installed plugin that merges one, such as `.gragas/presets/golangci-lint/project.json`, as a `tool-config` finding: this version does not use the file, and the tool runs without it.'
+time: 2026-12-22T03:12:00.000000000+01:00

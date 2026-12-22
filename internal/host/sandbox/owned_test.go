@@ -209,7 +209,7 @@ func cacheNosuidProblems(err error, dir string) []string {
 func TestACacheFolderOnANosuidDiskIsRefusedByTheDiskOnEverySystem(t *testing.T) {
 	t.Parallel()
 	dir := "/work/cache/gragas"
-	walked := &hosttrust.Unsafe{Observed: dir + " is on a file system mounted nosuid", Fix: hosttrust.MountFix, Unjudged: true}
+	walked := &hosttrust.Unsafe{Observed: dir + " is on a file system mounted nosuid", Fix: []string{hosttrust.MountFix}, Unjudged: true}
 	if p := cacheNosuidProblems(sandbox.Untrusted(dir, walked), dir); len(p) != 0 {
 		t.Errorf("a cache folder on a nosuid disk: %q", p)
 	}
@@ -217,8 +217,8 @@ func TestACacheFolderOnANosuidDiskIsRefusedByTheDiskOnEverySystem(t *testing.T) 
 		walked *hosttrust.Unsafe
 		says   []string
 	}{
-		"the mount cut": {&hosttrust.Unsafe{Observed: dir, Fix: hosttrust.MountFix, Unjudged: true}, []string{`say "mounted nosuid"`}},
-		"the move line": {&hosttrust.Unsafe{Observed: walked.Observed, Fix: "move the cache folder to a folder of this account's, and point this account's cache folder there"},
+		"the mount cut": {&hosttrust.Unsafe{Observed: dir, Fix: []string{hosttrust.MountFix}, Unjudged: true}, []string{`say "mounted nosuid"`}},
+		"the move line": {&hosttrust.Unsafe{Observed: walked.Observed, Fix: []string{"move the cache folder to a folder of this account's, and point this account's cache folder there"}},
 			[]string{"refused with ErrMount", "say " + strconv.Quote(hosttrust.MountFix)}},
 	} {
 		p := cacheNosuidProblems(sandbox.Untrusted(dir, tc.walked), dir)

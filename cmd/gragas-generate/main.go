@@ -1,7 +1,7 @@
 // Command gragas-generate writes the models of the contract from its
 // schemas: Go types, TypeScript types, zod schemas, the field reference and
 // the explorer's field list. It is its own program, apart from gragas-dev, so
-// the program that judges a change links no generator (A30).
+// the program that judges a change links no generator.
 package main
 
 import (
@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/term"
 
+	"github.com/birdtable/go-files/confine"
 	whole "github.com/birdtable/go-files/write"
 )
 
@@ -51,8 +52,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 // a file beside it, then a rename, so an interrupted run leaves the old file
 // or the new one. Every step walks from root again, so a path that leaves
 // root, or a link or folder that leads out of it at any moment, is refused
-// and nothing is written outside it (amending A71's check before
-// the write). The file keeps the mode of the one it replaces, or is 0644.
+// and nothing is written outside it: a check
+// made once before the write would not hold that. The file keeps the mode of the one it replaces, or is 0644.
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
 func replaceIn(root *os.Root, path string, data []byte) error {
@@ -181,8 +182,8 @@ func writeGenerated(root *os.Root, made map[string][]byte, stale, gone []string,
 		out.Text("wrote " + p + "\n")
 	}
 	for _, p := range gone {
-		if err := root.Remove(filepath.FromSlash(p)); err != nil {
-			return fmt.Errorf("root remove: %w", err)
+		if err := confine.Remove(root, filepath.FromSlash(p)); err != nil {
+			return fmt.Errorf("remove: %w", err)
 		}
 		out.Text("removed " + p + "\n")
 	}

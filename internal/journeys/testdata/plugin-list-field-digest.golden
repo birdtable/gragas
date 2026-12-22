@@ -1,0 +1,5 @@
+$ gragas plugin list lint-a --field digest
+--- exit 0
+--- stdout
+<digest>
+--- stderr
