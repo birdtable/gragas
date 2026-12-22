@@ -54,24 +54,25 @@ type TagPlan struct {
 const tagHint = "gragas release --apply writes a release folder; tag the folder it wrote"
 
 // PlanReleaseTag reads the folder and answers the tag it would make, writing
-// nothing. A folder that is not a release is refused as a fetch refuses it;
+// nothing. A folder that is not a release is refused as a fetch refuses it, and
+// so is one whose files are not those its fingerprint was taken of;
 // a tag of its name already in Root is refused, for a tag is made once and
 // never moved; a repository with no identity to tag as is not ready,
 // naming what is missing. Each refusal is found here, so the dry run ends
 // on it and the apply is never reached.
 func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, error) {
-	folder, err := p.Tree.Open(ask.Folder)
+	folder, name, err := typedFolder(p.Tree, ask.Folder)
 	if errors.Is(err, fs.ErrNotExist) {
-		return TagPlan{}, &release.Refusal{Msg: fmt.Sprintf("there is no folder %s to tag", ask.Folder), Hint: tagHint}
+		return TagPlan{}, &release.Refusal{Msg: fmt.Sprintf("there is no folder %s to tag", name), Hint: tagHint}
 	}
 	if err != nil {
 		return TagPlan{}, fmt.Errorf("open the release folder: %w", err)
 	}
-	sum, err := p.Remote.Sum(ctx, folder)
+	walked, err := p.Remote.SumFiles(ctx, folder)
 	if err != nil {
 		return TagPlan{}, fmt.Errorf("sum the release folder: %w", err)
 	}
-	plan, err := release.PlanTag(p.Tree, folder, sum)
+	plan, err := release.PlanTag(p.Tree, folder, walked)
 	if err != nil {
 		return TagPlan{}, tagRefusal(err)
 	}
@@ -133,10 +134,13 @@ func tagThere(tag string) error {
 }
 
 // tagRefusal is release.PlanTag's refusal as the run ends on it: refused for
-// a folder that is not a release, not ready for one of a contract this
-// engine does not read.
+// a folder that is not a release or that changed while it was read, not ready
+// for one of a contract this engine does not read.
 func tagRefusal(err error) error {
 	if r, ok := errors.AsType[*release.Refused](err); ok {
+		if r.Cause == release.FileChanged {
+			return &release.Refusal{Msg: r.Msg, Hint: "run this again when nothing writes to the folder"}
+		}
 		return &release.Refusal{Msg: "the folder is not a release: " + r.Msg, Hint: tagHint}
 	}
 	if r, ok := errors.AsType[*release.NotReady](err); ok {

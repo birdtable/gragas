@@ -73,7 +73,7 @@ func TagStates(info model.TagInfo, rulebook, version string) (string, error) {
 	case err != nil:
 		return "", err
 	case msg.Rulebook != rulebook:
-		return "", refuse(TagMessageBad, "the tag says it is a release of %s, and the pin names %s", clip(msg.Rulebook), clip(rulebook))
+		return "", refuse(TagMessageBad, "the tag says it is a release of %q, and the pin names %q", clip(msg.Rulebook), clip(rulebook))
 	case msg.Version != version:
 		return "", refuse(TagMessageBad, "the tag says it is release %s, and the pin names %s", clip(msg.Version), clip(version))
 	case msg.Fingerprint == "" && at >= 0:

@@ -3,11 +3,13 @@ package root
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -45,6 +47,8 @@ func TestARunsRecordJudgesTheFromAddress(t *testing.T) {
 		for spelt, from := range map[string]string{
 			"no slash in it": "https://someone:" + one + "-" + two + "@host.example/r",
 			"a slash in it":  "https://someone:" + one + "/" + two + "@host.example/r",
+			"no scheme":      one + "-" + two + "@host.example/r",
+			"a git host's":   one + "-" + two + "@host.example:org/r",
 			"a good one":     good,
 		} {
 			for how, flag := range map[string][]string{"two words": {"--from", from}, "one word": {"--from=" + from}} {
@@ -95,5 +99,40 @@ func TestARunsRecordJudgesTheFromAddress(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// notThere is a tree that holds no folder typed.
+type notThere struct {
+	port.Tree
+	typed string
+}
+
+func (n notThere) Open(dir string) (model.Root, error) {
+	if dir == n.typed {
+		return "", fmt.Errorf("open %s: %w", dir, fs.ErrNotExist)
+	}
+	return n.Tree.Open(dir)
+}
+
+// TestAFolderTypedAsAnAddressIsNotRecorded: plugin add reads a folder, and an
+// address with a login typed in its place is in no part of the run log's
+// record. Planted failure: the value of --from judged alone.
+func TestAFolderTypedAsAnAddressIsNotRecorded(t *testing.T) {
+	t.Parallel()
+	const secret = "kumquat"
+	typed := "https://someone:" + secret + "@host.example/r"
+	j := newJournal(t, nil, "plugin", "add", typed, "--apply")
+	j.p.World.Tree = notThere{Tree: j.p.World.Tree, typed: typed}
+	var log porttest.Fake
+	j.p.Runs = log.RunLog()
+	j.p.History = func(string) (port.History, error) { return j.p.World.History, nil }
+	code := Execute(t.Context(), j.p)
+	if code == exit.Done || len(log.Runs) != 1 || strings.Contains(j.told(), "hit a bug") {
+		t.Fatalf("exit %d, %d runs in the log, want a refusal and one run\n%s", code, len(log.Runs), j.told())
+	}
+	all := fmt.Sprintf("%+v", *log.Runs[0]) + j.told() + sayOf(j)
+	if strings.Contains(all, secret) || !strings.Contains(strings.Join(log.Runs[0].Argv, " "), "plugin add (not shown) --apply") {
+		t.Errorf("the run keeps or says the address:\n%s", all)
 	}
 }

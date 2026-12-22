@@ -202,6 +202,8 @@ func TestAnEntrySourceIsHeldToAPinsForm(t *testing.T) {
 		{"a user in https", `"https://tok@example.com/a"`, "tok"},
 		{"a password", `"ssh://u:hunter2@example.com/a"`, "hunter2"},
 		{"a query", `"https://example.com/a?token=hunter2"`, "hunter2"},
+		{"an @ past a slash", `"https://u:hun/ter2@example.com/a"`, "ter2"},
+		{"a user and no scheme", `"hunter2@example.com:org/a"`, "hunter2"},
 		{"no host", `"https:///a"`, ""},
 		{"an unclean path", `"/rulebooks/../a"`, ""},
 	} {

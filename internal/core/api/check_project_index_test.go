@@ -21,6 +21,7 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 	}, "go")
 	l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
+	walkedPin(t, w, &l)
 	home := w.Seed("/kept", map[string]string{})
 	w.Instant(time.Unix(1_800_000_000, 0))
 	a := asked()
@@ -67,6 +68,7 @@ func keptWorld(t *testing.T, release bool) (projWorld, project.Loaded, coreapi.P
 	}, "go")
 	if release {
 		l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
+		walkedPin(t, w, &l)
 	}
 	home := w.Seed("/kept", map[string]string{})
 	w.Instant(time.Unix(1_800_000_000, 0))

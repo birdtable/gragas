@@ -198,6 +198,7 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 			t.Parallel()
 			w, l, a := releaseWorld(t, testedAt("0.1.0"), "2.5.0", "v1.0.0")
 			l.Pin.Version = c.pin
+			walkedPin(t, w, &l)
 			l.Bumped = c.bumped
 			if c.lock != "" {
 				l.Records.Lock = &model.LockRecord{Release: "example", Version: c.lock}
@@ -242,6 +243,7 @@ func TestCheckFindsAnArchivedRulebook(t *testing.T) {
 			t.Parallel()
 			w, l, a := releaseWorld(t, c.identity, "2.5.0", "v1.0.0")
 			l.Pin.Version = c.pin
+			walkedPin(t, w, &l)
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)

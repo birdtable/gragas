@@ -148,7 +148,10 @@ func readExtends(ctx context.Context, rb port.Rulebook, id *model.RulebookIdenti
 	if len(rows) > 1 {
 		return fmt.Errorf("%w: rulebook_extends has %d rows, want at most one", ErrBadTables, len(rows))
 	}
-	for _, r := range rows {
+	for i, r := range rows {
+		if err := hiddenRow("rulebook_extends", i+1, r[0], r[2]); err != nil {
+			return err
+		}
 		id.Extends = &model.Extends{Rulebook: r[0], Version: r[1], Source: r[2], ContentHash: model.Digest(r[3])}
 	}
 	return nil
@@ -162,7 +165,10 @@ func readImports(ctx context.Context, rb port.Rulebook, id *model.RulebookIdenti
 		return err
 	}
 	at := map[string]int{}
-	for _, r := range rows {
+	for i, r := range rows {
+		if err := hiddenRow("rulebook_imports", i+1, r[0], r[2]); err != nil {
+			return err
+		}
 		at[r[0]] = len(id.Imports)
 		id.Imports = append(id.Imports, model.Import{Rulebook: r[0], Version: r[1], Source: r[2], ContentHash: model.Digest(r[3])})
 	}

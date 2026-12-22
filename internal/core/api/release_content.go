@@ -3,13 +3,11 @@ package coreapi
 import (
 	"context"
 	"fmt"
-	"path"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
@@ -33,31 +31,20 @@ func bundleContent(doc mc.BundleDocument) releaseContent {
 	return releaseContent{book: bundleBook(doc), code: doc.CheckerCode, maps: contract.RuleMapsOf(doc), history: doc.History}
 }
 
-// heldToList refuses the table files read unless they are the ones list
-// names, each with its digest: the store takes a table with no file as an
-// empty one, so a file that is gone is looked for too.
-func heldToList(list release.List, files []model.StoreFile) error {
-	read := map[string]string{}
-	for _, f := range files {
-		read[f.Name] = digest.Hex(f.Data)
+// keptTable is a release's tree that answers the read of its rulebook table
+// with the bytes the release's check held to its walk, so that file is read
+// once; without them, or over the limit, the tree reads it.
+type keptTable struct {
+	port.Tree
+	root model.Root
+	data []byte
+}
+
+func (k keptTable) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
+	if k.data != nil && root == k.root && p == release.RulebookTable && int64(len(k.data)) <= limit {
+		return k.data, nil
 	}
-	for _, e := range list.Files {
-		if strings.Contains(e.Path, "/") || path.Ext(e.Path) != ".jsonl" || e.Path == format.HistoryFile {
-			continue
-		}
-		sum, ok := read[e.Path]
-		if !ok {
-			return &release.Refused{Cause: release.FileMissing, Msg: e.Path + " is gone since the release was held to its fingerprint, and the release is not read"}
-		}
-		if sum != e.Digest {
-			return &release.Refused{Cause: release.FileChanged, Msg: e.Path + " changed after the release was held to its fingerprint, and it is not read"}
-		}
-		delete(read, e.Path)
-	}
-	for name := range read {
-		return &release.Refused{Cause: release.FileChanged, Msg: name + " was put in the release after it was held to its fingerprint, and it is not read"}
-	}
-	return nil
+	return k.Tree.ReadWithin(root, p, limit, names)
 }
 
 // tableContent is the content of a release read from its table files, each
@@ -71,14 +58,16 @@ func tableContent(ctx context.Context, p port.Ports, got release.Fetched) (relea
 				Msg: fmt.Sprintf("the release holds %s and no %s: its tables say nothing of checker code or of a rule map, so it is not used", e.Path, BundlePath)}
 		}
 	}
-	load := storeLoad(p)
-	held := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
-		if err := heldToList(got.List, files); err != nil {
-			return nil, err
-		}
-		return load(ctx, files)
+	sum := map[string]string{}
+	for _, e := range got.List.Files {
+		sum[e.Path] = e.Digest
 	}
-	l, err := format.LoadTables(ctx, p.Tree, got.Root, "", format.TableStore{Load: held, Value: jsonValue}, contract.MaxDocument)
+	tree := &heldTree{Tree: keptTable{Tree: p.Tree, root: got.Root, data: got.List.FormBytes}, root: got.Root, sum: sum}
+	l, err := format.LoadTables(ctx, tree, got.Root, "", format.TableStore{Load: storeLoad(p), Value: jsonValue}, contract.MaxDocument)
+	if err == nil && tree.refused != nil {
+		// the load answered the refused read with a finding, which is not read here
+		err = tree.refused
+	}
 	if err != nil {
 		return releaseContent{}, fmt.Errorf("read the release's tables: %w", err)
 	}

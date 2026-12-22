@@ -91,6 +91,18 @@ func (r Repo) revFiles(rev string) (map[string]string, bool) {
 	return at.Files, ok
 }
 
+// lacked is the error of a read of p, which rev holds as no file: ErrLinked
+// at the link's path when rev has a link at p or above it.
+func (r Repo) lacked(rev, p string) error {
+	at, _ := r.rev(rev)
+	for q := p; q != "." && q != "/"; q = path.Dir(q) {
+		if _, ok := at.Links[q]; ok {
+			return &fs.PathError{Op: "blob", Path: q, Err: port.ErrLinked}
+		}
+	}
+	return notExist("blob", p)
+}
+
 // rev is the tree at rev: a tag or branch name, a commit, or "" for the
 // index.
 func (r Repo) rev(rev string) (Rev, bool) {
@@ -320,7 +332,7 @@ func (x historyPort) Blob(_ context.Context, root model.Root, rev, p string) ([]
 	if c, ok := files[p]; ok {
 		return []byte(c), nil
 	}
-	return nil, notExist("blob", p)
+	return nil, r.lacked(rev, p)
 }
 
 func (x historyPort) Blobs(_ context.Context, root model.Root, rev string, paths []string) ([][]byte, error) {
@@ -338,10 +350,26 @@ func (x historyPort) Blobs(_ context.Context, root model.Root, rev string, paths
 	for _, p := range paths {
 		c, ok := files[p]
 		if !ok {
-			return nil, notExist("blob", p)
+			return nil, r.lacked(rev, p)
 		}
 		out = append(out, []byte(c))
 	}
+	return out, nil
+}
+
+func (x historyPort) LinkTexts(_ context.Context, root model.Root, rev string) (map[string]string, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	r, err := x.w.repoOf("History.LinkTexts", root)
+	if err != nil {
+		return nil, err
+	}
+	at, ok := r.rev(rev)
+	if !ok {
+		return nil, fmt.Errorf("the revision %q does not exist: %w", rev, port.ErrNoRev)
+	}
+	out := map[string]string{}
+	maps.Copy(out, at.Links)
 	return out, nil
 }
 
@@ -634,6 +662,27 @@ func (x remotePort) Sum(_ context.Context, root model.Root) (string, error) {
 		return "", x.w.unseeded("Remote.Sum", "the root %q is not seeded", root)
 	}
 	return TreeSum(t.files), nil
+}
+
+// SumFiles is Sum's fingerprint of the tree at root, and the digest of each
+// file it covers.
+func (x remotePort) SumFiles(_ context.Context, root model.Root) (model.TreeSum, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Remote.SumFiles"); err != nil {
+		return model.TreeSum{}, err
+	}
+	t := x.w.roots[root]
+	if t == nil {
+		return model.TreeSum{}, x.w.unseeded("Remote.SumFiles", "the root %q is not seeded", root)
+	}
+	files := map[string]string{}
+	for p, text := range t.files {
+		if p != ".git" && !strings.HasPrefix(p, ".git/") {
+			files[p] = digest.Hex([]byte(text))
+		}
+	}
+	return model.TreeSum{Root: root, Fingerprint: TreeSum(t.files), Files: files}, nil
 }
 
 // TreeSum is the fingerprint Remote.Sum gives a tree of files: "t2:" and the

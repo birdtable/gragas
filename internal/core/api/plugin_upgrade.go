@@ -99,9 +99,9 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 // add reads one: source/<name>/<version>, and with version "" the newest
 // version folder the source holds of name.
 func upgradeAddAsk(p port.Ports, source, name, version string, ask model.ChangeAsk) (PluginAddAsk, error) {
-	src, err := p.Tree.Open(source)
+	src, source, err := openTyped(p.Tree, "source", source)
 	if err != nil {
-		return PluginAddAsk{}, fmt.Errorf("the source %s could not be opened: %w", source, err)
+		return PluginAddAsk{}, err
 	}
 	if version == "" {
 		if version, err = newestIn(p, src, source, name); err != nil {
@@ -209,10 +209,11 @@ func upgradeRefusal(err error, source string, ref model.PluginRef, line func([]s
 }
 
 // addHint is the line that adds the plugin at word, made over the whole argv by
-// line, or in words when there is no line maker or it refuses a word (a path
-// no line can carry). The path is data and is not in the words.
+// line, or in words when there is no line maker, the path may not be shown
+// (model.SecretFault) or the maker refuses a word (a path no line can carry).
+// The path is data and is not in the words.
 func addHint(line func([]string) (string, error), word string) string {
-	if line != nil {
+	if line != nil && model.SecretFault(word) == "" {
 		if l, err := line([]string{"gragas", "plugin", "add", word}); err == nil && l != "" {
 			return l
 		}

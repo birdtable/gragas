@@ -600,6 +600,19 @@ func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
 		{"no language", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = ""; return r }, `language ""`},
 		{"a language that is no tag", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = "English"; return r }, `language "English"`},
 		{"two parents", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook_extends has 2 rows"},
+		{"a parent's address with a password in it", extendsQuery, func(r model.StoreRows) model.StoreRows {
+			r.Rows[0][2] = "https://someone:kumquat/x@host.example/r"
+			return r
+		}, "rulebook_extends row 1: source holds "},
+		{"a parent named by such an address", extendsQuery, func(r model.StoreRows) model.StoreRows {
+			r.Rows[0][0] = "https://someone:kumquat@host.example/r"
+			return r
+		}, "rulebook_extends row 1: other_rulebook holds "},
+		{"an import's address with a password in it", importsQuery, func(r model.StoreRows) model.StoreRows {
+			r.Rows[0][2] = "https://someone:kumquat@host.example/r"
+			return r
+		}, "rulebook_imports row 1: source holds "},
+		{"an import named by such an address", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "kumquat@host.example:org/r"; return r }, "rulebook_imports row 1: other_rulebook holds "},
 		{"a take that is no part", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "layer:x"; return r }, `takes "layer:x" from "web", and only a part is taken`},
 		{"a take of no import", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "other"; return r }, "names no import"},
 		{"an owner who is no text", ownersQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = int64(1); return r }, "rulebook_owners row 1"},
@@ -607,8 +620,8 @@ func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
 		rows := tablesOf(model.Book{}, "", nil)
 		rows[c.query] = c.edit(rows[c.query])
 		_, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows)
-		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) {
-			t.Errorf("%s: %v, want ErrBadTables saying %q", c.name, err, c.says)
+		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) || strings.Contains(fmt.Sprint(err), "kumquat") {
+			t.Errorf("%s: %v, want ErrBadTables saying %q and no address", c.name, err, c.says)
 		}
 	}
 }

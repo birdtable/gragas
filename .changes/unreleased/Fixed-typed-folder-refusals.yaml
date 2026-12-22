@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas plugin record`, `gragas plugin test`, `gragas release --previous`, `gragas release tag` and `gragas contract fixture` don't repeat an address that may hold a login when one is typed where they read a folder. The refusal says what the address holds and to name a folder. `gragas contract fixture` refuses it without `--apply` too."
+time: 2026-12-22T18:50:00Z

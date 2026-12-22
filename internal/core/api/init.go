@@ -48,6 +48,16 @@ type Lines struct {
 	Command, Applies, Who string
 }
 
+// CheckInit judges the form as InitRulebook does, and reads and writes nothing:
+// the flag that is wrong is named. A command calls it before it makes any line
+// from its arguments, as a line quotes them.
+func CheckInit(f model.InitForm) error {
+	if problem := format.InitProblem(f); problem != "" {
+		return errors.New(problem)
+	}
+	return nil
+}
+
 // InitRulebook is the rulebook form of init (S67): the change that writes
 // identity and structure from the form, gives history.jsonl git's union merge
 // in the folder's .gitattributes, every line it held kept, and adds the first
@@ -55,8 +65,8 @@ type Lines struct {
 // wrong in it is an error that names the flag.
 func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run, engine string) (*Change, error) {
 	command := l.Command
-	if problem := format.InitProblem(f); problem != "" {
-		return nil, errors.New(problem)
+	if err := CheckInit(f); err != nil {
+		return nil, err
 	}
 	var targets []model.Target
 	plan := func(ctx context.Context) (model.Plan, error) {

@@ -22,5 +22,9 @@
   {"source": "c://kumquat@example.com/r.git", "slash": false, "drive": false, "schema": false, "hidden": "kumquat"},
   {"source": "c:/u:kumquat@example.com/r.git", "slash": false, "drive": false, "schema": false, "hidden": "kumquat"},
   {"source": "x://someone:pars/nip@host.example/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"},
-  {"source": "x:/someone:pars/nip@host.example/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"}
+  {"source": "x:/someone:pars/nip@host.example/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"},
+  {"source": "https://host.example/tur@nip/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"},
+  {"source": "ssh://git@host.example/tur@nip/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"},
+  {"source": "ssh://tur?nip@host.example/r", "slash": false, "drive": false, "schema": false, "hidden": "nip"},
+  {"source": "ssh://git@host.example/org/r", "slash": true, "drive": true, "schema": true}
 ]

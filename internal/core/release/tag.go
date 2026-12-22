@@ -28,32 +28,33 @@ type TagPlan struct {
 // release may hold, no bundle.json, or a contract of another major than
 // this engine's is refused (or not ready), as Fetch refuses it. The bundle's
 // identity.name is the rulebook's name and its release.version the version,
-// which identity.version must equal. fingerprint is the folder's tree sum,
-// recomputed by the caller from the folder itself and never read from a
-// file in it. The message is WriteTagMessage's, so it is the one form
+// which identity.version must equal. walked is the walk of the folder, made
+// by the caller from the folder itself, and its fingerprint is the one
+// stated, never one read from a file in the folder. The files counted and the
+// bundle read are held to that walk, so one that changed, came or went since
+// is refused. The message is WriteTagMessage's, so it is the one form
 // ParseTagMessage reads back.
-func PlanTag(tree port.Tree, book model.Root, fingerprint string) (TagPlan, error) {
+func PlanTag(tree port.Tree, book model.Root, walked model.TreeSum) (TagPlan, error) {
 	if err := noLegacy(tree, book); err != nil {
 		return TagPlan{}, err
 	}
-	list, err := listTree(tree, book)
+	files := walked.Files
+	if files == nil {
+		files = map[string]string{} // a walk that found no file is still a walk
+	}
+	list, err := listTree(tree, book, files)
 	if err != nil {
 		return TagPlan{}, err
-	}
-	at := Form(list)
-	data, err := tree.ReadWithin(book, at, MaxFile, port.AnyName)
-	if err != nil {
-		return TagPlan{}, readFault(at, err, FileNotPlain)
 	}
 	names := bundleNames
-	if at == RulebookTable {
+	if Form(list) == RulebookTable {
 		names = tableNames
 	}
-	name, version, err := names(data)
+	name, version, err := names(list.FormBytes)
 	if err != nil {
 		return TagPlan{}, err
 	}
-	stated := TagMessage{Rulebook: name, Version: version, Fingerprint: fingerprint}
+	stated := TagMessage{Rulebook: name, Version: version, Fingerprint: walked.Fingerprint}
 	msg, err := WriteTagMessage(stated)
 	if err != nil {
 		return TagPlan{}, err

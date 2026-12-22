@@ -101,7 +101,7 @@ func TestAtLockOfAReleaseNotInTheCacheIsNotReadAndNamesIt(t *testing.T) {
 }
 
 // held is the check of a copy the lock's digest holds: it holds every copy.
-func held(model.Root) error { return nil }
+func held(model.Root, model.TreeSum) error { return nil }
 
 // TestAtLockOfACopyTheHoldRefusesIsNotRead: the caller's check of the lock's
 // digest decides, and a copy it refuses is a refusal naming the pin's file and
@@ -110,7 +110,7 @@ func TestAtLockOfACopyTheHoldRefusesIsNotRead(t *testing.T) {
 	t.Parallel()
 	w, l := bumpedPin(t, true)
 	p := w.Ports()
-	refuse := func(model.Root) error { return errors.New("digest sentinel differs") }
+	refuse := func(model.Root, model.TreeSum) error { return errors.New("digest sentinel differs") }
 	got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lockOf("1.0.0"), refuse)
 	var pe *project.PinError
 	if !errors.As(err, &pe) || !strings.Contains(err.Error(), "digest sentinel differs") || !strings.Contains(err.Error(), "release 1.0.0") {

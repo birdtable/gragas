@@ -167,7 +167,7 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 func TestPinRefusesAMemberOfTheWrongType(t *testing.T) {
 	t.Parallel()
 	for doc, want := range map[string]string{
-		with(t, "rulebook", []string{"a"}):     pinFile + `:1: rulebook must be the rulebook's name, a string, and it is ["a"]`,
+		with(t, "rulebook", []string{"a"}):     pinFile + `:1: rulebook must be the rulebook's name, a string, and it is a list`,
 		with(t, "rulebook", nil):               pinFile + `:1: rulebook must be the rulebook's name, a string, and it is null`,
 		with(t, "source", 3):                   pinFile + `:1: source must be a folder of the repository or where a release is fetched from, a string, and it is a number, not shown, since a secret in it would be`,
 		with(t, "tags", "part:base"):           pinFile + `:1: tags must be a list of tag names, and it is "part:base"`,
@@ -199,7 +199,6 @@ func TestPinRefusesASourceThatIsNoFolderOfTheRepository(t *testing.T) {
 		with(t, "source", ""):                                     pinFile + ":1: source \"\" is empty: write the folder of the repository that holds the rulebook, or . for this one",
 		with(t, "source", "/books/rulebook"):                      pinFile + ":1: source \"/books/rulebook\" is absolute: write the folder relative to the project, inside the repository, or pin a release with version and content_hash",
 		with(t, "source", "https://example.com/fixture-base.git"): pinFile + ":1: source \"https://example.com/fixture-base.git\" is a git host or a mirror: pin a release of it with version and content_hash, or write a folder of the repository",
-		with(t, "source", "git@example.com:fixture-base.git"):     pinFile + ":1: source \"git@example.com:fixture-base.git\" is a git host or a mirror: pin a release of it with version and content_hash, or write a folder of the repository",
 		with(t, "source", "books//main"):                          pinFile + ":1: source \"books//main\" is not a clean path: write it slash-separated, with no empty or . step and no slash at the end",
 		with(t, "source", "./rulebook"):                           pinFile + ":1: source \"./rulebook\" is not a clean path: write it slash-separated, with no empty or . step and no slash at the end",
 		with(t, "source", "rulebook/"):                            pinFile + ":1: source \"rulebook/\" is not a clean path: write it slash-separated, with no empty or . step and no slash at the end",
@@ -465,6 +464,7 @@ func TestPinNeverShowsASecret(t *testing.T) {
 	const (
 		marker = "planted-word"
 		at     = "holds an @, which a release's address has only after the user of an ssh:// URL"
+		user   = "holds an @ with no ssh:// before it: a user at a git host is written as ssh://git@host/org/r"
 	)
 	for source, why := range map[string]string{
 		"https://u:pw/" + marker + "@example.com/r.git":     at,
@@ -475,6 +475,12 @@ func TestPinNeverShowsASecret(t *testing.T) {
 		`https:\\u:` + marker + `@example.com\r.git`:        at,
 		"u:" + marker + "@example.com/r.git":                at,
 		"cd:/" + marker + "@example.com/r.git":              at,
+		marker + "@example.com:org/r.git":                   user,
+		"git@example.com:" + marker + "/r.git":              user,
+		"//" + marker + "@example.com/r.git":                user,
+		"//u/" + marker + "@example.com/r.git":              user,
+		"/" + marker + "@example.com:org/r.git":             user,
+		"https//example.com/r.git?private_token=" + marker:  "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
 		"https:/example.com/r.git?private_token=" + marker:  "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
 		"https://u:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
 		"ssh://git:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
@@ -484,8 +490,12 @@ func TestPinNeverShowsASecret(t *testing.T) {
 		"https://example.com/" + marker + "%40x/r.git":      "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
 		"https://" + marker + "@example.com/r.git":          "names a user in an https:// URL, which only an ssh:// URL may",
 		"https://u:" + marker + "@example.com:443/r":        "holds a password in its URL's user part",
+
+		// The query stands before the first colon.
+		"example.com/r?token=up:" + marker:                          "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
+		"example.com/r?token=" + marker + "&next=https://x.example": "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
 	} {
-		want := pinFile + ":1: source " + why + ": the pin names where a secret is asked for, never the secret, so source is not shown"
+		want := pinFile + ":1: source " + why + ": the pin names where a secret is asked for, never the secret, so source is not shown; write an ssh:// source, with the login by the settings' programs.ssh, or a clone's absolute path"
 		for _, doc := range []string{release(t, "source", source), with(t, "source", source)} {
 			_, err := project.ParsePin(pinNames(t), pinFile, []byte(doc))
 			if err == nil || err.Error() != want {
@@ -499,10 +509,40 @@ func TestPinNeverShowsASecret(t *testing.T) {
 			}
 		}
 	}
+	for _, name := range []any{"https://u:" + marker + "@example.com/r.git", "example.com/r?token=" + marker, []string{marker + "@example.com/r"}} {
+		_, err := project.ParsePin(pinNames(t), pinFile, []byte(release(t, "rulebook", name)))
+		if err == nil || !strings.Contains(err.Error(), ": rulebook ") || strings.Contains(err.Error(), marker) {
+			t.Errorf("ParsePin of the rulebook %q = %v; want it refused, not showing the secret", name, err)
+		}
+	}
 	for _, source := range []any{[]string{"https://u:" + marker + "@example.com/r.git"}, map[string]string{"url": "https://u:" + marker + "@example.com/r.git"}} {
 		doc := release(t, "source", source)
 		if _, err := project.ParsePin(pinNames(t), pinFile, []byte(doc)); err == nil || strings.Contains(err.Error(), marker) {
 			t.Errorf("ParsePin of %q = %v; want it refused, not showing the secret", doc, err)
+		}
+	}
+}
+
+// TestPinTakesAnAtSignInAFoldersName: a folder of the repository and a path
+// at a slash are no address, so their names may hold an @ or a percent sign.
+// With a version, the folder's name reads as an address with no scheme: it is
+// refused and not shown. Planted failure: every @ read as an address's.
+func TestPinTakesAnAtSignInAFoldersName(t *testing.T) {
+	t.Parallel()
+	for source, doc := range map[string]string{
+		"rules@2/base":       with(t, "source", "rules@2/base"),
+		"books/100%":         with(t, "source", "books/100%"),
+		"@scope/base":        with(t, "source", "@scope/base"),
+		"/work/a@b%20c/base": release(t, "source", "/work/a@b%20c/base"),
+	} {
+		if pin, err := project.ParsePin(rootedAt{pinNames(t), "/"}, pinFile, []byte(doc)); err != nil || pin.Source != source {
+			t.Errorf("ParsePin of %q = %+v, %v; want it read", source, pin, err)
+		}
+	}
+	for _, source := range []string{"planted-word@example.com/r", "planted/word@example.com/r"} {
+		_, err := project.ParsePin(pinNames(t), pinFile, []byte(release(t, "source", source)))
+		if err == nil || !strings.Contains(err.Error(), "source is not shown") || strings.Contains(err.Error(), "word@") {
+			t.Errorf("ParsePin of %q with a version = %v; want it refused and not shown", source, err)
 		}
 	}
 }

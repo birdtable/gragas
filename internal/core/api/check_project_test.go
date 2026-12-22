@@ -76,6 +76,17 @@ func projectOf(t *testing.T, goFile string, files map[string]string, parts ...st
 	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Tags: model.DeclaredTags(parts, nil), Format: 1}}
 }
 
+// walkedPin gives a pin a test made of a release the walk Load would have made
+// of its copy, which its book is read by.
+func walkedPin(t *testing.T, w projWorld, l *project.Loaded) {
+	t.Helper()
+	sum, err := w.Ports().Remote.SumFiles(t.Context(), l.Rulebook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Sum = sum
+}
+
 func readersBoth() coreapi.Readers {
 	return coreapi.Readers{Rows: []coreapi.Reader{
 		{Tool: "golangci-lint", Files: []string{".golangci.yml"}, Kind: "entries", Exclusions: linterCounting()[0].Exclusions, Directive: "nolint"},

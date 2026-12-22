@@ -53,10 +53,14 @@ func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	return rep, &got, nil
 }
 
-// holdsBundle is whether l pins a release whose held copy has a bundle.json.
+// holdsBundle is whether l pins a release whose held copy has a bundle.json,
+// by the walk Load made of it where that lists one.
 func holdsBundle(tree port.Tree, l project.Loaded) (bool, error) {
 	if l.Pin.Version == "" {
 		return false, nil
+	}
+	if _, walked := walkedDigest(tree, l.Rulebook, l.Sum, BundlePath); walked {
+		return true, nil
 	}
 	_, err := tree.ReadWithin(l.Rulebook, BundlePath, release.MaxFile, port.AnyName)
 	if errors.Is(err, fs.ErrNotExist) {

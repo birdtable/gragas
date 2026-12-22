@@ -38,9 +38,18 @@ func TestACachedCopyOfTheLocksReleaseTheLocksDigestsDoNotHoldIsNotRead(t *testin
 			w := porttest.NewWorld(t)
 			book := w.Seed("/cache/rel", tc.files)
 			lock := &model.LockRecord{Files: []model.LockFile{{Path: coreapi.BundlePath, Digest: tc.lock}}}
-			err := coreapi.HeldToLock(w.Ports().Tree, lock, book)
+			err := coreapi.HeldToLock(w.Ports().Tree, lock, book, model.TreeSum{})
 			if tc.fails != (err != nil) {
 				t.Fatalf("HeldToLock = %v, want a refusal: %v", err, tc.fails)
+			}
+			// the walk of the copy is refused in the words its files' read is
+			sum, serr := w.Ports().Remote.SumFiles(t.Context(), book)
+			if serr != nil {
+				t.Fatal(serr)
+			}
+			walked := coreapi.HeldToLock(w.Ports().Tree, lock, book, sum)
+			if (walked == nil) != (err == nil) || err != nil && walked.Error() != err.Error() {
+				t.Errorf("HeldToLock by the walk = %v, want what the read says, %v", walked, err)
 			}
 			if tc.name == "a lock that names another digest" && !strings.Contains(err.Error(), tc.lock) {
 				t.Errorf("HeldToLock = %v, want it to name the lock's digest %s", err, tc.lock)

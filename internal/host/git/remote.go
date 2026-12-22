@@ -282,27 +282,35 @@ const (
 	releaseBytes   = 256 << 20
 )
 
-// Sum answers go-files' treesum digest of the folder at root, with .git and
-// what is beneath it left out and the walk capped at releaseEntries and
-// releaseBytes: the content hash a pinned release names. root is the slash
+// Sum answers the fingerprint of SumFiles' walk: the content hash a pinned
+// release names.
+func (g *Git) Sum(ctx context.Context, root model.Root) (string, error) {
+	sum, err := g.SumFiles(ctx, root)
+	return sum.Fingerprint, err
+}
+
+// SumFiles answers go-files' treesum digest of the folder at root and the
+// digest of each file in the listing it hashes, with .git and what is beneath
+// it left out and the walk capped at releaseEntries and
+// releaseBytes. root is the slash
 // form a model.Root has on every system, turned to this system's own
 // (filepath.FromSlash) and then held to an absolute, clean path.
-func (g *Git) Sum(_ context.Context, root model.Root) (sum string, err error) {
+func (g *Git) SumFiles(_ context.Context, root model.Root) (sum model.TreeSum, err error) {
 	dir, err := parsePath(filepath.FromSlash(string(root)))
 	if err != nil {
-		return "", err
+		return model.TreeSum{}, err
 	}
 	tree, err := os.OpenRoot(dir.text)
 	if err != nil {
-		return "", fmt.Errorf("sum the release folder: %w", err)
+		return model.TreeSum{}, fmt.Errorf("sum the release folder: %w", err)
 	}
 	defer func() { err = errors.Join(err, tree.Close()) }()
 	skip := func(rel string) bool { return rel == ".git" || strings.HasPrefix(rel, ".git/") }
-	sum, _, err = treesum.Sum(tree, ".", treesum.Caps{Entries: releaseEntries, Bytes: releaseBytes, Skip: skip})
+	fingerprint, listing, err := treesum.Sum(tree, ".", treesum.Caps{Entries: releaseEntries, Bytes: releaseBytes, Skip: skip})
 	if err != nil {
-		return "", fmt.Errorf("sum the release folder: %w", err)
+		return model.TreeSum{}, fmt.Errorf("sum the release folder: %w", err)
 	}
-	return sum, nil
+	return model.TreeSumOf(root, fingerprint, listing), nil
 }
 
 // Discard removes the folder Fetch placed at root from the releases cache,
@@ -396,14 +404,19 @@ func lowerHex(s string) bool {
 // slash is a clean slash path (fs.ValidPath: no empty, . or .. step), so a
 // doubled slash at the start, which a system may read as a share or a device,
 // is refused as the pin refuses it. Anything else, a transport helper's <name>::, http://, file://,
-// a relative path or host:path, is refused.
+// a relative path or host:path, is refused, and quoted only when it may be
+// shown (model.SecretFault).
 func parseSource(from string) (value, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
 		return parseURL(from)
 	}
 	v, err := parsePath(filepath.FromSlash(from))
 	if err != nil || strings.Contains(from, "::") || !slashClean(filepath.ToSlash(from)) {
-		return value{}, fmt.Errorf("a release is fetched from an absolute path on this machine or an https:// or ssh:// URL, and %q is none", clip([]byte(from)))
+		const takes = "a release is fetched from an absolute path on this machine or an https:// or ssh:// URL"
+		if fault := model.SecretFault(from); fault != "" {
+			return value{}, fmt.Errorf("%s: %s", takes, notShown(fault))
+		}
+		return value{}, fmt.Errorf("%s, and %q is none", takes, clip([]byte(from)))
 	}
 	return v, nil
 }

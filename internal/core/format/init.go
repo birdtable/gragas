@@ -20,21 +20,24 @@ func InitFiles() []string {
 }
 
 // InitProblem is the first thing wrong with the form, "" when there is none.
-// It is a sentence for a person that names the flag to change.
+// It is a sentence for a person that names the flag to change, and it never
+// holds an address with a login.
 func InitProblem(f model.InitForm) string {
 	switch {
 	case !slugRE.MatchString(f.Name):
-		return "the name " + fmt.Sprintf("%q", f.Name) + " is not a slug such as my-rules (--name)"
+		return "the name " + quoted(f.Name) + " is not a slug such as my-rules (--name)"
 	case f.Kind != model.KindBase && f.Kind != model.KindOverlay && f.Kind != model.KindCompanion && f.Kind != model.KindFork:
-		return "the kind " + fmt.Sprintf("%q", string(f.Kind)) + " is not base, overlay, companion or fork (--rulebook-kind)"
+		return "the kind " + quoted(string(f.Kind)) + " is not base, overlay, companion or fork (--rulebook-kind)"
 	case !semverRE.MatchString(f.Version):
-		return "the starting version " + fmt.Sprintf("%q", f.Version) + " is not MAJOR.MINOR.PATCH (--version)"
+		return "the starting version " + quoted(f.Version) + " is not MAJOR.MINOR.PATCH (--version)"
 	case f.Language == "" || !langRE.MatchString(f.Language):
-		return "the language " + fmt.Sprintf("%q", f.Language) + " is not a language tag such as en (--language)"
+		return "the language " + quoted(f.Language) + " is not a language tag such as en (--language)"
 	case f.Licences.Rules == "":
 		return "the licence of the rules is empty (--licence)"
 	case len(f.Owners) == 0:
 		return "a rulebook has at least one owner (--owner)"
+	case addressProblem(f) != "":
+		return addressProblem(f)
 	case f.Kind == model.KindOverlay && (f.Extends == nil || f.Extends.Rulebook == "" || f.Extends.Version == ""):
 		return "an overlay names its parent and the pin (--parent, --parent-version)"
 	case f.Kind == model.KindOverlay && f.Extends.ContentHash == "":
@@ -44,9 +47,9 @@ func InitProblem(f model.InitForm) string {
 	case f.Extends != nil && hasControl(f.Extends.Rulebook):
 		return "the parent's name holds a control character (--parent)"
 	case f.Extends != nil && !semverRE.MatchString(f.Extends.Version):
-		return "the parent's version " + fmt.Sprintf("%q", f.Extends.Version) + " is not MAJOR.MINOR.PATCH (--parent-version)"
+		return "the parent's version " + quoted(f.Extends.Version) + " is not MAJOR.MINOR.PATCH (--parent-version)"
 	case f.Extends != nil && !digestRE.MatchString(string(f.Extends.ContentHash)):
-		return "the parent's content hash " + fmt.Sprintf("%q", string(f.Extends.ContentHash)) + " is not t2: and 64 lowercase hex digits (--parent-hash)"
+		return "the parent's content hash " + quoted(string(f.Extends.ContentHash)) + " is not t2: and 64 lowercase hex digits (--parent-hash)"
 	case importProblem(f.Imports) != "":
 		return importProblem(f.Imports)
 	case !slugRE.MatchString(f.Layer.Slug) || !partRE.MatchString(f.Part.Slug):
@@ -88,24 +91,66 @@ func InitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
 	return out, nil
 }
 
+// quoted is a value of the form in quotes, or why it is not shown for one that
+// may hold a login (model.SecretFault).
+func quoted(value string) string {
+	if why := model.SecretFault(value); why != "" {
+		return "(not shown: it " + why + ")"
+	}
+	return fmt.Sprintf("%q", value)
+}
+
+// addressProblem is what is wrong with the address of the pages, or with an
+// owner, a licence or the parent's name, which may each be one, "" when they
+// may be shown. An owner or a licence is judged only when it is a URL: an
+// e-mail address is a right owner.
+func addressProblem(f model.InitForm) string {
+	named := []struct{ what, flag, value string }{
+		{"the licence of the rules", "--licence", f.Licences.Rules}, {"the licence of the presets", "--presets-licence", f.Licences.Presets},
+	}
+	for _, o := range f.Owners {
+		named = append(named, struct{ what, flag, value string }{"an owner", "--owner", o})
+	}
+	for _, n := range named {
+		if urlRE.MatchString(noSpace(n.value)) && docsLogin(n.value) {
+			return n.what + " is an address that holds a user or a password before its host, so it is not shown: write it without one (" + n.flag + ")"
+		}
+	}
+	if docsLogin(f.DocsURL) {
+		return "the address of the published pages holds a user or a password before its host, so it is not shown: write it without one (--docs-url)"
+	}
+	if f.Extends != nil {
+		if _, why := hiddenField(f.Extends.Rulebook, ""); why != "" {
+			return "the parent's name " + why + ", so it is not shown (--parent)"
+		}
+	}
+	return ""
+}
+
 // importProblem is the first thing wrong with the imports, "" when there is
 // none: each names a rulebook, a version, at least one part and a content
-// hash of the shape the digest has.
+// hash of the shape the digest has. It counts the import and quotes nothing of
+// it: an address with a login that lacks a version or a part is cut at the
+// login's own @ or =, so any of the values may hold a piece of it.
 func importProblem(imports []model.Import) string {
-	for _, i := range imports {
+	for n, i := range imports {
+		nth := fmt.Sprintf("import %d", n+1)
+		_, hidden := hiddenField(i.Rulebook, "")
 		switch {
 		case i.Rulebook == "" || i.Version == "" || len(i.Parts) == 0:
-			return "an import names its rulebook, its version and its parts (--import)"
+			return nth + " does not name its rulebook, its version and its parts (--import)"
+		case hidden != "":
+			return "the name of " + nth + " " + hidden + ", so it is not shown (--import)"
 		case hasControl(i.Rulebook):
-			return "the name of the import of " + fmt.Sprintf("%q", i.Rulebook) + " holds a control character (--import)"
+			return "the name of " + nth + " holds a control character (--import)"
 		case !semverRE.MatchString(i.Version):
-			return "the version " + fmt.Sprintf("%q", i.Version) + " of the import of " + fmt.Sprintf("%q", i.Rulebook) + " is not MAJOR.MINOR.PATCH (--import)"
+			return "the version of " + nth + " is not MAJOR.MINOR.PATCH (--import)"
 		case partProblem(i.Parts) != "":
-			return "the parts of the import of " + fmt.Sprintf("%q", i.Rulebook) + " " + partProblem(i.Parts) + " (--import)"
+			return "the parts of " + nth + " " + partProblem(i.Parts) + " (--import)"
 		case i.ContentHash == "":
-			return "the import of " + fmt.Sprintf("%q", i.Rulebook) + " names no content hash (--import)"
+			return nth + " names no content hash (--import)"
 		case !digestRE.MatchString(string(i.ContentHash)):
-			return "the content hash " + fmt.Sprintf("%q", string(i.ContentHash)) + " of the import of " + fmt.Sprintf("%q", i.Rulebook) + " is not t2: and 64 lowercase hex digits (--import)"
+			return "the content hash of " + nth + " is not t2: and 64 lowercase hex digits (--import)"
 		}
 	}
 	return ""
@@ -118,13 +163,38 @@ func partProblem(parts []string) string {
 	for _, p := range parts {
 		switch {
 		case !partRE.MatchString(p):
-			return "hold " + fmt.Sprintf("%q", p) + ", which is not lowercase letters only"
+			return "hold one that is not lowercase letters only"
 		case seen[p]:
-			return "name " + fmt.Sprintf("%q", p) + " twice"
+			return "name one twice"
 		}
 		seen[p] = true
 	}
 	return ""
+}
+
+// docsLogin says that docs, the address of the published pages, holds a user
+// or a password before its host. A page's address may hold a query, a
+// fragment, a percent sign, and an @ in its path. A character no address
+// holds is passed over, as a browser does, and a password with a slash in it
+// shows as a port that is no number. One that starts with digits and then a
+// slash, as in someone:12/34@host, reads as a port and a path, and passes.
+func docsLogin(docs string) bool {
+	host := docsStartRE.ReplaceAllString(noSpace(docs), "")
+	if end := strings.IndexAny(host, `/\?#`); end >= 0 {
+		host = host[:end]
+	}
+	_, port, _ := strings.Cut(host[strings.LastIndex(host, "]")+1:], ":")
+	return strings.Contains(host, "@") || strings.Trim(port, "0123456789") != ""
+}
+
+// noSpace is s without its spaces and control characters.
+func noSpace(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // hasControl says s holds a control character, which a name is never given.
@@ -134,9 +204,12 @@ func hasControl(s string) bool {
 
 // The shapes the schemas hold a name, a version, a language and a part to.
 var (
+	urlRE    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
 	slugRE   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	partRE   = regexp.MustCompile(`^[a-z]+$`)
 	digestRE = regexp.MustCompile(`^t2:[0-9a-f]{64}$`)
 	semverRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-	langRE   = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]+)*$`)
+	// docsStartRE is what stands before a host: a scheme, and slashes
+	docsStartRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*:[/\\]|[/\\])[/\\]*`)
+	langRE      = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]+)*$`)
 )

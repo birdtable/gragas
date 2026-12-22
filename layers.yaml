@@ -629,7 +629,7 @@ layers:
     kind: host
     patterns:
       - internal/host/...
-    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or removes one, the Lock that keeps two writers apart, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder)"
+    holds: "the adapters, one per tool: fs (the disk under os.Root: the Tree that reads it and the Writer that replaces a file whole or removes one, the Lock that keeps two writers apart, the Seals that keep the digest of each kept file of the cache folder in the state folder, the FileJournal that writes a root's files as runs that end whole, over go-files' journal, the run record, and the names file), jsonschema, clock (the one place the system clock is read, and the host's load average and the processor time a process's children used, which the tier budget reads), term (the terminal and its look, over the shared kit), assets (the embedded files), git (the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names), tool (an enforcer located in the locate order, checked, asked its version, and run by its absolute path with an argv in its adapter's shape, a bare environment, capped output, a deadline, and the limits of the folder it is prepared in), sandbox (the isolated run level: a scratch folder in the cache, the run's files placed under os.Root, the resolve-from folder linked, and the limits a run in it is held to), treepin (the digest of the browsers folder Playwright's own install places, over go-files' treesum, which follows no link and refuses one leaving the folder)"
     template: "`host/<tool>`: one package per external tool or platform"
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
@@ -1405,7 +1405,7 @@ external:
     # one owner, a host adapter; gragas-dev reads it through that.
     owner: internal/host/treepin
     also:
-      - {owner: internal/host/git, files: [remote.go], why: "Sum gives a fetched release folder's content hash by treesum.Sum, .git left out and the walk capped, with no copy of gragas's own; treepin keeps the browsers pin for internal/dev/pinned and cmd/gragas-dev"}
+      - {owner: internal/host/git, files: [remote.go], why: "Sum and SumFiles give a fetched release folder's content hash by treesum, SumFiles with the digest of each file the hash is made from, .git left out and the walk capped, with no copy of gragas's own; treepin keeps the browsers pin for internal/dev/pinned and cmd/gragas-dev"}
   - path: github.com/birdtable/go-files/write
     owner: internal/host/fs
     # The dev commands replace a file whole through the package, not a copy of
@@ -1643,6 +1643,9 @@ ports:
     - port: Store
       subject: "the published tables and rule files, handed to it as values and bytes and loaded into a store the core asks: a protected SELECT with bound params; it reads no folder and takes no path"
       adapter: internal/host/store
+    - port: Seals
+      subject: "the digests of the files gragas keeps in its cache folder, each under the file's place there and kept in the state folder, so a kept file is used only as gragas wrote it"
+      adapter: internal/host/fs
 
 # The outside programs, each with the one adapter package that starts it by
 # the checked path its setting names (arch.ports.6, cli.process.1). gragas

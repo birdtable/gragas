@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // The History methods, each one of gitrun's readers. Each checks what the
@@ -172,7 +174,8 @@ func (g *Git) Blob(ctx context.Context, root model.Root, rev, path string) ([]by
 		return nil, err
 	}
 	out, err := r.Blob(ctx, dir, rev, path)
-	return blobAnswer(g, out, err)
+	answered, err := blobAnswer(g, out, err)
+	return answered, g.linked(ctx, root, rev, err)
 }
 
 // blobAnswer is gitrun's answer for Blob or Blobs in this adapter's words: a
@@ -184,6 +187,60 @@ func blobAnswer[T any](g *Git, out T, err error) (T, error) {
 	}
 	if err != nil {
 		return none, g.answer("git cat-file failed", err)
+	}
+	return out, nil
+}
+
+// linked is err, or, when the path err says rev lacks is a symbolic link of
+// rev or lies below one, an error at the link's path that matches
+// port.ErrLinked in its place.
+// The listing is read only for a path that is lacked.
+func (g *Git) linked(ctx context.Context, root model.Root, rev string, err error) error {
+	pe, ok := errors.AsType[*fs.PathError](err)
+	if !ok || !errors.Is(pe, fs.ErrNotExist) {
+		return err
+	}
+	files, lerr := g.Files(ctx, root, rev)
+	if lerr != nil {
+		return lerr
+	}
+	for _, f := range files {
+		if f.Link && (f.Path == pe.Path || strings.HasPrefix(pe.Path, f.Path+"/")) {
+			return &fs.PathError{Op: "blob", Path: f.Path, Err: port.ErrLinked}
+		}
+	}
+	return err
+}
+
+// linkCap is the most a link's text holds: more than a path on any system.
+const linkCap = 1 << 16
+
+// LinkTexts answers the text of each link of rev: one listing, and each
+// link's object read by its name, one git for each link, which suits a
+// handful of them.
+func (g *Git) LinkTexts(ctx context.Context, root model.Root, rev string) (map[string]string, error) {
+	files, err := g.Files(ctx, root, rev)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := dirOf(root)
+	if err != nil {
+		return nil, err
+	}
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, f := range files {
+		if !f.Link {
+			continue
+		}
+		var text bytes.Buffer
+		if err := r.BlobTo(ctx, dir, f.Object, &text, linkCap); err != nil {
+			return nil, g.answer("git cat-file failed", err)
+		}
+		out[f.Path] = text.String()
 	}
 	return out, nil
 }
@@ -216,7 +273,8 @@ func (g *Git) Blobs(ctx context.Context, root model.Root, rev string, paths []st
 		return nil, err
 	}
 	out, err := r.Blobs(ctx, dir, rev, paths)
-	return blobAnswer(g, out, err)
+	answered, err := blobAnswer(g, out, err)
+	return answered, g.linked(ctx, root, rev, err)
 }
 
 // Tags answers every tag, by name, with the commit it names, a tag of a tag

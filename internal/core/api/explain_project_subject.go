@@ -29,6 +29,9 @@ import (
 // and a path outside the project are an *UnknownRule; a path no part covers is
 // an answer with no rules.
 func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (model.ProjectExplained, error) {
+	if err := noAddress(asked...); err != nil {
+		return model.ProjectExplained{}, err
+	}
 	r, err := readForRule(ctx, p, start, pinFile, asked, ask)
 	if err != nil {
 		return model.ProjectExplained{}, err
@@ -43,7 +46,15 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 		out.Rules = pathRules(rows)
 	}
 	if subject == model.SubjectRule {
+		// the example pair is read of the release as it was walked
+		held, refused := heldRulebook(r.p, r.l)
+		unheld := r.p
+		r.p = held
 		says, err := r.ruleText(ctx, rows[0])
+		r.p = unheld
+		if x := refused(); x != nil {
+			return model.ProjectExplained{}, x
+		}
 		if err != nil {
 			return model.ProjectExplained{}, err
 		}

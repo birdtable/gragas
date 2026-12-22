@@ -86,6 +86,22 @@ func TestTheCheckerCodeFindingsFireOnEachPlantAndNotOnTheCleanControl(t *testing
 		"code straight under checkers/": {func(in *link.CheckerCode) {
 			in.Listing = append(in.Listing, "checkers/loose.so")
 		}, []string{"stands straight under checkers/"}},
+		"a repository's folder in an artifact": {func(in *link.CheckerCode) {
+			in.Listing = append(in.Listing, "checkers/own-plugin/.git/HEAD", "checkers/own-plugin/.git/config")
+		}, []string{"checkers/own-plugin/.git: a repository's own .git stands under checkers/"}},
+		"a linked checkout's file below an artifact, in capitals": {func(in *link.CheckerCode) {
+			in.Listing = append(in.Listing, "checkers/own-plugin/testdata/.GIT")
+		}, []string{"checkers/own-plugin/testdata/.GIT: a repository's own .git stands under checkers/"}},
+		"a .git straight under checkers/, with a declaration in it": {func(in *link.CheckerCode) {
+			file(in, "checkers/.git/checker.yaml", ownDecl)
+		}, []string{"checkers/.git: a repository's own .git stands under checkers/"}},
+		"a .git in an artifact declared by reference": {func(in *link.CheckerCode) {
+			in.Listing = append(in.Listing, "checkers/shared-analyzer/.git")
+		}, []string{"checkers/shared-analyzer/.git: a repository's own .git stands under checkers/"}},
+		"tests that hold a .git alone": {func(in *link.CheckerCode) {
+			file(in, "checkers/own-plugin/checker.yaml", strings.Replace(ownDecl, "tests: testdata", "tests: spec", 1))
+			in.Listing = append(in.Listing, "checkers/own-plugin/spec/.git")
+		}, []string{"checkers/own-plugin/spec/.git: a repository's own .git", "own-plugin's tests are at spec, which holds nothing"}},
 		"a declaration that is refused": {func(in *link.CheckerCode) {
 			file(in, "checkers/own-plugin/checker.yaml", ownDecl+"digest: sha256:00\n")
 		}, []string{"key: digest is not a field of a checker declaration", "names the checker code own-plugin, which the rulebook does not declare"}},
@@ -336,6 +352,11 @@ func TestEveryCheckerFindingsFixLeavesNoFinding(t *testing.T) {
 		"code with no declaration": {
 			func(in *link.CheckerCode) { in.Listing = append(in.Listing, "checkers/stray-plugin/stray.so") },
 			fixes{"declare it with its tests": func(in *link.CheckerCode) { withTests(in, "stray-plugin") }}},
+		"a .git in an artifact": {
+			func(in *link.CheckerCode) {
+				in.Listing = append(in.Listing, "checkers/own-plugin/.git/HEAD")
+			},
+			fixes{"take it out": func(in *link.CheckerCode) { drop(in, "checkers/own-plugin/.git/") }}},
 		"code straight under checkers/": {
 			func(in *link.CheckerCode) { in.Listing = append(in.Listing, "checkers/loose.so") },
 			fixes{"move it beside a declaration": func(in *link.CheckerCode) {

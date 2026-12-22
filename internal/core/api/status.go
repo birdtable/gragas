@@ -80,7 +80,11 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	if got != nil {
 		grid, proofs, err = releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Contracts))
 	} else {
-		grid, err = proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Contracts))
+		read, refused := heldRulebook(p, l)
+		grid, err = proof.Read(read.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Contracts))
+		if r := refused(); r != nil {
+			return none, r
+		}
 	}
 	if err != nil {
 		return none, fmt.Errorf("read the proof grid: %w", err)

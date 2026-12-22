@@ -172,6 +172,11 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	}
 	more, refused := a.readTexts()
 	takes = append(takes, more...)
+	links, linksErr := a.readLinks(ctx, tracked)
+	takes = append(takes, links...)
+	if linksErr != nil {
+		out.part(audit.KeyNames, "the tracked links could not be read and were not read for names: "+linksErr.Error())
+	}
 	if n := binaryCount(takes); n > 0 {
 		// Not checked, and never a halt: a tracked image would make every
 		// repository not ready.

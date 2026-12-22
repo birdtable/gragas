@@ -1,0 +1,3 @@
+kind: Fixed
+body: "The run log leaves out a URL that may hold a login wherever it is typed in a command, not only after `--from`. A line that says to run the same command again then says that an address is left out. A word that only mentions a URL, as a `--reason` may, is kept as typed."
+time: 2026-12-22T18:25:00Z

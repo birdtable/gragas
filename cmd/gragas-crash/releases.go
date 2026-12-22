@@ -28,12 +28,17 @@ var _ port.Medium = heldReleases{}
 // summing is the Remote port beside it: a copy's fingerprint, and no git.
 type summing struct{ root.NoRemote }
 
-func (summing) Sum(_ context.Context, dir model.Root) (string, error) {
-	sum, err := treepin.Tree(filepath.FromSlash(string(dir)), 100, 1<<20)
+func (s summing) Sum(ctx context.Context, dir model.Root) (string, error) {
+	sum, err := s.SumFiles(ctx, dir)
+	return sum.Fingerprint, err
+}
+
+func (summing) SumFiles(_ context.Context, dir model.Root) (model.TreeSum, error) {
+	sum, listing, err := treepin.Listed(filepath.FromSlash(string(dir)), 100, 1<<20)
 	if err != nil {
-		return "", fmt.Errorf("sum the release: %w", err)
+		return model.TreeSum{}, fmt.Errorf("sum the release: %w", err)
 	}
-	return sum, nil
+	return model.TreeSumOf(dir, sum, listing), nil
 }
 
 // sources is the makers of the run's Remote and Medium: no git in either, and

@@ -48,7 +48,8 @@ func wants() map[string]string {
 		"a merge's first parent alone":                        "\"join\\n\"}], <nil>; want [{\"67298d66",
 		"a range with none as nil":                            "= []model.Message(nil), <nil>; want an empty list",
 		"an end that is no full name as an empty range":       "= [], <nil>; want refused, and no list",
-		"the index's link read as a file":                     "Blob(index, ln) = \"README\", <nil>; want fs.ErrNotExist",
+		"the index's link read as a file":                     "Blob(index, ln) = \"README\", <nil>; want port.ErrLinked",
+		"a link answered as a missing path":                   "want port.ErrLinked, not fs.ErrNotExist",
 		"a ref named MERGE_HEAD as the merge":                 "Merging = []string{\"67298d66",
 		"the commits with no parents":                         "Commits(main, side) = [{ID:67298d661cbab5b2640eac24b984b999593da1c9 Parents:[]}]",
 		"the commits newest first":                            "Commits(lone, main) = [{ID:fc5fc79b053c8cef2900e0677ef63e1ad42740ad Parents:[bf9414a9",
@@ -373,6 +374,12 @@ func (p planted) Bases(ctx context.Context, root model.Root, a, b string) ([]str
 	return p.History.(mergeBases).Bases(ctx, root, a, b)
 }
 
+func (p planted) LinkTexts(ctx context.Context, root model.Root, rev string) (map[string]string, error) {
+	return p.History.(interface {
+		LinkTexts(ctx context.Context, root model.Root, rev string) (map[string]string, error)
+	}).LinkTexts(ctx, root, rev)
+}
+
 func (p planted) WorkObjects(ctx context.Context, root model.Root, paths []string) ([]string, error) {
 	if p.work != nil {
 		return p.work(ctx, root, paths)
@@ -565,6 +572,15 @@ func TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite(t *testing.T) {
 					return []model.Message{}, nil
 				}
 				return msgs, err
+			}}
+		},
+		"a link answered as a missing path": func(h port.History) port.History {
+			return planted{History: h, blob: func(ctx context.Context, root model.Root, rev, path string) ([]byte, error) {
+				b, err := h.Blob(ctx, root, rev, path)
+				if errors.Is(err, port.ErrLinked) {
+					err = &fs.PathError{Op: "blob", Path: path, Err: fs.ErrNotExist}
+				}
+				return b, err
 			}}
 		},
 		"the index's link read as a file": func(h port.History) port.History {

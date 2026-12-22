@@ -484,6 +484,23 @@ func TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource(t *testing.T) 
 	}
 }
 
+// TestAWithdrawnListIsNamedByItsPlaceWhenItsSourceIsNotShown: a fault in a
+// list whose source holds a login is said of the list's number, and a source
+// listed twice too. Risk: a state file written by hand puts one in a log.
+func TestAWithdrawnListIsNamedByItsPlaceWhenItsSourceIsNotShown(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "state")
+	for _, source := range []string{"https://someone:made-up@host.example/r", "https://someone:made/up@host.example/r"} {
+		list := `{"read":"2026-12-01","source":"` + source + `"}`
+		if err := stateRefusal(k, `{"format":2,"withdrawn":[`+list+`,`+list+`]}`+"\n"); err != "proj/.gragas/state.json:1: withdrawn: the source of list 2 is listed twice: keep one list for it" {
+			t.Errorf("a source listed twice = %q", err)
+		}
+		if err := stateRefusal(k, `{"format":2,"withdrawn":[{"source":"`+source+`"}]}`+"\n"); err != "proj/.gragas/state.json:1: withdrawn list 1: has no read: write it" {
+			t.Errorf("a list with no day = %q", err)
+		}
+	}
+}
+
 // TestFormatTwoStateRefusesTheFormatOneLastFetch: format 2 keeps the day each
 // list was read in the list itself, so a last_fetch for the whole file is
 // refused by name, and never read and dropped. Planted failure: the key

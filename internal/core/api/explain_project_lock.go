@@ -17,20 +17,43 @@ import (
 // not looked for: the lock holds the release's files, one digest each. A file
 // with a second name, by a hard link, is read as any other: its bytes are held
 // to the digest at this read, whichever name they were written through.
-func heldToLock(tree port.Tree, lock *model.LockRecord) func(model.Root) error {
-	return func(book model.Root) error {
+// sum is the walk already made of the copy, or the zero value: a file it gives
+// a digest is held to the lock by that digest and is not read here, since what
+// uses the file holds its bytes to the same one.
+func heldToLock(tree port.Tree, lock *model.LockRecord) func(model.Root, model.TreeSum) error {
+	return func(book model.Root, sum model.TreeSum) error {
 		if lock == nil {
 			return nil
 		}
 		for _, f := range lock.Files {
-			data, err := tree.ReadWithin(book, f.Path, release.MaxFile, port.AnyName)
-			if err != nil {
-				return fmt.Errorf("read the copy's %s: %w", f.Path, err)
+			got, walked := walkedDigest(tree, book, sum, f.Path)
+			if !walked {
+				data, err := tree.ReadWithin(book, f.Path, release.MaxFile, port.AnyName)
+				if err != nil {
+					return fmt.Errorf("read the copy's %s: %w", f.Path, err)
+				}
+				got = digest.Prefixed(data)
 			}
-			if got := digest.Prefixed(data); got != f.Digest {
+			if got != f.Digest {
 				return fmt.Errorf("the copy's %s has the digest %s, and the lock holds %s: the copy changed after it was fetched, or the lock names another release", f.Path, got, f.Digest)
 			}
 		}
 		return nil
 	}
+}
+
+// walkedDigest is the prefixed digest sum gives the file at of the copy book,
+// and whether it gives one. A file over the bound a release's file is read to,
+// or one the tree does not answer for, has none here, so the read that follows
+// refuses it in its own words.
+func walkedDigest(tree port.Tree, book model.Root, sum model.TreeSum, at string) (string, bool) {
+	hex, ok := sum.Files[at]
+	if !ok {
+		return "", false
+	}
+	e, err := tree.Stat(book, at)
+	if err != nil || e.Dir || e.Special || e.Size > release.MaxFile {
+		return "", false
+	}
+	return digest.Prefix + hex, true
 }

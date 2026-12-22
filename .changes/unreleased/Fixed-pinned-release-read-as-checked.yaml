@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A command reads a pinned release as it was checked: a file it reads that changed, came or went since is refused."
+time: 2026-12-22T18:35:00Z

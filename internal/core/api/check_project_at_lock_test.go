@@ -190,6 +190,7 @@ func TestABumpedPinsOwnReleaseIsHeldToTheWithdrawnList(t *testing.T) {
 			files := map[string]string{"a.json": "{}\n", stateFile: stateOf("2026-11-21", c.withdrawn)}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 			l.Pin.Version, l.Bumped = "1.0.0", "1.1.0"
+			walkedPin(t, w, &l)
 			a.Files.State, a.WithdrawnDays = stateFile, 7
 			got, err := checkIn(t, w, l, a)
 			if err != nil {

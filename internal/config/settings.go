@@ -174,7 +174,7 @@ func Parse(file string, data []byte) (Settings, error) {
 	// judged by this build's rules.
 	order := append([]string{"version"}, slices.DeleteFunc(slices.Clone(doc.Keys()), func(k string) bool { return k == "version" })...)
 	for _, k := range order {
-		p := place{file: file, line: doc.KeyLine(k), key: k}
+		p := place{file: file, line: doc.KeyLine(k), key: keyName("", k)}
 		i := slices.IndexFunc(known, func(x Key) bool { return x.Name == k })
 		if i < 0 {
 			return Defaults(), unknown(p, names(known))
@@ -207,11 +207,11 @@ func repeated(file string, v any, prefix string) *Problem {
 	switch x := v.(type) {
 	case *ordered.Map:
 		if rs := x.Repeats(); len(rs) > 0 {
-			return at(file, rs[0].Again, "%s is written twice, first on line %d: keep one", prefix+rs[0].Key, rs[0].First)
+			return at(file, rs[0].Again, "%s is written twice, first on line %d: keep one", keyName(prefix, rs[0].Key), rs[0].First)
 		}
 		for _, k := range x.Keys() {
 			val, _ := x.Get(k)
-			if p := repeated(file, val, prefix+k+"."); p != nil {
+			if p := repeated(file, val, keyName(prefix, k)+"."); p != nil {
 				return p
 			}
 		}
@@ -293,7 +293,7 @@ func oneOf(field func(*Settings) *string, allowed ...string) func(*Settings, pla
 	return func(s *Settings, p place, v any) *Problem {
 		str, ok := v.(string)
 		if !ok || !slices.Contains(allowed, str) {
-			return p.refuse("must be %s, and it is %s", either(allowed), ordered.Repr(v))
+			return p.refuse("must be %s, and %s", either(allowed), saw(v))
 		}
 		*field(s) = str
 		return nil
@@ -325,7 +325,7 @@ func readPath(field func(*Settings) *string) func(*Settings, place, any) *Proble
 func pathAt(p place, v any) (string, *Problem) {
 	str, ok := v.(string)
 	if !ok {
-		return "", p.refuse("must be a path, and it is %s", ordered.Repr(v))
+		return "", p.refuse("must be a path, and %s", saw(v))
 	}
 	if why := unclean(str); why != "" {
 		return "", p.refuse("%s", why)
@@ -341,10 +341,13 @@ func unclean(s string) string {
 	case strings.IndexFunc(s, unicode.IsControl) >= 0:
 		return "holds a control character"
 	case !filepath.IsAbs(s) || strings.HasPrefix(s, "-"):
-		return fmt.Sprintf("must be an absolute path, and it is %q", s)
+		return "must be an absolute path, and " + shown(s, strconv.Quote(s))
 	case filepath.Clean(s) != s && filepath.ToSlash(filepath.Clean(s)) != s:
 		// A setting is in the model's slash form, an environment value in the system's own:
 		// either is clean when it is its own clean form.
+		if maySecret(s) {
+			return "must be a clean path, and " + shown(s, "")
+		}
 		return fmt.Sprintf("must be a clean path: write %q", filepath.Clean(s))
 	}
 	return ""
@@ -403,8 +406,11 @@ func badRev(s string) string {
 	case strings.HasPrefix(s, "-"), strings.HasPrefix(s, "/"), strings.HasPrefix(s, "."):
 		return fmt.Sprintf("must be a revision, and it starts with %q", s[0])
 	case strings.Contains(s, ".."), strings.Contains(s, "@{"), strings.Contains(s, "//"), strings.Contains(s, "/."):
-		return fmt.Sprintf("must be one revision, and it is %q", s)
+		return "must be one revision, and " + shown(s, strconv.Quote(s))
 	case strings.HasSuffix(s, "/"), strings.HasSuffix(s, "."), strings.HasSuffix(s, ".lock"):
+		if maySecret(s) {
+			return "must be a revision, and it ends as no name does"
+		}
 		return fmt.Sprintf("must be a revision, and %q ends as no name does", s)
 	}
 	return ""
@@ -414,7 +420,7 @@ func badRev(s string) string {
 func readRev(s *Settings, p place, v any) *Problem {
 	str, ok := v.(string)
 	if !ok {
-		return p.refuse("must be a revision, and it is %s", ordered.Repr(v))
+		return p.refuse("must be a revision, and %s", saw(v))
 	}
 	if why := badRev(str); why != "" {
 		return p.refuse("%s", why)
@@ -428,7 +434,7 @@ func readRev(s *Settings, p place, v any) *Problem {
 func readMounts(s *Settings, p place, v any) *Problem {
 	list, ok := v.([]any)
 	if !ok {
-		return p.refuse("must be a list of paths, and it is %s", ordered.Repr(v))
+		return p.refuse("must be a list of paths, and %s", saw(v))
 	}
 	out := make([]string, 0, len(list))
 	for i, e := range list {
@@ -446,14 +452,46 @@ func readMounts(s *Settings, p place, v any) *Problem {
 func table(p place, v any) (*ordered.Map, *Problem) {
 	m, ok := v.(*ordered.Map)
 	if !ok {
-		return nil, p.refuse("must be a table, and it is %s", ordered.Repr(v))
+		return nil, p.refuse("must be a table, and %s", saw(v))
 	}
 	return m, nil
 }
 
 // within is the place of key k of table m, at p.
 func within(p place, m *ordered.Map, k string) place {
-	return place{file: p.file, line: m.KeyLine(k), key: p.key + "." + k}
+	return place{file: p.file, line: m.KeyLine(k), key: keyName(p.key+".", k)}
+}
+
+// keyName is key k under prefix as a refusal names it. A key may be a
+// rulebook's source: one that may hold a secret (maySecret) is not shown, and
+// the refusal's line finds it. The @ of a tool@version is no address's.
+func keyName(prefix, k string) string {
+	tool := strings.HasPrefix(prefix, "tool") && !strings.ContainsAny(k, "/:")
+	if maySecret(k) && !tool {
+		return prefix + "(a key that is not shown)"
+	}
+	return prefix + k
+}
+
+// maySecret is whether text holds a character that every address with a
+// secret in it has: the @ after a login, or the start of a query, a fragment
+// or an escape. It hides more than model.SecretFault, which this package may
+// not import (cli.config.3).
+func maySecret(text string) bool { return strings.ContainsAny(text, "@?#%") }
+
+// shown is the end of a refusal that says what a setting is: text as said,
+// or, for one that may hold a secret, only that it may.
+func shown(text, said string) string {
+	if maySecret(text) {
+		return "it is not shown, since it holds an @, a query, a fragment or a percent sign and may hold a secret"
+	}
+	return "it is " + said
+}
+
+// saw is shown for a value of the wrong type, whatever it holds.
+func saw(v any) string {
+	said := ordered.Repr(v)
+	return shown(said, said)
 }
 
 func readPrograms(s *Settings, p place, v any) *Problem {
@@ -477,7 +515,7 @@ func readPrograms(s *Settings, p place, v any) *Problem {
 		// git hands these to its shell in one pair of single quotes, which a
 		// single quote in the path would end.
 		if (k == "ssh" || k == "credential") && strings.ContainsRune(str, '\'') {
-			return q.refuse("holds a single quote, and git hands this path to its shell in single quotes, which it would end: name the program at a path without one, and it is %q", str)
+			return q.refuse("holds a single quote, and git hands this path to its shell in single quotes, which it would end: name the program at a path without one, and %s", shown(str, strconv.Quote(str)))
 		}
 		*field = str
 	}
@@ -492,7 +530,7 @@ func readOptions(name string) func(*Settings, place, any) *Problem {
 		}
 		if len(m.Keys()) > 0 {
 			k := m.Keys()[0]
-			return at(p.file, m.KeyLine(k), "unknown key %q in %s: the %s sandbox has no options in this build", k, name, name)
+			return at(p.file, m.KeyLine(k), "unknown key %q in %s: the %s sandbox has no options in this build", keyName("", k), name, name)
 		}
 		return nil
 	}
@@ -567,7 +605,8 @@ func readMirrors(s *Settings, p place, v any) *Problem {
 		val, _ := m.Get(k)
 		str, ok := val.(string)
 		if !ok {
-			return q.refuse("must be a path or a URL, and it is %s", ordered.Repr(val))
+			said := ordered.Repr(val)
+			return q.refuse("must be a path or a URL, and %s", shown(said, said))
 		}
 		if prob := where(q, str); prob != nil {
 			return prob
@@ -589,22 +628,37 @@ func where(p place, s string) *Problem {
 		return prob
 	}
 	if strings.HasPrefix(s, "-") || strings.IndexFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) >= 0 {
-		return p.refuse("must be an absolute path or a URL, and it is %q", s)
+		return p.refuse("must be an absolute path or a URL, and %s", shown(s, strconv.Quote(s)))
 	}
 	u, err := url.Parse(s)
 	switch {
 	case err != nil:
+		if maySecret(s) { // the error quotes s
+			return p.refuse("is not a URL, and %s", shown(s, ""))
+		}
 		return p.refuse("is not a URL: %v", err)
 	case !slices.Contains([]string{"https", "ssh", "file"}, u.Scheme):
-		return p.refuse("must be an absolute path or an https, ssh or file URL, and it is %q", s)
+		return p.refuse("must be an absolute path or an https, ssh or file URL, and %s", shown(s, strconv.Quote(s)))
 	case u.User != nil && func() bool { _, has := u.User.Password(); return has }():
 		return p.refuse("holds a password: the settings name where a secret is, never the secret")
 	case u.User != nil && u.Scheme != "ssh":
-		return p.refuse("names a user, which only an ssh URL may: write %s://%s%s", u.Scheme, u.Host, u.EscapedPath())
+		without := u.Scheme + "://" + u.Host + u.EscapedPath()
+		if maySecret(without) {
+			return p.refuse("names a user, which only an ssh URL may: write it without one")
+		}
+		return p.refuse("names a user, which only an ssh URL may: write %s", without)
 	case u.User != nil && (u.User.Username() == "" || strings.HasPrefix(u.User.Username(), "-")):
-		return p.refuse("names the user %q, and ssh would read one that is empty or starts with - wrongly", u.User.Username())
+		const wrongly = "and ssh would read one that is empty or starts with - wrongly"
+		if maySecret(u.User.Username()) || strings.Contains(u.User.Username(), ":") {
+			return p.refuse("names a user that is not shown, %s", wrongly)
+		}
+		return p.refuse("names the user %q, %s", u.User.Username(), wrongly)
 	case strings.HasPrefix(u.Hostname(), "-"):
-		return p.refuse("names the host %q, and ssh would read one that starts with - as an option", u.Hostname())
+		const option = "and ssh would read one that starts with - as an option"
+		if maySecret(s) {
+			return p.refuse("names a host that is not shown, %s", option)
+		}
+		return p.refuse("names the host %q, %s", u.Hostname(), option)
 	case u.Host == "" && u.Path == "":
 		return p.refuse("names no host and no path")
 	}
@@ -615,7 +669,7 @@ func readWithdrawnAge(s *Settings, p place, v any) *Problem {
 	str, ok := v.(string)
 	n, days := strings.CutSuffix(str, "d")
 	if !ok || !days || n == "" || len(n) > 4 || n[0] == '0' || strings.Trim(n, "0123456789") != "" {
-		return p.refuse("must be a whole number from 1 to 9999 and d, such as 7d, and it is %s", ordered.Repr(v))
+		return p.refuse("must be a whole number from 1 to 9999 and d, such as 7d, and %s", saw(v))
 	}
 	s.WithdrawnAge = str
 	return nil
@@ -625,7 +679,7 @@ func readKeep(s *Settings, p place, v any) *Problem {
 	str, ok := v.(string)
 	n := strings.TrimRight(str, "dh")
 	if !ok || len(str) < 2 || len(str)-len(n) != 1 || len(n) > 4 || n[0] == '0' || strings.Trim(n, "0123456789") != "" {
-		return p.refuse("must be a whole number from 1 to 9999 and d or h, such as 30d, and it is %s", ordered.Repr(v))
+		return p.refuse("must be a whole number from 1 to 9999 and d or h, such as 30d, and %s", saw(v))
 	}
 	s.Keep = str
 	return nil

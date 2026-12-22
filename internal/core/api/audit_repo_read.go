@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -75,6 +77,40 @@ func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped [
 
 // pastCap is what a row says of a file past maxRead.
 func pastCap() string { return "is larger than " + fmt.Sprint(maxRead>>20) + " MiB" }
+
+// linkTexts is History's capability LinkTexts (port.History).
+type linkTexts interface {
+	LinkTexts(ctx context.Context, root model.Root, rev string) (map[string]string, error)
+}
+
+// readLinks is the take of each tracked link for the names check: the text
+// the index holds for it, which names a path and is never followed. A link
+// has no lines of its own, so nothing of it is counted.
+func (a RepoAudit) readLinks(ctx context.Context, tracked []audit.Tracked) ([]take, error) {
+	if a.Names == nil || !slices.ContainsFunc(tracked, func(t audit.Tracked) bool { return t.Link }) {
+		return nil, nil
+	}
+	h, ok := a.History.(linkTexts)
+	if !ok {
+		return nil, errors.New("this build's history names no link's text")
+	}
+	texts, err := h.LinkTexts(ctx, a.Root, "")
+	if err != nil {
+		return nil, fmt.Errorf("read the links of the index: %w", err)
+	}
+	var takes []take
+	for _, t := range tracked {
+		if t.Link {
+			text, ok := texts[t.Path]
+			if !ok {
+				return nil, fmt.Errorf("the index has no text for the link %s", t.Path)
+			}
+			hits, _ := audit.CheckNames(audit.NamesInput{Rules: audit.RepoRules(a.Rules), List: matcher{a.Names}, Files: []audit.Doc{{Path: t.Path, Text: text}}})
+			takes = append(takes, take{Path: t.Path, Hits: hits})
+		}
+	}
+	return takes, nil
+}
 
 // errPastCap says a file holds more than maxRead bytes, so none of it is kept.
 var errPastCap = errors.New("the file is larger than the read cap")

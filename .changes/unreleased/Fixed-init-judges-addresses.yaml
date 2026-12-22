@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas init --kind rulebook` refuses, before it plans or writes anything, a `--parent` or an `--import` whose name `gragas validate` would refuse: one that holds a `?`, a `#` or a `%`, or an `@` after the first character that isn't the one after an `ssh://` user. It refuses a `--docs-url` that holds a user or a password before its host, and an `--owner`, a `--licence` or a `--presets-licence` that is a URL with one; an e-mail address is still an owner. A refusal of an import says which one it is by its number and doesn't repeat it, and a refusal of any other value doesn't repeat one that may hold a login. The lines `gragas init` prints and records hold only the flags that its form, a project or a rulebook, reads."
+time: 2026-12-22T18:40:00Z

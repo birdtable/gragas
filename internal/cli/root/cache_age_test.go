@@ -38,6 +38,11 @@ func TestCacheListSaysAtWhatAgeCacheClearRemovesEachKind(t *testing.T) {
 		whole := fmt.Sprintf("gragas-cache %s 2 %s %d %s\n{}", kind, coreapi.CacheVersion(build), young, digest.Hex([]byte("{}")))
 		indexed[kind+"/"+d] = whole
 		w.SeedOutside(j.p.Config.CacheFile(kind+"/"+d), whole)
+		// kept as if gragas had written it: a file with no digest is removed
+		// at any age too
+		if err := w.Ports().Seals.Seal(kind+"/"+d, model.Digest(digest.Prefixed([]byte(whole)))); err != nil {
+			t.Fatal(err)
+		}
 	}
 	above := map[string]string{}
 	files := map[string]string{"releases/r/f": "x", "scratch/s/f": "x", "copy/v1/x.duckdb": "x", "tools/k/f": "x"}

@@ -2,6 +2,7 @@ package contract_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -32,5 +33,27 @@ func TestABundleThatListsEachPathAndKindOnItsOwnReadsBackOneToAnExemption(t *tes
 	}
 	if r.ReplacedBy != "a.b.2" || r.Reasoning == nil {
 		t.Errorf("replaced_by = %q, reasoning = %v, want both read", r.ReplacedBy, r.Reasoning)
+	}
+}
+
+// TestABundlesParentIsReadWithoutAnAddressThatIsNotShown: the name and the
+// source of a bundle's parent are another party's text, and one that holds a
+// login is not read into the book, which every message of the parent is made
+// from. Risk: a release's own bundle puts a login in a log.
+func TestABundlesParentIsReadWithoutAnAddressThatIsNotShown(t *testing.T) {
+	t.Parallel()
+	const kept = "ssh://git@host.example/r"
+	for _, hidden := range []string{"https://someone:made-up@host.example/r", "https://someone:made/up@host.example/r", "made-up@host.example/r"} {
+		for _, extends := range []mc.RulebookExtends{{Rulebook: mc.Text(hidden), Version: "1.0.0", Source: kept}, {Rulebook: "base", Version: "1.0.0", Source: mc.TextOrEmpty(hidden)}} {
+			doc := mc.BundleDocument{}
+			doc.Identity.Extends = &extends
+			got := contract.BookOf(doc).Identity.Extends
+			if got == nil || strings.Contains(got.Rulebook+got.Source, "made") || got.Rulebook == "" || got.Version != "1.0.0" {
+				t.Fatalf("the parent of %+v is read as %+v, want the address nowhere", extends, got)
+			}
+			if named := extends.Rulebook == "base"; named != (got.Rulebook == "base") || named != got.SourceRefused || named == (got.Source == kept) {
+				t.Errorf("the parent of %+v is read as %+v, want the other field as it is", extends, got)
+			}
+		}
 	}
 }

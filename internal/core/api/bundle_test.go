@@ -189,8 +189,8 @@ func TestAPinnedReleaseWithNoBundleAsksForABuiltOne(t *testing.T) {
 	}
 }
 
-// swapped is a Tree that answers other bytes for the file at from its second
-// read on: one that changed between the release's check and the read.
+// swapped is a Tree that answers other bytes for the file at: one that changed
+// after the walk that gave the release its fingerprint, which is the Remote's.
 type swapped struct {
 	port.Tree
 	at    string // the file that changes
@@ -199,17 +199,19 @@ type swapped struct {
 
 func (s *swapped) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
 	data, err := s.Tree.ReadWithin(root, p, limit, names)
-	if p == s.at && s.reads.Add(1) > 1 && err == nil {
+	if p == s.at && err == nil {
+		s.reads.Add(1)
 		data = append(data, '\n')
 	}
 	return data, err
 }
 
-// TestABundleThatChangesAfterItsDigestIsCheckedIsRefused: once the release
-// is held to its digest list, the bundle is read again and held to its
-// listed digest, so a bundle that changes between the check and the read
-// is refused, file-changed, and is a finding. Planted failure: the re-read's
-// digest compare dropped, so the bytes read are not the bytes checked.
+// TestABundleThatChangesAfterItsDigestIsCheckedIsRefused: the bundle is read
+// once the release is held to its fingerprint, and held to the digest the
+// fingerprint was made from, so a bundle that changes between the two is
+// refused, file-changed, and is a finding. Planted failure: listFile's digest
+// compare and Unlike's in listTree dropped, so the bytes read are not the bytes
+// checked.
 func TestABundleThatChangesAfterItsDigestIsCheckedIsRefused(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -221,8 +223,8 @@ func TestABundleThatChangesAfterItsDigestIsCheckedIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tree.reads.Load() < 2 {
-		t.Fatalf("the bundle was read %d times, want the check's read and the re-read", tree.reads.Load())
+	if n := tree.reads.Load(); n != 1 {
+		t.Fatalf("the bundle was read %d times, want once", n)
 	}
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused ("+string(release.FileChanged)+")") ||
 		!strings.Contains(got[0].Msg, "changed after the release was held to its fingerprint") {

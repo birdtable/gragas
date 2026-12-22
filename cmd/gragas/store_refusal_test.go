@@ -22,7 +22,7 @@ func TestAStoreRefusalIsSaidOnOneLine(t *testing.T) {
 		writeIn(t, dir, name, row+"\n")
 	}
 	commit()
-	const want = "the store refuses what it was handed: line 1: column target needs a value"
+	const want = "the store refuses what it was handed: line 1 was not loaded, since a column that needs a value has none"
 	for _, args := range [][]string{{"rule", "promote", "base.general.1", "--decision", "d1"}, {"validate"}} {
 		code, said := run(args...)
 		flat := strings.Join(strings.Fields(said), " ")

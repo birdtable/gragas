@@ -25,6 +25,7 @@ Schema: [checker.schema.json](../../internal/host/assets/format/schema/v3/checke
 ## What validate finds
 
 - a file under `checkers/<name>/` where no declaration stands, or a file straight in the checkers folder;
+- a `.git` anywhere in the checkers folder, a repository's folder or the file that stands for one, such as a submodule's: no release can hold it, so the code is kept as plain files of the rulebook;
 - a declaration it cannot read, at its line: it fails closed;
 - the rulebook's own artifact with no tests, or with tests that hold nothing; an import's, declared by reference, whose folder holds code;
 - an import's checker code the rulebook does not declare by its name and publisher, a declaration from a rulebook it does not import, and one from an import that carries no such artifact;
@@ -41,6 +42,8 @@ The release lists each artifact by the digest of its files: the rulebook's own d
 - the rulebook's own artifact by a publisher the identity's `governance.checker_publishers` does not name; a governance that names none takes none;
 - the rulebook's own artifact with no review recorded at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own;
 - a parent's or an import's artifact that rulebook gives no digest for, or does not carry.
+
+A checker folder the owner hands the release is refused, by the path, where a `.git` stands anywhere in it.
 
 ## In the release
 

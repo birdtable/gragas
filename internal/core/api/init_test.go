@@ -260,3 +260,63 @@ func TestEveryFormInitAcceptsIsWritten(t *testing.T) {
 		}
 	}
 }
+
+// TestInitJudgesTheAddressesItIsGiven: a parent's or an import's name that may
+// hold a login is refused as in rulebook.yaml, and the address of the
+// published pages only for a user or a password before its host. No refusal
+// repeats a part of one. Planted failure: a name judged for control characters
+// alone.
+func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
+	t.Parallel()
+	hash := model.Digest("t2:" + strings.Repeat("c", 64))
+	name := map[string]bool{ // whether it is refused
+		"base": false, "example.test/rules/base": false, "@scope/base": false, "ssh://git@host.example/r": false,
+		"https://someone:made-up@host.example/r": true, "https://made-up@host.example/r": true,
+		"made-up@host.example:org/r": true, "https://host.example/r?token=made-up": true, "base#made-up": true, "made%2Dup": true,
+	}
+	docs := map[string]bool{
+		"": false, "https://host.example/docs": false, "https://host.example:8080/docs?v=1#top": false, "https://host.example/a%20b/@team": false,
+		"http://[::1]:8080/docs": false, "/docs": false, "docs/pages": false, "https://host.example?by=a@b.example": false,
+		"https://someone:made-up@host.example/docs": true, "https://made-up@host.example/docs": true, "https://someone:made/up@host.example": true,
+		"https://someone:made?up@host.example": true, "https://someone:made#up@host.example": true, `https:\\someone:made\up@host.example`: true,
+		"//made-up@host.example/docs": true, "someone:made-up@host.example": true, " https:/\t/made-up@host.example": true,
+	}
+	check := func(flag, typed string, refused bool, f model.InitForm) {
+		w, root := initWorld(t)
+		_, err := coreapi.InitRulebook(w.Ports(), root, f, coreapi.Lines{Command: "c", Applies: "c --apply", Who: "c"}, "r", "e")
+		switch {
+		case !refused && err != nil:
+			t.Errorf("%s %q is refused: %v", flag, typed, err)
+		case refused && (err == nil || !strings.Contains(err.Error(), flag) || strings.Contains(err.Error(), "made") || strings.Contains(err.Error(), "up@")):
+			t.Errorf("%s %q: err = %v, want a refusal that names the flag and nothing typed", flag, typed, err)
+		}
+	}
+	for typed, refused := range name {
+		f := initForm()
+		f.Kind, f.Extends = model.KindOverlay, &model.Extends{Rulebook: typed, Version: "1.0.0", ContentHash: hash}
+		check("--parent", typed, refused, f)
+		f = initForm()
+		f.Imports = []model.Import{{Rulebook: typed, Version: "1.0.0", Parts: []string{"go"}, ContentHash: hash}}
+		check("--import", typed, refused, f)
+	}
+	for typed, refused := range map[string]bool{ // an owner or a licence
+		"someone@host.example": false, "team-a": false, "CC-BY-4.0": false, "made-up@host.example:org/r": false,
+		"https://host.example/by/4.0?lang=en#top": false, "https://host.example/@team": false,
+		"https://someone:made-up@host.example/r": true, "https://made-up@host.example": true, " https://someone:made/up@host.example": true,
+	} {
+		f := initForm()
+		f.Owners = append(f.Owners, typed)
+		check("--owner", typed, refused, f)
+		f = initForm()
+		f.Licences.Rules = typed
+		check("--licence", typed, refused, f)
+		f = initForm()
+		f.Licences.Presets = typed
+		check("--presets-licence", typed, refused, f)
+	}
+	for typed, refused := range docs {
+		f := initForm()
+		f.DocsURL = typed
+		check("--docs-url", typed, refused, f)
+	}
+}

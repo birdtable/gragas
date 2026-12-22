@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -155,5 +157,46 @@ func TestEveryLockFileIsInThePersistedFilesTable(t *testing.T) {
 	}
 	if m := unheldBy(short, config.InState, made); len(m) != len(made) {
 		t.Errorf("a table without the lock row missed %v, want every one of %v", m, made)
+	}
+}
+
+// TestEveryDigestOfAKeptFileIsInThePersistedFilesTable: each file the host's
+// Seals makes in the state folder for a kept index and a config set is a row
+// of config.Persisted there, and a table without that row misses both. Risk: a
+// file gragas makes that the table does not say it keeps.
+func TestEveryDigestOfAKeptFileIsInThePersistedFilesTable(t *testing.T) {
+	t.Parallel()
+	state := filepath.Join(t.TempDir(), "state")
+	tree := &hostfs.Tree{}
+	t.Cleanup(func() {
+		if err := tree.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	s := hostfs.Seals{Tree: tree, Dir: state}
+	for _, name := range []string{config.ExplainFolder + "/0123abcd", config.ConfigFolder + "/0123abcd"} {
+		if err := s.Seal(name, apply.DigestBytes([]byte("a kept file"))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var made []string
+	err := fs.WalkDir(os.DirFS(state), ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			made = append(made, p)
+		}
+		return err
+	})
+	if err != nil || len(made) != 2 {
+		t.Fatalf("the state folder holds %v, %v; want the two digests", made, err)
+	}
+	table := config.Persisted()
+	if m := unheldBy(table, config.InState, made); len(m) != 0 {
+		t.Errorf("digests not in the table: %v", m)
+	}
+	short := slices.DeleteFunc(slices.Clone(table), func(k config.Kept) bool {
+		return slices.Contains(k.Names, "kept/"+config.ExplainFolder+"/*")
+	})
+	if m := unheldBy(short, config.InState, made); len(m) != len(made) {
+		t.Errorf("a table without the digests' row missed %v, want every one of %v", m, made)
 	}
 }

@@ -528,6 +528,21 @@ func TestATagOfAnotherRulebookIsRefusedWhenTheWantNamesOne(t *testing.T) {
 	}
 }
 
+// TestATagsOwnNameIsQuotedInItsRefusal: the name a tag's message gives is
+// another party's text, and a refusal writes it quoted, so a character that
+// moves the cursor is read as its escape in every output.
+// Planted failure: the name written as it is.
+func TestATagsOwnNameIsQuotedInItsRefusal(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	const written, quoted = "other\x1b[2Kbook", `"other\x1b[2Kbook"`
+	message := porttest.TagMessage(written, version, fingerprintOf(files))
+	_, err := fetchWant(t, worldTagged(t, files, message), release.Want{Source: source, Version: version, Field: field, Name: name}, nil)
+	refusedAs(t, err, release.TagMessageBad, quoted, strconv.Quote(name))
+	_, err = release.TagStates(model.TagInfo{Annotated: true, Message: message}, name, version)
+	refusedAs(t, err, release.TagMessageBad, quoted, strconv.Quote(name))
+}
+
 // TestABundleWhoseFormatIsNotAnIntegerIsRefused: a bundle whose top-level
 // format is text or a fraction is refused as no plain document, not read as
 // format 0.

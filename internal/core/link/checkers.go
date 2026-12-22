@@ -17,6 +17,10 @@ import (
 // under the Schema port's root.
 const CheckerSchemaName = "v3/checker.schema.json"
 
+// gitName is the name of a repository's own folder, or of the file that stands
+// for one in a linked checkout.
+const gitName = ".git"
+
 // checkerPlaceRE is where a declaration stands: checkers/<name>/checker.yaml,
 // relative to the rulebook's folder.
 var checkerPlaceRE = regexp.MustCompile(`^` + model.CheckersDir + `/([a-z0-9]+(?:-[a-z0-9]+)*)/` + regexp.QuoteMeta(model.CheckerFile) + `$`)
@@ -147,6 +151,9 @@ type CheckerCode struct {
 // own and an import's by reference, and the findings:
 //   - checker code with no declaration: a file under checkers/<name>/ where no
 //     declaration stands, or a file straight under checkers/;
+//   - a .git, a repository's folder or the file that stands for one, anywhere
+//     under checkers/: no release holds one, and nothing below it is read as
+//     checker code;
 //   - a declaration that is refused, at its line;
 //   - the rulebook's own artifact with no tests, or with a tests path that
 //     holds nothing; one declared by reference that holds code;
@@ -169,7 +176,7 @@ type CheckerCode struct {
 // run, and no digest is taken (that is the release's).
 func Checkers(s port.Schema, in CheckerCode) ([]model.Checker, []model.Finding) {
 	var decls []model.Checker
-	var out []model.Finding
+	in, out := apartFromGit(in)
 	for _, f := range in.Files {
 		c, refused := ReadDeclaration(s, f.Path, f.Data)
 		for _, rf := range refused {
@@ -191,6 +198,38 @@ func Checkers(s port.Schema, in CheckerCode) ([]model.Checker, []model.Finding) 
 	out = append(out, overlaid(in.Book, decls, in.Parent)...)
 	out = append(out, bound(in.Book, decls, in.Parent, t, byImport)...)
 	return decls, out
+}
+
+// GitIn is the path at down to its first step that names a .git, by any
+// spelling model.SameName knows, "" where none does. A git tree holds no such
+// path, so a release holds none.
+func GitIn(at string) string {
+	steps := strings.Split(at, "/")
+	i := slices.IndexFunc(steps, func(step string) bool { return model.SameName(step, gitName) })
+	return strings.Join(steps[:i+1], "/")
+}
+
+// apartFromGit is in without what lies in a .git, and a finding for each
+// .git found, once each.
+func apartFromGit(in CheckerCode) (CheckerCode, []model.Finding) {
+	var out []model.Finding
+	var listing []string
+	seen := map[string]bool{}
+	for _, p := range in.Listing {
+		at := GitIn(p)
+		if at == "" {
+			listing = append(listing, p)
+			continue
+		}
+		if !seen[at] {
+			seen[at] = true
+			out = append(out, finding(at, 0, "a repository's own .git stands under "+model.CheckersDir+"/, which no release can hold",
+				"take the .git out: keep the code there as plain files of this rulebook"))
+		}
+	}
+	in.Listing = listing
+	in.Files = slices.DeleteFunc(slices.Clone(in.Files), func(f model.File) bool { return GitIn(f.Path) != "" })
+	return in, out
 }
 
 // declarationPath is where the declaration of the artifact name stands.

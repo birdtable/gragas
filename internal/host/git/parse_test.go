@@ -3,12 +3,15 @@ package git
 import (
 	"errors"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/birdtable/go-gitrun/gitrun"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // A commit's object name and a blob's, for the seeds.
@@ -162,6 +165,43 @@ func FuzzParseTag(f *testing.F) {
 			t.Fatalf("the tag %q passed and names no tag", s)
 		}
 	})
+}
+
+// TestARefusedSourceIsQuotedOnlyWhenItMayBeShown: a source with a password in
+// it is refused with the part that holds it named and what to write instead,
+// and no part of the value, by every read that takes a source; one with none
+// is quoted. Planted failure: the source quoted in parseURL or parseSource.
+func TestARefusedSourceIsQuotedOnlyWhenItMayBeShown(t *testing.T) {
+	t.Parallel()
+	g := &Git{}
+	reads := map[string]func(from string) error{
+		"versions": func(from string) error { _, _, err := g.Versions(t.Context(), from); return err },
+		"fetch":    func(from string) error { _, err := g.fetch(t.Context(), from, "v1.0.0"); return err },
+		"fetched":  func(from string) error { _, err := g.fetched(t.Context(), from, "v1.0.0"); return err },
+		"tag info": func(from string) error { _, err := g.tagInfo(t.Context(), from, "v1.0.0"); return err },
+		"tip":      func(from string) error { _, err := g.TipFile(t.Context(), from, "rulebook.yaml"); return err },
+	}
+	for name, read := range reads {
+		for _, from := range []string{
+			"https://someone:kumquat@host.example/r", "https://someone:kum/quat@host.example/r", "ssh://someone:kum/quat@host.example/r",
+			"https://host.example/r?token=kumquat", "host.example/r?token=kum:quat", "host.example/r?token=kumquat&next=https://x.example",
+			"someone:kumquat@host.example/r", "someone:kum/quat@host.example/r", "http://someone:kumquat@host.example/r",
+		} {
+			err := read(from)
+			if err == nil {
+				t.Errorf("%s: a source with a password in it was taken", name)
+				continue
+			}
+			if said := err.Error(); strings.Contains(said, "kum") || strings.Contains(said, "quat") || strings.Contains(said, "someone") || !strings.Contains(said, "so it is not shown; "+model.SourceMend) {
+				t.Errorf("%s: %s; want the part named, nothing of the value, and the mend", name, said)
+			}
+		}
+		for _, from := range []string{"https://host.example", "host.example/r"} {
+			if err := read(from); err == nil || !strings.Contains(err.Error(), strconv.Quote(from)) {
+				t.Errorf("%s: %v; want %q quoted", name, err, from)
+			}
+		}
+	}
 }
 
 // FuzzParseSource (tests.generated.1): whatever a caller hands as where a

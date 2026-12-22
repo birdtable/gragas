@@ -36,6 +36,12 @@ type cachedRemote struct {
 
 func (c cachedRemote) Sum(context.Context, model.Root) (string, error) { return c.sum, nil }
 
+func (c cachedRemote) SumFiles(_ context.Context, root model.Root) (model.TreeSum, error) {
+	// the digest of each file the copy holds, which it is read by: the
+	// SHA-256 of parts.yaml as the test below writes it
+	return model.TreeSum{Root: root, Fingerprint: c.sum, Files: map[string]string{"parts.yaml": "47543df387a113b6b3f854d65687fe872d007d7ad7cb4c4bf8ae5fc70380da4b"}}, nil
+}
+
 // TestAPinnedReleaseIsReadThroughTheRealTree: the real Tree reads only a root
 // it opened, and the copy the Medium names is a folder of the releases cache,
 // outside the repository. A check in a project pinned to a release reads that

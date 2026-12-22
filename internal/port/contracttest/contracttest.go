@@ -6,8 +6,8 @@
 // adapter does it.
 //
 // The suites that exist are those of the ports whose adapters are built or
-// next: Tree, Writer, Schema, Clock, Assets, Terminal, Trust, Bundles, Steps
-// and the identity method of History. The others arrive with their adapters.
+// next: Tree, Writer, Schema, Clock, Assets, Terminal, Trust, Seals, Bundles,
+// Steps and the identity method of History. The others arrive with their adapters.
 // It is a stand-in: only _test.go files import it.
 package contracttest
 

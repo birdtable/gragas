@@ -64,7 +64,7 @@ func JournalRestore(_ context.Context, ports port.Ports, root model.Root, ask Re
 	i := slices.IndexFunc(runs, func(r model.FileRun) bool { return r.ID == ask.Run })
 	switch {
 	case i < 0:
-		return Restoration{}, fmt.Errorf("%w: %s", ErrNoRun, ask.Run)
+		return Restoration{}, fmt.Errorf("%w: %s", ErrNoRun, ShownWord(ask.Run))
 	case runs[i].Outcome == "":
 		return Restoration{}, fmt.Errorf("%w: %s", ErrRunOpen, ask.Run)
 	}

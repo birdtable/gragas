@@ -28,6 +28,11 @@ type List struct {
 	// whose digest Files gives it, so one read parses it once; nil from a list
 	// that was not made from the tree.
 	Bundle any
+	// FormBytes is the bytes of the file Form names, the bundle or else the
+	// rulebook table, held to the digest of the walk that gave the
+	// fingerprint, so that file is read once and used as it was judged; nil
+	// from a list made with no walk.
+	FormBytes []byte
 }
 
 // Entry is one file of the tree: a path and its digest.

@@ -123,6 +123,9 @@ type Loaded struct {
 	// CommittedAt is the line of the committed_generated key in rulebook.yaml,
 	// 0 when the book has none.
 	CommittedAt int
+	// unread is the identity Book was not given, since a pin of it is named
+	// by an address that is not shown (hiddenPins); nil for any other book.
+	unread *model.RulebookIdentity
 	// at is where the subjects of the contract checks stand, for Contracts.
 	at *positions
 }
@@ -294,6 +297,12 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	id, found, err := readFile(tree, schema, root, idFile, identitySchema, migrations())
 	if err != nil {
 		return out, err
+	}
+	if id != nil && len(found) == 0 {
+		if found = hiddenPins(idFile, id); len(found) > 0 {
+			unread := identityOf(id)
+			out.unread = &unread
+		}
 	}
 	out.Findings = append(out.Findings, found...)
 	if id != nil && len(found) == 0 {

@@ -146,8 +146,8 @@ func TestARowThatSetsAnIdentityColumnIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			_, err := New(files, nil).Load(t.Context(), identityTables(), nil, nil, []model.StoreFile{file("events.jsonl", data)})
-			if !errors.Is(err, port.ErrRulebookRefused) || !errors.Is(err, load.ErrColumnType) || !strings.Contains(err.Error(), "event_id") {
-				t.Fatalf("Load = %v, want a refusal wrapping ErrColumnType and naming event_id", err)
+			if !errors.Is(err, port.ErrRulebookRefused) || !errors.Is(err, load.ErrColumnType) || !strings.Contains(err.Error(), "a value does not fit its column") {
+				t.Fatalf("Load = %v, want a refusal wrapping ErrColumnType that says so", err)
 			}
 		})
 	}

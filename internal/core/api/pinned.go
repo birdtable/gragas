@@ -22,6 +22,9 @@ type pinned struct {
 	// holds this release. It decides nothing: a tag that names another
 	// commit now is a warning (pinnedRelease.moved).
 	commit string
+	// sum is the walk this run already made of the release's copy, the zero
+	// value for none (release.Want.Sum).
+	sum model.TreeSum
 }
 
 func (p pinned) name() string { return p.rulebook + " " + p.version }
@@ -37,7 +40,7 @@ func (p pinned) want() release.Want {
 	if p.role == "previous release" {
 		name = "" // the rulebook's own name is not known to the pin
 	}
-	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit, NeedHash: p.role != "project" && p.role != "previous release"}
+	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit, Sum: p.sum, NeedHash: p.role != "project" && p.role != "previous release"}
 }
 
 // lockCommit is the commit lock holds the tag of the release l pins at, ""

@@ -58,7 +58,7 @@ func (k Kept) cache(ports port.Ports) (project.Cache, bool, error) {
 	}
 	abs := func(r string) string { return k.Abs(strings.TrimPrefix(r, k.Name+"/")) }
 	return project.Cache{Tree: ports.Tree, Owned: ports.Owned, Writer: ports.Writer, Folder: root,
-		Rel: rel, Abs: abs, Version: k.Version, Clock: ports.Clock}, true, nil
+		Rel: rel, Abs: abs, Version: k.Version, Clock: ports.Clock, Seals: ports.Seals}, true, nil
 }
 
 // KeptStale counts the files of the explain index and the config cache a clear

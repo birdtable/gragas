@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
@@ -32,9 +33,9 @@ const LocalSource = "local"
 // a file that is not regular is refused by the port or here, never followed.
 // The add approves nothing: the plan says so and names plugin approve.
 func PluginAddFrom(ctx context.Context, p port.Ports, dir string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
-	root, err := p.Tree.Open(dir)
+	root, dir, err := openTyped(p.Tree, "bundle", dir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("the bundle %s could not be opened: %w", dir, err)
+		return nil, nil, err
 	}
 	folder := path.Clean(string(root))
 	ref := model.PluginRef{Name: path.Base(path.Dir(folder)), Version: path.Base(folder)}
@@ -51,6 +52,34 @@ func PluginAddFrom(ctx context.Context, p port.Ports, dir string, ask model.Chan
 		return nil, nil, err
 	}
 	return PluginAdd(ctx, p, PluginAddAsk{Ask: ask, Ref: ref, Source: source, Files: files, Bounds: bounds})
+}
+
+// typedFolder opens the folder dir as a person typed it, and answers what a
+// refusal calls it, also when it does not open: dir, or for one typed as an
+// address that may not be shown (model.SecretFault), why it is not. The error
+// is the tree's, for such an address without its name.
+func typedFolder(tree port.Tree, dir string) (root model.Root, name string, err error) {
+	root, err = tree.Open(dir)
+	fault := model.SecretFault(dir)
+	if fault == "" {
+		return root, dir, err
+	}
+	name = "(not shown: it " + fault + "; name a folder here, never an address)"
+	if err != nil {
+		// the cause as it is: each caller says which folder
+		return root, name, errors.Join(project.CauseOf(err))
+	}
+	return root, name, nil
+}
+
+// openTyped is typedFolder, its error a sentence in which what names the
+// folder.
+func openTyped(tree port.Tree, what, dir string) (model.Root, string, error) {
+	root, name, err := typedFolder(tree, dir)
+	if err != nil {
+		return "", name, fmt.Errorf("the %s %s could not be opened: %w", what, name, err)
+	}
+	return root, name, nil
 }
 
 // bundleSource is what the lock records of the folder: "file:" and its path

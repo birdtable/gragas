@@ -44,7 +44,7 @@ func TestFetchOfAFirstPinReadsWhatTheTagStates(t *testing.T) {
 		"no space before it":      {tagged("release book 1.0.0\n\nfingerprint:" + other + "\n"), []string{sum, "fingerprint:" + other}},
 		"a v in the first line":   {tagged("release book v1.0.0\n\nfingerprint: " + other + "\n"), []string{sum, "release book v1.0.0"}},
 		"a version alone":         {tagged("v1.0.0\n\nfingerprint: " + sum + "\n"), []string{sum, "v1.0.0"}},
-		"another rulebook":        {tagged(porttest.TagMessage("other", "1.0.0", sum)), []string{sum, "a release of other", "names book"}},
+		"another rulebook":        {tagged(porttest.TagMessage("other", "1.0.0", sum)), []string{sum, `a release of "other"`, `names "book"`}},
 		"an older release's tag":  {tagged(porttest.TagMessage("book", "0.9.0", sum)), []string{sum, "release 0.9.0", "names 1.0.0"}},
 		"another, no fingerprint": {tagged("release book 0.9.0\n"), []string{sum, "release 0.9.0"}},
 		"a lightweight tag":       {seed: func(w *porttest.World) { w.SeedRelease(bookFrom, "v1.0.0", bookFiles()) }},

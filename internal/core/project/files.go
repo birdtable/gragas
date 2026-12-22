@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -201,7 +202,12 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 	seen := map[string]bool{}
 	for i := range out.Withdrawn {
 		l := &out.Withdrawn[i]
-		what := named("withdrawn list", l.Source, i)
+		// a source that is not shown is named by its list's place
+		at := l.Source
+		if model.SecretFault(at) != "" {
+			at = ""
+		}
+		what := named("withdrawn list", at, i)
 		c.str(what, "source", l.Source)
 		c.date(what, "read", l.Read)
 		c.names(what, "releases", l.Releases)
@@ -210,7 +216,7 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 			c.date("the archive", "date", a.Date)
 		}
 		if seen[l.Source] {
-			c.fail("", "withdrawn: the source %s is listed twice: keep one list for it", l.Source)
+			c.fail("", "withdrawn: the source %s is listed twice: keep one list for it", cmp.Or(at, fmt.Sprintf("of list %d", i+1)))
 		}
 		seen[l.Source] = true
 		l.Releases = some(l.Releases)

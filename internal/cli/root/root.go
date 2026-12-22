@@ -189,10 +189,10 @@ func exitFor(err error) int {
 	return exit.Usage
 }
 
-// addressLeftOut stands for the run's own command in an ending, where its
-// --from address is left out: no line to paste, since a mark in the address's
+// addressLeftOut stands for the run's own command in an ending, where an
+// address in it is left out: no line to paste, since a mark in the address's
 // place would be read as one.
-const addressLeftOut = "the same command (its --from address is left out here: write it without a password or token)"
+const addressLeftOut = "the same command (an address in it is left out here: write it without a password or token)"
 
 // Execute runs the tree once and returns the process exit code. main is the
 // only caller that exits.

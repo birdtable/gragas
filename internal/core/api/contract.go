@@ -114,7 +114,9 @@ func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
 // ContractFixture writes the fixture's documents into the folder out, which
 // must exist, under the root lock and each by the Writer's replace, and
 // nothing outside out. It is a report write: no plan, no journal and no
-// history line. Without apply it lists what it would write and writes nothing.
+// history line. Without apply it lists what it would write and writes nothing,
+// and opens out only when it is typed as an address that may not be shown: such
+// a folder is named only when it is there.
 func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) (model.ContractFixture, error) {
 	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: out, Files: []string{}}
 	files, err := contract.Fixture(p.Assets)
@@ -124,15 +126,19 @@ func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) 
 	for _, f := range files {
 		res.Files = append(res.Files, f.Path)
 	}
-	if !apply {
+	if !apply && model.SecretFault(out) == "" {
 		return res, nil
 	}
-	root, err := p.Tree.Open(out)
+	root, name, err := typedFolder(p.Tree, out)
 	if err != nil {
+		res.Out, out = name, name
 		if errors.Is(err, fs.ErrNotExist) {
 			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", out, err)
 		}
 		return res, fmt.Errorf("%s could not be opened: %w", out, err)
+	}
+	if !apply {
+		return res, nil
 	}
 	hold, err := p.Lock.Take(ctx, root, model.RootLock)
 	if err != nil {

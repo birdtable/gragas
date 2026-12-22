@@ -1,0 +1,3 @@
+kind: Fixed
+body: "When a line of a rulebook's table file is not loaded, the message names the file and the line, and leaves out the reason as the reader or the database gave it, since that may repeat what the line holds. Where gragas knows the kind of fault, it says so in its own words, such as `a value does not fit its column`; it no longer names the column, the member or the key."
+time: 2026-12-22T19:00:00Z

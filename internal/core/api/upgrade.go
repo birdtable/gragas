@@ -175,6 +175,8 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upg
 	if err := ctx.Err(); err != nil {
 		return upgrading{}, err
 	}
+	// neither a version nor a hash is ever an address: each is refused below
+	ua.Version, ua.ContentHash = ShownWord(ua.Version), ShownWord(ua.ContentHash)
 	pask := ua.Project
 	if pask.Files.Lock == "" {
 		return upgrading{}, errors.New("the command names no lock file")

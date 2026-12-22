@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3757dd9001ad79ff13388f89816d350c0ea7473b4645dee46ba3777759843240`
+Listing digest: `sha256:21c6f4bcc4a0b00c2776d58bd31710f295a4759f47da405c871584ea627c01cf`
 
-Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
+Listing sum: `fd4b1fa50b8fb83605e2a257c45142283ccabdb7367860ad75cc13f6d660e76a`
 
 ## internal/port
 
-177 exported names.
+182 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -36,7 +36,7 @@ Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 - `Definition` (type) **experimental**: `struct{Name string; Query string}` - A Definition is a named SELECT the core keeps over the tables, so a question it asks often is written once and read by its name.
 - `Dependencies` (type) **experimental**: `interface{}` - Dependencies reads the dependencies a root's project names in its manifests.
 - `Dependencies.Read` (method) **experimental**: `func(root model.Root, path string) ([]model.Dependency, error)` - Read answers the dependencies the manifest at path names, slash-separated and relative to root: one row for each, in the order its file gives them or, where a file has no order, by name.
-- `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, FileJournal and Lock answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
+- `ErrCarried` (var) **experimental** - ErrCarried is what each method of Trust, FileJournal, Lock and Seals answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
 - `ErrClosed` (var) **experimental** - ErrClosed is what a method of a Rulebook answers after Close.
 - `ErrContract` (var) **experimental** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
 - `ErrDigest` (var) **experimental** - ErrDigest is what Open's error matches when a digest does not hold: the module's is not the one its manifest names, or the bundle's is not the one the lock holds.
@@ -130,12 +130,13 @@ Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 - `Plugins.List` (method) **experimental**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
 - `Plugins.Open` (method) **experimental**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
 - `Plugins.Try` (method) **experimental**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
-- `Ports` (type) **experimental**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
+- `Ports` (type) **experimental**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`; Seals Seals `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
 - `Readers` (type) **experimental**: `struct{Medium Medium; Remote Remote}` - Readers is the two ports a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Discard` (method) **experimental**: `func(ctx context.Context, root model.Root) error` - Discard removes from the releases cache the folder at root, an absolute folder Medium.Release or Medium.Held answered, and everything in it, so a later Release places the version's files afresh and Held answers ErrNotFetched until then.
 - `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Medium.Release or Medium.Held answered, or a Sandbox.Prepare's Root, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
+- `Remote.SumFiles` (method) **experimental**: `func(ctx context.Context, root model.Root) (model.TreeSum, error)` - SumFiles answers, from one walk of the tree at root, the fingerprint Sum answers and the sha256 of the bytes of each file that fingerprint covers, 64 lowercase hex digits by the file's path, so a caller that goes on to use the files holds each to it with no second walk.
 - `Remote.TagFolder` (method) **experimental**: `func(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)` - TagFolder stores folder, an absolute folder that may lie outside root's work tree, in the repository at root: one commit whose tree is every file under folder, whose one parent is the commit HEAD names (none when there is no commit yet), whose author and committer are the identity the repository commits as, and whose message is message; and the annotated tag name on that commit, holding message, by the same identity.
 - `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
 - `Rulebook` (type) **experimental**: `interface{}` - Rulebook is one store, loaded and read only: nothing a caller sends changes a row or a file.
@@ -155,6 +156,10 @@ Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 - `Sandbox.Sweep` (method) **experimental**: `func() (removed int, inUse []string, err error)` - Sweep removes every scratch folder Prepare made that no run holds (each an absolute folder), and every file in it, and answers how many folders it removed and the folders it left because a run holds them.
 - `Schema` (type) **experimental**: `interface{}` - Schema checks a document against a JSON Schema.
 - `Schema.Check` (method) **experimental**: `func(name string, doc []byte) ([]model.Problem, error)` - Check validates doc, one JSON document, against the schema named name, such as "rules.schema.json".
+- `Seals` (type) **experimental**: `interface{}` - Seals keeps the digest of each file gragas keeps in its cache folder, in this account's state folder and never beside the file: whoever can write the cache folder can make a file there that fits every line in it, and cannot make the digest kept here fit it.
+- `Seals.KeepOnly` (method) **experimental**: `func(names []string) error` - KeepOnly forgets every digest but those of the files names lists, each slash-separated as Seal takes one, in any order; nil forgets them all.
+- `Seals.Seal` (method) **experimental**: `func(name string, d model.Digest) error` - Seal keeps d, "sha256:" and sixty-four lower-case hexadecimal digits, as the digest of the whole content of the file at the slash-separated name, in place of the one kept before it.
+- `Seals.Sealed` (method) **experimental**: `func(name string) (model.Digest, error)` - Sealed answers the digest kept for the file at the slash-separated name, in the form Seal takes.
 - `SoleName` (const) **experimental**: `Names = iota` - SoleName reads a file only by its one name, and refuses one with more.
 - `StepRunner` (type) **experimental**: `interface{}` - StepRunner is the steps of one read, bound to one scope (Steps.Bind): the manifest's grants, the root, the scratch folder and the floor.
 - `StepRunner.Granted` (method) **experimental**: `func(s plugin.Step) error` - Granted answers nil for a read, and for a run whose program is one of the manifest's grants; one that is not matches ErrGrant.
@@ -204,7 +209,7 @@ Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 
 ## internal/model
 
-844 exported names.
+849 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -882,6 +887,7 @@ Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 - `Scratch` (type) **experimental**: `struct{Dir string; Made string; Root Root; Level Level; Seconds int; MemoryMiB int; Linked string; LinkedAbove []string}` - Scratch is a prepared folder and the level it reached.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
+- `SecretFault` (func) **experimental**: `func(source string) string` - SecretFault is which part of source holds what only a secret would, "" when none does and source may be shown: a query, a fragment or a percent sign (where a token is written, or a secret is spelled out of sight), or an @.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
 - `Setting` (type) **experimental**: `struct{Value int; From SettingSource}` - Setting is one setting in force.
 - `SettingCopyThreshold` (const) **experimental**: `= "copy_threshold_rows"` - SettingCopyThreshold is the number of rows of a rulebook at which the store starts to keep a copy of it.
@@ -908,12 +914,14 @@ Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 - `ShapeObject` (const) **experimental**: `Shape = "object"` - ShapeObject is an object at a place in the file: each member is an entry, its name the key.
 - `Shapes` (func) **experimental**: `func() []Shape` - Shapes is the closed set.
 - `Should` (const) **experimental**: `Strength = "should"` - The three strengths.
+- `ShownRow` (func) **experimental**: `func(row []string) string` - ShownRow is a row of a BrokenCheck as a person reads it, on one line: a cell whose value SecretFault finds a fault in is "(not shown)", and the others stay, so the row can still be found.
 - `Source` (type) **experimental**: `` struct{Slug string `json:"slug"`; Kind SourceKind `json:"kind"`; Title string `json:"title"`; Locator string `json:"locator"`; Attribution string `json:"attribution,omitempty"`; Verified string `json:"verified,omitempty"`} `` - Source is a thing the rules cite.
 - `SourceDecisionRecord` (const) **experimental**: `SourceKind = "decision-record"` - The seven kinds of source.
 - `SourceGuide` (const) **experimental**: `SourceKind = "guide"` - The seven kinds of source.
 - `SourceIncident` (const) **experimental**: `SourceKind = "incident"` - The seven kinds of source.
 - `SourceKind` (type) **experimental**: `string` - SourceKind is what a source is.
 - `SourceKinds` (func) **experimental**: `func() []SourceKind` - SourceKinds is the closed set.
+- `SourceMend` (const) **experimental**: `= "write an ssh:// source, with the login by the settings' programs.ssh, or a clone's absolute path"` - SourceMend is what to write instead of a source that is not shown.
 - `SourceOwnDecision` (const) **experimental**: `SourceKind = "own-decision"` - The seven kinds of source.
 - `SourceStandard` (const) **experimental**: `SourceKind = "standard"` - The seven kinds of source.
 - `SourceStudy` (const) **experimental**: `SourceKind = "study"` - The seven kinds of source.
@@ -982,6 +990,8 @@ Listing sum: `fcca19b5b9ec24764a7cca54d3629c69991037d315e3174c8e504f551ea4b844`
 - `ToolRow` (type) **experimental**: `` struct{Tool string `json:"tool"`; Tested string `json:"tested,omitempty"`; Plugin *ToolPlugin `json:"plugin,omitempty"`; Entries []ToolEntryRow `json:"entries"`} `` - ToolRow is one tool: the version the rulebook's tested set names for it, the installed plugin that serves it, and the entries its rules hold.
 - `ToolsListing` (type) **experimental**: `` struct{Dir string `json:"dir"`; Rules int `json:"rules"`; Rows []ToolRow `json:"rows"`; Checkers []CheckerRow `json:"checkers,omitempty"`} `` - ToolsListing is the tools of a rulebook.
 - `Tracked` (const) **experimental**: `Scope = "tracked"` - Tracked is the files the root's history holds.
+- `TreeSum` (type) **experimental**: `struct{Root Root; Fingerprint string; Files map[string]string}` - TreeSum is what one walk of a release's folder answers: the fingerprint of the tree and the digest of each file it was made from.
+- `TreeSumOf` (func) **experimental**: `func(root Root, fingerprint string, listing []byte) TreeSum` - TreeSumOf is the walk of root that gave fingerprint, read from the listing go-files' treesum hashes: a line for each entry, its kind, its path and, for a file, the hex of its bytes, tabs between.
 - `Trial` (const) **experimental**: `Status = "trial"` - The four statuses.
 - `Truth` (type) **experimental**: `string` - Truth is what the proof says of one binding: the result of its pair, as the proof grid holds it (spec 17.5).
 - `TruthFail` (const) **experimental**: `Truth = "fail"` - The four cells of the proof grid.
@@ -2174,3 +2184,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `70175ea0751a7862fd1da97532b19a38b4898a7c6008fa631c289c597e2cf970` model.Prepare gains Above, the further folders linked into a scratch folder beside Resolve, and model.Scratch gains LinkedAbove, the folders they point at, which a step at the sandboxed level is granted read-only as Linked is; experimental
 - step `b4046dc155a7d805801bb5d9438c903eb1206c6426b4b48350c1d2057078b1dd` model.Scratch gains Made, the folder Prepare made where Dir is a folder of it that a step starts in: a step at the sandboxed level may write Made whole; experimental
 - step `dbf1d1dbd4873b87050c9f662e07b8ee0e004cba85c2f0ecd11e8a29cfc83fbf` port gains LinkedError, the ErrLinked that Tree.Within answers, with where the link leads in its field To, so that no caller reads it from the text. Experimental.
+- step `60ee7e9cac6dac822d18fbfe11a8de680afa4c9084cc3e8eef9b2ab9f476613d` model gains SecretFault, which part of a source keeps it from being shown, and SourceMend, what a refusal says to write instead. Experimental.
+- step `3363ac42fc02f4f7dfd8e418bd6fa1d2995b97dde14f69d2ea5cbdfc5477fb82` model gains ShownRow, a row of a BrokenCheck as a refusal and a finding say it. Experimental.
+- step `cc5cb1e559b01d9fa934ba973bbbc76c5b79cd63dab6509e0fd9edd29b71a800` port.Remote gains SumFiles, a tree's content hash with the digest of each file it was made from, and model gains TreeSum, its answer, and TreeSumOf, which reads it from the listing the hash is made of: a pinned release is walked once in a run, and a file of it is used only with the bytes that walk judged. Experimental.
+- step `9fd2292a4f82d4a6053f3d54e61a5e17a3ead411dfc35060fda9ee18d35c2a67` port gains Seals, the digests of the files kept in the cache folder, each under the file's kind and root, and Ports its field, which a caller that fills Ports has to fill: a kept explain index or config set is used only as gragas wrote it. Experimental.

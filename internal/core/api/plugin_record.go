@@ -157,14 +157,14 @@ func firstPlan(in plugin.PlanRequest, op plugin.Op) plugin.PlanRequest {
 // recordFolder reads where the author's folder is: <name>/<version>, in the
 // project or outside it, and not the installed copy.
 func recordFolder(p port.Ports, ask PluginRecordAsk) (recordPlace, *model.Refusal, error) {
-	root, err := p.Tree.Open(ask.Dir)
+	root, dir, err := openTyped(p.Tree, "bundle", ask.Dir)
 	if err != nil {
-		return recordPlace{}, nil, fmt.Errorf("the bundle %s could not be opened: %w", ask.Dir, err)
+		return recordPlace{}, nil, err
 	}
 	folder := path.Clean(string(root))
 	ref := model.PluginRef{Name: path.Base(path.Dir(folder)), Version: path.Base(folder)}
 	if ref.Name == "." || ref.Name == "/" || ref.Version == "." || ref.Version == "/" {
-		return recordPlace{}, nil, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", ask.Dir)
+		return recordPlace{}, nil, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", dir)
 	}
 	rel, err := p.Tree.Within(ask.Ask.Root, folder)
 	switch {
@@ -174,9 +174,9 @@ func recordFolder(p port.Ports, ask PluginRecordAsk) (recordPlace, *model.Refusa
 		return recordPlace{}, nil, fmt.Errorf("where the bundle %s lies in the project could not be told: %w", folder, err)
 	}
 	if rel != "" && rel == pluginbundle.FolderOf(ref) {
-		return recordPlace{}, newRefusal(model.Refused, "the folder "+ask.Dir+" is the installed copy, and a recording is never written into it: its digest is the lock's", recordLine(ask)), nil
+		return recordPlace{}, newRefusal(model.Refused, "the folder "+dir+" is the installed copy, and a recording is never written into it: its digest is the lock's", recordLine(ask)), nil
 	}
-	return recordPlace{ref: ref, root: root, dir: ask.Dir}, nil, nil
+	return recordPlace{ref: ref, root: root, dir: dir}, nil, nil
 }
 
 // guardModule refuses, before any step runs, a folder whose plugin.wasm is
@@ -200,7 +200,7 @@ func guardModule(ctx context.Context, p port.Ports, ask PluginRecordAsk, place r
 	}
 	return newRefusal(model.Refused,
 		fmt.Sprintf("the plugin.wasm in %s is %s and the installed %s@%s holds %s: a recording sits beside the module that made it", place.dir, folderSum, place.ref.Name, place.ref.Version, installedSum),
-		ask.pasted([]string{"gragas", "plugin", "add", place.dir, "--apply"}, "gragas plugin add --help"))
+		ask.pasted([]string{"gragas", "plugin", "add", ask.Dir, "--apply"}, "gragas plugin add --help"))
 }
 
 // recordInput is what a recording reads from the project: the scratch folder

@@ -145,6 +145,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Store: hoststore.New(tableFiles(), cfg.Mounts, coreapi.StoreFill()...),
 
 		FileJournal: countingFileJournal{FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts}, b: b, w: writer},
+		Seals:       hostfs.Seals{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts},
 	}
 }
 

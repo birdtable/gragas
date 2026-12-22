@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -126,17 +126,15 @@ func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model
 	}
 	var files []model.StoreFile
 	for _, name := range names {
-		want, ok := listed[name]
-		if !ok {
+		if _, ok := listed[name]; !ok {
 			continue
 		}
-		data, err := tree.ReadWithin(held.Root, name, release.MaxFile, port.AnyName)
-		if err != nil {
-			return nil, fmt.Errorf("read %s of the release: %w", name, err)
+		data, err := listedFile(tree, held, name, "")
+		if _, refused := errors.AsType[*release.Refused](err); refused {
+			return nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, pin.Version, pin.Rulebook), Err: err}
 		}
-		if digest.Hex(data) != want {
-			return nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, pin.Version, pin.Rulebook),
-				Err: &release.Refused{Cause: release.FileChanged, Msg: name + " changed"}}
+		if err != nil {
+			return nil, err
 		}
 		files = append(files, model.StoreFile{Name: name, Data: data})
 	}
@@ -154,5 +152,10 @@ func wholeBook(ctx context.Context, rb port.Rulebook) error {
 	if len(got.Rows) == 0 {
 		return nil
 	}
-	return &queryNotReady{msg: fmt.Sprintf("the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", cell[string](got.Rows[0][0]))}
+	// a release's tables are another party's: a name there may be an address
+	from := cell[string](got.Rows[0][0])
+	if model.SecretFault(from) != "" {
+		from = "another one (its name is not shown)"
+	}
+	return &queryNotReady{msg: fmt.Sprintf("the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", from)}
 }

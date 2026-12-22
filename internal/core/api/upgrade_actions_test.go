@@ -95,7 +95,7 @@ func TestAnUpgradeWhoseChangelogCannotBeReadEnds(t *testing.T) {
 }
 
 // TestAnUpgradeWhoseChangelogChangesAfterItsCheckIsRefused: the changelog is read
-// again after the release was held to its fingerprint, and one that is not the
+// after the release was held to its fingerprint, and one that is not the
 // bytes that were held is refused. Risk: actions shown that the release never
 // gave.
 func TestAnUpgradeWhoseChangelogChangesAfterItsCheckIsRefused(t *testing.T) {

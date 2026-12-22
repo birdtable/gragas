@@ -90,7 +90,7 @@ func TestARefusedLoadIsReadAgainRowByRow(t *testing.T) {
 				}
 				return
 			}
-			want := fmt.Sprintf("line %d:", bad)
+			want := fmt.Sprintf(": line %d was not loaded", bad)
 			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"parents.jsonl"`) || !strings.Contains(err.Error(), want) || exact != 1 {
 				t.Fatalf("err %v, exact %d; want a refusal that says %q", err, exact, want)
 			}

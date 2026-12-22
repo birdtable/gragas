@@ -166,7 +166,7 @@ func refusedTables(dir string, files []model.StoreFile, checks []port.TableCheck
 			if line == 0 {
 				return whole
 			}
-			out = append(out, tableFinding(dir, name, line, fmt.Sprintf("the check %q found this row: %s", b.Check, strings.Join(row, " ")), ""))
+			out = append(out, tableFinding(dir, name, line, fmt.Sprintf("the check %q found this row: %s", b.Check, model.ShownRow(row)), ""))
 		}
 		if b.More > 0 {
 			out = append(out, tableFinding(dir, name, 0, fmt.Sprintf("the check %q found %d more rows", b.Check, b.More), ""))

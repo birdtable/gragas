@@ -164,7 +164,7 @@ func runRestore(ctx context.Context, s kit.Session, run string) int {
 	got, err := s.JournalRestore(ctx, run)
 	switch {
 	case errors.Is(err, coreapi.ErrNoRun):
-		return s.End(kit.Ending{Word: model.Refused, What: "the journal holds no run " + run, Next: "gragas journal list"})
+		return s.End(kit.Ending{Word: model.Refused, What: "the journal holds no run " + coreapi.ShownWord(run), Next: "gragas journal list"})
 	case errors.Is(err, coreapi.ErrRunOpen):
 		return s.End(kit.Ending{Word: model.Refused, What: "run " + run + " has no close, so it is still open and its files may be half written", Next: recoverLine})
 	case errors.Is(err, coreapi.ErrNoLine):
