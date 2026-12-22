@@ -63,11 +63,11 @@ func oldManifestAbove(tree port.Tree, l project.Loaded, name, rel string) error 
 	if name == "" {
 		return nil
 	}
-	for dir := path.Clean(rel); ; dir = path.Dir(dir) {
+	for dir := rel; ; dir = path.Dir(dir) {
 		old := path.Join(dir, yamlName(name))
 		if _, err := tree.Stat(l.Root, old); err == nil {
-			return projectNotReady(&project.FileError{Finding: project.Finding{Path: old,
-				Msg: fmt.Sprintf("is not read any more: %s", carryOver(old, path.Join(dir, name)))}})
+			return projectNotReady(&project.FileError{Path: old,
+				Msg: fmt.Sprintf("is not read any more: %s", carryOver(old, path.Join(dir, name)))})
 		}
 		if dir == "." || dir == l.Folder {
 			return nil

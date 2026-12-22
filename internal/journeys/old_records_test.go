@@ -3,6 +3,7 @@ package journeys
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -77,6 +78,20 @@ func TestAnOldManifestIsNamed(t *testing.T) {
 	}
 	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 1,
 		".gragas/manifest.yaml", "lib/.gragas/manifest.yaml", "is not read any more", "lib/.gragas/manifest.json")
-	ends(t, "explain below a package", run(t, dir, env, "explain", "lib/main.go"), 3, "lib/.gragas/manifest.yaml", "is not read any more")
-	ends(t, "explain below the root", run(t, dir, env, "explain", "main.go"), 3, ".gragas/manifest.yaml", "is not read any more")
+	ends(t, "explain below a package", run(t, dir, env, "explain", "lib/main.go"), 4, "lib/.gragas/manifest.yaml", "is not read any more")
+	ends(t, "explain below the root", run(t, dir, env, "explain", "main.go"), 4, ".gragas/manifest.yaml", "is not read any more")
+}
+
+// TestAFailOnThatNamesNoKindIsAUsageError: the run says which kinds there are
+// and what to type, and nothing about its own closing.
+// Risk: a typed flag ends in an error that reads as a fault of gragas.
+func TestAFailOnThatNamesNoKindIsAUsageError(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	dir := projectRepo(t, "gate")
+	r := run(t, dir, env, "check", "--fail-on", "no-such-kind")
+	ends(t, "check --fail-on no-such-kind", r, 2, `"no-such-kind"`, "which is no kind of finding", "unread-record", "gragas help check")
+	if strings.Contains(flat(r.stdout+r.stderr), "could not say how it ended") {
+		t.Errorf("the run speaks of its own closing:\n%s%s", r.stdout, r.stderr)
+	}
 }
