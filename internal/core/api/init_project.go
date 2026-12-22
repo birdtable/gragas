@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -36,6 +37,8 @@ type ProjectInit struct {
 	// only the one row that names the tools it made no line for; init writes
 	// none of it.
 	Wiring model.ProjectWiring
+	// replaced is the pin the plan replaces, nil when there is none.
+	replaced *model.Pin
 }
 
 const (
@@ -46,7 +49,11 @@ const (
 
 // pin is the pin this form writes.
 func (f ProjectInit) pin() model.Pin {
-	return model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash}
+	if f.replaced != nil {
+		pin.KeyFingerprint = f.replaced.KeyFingerprint
+	}
+	return pin
 }
 
 // projectInitFiles are the files the project form writes: the pin, the lock,
@@ -122,7 +129,9 @@ func (f ProjectInit) Check(p port.Ports) error {
 // made of: the pin, the state file and the lock, which names the resolved
 // release and the digest of each of its files. Its yes is one line appended to the
 // project's history, the run's last step. It writes nothing else, and a
-// project that already has any of the three is not this command's to change. A
+// project that already has any of the three is not this command's to change,
+// but for a pin written by hand to the rulebook's source (SourcePin), which
+// the plan names and replaces, leaving a state file that is there. A
 // release the cache does not hold is fetched only when rs.Fetch says so,
 // which the command sets for a dry run too, the fetch going to the releases
 // cache and not into the project; the refusal of
@@ -143,6 +152,10 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		f, err := f.replacing(ctx, p, root)
+		if err != nil {
+			return model.Plan{}, err
+		}
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, err
@@ -158,7 +171,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		same, err := heldAlready(inputs, targets)
+		same, err := f.held(inputs, targets)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -217,6 +230,16 @@ func projectInitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
 	return out, nil
 }
 
+// digestIn is the digest file had when inputs were read, empty when it was not
+// there.
+func digestIn(inputs []model.Input, file string) model.Digest {
+	i := slices.IndexFunc(inputs, func(in model.Input) bool { return in.Path == file })
+	if i < 0 {
+		return ""
+	}
+	return inputs[i].Digest
+}
+
 func projectSummary(f ProjectInit, file string) string {
 	if file == projectPinPath {
 		return "the rulebook followed: " + f.Rulebook + " " + f.Version
@@ -242,13 +265,20 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 	if err != nil {
 		return nil, model.Plan{}, fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
-	targets := []model.Target{
-		{Path: projectPinPath, Data: pin},
-		{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})},
+	targets := []model.Target{{Path: projectPinPath, Data: pin}}
+	if f.replaced != nil {
+		targets[0].Before = digestIn(inputs, projectPinPath)
+	}
+	if f.replaced == nil || digestIn(inputs, projectStatePath) == "" {
+		targets = append(targets, model.Target{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})})
 	}
 	pl := model.Plan{Inputs: inputs}
 	for _, t := range targets {
-		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)})
+		c := model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)}
+		if t.Path == projectPinPath && f.replaced != nil {
+			c.Before = "the rulebook followed: " + f.replaced.Rulebook + " " + f.replaced.Version
+		}
+		pl.Delta.Changes = append(pl.Delta.Changes, c)
 	}
 	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of each of its files"})
 	data, err := project.WriteLockRecord(lock)
@@ -260,6 +290,9 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s", f.Rulebook, f.Version, f.Source, f.ContentHash),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
+	if f.replaced != nil {
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedLines(f.replaced)...)
+	}
 	if len(plugins) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
 	}

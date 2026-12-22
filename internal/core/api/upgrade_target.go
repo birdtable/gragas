@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // upgradeTarget is the release chosen, and how, in the plan's words.
@@ -47,6 +48,24 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string) er
 		return olderTarget(l, l.Pin.Version, "the release "+l.PinPath+" names", lock.ReleaseVersion(), file)
 	}
 	return nil
+}
+
+// unlocked is the stop of a project with no lock: that its pin names the
+// rulebook's source, which init replaces, when the release holds no bundle;
+// that the release is refused, when it is not the one pinned; and otherwise
+// noLock, which holds whatever the release is.
+func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, noLock error) error {
+	source, err := holdsSource(ctx, p, rs, l.Pin, l.PinPath)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case source:
+		return notReadyUpgrade(project.InitLine, "release %s of %s, which %s names, holds no bundle: %s sets the project up on a built release",
+			l.Pin.Version, l.Pin.Rulebook, l.PinPath, project.InitLine)
+	case RefusedRelease(err):
+		return refusedUpgrade(holdHint(sourceOf(l.Pin, l.PinPath)), "%v", err)
+	}
+	return noLock
 }
 
 // olderTarget is the stop of a target older than the release the lock in file

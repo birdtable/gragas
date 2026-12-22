@@ -1,0 +1,148 @@
+package coreapi_test
+
+import (
+	"maps"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// sourceTree is a rulebook's source, as a tag made before gragas release holds
+// it: no bundle.
+func sourceTree() map[string]string {
+	return map[string]string{"rulebook.yaml": "format: 3\nname: fixture-parent\n"}
+}
+
+const signingKey = "SHA256:" + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+// handPin is a pin written by hand to version 0.8.0 of the stand-in, held to
+// hash.
+func handPin(hash string) string {
+	return `{"content_hash":"` + hash + `","format":1,"key":"` + signingKey + `","rulebook":"fixture-parent","source":"` + bookFrom +
+		`","tags":["part:base","kind:library"],"version":"0.8.0"}` + "\n"
+}
+
+// pinnedByHand is projectInitWorld with files in the project, and a tag v0.8.0
+// at the source that holds tree.
+func pinnedByHand(t *testing.T, tree, files map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
+	t.Helper()
+	w, _, f := projectInitWorld(t, standIn(t))
+	w.SeedAnnotatedRelease(bookFrom, "v0.8.0", "fixture-parent", tree)
+	return w, w.Seed("proj", files), f
+}
+
+func heldFiles(t *testing.T, w *porttest.World, root model.Root) map[string]string {
+	t.Helper()
+	held := map[string]string{}
+	for _, p := range filesOf(t, w, root) {
+		held[p], _ = w.File(root, p)
+	}
+	return held
+}
+
+// TestProjectInitReplacesAPinOfTheRulebooksSource: a pin written by hand to a
+// tag that holds the source and no bundle, in a project with no lock, is
+// replaced. The plan names the pin that goes, with its parts, its kinds and
+// its key, and writes nothing; the yes writes the pin and the lock at the
+// built release, keeps the key, and leaves the state file as it is.
+// Risk: a pin lost with nothing said of it, or a key dropped in silence.
+func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
+	t.Parallel()
+	const state = "format: 2\n# kept\n"
+	w, root, f := pinnedByHand(t, sourceTree(), map[string]string{
+		".gragas/pin.json": handPin(porttest.TreeSum(sourceTree())), ".gragas/state.yaml": state,
+	})
+	before := heldFiles(t, w, root)
+	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	if !ok {
+		t.Fatalf("no plan: %+v", out)
+	}
+	var said strings.Builder
+	for _, s := range out.Plan.Sections {
+		said.WriteString(strings.Join(s.Lines, "\n") + "\n")
+	}
+	for _, want := range []string{"the pin it replaces: fixture-parent 0.8.0", "its parts base", "its kinds library", "no bundle", signingKey} {
+		if !strings.Contains(said.String(), want) {
+			t.Errorf("the plan lacks %q:\n%s", want, said.String())
+		}
+	}
+	if !maps.Equal(heldFiles(t, w, root), before) {
+		t.Fatal("the plan changed the project's files")
+	}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done || done.Nothing {
+		t.Fatalf("ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	now := heldFiles(t, w, root)
+	pin, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(now[".gragas/pin.json"]))
+	if err != nil || pin.Version != "0.9.0" || pin.ContentHash != f.ContentHash || pin.KeyFingerprint != signingKey {
+		t.Errorf("the pin written = %+v, %v", pin, err)
+	}
+	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(now[".gragas/lock.json"]))
+	if err != nil || lock.Version != "0.9.0" {
+		t.Errorf("the lock written = %+v, %v", lock, err)
+	}
+	if now[".gragas/state.yaml"] != state {
+		t.Errorf("the state file is now %q", now[".gragas/state.yaml"])
+	}
+}
+
+// TestProjectInitReplacesNoOtherPin: a pin beside a lock, one of a built
+// release, one whose tree is not the one pinned, one that cannot be read, one
+// of a folder and one gragas refuses are each left as they are, and so is a
+// pin of the source when the form names another rulebook.
+// Risk: init as a way round the content hash, or round upgrade and switch.
+func TestProjectInitReplacesNoOtherPin(t *testing.T) {
+	t.Parallel()
+	sum := porttest.TreeSum(sourceTree())
+	built, builtSum := parentRelease(standIn(t))
+	for name, c := range map[string]struct {
+		tree  map[string]string
+		pin   string
+		lock  string
+		other string // the rulebook the form names, when not the pin's
+		again bool   // the form names the pinned release
+		says  string
+	}{
+		"a lock beside it":    {tree: sourceTree(), pin: handPin(sum), lock: "{}\n", says: "already there"},
+		"a built release":     {tree: built, pin: handPin(builtSum), says: "already there"},
+		"another tree":        {tree: sourceTree(), pin: handPin("t2:" + strings.Repeat("0", 64)), says: "hash-mismatch"},
+		"a release not there": {tree: sourceTree(), pin: strings.Replace(handPin(sum), "0.8.0", "0.7.0", 1), says: "0.7.0"},
+		"a folder":            {tree: sourceTree(), pin: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n", says: "already there"},
+		"a pin refused":       {tree: sourceTree(), pin: "x", says: "already there"},
+		"another rulebook":    {tree: sourceTree(), pin: handPin(sum), other: "elsewhere", says: "is a switch"},
+		"the same release":    {tree: sourceTree(), pin: handPin(sum), again: true, says: "is set up on a built release"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{".gragas/pin.json": c.pin}
+			if c.lock != "" {
+				files[".gragas/lock.json"] = c.lock
+			}
+			w, root, f := pinnedByHand(t, c.tree, files)
+			if c.other != "" {
+				f.Rulebook = c.other
+			}
+			if c.again {
+				f.Version, f.ContentHash = "0.8.0", ""
+			}
+			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+			said := ""
+			if out.Refusal != nil {
+				said = out.Refusal.Observed()
+			}
+			if out.Cause != nil {
+				said += out.Cause.Error()
+			}
+			if out.Word == model.Done || !strings.Contains(said, c.says) {
+				t.Errorf("ends %s, saying %q, want it to say %q", out.Word, said, c.says)
+			}
+			if got := heldFiles(t, w, root); !maps.Equal(got, files) {
+				t.Errorf("the project now holds %v", got)
+			}
+		})
+	}
+}

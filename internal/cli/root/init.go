@@ -104,7 +104,10 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	case PlaceRulebook, PlaceBoth:
 		return s.end(ending{word: model.NotReady, what: "already a rulebook: this folder holds its identity file", next: "gragas validate"})
 	case PlaceProject:
-		return s.end(ending{word: model.NotReady, what: "already pinned: this folder follows a rulebook", next: "gragas status"})
+		if f.kind == "" || f.kind == kindProject {
+			return s.initProject(ctx, cmd, f, true)
+		}
+		return s.alreadyPinned()
 	case PlaceNeither:
 	}
 	if f.kind == "" {
@@ -117,7 +120,7 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	switch f.kind {
 	case kindRulebook:
 	case kindProject:
-		return s.initProject(ctx, cmd, f)
+		return s.initProject(ctx, cmd, f, false)
 	default:
 		return s.usage("--kind is project or rulebook, not "+f.kind, initRulebook, "gragas init --kind project")
 	}

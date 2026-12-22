@@ -166,6 +166,9 @@ func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (
 	}
 	lockFile := path.Join(l.Folder, pask.Files.Lock)
 	if err := upgradable(l, rec.Lock, lockFile, ua.Version); err != nil {
+		if rec.Lock == nil && l.Pin.Version != "" {
+			err = unlocked(ctx, p, pask.Releases, l, err)
+		}
 		return upgrading{}, err
 	}
 	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash}
