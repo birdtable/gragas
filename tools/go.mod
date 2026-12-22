@@ -56,10 +56,10 @@ require (
 	github.com/aws/smithy-go v1.28.1 // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/bgentry/go-netrc v0.0.0-20140422174119-9fd32a8b3d3d // indirect
-	github.com/birdtable/go-files v0.22.0 // indirect
-	github.com/birdtable/go-gitrun v0.3.9 // indirect
-	github.com/birdtable/go-proc v0.33.0 // indirect
-	github.com/birdtable/hatch v0.22.1 // indirect
+	github.com/birdtable/go-files v0.32.2 // indirect
+	github.com/birdtable/go-gitrun v0.9.1 // indirect
+	github.com/birdtable/go-proc v0.44.0 // indirect
+	github.com/birdtable/hatch v0.25.1 // indirect
 	github.com/bitfield/gotestdox v0.2.2 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
 	github.com/bodgit/sevenzip v1.6.1 // indirect
