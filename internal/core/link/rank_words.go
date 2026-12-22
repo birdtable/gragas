@@ -7,10 +7,15 @@ import (
 	"slices"
 )
 
-// WordRow is one row of the copy's word table (contract.CopyTables): a word of
-// an item's text and how often the item holds it.
+// WordRow is an item that holds a word a search asks for.
 type WordRow struct {
-	Item        string
+	Item   string
+	Length int         // the words of its whole text, a repeated one each time
+	Held   []WordCount // the asked words it holds, each once, in one order for every item
+}
+
+// WordCount is a word and how often an item's text holds it.
+type WordCount struct {
 	Word        string
 	Occurrences int
 }
@@ -29,43 +34,29 @@ const (
 	topMany = 5
 )
 
-// RankWords scores each item of rows against words by BM25, with bleve's IDF,
+// RankWords scores each row by BM25, with bleve's IDF,
 // log(1 + (N - n + 0.5) / (n + 0.5)), and returns the five best, highest
-// first. Equal scores are ordered by item, so one table gives one answer. A
-// word given twice counts once, and an item that holds none of words is no
-// match.
-func RankWords(rows []WordRow, words []string) []Match {
-	length := map[string]int{}
+// first. items and total are the count of all items and the sum of their
+// lengths, those that hold no asked word among them. Equal scores are ordered
+// by item, so one table gives one answer.
+func RankWords(rows []WordRow, items, total int) []Match {
 	holding := map[string]int{}
-	asked := map[string]bool{}
-	for _, w := range words {
-		asked[w] = true
-	}
-	total := 0
 	for _, r := range rows {
-		length[r.Item] += r.Occurrences
-		total += r.Occurrences
-		if asked[r.Word] {
-			holding[r.Word]++
+		for _, w := range r.Held {
+			holding[w.Word]++
 		}
 	}
-	if len(length) == 0 {
-		return nil
-	}
-	items, mean := float64(len(length)), float64(total)/float64(len(length))
-	score := map[string]float64{}
-	for _, r := range rows {
-		if !asked[r.Word] {
-			continue
-		}
-		n, tf := float64(holding[r.Word]), float64(r.Occurrences)
-		idf := math.Log(1 + (items-n+0.5)/(n+0.5))
-		norm := bm25K1 * (1 - bm25B + bm25B*float64(length[r.Item])/mean)
-		score[r.Item] += idf * tf * (bm25K1 + 1) / (tf + norm)
-	}
+	mean := float64(total) / float64(items)
 	best := &matches{}
-	for item, s := range score {
-		heap.Push(best, Match{Item: item, Score: s})
+	for _, r := range rows {
+		m := Match{Item: r.Item}
+		norm := bm25K1 * (1 - bm25B + bm25B*float64(r.Length)/mean)
+		for _, w := range r.Held {
+			n, tf := float64(holding[w.Word]), float64(w.Occurrences)
+			idf := math.Log(1 + (float64(items)-n+0.5)/(n+0.5))
+			m.Score += idf * tf * (bm25K1 + 1) / (tf + norm)
+		}
+		heap.Push(best, m)
 		if best.Len() > topMany {
 			heap.Pop(best)
 		}
