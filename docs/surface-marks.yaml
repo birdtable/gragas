@@ -561,3 +561,5 @@ changes:
     reason: "port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental."
   - step: "a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599"
     reason: "the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental"
+  - step: "1fac0a4a59fef3ba307d2b4aa3b1b1df7415c34ec96d99609494d318604370a8"
+    reason: "model gains Vocabulary, Dimension and VocabularyTag, and Book carries the vocabulary its tables hold, which the bundle's structure is built from. Experimental."
