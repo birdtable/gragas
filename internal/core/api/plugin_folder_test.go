@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"io/fs"
 	"slices"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestCheckReadsAPackagesConfigFromItsOwnFolder: a package's config imports
@@ -128,6 +130,84 @@ func TestEveryDependencyFolderAboveAConfigIsLinkedWhereTheProjectHasIt(t *testin
 				t.Errorf("prepared %+v, want the config at %s and the links %v", sb.prepared, c.conf, c.want)
 			}
 		})
+	}
+}
+
+// TestAFolderThatCannotBeListedRefusesTheRead: a folder between the root and
+// a config whose packages are not known refuses the read, naming it, and no
+// scratch folder is made: the config is not judged by the folders above it.
+// Planted: the walk ended at the folder (red: no error, the root's linked).
+func TestAFolderThatCannotBeListedRefusesTheRead(t *testing.T) {
+	t.Parallel()
+	w, a, p, sb := closureWorld(t, map[string]string{"pkg/x.js": "{}", "node_modules/a/i.js": "", "pkg/node_modules/b/i.js": ""}, nil, "*.none", model.Sandboxed)
+	rf := "node_modules"
+	p.Facts.ResolveFrom = &rf
+	a.Writer = nil
+	a.Tree = unlisted{Tree: w.Ports().Tree, at: "pkg"}
+	call, _, why := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+	if call == nil {
+		t.Fatalf("no call: %q", why)
+	}
+	text := "{}"
+	_, err := call(context.Background(), plugin.PlanRequest{Config: []plugin.Config{{Path: "pkg/x.js", Data: &plugin.Bytes{Text: &text}}}, For: plugin.ForConfig})
+	if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), `"pkg"`) {
+		t.Errorf("err = %v, want the folder pkg named as not listed", err)
+	}
+	if len(sb.prepared) != 0 {
+		t.Errorf("prepared %+v, want none", sb.prepared)
+	}
+}
+
+// unlisted is a tree whose folder at cannot be listed.
+type unlisted struct {
+	port.Tree
+	at string
+}
+
+func (u unlisted) FS(root model.Root) (fs.FS, error) {
+	view, err := u.Tree.FS(root)
+	return unlistedFS{FS: view, at: u.at}, err
+}
+
+type unlistedFS struct {
+	fs.FS
+	at string
+}
+
+func (u unlistedFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	if name == u.at {
+		return nil, &fs.PathError{Op: "readdir", Path: name, Err: fs.ErrPermission}
+	}
+	return fs.ReadDir(u.FS, name)
+}
+
+// TestARecordLinksWhatTheCheckLinks: a record of a package's config is given
+// both dependency folders, with its files laid out as the project is.
+// Planted: the nearest folder alone, or the files without the project's shape.
+func TestARecordLinksWhatTheCheckLinks(t *testing.T) {
+	t.Parallel()
+	w, root := recordWorld(t, listsT, func(m *plugin.Tool) {
+		m.ConfigLoadsCode, m.ResolveFrom = new(false), new("node_modules")
+	})
+	w.SeedStep("t", plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
+	w.Seed("/repo", map[string]string{"pkg/a.json": "{}\n", "pkg/f.txt": "x\n", "node_modules/a/i.js": "", "pkg/node_modules/b/i.js": ""})
+	ports := w.Ports()
+	sb := &scriptedSandbox{level: model.Sandboxed}
+	ports.Sandbox = sb
+	ask := coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record author/p/1.0.0"), Dir: "/repo/author/p/1.0.0", Op: "entries", Apply: true,
+		Config: []string{"pkg/a.json"}, Fixtures: []string{"pkg/f.txt"}}
+	if _, ref, err := coreapi.PluginRecord(t.Context(), ports, ask); err != nil || ref != nil {
+		t.Fatalf("PluginRecord: %+v, %v", ref, err)
+	}
+	if len(sb.prepared) != 1 {
+		t.Fatalf("prepared %+v, want one", sb.prepared)
+	}
+	p := sb.prepared[0]
+	if got, want := linksOf(p), []string{"pkg/node_modules=/repo/pkg/node_modules", "node_modules=/repo/node_modules"}; !slices.Equal(got, want) {
+		t.Errorf("links %v, want %v", got, want)
+	}
+	if p.Level != model.Sandboxed || len(p.Config) != 1 || p.Config[0].Path != "pkg/a.json" || len(p.Fixtures) != 1 || p.Fixtures[0].Path != "pkg/pkg/f.txt" {
+		t.Errorf("prepared %+v, want the config and the fixture below the config's folder", p)
 	}
 }
 

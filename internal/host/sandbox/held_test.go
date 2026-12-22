@@ -329,3 +329,22 @@ func TestASandboxedPrepareAsksTheStartCheckOnlyOfABlockThatClosesTheNetwork(t *t
 		}
 	}
 }
+
+// TestASecondFolderThatIsALinkIsRefused: a folder above the first is held to
+// what the first is held to.
+// Planted: the first link checked alone (red: the second is linked).
+func TestASecondFolderThatIsALinkIsRefused(t *testing.T) {
+	t.Parallel()
+	dir, deps, beside := cache(t), cache(t), cache(t)
+	link := filepath.Join(beside, "node_modules")
+	testenv.Link(t, deps, link)
+	_, err := sandbox.New(sandbox.Config{Dir: dir}).Prepare(t.Context(), model.Prepare{Level: model.Isolated,
+		Resolve: model.Link{Path: "pkg/node_modules", Dir: filepath.ToSlash(deps)},
+		Above:   []model.Link{{Path: "node_modules", Dir: filepath.ToSlash(link)}}})
+	if !errors.Is(err, port.ErrRefused) {
+		t.Errorf("a second folder that is a link = %v, want it refused", err)
+	}
+	if left := runs(t, dir); len(left) != 0 {
+		t.Errorf("left %v", left)
+	}
+}

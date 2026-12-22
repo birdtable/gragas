@@ -216,6 +216,20 @@ type recordIn struct {
 	level model.Level
 }
 
+// recordLinks are the links of the first of configs that has any.
+func recordLinks(tree port.Tree, m plugin.Tool, root model.Root, configs []string) (depLinks, bool, error) {
+	for _, name := range configs {
+		dir := path.Dir(path.Clean(name))
+		if dir == "." || dir == "/" {
+			dir = ""
+		}
+		if l, ok, err := linksFor(tree, m, root, dir); ok || err != nil {
+			return l, ok, err
+		}
+	}
+	return depLinks{}, false, nil
+}
+
 func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugin.Tool) (recordIn, func() error, error) {
 	var in recordIn
 	var by string
@@ -246,16 +260,12 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	// A dependency folder holds code the tool loads, so a record whose config
 	// has one runs at the sandboxed level only, as the entries call does. The
 	// folders linked are those of the first config's folder.
-	var links depLinks
-	for _, name := range ask.Config {
-		dir := path.Dir(path.Clean(name))
-		if dir == "." || dir == "/" {
-			dir = ""
-		}
-		if l, ok := linksFor(p.Tree, m, root, dir); ok {
-			links, in.floor, in.level = l, plugin.LevelSandboxed, model.Sandboxed
-			break
-		}
+	links, linked, err := recordLinks(p.Tree, m, root, ask.Config)
+	if err != nil {
+		return in, nil, err
+	}
+	if linked {
+		in.floor, in.level = plugin.LevelSandboxed, model.Sandboxed
 	}
 	for _, files := range [][]model.File{cfg, fix} {
 		for i := range files {

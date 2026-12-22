@@ -128,8 +128,13 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	// A dependency folder holds code the tool loads, so a read with one runs
 	// at the sandboxed level only; below it the step runner refuses, naming
 	// the levels.
-	if l, ok := linksFor(r.tree, p.Manifest(), r.root, dir); ok && name != "" {
-		links, floor, level = l, plugin.LevelSandboxed, model.Sandboxed
+	if name != "" {
+		var ok bool
+		if links, ok, err = linksFor(r.tree, p.Manifest(), r.root, dir); err != nil {
+			return plugin.EntriesResponse{}, err
+		} else if ok {
+			floor, level = plugin.LevelSandboxed, model.Sandboxed
+		}
 	}
 	var files []model.File
 	cfg := []plugin.Config{}

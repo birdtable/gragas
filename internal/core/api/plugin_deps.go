@@ -26,16 +26,20 @@ type depLinks struct {
 
 // linksFor are the links for a config in dir, one function for a check's read
 // and for a record, so the two load from the same folders. ok is false for a
-// plugin that names no resolve_from.
-func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLinks, bool) {
-	at := depsAt(tree, m, root, dir)
+// plugin that names no resolve_from. err is a folder of the walk that cannot
+// be listed.
+func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLinks, bool, error) {
+	at, err := depsAt(tree, m, root, dir)
+	if err != nil {
+		return depLinks{}, false, err
+	}
 	l, ok := resolveLink(m, root, at[0])
 	if !ok {
-		return depLinks{}, false
+		return depLinks{}, false, nil
 	}
 	out := depLinks{resolve: l}
 	if len(at) == 1 {
-		return out, true
+		return out, true, nil
 	}
 	out.under = dir
 	out.resolve.Path = path.Join(at[0], l.Path)
@@ -44,21 +48,23 @@ func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLi
 		up.Path = path.Join(d, up.Path)
 		out.above = append(out.above, up)
 	}
-	return out, true
+	return out, true, nil
 }
 
 // depsAt are the folders whose resolve_from is linked for a config in dir: dir
 // and each folder above it, up to the root, that holds one, nearest first, and
 // dir alone where none does, so the sandbox refuses naming it. The walk goes
 // down from the root and enters folders alone, so it takes no step through a
-// link; a dir behind one counts as the folder above the link.
-func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) []string {
+// link; a dir behind one counts as the folder above the link. A folder of the
+// walk that cannot be listed is an error: what it holds is not known, and the
+// config must not be judged by another folder's packages.
+func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]string, error) {
 	if m.ResolveFrom == nil || tree == nil {
-		return []string{dir}
+		return []string{dir}, nil
 	}
 	view, err := tree.FS(root)
 	if err != nil {
-		return []string{dir}
+		return nil, fmt.Errorf("the project's folders cannot be listed for %s: %w", *m.ResolveFrom, err)
 	}
 	var steps []string
 	if dir != "" {
@@ -68,7 +74,7 @@ func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) []string
 	for i := 0; ; i++ {
 		list, err := fs.ReadDir(view, at)
 		if err != nil {
-			break
+			return nil, fmt.Errorf("the folder %q cannot be listed for %s: %w", at, *m.ResolveFrom, err)
 		}
 		if stands(view, at, *m.ResolveFrom) {
 			holds = append(holds, path.Join(at))
@@ -84,11 +90,11 @@ func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) []string
 	switch {
 	case len(holds) > 0:
 		slices.Reverse(holds)
-		return holds
+		return holds, nil
 	case at == path.Join(".", dir):
-		return []string{dir}
+		return []string{dir}, nil
 	}
-	return []string{path.Join(at)}
+	return []string{path.Join(at)}, nil
 }
 
 // stands is whether something stands at p below the folder at, reached through

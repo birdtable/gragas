@@ -540,3 +540,32 @@ func fileThere(p string) bool {
 	_, err := os.Lstat(filepath.FromSlash(p))
 	return err == nil
 }
+
+// TestTheReadOnlyListIsExactlyTheProgramAndTheLinks: nothing else is granted
+// beside the linked folders, the project's root least of all.
+// Planted: the root granted beside the links (red).
+func TestTheReadOnlyListIsExactlyTheProgramAndTheLinks(t *testing.T) {
+	t.Parallel()
+	deps, above := private(t), private(t)
+	_, tl, s, _ := heldStep(t, private(t), deps)
+	s.Scratch.LinkedAbove = []string{filepath.ToSlash(above)}
+	if _, err := stepRunOf(t, bind(t, tl, s)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(s.Scratch.Dir), fakeHeld))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h exit.Held
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(filepath.FromSlash(tl.Ran()[len(tl.Ran())-1].Argv[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{filepath.Dir(real), filepath.FromSlash(deps), filepath.FromSlash(above)}
+	if !slices.Equal(h.ReadOnly, want) {
+		t.Errorf("read-only = %q, want exactly %q", h.ReadOnly, want)
+	}
+}
