@@ -265,9 +265,9 @@ describe("plants", () => {
     },
     {
       view: "terms",
-      // Built by join: the tokens guard holds every colour literal to the
-      // generated file.
-      pair: `.gr-terms-mark > [aria-hidden] { color: ${["rgb", "(0 0 0 / 0.1)"].join("")} }`,
+      // The form a faint ink would take in our CSS, where colour literals
+      // are banned.
+      pair: ".gr-terms-mark > [aria-hidden] { color: color-mix(in srgb, black 10%, transparent) }",
     },
   ] as const)(
     "a faint pair the engine cannot measure on $view is found",
