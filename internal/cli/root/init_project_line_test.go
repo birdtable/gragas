@@ -53,11 +53,12 @@ func releasedInit(t *testing.T, more map[string]string, args ...string) (j *jour
 }
 
 // applyLine is the one line j's plan ends on, as its words after gragas init
-// --kind project. It fails t unless the run declined, writing no pin.
+// --kind project. It fails t unless the run declined and left the pin as it was.
 func applyLine(t *testing.T, j *journalProcess) []string {
 	t.Helper()
-	if code := j.run(); code != exit.Declined || j.has(pinPath) {
-		t.Fatalf("exit %d, want a plan declined and no pin\n%s%s", code, sayOf(j), j.told())
+	pin := j.file(pinPath)
+	if code := j.run(); code != exit.Declined || j.file(pinPath) != pin {
+		t.Fatalf("exit %d, want a plan declined and no pin written\n%s", code, j.told())
 	}
 	var next []string
 	for _, s := range j.sc.out.Shown {
@@ -70,7 +71,11 @@ func applyLine(t *testing.T, j *journalProcess) []string {
 	if len(next) != 1 || !strings.HasPrefix(next[0], initProject+" ") {
 		t.Fatalf("the plan ends on %q, want one init line", next)
 	}
-	return strings.Fields(strings.TrimPrefix(next[0], initProject))
+	words, err := splitLine(strings.TrimPrefix(next[0], initProject))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return words
 }
 
 // TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned: the line a plan
@@ -100,14 +105,73 @@ func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 			}
 			same, _ := releasedInit(t, nil, line...)
 			if code := same.run(); code != exit.Done {
-				t.Fatalf("the line ends %d\n%s%s", code, sayOf(same), same.told())
+				t.Fatalf("the line ends %d\n%s", code, same.told())
 			}
-			if pin, _ := same.sc.out.File(same.root, pinPath); !strings.Contains(pin, hash) {
+			if pin := same.file(pinPath); !strings.Contains(pin, hash) {
 				t.Errorf("the pin does not hold %s:\n%s", hash, pin)
 			}
 			moved, other := releasedInit(t, map[string]string{"changelog.json": "{}\n"}, line...)
 			if code := moved.run(); code == exit.Done || moved.has(pinPath) || other == hash || !strings.Contains(moved.told(), "hash-mismatch") {
-				t.Errorf("over a tag moved the line ends %d, want it refused by the hash and no pin\n%s%s", code, sayOf(moved), moved.told())
+				t.Errorf("over a tag moved the line ends %d, want it refused by the hash and no pin\n%s", code, moved.told())
+			}
+		})
+	}
+}
+
+// TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply: a person answers
+// init's questions and says no; the line the run then prints, typed where
+// nobody can answer, makes the project the same answers and a yes make: the
+// same pin and lock, and the same plan in the history. An answer a flag gave
+// is said once, and what a replaced pin gave is not said, as the next run
+// reads it from that pin.
+// Risk: a line to apply that lacks what the plan was made of, and is refused
+// or makes another project.
+func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
+	t.Parallel()
+	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
+	hand := `{"content_hash":"` + porttest.TreeSum(source) + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"0.8.0"}` + "\n"
+	_, hash := releasedInit(t, nil)
+	for name, c := range map[string]struct {
+		args, answers []string
+		pin           string   // the pin by hand init replaces, "" for none
+		lacks         []string // the flags the line does not say
+	}{
+		"all asked":              {answers: []string{"demo", lineFrom, "1.0.0", "", "base, std", "go,library"}},
+		"the hash answered":      {answers: []string{"demo", lineFrom, "1.0.0", hash, "base", "go"}},
+		"no kinds":               {answers: []string{"demo", lineFrom, "1.0.0", "", "base", ""}, lacks: []string{"--kinds"}},
+		"flags and answers":      {args: []string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}, answers: []string{"1.0.0", "", "go"}},
+		"over a replaced pin":    {answers: []string{"1.0.0", "", "go"}, pin: hand, lacks: []string{"--rulebook", "--from", "--parts"}},
+		"the newest, not chosen": {args: []string{"--rulebook", "demo", "--from", lineFrom}, answers: []string{"", "", "base", "go"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			start := func(args []string, answers ...string) *journalProcess {
+				j, _ := releasedInit(t, nil, args...)
+				if c.pin != "" {
+					j.sc.out.SeedAnnotatedRelease(lineFrom, "v0.8.0", "demo", source)
+					j.sc.out.Seed(".", map[string]string{pinPath: c.pin})
+				}
+				if answers != nil {
+					j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: answers})
+				}
+				return j
+			}
+			line := applyLine(t, start(c.args, append(slices.Clone(c.answers), "n")...))
+			for _, flag := range []string{"--rulebook", "--from", "--version", "--content-hash", "--parts", "--kinds"} {
+				if got := slices.Contains(line, flag); got == slices.Contains(c.lacks, flag) {
+					t.Errorf("the line says %s: %t\n%q", flag, got, line)
+				}
+			}
+			yes, typed := start(c.args, append(slices.Clone(c.answers), "y")...), start(line)
+			for _, j := range []*journalProcess{yes, typed} {
+				if code := j.run(); code != exit.Done {
+					t.Fatalf("exit %d, want the project made\n%s", code, j.told())
+				}
+			}
+			for _, p := range []string{pinPath, ".gragas/lock.json", ".gragas/history.jsonl"} {
+				if got, want := typed.file(p), yes.file(p); got != want || got == "" {
+					t.Errorf("%s by the line %q:\n%s\nwant what the yes wrote:\n%s", p, line, got, want)
+				}
 			}
 		})
 	}

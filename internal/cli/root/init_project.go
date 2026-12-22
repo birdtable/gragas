@@ -120,20 +120,19 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return code
 	}
-	givenHash := f.contentHash
-	versionAsked := s.askProject(ctx, cmd, &f, read) || chosen
+	// what was answered is in the lines, and so is the newest version where no
+	// flag gave one, so the line to apply is for the plan shown, though a newer
+	// release is made in between
+	fill := s.askProject(ctx, cmd, &f, read)
+	if chosen {
+		fill["version"] = []string{f.version}
+	}
 	s.applied = applyGiven(cmd)
 	// the version is the release's, so a default of the rulebook form is no
 	// answer: only one given is read
 	version := ""
-	if cmd.Flags().Changed("version") || versionAsked {
+	if _, filled := fill["version"]; filled || cmd.Flags().Changed("version") {
 		version = f.version
-	}
-	// a version no flag gave is in the lines, so the line to apply is for the
-	// release the plan shows, though a newer one is made in between
-	fill := map[string][]string{}
-	if versionAsked {
-		fill["version"] = []string{version}
 	}
 	form := coreapi.ProjectInit{
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
@@ -152,9 +151,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}
-	// a content hash no flag gave, answered or the tag's, is in the lines too, so
-	// a tag moved after the plan is refused by the line to apply, not followed
-	if form = form.AtItsHash(ctx, world); form.ContentHash != givenHash {
+	// a content hash nobody gave is in the lines too, so a tag moved after the
+	// plan is refused by the line to apply, not followed
+	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
 		fill["content-hash"] = []string{form.ContentHash}
 		if record, line, err = s.planLines(commandArgv(cmd, initProject, []string{"kind"}, fill)); err != nil {
 			return s.usage(err.Error(), helpLine(cmd))
