@@ -116,6 +116,9 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if plan.Identity, err = identityName(p.Tree, ask.Root); err != nil {
 		return ReleasePlan{}, err
 	}
+	if err := namesMinEngine(p, ask, rep); err != nil {
+		return ReleasePlan{}, err
+	}
 	version := rep.Book.Identity.Version
 	prev := before.bundle
 	if prev != nil {

@@ -222,7 +222,36 @@ func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
 	}
 }
 
-// TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn: the release reads the
+// TestAReleaseOfARulebookWithNoMinEngineSaysSo: a rulebook whose row leaves
+// min_engine out is refused, dry and applied, naming the field and the file to
+// set it in, and no folder is written.
+// Risk: the release fails on the bundle's schema, which names neither.
+func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	row := readIn(t, dir, "rulebook.jsonl")
+	without := strings.Replace(row, `"min_engine":"0.2.0",`, "", 1)
+	if without == row {
+		t.Fatalf("init's row names no min_engine to leave out: %s", row)
+	}
+	writeIn(t, dir, "rulebook.jsonl", without)
+	commit()
+	releases := t.TempDir()
+	for _, args := range [][]string{{"release", "--releases", releases}, {"release", "--releases", releases, "--apply"}} {
+		code, said := run(args...)
+		flat := strings.Join(strings.Fields(said), " ")
+		for _, want := range []string{"not ready", "names no min_engine, the oldest gragas that reads it", `"min_engine":"X.Y.Z"`, "rulebook.jsonl"} {
+			if code != 4 || !strings.Contains(flat, want) {
+				t.Errorf("gragas %v: exit %d, want 4 and %q\n%s", args, code, want, said)
+			}
+		}
+	}
+	if got, err := os.ReadDir(releases); err != nil || len(got) != 0 {
+		t.Errorf("%s holds %d entries (%v); want nothing written", releases, len(got), err)
+	}
+}
+
+// TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn:the release reads the
 // tested adapters from their table, ships them, writes its records and leaves
 // the table as it was, so the next release reads the same set.
 // Risk: the folder is written and the records are not, or the set is lost.
