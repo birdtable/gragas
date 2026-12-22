@@ -513,6 +513,44 @@ func TestTheEngineBuildNeedsNoTag(t *testing.T) {
 	}
 }
 
+// darwinUUIDLines are the lines of the build script that give the darwin link a UUID of its own: the
+// value, over the version, the full commit and the target, the flag that carries it, and the linker
+// flags that hold the flag.
+func darwinUUIDLines() []string {
+	return []string{
+		`id=$(printf '%s' "v$VERSION $(git rev-parse HEAD) $here" | shasum -a 256)`,
+		`uuid="-B 0x${id:0:32}"`,
+		`-ldflags "-buildid= $uuid `,
+	}
+}
+
+// darwinUUIDProblems: the script holds each of darwinUUIDLines. With no -B and an empty -buildid, the UUID
+// is Apple's linker's, which differs between two builds of one commit, so go-release's check refuses the
+// tag.
+func darwinUUIDProblems(script string) []string {
+	var out []string
+	for _, line := range darwinUUIDLines() {
+		if !strings.Contains(script, line) {
+			out = append(out, "release-build.sh gives the darwin link no UUID of its own: it lacks "+line)
+		}
+	}
+	return out
+}
+
+// TestTheDarwinLinkHasAUUIDOfItsOwn holds release-build.sh to darwinUUIDProblems. Plants: each line gone.
+func TestTheDarwinLinkHasAUUIDOfItsOwn(t *testing.T) {
+	t.Parallel()
+	script := read(t, releaseBuildScript)
+	if p := darwinUUIDProblems(script); len(p) > 0 {
+		t.Error(strings.Join(p, "\n"))
+	}
+	for _, line := range darwinUUIDLines() {
+		if len(darwinUUIDProblems(strings.Replace(script, line, "", 1))) == 0 {
+			t.Errorf("the script without %q: judged sound", line)
+		}
+	}
+}
+
 // noUUIDProblems: no script of ours and no linker input given to go-release holds -no_uuid. macOS starts
 // no binary without an LC_UUID.
 func noUUIDProblems(scripts map[string]string, calls map[string]string) []string {
