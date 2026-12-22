@@ -69,7 +69,7 @@ func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
 	if len(rows) == 0 {
 		t.Fatal("no banned row of gate/shared.yaml denies an import, so nothing is planted")
 	}
-	bin := pinnedLintAt(t)
+	bin := pinnedLint(t)
 	depguard := func() *exec.Cmd {
 		return exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--default=none", "--enable=depguard", "./...")
 	}
@@ -215,7 +215,7 @@ func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bin := pinnedLintAt(t)
+	bin := pinnedLint(t)
 	forbidigo := func() *exec.Cmd {
 		cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=forbidigo",
 			"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./...")

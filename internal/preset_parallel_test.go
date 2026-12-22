@@ -43,6 +43,7 @@ func parallelPlants(preset string) map[string]string {
 // Planted failure: the preset drops paralleltest or tparallel, or lets a
 // serial test pass.
 func TestThePresetShowsASerialTestRedAndOneWithItsReasonGreen(t *testing.T) {
+	t.Parallel()
 	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +191,7 @@ func staleSerial(list []string, out string) (stale, unlisted []string) {
 // Planted failure: t.Parallel in every test of a listed package, which stays
 // listed.
 func TestAListedPackageStillHasASerialTest(t *testing.T) {
+	t.Parallel()
 	list := serialPackages(t)
 	if stale, unlisted := staleSerial([]string{"a", "b"}, "a/x_test.go:3:1: Function TestA missing t.Parallel (paralleltest)\nc/y_test.go:4:1: x (tparallel)\n"); !slices.Equal(stale, []string{"b"}) || !slices.Equal(unlisted, []string{"c"}) {
 		t.Fatalf("the check does not tell a stale package from an unlisted one: %v, %v", stale, unlisted)

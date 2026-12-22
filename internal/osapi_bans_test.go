@@ -219,6 +219,7 @@ func osBanModule(t *testing.T, plants []osBanPlant) (map[string]string, []int) {
 // Planted failure: the plants are the failure; a row dropped, narrowed past
 // a form or given another message leaves its plant unreported.
 func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
+	t.Parallel()
 	list, err := os.ReadFile(filepath.Join(root, "gate", "os-api.txt"))
 	if err != nil {
 		t.Fatal(err)
