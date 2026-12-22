@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b0a150f9dea3643841764c1f8d3ec6ba2276297e892abe23b45edde36aff851b`
+Listing digest: `sha256:4fee0cb5eb24f1618af637a5061fb856143673b457060f3efa67225936dd7e52`
 
-Listing sum: `661da58214391c398ab2b0e5c83c38349747bbbb84ca8ec69b332f1b8999b08f`
+Listing sum: `f51faa69918ac478a2cf1126821536d06b4e7ed4f5a54111a1284f4ded545045`
 
 ## internal/port
 
@@ -200,7 +200,7 @@ Listing sum: `661da58214391c398ab2b0e5c83c38349747bbbb84ca8ec69b332f1b8999b08f`
 
 ## internal/model
 
-795 exported names.
+807 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -361,6 +361,8 @@ Listing sum: `661da58214391c398ab2b0e5c83c38349747bbbb84ca8ec69b332f1b8999b08f`
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
 - `DeclaredTags` (func) **experimental**: `func(parts, kinds []string) []string` - DeclaredTags are parts and kinds as a pin declares them.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
+- `DefaultCopyThreshold` (const) **experimental**: `= 5000` - gragas's own values, which hold where nothing else sets one.
+- `DefaultSizeGuard` (const) **experimental**: `= 4000` - gragas's own values, which hold where nothing else sets one.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
 - `DemoteStoredRule` (type) **experimental**: `struct{ID RuleID; Reason string}` - DemoteStoredRule is the request of rule demote over the store: an active or trial rule goes back to proposed, for Reason, one line.
@@ -461,6 +463,10 @@ Listing sum: `661da58214391c398ab2b0e5c83c38349747bbbb84ca8ec69b332f1b8999b08f`
 - `FormatEngine` (const) **experimental**: `= "0.2.0"` - FormatEngine is the oldest gragas that reads the tables a rulebook of FormatVersion is kept in, which a new rulebook names as the oldest engine of its releases.
 - `FormatVersion` (const) **experimental**: `= 3` - FormatVersion is the format version these types and schemas describe.
 - `Found` (type) **experimental**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
+- `FromDefault` (const) **experimental**: `SettingSource = "default"` - The sources of a setting, each over the ones before it.
+- `FromFlag` (const) **experimental**: `SettingSource = "flag"` - The sources of a setting, each over the ones before it.
+- `FromProject` (const) **experimental**: `SettingSource = "project"` - The sources of a setting, each over the ones before it.
+- `FromRulebook` (const) **experimental**: `SettingSource = "rulebook"` - The sources of a setting, each over the ones before it.
 - `GateArchived` (const) **experimental**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
 - `GateBaselineGrown` (const) **experimental**: `GateKind = "baseline-grown"` - GateBaselineGrown is a baseline whose count is above the one it holds at the merge base: a count may only shrink (spec 16.7).
 - `GateBaselinePastZeroBy` (const) **experimental**: `GateKind = "baseline-past-zero-by"` - GateBaselinePastZeroBy is a baseline of the project's that still counts something past its zero-by (spec 16.7).
@@ -838,6 +844,12 @@ Listing sum: `661da58214391c398ab2b0e5c83c38349747bbbb84ca8ec69b332f1b8999b08f`
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
+- `Setting` (type) **experimental**: `struct{Value int; From SettingSource}` - Setting is one setting in force.
+- `SettingCopyThreshold` (const) **experimental**: `= "copy_threshold_rows"` - SettingCopyThreshold is the number of rows of a rulebook at which the store starts to keep a copy of it.
+- `SettingNames` (func) **experimental**: `func() []string` - SettingNames are every setting there is, in name order.
+- `SettingSizeGuard` (const) **experimental**: `= "size_guard_tokens"` - SettingSizeGuard is the size guard of an answer, in tokens.
+- `SettingSource` (type) **experimental**: `string` - SettingSource is where the value of a setting in force came from.
+- `Settings` (type) **experimental**: `struct{SizeGuard Setting; CopyThreshold Setting}` - Settings are the settings in force for one run.
 - `Severities` (func) **experimental**: `func() []Severity` - Severities is the closed set a tool reports at, the strongest first.
 - `Severity` (type) **experimental**: `string` - Severity is how loudly a tool reports a binding's entry.
 - `SeverityError` (const) **experimental**: `Severity = "error"` - The three severities a tool reports at, and off.
@@ -2063,6 +2075,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
 - step `002a6cdf3e8693f582738f8216942c431e2417c66b0519dbdb042f535268a9d2` one SELECT over a rulebook's tables: the port gains Named, a param bound to its placeholder by name, and the model QueryAsk, QueryParam, QueryAnswer and QueryFiles, which the query command asks with and is answered by. Experimental.
 - step `b41d4fbf39cc95b9daf20251b28b4eac4c7e0b0ef4ced22f5bb20b34d3a01d04` model.PresetStop with Error: a project no preset file is placed in, moved from the api package. Experimental.
+- step `8f0204e77d51a83f181c6040b9d8fe9bd406c31970dab24b05f5203263ba9fb6` model gains Settings, Setting, SettingSource, SettingNames, the two setting names, their two defaults and the four sources a value may come from: one resolver reads a rulebook's and a project's settings. Experimental.
 - step `e8e84ca78fffb5d100d33994748a2cf8b82c8753c572a51f3bb9723e19bd01b0` model gains TableRewrite, the table files validate rewrites in their canonical form under --apply. Experimental.
 - step `60f89a891daea715a59259b9f4df761c5e073e1505afc3fe660792b34b92eb1f` a release's identity carries the tools whose presets are written by hand: the contract's Rulebook gains HandWrittenPresets. Experimental.
 - step `9c50b4ca07662cc34ee5b35848de9ea04e9c9872f53a3835ef47ef53670d2d3c` a release's term says it is retired: the contract's Term gains Status, of the new type TermStatus. Experimental.

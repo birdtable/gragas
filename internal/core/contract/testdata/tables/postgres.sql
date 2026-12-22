@@ -292,6 +292,8 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required BIGINT NOT NULL CHECK (decision_required IN (0, 1)),
   trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
+  size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
+  copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code TEXT CHECK (licence_checker_code <> ''),
   licence_presets TEXT CHECK (licence_presets <> ''),
@@ -316,6 +318,8 @@ COMMENT ON COLUMN rulebook.checker_proof IS E'the level checker code is asked to
 COMMENT ON COLUMN rulebook.decision_required IS E'true: a change of a rule names a decision';
 COMMENT ON COLUMN rulebook.trial_releases IS E'the releases a rule is on trial for';
 COMMENT ON COLUMN rulebook.review_days IS E'the days between reviews of a rule';
+COMMENT ON COLUMN rulebook.size_guard_tokens IS E'the size guard of an answer, in tokens; left out: gragas''s own';
+COMMENT ON COLUMN rulebook.copy_threshold_rows IS E'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.licence_rules IS E'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS E'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS E'the licence of the presets';

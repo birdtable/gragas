@@ -95,6 +95,15 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	if err != nil {
 		return BookReport{}, model.Validation{}, err
 	}
+	repo, err := p.Tree.FS(root)
+	if err != nil {
+		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
+	}
+	_, unknown, refused, err := projectSettings(repo)
+	if err != nil {
+		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
+	}
+	rep.Findings = append(append(rep.Findings, unknown...), refused...)
 	findings := rep.Findings
 	if written := writtenTables(rep.Dir, rep.files); len(written) > 0 {
 		for i := range written {
