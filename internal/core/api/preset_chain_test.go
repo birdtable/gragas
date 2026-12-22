@@ -124,7 +124,7 @@ func TestAReleaseWithAConflictItsBundleLeavesOpenMakesNoProjectPreset(t *testing
 				d.Bindings = []mc.Binding{one, two}
 			}, nil)
 			p := porttest.NewStandinPlugin()
-			p.Facts.Tool, p.Facts.Extends = "lint-a", true
+			p.Facts.Tool, p.Facts.Extends, p.Facts.CodeConfigs = "lint-a", true, []string{}
 			p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
 			w.PluginsOf().Install(string(l.Rulebook), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 			made, err := coreapi.LintRenderOf(t.Context(), w.Ports(), l, ask)

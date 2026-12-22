@@ -11,7 +11,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
-| validate | R | listing | nothing | done, findings | validate |
+| validate | R | listing | the rulebook's table files, in canonical form (--apply) | done, findings | validate |
 | rule (new, edit, retire) | R | plan | rules.jsonl, history.jsonl | done, declined, refused | plan |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
@@ -25,10 +25,10 @@ Every command gragas has, from the one registry the program is built from. Any c
 | init | A | plan | the pin and the presets of a project, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
-| waive | P | plan | .gragas/waivers.yaml | done, declined, refused, not ready | plan |
-| baseline | P | plan | .gragas/baselines.yaml | done, declined, refused, not ready | plan |
+| waive | P | plan | .gragas/waivers.json | done, declined, refused, not ready | plan |
+| baseline | P | plan | .gragas/baselines.json | done, declined, refused, not ready | plan |
 | upgrade | B | plan | nothing | done, declined, refused, not ready | plan |
-| fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
+| fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.json | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
 | version | A | listing | nothing | done | version |

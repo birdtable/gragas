@@ -208,22 +208,22 @@ func (m Matchers) Rows(pkgs []Package, f Facts) Rows {
 	for _, t := range m.Tag(Facts{Paths: f.Paths}).Files {
 		out.FileTags = append(out.FileTags, FileTagRow(t))
 	}
+	// Each file and manifest finds its package once, however many packages
+	// there are.
+	ids := packageIDs(pkgs)
+	paths, deps := map[int64][]string{}, map[int64][]Dependency{}
 	for _, p := range f.Paths {
-		out.Files = append(out.Files, FileRow{Path: p, Package: packageOf(pkgs, p)})
+		id := packageOf(ids, p)
+		out.Files = append(out.Files, FileRow{Path: p, Package: id})
+		paths[id] = append(paths[id], p)
+	}
+	for _, d := range f.Dependencies {
+		id := packageOf(ids, d.Manifest)
+		deps[id] = append(deps[id], d)
 	}
 	for _, pkg := range pkgs {
 		out.Packages = append(out.Packages, PackageRow{ID: pkg.ID, Path: pkg.Path})
-		own := Facts{Declared: pkg.Tags}
-		for _, p := range f.Paths {
-			if packageOf(pkgs, p) == pkg.ID {
-				own.Paths = append(own.Paths, p)
-			}
-		}
-		for _, d := range f.Dependencies {
-			if packageOf(pkgs, d.Manifest) == pkg.ID {
-				own.Dependencies = append(own.Dependencies, d)
-			}
-		}
+		own := Facts{Declared: pkg.Tags, Paths: paths[pkg.ID], Dependencies: deps[pkg.ID]}
 		for _, t := range m.Tag(own).Packages {
 			out.PackageTags = append(out.PackageTags, PackageTagRow{Package: pkg.ID, Tag: t.Tag, Matcher: t.Matcher, Evidence: t.Evidence})
 		}

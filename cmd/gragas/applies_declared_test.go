@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/scaletest"
@@ -28,11 +27,11 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 		"book/README.md":   "a rulebook\n",
 	}
 	for _, p := range project.packages[1:] {
-		manifest := "format: 1\nparts: [" + strings.Join(p.parts, ", ") + "]\n"
+		manifest := `{"format":1`
 		if len(p.kinds) > 0 {
-			manifest += "kinds: [" + strings.Join(p.kinds, ", ") + "]\n"
+			manifest += `,"kinds":["` + strings.Join(p.kinds, `","`) + `"]`
 		}
-		disk[p.path+"/.gragas/manifest.yaml"] = manifest
+		disk[p.path+"/.gragas/manifest.yaml"] = manifest + `,"parts":["` + strings.Join(p.parts, `","`) + "\"]}\n"
 	}
 	for _, f := range files {
 		disk[f] = "x\n"
@@ -44,8 +43,8 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 	if err != nil {
 		t.Fatal(err)
 	}
-	rb, _, err := coreapi.LoadFacts(t.Context(), world(nil, config.Config{}), dir, ".gragas/pin.json",
-		coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, book.Files())
+	rb, _, err := coreapi.LoadFacts(t.Context(), shutWorld(t), dir,
+		coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, book.Files(), nil)
 	if err != nil {
 		t.Fatalf("LoadFacts: %v", err)
 	}

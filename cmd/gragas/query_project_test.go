@@ -58,13 +58,17 @@ func queryProject(t *testing.T) (string, func(folder string, args ...string) (in
 		"book/rule_scopes.jsonl": lines(`{"rule_id":"go.a.1","scope_id":"command-or-library"}`, `{"rule_id":"go.a.3","scope_id":"command"}`),
 
 		".gragas/pin.json":        `{"format":1,"rulebook":"my-rules","source":"book","tags":["kind:cli","kind:library","kind:server","part:go"]}` + "\n",
-		"a/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
-		"b/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [library]\n",
-		"c/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [server]\n",
+		"a/.gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
+		"b/.gragas/manifest.json": `{"format":1,"kinds":["library"],"parts":["go"]}` + "\n",
+		"c/.gragas/manifest.json": `{"format":1,"kinds":["server"],"parts":["go"]}` + "\n",
 		"a/main.go":               "package main\n",
 		"b/lib.go":                "package b\n",
 		"c/serve.go":              "package c\n",
 	})
+	// The facts are of the files HEAD holds, so the project is committed.
+	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", "a project"}} {
+		configtest.MustGit(t, dir, nil, args...)
+	}
 	return dir, run
 }
 

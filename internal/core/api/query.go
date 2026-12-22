@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -90,7 +92,11 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, missing, err := LoadFacts(ctx, p, start, pinFile, ask.Files, tables)
+	named, err := onDisk(ctx, p.History, l, files)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	rb, missing, err := LoadFacts(ctx, p, start, ask.Files, tables, named)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
@@ -99,6 +105,27 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	}
 	rows, err := selected(ctx, rb, q, files)
 	return model.QueryAnswer{Dir: dir, Release: l.Pin.Version, Rows: rows, Missing: missing}, err
+}
+
+// onDisk are those of files, paths from the project's folder, that are on disk.
+// The facts take a named file HEAD does not hold and refuse one that is not
+// there, and a query of such a file answers no row of it instead.
+func onDisk(ctx context.Context, h port.History, l project.Loaded, files []string) ([]string, error) {
+	paths := make([]string, len(files))
+	for i, f := range files {
+		paths[i] = path.Join(l.Folder, f)
+	}
+	objects, err := h.WorkObjects(ctx, l.Root, paths)
+	if err != nil {
+		return nil, fmt.Errorf("the files on disk: %w", err)
+	}
+	var out []string
+	for i, f := range files {
+		if objects[i] != "" {
+			out = append(out, f)
+		}
+	}
+	return out, nil
 }
 
 // maskQueryErr is err with each name of the list hidden, also in the words of a

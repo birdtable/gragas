@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -18,13 +20,16 @@ import (
 
 // LoadFacts loads the store with the rulebook's files and the project's facts:
 // its packages, its files and the tags of each, read from the project's files
-// now and written nowhere in the project. The project is the one the pin at
-// pinFile holds, found from start. A change of the project changes the
-// facts' files alone, so the store's copy is named anew and built once, under
-// its lock. The answer is the store, which the caller closes, and the refusal
-// rows of the packages that declare no tag of a dimension that refuses that.
-func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names ProjectNames, book []model.StoreFile) (port.Rulebook, []model.MissingTag, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+// now and written nowhere in the project. The files are those HEAD holds and
+// those of named, so one written and not yet committed is in the facts when it
+// is named; each is read as it is on disk, and a named one with no file there
+// is refused. The project is found from start by its pin. A change of the
+// project changes the facts' files alone, so the store's copy is named anew
+// and built once, under its lock. The answer is the store, which the caller
+// closes, and the refusal rows of the packages that declare no tag of a
+// dimension that refuses that.
+func LoadFacts(ctx context.Context, p port.Ports, start string, names ProjectNames, book []model.StoreFile, named []string) (port.Rulebook, []model.MissingTag, error) {
+	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, projectPinPath)
 	if err != nil {
 		return nil, nil, projectNotReady(err)
 	}
@@ -32,7 +37,11 @@ func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names P
 	if err != nil {
 		return nil, nil, err
 	}
-	all, err := project.Gather(p.Tree, p.Dependencies, l.Root, model.Every, nil)
+	paths, err := factPaths(ctx, p.History, l, named)
+	if err != nil {
+		return nil, nil, fmt.Errorf("facts: %w", err)
+	}
+	all, err := project.Gather(p.Dependencies, l.Root, paths, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: %w", err)
 	}
@@ -50,6 +59,43 @@ func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names P
 		return nil, nil, fmt.Errorf("facts: load: %w", err)
 	}
 	return rb, project.Undeclared(dims, pkgs), nil
+}
+
+// factPaths are the paths of the facts, from the project's root, in order and
+// once each: the files HEAD holds that are on disk, and the named ones. A
+// history with no commit holds none.
+func factPaths(ctx context.Context, h port.History, l project.Loaded, named []string) ([]string, error) {
+	head, err := h.Files(ctx, l.Root, "HEAD")
+	if err != nil && !errors.Is(err, port.ErrNoRev) {
+		return nil, fmt.Errorf("the files of HEAD: %w", err)
+	}
+	paths := make([]string, 0, len(head)+len(named))
+	for _, n := range named {
+		if !fs.ValidPath(n) || n == "." {
+			return nil, fmt.Errorf("%q is no file's path from the project's folder", n)
+		}
+		paths = append(paths, path.Join(l.Folder, n))
+	}
+	for _, e := range head {
+		paths = append(paths, e.Path)
+	}
+	objects, err := h.WorkObjects(ctx, l.Root, paths)
+	if err != nil {
+		return nil, fmt.Errorf("the files on disk: %w", err)
+	}
+	for i, n := range named {
+		if objects[i] == "" {
+			return nil, fmt.Errorf("%s: no such file on disk", n)
+		}
+	}
+	onDisk := paths[:0]
+	for i, p := range paths {
+		if objects[i] != "" {
+			onDisk = append(onDisk, p)
+		}
+	}
+	slices.Sort(onDisk)
+	return slices.Compact(onDisk), nil
 }
 
 // belowFolder is f held to the project's folder, its paths from there.

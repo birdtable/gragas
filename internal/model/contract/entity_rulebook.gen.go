@@ -47,6 +47,11 @@ type Rulebook struct {
 	// Since contract 1.0.
 	// Constraints: at least 1.
 	Format int `json:"format"`
+	// the tools whose presets the rulebook's owners write by hand, in the order the rulebook lists them: no plugin is asked to rank or write them. Absent when the rulebook lists none.
+	// Decides: which tools' entries are told apart by target and ask for no plugin, so which conflicts a release is judged to hold.
+	// Since contract 2.0.
+	// Absent means [].
+	HandWrittenPresets []Slug `json:"hand_written_presets,omitempty"`
 	// the name of the rulebook that replaces this one, which an archived rulebook names (S28, S38); absent or null when it names none. The release's rule map toward it, where one is published, is the bundle's rule_map, whose rulebook is this name.
 	// Display only.
 	// Since contract 1.3.
@@ -69,6 +74,7 @@ func (v Rulebook) ToCanon() canon.Value {
 	o["owners"] = listOf(v.Owners, Text.ToCanon)
 	o["governance"] = v.Governance.ToCanon()
 	o["format"] = wholeOf(v.Format)
+	keep(o, "hand_written_presets", listOf(v.HandWrittenPresets, Slug.ToCanon), len(v.HandWrittenPresets) > 0)
 	keepPtr(o, "successor", v.Successor, Slug.ToCanon)
 	return o
 }
@@ -79,7 +85,7 @@ func (v *Rulebook) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Rulebook) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "name", "version", "kind", "licences", "language", "docs_url", "explorer_url", "extends", "imports", "owners", "governance", "format", "successor")
+	o, err := objectAt(c, at, "name", "version", "kind", "licences", "language", "docs_url", "explorer_url", "extends", "imports", "owners", "governance", "format", "hand_written_presets", "successor")
 	if o == nil {
 		return err
 	}
@@ -96,6 +102,7 @@ func (v *Rulebook) fromAt(c canon.Value, at string) error {
 		field(o, at, "owners", &v.Owners, listRead(readVia[Text])),
 		field(o, at, "governance", &v.Governance, readVia[RulebookGovernance]),
 		field(o, at, "format", &v.Format, readWhole),
+		field(o, at, "hand_written_presets", &v.HandWrittenPresets, listRead(readVia[Slug])),
 		field(o, at, "successor", &v.Successor, ptrRead(readVia[Slug])),
 	)
 }
@@ -181,6 +188,9 @@ type RulebookExtends struct {
 	// Since contract 1.0.
 	// Absent means "".
 	ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`
+	// Decides: where the parent's release is fetched from.
+	// Since contract 2.0.
+	Source Text `json:"source,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulebookExtends.
@@ -189,6 +199,7 @@ func (v RulebookExtends) ToCanon() canon.Value {
 	o["rulebook"] = v.Rulebook.ToCanon()
 	o["version"] = v.Version.ToCanon()
 	keep(o, "content_hash", v.ContentHash.ToCanon(), v.ContentHash != "")
+	keep(o, "source", v.Source.ToCanon(), v.Source != "")
 	return o
 }
 
@@ -198,7 +209,7 @@ func (v *RulebookExtends) FromCanon(c canon.Value) error { return v.fromAt(c, ""
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *RulebookExtends) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rulebook", "version", "content_hash")
+	o, err := objectAt(c, at, "rulebook", "version", "content_hash", "source")
 	if o == nil {
 		return err
 	}
@@ -206,6 +217,7 @@ func (v *RulebookExtends) fromAt(c canon.Value, at string) error {
 		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
 		field(o, at, "version", &v.Version, readVia[Semver]),
 		field(o, at, "content_hash", &v.ContentHash, readVia[ContentHashOrEmpty]),
+		field(o, at, "source", &v.Source, readVia[Text]),
 	)
 }
 
