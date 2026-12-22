@@ -35,7 +35,8 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		files = f
 		return load(ctx, f)
 	}
-	l, err := format.LoadTables(ctx, p.Tree, root, dir, format.TableStore{Load: kept, Value: jsonValue, Schema: p.Schema}, contract.MaxDocument)
+	tree, read := format.Reading(p.Tree)
+	l, err := format.LoadTables(ctx, tree, root, dir, format.TableStore{Load: kept, Value: jsonValue, Schema: p.Schema}, contract.MaxDocument)
 	r := BookReport{Dir: dir, tables: true, names: names, clashed: map[model.RuleID]format.Site{}}
 	switch {
 	case errors.Is(err, port.ErrRulebookRefused), errors.Is(err, format.ErrBadTables):
@@ -51,7 +52,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	case err != nil:
 		return BookReport{}, maskErr(names, err)
 	}
-	history, bad, err := format.ReadHistory(p.Tree, p.Schema, root, dir)
+	history, bad, err := format.ReadHistory(tree, p.Schema, root, dir)
 	if nr, ok := errors.AsType[*format.NotReady](err); ok {
 		return BookReport{Dir: dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, nr))
 	}
@@ -90,7 +91,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	}
 	r.note(unchecked)
 	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, contract.TableFiles()["rulebook"]))
-	for _, f := range slices.Concat(bad, listed, namesInTables(names, l, files)) {
+	for _, f := range slices.Concat(bad, listed, namesInTables(names, l.Book, read())) {
 		r.add(f)
 	}
 	if names == nil {
@@ -119,16 +120,17 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	return r, nil
 }
 
-// namesInTables holds every line of the table files to the private list, nil
+// namesInTables holds every line and path of the files the load of the tables
+// read, the rule maps and history.jsonl among them, to the private list, nil
 // for no list. A term's literal is a name a rulebook may write.
-func namesInTables(names *format.Names, l format.Loaded, files []model.StoreFile) []format.Finding {
+func namesInTables(names *format.Names, book model.Book, files []model.File) []format.Finding {
 	if names == nil {
 		return nil
 	}
-	literals := format.Literals(l.Book.Terms)
+	literals := format.Literals(book.Terms)
 	var out []format.Finding
 	for _, f := range files {
-		out = append(out, format.NamesIn(names, literals, below(l.Dir, f.Name), f.Data)...)
+		out = append(out, format.NamesIn(names, literals, f.Path, f.Data)...)
 	}
 	return out
 }

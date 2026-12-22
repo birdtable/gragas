@@ -83,6 +83,8 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if maxBytes < 0 {
 		return Loaded{}, fmt.Errorf("the rulebook's tables were given a byte cap of %d, which is below zero", maxBytes)
 	}
+	reads := seeing(tree)
+	tree = reads
 	files, err := tableFiles(tree, root, dir, maxBytes)
 	if err != nil {
 		return Loaded{}, err
@@ -120,8 +122,8 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err := tableRuleMaps(tree, store.Schema, root, dir, &out); err != nil {
 		return Loaded{}, err
 	}
-	for _, file := range files {
-		out.Files = append(out.Files, join(dir, file.Name))
+	for _, f := range reads.read() {
+		out.Files = append(out.Files, f.Path)
 	}
 	return out, nil
 }
