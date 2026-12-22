@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/birdtable/go-sql/ddl"
 	"github.com/birdtable/gragas/internal/model"
@@ -204,4 +205,20 @@ func seedRows(s StoreSeed) map[string]model.StoreRows {
 		out["the query "+q] = r
 	}
 	return out
+}
+
+// CountLoads is s with every Load that reaches it counted, and the count.
+func CountLoads(s port.Store) (port.Store, func() int) {
+	c := &countedStore{Store: s}
+	return c, func() int { return int(c.loads.Load()) }
+}
+
+type countedStore struct {
+	port.Store
+	loads atomic.Int32
+}
+
+func (s *countedStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	s.loads.Add(1)
+	return s.Store.Load(ctx, tables, checks, definitions, files)
 }

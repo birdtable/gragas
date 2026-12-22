@@ -118,7 +118,8 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 		Dependencies: dependencies{gomod.Reader{Tree: tree}, npm.Reader{Tree: tree}},
 
 		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
-		Store: hoststore.New(contract.TableFiles()),
+		// A command loads a rulebook once, however many of its steps read it.
+		Store: hoststore.Once(hoststore.New(contract.TableFiles())),
 	}
 }
 
