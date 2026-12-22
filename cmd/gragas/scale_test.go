@@ -79,13 +79,16 @@ func scaleFloors(data []byte) ([]scaleFloor, error) {
 }
 
 // over says how best breaks the floor on machine, and "" when it holds or when
-// the floor is another machine's, which judges nothing.
-func (f scaleFloor) over(machine string, best time.Duration) string {
+// the floor is another machine's, which judges nothing. load is the machine's
+// load average as the run ended: a red under other work stays red, and says to
+// measure again without it.
+func (f scaleFloor) over(machine string, best time.Duration, load string) string {
 	most := time.Duration(float64(f.floor) * f.factor)
 	if machine != f.machine || best <= most {
 		return ""
 	}
-	return fmt.Sprintf("%s took %d ms at best, over the %d ms of its row in gate/budgets.yaml: %d ms times %v", f.id, best.Milliseconds(), most.Milliseconds(), f.floor.Milliseconds(), f.factor)
+	return fmt.Sprintf("%s took %d ms at best, over the %d ms of its row in gate/budgets.yaml: %d ms times %v. The machine's load average is %s: when other work runs on it, measure again once it is quiet, before you look for a slower store",
+		f.id, best.Milliseconds(), most.Milliseconds(), f.floor.Milliseconds(), f.factor, load)
 }
 
 // readScaleFloors are the rows of the repository's own gate/budgets.yaml.
@@ -122,7 +125,8 @@ func TestEachQuestionOfTheScaleMeasureHasItsFloor(t *testing.T) {
 }
 
 // TestAFloorJudgesItsOwnMachineAlone: a best over the floor times the factor
-// is said on the machine of the row and nowhere else.
+// is said on the machine of the row and nowhere else, with the load it was
+// measured under and what to do about it.
 func TestAFloorJudgesItsOwnMachineAlone(t *testing.T) {
 	t.Parallel()
 	const row = "  - id: a\n    kind: measure\n    machine: m1\n    unit: milliseconds\n    floor: 200\n    factor: 1.5\n"
@@ -135,8 +139,12 @@ func TestAFloorJudgesItsOwnMachineAlone(t *testing.T) {
 		best    time.Duration
 		over    bool
 	}{{"m1", 300 * time.Millisecond, false}, {"m1", 301 * time.Millisecond, true}, {"m2", time.Hour, false}} {
-		if said := floors[0].over(c.machine, c.best); (said != "") != c.over {
+		said := floors[0].over(c.machine, c.best, "31.5")
+		if (said != "") != c.over {
 			t.Errorf("%v on %s: %q, want it over: %t", c.best, c.machine, said, c.over)
+		}
+		if c.over && (!strings.Contains(said, "load average is 31.5") || !strings.Contains(said, "measure again once it is quiet")) {
+			t.Errorf("%q names no load, or not that a loaded machine is measured again", said)
 		}
 	}
 	for _, bad := range []string{
@@ -176,16 +184,21 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) { //nolint:parallel
 			times[f.id] = append(times[f.id], scaleTime(t, b, s, asks[f.id]))
 		}
 	}
-	load, _, err := clock.Busy()
+	load := "unknown"
+	if busy, _, err := clock.Busy(); err != nil {
+		t.Logf("the load average: %v", err)
+	} else {
+		load = strconv.FormatFloat(busy, 'f', 1, 64)
+	}
 	t.Logf("the files loaded in %d ms, once", built.Milliseconds())
-	t.Logf("%d rules on %s, load %.1f (%v), %s", scaleRules, machine, load, err, clock.Clock{}.Now().Format(time.RFC3339))
+	t.Logf("%d rules on %s, load %s, %s", scaleRules, machine, load, clock.Clock{}.Now().Format(time.RFC3339))
 	for _, f := range floors {
 		best, worst := slices.Min(times[f.id]), slices.Max(times[f.id])
 		t.Logf("%s: best %d ms, worst %d ms of %v", f.id, best.Milliseconds(), worst.Milliseconds(), times[f.id])
 		if machine != f.machine {
 			t.Logf("%s: not judged, its floor is of %s", f.id, f.machine)
 		}
-		if said := f.over(machine, best); said != "" {
+		if said := f.over(machine, best, load); said != "" {
 			t.Error(said)
 		}
 	}
