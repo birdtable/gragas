@@ -19,7 +19,8 @@ import (
 // below folder, into preset, the files of the manifest's place. The project's
 // file is sent at the path of the file it merges into, and none is sent where
 // the project keeps none. A plugin that merges nothing answers not merged. A
-// setting the plugin cannot take is refused naming the project's file.
+// setting the plugin cannot take is refused naming the project's file, and so
+// is an answer of not merged when that file was sent.
 func MergeProjectFile(ctx context.Context, tree port.Tree, root model.Root, folder string, pl port.Plugin, preset []plugin.File) (plugin.MergeResponse, error) {
 	var none plugin.MergeResponse
 	m := pl.Manifest()
@@ -50,6 +51,8 @@ func MergeProjectFile(ctx context.Context, tree port.Tree, root model.Root, fold
 		return none, fmt.Errorf("%w: %s holds a setting that cannot be merged into %s: %w", ErrNotReady, name, m.Merge.File, err)
 	case err != nil:
 		return none, fmt.Errorf("%s could not merge %s: %w", m.Tool, name, err)
+	case req.Project != nil && !out.Merged:
+		return none, fmt.Errorf("%w: %s was not merged into %s: %s answered that it has nothing to merge", ErrNotReady, name, m.Merge.File, m.Tool)
 	}
 	for i, f := range out.Files {
 		if !slices.ContainsFunc(preset, func(p plugin.File) bool { return p.Path == f.Path }) {

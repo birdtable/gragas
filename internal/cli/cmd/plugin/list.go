@@ -26,7 +26,7 @@ and is never shown as unapproved.
 
 With a name and --field digest it prints that one bundle's digest alone on one
 line, for a script to read, and refuses a name the lock does not hold, or holds
-at two versions when none is given.
+at two versions when none is given, and a bundle the listing has a note on.
 
   gragas plugin list
   gragas plugin list --json
@@ -96,6 +96,11 @@ func digestOf(l model.PluginsListing, ref string) (model.Digest, string) {
 	case 0:
 		return "", ref + " is not locked here"
 	case 1:
+		// A note says the bundle is not the lock's or its manifest is refused:
+		// its digest alone would hide that from a script.
+		if note := found[0].Note; note != "" {
+			return "", ref + ": " + note
+		}
 		return found[0].Digest, ""
 	}
 	return "", ref + " is locked at two versions or more, name one: " + strings.Join(at, ", ")

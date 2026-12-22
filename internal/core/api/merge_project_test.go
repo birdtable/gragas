@@ -102,3 +102,18 @@ func TestAMergedFileThePresetDoesNotHoldIsNoAnswer(t *testing.T) {
 		t.Fatalf("merge = %v, want an AnswerError at /files/0/path", err)
 	}
 }
+
+// TestAProjectFileThePluginDidNotMergeIsRefused: a plugin that answers not
+// merged when a project file was sent is refused naming the file; with none
+// sent it is an answer.
+// Risk: the project's settings are lost without a word.
+func TestAProjectFileThePluginDidNotMergeIsRefused(t *testing.T) {
+	t.Parallel()
+	notMerged := func(plugin.MergeRequest) (plugin.MergeResponse, error) { return plugin.MergeResponse{}, nil }
+	if _, _, err := merging(t, map[string]string{ownSettings: "{}\n"}, notMerged); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), ownSettings) {
+		t.Errorf("merge = %v, want a refusal naming %s", err, ownSettings)
+	}
+	if _, _, err := merging(t, map[string]string{}, notMerged); err != nil {
+		t.Errorf("with no project file: %v, want no error", err)
+	}
+}

@@ -64,6 +64,7 @@ func TestListOfOneFieldPrintsItAlone(t *testing.T) {
 		{Name: "alpha", Version: "1.0.0", Digest: "sha256:aa"},
 		{Name: "beta", Version: "1.0.0", Digest: "sha256:bb"},
 		{Name: "beta", Version: "2.0.0", Digest: "sha256:cc"},
+		{Name: "delta", Version: "1.0.0", Digest: "sha256:dd", Note: "the bundle changed since it was locked"},
 	}}
 	for _, c := range []struct {
 		name, want, why string
@@ -73,6 +74,7 @@ func TestListOfOneFieldPrintsItAlone(t *testing.T) {
 		{name: "by name", args: []string{"alpha", "--field", "digest"}, want: "sha256:aa\n"},
 		{name: "by name and version", args: []string{"beta@2.0.0", "--field", "digest"}, want: "sha256:cc\n"},
 		{name: "not locked", args: []string{"gamma", "--field", "digest"}, why: "gamma is not locked here"},
+		{name: "not as locked", args: []string{"delta", "--field", "digest"}, why: "delta: the bundle changed since it was locked"},
 		{name: "locked twice", args: []string{"beta", "--field", "digest"}, why: "beta@1.0.0, beta@2.0.0"},
 		{name: "another field", args: []string{"alpha", "--field", "tool"}, why: "digest"},
 		{name: "no name", args: []string{"--field", "digest"}, why: "name"},

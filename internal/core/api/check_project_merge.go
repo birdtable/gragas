@@ -44,7 +44,7 @@ func unusedProjectFiles(ctx context.Context, repo fs.FS, l project.Loaded, plugi
 		default:
 			out.Findings = append(out.Findings, gateFinding(model.GateToolConfig, "tool "+tool, name, 0,
 				name+" is not used by this version of gragas: "+tool+" runs without the settings in it",
-				"remove "+name+", or keep it knowing that no setting in it applies"))
+				"remove "+name+", or move its settings to where "+tool+" reads them today"))
 		}
 	}
 	if err := closePresetPlugins(chosen); err != nil {
