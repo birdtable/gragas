@@ -63,7 +63,7 @@ func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string)
 // content hash sum, or none when sum is "".
 func upgradePin(t *testing.T, dir, source, v, sum string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(sum, `"format":1,"parts":["go"],"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v)))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(sum, `"format":1,"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":`+strconv.Quote(v)))
 }
 
 // fetchRelease pins release v, as a person does: a first fetch says the

@@ -116,13 +116,13 @@ func bookReady(rep BookReport, l project.Loaded) error {
 	if len(rep.Book.Rules) == 0 {
 		return fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
 	}
-	if lacking := partsLacking(rep.Book, l.Pin.Parts); len(lacking) > 0 {
+	if lacking := partsLacking(rep.Book, l.Pin.Parts()); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	if lacking := kindsLacking(rep.Book, l.Pin.Kinds); len(lacking) > 0 {
+	if lacking := kindsLacking(rep.Book, l.Pin.Kinds()); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	if rule, why := globsUnread(rep.Book, l.Pin.Parts); why != nil {
+	if rule, why := globsUnread(rep.Book, l.Pin.Parts()); why != nil {
 		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
 	}
 	return nil
@@ -166,7 +166,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	sc := scopeBook(rep.Book, units, l.Pin.Kinds)
+	sc := scopeBook(rep.Book, units, l.Pin.Kinds())
 	bs := sc.all
 	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: slices.Clone(sc.exempt), NotChecked: []model.NotChecked{}}
 	if out.Exempt == nil {

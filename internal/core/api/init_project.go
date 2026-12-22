@@ -46,7 +46,7 @@ const (
 
 // pin is the pin this form writes.
 func (f ProjectInit) pin() model.Pin {
-	return model.Pin{Rulebook: f.Rulebook, Source: f.Source, Parts: f.Parts, Version: f.Version, ContentHash: f.ContentHash, Kinds: f.Kinds}
+	return model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash}
 }
 
 // projectInitFiles are the files the project form writes: the pin, the lock,
