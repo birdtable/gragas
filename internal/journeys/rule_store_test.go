@@ -169,6 +169,7 @@ func TestTheRuleEditAndRetireGoldens(t *testing.T) {
 		{"rule-edit-statement-80", []string{"edit", "go.errors.1", "--statement", "Wrap every error."}},
 		{"rule-edit-strength-80", []string{"edit", "go.errors.1", "--strength", "should"}},
 		{"rule-edit-apply-80", []string{"edit", "go.errors.1", "--strength", "should", "--apply"}},
+		{"rule-edit-owner-dates-80", []string{"edit", "go.errors.1", "--rule-owner", "", "--review-by", "2027-06-01", "--zero-by", "2027-07-01"}},
 		{"rule-retire-80", []string{"retire", "go.errors.2"}},
 		{"rule-retire-replaced-by-80", []string{"retire", "go.errors.2", "--replaced-by", "go.errors.1"}},
 		{"rule-retire-apply-80", []string{"retire", "go.errors.2", "--replaced-by", "go.errors.1", "--apply"}},

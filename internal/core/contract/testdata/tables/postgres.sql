@@ -361,6 +361,7 @@ CREATE TABLE IF NOT EXISTS rules (
   origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
+  zero_by TEXT CHECK (zero_by <> ''),
   PRIMARY KEY (rule_id)
 );
 COMMENT ON TABLE rules IS E'rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.';
@@ -371,16 +372,7 @@ COMMENT ON COLUMN rules.status IS E'where it is in its life';
 COMMENT ON COLUMN rules.origin IS E'written for this rulebook, or carried from an older one';
 COMMENT ON COLUMN rules.replaced_by_rule_id IS E'the rule that replaces this one, when it is retired';
 COMMENT ON COLUMN rules.review_by IS E'the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding';
-CREATE TABLE IF NOT EXISTS saved_queries (
-  name TEXT NOT NULL CHECK (name <> ''),
-  description TEXT NOT NULL CHECK (description <> ''),
-  sql TEXT NOT NULL CHECK (sql <> ''),
-  PRIMARY KEY (name)
-);
-COMMENT ON TABLE saved_queries IS E'saved_queries are the queries the rulebook adds to gragas''s own, each run by its name.';
-COMMENT ON COLUMN saved_queries.name IS E'what the query is run by';
-COMMENT ON COLUMN saved_queries.description IS E'what the query answers';
-COMMENT ON COLUMN saved_queries.sql IS E'the one SELECT that answers it';
+COMMENT ON COLUMN rules.zero_by IS E'the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding';
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id TEXT NOT NULL,
   tag_id TEXT NOT NULL,

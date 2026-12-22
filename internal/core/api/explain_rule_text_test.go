@@ -112,7 +112,7 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 	pl := servedBy(e.World, e.root, "b-lint", "1.0.0", "lint-b")
 	pl.Facts.ResolveFrom = &from
 	pl.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
-	e.ask = coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: e.Ports().Schema}, Files: coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.yaml"},
+	e.ask = coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: e.Ports().Schema}, Files: coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.json"},
 		Plugins: coreapi.AuditPlugins{Plugins: e.Ports().Plugins, Root: e.root, Command: "explain", Engine: "v0.0.0-test"}}
 	return e
 }
