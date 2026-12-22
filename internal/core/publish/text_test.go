@@ -22,6 +22,7 @@ func TestARulebooksTextChangesNoStructureOfAPage(t *testing.T) {
 		"wrap an error.":        "wrap an error.",
 		"import x from \"y\"":   `&#x69;mport x from "y"`,
 		"  export const a = 1":  "&#x65;xport const a = 1",
+		"important":             "important",
 	} {
 		if got := docsInline(in); got != want {
 			t.Errorf("docsInline(%q) = %q, want %q", in, got, want)
@@ -59,14 +60,14 @@ func TestNoTwoIdsGiveOnePagePath(t *testing.T) {
 	seen := map[string]string{}
 	for _, id := range []string{
 		"go.errors.1", "Go.errors.1", "part:go", "part~go", "part_3ago", "a_b", "a_5fb",
-		"..", ".", "../x", "a/b", `a\b`, "con", "con.x", "_63on", "com1", "é",
+		"..", ".", "../x", "x__41", "_41", "A", "a/b", `a\b`, "con", "con.x", "_63on", "com1", "é",
 	} {
 		path, err := docsPath("rules", id)
 		if err != nil {
 			t.Fatalf("docsPath(%q): %v", id, err)
 		}
 		name, ok := strings.CutPrefix(path, "rules/")
-		if !ok || strings.ContainsAny(name, `/\:`) || strings.HasPrefix(name, ".") || name != strings.ToLower(name) {
+		if !ok || strings.ContainsAny(name, `/\:`) || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name != strings.ToLower(name) {
 			t.Errorf("docsPath(%q) = %q, no plain file of the folder", id, path)
 		}
 		if stem, _, _ := strings.Cut(name, "."); windowsDevice(stem) {

@@ -10,6 +10,8 @@ import (
 // one path, also where the file system ignores case, and no id gives a path
 // outside dir: lower-case letters, digits, "-" and an inner "." stand for
 // themselves, ":" is "~", and every other byte is "_" and its two hex digits.
+// A name that would begin with "_" begins "x_" before it, since a docs host
+// leaves such a file out; "__" stands in no other name.
 func docsPath(dir, id string) (string, error) {
 	if id == "" {
 		return "", fmt.Errorf("a page of %s has no id", dir)
@@ -30,7 +32,11 @@ func docsPath(dir, id string) (string, error) {
 			fmt.Fprintf(&b, "_%02x", c)
 		}
 	}
-	return dir + "/" + b.String() + ".md", nil
+	name := b.String()
+	if strings.HasPrefix(name, "_") {
+		name = "x_" + name
+	}
+	return dir + "/" + name + ".md", nil
 }
 
 // windowsDevice answers whether a file of this stem names a device on one of

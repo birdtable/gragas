@@ -42,7 +42,7 @@ func docsEscape(s string) string {
 // host that reads MDX runs when it builds.
 func docsLineStart(s string) string {
 	// a backslash escapes no letter, so the first is a character reference
-	if strings.HasPrefix(s, "import") || strings.HasPrefix(s, "export") {
+	if moduleStatement(s) {
 		return fmt.Sprintf("&#x%x;", s[0]) + s[1:]
 	}
 	if s != "" && strings.ContainsRune("-+=:", rune(s[0])) {
@@ -53,6 +53,16 @@ func docsLineStart(s string) string {
 		return s[:digits] + "\\" + s[digits:]
 	}
 	return s
+}
+
+// moduleStatement answers whether s begins with the word import or export, not
+// a longer word such as important.
+func moduleStatement(s string) bool {
+	rest, ok := strings.CutPrefix(s, "import")
+	if !ok {
+		rest, ok = strings.CutPrefix(s, "export")
+	}
+	return ok && (rest == "" || !unicode.IsLetter([]rune(rest)[0]))
 }
 
 // docsFront is one line of front matter. A JSON string, or list of strings, is
