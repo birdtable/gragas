@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -14,22 +15,28 @@ import (
 
 // bookStandingFiles are the files of the standing tables for the rulebook at
 // root, from the grid and the chain explain reads. A rulebook the store
-// refuses has none: the load that follows says why.
-func bookStandingFiles(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema) ([]model.StoreFile, error) {
+// refuses has none: the load that follows says why. proofs says that the grid
+// holds results, whose age a query does not compare.
+func bookStandingFiles(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema) (files []model.StoreFile, proofs bool, err error) {
 	rep, err := LoadBook(ctx, p, root)
 	if err != nil || rep.Refused {
-		return nil, err
+		return nil, false, err
 	}
 	g, err := proof.Read(p.Tree, root, rep.Dir, gridDecoder(p, contracts))
 	if err != nil {
-		return nil, fmt.Errorf("read the proof grid: %w", err)
+		return nil, false, fmt.Errorf("read the proof grid: %w", err)
 	}
 	chain, err := presetChain(ctx, p, root, rep.Book)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), chain)
+	files, err = standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), chain)
+	return files, slices.ContainsFunc(g.Cells, hasResult), err
 }
+
+// NotCheckedQueryProofAge is what a query of a rule's standing says beside its
+// rows over a rulebook's folder whose grid holds results.
+const NotCheckedQueryProofAge = "the age of the proofs: not compared, since query opens no plugin; gragas check compares it"
 
 // standingFiles are the rows of the standing tables (link.StandingFacts) as
 // the files the store reads them from, a line a row. Without them

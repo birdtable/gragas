@@ -45,6 +45,9 @@ type QueryAnswer struct {
 	// the rulebook asks for one and the query reads the tags. A query that reads
 	// none has none.
 	Undeclared []Undeclared
+	// Unaged is a standing read from a grid whose results are read as written:
+	// their age is not compared.
+	Unaged bool
 	// Undecided is how many rules in force could not be decided for the
 	// packages asked about, over the dimensions that warn.
 	Undecided int

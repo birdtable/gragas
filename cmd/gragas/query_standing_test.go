@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -79,5 +81,26 @@ func TestAQuerysStandingIsWhatStatusAndExplainSay(t *testing.T) {
 	}
 	if got := standings("book"); !slices.Equal(got, want) {
 		t.Errorf("the rulebook's query: %q, want %q", got, want)
+	}
+
+	// A standing read from the folder's grid says that the age of its proofs
+	// was not compared; a query that reads none, and one of the release, do not.
+	for _, c := range []struct {
+		folder, sql string
+		unaged      bool
+	}{
+		{"book", "SELECT standing FROM rule_standing", true},
+		{"book", "SELECT rule_id FROM binding_proofs", true},
+		{"book", "SELECT rule_id FROM rules_in_force", false},
+		{".", "SELECT standing FROM rule_standing", false},
+	} {
+		var doc struct {
+			NotChecked []string `json:"not_checked"`
+		}
+		read(c.folder, &doc, "query", c.sql)
+		_, text := run(c.folder, "query", c.sql)
+		if got, said := slices.Contains(doc.NotChecked, coreapi.NotCheckedQueryProofAge), strings.Contains(text, "not compared"); got != c.unaged || said != c.unaged {
+			t.Errorf("%s in %s: not_checked %q and\n%s\nwant the age said: %v", c.sql, c.folder, doc.NotChecked, text, c.unaged)
+		}
 	}
 }

@@ -693,3 +693,5 @@ changes:
     reason: "the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental."
   - step: "c5fcc92dcda40079efd4e682738c2048b618f823061f3b99009440952ce37642"
     reason: "model.SchemaView gains Comment, one sentence of what a view holds, so gragas schema says it beside each view, experimental"
+  - step: "a35e3cc71d86f9e03881962fc55a731e96a5489de7844e4088f7b1006f9ef58b"
+    reason: "query says that the age of the proofs was not compared: model.QueryAnswer gains Unaged and model.QueryDoc NotChecked; experimental"

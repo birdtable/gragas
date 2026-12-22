@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:6dcf38bd7f2c47cc4da02490396e9d1b01df40590bbee19a0a1b119a836280a5`
+Listing digest: `sha256:9591d55752ac6bfee898ed86d9743a98a5f495262b9ed67915e7034b6fdadb42`
 
-Listing sum: `a8fdfab1e5994d4df5cfa86b0068b0f7e9755a3a78a7f55c0ddaa7044cfc9fd9`
+Listing sum: `4c5c37790320472e2e513e9ac5c32416801aa2d8602c439c96d25804bc9b9564`
 
 ## internal/port
 
@@ -750,10 +750,10 @@ Listing sum: `a8fdfab1e5994d4df5cfa86b0068b0f7e9755a3a78a7f55c0ddaa7044cfc9fd9`
 - `ProveLink` (type) **experimental**: `struct{Tool, Folder string; Unlisted bool; Unnamed bool; Stands bool}` - ProveLink is a tool whose cases are run at the isolated level only when the person named it: they link a folder of the project, Folder, empty for none, or Unlisted is set.
 - `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **experimental**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
-- `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Undecided int; Refused string; Findings []Finding; Cut *QueryCut; Rules *QueryRules}` - QueryAnswer is what the store answered.
+- `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Unaged bool; Undecided int; Refused string; Findings []Finding; Cut *QueryCut; Rules *QueryRules}` - QueryAnswer is what the store answered.
 - `QueryAsk` (type) **experimental**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int; Rules bool; All bool; JSON bool; Next func(offset int) string}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
 - `QueryCut` (type) **experimental**: `struct{From, Total int; Tokens, Limit int; NextHidden bool}` - QueryCut is the part of an answer that the size guard let through.
-- `QueryDoc` (type) **experimental**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Command string `json:"command"`; Word string `json:"word"`; Dir string `json:"dir"`; Release string `json:"release"`; Columns []string `json:"columns"`; Rows [][]any `json:"rows"`; UndecidedRules int `json:"undecided_rules"`; Undeclared []QueryDocUndeclared `json:"undeclared"`; Error *Error `json:"error,omitempty"`; Findings []QueryDocFinding `json:"findings"`; Cut *QueryDocCut `json:"cut,omitempty"`; Rules any `json:"rules,omitempty"`} `` - QueryDoc is a query's answer as the document under --json.
+- `QueryDoc` (type) **experimental**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Command string `json:"command"`; Word string `json:"word"`; Dir string `json:"dir"`; Release string `json:"release"`; Columns []string `json:"columns"`; Rows [][]any `json:"rows"`; UndecidedRules int `json:"undecided_rules"`; Undeclared []QueryDocUndeclared `json:"undeclared"`; NotChecked []string `json:"not_checked,omitempty"`; Error *Error `json:"error,omitempty"`; Findings []QueryDocFinding `json:"findings"`; Cut *QueryDocCut `json:"cut,omitempty"`; Rules any `json:"rules,omitempty"`} `` - QueryDoc is a query's answer as the document under --json.
 - `QueryDocCut` (type) **experimental**: `` struct{From int `json:"from"`; Total int `json:"total_rows"`; LeftOut int `json:"left_out"`; Tokens int `json:"tokens"`; Limit int `json:"limit"`; Next string `json:"next"`} `` - QueryDocCut is the part of an answer that Rows holds.
 - `QueryDocFinding` (type) **experimental**: `` struct{File string `json:"file"`; Line int `json:"line"`; Message string `json:"message"`} `` - QueryDocFinding is one finding of the project's settings file.
 - `QueryDocUndeclared` (type) **experimental**: `` struct{Dimension string `json:"dimension"`; WhenMissing string `json:"when_missing"`; Tags []string `json:"tags"`; DeclaredIn string `json:"declared_in"`} `` - QueryDocUndeclared is a dimension the rulebook asks for a tag of, and the project declares none.
@@ -2142,3 +2142,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b96e702981faae50a937fb56fb119b1ca281e435a6587a8f415ec581d774bd83` model.Binding.Place, the n of a binding's row where a table leaves a gap in it, which the standing rows name the binding by. Experimental.
 - step `0d21853c8a79a7b3011fb00d8421b97bee2182c5fe9c8c52ea47aedb43c52481` the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental.
 - step `c5fcc92dcda40079efd4e682738c2048b618f823061f3b99009440952ce37642` model.SchemaView gains Comment, one sentence of what a view holds, so gragas schema says it beside each view, experimental
+- step `a35e3cc71d86f9e03881962fc55a731e96a5489de7844e4088f7b1006f9ef58b` query says that the age of the proofs was not compared: model.QueryAnswer gains Unaged and model.QueryDoc NotChecked; experimental

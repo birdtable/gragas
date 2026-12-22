@@ -24,6 +24,8 @@ type QueryDoc struct {
 	// Undeclared are the dimensions the project declares no tag of, where the
 	// query reads the tags.
 	Undeclared []QueryDocUndeclared `json:"undeclared"`
+	// NotChecked is what the answer was read without checking.
+	NotChecked []string `json:"not_checked,omitempty"`
 	// Error is why a query that is refused has no rows; an answer has none.
 	Error *Error `json:"error,omitempty"`
 	// Findings are those of the project's settings file.

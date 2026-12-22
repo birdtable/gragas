@@ -49,7 +49,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	facts, err := bookStandingFiles(ctx, p, root, contracts)
+	facts, proofs, err := bookStandingFiles(ctx, p, root, contracts)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
@@ -76,7 +76,32 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 		err = &queryNotReady{msg: "the query reads what applies to a project, and this folder holds a rulebook and no project"}
 	}
 	a.Dir = dir
+	if err == nil && proofs {
+		if a.Unaged, err = readsStanding(ctx, p.Store, q, files); err != nil {
+			return model.QueryAnswer{}, errors.Join(err, rb.Close())
+		}
+	}
 	return closed(rb, a, err)
+}
+
+// readsStanding says whether q reads a rule's standing, which a proof decides:
+// it does not when it runs in a store that has every other table and view,
+// with no row in any. Asked as readsTags asks.
+func readsStanding(ctx context.Context, s port.Store, q model.QueryAsk, files []string) (bool, error) {
+	standing := contract.StandingTables()
+	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.HistoryTables(), contract.CopyTables()), func(t contract.Table) bool {
+		return slices.ContainsFunc(standing, func(x contract.Table) bool { return x.Name == t.Name })
+	})
+	views := slices.DeleteFunc(link.Definitions(), func(d port.Definition) bool { return d.Name == "rule_standing" })
+	rb, err := s.Load(ctx, tables, nil, views, nil)
+	if err != nil {
+		return true, fmt.Errorf("load a store with no standing: %w", err)
+	}
+	_, stopped := selected(ctx, rb, q, "", files)
+	if err := errors.Join(ctx.Err(), rb.Close()); err != nil {
+		return true, fmt.Errorf("ask a store with no standing: %w", err)
+	}
+	return stopped != nil, nil
 }
 
 // readsAProject reports whether q, which the rulebook's tables alone did not

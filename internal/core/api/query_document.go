@@ -48,6 +48,9 @@ func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
 func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 	doc := model.QueryDoc{Schema: model.QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
 		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), UndecidedRules: a.Undecided, Undeclared: []model.QueryDocUndeclared{}, Findings: []model.QueryDocFinding{}}
+	if a.Unaged {
+		doc.NotChecked = []string{NotCheckedQueryProofAge}
+	}
 	if a.Refused != "" {
 		doc.Word, doc.Error = string(model.Refused), &model.Error{Kind: string(model.Refused), Msg: a.Refused, Hint: QueryHelp}
 	}
