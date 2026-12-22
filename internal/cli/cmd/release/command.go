@@ -46,7 +46,7 @@ folder to <releases>/<version>/; a version written already is refused.
 
 The version is computed from the previous release, read from the
 folder it was written to (--previous), never from the repository's
-history. A first release takes the version rulebook.yaml declares.
+history. A first release takes the version the rulebook declares.
 
 The folder holds bundle.json, changelog.json (every release so far),
 health.json, proof.json, the rule maps, the presets, the plugins'

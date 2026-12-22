@@ -27,7 +27,7 @@ const Order = 410
 const Limit = 50
 
 // rulebookLong is what the help says of a rulebook.
-const rulebookLong = `In a folder that holds one rulebook.yaml it checks the
+const rulebookLong = `In a folder that holds one rulebook it checks the
 rulebook: validate's findings, then its history
 against the merge base of HEAD and the base ref (the
 base-ref setting, or GRAGAS_BASE_REF): no line of the

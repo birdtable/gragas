@@ -40,6 +40,8 @@ tool-paths:
     golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint
 ```
 
+<!-- Node tools: the sentence of docs/settings.md on where one must be goes here. This page does not go out without it. -->
+
 Write the project's root as `pwd -P` prints it. [settings](../settings.md) gives the order in which gragas looks, and the tools file for a tool that every project shares.
 
 Then `gragas tools` lists each tool with its version and its plugin.

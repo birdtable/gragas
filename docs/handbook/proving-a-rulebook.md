@@ -47,7 +47,7 @@ A cell that reads "not run" proves nothing. Its reason is one of:
 | --- | --- |
 | no pair | give the binding a good and a bad example |
 | tool missing | install the tool at the tested version ([plugins and tools](adding-a-plugin-and-a-tool.md)) |
-| sandbox missing | set `sandbox: netblock` where this system has it, or use `--level isolated` on a rulebook you trust |
+| sandbox missing | set `sandbox: netblock` ([settings](../settings.md)). An example that the run says is run sandboxed for its name needs it; for the others `--level isolated` does, on a rulebook you trust |
 | limit hit | the run passed its deadline or memory limit |
 | tool failed | the tool ended without an answer |
 
