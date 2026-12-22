@@ -338,6 +338,14 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"the lock's given, the pin moved": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", given: "1.0.0"},
 			word: model.Refused, says: []string{upLock, "1.0.0", pinFile + " names release 1.2.0"}, hint: "leave the version out"},
 		"no lock": {u: upProject{lists: all, pin: "1.0.0"}, word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
+		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
+			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
+			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "holds no bundle"}, hint: project.InitLine},
+		"no lock, the pin at another tree": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
+			word: model.Refused, says: []string{"hash-mismatch", other}, hint: "content hash the maintainer"},
+		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9", other)}},
+			word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
 		"a hash that differs from the pin's": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.2.0", other)}},
 			word: model.Refused, says: []string{"hash-mismatch", other, pinFile}, hint: "content hash the maintainer"},
 		"a hash that differs from the lock's": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.0.0",

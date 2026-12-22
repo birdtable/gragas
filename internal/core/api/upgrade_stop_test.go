@@ -36,6 +36,7 @@ func TestAnUpgradeStopsWhereThereIsNothingToMoveForward(t *testing.T) {
 		word     model.Word
 		hint     string
 		says     string
+		noLock   bool
 	}{
 		{name: "behind the pin", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.2.0")},
 		{name: "at the pin", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.3.0")},
@@ -43,7 +44,8 @@ func TestAnUpgradeStopsWhereThereIsNothingToMoveForward(t *testing.T) {
 		{name: "a lock at a prerelease", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.2.0-rc.1"), word: model.Refused, hint: statusLine, says: "1.2.0-rc.1"},
 		{name: "a folder given for a version", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.2.0"), given: "../1.3.0", word: model.Refused, hint: "name the release to upgrade to by its version, as 1.2.0", says: "not a version"},
 		{name: "a folder pin", pin: folder, lock: upgradeLock("acme", "1.2.0"), upToDate: true, says: "no release to upgrade"},
-		{name: "no lock", pin: upgradePin("1.3.0"), word: model.NotReady, hint: project.InitLine, says: "no .gragas/lock.json"},
+		{name: "a folder pin with no lock", pin: folder, upToDate: true, says: "no release to upgrade"},
+		{name: "no lock", pin: upgradePin("1.3.0"), word: model.NotReady, hint: project.InitLine, says: "no .gragas/lock.json", noLock: true},
 		{name: "another rulebook", pin: upgradePin("1.3.0"), lock: upgradeLock("other", "1.2.0"), word: model.Refused, hint: statusLine, says: "a switch, not an upgrade"},
 		{name: "ahead of the pin", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.10.0"), word: model.Refused, hint: statusLine, says: "is older than 1.10.0"},
 	} {
@@ -51,6 +53,9 @@ func TestAnUpgradeStopsWhereThereIsNothingToMoveForward(t *testing.T) {
 			t.Parallel()
 			err := upgradable(tc.pin, tc.lock, ".gragas/lock.json", tc.given)
 			stop, isStop := errors.AsType[*upgradeStop](err)
+			if errors.Is(err, errNoLock) != tc.noLock {
+				t.Errorf("got %v, which says of a missing lock %v, want %v", err, !tc.noLock, tc.noLock)
+			}
 			switch {
 			case tc.upToDate:
 				if !errors.Is(err, ErrNothingToUpgrade) || !strings.Contains(err.Error(), tc.says) {
