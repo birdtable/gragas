@@ -146,13 +146,13 @@ forbid-extra: |
     msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
   - pattern: ^time\.Now$
     msg: "arch.ports.1: only the Clock adapter reads the clock; every other package, a test of the core included, asks the Clock port"
-  # A test of host/fs names a wanted root with confine.Resolve, which follows a
-  # junction as well as a link; filepath.EvalSymlinks has followed no junction
-  # since Go 1.23, so a root it spells differs on Windows. The exclusion below
-  # spares every file but the tests of that package.
+  # Product code and a test of host/fs resolve a path with confine.Resolve, which
+  # follows a junction as well as a link; filepath.EvalSymlinks has followed no
+  # junction since Go 1.23, so a root it spells differs on Windows. The exclusion
+  # below spares every other test file.
   - pattern: ^filepath\.EvalSymlinks$
     pkg: ^path/filepath$
-    msg: "arch.ports.24: a test of host/fs resolves a root with confine.Resolve, not filepath.EvalSymlinks"
+    msg: "arch.ports.24: a test of host/fs resolves a root with confine.Resolve, not filepath.EvalSymlinks; product code does the same"
   # A path of the local disk is cleaned and judged with path/filepath or
   # confine: path reads a backslash and a drive letter as part of a name, so
   # path.Clean and path.IsAbs differ from the system's on Windows. path is
@@ -267,8 +267,10 @@ overrides: |
         - path: _test\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: outside a test, a link's target is read with go-files' confine\\.Readlink"
-        # filepath.EvalSymlinks is banned in the tests of host/fs only.
-        - path-except: ^internal/host/fs/[^/]*_test\.go$
+        # filepath.EvalSymlinks is banned in the tests of host/fs and in every .go
+        # file that is no test. RE2 has no lookahead, so "no test" is spelt as the
+        # endings that are not _test.go.
+        - path-except: ^internal/host/fs/[^/]*_test\.go$|([^t]|[^s]t|[^e]st|[^t]est|[^_]test)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a test of host/fs resolves a root"
         # path.IsAbs and path.Clean are banned for the code of a local path; each

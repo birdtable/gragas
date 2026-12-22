@@ -696,7 +696,7 @@ os/signal.signum allow a signal's number is the system's own; the signals a prog
 os/user.* ban arch.ports.24
 path/filepath.Abs allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.Clean allow the system's path form is filepath's job: it is the portable spelling of a host path
-path/filepath.EvalSymlinks later the callers' move to go-files' confine.Resolve
+path/filepath.EvalSymlinks ban arch.ports.24
 path/filepath.FromSlash allow the system's path form is filepath's job: it is the portable spelling of a host path
 path/filepath.Glob allow portable std: it reads a host path pattern in the system's own path form
 path/filepath.HasPrefix ban arch.ports.24
