@@ -4,7 +4,7 @@ package contract
 
 import "github.com/birdtable/gragas/internal/canon"
 
-// RenderingManifestDocument is a document that came after v0.2.0, which ships without it.
+// RenderingManifestDocument is the files a docs export wrote into one folder; the document came after v0.2.0, which ships without it.
 type RenderingManifestDocument struct {
 	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
 	// Since contract 2.0.
@@ -179,6 +179,7 @@ type RenderingManifestDocumentRenderings struct {
 	// the anchors of the page's headings, each the text after # as the docs host makes it, in the page's order, an equal heading with the number it gets; left out or empty means they are not known.
 	// Decides: whether a link into the page's last export has moved.
 	// Since contract 2.0.
+	// Absent means [].
 	// Constraints: at most 10000 items.
 	Anchors []string `json:"anchors,omitempty"`
 	// the exported fields the profile left out of this file.

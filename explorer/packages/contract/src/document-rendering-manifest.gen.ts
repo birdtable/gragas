@@ -25,13 +25,13 @@ export const RenderingManifestDocumentRenderings = z.strictObject({
   written_hash: Digest,
   language: Language,
   rules: z.array(RenderingManifestDocumentRenderingsRules),
-  anchors: z.array(z.string().min(1)).max(10000).optional(),
+  anchors: z.array(z.string().min(1)).max(10000).default([]),
   omitted: z.array(Text),
   attribution: z.array(RenderingManifestDocumentRenderingsAttribution),
 });
 export type RenderingManifestDocumentRenderings = z.infer<typeof RenderingManifestDocumentRenderings>;
 
-/** a document that came after v0.2.0, which ships without it. */
+/** the files a docs export wrote into one folder; the document came after v0.2.0, which ships without it. */
 export const RenderingManifestDocument = z.strictObject({
   contract: Contract,
   profile: Slug,

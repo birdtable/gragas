@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "document-rendering-manifest.schema.json",
   "title": "The files a docs export wrote into one folder (document)",
-  "description": "a document that came after v0.2.0, which ships without it",
+  "description": "the files a docs export wrote into one folder; the document came after v0.2.0, which ships without it",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -97,6 +97,7 @@
           "anchors": {
             "type": "array",
             "maxItems": 10000,
+            "default": [],
             "items": {
               "type": "string",
               "minLength": 1,
