@@ -433,6 +433,9 @@ func NoBase(rules RepoRules, rev, why string) Finding {
 	return found(rules, KeyDebt, "", 0, fmt.Sprintf("were not counted: no merge base of %s and HEAD in this clone (%s), as in a shallow checkout; fetch the whole history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow), or set base-ref to a ref this clone has", rev, why))
 }
 
+// Counts says whether a rule binds the kind of the counted line c.
+func (r RepoRules) Counts(c Counted) bool { return r.Has(keyOfKind(c.Kind)) }
+
 // keyOfKind is the key a kind of counted line is reported under.
 func keyOfKind(kind string) string {
 	if strings.HasSuffix(kind, directiveSuffix) {

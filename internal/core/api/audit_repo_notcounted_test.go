@@ -61,7 +61,8 @@ func pairAudit(t *testing.T, base, work map[string]string) coreapi.RepoAudit {
 // TestACountedFileThatCannotBeCounted: one that differs from the merge base and
 // cannot be counted on a side, or is new and cannot be read, ends the run not
 // ready and is named; one that is as at the merge base, or was deleted, is a
-// part row. Every other file is counted all the same. Planted failures: a part
+// part row, as is one past the cap at the merge base alone that now holds no
+// counted line, which the change that shrinks it must be able to land. Every other file is counted all the same. Planted failures: a part
 // row for a changed file, which ends the run done with a new directive in it;
 // a run that stops at the first such file.
 func TestACountedFileThatCannotBeCounted(t *testing.T) {
@@ -80,7 +81,8 @@ func TestACountedFileThatCannotBeCounted(t *testing.T) {
 		{"changed and unreadable", keptLength, directive, "a.go could not be read and was not counted", model.CauseFile, unopened},
 		{"new and unreadable", "", directive, "a.go could not be read and was not counted", model.CauseFile, unopened},
 		{"unchanged and unreadable", directive, directive, "a.go could not be read and was not counted", "", unopened},
-		{"changed, past the cap at the base", past, directive, "a.go is larger than 8 MiB at the merge base and was not counted", model.CauseFile, nil},
+		{"changed, past the cap at the base", past, directive, "a.go is larger than 8 MiB at the merge base and was not counted", model.CauseBaseCopy, nil},
+		{"shrunk to no counted line, past the cap at the base", past, "package a\n", "a.go is larger than 8 MiB at the merge base and was not counted", "", nil},
 		{"deleted, past the cap at the base", past, "", "a.go is larger than 8 MiB at the merge base and was not counted", "", nil},
 		{"changed, unreadable at the base", keptLength, directive, "a.go could not be read at the merge base and was not counted", model.CauseHistory, noBase},
 	} {

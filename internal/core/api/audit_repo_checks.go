@@ -136,9 +136,9 @@ func (a RepoAudit) counted(p string) bool {
 // base, or that is past maxRead, is left out of both sides and named in a row
 // of its own: its lines on one side alone would hide or make a rise. The row
 // ends the run not ready, since its lines were judged by nothing, unless git's
-// id says the file is as at the merge base, or it was deleted and is past
-// maxRead there: neither can hold a new line. The other files are counted all
-// the same.
+// id says the file is as at the merge base, or it is past maxRead there alone
+// and was deleted or now holds no counted line a rule binds: none of those can
+// hold a new line. The other files are counted all the same.
 //
 // The take's read and git's hash are two reads of the work tree, made one
 // after the other. A file edited between them that is back at its base
@@ -174,11 +174,13 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 	r.leaveOut(ctx, a, lost, object)
 	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
 	was := unchanged(ctx, a, takes, object)
-	held := map[string]bool{}
-	for _, t := range takes {
-		held[t.Path] = true
+	holds := map[string]bool{}
+	for _, c := range head {
+		if audit.RepoRules(a.Rules).Counts(c) {
+			holds[c.File] = true
+		}
 	}
-	counted, left, ok := r.baseCounts(ctx, a, base, object, held)
+	counted, left, ok := r.baseCounts(ctx, a, base, object, holds)
 	if !ok {
 		return
 	}
@@ -207,9 +209,9 @@ func (r *repoRun) leaveOut(ctx context.Context, a RepoAudit, lost, object map[st
 
 // baseCounts is the counted lines of each file of object at the merge base,
 // and the paths it left out: one that could not be read or is past maxRead,
-// each named in a row. held is the paths the work tree was read at. ok is
-// false where the run is over.
-func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, object map[string]string, held map[string]bool) (was []audit.Counted, left map[string]bool, ok bool) {
+// each named in a row. holds is the paths whose work-tree text has a counted
+// line a rule binds. ok is false where the run is over.
+func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, object map[string]string, holds map[string]bool) (was []audit.Counted, left map[string]bool, ok bool) {
 	count := audit.NewCounter(countings(a.Counting))
 	left = map[string]bool{}
 	for _, p := range slices.Sorted(maps.Keys(object)) {
@@ -224,8 +226,8 @@ func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, obje
 		case len(b) > maxRead:
 			left[p] = true
 			why := p + " " + pastCap() + " at the merge base and was not counted"
-			if held[p] {
-				r.gap(audit.KeyCounts, model.CauseFile, why)
+			if holds[p] {
+				r.gap(audit.KeyCounts, model.CauseBaseCopy, why+", so the counted lines it holds now cannot be told from old ones")
 			} else {
 				r.part(audit.KeyCounts, why)
 			}

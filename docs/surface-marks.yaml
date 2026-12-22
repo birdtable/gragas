@@ -655,3 +655,5 @@ changes:
     reason: "model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental."
   - step: "fb666ceb5cb92ef8719f2e595bb95c3b64782119cc66f0d3e7c551b34909757b"
     reason: "model gains CauseFile, listed by GateCauses: a counted file that is new or changed and was not counted ends the run not ready, and the Next line follows the cause. Experimental."
+  - step: "bbc80464e940f684fbe76df01fe1c684a4694eea020e617aa5c690bf88b45412"
+    reason: "model gains CauseBaseCopy, listed by GateCauses: a counted line in a file whose merge-base copy is past the read cap ends the run not ready, and the Next line says that copy could not be counted. Experimental."
