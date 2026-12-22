@@ -83,7 +83,7 @@
 }
 
 .gr-terms-mark > [aria-hidden="true"] {
-  color: #ccc;
+  color: lightgray;
 }
 
 /* red: do not merge. A box too low for its heading (web.accessibility.6). */
