@@ -2,7 +2,6 @@ package release
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,14 +27,17 @@ type heldField struct {
 	of    func(model.Rule) string
 }
 
-var heldFields = []heldField{
-	{name: "statement", file: "rules.jsonl", words: true, of: func(r model.Rule) string { return r.Statement }},
-	{name: "strength", file: "rules.jsonl", words: true, of: func(r model.Rule) string { return string(r.Strength) }},
-	{name: "status", file: "rules.jsonl", of: func(r model.Rule) string { return string(r.Status) }},
-	{name: "owner", file: "rule_tags.jsonl", of: ownerOf},
-	{name: "review_by", file: "rules.jsonl", of: func(r model.Rule) string { return r.ReviewBy }},
-	{name: "zero_by", file: "rules.jsonl", of: func(r model.Rule) string { return r.ZeroBy }},
-	{name: "replaced_by", file: "rules.jsonl", of: func(r model.Rule) string { return string(r.ReplacedBy) }},
+// heldFields is what the hold reads of a rule, in the order of its findings.
+func heldFields() []heldField {
+	return []heldField{
+		{name: "statement", file: "rules.jsonl", words: true, of: func(r model.Rule) string { return r.Statement }},
+		{name: "strength", file: "rules.jsonl", words: true, of: func(r model.Rule) string { return string(r.Strength) }},
+		{name: "status", file: "rules.jsonl", of: func(r model.Rule) string { return string(r.Status) }},
+		{name: "owner", file: "rule_tags.jsonl", of: ownerOf},
+		{name: "review_by", file: "rules.jsonl", of: func(r model.Rule) string { return r.ReviewBy }},
+		{name: "zero_by", file: "rules.jsonl", of: func(r model.Rule) string { return r.ZeroBy }},
+		{name: "replaced_by", file: "rules.jsonl", of: func(r model.Rule) string { return string(r.ReplacedBy) }},
+	}
 }
 
 // ownerOf is who answers for a rule of the tables: the name in its tag of
@@ -77,14 +79,19 @@ func unaccounted(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding
 				"take its line out of rules.jsonl, then add it with gragas rule new"))
 			continue
 		}
-		for _, f := range heldFields {
+		for _, f := range heldFields() {
 			if f.accounts(l, entries, was, r) {
 				continue
 			}
 			out = append(out, unrecorded(r.ID, f.file, f.says(was, r), f.fix(was, r)))
 		}
 	}
-	for _, id := range slices.Sorted(maps.Keys(gone)) {
+	var missing []model.RuleID
+	for id := range gone {
+		missing = append(missing, id)
+	}
+	slices.Sort(missing)
+	for _, id := range missing {
 		out = append(out, unrecorded(id, "rules.jsonl",
 			fmt.Sprintf("%s is gone since the merge base: a rule keeps its line and its id", id),
 			"put its line back in rules.jsonl, and take it out of use with gragas rule retire "+string(id)))
@@ -207,7 +214,12 @@ func withdrawnHeld(in GateIn, now Chain) []model.GateFinding {
 		}
 		delete(entered, w.Release)
 	}
-	for _, v := range slices.Sorted(maps.Keys(entered)) {
+	var dropped []string
+	for v := range entered {
+		dropped = append(dropped, v)
+	}
+	slices.Sort(dropped)
+	for _, v := range dropped {
 		out = append(out, finding("release:"+v,
 			"release "+v+" has a withdraw entry in history.jsonl, and the withdrawn list no longer names it: a withdrawal is never taken back",
 			"put the release's lines back in "+WithdrawnPath))
