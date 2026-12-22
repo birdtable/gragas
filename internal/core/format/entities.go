@@ -51,6 +51,11 @@ func historyOf(m *ordered.Map) model.HistoryEntry {
 	if a := m.Sub("after"); a != nil {
 		h.After = lifecycleOf(a)
 	}
+	for _, c := range m.List("changed") {
+		if o, ok := c.(*ordered.Map); ok {
+			h.Changed = append(h.Changed, model.FieldChange{Field: o.Str("field"), Before: model.Digest(o.Str("before")), After: model.Digest(o.Str("after"))})
+		}
+	}
 	if s := m.Sub("statements"); s != nil {
 		h.Statements = make(map[model.RuleID]model.Digest, s.Len())
 		for _, id := range s.Keys() {

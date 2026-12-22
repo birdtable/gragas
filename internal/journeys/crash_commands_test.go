@@ -95,9 +95,12 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	t.Helper()
 	var dir string
 	switch w.Seed {
-	case "tables":
-		dir = newFolder(t)
 	case "empty":
+		dir = newFolder(t)
+	case "tables":
+		// init makes the tables, in the crash child below
+		dir = newFolder(t)
+	case "tables-by-hand":
 		dir = newFolder(t)
 	case "tagged":
 		dir = historyRepo(t, "")
@@ -116,12 +119,17 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
+	if w.Seed == "tables" {
+		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); r.code != 0 {
+			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+		}
+	}
 	if w.Seed == "tagged" {
 		// a rulebook that tagged its release v1.0.0, which withdraw holds
 		// a release to
 		root.tags = []string{"v1.0.0"}
 	}
-	if w.Seed == "tables" {
+	if w.Seed == "tables-by-hand" {
 		// a rulebook init writes as tables in the crash child, so each root
 		// holds the same history, then a line written by hand in two files:
 		// validate --apply has both to rewrite

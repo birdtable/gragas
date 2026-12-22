@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/core/link"
 )
@@ -91,5 +92,33 @@ func TestShippedRefusesAMarkedFileNoPluginWrites(t *testing.T) {
 	}
 	if len(rec.errs) != 2 || !strings.Contains(rec.errs[0], "presets/lint-g/extra.yml") || !strings.Contains(rec.errs[1], "presets/prettier/base.yml") {
 		t.Errorf("Shipped reported %q, want one failure for presets/lint-g/extra.yml and one for presets/prettier/base.yml", rec.errs)
+	}
+}
+
+// TestTheComparedPresetsComeFromEitherLockAndNeverFromNone: lock.json is read where it is, with each
+// plugin's manifest.json, lock.yaml where it is not, and a folder with neither is an error. Planted
+// failure: a comparedIn that answers an empty map for a missing lock passes the third case.
+// Risk: the lock changes its name and the register test compares nothing.
+func TestTheComparedPresetsComeFromEitherLockAndNeverFromNone(t *testing.T) {
+	t.Parallel()
+	file := func(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text)} }
+	both := fstest.MapFS{
+		"lock.json":               file(`{"plugins":[{"name":"new","version":"1.0.0"}]}`),
+		"new/1.0.0/manifest.json": file(`{"tool":"new","preset":{"path":"a.yml"}}`),
+		"lock.yaml":               file("plugins:\n  - {name: old, version: 1.0.0}\n"),
+		"old/1.0.0/plugin.yaml":   file("tool: old\npreset: {path: b.yml}\n"),
+	}
+	old := fstest.MapFS{"lock.yaml": both["lock.yaml"], "old/1.0.0/plugin.yaml": both["old/1.0.0/plugin.yaml"]}
+	for _, c := range []struct {
+		plugins fstest.MapFS
+		want    []string
+	}{{both, []string{"new/a.yml"}}, {old, []string{"old/b.yml"}}} {
+		got, err := comparedIn(c.plugins)
+		if keys := slices.Sorted(maps.Keys(got)); err != nil || !slices.Equal(keys, c.want) {
+			t.Errorf("comparedIn = %q, %v; want %q", keys, err, c.want)
+		}
+	}
+	if got, err := comparedIn(fstest.MapFS{}); err == nil || !strings.Contains(err.Error(), "neither lock.json nor lock.yaml") {
+		t.Errorf("comparedIn with no lock = %v, %v; want the refusal", got, err)
 	}
 }

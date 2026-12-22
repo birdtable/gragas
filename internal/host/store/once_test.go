@@ -29,7 +29,7 @@ func (s *askedStore) Load(ctx context.Context, tables []ddl.Table, checks []port
 // that wrote a file is answered with what the file held before.
 func TestOnceLoadsTheSameBytesOnce(t *testing.T) {
 	t.Parallel()
-	inner := &askedStore{Store: store.New(map[string]string{"t": "t.jsonl"})}
+	inner := &askedStore{Store: store.New(map[string]string{"t": "t.jsonl"}, nil)}
 	s := store.Once(inner)
 	// The store's own Close removes the folder of the rulebook it keeps.
 	t.Cleanup(func() {
@@ -83,7 +83,7 @@ func TestOnceLoadsTheSameBytesOnce(t *testing.T) {
 // Risk: a load that failed once is answered to every later ask of the command.
 func TestOnceKeepsARefusalAndNoFailure(t *testing.T) {
 	t.Parallel()
-	inner := &askedStore{Store: store.New(nil)}
+	inner := &askedStore{Store: store.New(nil, nil)}
 	s := store.Once(inner)
 	for range 2 {
 		if _, err := s.Load(t.Context(), nil, nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
