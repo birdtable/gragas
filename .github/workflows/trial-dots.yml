@@ -1,0 +1,54 @@
+# A throwaway: a few named tests on hosted Windows and macOS runners. Its branch is never merged.
+name: trial-dots
+
+on:
+  push:
+    branches: ['trial/dots']
+
+permissions:
+  contents: read
+
+jobs:
+  named:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - name: the two git guards
+        run: |
+          set -euo pipefail
+          bad=0
+          go test ./internal/host/git -count=1 -v -run '^(TestFilesRunsNoNewVerb|TestEveryHistoryReadOfObjectsTakesNoLazyFetch)$' 2>&1 | tee out.txt || bad=1
+          passed=$(grep -c '^--- PASS: ' out.txt || true)
+          echo "count: passed $passed of 2"
+          if [ "$passed" != 2 ] || grep -q -e '--- SKIP' out.txt; then bad=1; fi
+          exit "$bad"
+      - name: the dotted folder tests
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: |
+          set -euo pipefail
+          bad=0
+          for pkg in ./internal/host/sandbox ./internal/host/tool; do
+            go test "$pkg" -count=1 -v -run 'FolderWithDots' 2>&1 | tee out.txt || bad=1
+            passed=$(grep -c '^--- PASS: ' out.txt || true)
+            echo "count: $pkg passed $passed of 1"
+            if [ "$passed" != 1 ] || grep -q -e '--- SKIP' out.txt; then bad=1; fi
+          done
+          exit "$bad"
