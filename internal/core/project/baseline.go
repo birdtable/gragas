@@ -252,14 +252,10 @@ func BaselinesInForm(file string, data []byte, have model.Baselines) error {
 	if err != nil {
 		return err
 	}
-	n, ok := firstLineOff(data, want)
-	if ok {
-		return nil
+	if msg := offForm(file, data, want, "baseline", "baseline"); msg != "" {
+		return &BaselineRefused{Msg: msg, Hint: "move the file's own layout out of it, or change the baseline by hand"}
 	}
-	return &BaselineRefused{
-		Msg: fmt.Sprintf("%s is not in gragas's own form from line %d, and a baseline writes the file whole, "+
-			"so it would change lines no baseline of this plan owns; nothing is written", file, n),
-		Hint: "move the file's own layout out of it, or change the baseline by hand"}
+	return nil
 }
 
 // firstLineOff is the line, from 1, where got first differs from want, and

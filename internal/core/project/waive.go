@@ -205,12 +205,8 @@ func WaiversInForm(file string, data []byte, have model.Waivers) error {
 	if err != nil {
 		return err
 	}
-	n, ok := firstLineOff(data, want)
-	if ok {
-		return nil
+	if msg := offForm(file, data, want, "waive", "waiver"); msg != "" {
+		return &WaiveRefused{Msg: msg, Hint: "move the file's own layout out of it, or add the waiver by hand"}
 	}
-	return &WaiveRefused{
-		Msg: fmt.Sprintf("%s is not in gragas's own form from line %d, and a waive writes the file whole, "+
-			"so it would change lines no waiver of this plan owns; nothing is written", file, n),
-		Hint: "move the file's own layout out of it, or add the waiver by hand"}
+	return nil
 }

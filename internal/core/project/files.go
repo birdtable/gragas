@@ -283,6 +283,29 @@ func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 	return out, nil
 }
 
+// offForm says why a command that writes a records file whole, what by name,
+// does not write over data, whose form is want: "" when they are the same.
+// noun is one of the file's records.
+func offForm(file string, data, want []byte, what, noun string) string {
+	n, ok := firstLineOff(data, want)
+	if ok {
+		return ""
+	}
+	return fmt.Sprintf("%s is not in gragas's own form from line %d, and a %s writes the file whole, "+
+		"so it would change lines no %s of this plan owns; nothing is written", file, n, what, noun)
+}
+
+// writesCount is whether the i-th row of the parsed list writes its count, so
+// a count left out is not read as 0.
+func writesCount(list any, i int) bool {
+	rows, ok := list.([]any)
+	if !ok || i >= len(rows) {
+		return false
+	}
+	row, ok := rows[i].(map[string]any)
+	return ok && row["count"] != nil
+}
+
 // RenderWaivers writes w as the waivers file's bytes.
 func RenderWaivers(w model.Waivers) ([]byte, error) { return render("the waivers file", w) }
 
@@ -298,14 +321,13 @@ func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 		return model.Baselines{}, err
 	}
 	c := &faults{file: file}
-	rows, _ := members["baselines"].([]any)
 	seen := map[string]bool{}
 	for i, b := range out.Baselines {
 		what := named("baseline", b.ID, i)
 		c.str(what, "id", b.ID)
 		c.str(what, "rule", b.Rule)
 		c.str(what, "tool", b.Tool)
-		if row, _ := rows[i].(map[string]any); row["count"] == nil {
+		if !writesCount(members["baselines"], i) {
 			c.fail(what, "has no count: write it")
 		}
 		if b.Count < 0 {

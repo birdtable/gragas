@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"encoding/json/v2"
 	"regexp"
 
 	"github.com/birdtable/go-files/jsonl"
@@ -18,15 +17,7 @@ func jsonLine(doc string) string {
 	if err != nil {
 		panic(err)
 	}
-	b, err := json.Marshal(ordered.Plain(parsed))
-	if err != nil {
-		panic(err)
-	}
-	var v map[string]any
-	if err := json.Unmarshal(b, &v); err != nil {
-		panic(err)
-	}
-	line, err := jsonl.Marshal(v)
+	line, err := jsonl.Marshal(ordered.Plain(parsed))
 	if err != nil {
 		panic(err)
 	}
