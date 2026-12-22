@@ -112,24 +112,16 @@ func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
 	return out, nil
 }
 
-// FixtureAsk is what `contract fixture` is asked for: the folder, whether to
-// write, and what the write is journalled under, the command as a person types
-// it, the run's id and the engine's version.
-type FixtureAsk struct {
-	Out                  string
-	Apply                bool
-	Command, Run, Engine string
-}
-
-// ContractFixture writes the fixture's documents into the folder ask.Out,
-// which must exist, through the write path of every other command: under the
+// ContractFixture writes the fixture's documents into the folder out, which
+// must exist, through the write path of every other command: under the
 // folder's root lock, each file journalled before it is written, so a run
 // stopped halfway is rolled back by the next one, and nothing outside the
 // folder but its journal. A document the folder holds already is not written
-// again. It adds no history line. Without Apply it lists what it would write
-// and writes nothing.
-func ContractFixture(ctx context.Context, p port.Ports, ask FixtureAsk) (model.ContractFixture, error) {
-	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: ask.Out, Files: []string{}}
+// again. It adds no history line. The run is journalled under ask's command, run
+// id and engine; nothing else of ask is read. Without write it lists what it
+// would write and writes nothing.
+func ContractFixture(ctx context.Context, p port.Ports, out string, write bool, ask model.ChangeAsk) (model.ContractFixture, error) {
+	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: out, Files: []string{}}
 	files, err := contract.Fixture(p.Assets)
 	if err != nil {
 		return res, fmt.Errorf("read the fixture: %w", err)
@@ -137,19 +129,19 @@ func ContractFixture(ctx context.Context, p port.Ports, ask FixtureAsk) (model.C
 	for _, f := range files {
 		res.Files = append(res.Files, f.Path)
 	}
-	if !ask.Apply {
+	if !write {
 		return res, nil
 	}
-	root, err := p.Tree.Open(ask.Out)
+	root, err := p.Tree.Open(out)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", ask.Out, err)
+			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", out, err)
 		}
-		return res, fmt.Errorf("%s could not be opened: %w", ask.Out, err)
+		return res, fmt.Errorf("%s could not be opened: %w", out, err)
 	}
 	if err := fixtureWritten(apply.Run(ctx, p, root, fixtureSpec(p, root, ask, files))); err != nil {
 		if errors.Is(err, ErrFolderBusy) {
-			return res, fmt.Errorf("the folder %s is busy: %w", ask.Out, err)
+			return res, fmt.Errorf("the folder %s is busy: %w", out, err)
 		}
 		return res, err
 	}
@@ -159,7 +151,7 @@ func ContractFixture(ctx context.Context, p port.Ports, ask FixtureAsk) (model.C
 
 // fixtureSpec is the run that writes files into root: the plan reads each and
 // leaves out the ones that are there as they should be.
-func fixtureSpec(p port.Ports, root model.Root, ask FixtureAsk, files []contract.FixtureFile) apply.Spec {
+func fixtureSpec(p port.Ports, root model.Root, ask model.ChangeAsk, files []contract.FixtureFile) apply.Spec {
 	scope := make([]string, 0, len(files))
 	for _, f := range files {
 		scope = append(scope, path.Clean(f.Path))
@@ -204,7 +196,7 @@ func fixtureWritten(out apply.Outcome) error {
 	case out.Refusal != nil:
 		return refusedRun{*out.Refusal}
 	case out.Cause != nil:
-		return fmt.Errorf("the files could not be written: %w", out.Cause)
+		return fmt.Errorf("the fixture could not be written: %w", out.Cause)
 	}
 	return fmt.Errorf("the write path ended on %q", out.Word)
 }

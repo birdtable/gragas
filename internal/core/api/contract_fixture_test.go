@@ -32,8 +32,8 @@ func TestAFixtureIsWrittenAsARunOfItsFolder(t *testing.T) {
 	j := newJournalWorld(t, map[string]string{"a.json": "old", "b.json": "{}"})
 	j.w.SeedAssets(map[string]string{contract.FixtureDir + "/a.json": "new", contract.FixtureDir + "/b.json": "{}", contract.FixtureDir + "/pages/c.md": "c"})
 	j.run("run-open", "", now, put("a.json", "half"))
-	ask := coreapi.FixtureAsk{Out: workDir, Apply: true, Command: "gragas contract fixture --out d", Run: "fixture-1", Engine: "t"}
-	got, err := coreapi.ContractFixture(t.Context(), j.ports, ask)
+	ask := model.ChangeAsk{Command: "gragas contract fixture --out d", Run: "fixture-1", Engine: "t"}
+	got, err := coreapi.ContractFixture(t.Context(), j.ports, workDir, true, ask)
 	if err != nil || !got.Wrote || len(got.Files) != 3 {
 		t.Fatalf("the fixture: %+v, %v", got, err)
 	}
@@ -54,7 +54,7 @@ func TestAFixtureIsWrittenAsARunOfItsFolder(t *testing.T) {
 		t.Errorf("the run ended %q and kept %v, want it done with the old a.json kept and b.json not in it", run.Outcome, kept)
 	}
 	ask.Run = "fixture-2"
-	if again, err := coreapi.ContractFixture(t.Context(), j.ports, ask); err != nil || !again.Wrote {
+	if again, err := coreapi.ContractFixture(t.Context(), j.ports, workDir, true, ask); err != nil || !again.Wrote {
 		t.Errorf("the second write: %+v, %v", again, err)
 	}
 	runs, err := j.ports.FileJournal.Runs(j.root)
@@ -86,7 +86,7 @@ func TestAFixtureThatMayNotWriteSaysWhichWord(t *testing.T) {
 			j := newJournalWorld(t, map[string]string{"a.json": "old"})
 			j.w.SeedAssets(map[string]string{contract.FixtureDir + "/a.json": "new"})
 			j.ports.Lock = refusingLock{Lock: j.ports.Lock, err: fmt.Errorf("planted: %w", tc.err)}
-			got, err := coreapi.ContractFixture(t.Context(), j.ports, coreapi.FixtureAsk{Out: workDir, Apply: true, Command: "gragas contract fixture", Run: "fixture-1", Engine: "t"})
+			got, err := coreapi.ContractFixture(t.Context(), j.ports, workDir, true, model.ChangeAsk{Command: "gragas contract fixture", Run: "fixture-1", Engine: "t"})
 			ref, refused := coreapi.AsRefusal(err)
 			if got.Wrote || !refused || ref.Word() != tc.word || len(ref.Steps()) == 0 || errors.Is(err, coreapi.ErrFolderBusy) != tc.busy {
 				t.Errorf("the fixture: %+v, %v (refusal %+v), want %s", got, err, ref, tc.word)
