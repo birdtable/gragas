@@ -71,6 +71,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		"main.go":               "package main\n",
 	})
 	p := world(nil, config.Config{})
+	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
 	// main's store keeps the last rulebook until it is closed itself.
 	t.Cleanup(func() {
 		if err := p.Store.(io.Closer).Close(); err != nil {

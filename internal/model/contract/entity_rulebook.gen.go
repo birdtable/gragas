@@ -190,7 +190,8 @@ type RulebookExtends struct {
 	ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`
 	// Decides: where the parent's release is fetched from.
 	// Since contract 2.0.
-	Source Text `json:"source,omitempty"`
+	// Absent means "".
+	Source TextOrEmpty `json:"source,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulebookExtends.
@@ -217,7 +218,7 @@ func (v *RulebookExtends) fromAt(c canon.Value, at string) error {
 		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
 		field(o, at, "version", &v.Version, readVia[Semver]),
 		field(o, at, "content_hash", &v.ContentHash, readVia[ContentHashOrEmpty]),
-		field(o, at, "source", &v.Source, readVia[Text]),
+		field(o, at, "source", &v.Source, readVia[TextOrEmpty]),
 	)
 }
 
