@@ -152,7 +152,8 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	bundleAsk.Release.Version = plan.Version
 	var aged proofAge
-	bundleAsk.aged = &aged
+	var notes []string
+	bundleAsk.aged, bundleAsk.notes = &aged, &notes
 	if plan.Bundle, err = AssembleBundle(ctx, p, bundleAsk); err != nil {
 		return ReleasePlan{}, err
 	}
@@ -164,7 +165,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
 	plan.Refused = append(refusedOf(plan, got), versionRefusals(rep, plan)...)
-	plan.Told = told(plan.Bundle, aged, got.Bumped, expected)
+	plan.Told = append(told(plan.Bundle, aged, got.Bumped, expected), notes...)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil

@@ -62,6 +62,8 @@ type BundleAsk struct {
 	Toward []model.Book
 	// aged, when not nil, is set to what the age of the grid's cells came to.
 	aged *proofAge
+	// notes, when not nil, is set to what the presets' generation noted.
+	notes *[]string
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -142,7 +144,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	presets, err := bundlePresets(ctx, p, ask.Root, book, chain)
+	presets, err := bundlePresets(ctx, p, ask, book, chain)
 	if err != nil {
 		return model.Bundle{}, err
 	}
