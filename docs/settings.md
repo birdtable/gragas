@@ -64,12 +64,15 @@ keep: 14d
   cli.config.12). It is read only when this account or root owns it and neither its group nor
   others can write it, and it is a regular file. On Windows, the Administrators group, which
   owns a file made from an elevated shell, counts as root. Otherwise the run is refused with the line
-  that fixes it, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`. The check is
+  that fixes it on the reader's system, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`
+  on Unix, or on Windows an `icacls` line such as
+  `icacls C:\Users\someone\gragas\settings.yaml /remove:g "*S-1-1-0" /L`, after the line that turns
+  inheritance off where the entry is inherited. The check is
   made on the open file, on every read. Every folder on the way to the file is judged first, as
   the programs gragas runs are, links on the way included. An account that can
   write a folder above the file could put another file at its name, so a file in a folder another
   account can write is refused, there or not, with the line that fixes that folder, such as
-  `chmod go-w '/home/someone/.config/gragas'`. Where an account's umask leaves a folder it makes
+  `chmod go-w '/home/someone/.config/gragas'` on Unix and an `icacls` line on Windows. Where an account's umask leaves a folder it makes
   writable by its group (a umask of 002 and a group of its own make every `mkdir` 0775), each
   folder above the file is refused for a group of any size, because gragas cannot tell a group
   that holds only its owner from one that holds others. The walk goes from the top and a
