@@ -51,7 +51,7 @@ func TestAReferencePageKeepsItsTextAsText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, link := range []string{"](../decisions/_2e._2fup.md)", "](../rules/go.errors.1.md)"} {
+	for _, link := range []string{"](../decisions/x__2e._2fup.md)", "](../rules/go.errors.1.md)"} {
 		if !strings.Contains(string(page.Data), link) {
 			t.Errorf("the decision's page lacks %q:\n%s", link, page.Data)
 		}
