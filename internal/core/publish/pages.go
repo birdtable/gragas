@@ -24,8 +24,8 @@ type docsBook struct {
 	credits map[string][]string
 }
 
-// DocsPages are the pages of every rule, tag, decision, source and term of
-// the store rb, in the form profile gives, in the order of their paths. Every
+// DocsPages are the pages of every rule, tag, decision, source, term and guide,
+// the rule blocks of the guides and the list of them, of the store rb, in the form profile gives, in the order of their paths. Every
 // value comes from a SELECT over the published tables and views, standing
 // among them: none is worked out here.
 func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile) ([]model.DocsPage, error) {
@@ -45,7 +45,11 @@ func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile)
 	if err != nil {
 		return nil, fmt.Errorf("docs pages: %w", err)
 	}
-	pages := slices.Concat(rules, tags, references)
+	guides, err := book.guidePages(ctx, rb)
+	if err != nil {
+		return nil, fmt.Errorf("docs pages: %w", err)
+	}
+	pages := slices.Concat(rules, tags, references, guides)
 	slices.SortFunc(pages, func(a, b model.DocsPage) int { return strings.Compare(a.Path, b.Path) })
 	return pages, nil
 }
@@ -148,6 +152,16 @@ func (b *docsBook) head(front string, title []string) string {
 	return "---\n" + front + "---\n" + heading
 }
 
+// listing is the manifest entry of the page at path.
+func (b *docsBook) listing(path string, listed model.Rendering, credits []string) model.Rendering {
+	if len(credits) == 0 {
+		credits = []string{b.name}
+	}
+	listed.Path, listed.Language = path, b.language
+	listed.Attribution = []model.Attribution{{Kind: "rules", Licence: b.licence, Text: strings.Join(credits, "; ")}}
+	return listed
+}
+
 // page is the page of id in dir, listed for the manifest with what made it. A
 // page whose rules' sources credit nobody is credited to the rulebook.
 func (b *docsBook) page(dir, id, text string, source []any, listed model.Rendering, credits []string) (model.DocsPage, error) {
@@ -155,10 +169,6 @@ func (b *docsBook) page(dir, id, text string, source []any, listed model.Renderi
 	if err != nil {
 		return model.DocsPage{}, err
 	}
-	if len(credits) == 0 {
-		credits = []string{b.name}
-	}
-	listed.Path, listed.Language = path, b.language
-	listed.Attribution = []model.Attribution{{Kind: "rules", Licence: b.licence, Text: strings.Join(credits, "; ")}}
+	listed = b.listing(path, listed, credits)
 	return model.DocsPage{Path: path, Data: []byte(text), Source: []byte(ordered.JSON(source, -1)), Rendering: listed}, nil
 }

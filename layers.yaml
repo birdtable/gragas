@@ -296,6 +296,7 @@ layers:
       `core`: a context like the core row's, in its own row for what it does not import: it asks the store by its
       own SELECTs, derives nothing and writes no file
     may:
+      - internal/markdown
       - internal/model
       - internal/ordered
       - internal/port
@@ -306,6 +307,7 @@ layers:
       - fmt
       - regexp
       - slices
+      - strconv
       - strings
       - time
       - unicode
