@@ -168,7 +168,7 @@ func load(ctx context.Context, p port.Ports, dir, namesFile string) (coreapi.Boo
 
 // withoutNamesVar is getenv with the names variable hidden, so config.Load,
 // which lets the variable beat the key, finds the key's list only. A run that
-// has the variable set (every fleet session sets it) is told on diag that it
+// has the variable set (a session may set it for every command) is told on diag that it
 // is not read, never what it holds, and goes on.
 func withoutNamesVar(getenv func(string) string, diag *say.Speaker) func(string) string {
 	if getenv(config.NamesFileVar) != "" {
@@ -198,6 +198,6 @@ func notAskedHere(env Env, out, diag *say.Speaker) int {
 		diag.Text("gragas-names: names is asked here: the settings file's " + namesKey + " key names a list, so -not-asked (NAMES_NOT_ASKED) is refused; run the check without it\n")
 		return exit.Usage
 	}
-	out.Text("names: not asked: this machine's settings file names no list, so the private list was not read here; the release run on the operator's Mac reads it (gragas#1566)\n")
+	out.Text("names: not asked: this machine's settings file names no list, so the private list was not read here; the release run reads it, where a list is named\n")
 	return exit.Done
 }

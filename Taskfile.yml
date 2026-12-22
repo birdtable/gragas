@@ -225,7 +225,7 @@ vars:
   # toolchain go.mod asks for, named (a test holds the two together): auto is no pin, and local would run the machine's
   # older go (govulncheck found go1.27.3's net/http fault where go1.27.4 is clean). A variable the caller sets empty is
   # refused too: it beats env:.
-  # GOFLAGS may also be a lone -p=<n>, n a positive integer (skein's build and lint jobs set ' -p=2' to cap the load on the
+  # GOFLAGS may also be a lone -p=<n>, n a positive integer (a job runner may set ' -p=2' to cap the load on the
   # shared machine), alone or after -mod=readonly: -p changes how many builds run at once, never what is built or run, so
   # it is the one flag a caller may bring. Every other flag, and -p=0 or -p=two, is refused as before.
   GOFLAGS_GUARD: |

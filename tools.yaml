@@ -66,8 +66,7 @@
 # (sandbox.ErrNoBlock), never made unblocked. The gate then
 # runs every member with the network blocked (supply.install.2).
 #
-# opa is not listed: gragas has no Policy port, and D3, which named it, is
-# superseded. The gate refuses an opa entry.
+# opa is not listed: gragas has no Policy port. The gate refuses an opa entry.
 #
 # expected are the programs the engine runs that the settings file names
 # (architecture 9, programs:). They are never fetched or pinned here: the

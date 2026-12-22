@@ -26,7 +26,7 @@ picks:
     sources:
       - "TARGET-STATE.md#2 swoop/version"
       - "recut/final.json#swoop-3"
-      - "fleet-libraries.md 2.2 (05b: version holds)"
+      - "libraries.md 2.2 (05b: version holds)"
     pattern: "\"describe\"|git describe|\\.git/HEAD|\\.git/refs"
   - item: "std encoding/json/v2 and jsontext (Go 1.27)"
     register_key: "json-strict"

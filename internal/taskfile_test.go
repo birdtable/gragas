@@ -942,7 +942,7 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 			t.Errorf("%s must be refused before any member: err %v, output %q", plant, err, out)
 		}
 	}
-	// A lone -p=<n> is the one flag a caller may bring (skein's jobs set ' -p=2'): it is not refused, alone or after -mod=readonly.
+	// A lone -p=<n> is the one flag a caller may bring (a job runner may set ' -p=2'): it is not refused, alone or after -mod=readonly.
 	for _, flags := range []string{"-mod=readonly", "-p=2", " -p=2", "-p=16", "-mod=readonly -p=2"} {
 		if out, _ := run(flags); strings.Contains(out, "GOFLAGS is") {
 			t.Errorf("GOFLAGS=%q is allowed: %q", flags, out)

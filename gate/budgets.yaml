@@ -15,7 +15,7 @@
 # Each row's exit says in plain words what reaches them. A tier id has one row: hatch refuses two.
 budgets:
   # CPU, one host, five runs: 25.2, 24.4, 24.5, 21.0 and one at 31.7 under load. 50 is the worst of them with a margin of half again.
-  # The floor, from the tier's own hook on the Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026, in seconds: wall
+  # The floor, from the tier's own hook on a Mac of 15 CPUs, nine commits of 29 Nov to 4 Dec 2026, in seconds: wall
   # 2 to 9 at CPU 2.7 to 3.2, wall 4 at CPU 3.0 (load 32.3) and wall 56 at CPU 7.6 (load 48.7). The floor is the best wall time.
   - id: tier-pre-commit
     kind: tier
@@ -28,10 +28,10 @@ budgets:
     floor: 2
     floor_by: the hook's own runs above
   # The limit is the ruled wall time for a push. cpu_limit is the figure measured on the larger tier this one replaced.
-  # The leak tier of four members, measured by its own hook on the Mac of 15 CPUs, three pushes of 4 Dec 2026, in
+  # The leak tier of four members, measured by its own hook on a Mac of 15 CPUs, three pushes of 4 Dec 2026, in
   # seconds: wall 15 at CPU 61.6 (load 18 to 25), wall 8 at CPU 13.6 (load 43 to 46) and wall 27 at CPU 59.6 (load 53).
   # The floor is the best wall time.
-  # With standin, os-code and gate-lists added (2771), `task pre-push` on the Mac of 15 CPUs, three runs of 13 Dec 2026, in
+  # With standin, os-code and gate-lists added, `task pre-push` on a Mac of 15 CPUs, three runs of 13 Dec 2026, in
   # seconds: wall 10 (load 48), wall 8 (load 49, CPU 24.9) and wall 8 (load 51, CPU 24.8). The members run side by side, so the
   # best wall is the floor: 8. Before gate-lists the same push ran 25 (cold cache), 12 and 6. Each alone, three runs at load 45
   # to 55: standin 27, 2, 2; os-code 9, 7, 4; gate-lists 12, 1, 2. The layer test alone (go test -run TestTheTreeKeepsTheTable
