@@ -71,3 +71,21 @@ func TestTheDefinitionsAreOneSelectEachAndNamedOnce(t *testing.T) {
 		t.Errorf("the link context hands over %d definitions, want the 11 evaluation views and 2 of standing", len(link.Definitions()))
 	}
 }
+
+// TestEveryViewIsOfferedToAQueryButRuleStanding holds the one list of the views
+// a query offers against the definitions, so a new view is decided there and is
+// not refused as a standing by being left out.
+func TestEveryViewIsOfferedToAQueryButRuleStanding(t *testing.T) {
+	t.Parallel()
+	want := []string{"rule_standing"}
+	want = append(want, link.OfferedViews()...)
+	var got []string
+	for _, d := range link.Definitions() {
+		got = append(got, d.Name)
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("the definitions = %q, want the offered views and rule_standing %q", got, want)
+	}
+}
