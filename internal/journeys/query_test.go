@@ -57,9 +57,9 @@ func queryRulesProject(t *testing.T) string {
 	backs := func(id string) string { return `{"rule_id":"` + id + `","source_id":"s1","backs":"statement","n":1}` }
 	for name, data := range map[string]string{
 		"book/tags.jsonl": lines(`{"description":"d","dimension_id":"kind","tag_id":"kind.cli"}`,
-			`{"description":"d","dimension_id":"part","tag_id":"go"}`),
-		// init wrote relations of tags this book does not keep.
-		"book/tag_relations.jsonl": "",
+			`{"description":"d","dimension_id":"part","tag_id":"go"}`, `{"description":"d","dimension_id":"layer","tag_id":"base"}`),
+		// A part is one of a layer, and init wrote relations of tags this book does not keep.
+		"book/tag_relations.jsonl": lines(`{"related_tag_id":"base","relation":"implies","tag_id":"go"}`),
 		"book/rules.jsonl": lines(rule("go.errors.1", "Wrap errors.", "active"), rule("go.errors.2", "Name errors.", "active"),
 			rule("go.errors.3", "Log errors once.", "proposed")),
 		"book/sources.jsonl":      lines(`{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}`),

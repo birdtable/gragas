@@ -1285,9 +1285,15 @@
     {
       "path": "gragas query",
       "state": "built",
-      "positionals": "\u003cselect\u003e",
+      "positionals": "[select]",
       "context": "both",
       "flags": [
+        {
+          "name": "all",
+          "type": "bool",
+          "default": "false",
+          "usage": "With no SELECT, the proposed rules too"
+        },
         {
           "name": "file",
           "type": "stringArray",

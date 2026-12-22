@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:5075057b29a86a9e69ea8f228b65132c95a8bcd5bf9cd0623eb85bad72bbcfe5`
+Listing digest: `sha256:3ecf1c9b784d3db48cdfd33f9de2f3285193573baf159013d5affaea47fdb8a2`
 
-Listing sum: `8436330d2b0703b0c18431d81e70336a3add222a23221c898bb177b1b7bc208d`
+Listing sum: `8345666192ad15a2f02240a5c759f31e7b07e03aa029a289f07dfa8026fef4bb`
 
 ## internal/port
 
@@ -200,7 +200,7 @@ Listing sum: `8436330d2b0703b0c18431d81e70336a3add222a23221c898bb177b1b7bc208d`
 
 ## internal/model
 
-793 exported names.
+794 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -733,11 +733,12 @@ Listing sum: `8436330d2b0703b0c18431d81e70336a3add222a23221c898bb177b1b7bc208d`
 - `ProveLink` (type) **experimental**: `struct{Tool, Folder string; Unnamed bool; Stands bool}` - ProveLink is a tool whose cases link a folder of the project.
 - `ProveRequest` (type) **experimental**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **experimental**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
-- `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Missing []MissingTag; Findings []Finding; Cut *QueryCut}` - QueryAnswer is what the store answered.
-- `QueryAsk` (type) **experimental**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
-- `QueryCut` (type) **experimental**: `struct{From, Total int; Tokens, Limit int}` - QueryCut is the part of an answer that the size guard let through.
+- `QueryAnswer` (type) **experimental**: `struct{Dir string; Release string; Rows StoreRows; Missing []MissingTag; Findings []Finding; Cut *QueryCut; Rules *QueryRules}` - QueryAnswer is what the store answered.
+- `QueryAsk` (type) **experimental**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int; Rules bool; All bool; JSON bool; Next func(offset int) string}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
+- `QueryCut` (type) **experimental**: `struct{From, Total int; Tokens, Limit int; NextHidden bool}` - QueryCut is the part of an answer that the size guard let through.
 - `QueryFiles` (const) **experimental**: `= "files"` - QueryFiles is the name a query reads the paths it was given by, as the list $files.
 - `QueryParam` (type) **experimental**: `struct{Name, Value string}` - QueryParam is one value of a query and the name it is bound to.
+- `QueryRules` (type) **experimental**: `struct{Text []byte; Rows, Groups int}` - QueryRules is the rules for some files, rendered and held to the size guard.
 - `QueryStopped` (type) **experimental**: `struct{Why string; Err error}` - QueryStopped is Rulebook.Select's error for a statement that was run and did not answer: one the engine refuses, such as a table that is not there, or one past a limit.
 - `QueryStopped.Error` (method) **experimental**: `func() string`
 - `QueryStopped.Unwrap` (method) **experimental**: `func() error`
@@ -2057,3 +2058,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
 - step `8256e4e1ee8edab26b0b6ff20eaabc117559fd8c6d8fca7c7638502d672b783d` the model gains QueryStopped, why a statement the store ran did not answer, in words for a person. Experimental.
 - step `26e1eba6143eca7ad2d3c7acd05ea9391722da3b3ed7f5bcc744696b24da3eba` gragas query is held to the size guard: the query takes settings given by flag and a number of rows to leave out, and the answer carries the settings file's findings and what the guard cut; a refused setting value has its own error. Experimental.
+- step `ff0f335467a611f22e9e0ecda8e9bfb4402abe107d07860064cc82ce6f42d42e` a query of files alone answers their rules: QueryAsk.Rules, All, JSON and Next, model.QueryRules and QueryAnswer.Rules, all experimental

@@ -92,7 +92,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		groups = append(groups, strings.Join([]string{g.ID, g.Level.String(), g.Description, strings.Join(g.Tags, ","), strings.Join(ids, ",")}, "|"))
 	}
 	want := []string{
-		"cli|package|a command line program|kind:cli|go.exit.1,go.errors.1",
+		"cli|package|a command line program|kind:cli|go.errors.1,go.exit.1",
 		"go-files|file|Go source|language:go|go.errors.1",
 	}
 	if !slices.Equal(groups, want) {

@@ -1,0 +1,14 @@
+$ gragas query --file a/main.go --all
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+(no scope) (1, per file): no scope: applies wherever its part is
+  go.errors.2  Name errors.
+proposed:(no scope) (1, per file): proposed, not in force: no scope: applies wherever its part is
+  go.errors.3  Log errors once.
+command (1, per package): a command
+  needs: kind.cli
+  go.errors.1  Wrap errors.
+
+  done       3 rules in 3 groups
+--- stderr

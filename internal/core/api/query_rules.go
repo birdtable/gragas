@@ -12,10 +12,19 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// ruled answers the rules for files, project-relative paths, from rb, which
+// filesAsk is a query of files alone: what was asked, its paths as the
+// project has them, and the listed names.
+type filesAsk struct {
+	q     model.QueryAsk
+	files []string
+	names *format.Names
+}
+
+// ruled answers the rules for the files of in from rb, which
 // it closes. The answer is grouped by the scope that held, held to the size
 // guard, and rendered as q asks, each listed name hidden.
-func ruled(ctx context.Context, assets port.Assets, rb port.Rulebook, own fs.FS, q model.QueryAsk, files []string, names *format.Names) (model.QueryAnswer, error) {
+func ruled(ctx context.Context, assets port.Assets, rb port.Rulebook, own fs.FS, in filesAsk) (model.QueryAnswer, error) {
+	q, files, names := in.q, in.files, in.names
 	settings, findings, err := settingsOf(ctx, rb, own, q.Flags)
 	if err != nil {
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())

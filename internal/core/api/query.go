@@ -81,12 +81,16 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	out, err := queryProject(ctx, p, start, pinFile, q, ask, names)
+	out, err := queryProject(ctx, p, projectAt{start: start, pinFile: pinFile}, q, ask, names)
 	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
-func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q model.QueryAsk, ask ProjectAsk, names *format.Names) (model.QueryAnswer, error) {
+// projectAt is where a project's query starts and the pin file it reads.
+type projectAt struct{ start, pinFile string }
+
+func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.QueryAsk, ask ProjectAsk, names *format.Names) (model.QueryAnswer, error) {
+	start, pinFile := at.start, at.pinFile
 	l, err := loadAtLock(ctx, p, start, pinFile, ask)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -116,7 +120,7 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	}
 	var a model.QueryAnswer
 	if q.Rules {
-		a, err = ruled(ctx, p.Assets, rb, own, q, files, names)
+		a, err = ruled(ctx, p.Assets, rb, own, filesAsk{q: q, files: files, names: names})
 	} else {
 		a, err = guarded(ctx, rb, own, q, files)
 	}
