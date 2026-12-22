@@ -24,6 +24,9 @@ const (
 	HealthNoEntries = "the rulebook has no entries"
 	// HealthNoProof is proof-pass-rate's: no cell of the grid passed or failed.
 	HealthNoProof = "no proof ran"
+	// HealthStaleProof is proof-pass-rate's too: a proof is of another input
+	// than the one there is now.
+	HealthStaleProof = "a proof is out of date"
 	// HealthNoActiveRule is completeness's.
 	HealthNoActiveRule = "no rule is active"
 	// HealthNoReviewBy is review-currency's.
@@ -55,6 +58,9 @@ func HealthReasons(name string) []string {
 	out := []string{HealthNoRules}
 	if why, ok := own[name]; ok {
 		out = append(out, why)
+	}
+	if name == HealthProofPassRate {
+		out = append(out, HealthStaleProof)
 	}
 	return out
 }

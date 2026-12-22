@@ -80,6 +80,7 @@ const (
 	HealthNumbersReasonNoRuleIsActiveOrTrial                      HealthNumbersReason = "no rule is active or trial"
 	HealthNumbersReasonTheRulebookHasNoEntries                    HealthNumbersReason = "the rulebook has no entries"
 	HealthNumbersReasonNoProofRan                                 HealthNumbersReason = "no proof ran"
+	HealthNumbersReasonAProofIsOutOfDate                          HealthNumbersReason = "a proof is out of date"
 	HealthNumbersReasonNoRuleIsActive                             HealthNumbersReason = "no rule is active"
 	HealthNumbersReasonNoLiveRuleHasAReviewBy                     HealthNumbersReason = "no live rule has a review-by"
 	HealthNumbersReasonNoRuleWentFromProposedToActiveInTheHistory HealthNumbersReason = "no rule went from proposed to active in the history"

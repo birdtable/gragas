@@ -40,6 +40,15 @@ export const RulebookGovernance = z.strictObject({
 });
 export type RulebookGovernance = z.infer<typeof RulebookGovernance>;
 
+/** what the rulebook sets for the projects it judges, over gragas's own values. */
+export const RulebookSettings = z.strictObject({
+  size_guard_tokens: z.number().int().min(1).nullable().default(null),
+  copy_threshold_rows: z.number().int().min(1).nullable().default(null),
+  agents_max_file_bytes: z.number().int().min(1).nullable().default(null),
+  review_max_file_bytes: z.number().int().min(1).nullable().default(null),
+});
+export type RulebookSettings = z.infer<typeof RulebookSettings>;
+
 /** Rulebook: the identity a document carries (entity, spec 16.1). */
 export const Rulebook = z.strictObject({
   name: Slug,
@@ -55,6 +64,8 @@ export const Rulebook = z.strictObject({
   governance: RulebookGovernance,
   format: z.number().int().min(1),
   hand_written_presets: z.array(Slug).default([]),
+  settings: RulebookSettings.prefault({}),
+  docs_profile: Slug.nullable().default(null),
   successor: Slug.nullable().default(null),
 });
 export type Rulebook = z.infer<typeof Rulebook>;

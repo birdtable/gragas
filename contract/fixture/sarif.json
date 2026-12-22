@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-  "contract": "2.0",
+  "contract": "2.1",
   "runs": [
     {
       "results": [

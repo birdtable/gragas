@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-upstream-set.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Slug, Text } from "./common.gen.js";
+import { Slug, Text, TextOrEmpty } from "./common.gen.js";
 
 export const UpstreamSetSets = z.strictObject({
   preset: Text,
@@ -13,6 +13,7 @@ export type UpstreamSetSets = z.infer<typeof UpstreamSetSets>;
 export const UpstreamSet = z.strictObject({
   version: z.number().int().min(1),
   tool: Slug,
+  tool_version: TextOrEmpty.default(""),
   sets: z.array(UpstreamSetSets),
   observed: z.array(Text),
 });

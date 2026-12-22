@@ -20,6 +20,8 @@ func own(k Kind) string {
 		return "proposal"
 	case Grid:
 		return "cells"
+	case Trials:
+		return "trials"
 	}
 	return ""
 }

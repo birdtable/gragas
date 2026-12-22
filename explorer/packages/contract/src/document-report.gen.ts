@@ -59,7 +59,7 @@ export const ReportDocumentMismatches = z.strictObject({
 });
 export type ReportDocumentMismatches = z.infer<typeof ReportDocumentMismatches>;
 
-export const ReportDocumentRenderingsState = z.enum(["stale", "edited"]);
+export const ReportDocumentRenderingsState = z.enum(["stale", "edited", "missing"]);
 export type ReportDocumentRenderingsState = z.infer<typeof ReportDocumentRenderingsState>;
 
 export const ReportDocumentRenderings = z.strictObject({
@@ -67,6 +67,20 @@ export const ReportDocumentRenderings = z.strictObject({
   state: ReportDocumentRenderingsState,
 });
 export type ReportDocumentRenderings = z.infer<typeof ReportDocumentRenderings>;
+
+/** outside: the rule's part is not in play; no-effect: a tool holds the rule already. */
+export const ReportDocumentProjectChecksState = z.enum(["wired", "missing", "outside", "no-effect"]);
+export type ReportDocumentProjectChecksState = z.infer<typeof ReportDocumentProjectChecksState>;
+
+export const ReportDocumentProjectChecks = z.strictObject({
+  rule: Id,
+  command: Text,
+  file: Path,
+  name: TextOrEmpty.default(""),
+  state: ReportDocumentProjectChecksState,
+  why: TextOrEmpty.default(""),
+});
+export type ReportDocumentProjectChecks = z.infer<typeof ReportDocumentProjectChecks>;
 
 export const ReportDocumentWiring = z.strictObject({
   line: Text,
@@ -111,6 +125,7 @@ export const ReportDocument = z.strictObject({
   drift: z.array(ReportDocumentDrift).default([]),
   mismatches: z.array(ReportDocumentMismatches).default([]),
   renderings: z.array(ReportDocumentRenderings).default([]),
+  project_checks: z.array(ReportDocumentProjectChecks).default([]),
   wiring: z.array(ReportDocumentWiring).default([]),
   trust: ReportDocumentTrust,
   last_change: ReportDocumentLastChange.nullable().default(null),

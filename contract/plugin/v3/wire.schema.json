@@ -249,6 +249,10 @@
       "$ref": "#/$defs/config"
      }
     },
+    "config_path": {
+     "$ref": "#/$defs/path",
+     "description": "one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused"
+    },
     "have": {
      "type": "array",
      "maxItems": 48,

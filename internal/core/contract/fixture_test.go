@@ -139,11 +139,24 @@ func keysOf(v canon.Value, into map[string]bool) {
 // when a document carries it.
 func notInTheFixture() map[string]string {
 	return map[string]string{
-		"since":      "no shape of v1.0 is deprecated, so no document carries a deprecation",
-		"removed_in": "no shape of v1.0 is deprecated, so no document carries a deprecation",
-		"preset":     "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
-		"sets":       "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
-		"observed":   "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
+		"since":                 "no shape of v1.0 is deprecated, so no document carries a deprecation",
+		"removed_in":            "no shape of v1.0 is deprecated, so no document carries a deprecation",
+		"preset":                "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
+		"sets":                  "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
+		"observed":              "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
+		"settings":              "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"size_guard_tokens":     "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"copy_threshold_rows":   "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"agents_max_file_bytes": "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"review_max_file_bytes": "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"docs_profile":          "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"no_pair":               "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"pair_path_bad":         "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"project_checks":        "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"file":                  "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"why":                   "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
+		"trials":                "no fixture document is a trials document: internal/testdata/contract-v1 holds its example",
+		"rule_id":               "no fixture document is a trials document: internal/testdata/contract-v1 holds its example",
 	}
 }
 

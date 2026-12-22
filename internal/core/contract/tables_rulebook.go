@@ -39,6 +39,7 @@ func rulebook() ddl.Table {
 			optional("min_engine", "the oldest engine that reads the release"),
 			optional("docs_url", "the base of the published pages, display only"),
 			optional("explorer_url", "the base of the explorer's pages, display only"),
+			optional("docs_profile", "the docs profile taken when none is asked for"),
 			{Name: "statement_words", Type: ddl.Integer, Check: "statement_words >= 0", Comment: "the most words a statement has, 0 for the engine's own"},
 			{Name: "reasoning_words", Type: ddl.Integer, Check: "reasoning_words >= 0", Comment: "the most words a rule's reasoning has, 0 for the engine's own"},
 			oneOf("contribution", "how it takes changes from others", contributions...),
@@ -47,12 +48,22 @@ func rulebook() ddl.Table {
 			{Name: "decision_required", Type: ddl.Bool, Comment: "true: a change of a rule names a decision"},
 			{Name: "trial_releases", Type: ddl.Integer, Check: "trial_releases >= 1", Comment: "the releases a rule is on trial for"},
 			{Name: "review_days", Type: ddl.Integer, Check: "review_days >= 1", Comment: "the days between reviews of a rule"},
+			setting("size_guard_tokens", "the size guard of an answer, in tokens; left out: gragas's own"),
+			setting("copy_threshold_rows", "the rows of a rulebook from which the store keeps a copy of it; left out: gragas's own"),
+			setting("agents_max_file_bytes", "the most bytes of the agent index and of each rule file for agents; left out: gragas's own"),
+			setting("review_max_file_bytes", "the most bytes of each file written for a reviewer; left out: gragas's own"),
 			required("licence_rules", "the licence of the rules"),
 			optional("licence_checker_code", "the licence of the checker code"),
 			optional("licence_presets", "the licence of the presets"),
 		},
 		PrimaryKey: []string{"only_row"},
 	}
+}
+
+// setting is a column by which a rulebook sets a value over gragas's own for
+// the projects it judges.
+func setting(name, comment string) ddl.Column {
+	return ddl.Column{Name: name, Type: ddl.Integer, Nullable: true, Check: name + " >= 1", Comment: comment}
 }
 
 // rulebookOwners are who owns the rulebook.

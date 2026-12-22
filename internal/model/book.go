@@ -26,7 +26,7 @@ const FormatEngine = "0.2.0"
 // under --json: the one place it is written. Every document names it in one
 // top-level field (cli.output.1), and the schemas under
 // internal/host/assets/contract/schema/ are those of this version.
-const ContractVersion = "2.0"
+const ContractVersion = "2.1"
 
 // RuleID is a rule's id, part.concern.number, frozen at birth and never
 // reused. Decides: it is the key every reference to a rule uses.

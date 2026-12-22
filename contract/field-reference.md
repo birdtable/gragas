@@ -91,6 +91,13 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | pin | object | 1.0 | required | to be written |
 | pin.rulebook | text | 1.0 | required | to be written |
 | pin.version | semver | 1.0 | required | to be written |
+| project_checks | array | 2.1 | `[]` | to be written |
+| project_checks[].command | text | 2.1 | required | to be written |
+| project_checks[].file | path | 2.1 | required | to be written |
+| project_checks[].name | textOrEmpty | 2.1 | `""` | to be written |
+| project_checks[].rule | id | 2.1 | required | to be written |
+| project_checks[].state | enum | 2.1 | required | to be written |
+| project_checks[].why | textOrEmpty | 2.1 | `""` | to be written |
 | release | entity-release | 1.0 | required | to be written |
 | renderings | array | 1.0 | `[]` | to be written |
 | renderings[].path | path | 1.0 | required | to be written |
@@ -151,6 +158,15 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | runs[].tool.driver.version |  | 1.0 | `null` | to be written |
 | version |  | 1.0 | required | to be written |
 
+## document-trials
+
+| Field | Type | Since | Default | Derivation |
+|---|---|---|---|---|
+| contract | contract | 2.1 | required | to be written |
+| trials | array | 2.1 | required | to be written |
+| trials[].release | semver | 2.1 | required | to be written |
+| trials[].rule_id | id | 2.1 | required | to be written |
+
 ## entity-baseline
 
 | Field | Type | Since | Default | Derivation |
@@ -169,9 +185,11 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 |---|---|---|---|---|
 | checker |  | 1.0 | `null` | to be written |
 | key | text | 1.0 | required | to be written |
+| no_pair |  | 2.1 | `null` | to be written |
 | options | object | 1.0 | `{}` | to be written |
 | pair |  | 1.0 | `null` | to be written |
 | pair_path | pathOrEmpty | 1.0 | `""` | to be written |
+| pair_path_bad | pathOrEmpty | 2.1 | `""` | to be written |
 | proof |  | 1.0 | `null` | to be written |
 | reason |  | 1.0 | `null` | to be written |
 | remedy | textOrEmpty | 1.0 | `""` | to be written |
@@ -259,7 +277,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 |---|---|---|---|---|
 | numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
 | numbers[].name | enum | 1.0 | required | one of the seven names above, in that order; each stands once in every release, whether or not it has a value |
-| numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". A number with another number's reason is refused |
+| numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran" or "a proof is out of date". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". A number with another number's reason is refused |
 | numbers[].value |  | 1.0 | `null` | the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, has a reason in place of a value and is never 0 |
 | resolved | boolean | 1.0 | `false` | true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54) |
 
@@ -450,6 +468,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
+| docs_profile |  | 2.1 | `null` | to be written |
 | docs_url |  | 1.0 | `null` | to be written |
 | explorer_url |  | 1.0 | `null` | to be written |
 | extends |  | 1.0 | `null` | to be written |
@@ -473,6 +492,11 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | licences.rules | text | 1.0 | required | to be written |
 | name | slug | 1.0 | required | to be written |
 | owners | array | 1.0 | required | to be written |
+| settings | object | 2.1 | `{}` | to be written |
+| settings.agents_max_file_bytes |  | 2.1 | `null` | to be written |
+| settings.copy_threshold_rows |  | 2.1 | `null` | to be written |
+| settings.review_max_file_bytes |  | 2.1 | `null` | to be written |
+| settings.size_guard_tokens |  | 2.1 | `null` | to be written |
 | successor |  | 1.3 | `null` | to be written |
 | version | semver | 1.0 | required | to be written |
 
@@ -559,6 +583,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | sets[].entries | array | 1.0 | required | to be written |
 | sets[].preset | text | 1.0 | required | to be written |
 | tool | slug | 1.0 | required | to be written |
+| tool_version | textOrEmpty | 2.1 | `""` | to be written |
 | version | integer | 1.0 | required | to be written |
 
 ## entity-waiver

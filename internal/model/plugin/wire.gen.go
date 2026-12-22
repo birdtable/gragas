@@ -623,7 +623,9 @@ type Gathered struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -635,6 +637,9 @@ func (x Gathered) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	return o
 }
@@ -691,6 +696,18 @@ func (x *Gathered) read(v canon.Value, p string) error {
 		}
 	}
 	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
+		}
+	}
+	{
 		m, ok := o["have"]
 		if !ok {
 			return fault(p, "has no member have")
@@ -733,11 +750,13 @@ type PlanRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
-	For         For      `json:"for"`
-	Target      Target   `json:"target"`
-	Round       int      `json:"round"`
-	Fixtures    []string `json:"fixtures"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
+	For        For      `json:"for"`
+	Target     Target   `json:"target"`
+	Round      int      `json:"round"`
+	Fixtures   []string `json:"fixtures"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -749,6 +768,9 @@ func (x PlanRequest) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	o["for"] = canon.String(x.For)
 	o["target"] = canon.String(x.Target)
@@ -808,6 +830,18 @@ func (x *PlanRequest) read(v canon.Value, p string) error {
 			if err := x.Config[i1].read(e1, index(pointer(p, "config"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
 		}
 	}
 	{
@@ -993,8 +1027,10 @@ type EntriesRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
-	Target      Target   `json:"target"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
+	Target     Target   `json:"target"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1006,6 +1042,9 @@ func (x EntriesRequest) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	o["target"] = canon.String(x.Target)
 	return o
@@ -1060,6 +1099,18 @@ func (x *EntriesRequest) read(v canon.Value, p string) error {
 			if err := x.Config[i1].read(e1, index(pointer(p, "config"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
 		}
 	}
 	{
@@ -1241,8 +1292,10 @@ type FindingsRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	Have        []Result `json:"have"`
-	Fixtures    []string `json:"fixtures"`
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	ConfigPath *string  `json:"config_path"`
+	Have       []Result `json:"have"`
+	Fixtures   []string `json:"fixtures"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1254,6 +1307,9 @@ func (x FindingsRequest) ToCanon() canon.Value {
 		o["scratch"] = canon.String((*x.Scratch))
 	}
 	o["config"] = listOf(x.Config, func(x0 Config) canon.Value { return x0.ToCanon() })
+	if x.ConfigPath != nil {
+		o["config_path"] = canon.String((*x.ConfigPath))
+	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	o["fixtures"] = listOf(x.Fixtures, func(x0 string) canon.Value { return canon.String(x0) })
 	return o
@@ -1308,6 +1364,18 @@ func (x *FindingsRequest) read(v canon.Value, p string) error {
 			if err := x.Config[i1].read(e1, index(pointer(p, "config"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["config_path"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "config_path"), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.ConfigPath = &s
 		}
 	}
 	{

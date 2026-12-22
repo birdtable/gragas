@@ -191,7 +191,7 @@ describe("the contract's majors", () => {
       cause: {
         kind: "not-ready",
         documentVersion: "1.5",
-        readerVersion: "2.0",
+        readerVersion: "2.1",
       },
     });
     expect(notReadyFrame("bundle.json", "1.5", "2.0")).toContain("1.5");
@@ -206,7 +206,7 @@ describe("the contract's majors", () => {
       cause: {
         kind: "not-ready",
         documentVersion: "3.0",
-        readerVersion: "2.0",
+        readerVersion: "2.1",
       },
     });
     const frame = notReadyFrame("bundle.json", "3.0", "2.0");

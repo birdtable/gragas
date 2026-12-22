@@ -67,7 +67,7 @@ func (x *LockEntry) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member source")
 		}
-		s1, err := text(m, pointer(p, "source"), 1, 4096, pattern1)
+		s1, err := text(m, pointer(p, "source"), 1, 4096, pattern4)
 		if err != nil {
 			return err
 		}
