@@ -124,3 +124,49 @@ func TestReadConfigsNamesTheFileAPluginFailsOnAndRefusesATargetOrTextItCannotSen
 		t.Errorf("%d calls were made for a read refused before it", calls-before)
 	}
 }
+
+// TestReadConfigsReadsAConfigForEveryTargetTheModelHas: every target type is
+// one the plugin is asked about, under its own word.
+// Risk: a new target is added and an import of its tools' configs ends before
+// the plugin is called.
+func TestReadConfigsReadsAConfigForEveryTargetTheModelHas(t *testing.T) {
+	t.Parallel()
+	for _, target := range model.TargetTypes() {
+		var asked plugin.Target
+		call := entriesOver(t, &porttest.StandinPlugin{
+			OnPlan: finalPlan,
+			OnEntries: func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+				asked = in.Target
+				return plugin.EntriesResponse{Entries: []plugin.Entry{}}, nil
+			},
+		})
+		_, err := link.ReadConfigs(t.Context(), call, "1.0.0", target, []link.ConfigFile{{Path: "a.json", Data: []byte(`{}`)}})
+		if err != nil || string(asked) != string(target) {
+			t.Errorf("%s: the plugin was asked about %q, err = %v", target, asked, err)
+		}
+	}
+}
+
+// TestReadConfigsReadsAProseToolsConfig: the config of a tool whose rules
+// stand under prose, as Vale's do, gives its entries.
+// Risk: an import of a prose tool's config is refused by the target's name.
+func TestReadConfigsReadsAProseToolsConfig(t *testing.T) {
+	t.Parallel()
+	call := entriesOver(t, &porttest.StandinPlugin{
+		OnPlan: finalPlan,
+		OnEntries: func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+			if in.Target != plugin.TargetProse {
+				return plugin.EntriesResponse{}, errors.New("this plugin serves prose")
+			}
+			return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "Vale.Spelling", On: true}}}, nil
+		},
+	})
+	got, err := link.ReadConfigs(t.Context(), call, "1.0.0", model.TargetProse, []link.ConfigFile{{Path: ".vale.ini", Data: []byte("[*.md]\n")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.ImportEntry{Config: ".vale.ini", Key: "Vale.Spelling", Severity: model.SeverityError}
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("imported %+v, want %+v", got, want)
+	}
+}

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Importing a tool''s config no longer ends in "the target is not one a plugin reads" for tools whose rules are about prose, an API spec, infrastructure code, commits, telemetry, dependencies or packages.'
+time: 2026-12-22T18:55:00.000000000+01:00

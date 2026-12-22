@@ -3,7 +3,6 @@ package link
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -61,10 +60,10 @@ func ReadConfigs(ctx context.Context, call EntriesCall, toolVersion string, targ
 }
 
 // pluginTarget is the wire's name of a target type: the same word, held to the
-// five the contract has.
+// targets the contract has.
 func pluginTarget(t model.TargetType) (plugin.Target, error) {
 	w := plugin.Target(t)
-	if slices.Contains([]plugin.Target{plugin.TargetSource, plugin.TargetConfig, plugin.TargetMigration, plugin.TargetContainer, plugin.TargetWorkflow}, w) {
+	if w.Valid() {
 		return w, nil
 	}
 	return "", fmt.Errorf("the target %q is not one a plugin reads", string(t))
