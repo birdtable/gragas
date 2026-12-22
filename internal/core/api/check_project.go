@@ -250,7 +250,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	installed, rows := installedChecks(ctx, p.Tree, l, units, ask, rep.Book.Identity.Tested)
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
-	out = unusedProjectFiles(ctx, repo, l, ask.Plugins, rep.Book.Identity.Tested, out)
+	out, unheld := placedChecks(ctx, p, repo, l, ask, out)
+	halt = errors.Join(halt, unheld)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)
@@ -292,9 +293,4 @@ func partsLacking(b model.Book, parts []string) []string {
 		}
 	}
 	return out
-}
-
-// gateFinding is a finding of the project check.
-func gateFinding(kind model.GateKind, entity, file string, line int, msg, fix string) model.GateFinding {
-	return model.GateFinding{Kind: kind, Entity: entity, Msg: msg, Fix: fix, File: file, Line: line}
 }

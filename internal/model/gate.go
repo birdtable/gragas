@@ -210,7 +210,8 @@ const (
 	// GateInstalledFileDiffers is a file the lock holds a digest for that the
 	// project's copy holds with another digest, or does not hold: a file of the
 	// release in the project's installed build, or one init placed below
-	// .gragas/presets. A file that is gone is a loss of enforcement as an edited
+	// .gragas/presets; or a placed file that is not what the release and the
+	// project's own settings make now. A file that is gone is a loss of enforcement as an edited
 	// one is. The CI line init prints fails on it, as on GateUpgradeOwed.
 	GateInstalledFileDiffers GateKind = "installed-file-differs"
 	// GateUntestedVersion is a tool the run found at a version the pinned
@@ -340,6 +341,39 @@ type ProjectCheck struct {
 	// Wiring are the printed wiring lines the check read the project's files
 	// for, whether present or not, none when no line names a file it reads.
 	Wiring []WiringSeen `json:"wiring,omitempty"`
+	// Own are the entries the project's own settings add to the files a release
+	// places, or change in them: information, which ends no run.
+	Own []OwnEntry `json:"own,omitempty"`
+}
+
+// OwnWord is how an entry of a project's own settings stands to the release's.
+type OwnWord string
+
+const (
+	// OwnAdded is an entry the release does not have, or has off, or one more
+	// of an entry it has.
+	OwnAdded OwnWord = "added"
+	// OwnDiffers is one the release has with another severity, value or
+	// options.
+	OwnDiffers OwnWord = "differs"
+)
+
+// OwnEntry is one entry of a tool that a project's own settings add or change.
+type OwnEntry struct {
+	// File is the project's settings file, by its path from the root.
+	File string `json:"file"`
+	Tool string `json:"tool"`
+	// Key is the entry's key as the tool's plugin gives it.
+	Key  string  `json:"key"`
+	On   bool    `json:"on"`
+	Word OwnWord `json:"word"`
+	// Severity, Value and Options are the entry's, the last two as canonical
+	// JSON, "" for one it does not have.
+	Severity string `json:"severity,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Options  string `json:"options,omitempty"`
+	// Msg says it as a line for a person, control characters escaped.
+	Msg string `json:"msg"`
 }
 
 // Unjudged are the rows of NotChecked that have a tool behind them with at

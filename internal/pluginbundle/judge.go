@@ -145,7 +145,39 @@ func JudgeManifest(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, 
 	if len(b.Module) == 0 {
 		return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s holds no %s, or an empty one", port.ErrModule, who, ModuleFile)
 	}
-	o, err := readObject(b.Manifest)
+	m, err := readManifest(who, b.Manifest)
+	if err != nil {
+		return plugin.Manifest{}, err
+	}
+	if m.Name() != ref.Name || m.Version() != ref.Version {
+		return plugin.Manifest{}, fmt.Errorf("%w: %s names %s %s, and the lock installs it as %s", port.ErrManifest, ManifestFile, plugin.Shown(m.Name()), plugin.Shown(m.Version()), who)
+	}
+	if got := digest.Prefixed(b.Module); m.Wasm() != got {
+		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s names the module's digest as %s, and the module's is %s", port.ErrDigest, ManifestFile, who, plugin.Shown(m.Wasm()), got)
+	}
+	return m, nil
+}
+
+// ReadManifest is the manifest data holds, read as steps 6 to 8 of JudgeManifest
+// read one, for a manifest that lies outside a bundle, as a release ships it
+// beside the module: who names it in a refusal. One over MaxManifest is refused
+// before a byte is parsed. It judges no digest, name or version: what holds the
+// bytes is its caller's to ask.
+func ReadManifest(who string, data []byte) (plugin.Manifest, error) {
+	who = plugin.Shown(who)
+	if len(data) > MaxManifest {
+		return plugin.Manifest{}, overManifest(who, len(data))
+	}
+	return readManifest(who, data)
+}
+
+func overManifest(who string, n int) error {
+	return fmt.Errorf("%w: %s of %s is %d bytes, over the %d a manifest may hold", port.ErrManifest, ManifestFile, who, n, MaxManifest)
+}
+
+// readManifest is steps 6 to 8 of JudgeManifest.
+func readManifest(who string, data []byte) (plugin.Manifest, error) {
+	o, err := readObject(data)
 	if err != nil {
 		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s %w", port.ErrManifest, ManifestFile, who, err)
 	}
@@ -155,12 +187,6 @@ func JudgeManifest(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, 
 	var m plugin.Manifest
 	if err := m.FromCanon(o); err != nil {
 		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s: %w", port.ErrManifest, ManifestFile, who, err)
-	}
-	if m.Name() != ref.Name || m.Version() != ref.Version {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s names %s %s, and the lock installs it as %s", port.ErrManifest, ManifestFile, plugin.Shown(m.Name()), plugin.Shown(m.Version()), who)
-	}
-	if got := digest.Prefixed(b.Module); m.Wasm() != got {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s names the module's digest as %s, and the module's is %s", port.ErrDigest, ManifestFile, who, plugin.Shown(m.Wasm()), got)
 	}
 	return m, nil
 }
@@ -186,7 +212,7 @@ func filesOf(who string, b model.PluginBundle) ([]model.File, error) {
 		return nil, fmt.Errorf("%w: the bundle of %s holds %d files, over the %d a bundle may hold", port.ErrDigest, who, n, MaxFiles)
 	}
 	if len(b.Manifest) > MaxManifest {
-		return nil, fmt.Errorf("%w: %s of %s is %d bytes, over the %d a manifest may hold", port.ErrManifest, ManifestFile, who, len(b.Manifest), MaxManifest)
+		return nil, overManifest(who, len(b.Manifest))
 	}
 	var total int
 	total += len(b.Manifest) + len(b.Module)

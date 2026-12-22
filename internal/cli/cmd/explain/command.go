@@ -105,7 +105,10 @@ func run(c *cobra.Command, s kit.Session, args []string) int {
 func refused(s kit.Session, err error) int {
 	var unknown *coreapi.UnknownRule
 	var findings *coreapi.FindingsError
+	next, byPlugin := coreapi.PluginNext(err)
 	switch {
+	case byPlugin:
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
 	case errors.As(err, &unknown):
 		return s.End(kit.Ending{Word: model.Usage, What: err.Error(), Next: "gragas coverage"})
 	case coreapi.IsOpenRecord(err):

@@ -1,8 +1,8 @@
 // The explorer's loader: it is handed a DuckDB handle and the bytes of the rule
 // files, registers each file under its own name and reads it through read_json.
 // It opens no database, reads no URL and fetches nothing (web.structure.1), so the
-// same code runs under node in the tests and in the browser. The caller fetches the
-// bytes (core/data/load.ts, g23.1) and opens the database.
+// same code runs under node in the tests and in the browser. Whoever calls it gets
+// the bytes and opens the database.
 
 /** The part of a DuckDB database the loader uses: it holds the registered files. */
 export interface LoaderDatabase {

@@ -70,8 +70,8 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 		}
 	}
 	ends(t, "coverage", run(t, dir, env, "coverage"), 0, "done")
-	// the release makes no golangci-lint preset, and says so once it is read
-	ends(t, "preset", run(t, dir, env, "preset"), 4, "preset")
+	// the release places no file in a project, and preset says so once it is read
+	ends(t, "preset", run(t, dir, env, "preset"), 4, "not ready", "places no file in a project")
 	ends(t, "waive", run(t, dir, env, "waive", "base.errors.1", "--path", "internal/legacy", "--reason", "the code is moving",
 		"--waiver-kind", "planned-fix", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"), 0, "done")
 	ends(t, "baseline", run(t, dir, env, "baseline", "legacy-errors", "--rule", "base.errors.1", "--tool", "linter",
