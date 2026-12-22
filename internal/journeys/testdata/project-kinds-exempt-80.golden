@@ -21,14 +21,14 @@ Exempt
   package.
 
 Not checked
-  no rule of the pinned parts binds a tool, so no tool config was judged
+  none of the rules of the part go binds a tool, so no tool config was judged
   systems: none declared in .gragas/systems, so one build and one lint member
   are asked for
   names: no list named, so the names check did not run
-  gragas names rules were not checked: no rule of the rulebook binds the names
-  key, so the names check did not run
-  gragas counts rules were not checked: no rule of the rulebook binds a count
-  key, so the counts did not run
+  gragas names rules were not checked: none of the rules of the part go binds
+  the names key, so the names check did not run
+  gragas counts rules were not checked: none of the rules of the part go binds a
+  count key, so the counts did not run
 
   done       6 findings, 1 exempt, 5 not checked
 --- stderr

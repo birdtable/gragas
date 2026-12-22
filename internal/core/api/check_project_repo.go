@@ -40,7 +40,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 	rules := repoRules(rep.Book, l.Pin.Parts())
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
 		Root: l.Root, Src: readFS{src}, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
-		Rules: rules, Counting: Countings(ask.Readers.Rows),
+		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
 		Shipped: shippedRows(p.Tree, l.Rulebook, ask.Readers.Rows), Pin: l.PinPath,
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
@@ -52,8 +52,8 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAudit) RepoFindings {
 	if !slices.ContainsFunc(repoKeys(), func(k string) bool { return a.Rules[k] != "" }) {
 		r := repoRun{}
-		r.row(audit.KeyNames, noNamesRule)
-		r.row(audit.KeyCounts, noCountRule)
+		r.row(audit.KeyNames, noNamesRule(a.Parts))
+		r.row(audit.KeyCounts, noCountRule(a.Parts))
 		return r.masked(nil)
 	}
 	if open == nil {
