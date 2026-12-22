@@ -1,7 +1,9 @@
 ---
+id: shared-module-releases
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # How the shared module is released and bumped

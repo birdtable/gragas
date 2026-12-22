@@ -15,6 +15,11 @@ import (
 // no tool checks must fit half of it, so only a small rulebook's does.
 const AgentIndexBudget = 4096
 
+// ReviewFileBudget is the most bytes of the review file. A reviewer loads it
+// once for a review, with the examples, so it holds four times what the index
+// does.
+const ReviewFileBudget = 16384
+
 // flatSubjects is the most subject lines an index lists without a heading for
 // each dimension.
 const flatSubjects = 8

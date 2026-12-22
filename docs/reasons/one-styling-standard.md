@@ -1,7 +1,9 @@
 ---
+id: one-styling-standard
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why one styling standard covers both frameworks

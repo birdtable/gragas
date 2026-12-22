@@ -1,7 +1,9 @@
 ---
+id: release-pin-by-hash
 type: reason
 status: current
 as-of: 2026-11-19
+ruled-by: the maintainers
 ---
 
 # A rulebook release is pinned by the hash of its content

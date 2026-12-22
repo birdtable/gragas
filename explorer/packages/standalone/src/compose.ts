@@ -29,7 +29,7 @@ import { RulePage, ruleSearchSchema } from "@gragas/core/views/rule";
 import { TermsPage, termsSearchSchema } from "@gragas/core/views/terms";
 import { standingManifest } from "@gragas/core/views/standing";
 import { toolsManifest } from "@gragas/core/views/tools";
-import { HerePage } from "./here/here.tsx";
+import { HerePage } from "./here/here.container.tsx";
 import { defineView, noSearchSchema } from "./manifest.ts";
 import { viewIds, type ViewId } from "./views.ts";
 

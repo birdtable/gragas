@@ -61,7 +61,11 @@ func readDocs(ctx context.Context, p port.Ports, ask docsAsk) (want docsWanted, 
 	if len(refused) > 0 {
 		return docsWanted{}, nil, docsNotReady("%s", src.names.Mask(refused[0].Msg))
 	}
-	pages, bad, err := DocsPages(ctx, rb, profile)
+	chapters, err := chapterPages(p.Assets)
+	if err != nil {
+		return docsWanted{}, nil, err
+	}
+	pages, bad, err := DocsPages(ctx, rb, profile, src.pairs, chapters...)
 	if err != nil {
 		return docsWanted{}, nil, maskErr(src.names, docsNotReady("%w", err))
 	}
@@ -185,6 +189,8 @@ type docsWanted struct {
 	nav     model.DocsNav
 	bad     []model.Finding
 	record  docsHistory
+	// own says which paths this export writes, nil for those of nav's docs.
+	own func(path string) bool
 }
 
 // sortedPaths are the targets' paths that are deletes, or are not.

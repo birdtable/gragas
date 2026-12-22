@@ -1,7 +1,10 @@
 ---
+id: common-git-dir-waits-on-go-gitrun
 type: reason
-status: current
+status: superseded
+superseded-by: common-git-dir-read-where-used
 as-of: 2026-12-03
+ruled-by: the maintainers
 ---
 
 # The common-git-dir row waits on go-gitrun's gitenv, not go-proc's
@@ -13,6 +16,10 @@ The shared libraries moved gitenv from go-proc to go-gitrun, and gragas pins go-
 This is the same wait moved with the code, not a ban put off. The row bans no primitive before or after, its owner and export are unchanged, and it still lifts on the day the library that holds gitenv gives the helper.
 
 The row and its package are gone since, on the record `common-git-dir-read-where-used`.
+
+## What was weighed instead
+
+- Leaving the wait on go-proc's gitenv. It can no longer be met, because go-proc no longer holds gitenv.
 
 ## Rules it serves
 

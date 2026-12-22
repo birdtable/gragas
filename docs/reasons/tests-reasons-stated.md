@@ -1,7 +1,9 @@
 ---
+id: tests-reasons-stated
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Reasons for test rules that carry them on this page

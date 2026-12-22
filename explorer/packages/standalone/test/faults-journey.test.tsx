@@ -4,22 +4,17 @@
 // column is cut at 390 pixels. Each check has a plant here that does the old
 // fault and fails it, so each journey is shown red against a deliberate break.
 import { fixtureDocuments } from "../../core/test/rows.ts";
-import {
-  createExplorerClient,
-  documentBlocks,
-  type DataSource,
-} from "@gragas/core";
+import { documentBlocks, type DataSource } from "@gragas/core";
 import { CommandPalette, Dialog } from "@gragas/core/parts";
-import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState, type ReactElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import type { Root } from "react-dom/client";
+import { mount as app, unmount } from "./app.tsx";
+import { rootIn } from "../../core/test/root.ts";
 
 let root: Root | undefined;
-let router: AppRouter | undefined;
 let host: HTMLElement | undefined;
 let sheet: HTMLStyleElement | undefined;
 const blocks: HTMLScriptElement[] = [];
@@ -33,11 +28,11 @@ function inline(file: string, text: string): void {
   blocks.push(block);
 }
 
-function mount(element: ReactElement): void {
+/** One element alone, with no app around it. */
+function show(element: ReactElement): void {
   host = document.createElement("div");
   document.body.append(host);
-  root = createRoot(host);
-  root.render(element);
+  root = rootIn(host, element);
 }
 
 function open(hash: string): void {
@@ -48,8 +43,7 @@ function open(hash: string): void {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  mount(<RouterProvider router={router} />);
+  app({ source });
 }
 
 function style(text: string): void {
@@ -59,14 +53,13 @@ function style(text: string): void {
 }
 
 afterEach(() => {
+  unmount();
   root?.unmount();
-  router?.history.destroy();
   host?.remove();
+  root = undefined;
+  host = undefined;
   sheet?.remove();
   for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
   sheet = undefined;
   window.location.hash = "";
 });
@@ -204,7 +197,7 @@ describe("keys after the palette closes", () => {
 
   test("reach the page", async () => {
     let ran = "";
-    mount(
+    show(
       <CommandPalette
         trigger="Commands"
         commands={[{ id: "rules", label: "Open the rules" }]}
@@ -241,7 +234,7 @@ describe("keys after the palette closes", () => {
       }, []);
       return <p>closed</p>;
     }
-    mount(<Swallows />);
+    show(<Swallows />);
     await expect.poll(() => document.body.textContent).toContain("closed");
     const heard = await keysThePageHears(() => userEvent.keyboard("abc"));
     expect(heard).toBe("");
@@ -250,7 +243,7 @@ describe("keys after the palette closes", () => {
 
 describe("one Escape", () => {
   test("closes exactly one overlay, the one on top", async () => {
-    mount(
+    show(
       <Dialog trigger="Details" title="Details">
         <CommandPalette
           trigger="Commands"
@@ -290,7 +283,7 @@ describe("one Escape", () => {
       }, []);
       return shown ? <div data-plant="overlay">{name}</div> : null;
     }
-    mount(
+    show(
       <>
         <Leaky name="under" />
         <Leaky name="over" />
@@ -347,7 +340,7 @@ describe("a row", () => {
         </>
       );
     }
-    mount(<Waits />);
+    show(<Waits />);
     expect(
       await opensWithoutWaiting("[data-part='side-panel']", () =>
         page.getByRole("button", { name: "Open late" }).click(),
@@ -378,7 +371,7 @@ describe("at 390 pixels", () => {
     style(
       ".plant-cut { width: 300px; table-layout: fixed } .plant-cut td:first-child { width: 80px; overflow: hidden; white-space: nowrap }",
     );
-    mount(
+    show(
       <table className="plant-cut">
         <tbody>
           <tr>

@@ -174,7 +174,7 @@ func TestTheRecordSaysWhatTheStepFound(t *testing.T) {
 	}
 	if r.Tag != testTag || r.Result != recordPass || r.Failure != "" || r.Sums != sum(raw) || r.Host != "linux/amd64" ||
 		r.Network != "behind the fake's block" || !slices.Equal(r.Checked, want) ||
-		!slices.Equal(r.Started, []string{"gragas version", "gragas help", "gragas contract fixture --out fixture --apply"}) {
+		!slices.Equal(r.Started, []string{"gragas version", "gragas version --json", "gragas help", "gragas contract fixture --out fixture --apply"}) {
 		t.Errorf("the record of a release that passed is %+v", r)
 	}
 
@@ -280,6 +280,7 @@ func TestTheStartCommandRunsTheBinaryBehindTheBlock(t *testing.T) {
 		want  []string
 	}{
 		{"version behind the block", startVersion, []string{self, exit.BlockedWord, "--", bin, "version"}},
+		{"version --json behind the block", startExplorer, []string{self, exit.BlockedWord, "--", bin, "version", "--json"}},
 		{"help behind the block", startHelp, []string{self, exit.BlockedWord, "--", bin, "help"}},
 		{"contract fixture behind the block", startFixture, []string{self, exit.BlockedWord, "--", bin, "contract", "fixture", "--out", "fixture", "--apply"}},
 	} {

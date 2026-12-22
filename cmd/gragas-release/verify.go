@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -72,8 +73,8 @@ func folderName(tag string, s system) string {
 // folder as artifacts.json names it and never from the archive. For the
 // archive of the host it also runs the binary, in a folder of its own with its
 // own home and temp folder, behind go-proc's block, and refused where the
-// system gives none: version, which must print the tag, help, and
-// contract fixture, which writes the fixture rulebook. An archive for another system is checked and not run.
+// system gives none: version, which must print the tag, version --json, which
+// must say the explorer is marked, help, and contract fixture, which writes the fixture rulebook. An archive for another system is checked and not run.
 // What it found goes in rec, pass or fail, with the digests of the checksum
 // file and of each archive as this step read them.
 func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker, rec *record) error {
@@ -208,7 +209,7 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 	if err := whole.File(filepath.Join(dir, name), bin.Data, whole.Runnable()); err != nil {
 		return fmt.Errorf("write binary: %w", err)
 	}
-	for _, t := range []startTest{startVersion, startHelp, startFixture} {
+	for _, t := range []startTest{startVersion, startExplorer, startHelp, startFixture} {
 		said, err := tc.Start(ctx, dir, name, t)
 		if err != nil {
 			if said = strings.TrimSpace(said); said != "" {
@@ -222,6 +223,8 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 			return fmt.Errorf("the %s binary printed nothing for %s", s, t)
 		case t == startVersion && !strings.HasPrefix(first, "gragas "+tag+" "):
 			return fmt.Errorf("the %s binary's version says %q, not the tag %s", s, first, tag)
+		case t == startExplorer && !marked(said):
+			return fmt.Errorf("the %s binary's %s does not say it holds a marked explorer; it said: %s", s, t, clipped(strings.TrimSpace(said)))
 		case t == startFixture:
 			if wrote, err := os.ReadDir(filepath.Join(startFolder(dir), startFixtureDir)); err != nil || len(wrote) == 0 {
 				return fmt.Errorf("the %s binary's %s ended well and wrote no fixture into %s", s, t, startFixtureDir)
@@ -230,6 +233,17 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 		rec.Started = append(rec.Started, t.String())
 	}
 	return nil
+}
+
+// marked says whether said, what version --json printed, names the explorer
+// the binary holds as a marked copy (assets.Marked, an adapter this program
+// does not import). The placeholder page's marker is no judge: every binary
+// embeds that page.
+func marked(said string) bool {
+	var v struct {
+		Explorer string `json:"explorer"`
+	}
+	return json.Unmarshal([]byte(said), &v) == nil && v.Explorer == "marked"
 }
 
 // madeFolders makes, at 0700, each folder env names beneath root: every value

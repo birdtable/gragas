@@ -164,7 +164,6 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `tasks.*.vars` | `PLATFORM` | `*` | the system a cross member runs for, one call for each |
 | `tasks.*.vars` | `PLATFORMS` | `*` | the systems, comma-separated, that `cross-tools-1` to `cross-tools-3` each pass down to `cross-tools-part`: the one part of `TOOL_PLATFORMS` its job builds |
 | `tasks.*.vars` | `PUBLISH` | `*` | the release's build publishes; the release tier's call alone passes it |
-| `tasks.*.vars` | `OUT` | `*` | the folder `explorer-copy` writes the explorer's copy to; the task's own vars set it from `EXPLORER_COPY_OUT`, else to the folder the Go build embeds |
 
 ## The gate registry and the landing check
 

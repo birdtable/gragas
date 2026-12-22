@@ -8,6 +8,7 @@
 // the iframe mount it with the rows in hand (react.components.1);
 // `ChangelogPage` is the one orchestrator that asks the cache. Every word is the
 // message module's, every number and date the formatter's.
+import { InRulebookLanguage } from "../language.tsx";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
@@ -35,6 +36,7 @@ import {
   EmptyFrame,
   ErrorFrame,
   Link,
+  ServerText,
 } from "../../parts/index.ts";
 import { hasRelease } from "../../selectors/index.ts";
 import {
@@ -203,7 +205,9 @@ function Change({ row }: Readonly<{ row: ChangeRow }>): ReactElement {
           {row.sentence.kind === "dash" ? (
             <Dash reason={say(row.sentence.reason)} />
           ) : (
-            <p>{row.sentence.value}</p>
+            <p>
+              <ServerText text={row.sentence.value} />
+            </p>
           )}
         </dd>
         <dt>{say("changelog.action")}</dt>
@@ -211,7 +215,9 @@ function Change({ row }: Readonly<{ row: ChangeRow }>): ReactElement {
           {row.action.kind === "none" ? (
             <p>{say("changelog.action.none")}</p>
           ) : (
-            <p>{row.action.text}</p>
+            <p>
+              <ServerText text={row.action.text} lang="en" />
+            </p>
           )}
         </dd>
         <dt>{say("changelog.remedy")}</dt>
@@ -219,7 +225,9 @@ function Change({ row }: Readonly<{ row: ChangeRow }>): ReactElement {
           {row.remedy.kind === "dash" ? (
             <Dash reason={say(row.remedy.reason)} />
           ) : (
-            <p>{row.remedy.value}</p>
+            <p>
+              <ServerText text={row.remedy.value} />
+            </p>
           )}
         </dd>
         <dt>{say("changelog.diff")}</dt>
@@ -366,7 +374,9 @@ export function ChangelogRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content page={region.value} filters={filters ?? {}} />
+        <InRulebookLanguage rows={region.value.rows}>
+          <Content page={region.value} filters={filters ?? {}} />
+        </InRulebookLanguage>
       ) : null}
     </section>
   );

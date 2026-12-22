@@ -1,7 +1,9 @@
 ---
+id: types-only-model-leaf
 type: reason
 status: current
 as-of: 2026-11-08
+ruled-by: the maintainers
 ---
 
 # A types-only model leaf and independent contexts

@@ -1537,10 +1537,9 @@ tasks:
   explorer-copy:
     desc: Build the explorer's packagings and write the copy the next Go build embeds into internal/host/assets/explorer-copy/, which git ignores, with the manifest of its files; without it the program holds the placeholder page
     deps: [explorer-contract]
-    vars:
-      OUT: '{{.EXPLORER_COPY_OUT | default (print .ROOT_DIR "/internal/host/assets/explorer-copy")}}'
     cmds:
-      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node --env "VITE_GRAGAS_VERSION=$(git describe --tags --match ''v*'' --abbrev=7 2>/dev/null || echo v0.0.0-dev)" -- scripts/explorer-copy.ts "{{.OUT}}" -- "{{.TOOLS}}/pnpm{{exeExt}}"'
+      # The version is the program's the copy goes into: a release gives its tag (a dry run's is no git tag).
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node --env "VITE_GRAGAS_VERSION={{.EXPLORER_COPY_VERSION | default "$(git describe --tags --match ''v*'' --abbrev=7 2>/dev/null || echo v0.0.0-dev)"}}" -- scripts/explorer-copy.ts "{{.EXPLORER_COPY_OUT | default (print .ROOT_DIR "/internal/host/assets/explorer-copy")}}" -- "{{.TOOLS}}/pnpm{{exeExt}}"'
         timeout: 10m
 
   explorer-typecheck:

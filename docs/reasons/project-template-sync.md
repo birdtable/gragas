@@ -1,7 +1,9 @@
 ---
+id: project-template-sync
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Project templates stay in sync with one command and one gate

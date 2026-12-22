@@ -1,7 +1,9 @@
 ---
+id: embedded-data-folders
 type: reason
 status: current
 as-of: 2026-11-08
+ruled-by: the maintainers
 ---
 
 # Where the engine's embedded data lives and how the subset build is made

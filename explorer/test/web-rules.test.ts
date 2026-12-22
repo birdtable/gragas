@@ -112,6 +112,90 @@ const secondStore: Check = (files) =>
       : named(node, /^useSyncExternalStore$/),
   );
 
+// web.content.11: a server's sentence is drawn through ServerText. The check
+// reads by field NAME, not by type (the view models hold plain strings): a
+// document field renamed to none of these names escapes it, and so does a
+// sentence that a selector renames, as the relations graph's node labels.
+const prose =
+  /\.(statement|reasoning|definition|contribution|message|remedy|sentence|title|why|action\.text|fix\.value)(\.value)?$/;
+/** Each entry is a sentence drawn without its mark; an entry that matches nothing is red. */
+const unmarked = [
+  // Handed to a part as a plain string.
+  "packages/core/views/attention/attention.tsx: uncounted.why",
+  // Composed into one message with who and when.
+  "packages/core/views/rule/rule.tsx: d.title",
+];
+const comparisons = new Set([
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+]);
+const isMark = (node: ts.Node): boolean =>
+  ts.isJsxSelfClosingElement(node) && node.tagName.getText() === "ServerText";
+/** Whether the element's own child, a render function, draws the mark. */
+const drawsItsValue = (element: ts.JsxOpeningLikeElement): boolean =>
+  ts.isJsxOpeningElement(element) &&
+  element.parent.children.some(
+    (child) =>
+      ts.isJsxExpression(child) &&
+      child.expression !== undefined &&
+      ts.isArrowFunction(child.expression) &&
+      isMark(child.expression.body),
+  );
+function marked(node: ts.Node): boolean {
+  for (let at: ts.Node = node; !ts.isSourceFile(at); at = at.parent) {
+    const up = at.parent;
+    // Compared, not drawn.
+    if (ts.isBinaryExpression(up) && comparisons.has(up.operatorToken.kind)) {
+      return true;
+    }
+    if (ts.isConditionalExpression(up) && up.condition === at) return true;
+    if (!ts.isJsxAttribute(at)) continue;
+    const element = at.parent.parent;
+    // The mark's own text, or a cell that draws its value through the mark.
+    if (element.tagName.getText() === "ServerText") return true;
+    if (at.name.getText() === "value" && drawsItsValue(element)) return true;
+  }
+  return false;
+}
+/** A tag read off the field, or the step to the sentence itself. */
+const onward = /^(kind|reason|value|text)$/;
+const rawSentence: Check = (files) =>
+  nodes(
+    files.filter((f) => f.path.endsWith(".tsx")),
+    (node) => {
+      if (
+        !ts.isPropertyAccessExpression(node) ||
+        !prose.test(node.getText()) ||
+        node.getText() === "document.title"
+      ) {
+        return undefined;
+      }
+      const up = node.parent;
+      const read =
+        ts.isPropertyAccessExpression(up) && onward.test(up.name.text);
+      return read || marked(node) ? undefined : node.getText();
+    },
+  );
+
+// react.components.1: only a page orchestrator (a view's own file) or a
+// container, named so, fetches.
+const fetching =
+  /^(useQuery|useSuspenseQuery|useQueries|useSuspenseQueries|useInfiniteQuery|useSuspenseInfiniteQuery|fetch)$/;
+const fetchers =
+  /^packages\/core\/views\/([a-z-]+)\/(\1|index)\.tsx$|\.container\.tsx$/;
+const strayFetch: Check = (files) =>
+  nodes(
+    files.filter(
+      // load.ts is the data's adapter, not a component (web.structure.1).
+      (f) => !fetchers.test(f.path) && f.path !== "packages/core/data/load.ts",
+    ),
+    (node) => {
+      const called =
+        ts.isCallExpression(node) && named(node.expression, fetching);
+      return called ? `calls ${called}` : undefined;
+    },
+  );
+
 // react.components.2: Base UI is the one primitive library.
 const otherPrimitives =
   /^(@radix-ui\/.+|radix-ui|react-aria|react-aria-components|@ark-ui\/.+|@headlessui\/.+|@base-ui-components\/react|cmdk|vaul|downshift)$/;
@@ -335,7 +419,8 @@ const unlisted: Check = (files) =>
   });
 /** A library a source imports and its own package's list does not hold. */
 // A build's own files and the fixtures ship in no package.
-const built = /((\.config|-plugin)\.ts|\/fixtures\/.*)$/;
+const built =
+  /((\.config|-plugin)\.ts|\/(folder-notices|notices-file)\.ts|\/fixtures\/.*)$/;
 const unlistedImport: Check = (files) =>
   nodes(
     files.filter((f) => !built.test(f.path)),
@@ -429,6 +514,149 @@ const loading: Check = (files) =>
       );
     },
   );
+
+// web.testing.5: a picture is evidence and never decides a test. A screenshot
+// is taken and attached; no assertion reads one, and no config sets one.
+const pictureMatchers =
+  /^(toHaveScreenshot|toMatchScreenshot|toMatchImageSnapshot)$/;
+const pictured: Check = (files) =>
+  nodes(files, (node) => {
+    const matcher = named(node, pictureMatchers);
+    if (matcher !== undefined) return `a picture assertion, ${matcher}`;
+    return ts.isCallExpression(node) &&
+      node.expression.getText() === "expect" &&
+      /\bscreenshot\(/.test(node.arguments[0]?.getText() ?? "")
+      ? "an assertion on a screenshot"
+      : undefined;
+  });
+
+// web.permissions.17: the explorer signs nobody in. No route and no field asks
+// who a visitor is, no identity client is shipped, and nothing keeps or sends a
+// proof of it.
+const sessionNames =
+  /^(localStorage|sessionStorage|indexedDB|cookieStore|cookie|credentials|Authorization|withCredentials)$/;
+const identityField = /^(password|email)$|^(username|current-password)$/;
+const identityRoute = /(^|\/)(login|logout|signin|sign-in|signup|auth)\b/i;
+const identityClient = /auth|oidc|okta|passport|msal|keycloak|clerk/i;
+const signIn: Check = (files) => [
+  ...files
+    .filter((f) => identityRoute.test(f.path))
+    .map((f) => `${f.path}: a sign-in route`),
+  ...nodes(files, (node) => {
+    const stored = named(node, sessionNames);
+    if (stored !== undefined) return `a stored or sent proof, ${stored}`;
+    if (ts.isStringLiteralLike(node) && node.text === "Authorization") {
+      return "a stored or sent proof, Authorization";
+    }
+    if (drawn(node) === "form") return "a form";
+    return ts.isJsxAttribute(node) &&
+      /^(type|autoComplete)$/.test(node.name.getText()) &&
+      node.initializer !== undefined &&
+      ts.isStringLiteral(node.initializer) &&
+      identityField.test(node.initializer.text)
+      ? `a field that asks who the visitor is, ${node.initializer.text}`
+      : undefined;
+  }),
+];
+
+/** Every test and test helper, and the tools' configs beside them. */
+const testFiles: File[] = [
+  ...under("packages"),
+  ...under("browser"),
+  ...under("test"),
+]
+  .filter(
+    (f) =>
+      source.test(f) && /(^|\/)test\/|^browser\/|\.(test|config)\./.test(f),
+  )
+  .concat("vitest.config.ts")
+  .map(read);
+
+describe("web.testing.5", () => {
+  it("holds: no test asserts on a picture", () => {
+    expect(testFiles.length).toBeGreaterThan(100);
+    expect(pictured(testFiles)).toEqual([]);
+  });
+
+  it.each([
+    "await expect(page).toHaveScreenshot();",
+    'await expect.element(el).toMatchScreenshot("a");',
+    "expect(await page.screenshot()).toEqual(before);",
+    "const o = { expect: { toMatchScreenshot: {} } };",
+  ])("a plant is red: %s", (text) => {
+    expect(pictured(plant(text, "test/a.test.ts"))).toHaveLength(1);
+  });
+});
+
+describe("web.permissions.17", () => {
+  it("holds: no sign-in surface", () => {
+    expect(signIn(sources)).toEqual([]);
+    expect(declared(manifests, identityClient)).toEqual([]);
+  });
+
+  it.each([
+    'localStorage.setItem("t", t);',
+    'const a = <input type="password" />;',
+    "const a = <form />;",
+    'fetch(u, { headers: { "Authorization": t } });',
+  ])("a plant is red: %s", (text) => {
+    expect(signIn(plant(text, "packages/core/views/a.tsx"))).toHaveLength(1);
+  });
+
+  it("a plant is red: a sign-in route and an identity client", () => {
+    const route = "packages/standalone/src/routes/login.tsx";
+    expect(signIn(plant("", route))).toEqual([`${route}: a sign-in route`]);
+    const manifest = JSON.stringify({ dependencies: { "oidc-client": "1" } });
+    expect(
+      declared(plant(manifest, "package.json"), identityClient),
+    ).toHaveLength(1);
+  });
+});
+
+// react.testing.1: a spec or a story makes no router and no root of its own.
+// The two harnesses do; the plugins' sample sites stand in for the host pages
+// an element is put into, and are not the app.
+const harnessFiles = [
+  "packages/core/test/root.ts",
+  "packages/standalone/test/app.tsx",
+  "packages/plugin-docs/test/sample-site.tsx",
+  "packages/plugin-portal/test/sample-portal.tsx",
+];
+const routerNames =
+  /^(createRouter|createAppRouter|createMemoryHistory|createRoot|hydrateRoot|RouterProvider|RouterContextProvider)$/;
+const privateRouter: Check = (files) =>
+  nodes(
+    files.filter((f) => !harnessFiles.includes(f.path)),
+    (node) => {
+      const name = named(node, routerNames);
+      return name === undefined
+        ? undefined
+        : `a router or a root of its own, ${name}`;
+    },
+  );
+
+const specFiles: File[] = [
+  ...testFiles,
+  ...under("packages")
+    .filter((f) => /\.stories\.tsx$/.test(f))
+    .map(read),
+];
+
+describe("react.testing.1", () => {
+  it("holds: every spec and story draws through the harness", () => {
+    expect(specFiles.some((f) => f.path.endsWith(".stories.tsx"))).toBe(true);
+    expect(privateRouter(specFiles)).toEqual([]);
+  });
+
+  it.each([
+    'import { createMemoryHistory } from "@tanstack/react-router";',
+    "const router = createAppRouter(options);",
+    "createRoot(host).render(<View />);",
+  ])("a plant is red: %s", (text) => {
+    const at = "packages/standalone/test/a.test.tsx";
+    expect(privateRouter(plant(text, at))).not.toEqual([]);
+  });
+});
 
 // web.structure.10: the program's documents are named in the data module alone.
 // The messages pick their words by a file's name and may import nothing.
@@ -581,6 +809,66 @@ describe("the explorer holds", () => {
   it("one store (react.client-state.1)", () => {
     expect(declared(manifests, stores)).toEqual([]);
     expect(secondStore(sources)).toEqual([]);
+  });
+
+  it("marks every server sentence a screen draws, and counts the marks (web.content.11)", () => {
+    const screens = sources.filter((f) =>
+      /^packages\/(core\/views|standalone\/src)\//.test(f.path),
+    );
+    expect(rawSentence(screens).sort()).toEqual(unmarked);
+    const marks = nodes(screens, (node) =>
+      ts.isJsxSelfClosingElement(node) &&
+      node.tagName.getText() === "ServerText"
+        ? "marked"
+        : undefined,
+    ).length;
+    process.stdout.write(`server sentences marked: ${String(marks)}\n`);
+    expect(marks).toBeGreaterThan(8);
+    const plant = (text: string): string[] =>
+      rawSentence([{ path: "plant.tsx", text }]);
+    expect(plant("const x = <p>{row.definition}</p>;")).toEqual([
+      "plant.tsx: row.definition",
+    ]);
+    expect(plant("const x = <p>{c.fix.value}</p>;")).toHaveLength(1);
+    expect(plant("const x = <Dash reason={row.why} />;")).toHaveLength(1);
+    expect(plant("const x = { statement: rule.statement };")).toHaveLength(1);
+    const cell =
+      "<Cell value={b.remedy}>{(t) => <ServerText text={t} />}</Cell>";
+    expect(plant(`const x = ${cell};`)).toEqual([]);
+    // A sibling's mark covers nothing.
+    expect(
+      plant(
+        "const x = <p><Cell value={b.remedy} /><ServerText text={a} /></p>;",
+      ),
+    ).toHaveLength(1);
+    expect(
+      plant('const x = a.why === "b" ? <ServerText text={r.title} /> : null;'),
+    ).toEqual([]);
+  });
+
+  it("only a page or a container fetches (react.components.1)", () => {
+    expect(
+      sources.filter((f) => /\.container\.tsx$/.test(f.path)).length,
+    ).toBeGreaterThan(2);
+    expect(strayFetch(sources)).toEqual([]);
+    const call = "export const X = () => useQuery(q).data;";
+    expect(
+      strayFetch(
+        [
+          "packages/core/parts/tile/tile.tsx",
+          "packages/core/parts/tile/use-tile.ts",
+          "packages/core/views/terms/term-item.tsx",
+          "packages/standalone/src/shell.tsx",
+          "packages/core/views/terms/terms.tsx",
+          "packages/standalone/src/shell.container.tsx",
+        ].map((file) => ({ path: file, text: call })),
+      ),
+    ).toEqual([
+      "packages/core/parts/tile/tile.tsx: calls useQuery",
+      "packages/core/parts/tile/use-tile.ts: calls useQuery",
+      "packages/core/views/terms/term-item.tsx: calls useQuery",
+      "packages/standalone/src/shell.tsx: calls useQuery",
+    ]);
   });
 
   it("one primitive library and no hand-written widget (react.components.2)", () => {

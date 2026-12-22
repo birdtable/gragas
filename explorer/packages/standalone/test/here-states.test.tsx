@@ -6,7 +6,7 @@ import { findings } from "../../core/test/axe.ts";
 import { measured } from "../../core/test/contrast.ts";
 import { render, themes, type Rendered } from "../../core/test/render.tsx";
 import { unready } from "../../core/test/states.ts";
-import { HereRegion } from "../src/here/here.tsx";
+import { HereRegion } from "../src/here/here.container.tsx";
 
 const retry = (): void => undefined;
 let shown: Rendered | undefined;

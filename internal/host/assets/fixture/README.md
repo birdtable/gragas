@@ -7,7 +7,7 @@ tested against it; a second implementation runs the same suite.
 
 | Folder | What it is |
 |---|---|
-| `base/` | The base fixture: kind `overlay` (it extends a parent and imports a part), YAML and Markdown forms, every field of the rulebook types exercised, 15 rules over the four statuses, a translation (one fresh, one stale), exclusions (one lifted), four proposals, a binding record, a rule map toward the second fixture with a row of each mark, example pairs, and a history of 16 entries over three releases, the last a review of its checker code at a digest it has since moved from |
+| `base/` | The base fixture: kind `overlay` (it extends a parent and imports a part), YAML and Markdown forms, every field of the rulebook types exercised, 15 rules over the four statuses, a rule map toward the second fixture with a row of each mark, example pairs, and a history of 16 entries over three releases, the last a review of its checker code at a digest it has since moved from |
 | `other/` | The second fixture, kind `base`: the rulebook the first is mapped to, and the part `base` imports |
 | `projects/clean/` | A project that follows `fixture-base` 1.2.0 and holds to it: its configuration is as the rules set it or tighter |
 | `projects/weakened/` | The same project after it let go: a weaker setting, a missing one, an entry no rule maps, an expired waiver, a baseline that grew from the clean project's count and is past its zero-by, a copied preset and a rendering edited by hand, and a state file whose withdrawn list names the release it pins |
@@ -15,6 +15,10 @@ tested against it; a second implementation runs the same suite.
 Each folder under `base/`, `other/` and `projects/*` is a root of its own: `format.Load` is given one root at a time and a root holds one `rulebook.yaml`.
 
 The project check of each project below its pin, against `base/` as the release it names, gives the list committed for it (`internal/core/api/testdata/check-fixture-*.golden`). The clean project's list holds no finding, and it is the control of each kind the weakened one plants. Both locks hold the clean project's copy of the stylelint preset as the copy shipped, and the check's merge base holds the clean project's baselines, so the weakened copy is an edit and its count is growth.
+
+## Conformance cases
+
+`cases.json` is the list a second implementation runs. A case names a file, or a folder for every file in it, the schema under the assets folder that holds it, and what is expected: `valid`, or `refused` with the one field the schema refuses. The files made to be refused are under `refused/`, and a file made to be accepted, for a schema no rulebook of the fixture holds a file of, is under `accepted/`. Each line of a `.jsonl` file is a document, and in a guide each `gragas` fence is one. `rules` lists the ids of every rule of `base/`, which is also the rule list of the bundle written from it.
 
 ## Releases
 

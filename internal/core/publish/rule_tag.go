@@ -2,6 +2,7 @@ package publish
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -15,6 +16,8 @@ type ruleSource struct {
 	ReplacedBy string
 	Fields     []docsValue
 	Credits    []string
+	Why        ruleReason
+	Pairs      []model.RulePair
 }
 
 type docsValue struct {
@@ -32,7 +35,8 @@ FROM rules r JOIN rule_standing s USING (rule_id) ORDER BY r.rule_id`,
 	}
 	pages := []model.DocsPage{}
 	for _, r := range rows {
-		src := ruleSource{Rule: r[0], ReplacedBy: r[1], Standing: standingOf(r[2:]), Credits: b.credits[r[0]]}
+		src := ruleSource{Rule: r[0], ReplacedBy: r[1], Standing: standingOf(r[2:]), Credits: b.credits[r[0]],
+			Why: b.reasons[r[0]], Pairs: b.pairs[r[0]]}
 		b.ruled = append(b.ruled, src)
 		page, err := b.rulePage(src)
 		if err != nil {
@@ -53,6 +57,8 @@ func standingOf(cells []string) docsStanding {
 func (b *docsBook) rulePage(src ruleSource) (model.DocsPage, error) {
 	listed := model.Rendering{Rules: []model.RenderingRule{{Rule: src.Rule, Standing: src.Standing.Word}}}
 	if src.ReplacedBy != "" {
+		// the page shows neither, so its source holds neither
+		src.Why, src.Pairs = ruleReason{}, nil
 		to, err := docsPath("rules", src.ReplacedBy)
 		if err != nil {
 			return model.DocsPage{}, err
@@ -84,7 +90,11 @@ func (b *docsBook) rulePage(src ruleSource) (model.DocsPage, error) {
 	if list.Len() > 0 {
 		text += "\n" + list.String()
 	}
-	page, err := b.page("rules", src.Rule, text, src.rows(), listed, src.Credits)
+	explained, err := explanation(src.Why, src.Pairs)
+	if err != nil {
+		return model.DocsPage{}, err
+	}
+	page, err := b.page("rules", src.Rule, text+explained, src.rows(), listed, src.Credits)
 	if len(title) > 0 {
 		page.Title = strings.Join(title, ", ")
 	}
@@ -126,7 +136,7 @@ func (s ruleSource) rows() []any {
 	for i, f := range s.Fields {
 		fields[i] = []any{f.Field, f.Place, docsValues(f.Values)}
 	}
-	return []any{s.Rule, docsValues(s.Standing.words()), s.ReplacedBy, fields, docsValues(s.Credits)}
+	return []any{s.Rule, docsValues(s.Standing.words()), s.ReplacedBy, fields, docsValues(s.Credits), s.Why.reasonRows(), pairRows(s.Pairs)}
 }
 
 // listField answers whether a field may hold several values, so that a host
@@ -145,6 +155,7 @@ type tagSource struct {
 type tagRule struct {
 	Rule, Statement, Strength string
 	Standing                  docsStanding
+	Credits                   []string
 }
 
 // tagPages are the pages of every tag, a part's among them, each with the rules
@@ -164,7 +175,8 @@ ORDER BY t.tag_id, r.rule_id`,
 	}
 	filed := map[string][]tagRule{}
 	for _, r := range rows {
-		filed[r[0]] = append(filed[r[0]], tagRule{Rule: r[1], Statement: r[2], Strength: r[3], Standing: standingOf(r[4:])})
+		filed[r[0]] = append(filed[r[0]], tagRule{Rule: r[1], Statement: r[2], Strength: r[3], Standing: standingOf(r[4:]),
+			Credits: b.credits[r[1]]})
 	}
 	title := ""
 	for _, f := range b.profile.Fields {
@@ -186,7 +198,7 @@ ORDER BY t.tag_id, r.rule_id`,
 func (s tagSource) rows() []any {
 	rules := make([]any, len(s.Rules))
 	for i, r := range s.Rules {
-		rules[i] = []any{r.Rule, r.Statement, r.Strength, docsValues(r.Standing.words())}
+		rules[i] = []any{r.Rule, r.Statement, r.Strength, docsValues(r.Standing.words()), docsValues(r.Credits)}
 	}
 	return []any{s.Tag, s.Description, s.TitlePlace, rules}
 }
@@ -203,7 +215,9 @@ func (b *docsBook) tagPage(src tagSource) (model.DocsPage, error) {
 		text.WriteString("\n| Rule | Statement | Strength | Standing |\n| --- | --- | --- | --- |\n")
 	}
 	listed := model.Rendering{Rules: []model.RenderingRule{}}
+	var credits []string
 	for _, r := range src.Rules {
+		credits = append(credits, r.Credits...)
 		to, err := docsPath("rules", r.Rule)
 		if err != nil {
 			return model.DocsPage{}, err
@@ -212,5 +226,6 @@ func (b *docsBook) tagPage(src tagSource) (model.DocsPage, error) {
 			docsInline(r.Strength) + " | " + r.Standing.shown() + " |\n")
 		listed.Rules = append(listed.Rules, model.RenderingRule{Rule: r.Rule, Standing: r.Standing.Word})
 	}
-	return b.page("tags", src.Tag, text.String(), src.rows(), listed, nil)
+	slices.Sort(credits)
+	return b.page("tags", src.Tag, text.String(), src.rows(), listed, slices.Compact(credits))
 }

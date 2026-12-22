@@ -1,7 +1,9 @@
 ---
+id: code-choices
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why comments, config defaults and dead code are held to a rule

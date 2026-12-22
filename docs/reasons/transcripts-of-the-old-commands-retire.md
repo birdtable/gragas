@@ -1,7 +1,9 @@
 ---
+id: transcripts-of-the-old-commands-retire
 type: reason
 status: current
 as-of: 2026-12-04
+ruled-by: the maintainers
 ---
 
 # The transcripts of the old commands retire with the commands
@@ -21,6 +23,10 @@ What replaces the contract is the rule the transcripts served, held for the comm
 The move from here is not a carry-over of an old tree. A command's output changes in the commit that changes its golden, and the diff is what review reads.
 
 The old commands go, and with them the transcripts that held them still.
+
+## What was weighed instead
+
+- Rerunning the transcripts against something new. A transcript of a deleted command records output nobody reads, and one of the kept commands over a rulebook no longer in this tree records a folder that is gone.
 
 ## Rules it serves
 

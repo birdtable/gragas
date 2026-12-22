@@ -1,7 +1,9 @@
 ---
+id: react-choices
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # The React part's target-state choices

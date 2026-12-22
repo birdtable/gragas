@@ -24,6 +24,9 @@ type docsBook struct {
 	credits map[string][]string
 	// ruled are the rows of each rule's page, by rule.
 	ruled []ruleSource
+	// reasons and pairs are each rule's explanation beside its statement.
+	reasons map[string]ruleReason
+	pairs   map[string][]model.RulePair
 }
 
 // DocsPages are the pages of every rule, tag, decision, source, term and guide,
@@ -31,11 +34,12 @@ type docsBook struct {
 // value comes from a SELECT over the published tables and views, standing
 // among them: none is worked out here. With them go the rows of every rule and
 // the profile's navigation, and the findings of the links.
-func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile) ([]model.DocsPage, []Finding, error) {
+func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile, pairs map[string][]model.RulePair, beside ...model.DocsPage) ([]model.DocsPage, []Finding, error) {
 	book, err := readDocsBook(ctx, rb, profile)
 	if err != nil {
 		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
+	book.pairs = pairs
 	rules, err := book.rulePages(ctx, rb)
 	if err != nil {
 		return nil, nil, fmt.Errorf("docs pages: %w", err)
@@ -53,6 +57,8 @@ func DocsPages(ctx context.Context, rb port.Rulebook, profile model.DocsProfile)
 		return nil, nil, fmt.Errorf("docs pages: %w", err)
 	}
 	pages := slices.Concat(rules, tags, references, guides)
+	// the pages that are not the rulebook's: listed and anchored like the others
+	pages = append(pages, beside...)
 	slices.SortFunc(pages, func(a, b model.DocsPage) int { return strings.Compare(a.Path, b.Path) })
 	for i := range pages {
 		pages[i].Rendering.Anchors = anchorsOf(pages[i].Data)
@@ -91,6 +97,10 @@ func readDocsBook(ctx context.Context, rb port.Rulebook, profile model.DocsProfi
 	}
 	book.credits, err = byRule(ctx, rb, "sources.attribution", `SELECT r.rule_id, s.attribution AS value
 FROM rule_sources r JOIN sources s USING (source_id) ORDER BY ALL`)
+	if err != nil {
+		return nil, err
+	}
+	book.reasons, err = readReasons(ctx, rb)
 	return book, err
 }
 

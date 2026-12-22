@@ -9,14 +9,8 @@
 // kind of each difference is named in gaps and held as it is: a gap closed or a
 // new one opened fails the check until the list says so.
 import { fixtureDocuments } from "../../core/test/rows.ts";
-import {
-  createExplorerClient,
-  documentBlocks,
-  type DataSource,
-} from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
+import { documentBlocks, type DataSource } from "@gragas/core";
 import { load } from "js-yaml";
-import { createRoot, type Root } from "react-dom/client";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import * as z from "zod";
@@ -25,7 +19,9 @@ import phoneBoard from "../../../../docs/explorer-boards/canvas/RulesPhone.dc.ht
 import tabletBoard from "../../../../docs/explorer-boards/canvas/RulesTablet.dc.html?raw";
 import desktopBoard from "../../../../docs/explorer-boards/canvas/RulesDesktop.dc.html?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import type { Root } from "react-dom/client";
+import { rootIn } from "../../core/test/root.ts";
+import { mount, unmount } from "./app.tsx";
 
 const widths = { phone: 390, tablet: 900, desktop: 1440 } as const;
 type Width = keyof typeof widths;
@@ -133,9 +129,6 @@ function partsOf(view: string): ReadonlyMap<string, Record<string, unknown>> {
   );
 }
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 const blocks: HTMLScriptElement[] = [];
 
 function inline(file: string, text: string): void {
@@ -155,25 +148,22 @@ function open(hash: string): void {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
+  mount({ source });
 }
 
+let plantRoot: Root | undefined;
+let plantHost: HTMLElement | undefined;
 let plantSheet: HTMLStyleElement | undefined;
 
 afterEach(() => {
   plantSheet?.remove();
   plantSheet = undefined;
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  plantRoot?.unmount();
+  plantHost?.remove();
+  plantRoot = undefined;
+  plantHost = undefined;
+  unmount();
   for (const b of blocks.splice(0)) b.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
   window.location.hash = "";
 });
 afterAll(async () => {
@@ -406,9 +396,9 @@ function againstFrame(width: Width): string[] {
 describe("the boards' numbers", () => {
   test("the checks fail a part off the board's numbers, and pass one on them", async () => {
     await page.viewport(widths.desktop, 900);
-    host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
+    plantHost = document.createElement("div");
+    document.body.append(plantHost);
+    plantRoot = rootIn(plantHost);
     plantSheet = document.createElement("style");
     plantSheet.textContent = `
       .plant { position: absolute; inset: 0 auto auto 0; width: 1440px; box-sizing: border-box; padding: 0 40px }
@@ -418,7 +408,7 @@ describe("the boards' numbers", () => {
       .plant button { height: 20px }
       .plant p { width: 1440px; margin: 0 }`;
     document.head.append(plantSheet);
-    root.render(
+    plantRoot.render(
       <main className="plant">
         <ul data-part="relations-list">
           <li className="on" data-part="relations-row">

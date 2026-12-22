@@ -140,7 +140,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 	// The arguments each command needs to get as far as it can.
 	runs := map[string][]string{
 		"gragas baseline": {"base.general.1"}, "gragas check": nil, "gragas coverage": nil,
-		"gragas explain": {"base.general.1"}, "gragas fetch": nil, "gragas plugin": nil,
+		"gragas explain": {"base.general.1"}, "gragas fetch": nil, "gragas plugin": nil, "gragas handbook": nil,
 		"gragas plugin add": {out}, "gragas plugin approve": {name + "-other"}, "gragas plugin contract": nil,
 		"gragas plugin list": nil, "gragas plugin record": {out}, "gragas plugin test": {out},
 		"gragas plugin upgrade": {out, "x"}, "gragas preset": nil, "gragas prove": nil,
@@ -156,6 +156,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		"gragas waive":    {"base.general.1", "--reason", "later"},
 		"gragas withdraw": {"v1.0.0", "--reason", "wrong"},
 		"gragas docs":     {"--profile", "docusaurus", "--out"}, // each run adds a folder of its own
+		"gragas explorer": {"--packaging", "standalone", "--out"},
 		"gragas cache":    nil, "gragas cache list": nil, "gragas cache clear": nil, "gragas contract": nil,
 		"gragas contract fields": {"rule"}, "gragas journal": nil, "gragas journal list": nil,
 		"gragas journal recover": nil, "gragas journal restore": {"0"}, "gragas init": {"--kind", "rulebook", "--name", "r", "--owner", "me"},
@@ -198,7 +199,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 			t.Errorf("%s is in neither table: give its arguments here, or why it cannot run", c.Path)
 			continue
 		}
-		if c.Path == "gragas docs" {
+		if c.Path == "gragas docs" || c.Path == "gragas explorer" {
 			// one shared folder would end some runs at its lock, which proves nothing
 			args = append(slices.Clone(args), t.TempDir())
 		}

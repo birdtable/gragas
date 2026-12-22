@@ -5,16 +5,14 @@
 // `location` itself, and a host that does not leaves the element to move on
 // its own. Data is read from where `src` says only once the element is on a page.
 import {
-  rowsQuery,
   createExplorerClient,
   createMessages,
   documentBase,
   missingFrame,
-  viewMarks,
   type DataSource,
   rowsFile,
 } from "@gragas/core";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   useCallback,
   useEffect,
@@ -33,6 +31,7 @@ import {
   type Refusal,
   type Resolved,
 } from "./location.ts";
+import { Notices } from "./notices.container.tsx";
 import { views, viewStyles, wideViews } from "./compose.ts";
 import { pageSource } from "./env.ts";
 import ground from "./ground.css?inline";
@@ -83,14 +82,6 @@ function refusalText(refusal: Refusal): string {
   if (refusal.kind === "unknown")
     return say("element.view.unknown", { view: refusal.view });
   return say("element.view.needs-rule", { view: refusal.view });
-}
-
-function Notices({
-  source,
-}: Readonly<{ source: DataSource }>): ReactElement | null {
-  const value = useQuery(rowsQuery(source)).data?.value ?? null;
-  if (value === null || !viewMarks(value).unreleased) return null;
-  return <p role="note">{say("shell.unreleased")}</p>;
 }
 
 function View({

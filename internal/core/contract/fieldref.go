@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -11,15 +12,17 @@ import (
 // CommonFile is the schema of the shared definitions, which has no table of its own.
 const CommonFile = "common.schema.json"
 
-// FieldReference is the skeleton of the field reference: a table per schema of
+// FieldReference is the field reference: a table per schema of
 // its fields, their types, the version each came in, its default and a
-// derivation rule, from Derivations, and "to be written" where it has none. all holds each schema parsed, by file
-// name; nested objects are listed by their dotted name. It reads the schemas as
+// derivation: its rule, "authored" or "nothing writes this yet", from
+// derivationTables. all holds each schema parsed, by file name; nested objects are listed by their dotted name. It reads the schemas as
 // written, so a $ref shows the name it points at. dir is where the schemas sit,
-// named in the lead sentence.
-func FieldReference(all map[string]*ordered.Map, dir string) string {
+// named in the lead sentence; shown is Shown's answer, linked from each derived
+// field.
+func FieldReference(all map[string]*ordered.Map, dir string, shown map[string]string) string {
 	var b strings.Builder
-	b.WriteString("# The contract's field reference, v1\n\nA skeleton written from the schemas under `" + dir + "` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `task gen`; a hand edit is lost.\n")
+	major := fmt.Sprint(Current().Major)
+	b.WriteString("# The contract's field reference, v" + major + "\n\nThe fields of contract " + major + ", written from the schemas under `" + dir + "` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost.\n")
 	names := make([]string, 0, len(all))
 	for n := range all {
 		if n != CommonFile {
@@ -27,10 +30,74 @@ func FieldReference(all map[string]*ordered.Map, dir string) string {
 		}
 	}
 	slices.Sort(names)
+	holds, heldBy := relations(all)
 	for _, n := range names {
-		b.WriteString("\n## " + strings.TrimSuffix(path.Base(n), ".schema.json") + "\n\n" + fieldTable(strings.TrimSuffix(path.Base(n), ".schema.json"), all[n]))
+		section := strings.TrimSuffix(path.Base(n), ".schema.json")
+		b.WriteString("\n## " + section + "\n\n" + relationLine(holds[section], heldBy[section]) + fieldTable(section, all[n], shown))
 	}
 	return b.String()
+}
+
+// relations reads, from every $ref to an entity's schema, which entities each
+// schema holds and which schemas hold it. Both lists are sorted.
+func relations(all map[string]*ordered.Map) (holds, heldBy map[string][]string) {
+	holds, heldBy = map[string][]string{}, map[string][]string{}
+	for name, node := range all {
+		from := strings.TrimSuffix(path.Base(name), ".schema.json")
+		eachRef(node, func(ref string) {
+			to, ok := strings.CutSuffix(ref, ".schema.json")
+			if ok && strings.HasPrefix(to, "entity-") && !slices.Contains(holds[from], to) {
+				holds[from] = append(holds[from], to)
+				heldBy[to] = append(heldBy[to], from)
+			}
+		})
+	}
+	for _, lists := range []map[string][]string{holds, heldBy} {
+		for _, l := range lists {
+			slices.Sort(l)
+		}
+	}
+	return holds, heldBy
+}
+
+// eachRef calls f with every $ref under v, at any depth.
+func eachRef(v any, f func(string)) {
+	switch v := v.(type) {
+	case *ordered.Map:
+		if ref := v.Str("$ref"); ref != "" {
+			f(ref)
+		}
+		for _, k := range v.Keys() {
+			child, _ := v.Get(k)
+			eachRef(child, f)
+		}
+	case []any:
+		for _, child := range v {
+			eachRef(child, f)
+		}
+	}
+}
+
+// relationLine is the line over a section's table, "" when it has no relation.
+func relationLine(holds, heldBy []string) string {
+	links := func(names []string) string {
+		out := make([]string, len(names))
+		for i, n := range names {
+			out[i] = "[" + n + "](#" + n + ")"
+		}
+		return strings.Join(out, ", ")
+	}
+	var parts []string
+	if len(holds) > 0 {
+		parts = append(parts, "Holds: "+links(holds)+".")
+	}
+	if len(heldBy) > 0 {
+		parts = append(parts, "Held by: "+links(heldBy)+".")
+	}
+	if parts == nil {
+		return ""
+	}
+	return strings.Join(parts, " ") + "\n\n"
 }
 
 // FieldRow is one field of a schema as the field reference lists it.
@@ -47,15 +114,20 @@ type FieldRow struct {
 
 const tableHead = "| Field | Type | Since | Default | Derivation |\n|---|---|---|---|---|\n"
 
-func fieldTable(section string, node *ordered.Map) string {
+func fieldTable(section string, node *ordered.Map, shown map[string]string) string {
 	var b strings.Builder
+	tables := derivationTables()
 	b.WriteString(tableHead)
 	for _, r := range Rows(node) {
 		def := r.Default
 		if def != "required" {
 			def = "`" + def + "`"
 		}
-		b.WriteString("| " + r.Name + " | " + r.Type + " | " + r.Since + " | " + def + " | " + derivationOf(section, r.Name) + " |\n")
+		kind := tables.of(section, r.Name)
+		if file := shown[section+"/"+r.Name]; file != "" && tables.Rules[section+"/"+r.Name] != "" {
+			kind += " ([shown](fixture/" + file + "))"
+		}
+		b.WriteString("| " + r.Name + " | " + r.Type + " | " + r.Since + " | " + def + " | " + kind + " |\n")
 	}
 	return b.String()
 }

@@ -10,7 +10,9 @@ import (
 	coveragecmd "github.com/birdtable/gragas/internal/cli/cmd/coverage"
 	docscmd "github.com/birdtable/gragas/internal/cli/cmd/docs"
 	explaincmd "github.com/birdtable/gragas/internal/cli/cmd/explain"
+	explorercmd "github.com/birdtable/gragas/internal/cli/cmd/explorer"
 	fetchcmd "github.com/birdtable/gragas/internal/cli/cmd/fetch"
+	handbookcmd "github.com/birdtable/gragas/internal/cli/cmd/handbook"
 	journalcmd "github.com/birdtable/gragas/internal/cli/cmd/journal"
 	plugincmd "github.com/birdtable/gragas/internal/cli/cmd/plugin"
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
@@ -39,7 +41,9 @@ func built() []builtCommand {
 		{Row: coveragecmd.Row(), New: coveragecmd.New},
 		{Row: docscmd.Row(), New: docscmd.New},
 		{Row: explaincmd.Row(), New: explaincmd.New},
+		{Row: explorercmd.Row(), New: explorercmd.New},
 		{Row: fetchcmd.Row(), New: fetchcmd.New},
+		{Row: handbookcmd.Row(), New: handbookcmd.New},
 		{Row: journalcmd.Row(), New: journalcmd.New},
 		{Row: plugincmd.Row(), New: plugincmd.New},
 		{Row: presetcmd.Row(), New: presetcmd.New},

@@ -3,6 +3,7 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -55,8 +56,10 @@ func TestTheBlockedChildRefusesALineItDoesNotTake(t *testing.T) {
 // linux/amd64, and the unpacked binary answers version with says, and
 // contract fixture writes one file into the fixture folder unless noFixture.
 type fakeChain struct {
-	mu        sync.Mutex
-	says      string
+	mu   sync.Mutex
+	says string
+	// explorer is the word version --json gives for it; "marked" when unset.
+	explorer  string
 	failOn    startTest
 	fail      bool
 	noFixture bool
@@ -124,6 +127,8 @@ func (f *fakeChain) Start(_ context.Context, dir, name string, test startTest) (
 	switch test {
 	case startVersion:
 		return f.says, nil
+	case startExplorer:
+		return `{"version": "v1.2.3", "explorer": "` + cmp.Or(f.explorer, "marked") + `"}` + "\n", nil
 	case startFixture:
 		if !f.noFixture {
 			if err := os.MkdirAll(filepath.Join(startFolder(dir), startFixtureDir), 0o700); err != nil {
@@ -301,8 +306,8 @@ func TestTheUnpackStepPassesAGoodReleaseAndRunsOnlyTheHostsBinary(t *testing.T) 
 	if want := "verify: 3 archives unpacked, each with its licence and notices, and each binary is the one built; the linux/amd64 binary printed v1.2.3, started and wrote the fixture, behind the fake's block\n"; out != want {
 		t.Errorf("verify said %q, want %q", out, want)
 	}
-	if !slices.Equal(tc.ran, []string{builtName, builtName, builtName}) || !slices.Equal(tc.tests, []startTest{startVersion, startHelp, startFixture}) {
-		t.Errorf("the unpack step ran %q for %v, want the host's binary for version, help and contract fixture", tc.ran, tc.tests)
+	if !slices.Equal(tc.ran, []string{builtName, builtName, builtName, builtName}) || !slices.Equal(tc.tests, []startTest{startVersion, startExplorer, startHelp, startFixture}) {
+		t.Errorf("the unpack step ran %q for %v, want the host's binary for version, version --json, help and contract fixture", tc.ran, tc.tests)
 	}
 }
 
@@ -375,6 +380,8 @@ func TestTheHostsBinaryMustPrintTheTagAndStart(t *testing.T) {
 		"another tag":   {&fakeChain{says: "gragas v1.2.4 (abc1234)\n"}, linux + `: the linux/amd64 binary's version says "gragas v1.2.4 (abc1234)", not the tag v1.2.3`},
 		"a prefix only": {&fakeChain{says: "gragas v1.2.30 (abc1234)\n"}, "not the tag v1.2.3"},
 		"nothing":       {&fakeChain{says: "  \n"}, linux + ": the linux/amd64 binary printed nothing for gragas version"},
+		"the placeholder explorer": {&fakeChain{says: "gragas v1.2.3 (abc)\n", explorer: "placeholder"},
+			linux + ": the linux/amd64 binary's gragas version --json does not say it holds a marked explorer"},
 		"help fails": {&fakeChain{says: "gragas v1.2.3 (abc)\n", fail: true, failOn: startHelp},
 			linux + ": the linux/amd64 binary did not start with gragas help: exit status 1"},
 	} {

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+[ "$1" = explorer-copy ] && [ "$GOPROXY" = off ] || exit 1
+mkdir -p internal/host/assets/explorer-copy
+printf '{\n  "version": "%s",\n  "digest": "x"\n}\n' "${COPY_VERSION:-${2#*=}}" > internal/host/assets/explorer-copy/manifest.json
+[ -z "$LEAVES" ] || echo x > "$LEAVES"

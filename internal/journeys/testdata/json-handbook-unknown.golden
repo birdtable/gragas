@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "contract": "2.2",
+  "chapters": [
+    {
+      "name": "adding-a-plugin-and-a-tool",
+      "title": "Adding a plugin and a tool"
+    },
+    {
+      "name": "asking-for-rules",
+      "title": "Asking for rules"
+    },
+    {
+      "name": "changing-a-rule",
+      "title": "Changing a rule"
+    },
+    {
+      "name": "closing-words-and-exit-codes",
+      "title": "Closing words and exit codes"
+    },
+    {
+      "name": "keeping-a-project-current",
+      "title": "Keeping a project current"
+    },
+    {
+      "name": "lines-init-prints",
+      "title": "The lines init prints"
+    },
+    {
+      "name": "pinning-a-release",
+      "title": "Pinning a rulebook release by its content hash"
+    },
+    {
+      "name": "plans-and-the-yes",
+      "title": "Plans and the yes"
+    },
+    {
+      "name": "proving-a-rulebook",
+      "title": "Proving a rulebook's rules"
+    },
+    {
+      "name": "publishing-and-reading",
+      "title": "Publishing pages and reading the documents"
+    },
+    {
+      "name": "releasing-a-rulebook",
+      "title": "Making and releasing a rulebook"
+    },
+    {
+      "name": "standings",
+      "title": "Standings"
+    },
+    {
+      "name": "when-a-run-goes-wrong",
+      "title": "When a run goes wrong"
+    }
+  ]
+}

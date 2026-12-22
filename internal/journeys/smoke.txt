@@ -9,6 +9,8 @@
 validate TestTheValidateGoldens
 coverage TestTheCoverageGoldens
 docs TestTheDocsCommandGoldens
+explorer TestExplorerWritesARulebookMarkedUnreleased
+handbook TestTheHandbookReadsInAnyFolder
 tools TestTheToolsGoldens
 init TestInitThenValidateEndsDoneWithZeroRules
 check TestTheCheckGoldens

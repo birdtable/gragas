@@ -1,7 +1,9 @@
 ---
+id: shadcn
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Interface widgets come from shadcn, not by hand

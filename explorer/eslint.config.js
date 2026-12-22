@@ -264,6 +264,7 @@ export default [
     ignores: [
       "**/dist/**",
       "**/dist-embed/**",
+      "**/dist-folder/**",
       // A coverage run's report, at the workspace root; views/coverage is source.
       "coverage/**",
       "**/.cache/**",
@@ -284,12 +285,22 @@ export default [
     ...tseslint.configs.strictTypeChecked,
     ...tseslint.configs.stylisticTypeChecked,
   ]),
+  // ts.errors.2: a rethrown error keeps the original as its cause, so a catch
+  // that names none is refused too.
+  {
+    rules: {
+      "preserve-caught-error": ["error", { requireCatchParameter: true }],
+    },
+  },
   {
     files: ["**/*.ts", "**/*.tsx"],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: explorer },
     },
     rules: {
+      // ts.lint.2: a type import is written as one, so the layer table below
+      // can leave it free.
+      "@typescript-eslint/consistent-type-imports": "error",
       // ts.type-safety.1, .2, .3, .10
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-non-null-assertion": "error",
@@ -402,33 +413,47 @@ export default [
         "error",
         {
           default: table.default,
-          policies: table.rules.flatMap((r) => {
-            const from = { element: { type: r.from } };
-            // A module imports itself; an element with captured parts (a
-            // view's folder) only from the same parts, so no view imports
-            // another.
-            const own = table.elements.find((e) => e.type === r.from);
-            const same = Object.fromEntries(
-              (own?.capture ?? []).map((name) => [
-                name,
-                `{{ from.element.captured.${name} }}`,
-              ]),
-            );
-            return [
-              {
-                from,
-                allow: { to: { element: { type: r.from, captured: same } } },
+          // ts.lint.2: a type makes no run-time dependency, so an import of
+          // types alone crosses any layer; the last policy that matches wins.
+          policies: [
+            ...table.rules.flatMap((r) => {
+              const from = { element: { type: r.from } };
+              // A module imports itself; an element with captured parts (a
+              // view's folder) only from the same parts, so no view imports
+              // another.
+              const own = table.elements.find((e) => e.type === r.from);
+              const same = Object.fromEntries(
+                (own?.capture ?? []).map((name) => [
+                  name,
+                  `{{ from.element.captured.${name} }}`,
+                ]),
+              );
+              return [
+                {
+                  from,
+                  allow: { to: { element: { type: r.from, captured: same } } },
+                },
+                ...(r.allow.length === 0
+                  ? []
+                  : [
+                      {
+                        from,
+                        allow: {
+                          to: { element: { types: { anyOf: r.allow } } },
+                        },
+                      },
+                    ]),
+              ];
+            }),
+            {
+              from: {
+                element: {
+                  types: { anyOf: table.elements.map((e) => e.type) },
+                },
               },
-              ...(r.allow.length === 0
-                ? []
-                : [
-                    {
-                      from,
-                      allow: { to: { element: { types: { anyOf: r.allow } } } },
-                    },
-                  ]),
-            ];
-          }),
+              allow: { dependency: { kind: "type" } },
+            },
+          ],
         },
       ],
     },

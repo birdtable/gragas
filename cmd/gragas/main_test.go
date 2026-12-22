@@ -103,7 +103,13 @@ func TestMainFindsTheTableOfEndingsWhole(t *testing.T) {
 // placeholder with its marker, not a page that pretends to work.
 func TestMainOpensThePlaceholderPageThroughAssets(t *testing.T) {
 	t.Parallel()
-	page, err := world(nil, config.Config{}).Assets.Read("explorer/index.html")
+	held := world(nil, config.Config{}).Assets
+	// after task explorer-copy the build embeds that copy, which has no
+	// placeholder page to open
+	if assets.Explorer(held) == assets.Marked {
+		return
+	}
+	page, err := held.Read("explorer/index.html")
 	if err != nil {
 		t.Fatalf("Read(explorer/index.html) = %v", err)
 	}

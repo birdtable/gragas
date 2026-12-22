@@ -75,7 +75,11 @@ func Generate(in Input) (map[string][]byte, error) {
 	if err := sqlModules(in, out); err != nil {
 		return nil, err
 	}
-	out[FieldReferenceFile] = []byte(contract.FieldReference(files, SchemaDir))
+	shown, err := contract.Shown(files, in.Fixture)
+	if err != nil {
+		return nil, fmt.Errorf("field reference: %w", err)
+	}
+	out[FieldReferenceFile] = []byte(contract.FieldReference(files, SchemaDir, shown))
 	for p, b := range in.Fixture {
 		out[FixtureMirrorDir+p] = b
 	}

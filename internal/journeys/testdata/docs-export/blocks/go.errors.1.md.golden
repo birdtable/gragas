@@ -1,0 +1,3 @@
+- [go.errors.1](../rules/go.errors.1.md): Wrap an error with its cause.
+  - Strength: must
+  - Standing: o planned

@@ -6,6 +6,7 @@
 // (react.components.1); `RulePage` is the one orchestrator that asks the
 // cache. A value nothing states is a dash with its reason
 // (web.states.5); every word is the message module's.
+import { InRulebookLanguage } from "../language.tsx";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
@@ -33,6 +34,7 @@ import {
   ErrorFrame,
   Link,
   StandingMarks,
+  ServerText,
 } from "../../parts/index.ts";
 import { rowsRegion, termsUsedBy } from "../../selectors/index.ts";
 import {
@@ -96,11 +98,15 @@ function Panel({
 function Anatomy({ view }: Readonly<{ view: RuleView }>): ReactElement {
   return (
     <Panel name="anatomy" title={say("rule.anatomy")}>
-      <p data-part="rule-statement">{view.anatomy.definition}</p>
+      <p data-part="rule-statement">
+        <ServerText text={view.anatomy.definition} />
+      </p>
       <dl className="gr-rule-fields">
         <dt>{say("rule.reasoning")}</dt>
         <dd>
-          <Cell value={view.anatomy.reasoning} />
+          <Cell value={view.anatomy.reasoning}>
+            {(text) => <ServerText text={text} />}
+          </Cell>
         </dd>
         {view.pairs.length === 0 ? null : (
           <>
@@ -136,7 +142,9 @@ function Bindings({ view }: Readonly<{ view: RuleView }>): ReactElement {
               <dl className="gr-rule-fields">
                 <dt>{say("rule.binding.remedy")}</dt>
                 <dd>
-                  <Cell value={b.remedy} />
+                  <Cell value={b.remedy}>
+                    {(text) => <ServerText text={text} />}
+                  </Cell>
                 </dd>
                 <dt>{say("rule.binding.proof")}</dt>
                 <dd>
@@ -187,8 +195,8 @@ function Sources({ view }: Readonly<{ view: RuleView }>): ReactElement {
         <ul className="gr-rule-list">
           {view.sources.map((s) => (
             <li key={s.slug} data-part="rule-source">
-              <Link href={href(s.destination)}>{s.slug}</Link> {s.title} (
-              {s.kind}, {s.locator})
+              <Link href={href(s.destination)}>{s.slug}</Link>{" "}
+              <ServerText text={s.title} /> ({s.kind}, {s.locator})
             </li>
           ))}
         </ul>
@@ -362,7 +370,9 @@ export function RuleRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content rows={region.value.rows} id={id} />
+        <InRulebookLanguage rows={region.value.rows}>
+          <Content rows={region.value.rows} id={id} />
+        </InRulebookLanguage>
       ) : null}
     </section>
   );

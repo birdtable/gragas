@@ -1,7 +1,9 @@
 ---
+id: app-token-of-two-programs
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # A workflow's app token must not write everywhere

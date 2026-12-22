@@ -1,0 +1,8 @@
+format: 3
+exclusions:
+  - overlay: fixture-base
+    rule: go.errors.1
+    number: 1
+    decision: house-call
+    who: alex
+    when: "2026-10-21T09:00:00Z"

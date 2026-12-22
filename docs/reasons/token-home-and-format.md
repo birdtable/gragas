@@ -1,7 +1,9 @@
 ---
+id: token-home-and-format
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # One shared module for design tokens

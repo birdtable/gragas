@@ -5,11 +5,11 @@
 // the root's data-theme attribute.
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import "@gragas/tokens/fonts.css";
 import "@gragas/tokens/tokens.css";
 import "../parts/page.css";
 import { defaultMessages } from "../messages/index.ts";
+import { rootIn } from "./root.ts";
 
 export const themes = ["light", "dark"] as const;
 export type Theme = (typeof themes)[number];
@@ -43,7 +43,7 @@ export function render(
   document.documentElement.dataset["theme"] = theme;
   const container = document.createElement("div");
   document.body.append(container);
-  const root = createRoot(container);
+  const root = rootIn(container);
   flushSync(() => {
     root.render(ui);
   });

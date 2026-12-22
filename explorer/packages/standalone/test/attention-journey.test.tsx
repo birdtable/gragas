@@ -2,22 +2,12 @@
 // hash URL, in light and in dark, with the fixture bundle; each filter applied and cleared
 // by keyboard, in the address, survives a reload; and a console error or an
 // unhandled rejection fails it.
-import {
-  createExplorerClient,
-  documentBlocks,
-  setClock,
-  type DataSource,
-} from "@gragas/core";
+import { documentBlocks, setClock, type DataSource } from "@gragas/core";
 import { userEvent } from "vitest/browser";
-import { RouterProvider } from "@tanstack/react-router";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { fixtureDocuments } from "../../core/test/rows.ts";
-import { createAppRouter, type AppRouter } from "../src/router.tsx";
+import { mount, unmount } from "./app.tsx";
 
-let root: Root | undefined;
-let router: AppRouter | undefined;
-let host: HTMLElement | undefined;
 let blocks: readonly HTMLScriptElement[] = [];
 const rejections: unknown[] = [];
 const onRejection = (e: PromiseRejectionEvent): void => {
@@ -38,21 +28,12 @@ function open(hash: string): void {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
   };
-  router = createAppRouter({ client: createExplorerClient(), source });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
+  mount({ source });
 }
 
 function close(): void {
-  root?.unmount();
-  router?.history.destroy();
-  host?.remove();
+  unmount();
   for (const block of blocks) block.remove();
-  root = undefined;
-  router = undefined;
-  host = undefined;
   blocks = [];
 }
 

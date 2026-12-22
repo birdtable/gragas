@@ -45,15 +45,38 @@ func contractRun(t *testing.T, dir, cols string, args ...string) result {
 	return run(t, dir, env, append([]string{"contract"}, args...)...)
 }
 
+// suiteFixture is what the command writes: the documents of contract/fixture at
+// the top, and the conformance suite's folders as the build embeds them.
+func suiteFixture(t *testing.T) map[string]string {
+	t.Helper()
+	files := goldenFixture(t)
+	assets := filepath.Join(moduleRoot(), "internal", "host", "assets")
+	for _, dir := range []string{"fixture", "format/schema", "project/schema"} {
+		err := fs.WalkDir(os.DirFS(assets), dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, err := os.ReadFile(filepath.Join(assets, filepath.FromSlash(p)))
+			files[p] = string(b)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return files
+}
+
 // TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting: a dry run
-// writes nothing and ends on the apply line; --apply writes each golden into
-// --out and nothing beside it; what it writes is byte for byte contract/fixture,
+// writes nothing and ends on the apply line; --apply writes each golden and
+// each file of the conformance suite into --out and nothing beside them, byte
+// for byte,
 // and a second run changes nothing. The comparison is the gate's step, and it
 // never writes (tests.generated.5). Risk: a fixture the binary writes that is
 // not the one the repository holds, or a dry run that writes.
 func TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting(t *testing.T) {
 	t.Parallel()
-	want := goldenFixture(t)
+	want := suiteFixture(t)
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "out"), 0o755); err != nil {
 		t.Fatal(err)
@@ -96,12 +119,12 @@ func TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting(t *testing.
 	}
 	for name, body := range want {
 		if got[name] != body {
-			t.Errorf("%s differs from contract/fixture", name)
+			t.Errorf("%s is not written as the repository holds it", name)
 		}
 	}
 	for name := range got {
 		if _, ok := want[name]; !ok {
-			t.Errorf("%s was written and contract/fixture holds no such file", name)
+			t.Errorf("%s was written and the repository holds no such file", name)
 		}
 	}
 	if missing := contractRun(t, dir, "80", "fixture", "--out", "nowhere", "--apply"); missing.code == 0 {

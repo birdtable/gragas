@@ -1,7 +1,9 @@
 ---
+id: smaller-gate-items
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Two smaller gate items

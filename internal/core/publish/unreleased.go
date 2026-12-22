@@ -10,10 +10,11 @@ import (
 const unreleasedMark = "*Unreleased: made from the rulebook's working files.*\n"
 
 // MarkUnreleased puts the mark on every page, below its front matter and its
-// title. An include file takes none: the page that shows it has its own.
+// title. An include file takes none: the page that shows it has its own. Nor
+// does a handbook chapter, which is the program's text.
 func MarkUnreleased(pages []model.DocsPage) {
 	for i, p := range pages {
-		if !strings.HasSuffix(p.Path, ".md") || strings.HasPrefix(p.Path, "blocks/") || p.Path == markdownNavFile {
+		if !strings.HasSuffix(p.Path, ".md") || strings.HasPrefix(p.Path, "blocks/") || strings.HasPrefix(p.Path, "handbook/") || p.Path == markdownNavFile {
 			continue
 		}
 		pages[i].Data = marked(p.Data)

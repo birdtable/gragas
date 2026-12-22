@@ -1,7 +1,9 @@
 ---
+id: small-projects
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Small projects follow the same server-side and vocabulary rules

@@ -1,0 +1,127 @@
+[
+  {
+    "type": "category",
+    "label": "Rules",
+    "items": [
+      {
+        "type": "doc",
+        "id": "rules/go.errors.1",
+        "label": "go.errors.1"
+      },
+      {
+        "type": "doc",
+        "id": "rules/go.errors.2",
+        "label": "go.errors.2"
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Tags",
+    "items": [
+      {
+        "type": "doc",
+        "id": "tags/owner~platform",
+        "label": "owner:platform"
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Sources",
+    "items": [
+      {
+        "type": "doc",
+        "id": "sources/wrapping",
+        "label": "Working with errors"
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Guides",
+    "items": [
+      {
+        "type": "doc",
+        "id": "guides",
+        "label": "Guides"
+      },
+      {
+        "type": "doc",
+        "id": "guides/errors",
+        "label": "Errors in Go"
+      }
+    ]
+  },
+  {
+    "type": "category",
+    "label": "Handbook",
+    "items": [
+      {
+        "type": "doc",
+        "id": "handbook/adding-a-plugin-and-a-tool",
+        "label": "Adding a plugin and a tool"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/asking-for-rules",
+        "label": "Asking for rules"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/changing-a-rule",
+        "label": "Changing a rule"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/closing-words-and-exit-codes",
+        "label": "Closing words and exit codes"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/keeping-a-project-current",
+        "label": "Keeping a project current"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/lines-init-prints",
+        "label": "The lines init prints"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/pinning-a-release",
+        "label": "Pinning a rulebook release by its content hash"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/plans-and-the-yes",
+        "label": "Plans and the yes"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/proving-a-rulebook",
+        "label": "Proving a rulebook's rules"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/publishing-and-reading",
+        "label": "Publishing pages and reading the documents"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/releasing-a-rulebook",
+        "label": "Making and releasing a rulebook"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/standings",
+        "label": "Standings"
+      },
+      {
+        "type": "doc",
+        "id": "handbook/when-a-run-goes-wrong",
+        "label": "When a run goes wrong"
+      }
+    ]
+  }
+]

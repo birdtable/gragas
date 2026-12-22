@@ -1,7 +1,9 @@
 ---
+id: forms-router-styling
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why the styling mechanism is a parameter and the tokens are the rule

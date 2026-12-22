@@ -15,9 +15,16 @@ import {
   type ReportValue,
 } from "./load.ts";
 import { askedAgain, freshness } from "./policy.ts";
+import type { DocumentKey } from "./keys.ts";
 import type { RowsDocumentValue } from "./rows.gen.ts";
 
-export type DocumentQuery<T> = QueryExecuteOptions<Loaded<T>>;
+export type DocumentQuery<T> = QueryExecuteOptions<
+  Loaded<T>,
+  Error,
+  Loaded<T>,
+  Loaded<T>,
+  DocumentKey
+>;
 
 export function createExplorerClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: freshness } });

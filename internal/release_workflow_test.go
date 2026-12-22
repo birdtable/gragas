@@ -571,6 +571,53 @@ func TestTheReleaseBuildHoldsTheTreeToItsCommit(t *testing.T) {
 	}
 }
 
+// TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag runs release-build.sh's engine part over stand-ins:
+// a go that writes each program it is asked to build, a task whose explorer-copy writes a manifest, and a
+// binary that says what the case gives. The copy of the tag and a marked binary pass. A copy of another
+// version is refused before the binary is built, and a binary that says placeholder is refused after.
+func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
+	t.Parallel()
+	script := read(t, releaseBuildScript)
+	bin := t.TempDir()
+	for _, name := range []string{"ldd", "go", "true", "task", "binary"} {
+		text := read(t, "internal/testdata/release-stubs/"+name)
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(text), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		copyVersion, says, leaves, changed, refused string
+		built                                       bool
+	}{
+		"the tag's copy, marked": {says: "marked", built: true},
+		"a placeholder binary":   {says: "placeholder", refused: "does not say it holds a marked explorer", built: true},
+		"a copy of another tag":  {copyVersion: "v1.2.2", says: "marked", refused: "the explorer's copy is not of v1.2.3"},
+		"a file a step left":     {says: "marked", leaves: "left.txt", refused: "the tree is not its commit's before go build"},
+		"a module changed":       {says: "marked", changed: "yes", refused: "a module has been modified"},
+	} {
+		dir := t.TempDir()
+		gitOut(t, dir, "init", "-q")
+		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/.tools/\n/internal/host/assets/explorer-copy/\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitOut(t, dir, "add", ".gitignore")
+		gitOut(t, dir, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "-m", "one")
+		// The script is given on stdin, so no argument of the command is a variable.
+		cmd := exec.CommandContext(t.Context(), "bash", "-s", "engine")
+		cmd.Dir, cmd.Stdin = dir, strings.NewReader(script)
+		cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+			"STUBS="+filepath.ToSlash(bin), "COPY_VERSION="+tc.copyVersion, "SAYS="+tc.says, "LEAVES="+tc.leaves, "CHANGED_MODULE="+tc.changed,
+			"DRY_RUN=", "TAG=v1.2.3", "VERSION=v1.2.3", "TARGET=linux_amd64")
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != (tc.refused == "") || !strings.Contains(string(out), tc.refused) {
+			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.refused)
+		}
+		if got := strings.Contains(string(out), "go builds the binary"); got != tc.built {
+			t.Errorf("%s: the binary was built: %v, want %v\n%s", name, got, tc.built, out)
+		}
+	}
+}
+
 // darwinUUIDLines are the lines of the build script that give the darwin link a UUID of its own: the
 // value, over the tag, the full commit and the target, the flag that carries it, and the linker
 // flags that hold the flag.

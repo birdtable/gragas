@@ -1,0 +1,4 @@
+/* A sentence in its own language keeps its own direction. */
+[data-part="server-text"] {
+  unicode-bidi: isolate;
+}

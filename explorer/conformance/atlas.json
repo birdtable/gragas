@@ -64,8 +64,7 @@
         {
           "id": "no-rules",
           "says": "With no rule, the handbook",
-          "spec": "Zero rules: the coverage and health views say \"no rules\" and the rules view offers the handbook",
-          "waits": "the rules view says the rows hold no rules and offers no handbook"
+          "spec": "Zero rules: the coverage and health views say \"no rules\" and the rules view offers the handbook"
         }
       ],
       "cannot": [
@@ -76,7 +75,11 @@
         }
       ],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "pages": ["tags/*.md", "nav.md"],
+        "cant": {
+          "filters": "a tag's page lists the rules in force under that tag; there is no filter to choose",
+          "live-counts": "a page is written once and counts nothing"
+        }
       },
       "also": ["/"],
       "data": {
@@ -150,7 +153,14 @@
         }
       ],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "pages": ["rules/*.md"],
+        "cant": {
+          "bindings": "the page names each binding's tool and no entry, rung, run point or remedy",
+          "proof-grid": "the page draws no proof grid",
+          "history": "the page has no history",
+          "relations": "of other rules the page names only the one that replaced it",
+          "review-question": "the page does not ask a review binding's question"
+        }
       },
       "data": {
         "rules": ["id", "strength", "status", "standing"],
@@ -203,7 +213,10 @@
       ],
       "cannot": [],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "pages": ["decisions/*.md", "sources/*.md"],
+        "cant": {
+          "any-entity": "no page draws a graph, and a binding and a tool entry have no page"
+        }
       },
       "data": {
         "rule-prose": ["id", "statement", "reasoning"],
@@ -248,12 +261,12 @@
           "id": "archived",
           "says": "Archived successors",
           "spec": "rulebooks (chain, imports, rule maps, archived successors)",
-          "waits": "no row names a successor"
+          "waits": "the successor stands in the withdrawal list, which no page reads"
         }
       ],
       "cannot": [],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "none": "the docs export writes no page of the chain, the imports or the rule maps"
       },
       "data": {
         "identity": [
@@ -304,7 +317,7 @@
       ],
       "cannot": [],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "none": "the docs export writes no page of the tools"
       },
       "data": {
         "rules": ["id", "standing"],
@@ -350,7 +363,7 @@
         }
       ],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "none": "the docs export writes no coverage page"
       },
       "data": {
         "rules": ["id", "status", "standing"],
@@ -387,7 +400,7 @@
         }
       ],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "none": "the docs export writes no page of standing bars"
       },
       "data": {
         "rules": ["id", "standing"],
@@ -436,7 +449,7 @@
         }
       ],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "none": "the docs export writes no health page"
       },
       "data": {
         "identity": ["kind"]
@@ -471,7 +484,7 @@
       ],
       "cannot": [],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "none": "the docs export writes no changelog page"
       },
       "data": {
         "rules": ["id"]
@@ -501,7 +514,7 @@
       ],
       "cannot": [],
       "markdown": {
-        "waits": "no test holds the docs command's page for this view yet"
+        "pages": ["terms/*.md"]
       },
       "data": {
         "terms": ["slug", "definition", "literal"],

@@ -63,7 +63,7 @@ func windowsDevice(stem string) bool {
 
 // pagePath is the form docsPath gives a page of a folder an export makes. No
 // part of it begins with ".".
-var pagePath = regexp.MustCompile(`^(?:rules|tags|decisions|sources|terms|guides|blocks)/[a-z0-9~-][a-z0-9_.~-]*\.md$`)
+var pagePath = regexp.MustCompile(`^(?:rules|tags|decisions|sources|terms|guides|blocks|handbook)/[a-z0-9~-][a-z0-9_.~-]*\.md$`)
 
 // Writes answers whether an export whose navigation takes the form nav could
 // have written the file at path: a page, a guide, an include, the list of

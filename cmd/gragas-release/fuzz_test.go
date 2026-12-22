@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -104,4 +105,42 @@ func TestTheBuiltSeedReachesItsReader(t *testing.T) {
 	if paths, err := readBuilt([]byte(builtSeed[:len(builtSeed)-4]), dist, repo, []system{{"linux", "amd64"}}); err == nil {
 		t.Errorf("the seed cut reads %v, want an error", paths)
 	}
+}
+
+// The release build reads what the built binary printed for version --json,
+// which is foreign input to this program (tests.generated.1): whatever the
+// bytes, it does not panic, and a binary is called marked only where they are
+// one JSON object whose explorer is "marked", the key in any case, as
+// encoding/json matches it.
+func FuzzMarked(f *testing.F) {
+	for _, s := range []string{`{"explorer":"marked"}`, `{"explorer":"placeholder"}`, ``, `{}`, `null`, `{"explorer":1}`, `{"explorer":"marked"}x`,
+		`{"Explorer":"marked"}`, `{"explorer":"marked","explorer":null}`, `{"explorer":"placeholder","note":"marked"}`, `[{"explorer":"marked"}]`, `{"explorer":"marked","n":1e999}`} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, said string) {
+		if marked(said) && !saysMarked(said) {
+			t.Fatalf("marked: %q", said)
+		}
+	})
+}
+
+// saysMarked says whether said is one JSON object with a member named explorer
+// whose value is "marked".
+func saysMarked(said string) bool {
+	d := json.NewDecoder(strings.NewReader(said))
+	d.UseNumber() // a number marked() skips may be past float64
+	if open, err := d.Token(); !json.Valid([]byte(said)) || err != nil || open != json.Delim('{') {
+		return false
+	}
+	found := false
+	for d.More() {
+		key, err := d.Token()
+		var value any
+		if err != nil || d.Decode(&value) != nil {
+			return false
+		}
+		name, _ := key.(string)
+		found = found || (strings.EqualFold(name, "explorer") && value == "marked")
+	}
+	return found
 }

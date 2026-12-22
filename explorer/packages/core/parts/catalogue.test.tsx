@@ -33,7 +33,7 @@ function readMeta(module: StoryModule): {
   component: Component;
   known: Known[];
 } {
-  const meta = module["default"];
+  const meta: unknown = module["default"];
   if (!isRecord(meta)) throw new Error("a stories file has no default meta");
   const { states, component, parameters } = meta;
   if (!Array.isArray(states) || !isComponent(component)) {
@@ -57,7 +57,7 @@ function readStories(
   module: StoryModule,
 ): Map<string, Record<string, unknown>> {
   const stories = new Map<string, Record<string, unknown>>();
-  for (const [name, story] of Object.entries(module)) {
+  for (const [name, story] of Object.entries<unknown>(module)) {
     if (name === "default") continue;
     if (!isRecord(story) || !isRecord(story["args"])) {
       throw new Error(`${name} is no story: it has no args`);
@@ -82,8 +82,8 @@ afterEach(() => {
 });
 
 describe("the registry", () => {
-  test("holds the eighteen parts", () => {
-    expect(parts).toHaveLength(18);
+  test("holds the nineteen parts", () => {
+    expect(parts).toHaveLength(19);
   });
 
   test("excuses no more than the shrink-only list allows", () => {

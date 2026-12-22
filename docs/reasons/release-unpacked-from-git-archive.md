@@ -1,7 +1,9 @@
 ---
+id: release-unpacked-from-git-archive
 type: reason
 status: current
 as-of: 2026-12-22
+ruled-by: the maintainers
 ---
 
 # A release is unpacked from git archive's tar, in host/git
@@ -21,6 +23,11 @@ The tar is held fail-closed before and while it is read:
 - Once the files are placed, git names the object of each from its bytes on disk. A file whose object is not the listed one is refused, and nothing is put in the cache.
 
 After the unpacking, the release's tree must sum to the pin's content hash, which was written from a plain clone summed by the same hasher, so a fault in the archive path cannot also write the hash it is held to.
+
+## What was weighed instead
+
+- Reading each file of the tag's tree as one blob. go-gitrun holds a blob read to the 4 MiB a listing may print, and a release carries a larger file.
+- Asking go-gitrun for a change. The stream verb is the one meant for a large output.
 
 ## Rules it serves
 

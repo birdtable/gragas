@@ -1,7 +1,9 @@
 ---
+id: py-reasons-stated
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Python rules that carry their reason in this page

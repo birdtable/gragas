@@ -109,9 +109,10 @@ type toolchain interface {
 type startTest int
 
 const (
-	startVersion startTest = iota // gragas version
-	startHelp                     // gragas help, which reads no project
-	startFixture                  // gragas contract fixture, which writes the fixture rulebook
+	startVersion  startTest = iota // gragas version
+	startHelp                      // gragas help, which reads no project
+	startFixture                   // gragas contract fixture, which writes the fixture rulebook
+	startExplorer                  // gragas version --json, which says the explorer the binary holds
 )
 
 // startHome is the folder inside a start test's folder that its home,
@@ -144,6 +145,8 @@ func startArgs(t startTest) []string {
 	switch t {
 	case startVersion:
 		return []string{"version"}
+	case startExplorer:
+		return []string{"version", "--json"}
 	case startHelp:
 		return []string{"help"}
 	case startFixture:

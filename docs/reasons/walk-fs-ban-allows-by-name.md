@@ -1,7 +1,10 @@
 ---
+id: walk-fs-ban-allows-by-name
 type: reason
 status: current
+supersedes: walk-splits-by-what-it-walks
 as-of: 2026-12-22
+ruled-by: the maintainers
 ---
 
 # The walk-fs ban is on, with ten packages allowed by name
@@ -24,6 +27,10 @@ The list only shrinks. A package added to it needs a decision record the base do
 Test files stay spared, since they walk the trees and the views they build. Their reprieve waited on the same nine sites. It ends now when they list an fs.FS through one helper.
 
 It supersedes the wait in `walk-splits-by-what-it-walks`.
+
+## What was weighed instead
+
+- Waiting until the product sites call host/fs's `Tree.List`. They can't: it takes a root on the disk and a path in it, and these sites hold something else.
 
 ## Rules it serves
 

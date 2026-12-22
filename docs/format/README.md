@@ -1,7 +1,7 @@
 ---
 type: spec
 status: current
-as-of: 2026-11-09
+as-of: 2026-12-22
 ---
 
 # The rulebook format, version 3
@@ -14,7 +14,7 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 
 | Part of the format | Where |
 |---|---|
-| The v3 schemas of identity, structure, terms, rule files, the Markdown block, sources, decisions, exclusions, translations, history and proposals | `internal/host/assets/format/schema/v3/` |
+| The v3 schemas of identity, structure, terms, rule files, the Markdown block, sources, decisions, exclusions, history, rule maps and checkers | `internal/host/assets/format/schema/v3/` |
 | The fixture rulebooks, the conformance suite | `internal/host/assets/fixture/` |
 | The rule map toward another rulebook, `rulemap/<name>.yaml` | [rule maps](rulemap.md) |
 | These pages and the checks that hold them to the schemas | this folder |
@@ -40,6 +40,10 @@ In neither form is `exclusions.yaml`, a proposals folder or a bindings folder re
 | [history](history.md) | `history.jsonl`: the append-only history |
 | [checkers](checkers.md) | `checkers/<name>/checker.yaml`: the declaration of an artifact of checker code, by name and publisher |
 | [rule maps](rulemap.md) | `rulemap/<name>.yaml`: what each rule becomes in another rulebook, read in one direction |
+| [ids and aliases](ids.md) | how a rule's id is made, kept and changed |
+| [overlays and imports](composition.md) | how a rulebook builds on another, and what is checked |
+| [attention inputs](attention.md) | what the list of rules that need a maintainer is read from |
+| [designed, not built](designed.md) | translations and proposals |
 
 ## How a page reads
 
@@ -71,7 +75,7 @@ The format has its own version, apart from the engine's. The engine reads format
 | Version | Shape | State |
 |---|---|---|
 | 2 | One repository holds one rulebook as it was first written: `rulebook/parts.yaml` for layers and parts, a rules file per part, `sources.yaml` and `tools.yaml` beside it, `rulebook/ids.lock` for the ids ever issued, and generated files (`rulebook/rules.json`, the part READMEs) committed with their source. A rule had a strength of Hard, Answered, Lens, Record, Review or Session, a status that could be `later`, and checks with a class and a tier. See [the record of the move to v2](v2.md) | read by no build of gragas: the old tooling that read it is gone, and the owner's rulebook is format 3 in its own repository |
-| 3 | One folder per rulebook with a file per kind, each opening `format: 3`: identity, structure, terms, a rules file per concern, sources, decisions, exclusions, translations and a history. Strength is must, should or may; status is proposed, trial, active or retired, and standing is derived and never written; a rule's checks are bindings with a tool, a key and a rung; ids are frozen and a renamed id is an alias; history is append-only and chained by digest | this spec |
+| 3 | One folder per rulebook with a file per kind, each opening `format: 3`: identity, structure, terms, a rules file per concern, sources, decisions, exclusions and a history. Translations are [designed only](designed.md). Strength is must, should or may; status is proposed, trial, active or retired, and standing is derived and never written; a rule's checks are bindings with a tool, a key and a rung; ids are frozen and a renamed id is an alias; history is append-only and chained by digest | this spec |
 
 What moves between them, by file:
 
@@ -82,7 +86,7 @@ What moves between them, by file:
 | `sources.yaml` | `sources.yaml` | source kinds are renamed to the seven of [sources](sources.md); a locator is one text |
 | `rulebook/ids.lock` | the ids in the rules and their aliases | an id is frozen at birth and never reused; a rulebook that still has the file keeps it: `rule new` adds to it and `validate` holds it to the rules |
 | a tool's `checks` | a rule's `bindings` | a binding names its tool, target, key, severity, rung and run point |
-| none | `terms.yaml`, `decisions.yaml`, `exclusions.yaml`, the translations folder, `history.jsonl` | new in v3 |
+| none | `terms.yaml`, `decisions.yaml`, `exclusions.yaml`, `history.jsonl` | new in v3 |
 
 The table says what moves from format 2 to format 3 and is not an algorithm. No command makes the move: the files are moved by hand.
 
@@ -90,7 +94,11 @@ The table names the YAML files, and `gragas init` writes tables, each one a file
 
 ## The conformance suite
 
-The fixture rulebooks under `internal/host/assets/fixture/` are the suite; its [README](../../internal/host/assets/fixture/README.md) lists what each folder exercises. The base fixture uses every field of the rulebook files, four statuses, both source forms and a translation. A second implementation reads each fixture root as a rulebook and agrees with the schemas on every file.
+The fixture rulebooks under `internal/host/assets/fixture/` are the suite; its [README](../../internal/host/assets/fixture/README.md) lists what each folder exercises. The base fixture uses every field of the rulebook files, four statuses, and both source forms. A second implementation reads each fixture root as a rulebook and agrees with the schemas on every file.
+
+`gragas contract fixture --out <dir> --apply` writes the suite with the schemas its cases name into a folder that exists, so a second implementation needs no checkout of the engine. The list of cases is cases.json in the folder it writes named fixture.
+
+The files a project holds, such as `.gragas/pin.json`, are no part of the rulebook format: [section 16 of the spec](../spec.md#16-entities-and-formats) describes them.
 
 ## Changing the format
 

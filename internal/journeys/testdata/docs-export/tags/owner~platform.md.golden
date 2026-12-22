@@ -1,0 +1,11 @@
+---
+title: "owner:platform"
+---
+
+*Unreleased: made from the rulebook's working files.*
+
+The platform team.
+
+| Rule | Statement | Strength | Standing |
+| --- | --- | --- | --- |
+| [go.errors.1](../rules/go.errors.1.md) | Wrap an error with its cause. | must | o planned |

@@ -1,7 +1,9 @@
 ---
+id: docs-choices
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why the docs rules exist

@@ -13,7 +13,7 @@ import {
 export interface QuerySnapshot<T> {
   readonly status: "pending" | "error" | "success";
   readonly data: Loaded<T> | undefined;
-  readonly error: unknown;
+  readonly error: Error | null;
   readonly dataUpdatedAt: number;
 }
 
@@ -55,9 +55,9 @@ export type DataState<T> =
       readonly retry: true;
     };
 
-function failureOf(file: DocumentFile, error: unknown): LoadFailure {
+function failureOf(file: DocumentFile, error: Error | null): LoadFailure {
   if (error instanceof LoadError) return error.failure;
-  const message = error instanceof Error ? error.message : "unknown error";
+  const message = error?.message ?? "unknown error";
   return { kind: "unexpected", file, message };
 }
 

@@ -1,7 +1,9 @@
 ---
+id: one-sandbox-adapter
 type: reason
 status: current
 as-of: 2026-12-22
+ruled-by: the maintainers
 ---
 
 # The sandboxed level has one adapter, the process library's network block

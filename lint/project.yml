@@ -265,8 +265,8 @@ overrides: |
         - path: ^internal/(port/testing/world(_files|_git|_steps)?|host/sandbox/sandbox)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The contract test's sandbox check and the fixture and deprecation readers name slash paths of the contract.
-        - path: ^internal/(port/contracttest/sandbox|core/contract/(fixture|deprecated))\.go$
+        # The contract test's sandbox check and the deprecation reader name slash paths of the contract.
+        - path: ^internal/(port/contracttest/sandbox|core/contract/deprecated)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
         # The audit's extension and the link check read slash paths of the tracked tree.

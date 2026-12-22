@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+case "$1 $2" in
+  "env GOOS") echo linux ;;
+  "env GOARCH") echo amd64 ;;
+  "env GOEXE") echo ;;
+  "mod verify") [ -z "$CHANGED_MODULE" ] || { echo "a module has been modified"; exit 1; } ;;
+  "build -C") mkdir -p .tools/bin && cp "$STUBS/task" .tools/bin/task ;;
+  "build -trimpath")
+    while [ "$1" != -o ]; do shift; done
+    mkdir -p "$(dirname "$2")"
+    case "$3 $2" in *gragas-dev*) cp "$STUBS/true" "$2" ;; *) echo "go builds the binary"; cp "$STUBS/binary" "$2" ;; esac ;;
+esac

@@ -4,7 +4,8 @@
 // unproven) sits beside a standing as a hollow, an outlined or a dotted chip
 // that carries its own word and symbol.
 import type { ReactElement } from "react";
-import { marks, observations, standings, statuses } from "@gragas/tokens";
+import type { observations, statuses } from "@gragas/tokens";
+import { marks, standings } from "@gragas/tokens";
 import {
   markSymbols,
   observationSymbols,

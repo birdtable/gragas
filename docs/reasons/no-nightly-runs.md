@@ -1,7 +1,9 @@
 ---
+id: no-nightly-runs
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why releases come from a tag and not from scheduled or push-triggered runs

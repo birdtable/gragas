@@ -1,7 +1,9 @@
 ---
+id: adoption-order
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Adopt a gate only when it can start frozen

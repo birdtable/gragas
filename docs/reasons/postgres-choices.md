@@ -1,7 +1,9 @@
 ---
+id: postgres-choices
 type: reason
 status: current
 as-of: 2026-11-16
+ruled-by: the maintainers
 ---
 
 # Why the Postgres rules are shaped as they are

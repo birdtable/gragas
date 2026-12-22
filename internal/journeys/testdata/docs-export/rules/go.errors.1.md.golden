@@ -1,0 +1,51 @@
+---
+title: "go.errors.1"
+description: "Wrap an error with its cause."
+type: "standard"
+status: "active"
+owner: ["owner:platform"]
+---
+
+*Unreleased: made from the rulebook's working files.*
+
+- Rule id: go.errors.1
+- Strength: must
+- Standing: o planned
+- Sources: Working with errors
+- Attribution: The Go Authors
+
+## Reasoning
+
+A wrapped error still answers errors.Is for its cause.
+
+For:
+
+- The cause is kept for the caller.
+
+Against:
+
+- The text grows with each wrap.
+
+## Examples
+
+Bad:
+
+~~~go
+package files
+
+func opened(err error) error {
+	return err
+}
+~~~
+
+Good:
+
+~~~go
+package files
+
+import "fmt"
+
+func opened(err error) error {
+	return fmt.Errorf("open the file: %w", err)
+}
+~~~

@@ -4,8 +4,10 @@
 #             once for the build and once for the rebuild, on TARGET, <os>_<arch>): DuckDB needs cgo and
 #             cgo has no cross build, so build and rebuild only join the four binaries into the archives
 #             (engine-copy.sh). The flags that make two builds of one commit the same bytes are set here.
-#   prebuild  goreleaser, held to its pin; the modules of every system, the one step with the network
-#             open, each zip held to go.sum and the unpacked folders to it after (the Taskfile's
+#             The explorer's copy the binary embeds is built here first, and a binary that does not say
+#             it holds a marked one is refused.
+#   prebuild  goreleaser, held to its pin; the modules of every system, the one step of the archives' build
+#             with the network open, each zip held to go.sum and the unpacked folders to it after (the Taskfile's
 #             release-fetch); and the sources held to be plain files, since goreleaser follows a
 #             link and ships what it points to.
 #   build     the tree held to its commit, then goreleaser, the tag's build with publishing skipped and
@@ -59,6 +61,26 @@ case "${1:-}" in
     case "$here" in
       windows_*) root=$(pwd -W 2>/dev/null || pwd) ;;
     esac
+    # The explorer's copy, which go build embeds. What needs the network comes first: node and pnpm at
+    # tools.yaml's pins, this system's modules, the two programs that run the build, and the explorer's
+    # packages, frozen to their lock with no lifecycle script. The copy and go build then run with the
+    # module proxy off.
+    exe=$(go env GOEXE)
+    go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" node pnpm
+    go mod download
+    go build -C tools -o "../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
+    go build -trimpath -o ".tools/bin/gragas-dev$exe" ./cmd/gragas-dev
+    ".tools/bin/gragas-dev$exe" pnpm -C explorer --tools "$root/.tools/bin" -- install --frozen-lockfile --ignore-scripts
+    export GOPROXY=off
+    ".tools/bin/task$exe" explorer-copy EXPLORER_COPY_VERSION="$TAG"
+    # A marked copy says only that it has a manifest, so the manifest's version is held to the tag here.
+    manifest=internal/host/assets/explorer-copy/manifest.json
+    grep -qxF "  \"version\": \"$TAG\"," "$manifest" || { echo "release-build.sh: $TAG: the explorer's copy is not of $TAG: $manifest says$(grep -m1 '"version"' "$manifest")"; exit 1; }
+    # The build steps ran over this tree and the module cache, and both are writable. Held before go build:
+    # the tree is its commit's, and the modules are go.sum's.
+    dirty=$(git status --porcelain)
+    [ -z "$dirty" ] || { echo "release-build.sh: the tree is not its commit's before go build:"; echo "$dirty"; exit 1; }
+    go mod verify
     SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
     ZERO_AR_DATE=1
     CGO_ENABLED=1
@@ -86,6 +108,12 @@ case "${1:-}" in
     # Started once, on its own system: a binary the system will not load is red here, on a dry run as on
     # a tag, before anything is archived or published.
     "$out" version
+    # The placeholder page is in every binary, so what the program says of itself is what is held.
+    said=$("$out" version --json)
+    case "$said" in
+      *'"explorer": "marked"'*) ;;
+      *) echo "release-build.sh: $TAG: the binary of $here does not say it holds a marked explorer: $said"; exit 1 ;;
+    esac
     ;;
   prebuild)
     go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" goreleaser
