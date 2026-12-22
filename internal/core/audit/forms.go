@@ -391,7 +391,8 @@ func (s *formScan) openings(buf string, bol int, last bool) map[[2]int]int {
 
 // opening is where in text an opening of p begins that still waits for its
 // word: nothing follows it but what may stand between and, where the line goes
-// on, the start of one of f's words or of what ends it. -1 is none.
+// on, the start of one of f's words or of what ends it. Of several it is the
+// first, so that a later one does not drop one that waits. -1 is none.
 func (f compiledForm) opening(p formPattern, text string, last bool) int {
 	whole := len(text) - cutRune(text)
 	longest := 0
@@ -400,15 +401,16 @@ func (f compiledForm) opening(p formPattern, text string, last bool) int {
 			longest = max(longest, len(w)+pastWord)
 		}
 	}
+	first := -1
 	for n := 0; n <= min(longest, whole); n++ {
 		if !f.starts(text[whole-n : whole]) {
 			continue
 		}
-		if at := p.open.FindStringIndex(text[:whole-n]); at != nil {
-			return at[0]
+		if at := p.open.FindStringIndex(text[:whole-n]); at != nil && (first < 0 || at[0] < first) {
+			first = at[0]
 		}
 	}
-	return -1
+	return first
 }
 
 // starts says whether text is the start of one of f's words, or a word and the

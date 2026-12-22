@@ -50,6 +50,8 @@ func TestTheCutMovesOverEveryPlaceOfAComment(t *testing.T) {
 		{"a.js", ".", "//", "eslint-disable-next-line"},
 		{"a.vue", ".", "<!--", "eslint-disable-->"},
 		{"a.ts", ".", "//", "@ts-ignore"},
+		{"a.ts", ".", "//", "@ts-ignore//"},
+		{"a.ts", ".", "//", "@ts-expect-error//"},
 		{"a.ts", ".", "/*", "@ts-expect-error */"},
 		{"a.ts", " ", "//", "@ts-nocheck"},
 		{"a.json", ".", "//", "gitleaks:" + "allow"},
@@ -109,6 +111,9 @@ func TestNoBlankOrCutHidesAComment(t *testing.T) {
 		{"a vertical tab before eslint-disable", "a.js", "/*\veslint-disable */\n"},
 		{"a vertical tab after eslint-disable", "a.js", "/* eslint-disable\v*/\n"},
 		{"a block's last line after a lone carriage return", "a.ts", "/*\r@ts-ignore */\n"},
+		{"ts-ignore after a lone carriage return in a block, cut", "a.ts", "/*" + strings.Repeat(".", piece-3) + "\r@ts-ignore */\n"},
+		{"a no-break space cut in two after a comment opens", "a.js", strings.Repeat(".", piece-3) + "/*\u00a0eslint-disable */"},
+		{"a long no-break blank cut in two", "a.js", strings.Repeat(".", piece-603) + "/*" + strings.Repeat("\u00a0", 600) + "eslint-disable */"},
 	} {
 		if got := found(tc.file, tc.text); len(got) != 1 {
 			t.Errorf("%s: %v, want one", tc.name, got)
