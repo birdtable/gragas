@@ -12,7 +12,8 @@ import (
 // binary cuts an answer at the guard of the project file or of the flag, says
 // how many rows are left out and the command that gives them, and prints what
 // the file holds that no setting reads. A value the file cannot hold is
-// refused, and a flag that holds none is usage.
+// refused, and a flag that holds none is usage. A cut answer leaves every file of
+// the rulebook as it was.
 // Risk: a part of an answer read as the whole of it.
 func TestAnAnswerOverTheSizeGuardSaysWhatIsLeftOutAndTheNextCommand(t *testing.T) {
 	t.Parallel()
@@ -29,6 +30,7 @@ func TestAnAnswerOverTheSizeGuardSaysWhatIsLeftOutAndTheNextCommand(t *testing.T
 	}
 	settings(`{"size_guard_tokens":1,"size_gard":5}`)
 
+	before := readTree(t, dir)
 	r := queryRun(t, dir, env, "", ordered)
 	said := r.stdout + r.stderr
 	for _, want := range []string{"go.errors.1", "rows 1 to 1 of 2 rows", "1 left out", "1-token guard", "--offset 1", "size_gard"} {
@@ -77,6 +79,9 @@ func TestAnAnswerOverTheSizeGuardSaysWhatIsLeftOutAndTheNextCommand(t *testing.T
 		t.Errorf("under the flag's guard: %+v, cut %+v", whole.Rows, whole.Cut)
 	}
 
+	if changed := changedFiles(before, readTree(t, dir)); len(changed) != 0 {
+		t.Errorf("the rulebook changed under the cut answers: %v", changed)
+	}
 	for _, c := range []struct {
 		args []string
 		code int
