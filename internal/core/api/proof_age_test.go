@@ -156,6 +156,9 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 			if old != tc.told {
 				t.Errorf("told %q, want the old proof listed: %v", got.Told, tc.told)
 			}
+			if want := 1 - tc.cells; got.LeftOut != want {
+				t.Errorf("left out %d results, want %d", got.LeftOut, want)
+			}
 		})
 	}
 }

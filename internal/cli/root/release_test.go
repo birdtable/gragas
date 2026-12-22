@@ -29,3 +29,23 @@ func TestReleasePrintsWhyAHealthNumberIsAbsent(t *testing.T) {
 	}
 	t.Errorf("no list of the plan is %q:\n%+v", want, releaseBlocks(plan, ""))
 }
+
+// TestReleaseSaysHowManyResultsItLeftOut: the plan's proof list counts the
+// results left out as out of date and says the pass rate does not count
+// them, and says nothing when none was. Risk: a pass rate read as covering
+// every binding.
+func TestReleaseSaysHowManyResultsItLeftOut(t *testing.T) {
+	t.Parallel()
+	for n, want := range map[int][]string{
+		0: {"0 cells"},
+		2: {"0 cells", "left out as out of date: 2 results, which proof_pass_rate does not count: gragas prove --apply"},
+	} {
+		blocks := releaseBlocks(coreapi.ReleasePlan{LeftOut: n}, "")
+		if !slices.ContainsFunc(blocks, func(b model.Block) bool {
+			l, ok := b.(model.List)
+			return ok && slices.Equal(l.Items, want)
+		}) {
+			t.Errorf("%d left out: no list of the plan is %q:\n%+v", n, want, blocks)
+		}
+	}
+}

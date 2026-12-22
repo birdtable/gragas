@@ -72,6 +72,9 @@ type ReleasePlan struct {
 	Refused []model.BundleRefusal
 	// Told is what the release is listed with and not refused over.
 	Told []string
+	// LeftOut counts the proof results left out of the release because they
+	// are out of date.
+	LeftOut int
 	// Inputs are the owner's inputs, each with its digest.
 	Inputs []ReleaseInput
 	// Files are the files of the release folder, sorted by path.
@@ -165,6 +168,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
 	plan.Refused = append(refusedOf(plan, got), versionRefusals(rep, plan)...)
+	plan.LeftOut = len(aged.stale)
 	plan.Told = append(told(plan.Bundle, aged, got.Bumped, expected), notes...)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder
