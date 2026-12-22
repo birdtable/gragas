@@ -13,5 +13,6 @@
   {"source": "C:/work/../book.git", "slash": false, "drive": false, "schema": false},
   {"source": "C:/work/a:b", "slash": false, "drive": false, "schema": false},
   {"source": "C:work/book.git", "slash": false, "drive": false, "schema": false},
-  {"source": "CD:/work/book.git", "slash": false, "drive": false, "schema": false}
+  {"source": "CD:/work/book.git", "slash": false, "drive": false, "schema": false},
+  {"source": "\\\\server\\share/r.git", "slash": false, "drive": false, "schema": true}
 ]
