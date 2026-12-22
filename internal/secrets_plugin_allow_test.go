@@ -23,7 +23,7 @@ import (
 // theAllowList is .gitleaks.toml's one allow-list, which ends the file. The
 // name is built from parts, so this file holds no match of the rule.
 const theAllowList = "[[allowlists]]\n" +
-	`description = "A pinned plugin's recorded linter names, read as generic API keys (gragas#2340)"` + "\n" +
+	`description = "A pinned plugin's recorded linter names, read as generic API keys"` + "\n" +
 	`targetRules = ["generic-api-key"]` + "\n" +
 	`condition = "AND"` + "\n" +
 	`regexTarget = "match"` + "\n" +
