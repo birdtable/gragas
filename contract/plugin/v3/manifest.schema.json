@@ -836,9 +836,11 @@
           "additionalProperties": false,
           "required": [
             "folder",
-            "index",
-            "file_pattern",
-            "hook"
+            "index"
+          ],
+          "allOf": [
+            {"if": {"required": ["hook"]}, "then": {"required": ["file_pattern"]}},
+            {"if": {"required": ["file_pattern"]}, "then": {"required": ["hook"]}}
           ],
           "properties": {
             "folder": {

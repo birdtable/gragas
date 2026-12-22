@@ -18,8 +18,12 @@ const AgentRulesBudget = 4096
 
 // AgentRules are the rule files of the groups, in the harness's folder: each
 // named for its rulebook, part and tags, those left out after "-not-", with the index's extension, attached by
-// the harness's pattern field and held to budget bytes.
+// the harness's pattern field and held to budget bytes. A harness with no
+// pattern field has none: it gets its index file alone.
 func AgentRules(groups []model.RuleGroup, harness plugin.HarnessSpec, budget int) []model.AgentFile {
+	if harness.FilePattern == nil {
+		return nil
+	}
 	out := make([]model.AgentFile, len(groups))
 	for i, g := range groups {
 		name := g.Rulebook + "-" + g.Part
@@ -32,7 +36,7 @@ func AgentRules(groups []model.RuleGroup, harness plugin.HarnessSpec, budget int
 		name = strings.NewReplacer(":", "-", "/", "-").Replace(name)
 		out[i] = model.AgentFile{
 			Path: path.Join(harness.Folder, name+path.Ext(harness.Index)),
-			Text: ruleFile(g, harness.FilePattern, budget),
+			Text: ruleFile(g, *harness.FilePattern, budget),
 		}
 	}
 	return out

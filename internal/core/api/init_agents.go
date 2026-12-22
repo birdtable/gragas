@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -39,6 +40,8 @@ func AgentIndex(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 // agentRulesQuery is the name of the shipped query of the rule files' rules.
 const agentRulesQuery = "agent-rules"
 
+const reviewRulesQuery = "review-rules"
+
 // AgentRules are the rule files of harness for the project rb was loaded with,
 // one for each part and set of file tags that has a rule no tool is proven to
 // check. rb holds the standing facts where its loader handed the proof rows
@@ -67,6 +70,58 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 		g.Rules = append(g.Rules, model.GroupRule{ID: c[5], Statement: c[6], Page: model.RulePage(c[7], model.RuleID(c[5]))})
 	}
 	return project.AgentRules(groups, harness, project.AgentRulesBudget), nil
+}
+
+// ReviewFile is the review file of a reviewer's harness: each rule in force
+// that only a review holds, with its questions and the example pair of the
+// first, which pair reads, nil where it has none to give. A pair it cannot read
+// ends the render, so a passing fault never writes another file. It writes
+// nothing.
+func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec) (model.AgentFile, error) {
+	got, err := RunSaved(ctx, assets, rb, nil, reviewRulesQuery)
+	if err != nil {
+		return model.AgentFile{}, fmt.Errorf("the review file: %w", err)
+	}
+	var rules []model.ReviewRule
+	for _, r := range got.Rows {
+		if len(r) != 4 {
+			return model.AgentFile{}, fmt.Errorf("the review file: a row of %s holds %d cells, not 4", reviewRulesQuery, len(r))
+		}
+		id, ok1 := r[0].(string)
+		question, ok2 := r[1].(string)
+		value, ok3 := r[2].(string)
+		number, ok4 := r[3].(int64)
+		if !ok1 || !ok2 || !ok3 || !ok4 {
+			return model.AgentFile{}, fmt.Errorf("the review file: a row of %s is %v, not three texts and a count", reviewRulesQuery, r)
+		}
+		if n := len(rules); n == 0 || rules[n-1].ID != id {
+			got, err := pair(model.RuleID(id), int(number))
+			if err != nil {
+				// the reader's words may hold a full path, so none are passed on.
+				return model.AgentFile{}, fmt.Errorf("the review file: the example pair %d of %s could not be read", number, id)
+			}
+			rules = append(rules, model.ReviewRule{ID: id, Pair: got})
+		}
+		last := &rules[len(rules)-1]
+		last.Questions = append(last.Questions, model.ReviewQuestion{Question: oneLine(question), When: oneLine(entryText(value))})
+	}
+	return model.AgentFile{Path: path.Join(harness.Folder, harness.Index), Text: project.ReviewFile(rules, project.ReviewFileBudget)}, nil
+}
+
+// oneLine is rulebook text on one line, as the rule files write a statement, so
+// that none of it starts a line of its own.
+func oneLine(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}
+
+// entryText is a binding's value as a reader reads it: a text as itself,
+// whether the store gives it bare or as JSON, and any other value as its JSON.
+func entryText(value string) string {
+	v, err := canon.Decode([]byte(value))
+	if s, ok := v.(canon.String); err == nil && ok {
+		return string(s)
+	}
+	return value
 }
 
 // cellLines are the lines of a cell that holds one value a line, none for "".

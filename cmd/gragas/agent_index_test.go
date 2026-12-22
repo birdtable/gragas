@@ -166,5 +166,5 @@ func wantRuleFiles(t *testing.T, assets port.Assets, rb port.Rulebook) {
 
 // listHarness is a harness whose rule files list their patterns under globs.
 func listHarness() plugin.HarnessSpec {
-	return plugin.HarnessSpec{Folder: ".harness", Index: "rules.md", FilePattern: plugin.FilePattern{Field: "globs", Form: plugin.FilePatternFormList}}
+	return plugin.HarnessSpec{Folder: ".harness", Index: "rules.md", FilePattern: &plugin.FilePattern{Field: "globs", Form: plugin.FilePatternFormList}}
 }

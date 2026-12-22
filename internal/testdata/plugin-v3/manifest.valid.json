@@ -389,5 +389,17 @@
     ]
    }
   }
+ },
+ {
+  "contract": 3,
+  "needs": [],
+  "kind": "harness",
+  "name": "reviewer-a",
+  "version": "3.0.0",
+  "wasm": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "harness": {
+   "folder": ".reviewer",
+   "index": "REVIEW.md"
+  }
  }
 ]

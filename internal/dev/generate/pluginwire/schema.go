@@ -85,6 +85,7 @@ type typ struct {
 	exactlyOne [][]string
 	minProps   int
 	whens      []when
+	along      []along
 
 	// A union: its alternatives, and the member they differ by, when each has
 	// a constant one.
@@ -111,6 +112,12 @@ type field struct {
 type when struct {
 	prop, is string // is is the Go of the constant, canon.String("run") or canon.Bool(true)
 	require  []string
+}
+
+// along is a case of an allOf that requires by presence: an object that has prop has each of require.
+type along struct {
+	prop    string
+	require []string
 }
 
 // handled is every keyword the generator reads. A node with any other is
@@ -350,7 +357,7 @@ func (r *reader) node(n *ordered.Map, place string) (*typ, error) {
 	if one := n.List("oneOf"); one != nil {
 		return r.oneOf(n, place, ordered.Maps(one))
 	}
-	if all := n.List("allOf"); all != nil {
+	if all := n.List("allOf"); all != nil && !conditionals(ordered.Maps(all)) {
 		return r.allOf(n, place, ordered.Maps(all))
 	}
 	switch n.Str("type") {
@@ -563,7 +570,38 @@ func (r *reader) rules(n *ordered.Map, place string, t *typ) error {
 			return err
 		}
 	}
+	if all := ordered.Maps(n.List("allOf")); conditionals(all) {
+		if err := comeWith(all, place, t); err != nil {
+			return err
+		}
+	}
 	return ifThen(n, place, t)
+}
+
+// conditionals says whether all is cases of one if and one then each, which
+// an object states about its own members, and not a $ref it extends.
+func conditionals(all []*ordered.Map) bool {
+	return len(all) > 0 && !slices.ContainsFunc(all, func(c *ordered.Map) bool { return c.Len() != 2 || c.Sub("if") == nil || c.Sub("then") == nil })
+}
+
+// comeWith reads the cases of an allOf that say an object with one member has
+// others: an if and a then that are each a list of required members.
+func comeWith(cases []*ordered.Map, place string, t *typ) error {
+	for i, c := range cases {
+		cond, then := c.Sub("if"), c.Sub("then")
+		on, need := cond.List("required"), then.List("required")
+		if cond.Len() != 1 || then.Len() != 1 || len(on) != 1 || len(need) == 0 {
+			return fmt.Errorf("%s/allOf%d: an if that is not one required member, or a then that is not required members", place, i)
+		}
+		a := along{ordered.Strings(on)[0], ordered.Strings(need)}
+		for _, k := range append([]string{a.prop}, a.require...) {
+			if !slices.ContainsFunc(t.fields, func(f *field) bool { return f.json == k }) {
+				return fmt.Errorf("%s/allOf%d: requires %q, which it has no property for", place, i, k)
+			}
+		}
+		t.along = append(t.along, a)
+	}
+	return nil
 }
 
 // oneOfGroup reads a oneOf of required lists as one group, of which exactly one

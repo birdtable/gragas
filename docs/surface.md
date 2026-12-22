@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:1fd2724177858151bb91f3b1c03360d39da034cee992159761d8aab5aba21483`
+Listing digest: `sha256:ea057301b46524a5a38f3e3ed7061c0cf9b63fcd729782415ef4d41df7393733`
 
-Listing sum: `01076d1c1db590fa9f7f6b91ff7dc369b809446aab92248042396f973ed44b04`
+Listing sum: `7c3621cad5628fdf2fc590a93f7883e1d1537bedb3011c766299d724fc93abd6`
 
 ## internal/port
 
@@ -206,7 +206,7 @@ Listing sum: `01076d1c1db590fa9f7f6b91ff7dc369b809446aab92248042396f973ed44b04`
 
 ## internal/model
 
-922 exported names.
+924 exported names.
 
 - `Acceptance` (type) **experimental**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
@@ -899,6 +899,8 @@ Listing sum: `01076d1c1db590fa9f7f6b91ff7dc369b809446aab92248042396f973ed44b04`
 - `RetireStoredRule` (type) **experimental**: `struct{ID RuleID; ReplacedBy RuleID}` - RetireStoredRule is the request of rule retire over the store: the rule stays, its id with it, and its status becomes retired.
 - `RetireTerm` (type) **experimental**: `struct{Slug string; Why Why; Files PlanFiles}` - RetireTerm is the request of term retire: the term stays in its file with the status retired.
 - `Retired` (const) **experimental**: `Status = "retired"` - The four statuses.
+- `ReviewQuestion` (type) **experimental**: `struct{Question string; When string}` - ReviewQuestion is one question a reviewer asks of a change for a rule, and when it applies, "" for always.
+- `ReviewRule` (type) **experimental**: `struct{ID string; Questions []ReviewQuestion; Pair *RulePair}` - ReviewRule is a rule in force that only a review holds, as the review file says it.
 - `Root` (type) **experimental**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, the engine's own state folder, or a folder an adapter placed.
 - `RootLock` (const) **experimental**: `Lock = "root"` - RootLock keeps two writers off one root.
 - `Rule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Tags []RuleTag `json:"-"`; Standing string `json:"-"`} `` - Rule is one rule, from a YAML file or a Markdown block.
@@ -2307,6 +2309,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `05eeffacfb0b91d6c723b49a039089b14a5472bc5f8e5c9e7094c7a469ec80ca` the joined surface of the rules for a file with the query's name and size guard: gragas query takes a saved query by name beside --file, and says where a rule is excepted. Experimental.
 - step `acc386a847b5d109fd93186aca7114d907052b8aa089c1d4127cb7d689ec41d0` the joined surface of the rules for a file with refuse or warn: the answer for files carries the rules not decided, and no longer the packages that lack a tag. Experimental.
 - step `5cf7715c0bca737cc2197ce1fda8b766b04d56750cce05936dd6511c6cd3e637` the rule files of the rules no tool checks, one per tag group: model.RuleGroup and model.GroupRule, project.AgentRules and coreapi.AgentRules, and the shipped saved query agent-rules. Nothing writes the files yet. Experimental.
+- step `7b2eb4aeb7acfee4904625173ffac078194a3783076ef7f62060678dbdbf60d2` the review file of the rules only a review holds: model.ReviewRule and model.ReviewQuestion, project.ReviewFile and ReviewFileBudget, coreapi.ReviewFile, and the shipped saved query review-rules; a harness's file_pattern and hook are optional. Nothing writes the file yet. Experimental.
 - step `b96e702981faae50a937fb56fb119b1ca281e435a6587a8f415ec581d774bd83` model.Binding.Place, the n of a binding's row where a table leaves a gap in it, which the standing rows name the binding by. Experimental.
 - step `4f94a9f928c794eb1bdb73dc71b397e86aae0b2e4ed059b74316b8c24cef1d74` the table rule_trials, the releases that shipped each rule on trial, the page's row set of it, and model.PageStanding, which PageRulebook takes its standing rows as. Experimental.
 - step `0d21853c8a79a7b3011fb00d8421b97bee2182c5fe9c8c52ea47aedb43c52481` the query's document and its two errors are declared in internal/model, where the other documents are; gragas query answers as before. Experimental.

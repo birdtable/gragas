@@ -170,6 +170,13 @@ func (e *emitter) fromCanon(b *bytes.Buffer, t *typ) {
 	if t.minProps > 0 {
 		fmt.Fprintf(b, "\tif len(o) < %d {\n\t\treturn fault(p, \"has fewer than %d members\")\n\t}\n", t.minProps, t.minProps)
 	}
+	for _, a := range t.along {
+		var ks []string
+		for _, k := range a.require {
+			ks = append(ks, strconv.Quote(k))
+		}
+		fmt.Fprintf(b, "\tif err := along(o, p, %q, %s); err != nil {\n\t\treturn err\n\t}\n", a.prop, strings.Join(ks, ", "))
+	}
 	for _, w := range t.whens {
 		var ks []string
 		for _, k := range w.require {

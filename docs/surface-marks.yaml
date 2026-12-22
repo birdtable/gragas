@@ -723,6 +723,8 @@ changes:
     reason: "the joined surface of the rules for a file with refuse or warn: the answer for files carries the rules not decided, and no longer the packages that lack a tag. Experimental."
   - step: "5cf7715c0bca737cc2197ce1fda8b766b04d56750cce05936dd6511c6cd3e637"
     reason: "the rule files of the rules no tool checks, one per tag group: model.RuleGroup and model.GroupRule, project.AgentRules and coreapi.AgentRules, and the shipped saved query agent-rules. Nothing writes the files yet. Experimental."
+  - step: "7b2eb4aeb7acfee4904625173ffac078194a3783076ef7f62060678dbdbf60d2"
+    reason: "the review file of the rules only a review holds: model.ReviewRule and model.ReviewQuestion, project.ReviewFile and ReviewFileBudget, coreapi.ReviewFile, and the shipped saved query review-rules; a harness's file_pattern and hook are optional. Nothing writes the file yet. Experimental."
   - step: "b96e702981faae50a937fb56fb119b1ca281e435a6587a8f415ec581d774bd83"
     reason: "model.Binding.Place, the n of a binding's row where a table leaves a gap in it, which the standing rows name the binding by. Experimental."
   - step: "4f94a9f928c794eb1bdb73dc71b397e86aae0b2e4ed059b74316b8c24cef1d74"

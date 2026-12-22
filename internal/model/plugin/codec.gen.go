@@ -135,6 +135,19 @@ func exactlyOne(o canon.Object, p string, names ...string) error {
 	return nil
 }
 
+// along refuses o when it has the member prop and lacks one of names.
+func along(o canon.Object, p, prop string, names ...string) error {
+	if _, ok := o[prop]; !ok {
+		return nil
+	}
+	for _, k := range names {
+		if _, ok := o[k]; !ok {
+			return fault(p, "has a %s and no member %s", prop, k)
+		}
+	}
+	return nil
+}
+
 // needs refuses o when its member prop is is and one of names is not a member.
 func needs(o canon.Object, p, prop string, is canon.Value, names ...string) error {
 	if m, ok := o[prop]; !ok || m != is {

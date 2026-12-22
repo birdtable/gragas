@@ -46,6 +46,8 @@ func TestTheGeneratorRefusesWhatItDoesNotRead(t *testing.T) {
 		{"an unread keyword", "manifest.schema.json", `"type": "object",`, `"type": "object", "propertyNames": {},`, "propertyNames"},
 		{"an unread keyword in a member", "wire.schema.json", `"type": "array"`, `"type": "array", "contains": {}`, "contains"},
 		{"a ref to nothing", "wire.schema.json", `"#/$defs/key"`, `"#/$defs/nokey"`, "nokey"},
+		{"a member that comes with none", "manifest.schema.json", `{"if": {"required": ["hook"]}`, `{"if": {"required": ["nothing"]}`, "nothing"},
+		{"a case that says more than what is required", "manifest.schema.json", `{"if": {"required": ["hook"]}`, `{"if": {"required": ["hook"], "properties": {}}`, "not one required member"},
 		{"a pattern Go does not read", "manifest.schema.json", `"^[a-z0-9]+(-[a-z0-9]+)*$"`, `"^(?=a)$"`, "pattern"},
 	}
 	for _, r := range rows {
