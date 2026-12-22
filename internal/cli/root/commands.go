@@ -36,7 +36,7 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 			s.dieSaying("gragas --help", "no command given, and nobody to ask which one", "see `gragas --help`")
 			return exitErr(exit.Usage)
 		}
-		argv, picked := s.menu()
+		argv, picked := s.menu(ctx)
 		if !picked {
 			return nil // backed out of the menu: an answer, and nothing to say
 		}
@@ -85,13 +85,6 @@ Environment:
 
 Exit codes: 0 done, 1 refused or failed, 2 usage,
 3 busy, 4 not ready.`
-}
-
-// place is what the working folder is: the commands help and the menu offer
-// follow it. The Tree port is required, so it is read as given; a folder it
-// cannot open is neither (placeOf).
-func (s *session) place() Place {
-	return placeOf(s.p.World.Tree)
 }
 
 // stopHeard is the line a run says on standard error when a signal has
@@ -154,8 +147,8 @@ func mayWrite(c *cobra.Command) bool {
 // menu offers the commands that fit the working folder at a terminal and
 // returns the argv picked. It collects and never applies: the command it
 // returns runs with its own form.
-func (s *session) menu() ([]string, bool) {
-	picked, ok := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), s.place()), menuHint)
+func (s *session) menu(ctx context.Context) ([]string, bool) {
+	picked, ok := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), s.place(ctx)), menuHint)
 	if !ok || picked == "" {
 		return nil, false
 	}

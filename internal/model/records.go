@@ -94,8 +94,9 @@ type CacheKindRow struct {
 	// Open is how many runs have no close. They are evidence: clear never
 	// removes one, whatever its age.
 	Open *int `json:"open,omitempty"`
-	// ClearedAfter is the keep setting, the age at which clear removes an
-	// entry when it is not named a kind.
+	// ClearedAfter is the age at which clear removes an entry of the kind when
+	// none is named: the keep setting, or 0d for a kind clear removes whatever
+	// its age.
 	ClearedAfter string `json:"cleared_after"`
 }
 
@@ -118,6 +119,9 @@ type ClearPlan struct {
 	// a project root, were written longer ago than the keep age or cannot be
 	// read whole, which a clear removes with them.
 	Index int `json:"index"`
+	// Copies is how many files of the speed copies a clear removes with
+	// them, whatever their age.
+	Copies int `json:"copies"`
 }
 
 // Cleared is how a clear ended.
@@ -135,6 +139,8 @@ type Cleared struct {
 	// Index is how many files of the explain index and the config cache it
 	// removed.
 	Index int `json:"index"`
+	// Copies is how many files of the speed copies it removed.
+	Copies int `json:"copies"`
 	// Observed says why a clear ended busy.
 	Observed string `json:"observed,omitempty"`
 }

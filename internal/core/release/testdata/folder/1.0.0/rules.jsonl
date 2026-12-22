@@ -1,0 +1,2 @@
+{"origin":"authored","replaced_by_rule_id":null,"review_by":null,"rule_id":"go.errors.1","statement":"A returned error is handled or passed on.","status":"active","strength":"must"}
+{"origin":"authored","replaced_by_rule_id":null,"review_by":null,"rule_id":"go.server.1","statement":"A server sets a timeout for reading a request.","status":"active","strength":"should"}

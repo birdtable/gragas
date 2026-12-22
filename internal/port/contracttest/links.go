@@ -3,6 +3,7 @@ package contracttest
 import (
 	"errors"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,7 +61,8 @@ type LinksMaker func(t *testing.T, files, links map[string]string) (tree port.Tr
 // leads to is left as it was. A link on no path written or read stops
 // nothing. ReadWithin of LinkedName alone reads through a link that stays
 // inside, and is ErrOutside with no bytes for one that leads out. Within answers a path whose last part is a link that leads inside
-// with port.ErrLinked and places it nowhere; that the error
+// with port.ErrLinked and places it nowhere. List gives a link as one special
+// entry and follows one only on the folder asked for. That the error
 // names where the link leads is held by the guard's own tests, which read
 // the refusal, not by this suite, which reads no error's text (go.errors.8).
 func Links(t *testing.T, build LinksMaker) {
@@ -122,6 +124,8 @@ func Links(t *testing.T, build LinksMaker) {
 func linksOpened(t *testing.T, open func(t *testing.T) (port.Tree, port.Writer, model.Root)) {
 	t.Helper()
 	rows := []treeRow{
+		{"List gives each link as one special entry and nothing from behind it", listedLinks},
+		{"List of a link to a folder inside lists that folder under the link", listedThroughLink},
 		{"a folder through a link inside opens as the folder it leads to", openInThroughLink},
 		{"a folder through a link that leads out is ErrOutside", func(t *testing.T, tr port.Tree, root model.Root) {
 			t.Helper()
@@ -247,5 +251,63 @@ func linkedLast(t *testing.T, build LinksMaker) {
 	}
 	if got, err := tr.Within(root, dir+"/real/config"); err != nil || got != "real/config" {
 		t.Errorf("the control: Within(%q) = %q, %v, want real/config", dir+"/real/config", got, err)
+	}
+}
+
+// listedLinks: a link below the folder listed is one entry, special and no
+// folder, whatever it leads to, and nothing behind it is listed. Its size is
+// not held: systems differ in what they give for a link.
+func listedLinks(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	wantListed(t, tr, root, "",
+		"about*", "beside.txt", "dangling*", "deep/", "deep/a.txt", "deep/via*", "history.jsonl*",
+		"out*", "real/", "real/HEAD", "real/config", "round*", "state*")
+	wantListed(t, tr, root, "deep", "deep/a.txt", "deep/via*")
+}
+
+// listedThroughLink: the folder asked for may itself be a link that stays
+// inside, at any step, and its entries are named by the path asked. One that
+// leads out or round, or to a file, is an error, and one to nothing is as a
+// folder that is not there.
+func listedThroughLink(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	wantListed(t, tr, root, "state", "state/HEAD", "state/config")
+	wantListed(t, tr, root, "deep/via", "deep/via/HEAD", "deep/via/config")
+	wantListed(t, tr, root, "dangling")
+	for _, dir := range []string{"out", "round"} {
+		if got, err := tr.List(root, dir, model.Every); !errors.Is(err, port.ErrOutside) || got != nil {
+			t.Errorf("List(%q) = %+v, %v, want no list and ErrOutside", dir, got, err)
+		}
+	}
+	if got, err := tr.List(root, "history.jsonl", model.Every); err == nil || errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("List(history.jsonl) = %+v, %v, want no list and an error that is no fs.ErrNotExist", got, err)
+	}
+}
+
+// wantListed fails the test unless dir's list is want, in order: a folder
+// ends in "/", a special entry in "*", and no entry is marked a Link, which a
+// history's entries are.
+func wantListed(t *testing.T, tr port.Tree, root model.Root, dir string, want ...string) {
+	t.Helper()
+	list, err := tr.List(root, dir, model.Every)
+	got := []string{}
+	for _, e := range list {
+		p := e.Path
+		if e.Dir {
+			p += "/"
+		}
+		if e.Special {
+			p += "*"
+		}
+		if e.Link {
+			p += " (Link)"
+		}
+		got = append(got, p)
+	}
+	if want == nil {
+		want = []string{}
+	}
+	if err != nil || list == nil || !slices.Equal(got, want) {
+		t.Errorf("List(%q) = %q, %v, want %q", dir, got, err, want)
 	}
 }

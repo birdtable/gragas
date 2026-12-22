@@ -1,0 +1,11 @@
+$ gragas query SELECT rule_id, strength, statement, NULL AS none FROM rules ORDER BY rule_id
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rule_id      strength  statement     none
+go.errors.1  must      Wrap errors.  null
+go.errors.2  should    Name errors.  null
+
+  done       2 rows
+--- stderr

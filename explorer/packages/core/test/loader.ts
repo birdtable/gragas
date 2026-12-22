@@ -68,7 +68,8 @@ export function tableSql(source: TableSource): string {
           `loader: column ${name} has the type ${JSON.stringify(type)}`,
         );
       }
-      return `${name}: ${literal(type)}`;
+      // quoted: a column may be a word of SQL, as "at" is.
+      return `${literal(name)}: ${literal(type)}`;
     });
     options += `, columns = {${columns.join(", ")}}`;
   }

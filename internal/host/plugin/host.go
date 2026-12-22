@@ -131,7 +131,7 @@ func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port
 	if err != nil {
 		return nil, fmt.Errorf("pluginbundle judge: %w", err)
 	}
-	if err := h.judge(m); err != nil {
+	if err := h.Judge(m); err != nil {
 		return nil, err
 	}
 	if err := h.approved(ctx, b.Locked); err != nil {
@@ -163,9 +163,10 @@ func (h *Host) hold(o *opened, d string) {
 	o.held = true
 }
 
-// judge holds m to the engine's features, then to its judgement, then each
-// grant's cache_vars to the names a step's environment sets itself.
-func (h *Host) judge(m plugin.Tool) error {
+// Judge holds m to the engine's features, then to its judgement, then each
+// grant's cache_vars to the names a step's environment sets itself. Open asks
+// it, and so does plugin test (port.Plugins.Judge).
+func (h *Host) Judge(m plugin.Tool) error {
 	for _, need := range m.Needs {
 		if !slices.Contains(h.cfg.Features, need) {
 			return fmt.Errorf("%w: it needs %s", port.ErrFeature, plugin.Shown(need))

@@ -593,6 +593,28 @@ func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 	}
 }
 
+// keptBundle is a whole bundle written in contract 2.0, kept as it was: a
+// later minor's engine reads it as the pin or the parent it is. It is never
+// written again.
+const keptBundle = "testdata/bundle-2.0.json"
+
+// TestReadBundleReadsAnOlderMinor: an engine of a later minor reads the kept
+// 2.0 bundle, which keeps the contract it names.
+func TestReadBundleReadsAnOlderMinor(t *testing.T) {
+	t.Parallel()
+	_, s := world(t, schemaFiles(t))
+	data, err := os.ReadFile(keptBundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cur := range []Version{{Major: 2}, {Major: 2, Minor: 1}, {Major: 2, Minor: 9}} {
+		doc, err := readBundle(data, s, cur)
+		if err != nil || doc.Contract != "2.0" || len(doc.Rules) == 0 {
+			t.Errorf("the 2.0 bundle read by an engine of contract %s: contract %q, %d rules, %v, want read", cur, doc.Contract, len(doc.Rules), err)
+		}
+	}
+}
+
 // FuzzReadBundle: anything ReadBundle accepts encodes to bytes that read back
 // to a value that encodes to the same bytes (tests.generated.1).
 func FuzzReadBundle(f *testing.F) {
@@ -619,6 +641,8 @@ func FuzzReadBundle(f *testing.F) {
 			}
 			return
 		}
+		// an older minor's bundle is written as this engine writes any
+		first.Contract = mc.Contract(Current().String())
 		b1, err := Encode(Bundle, first)
 		if err != nil {
 			t.Fatalf("Encode of an accepted bundle: %v", err)

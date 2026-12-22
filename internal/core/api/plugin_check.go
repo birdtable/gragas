@@ -1,10 +1,11 @@
 package coreapi
 
 // The operation behind gragas plugin test: it reads one plugin bundle through
-// the port and holds it to checks C1 to C23 of the plugin design. The checks
-// are core/plugintest's; the contract number, the features the engine speaks
-// and the codec that writes each request and reads each answer are
-// core/wire's, and the two contexts meet here. The module is the host's to
+// the port and holds it to checks C1 to C23 of the plugin design and to C25,
+// the opener's judgement. The checks are core/plugintest's; the contract
+// number, the features the engine speaks and the codec that writes each request
+// and reads each answer are core/wire's, and the two contexts meet here. The
+// module is the host's to
 // try (port.Plugins.Try), this operation's alone: it is run in
 // the sandbox with no approval, and nothing it answers is run.
 
@@ -66,7 +67,7 @@ func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTe
 		}
 	}
 	codec := wire.New(p.FileNames)
-	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec)}
+	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec)}
 	out.Checks = plugintest.Run(ctx, e, b)
 	if err := ctx.Err(); err != nil {
 		return out, err

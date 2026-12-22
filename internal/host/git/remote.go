@@ -127,8 +127,7 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if err := g.dropEmpty(cache, name, folder); err != nil {
 		return "", err
 	}
-	write := func(made *os.Root) error { return g.archiveFiles(ctx, w, repo, commit, made, regular(files)) }
-	if err := g.unpack(cache, name, folder, write); err != nil {
+	if err := g.unpack(cache, name, folder, g.placeFiles(ctx, w, repo, commit, regular(files))); err != nil {
 		return "", err
 	}
 	return model.Root(folder), nil
@@ -627,14 +626,14 @@ func (g *Git) cacheTree(ctx context.Context, repo string, commit value) ([]entry
 	return files, nil
 }
 
-// unpack has write fill a new folder beside
+// unpack has write fill a new folder, made at the path dir, beside
 // folder, fresh by confine.MkdirFresh, in the private folder name of the
 // cache, and moves it to folder
 // with confine.RenameNoReplace, which never replaces. A folder
 // the race made first is kept: fs.ErrExist is the fetch done. A system that
 // cannot move without replacing (errors.ErrUnsupported) is passed on as it
 // is, never tried again as a rename that may replace.
-func (g *Git) unpack(cache *os.Root, name, folder string, write func(made *os.Root) error) (err error) {
+func (g *Git) unpack(cache *os.Root, name, folder string, write func(made *os.Root, dir string) error) (err error) {
 	parent, err := confine.MkdirPrivate(cache, name)
 	if err != nil {
 		return g.failed("the releases cache could not be made", err)
@@ -646,7 +645,7 @@ func (g *Git) unpack(cache *os.Root, name, folder string, write func(made *os.Ro
 	}
 	// after the rename there is no tmp, and removing it is no error
 	defer func() { err = errors.Join(err, confine.RemoveAll(parent, tmp)) }()
-	err = write(made)
+	err = write(made, filepath.Join(filepath.Dir(folder), tmp))
 	if err = errors.Join(err, made.Close()); err != nil {
 		return err
 	}
@@ -1455,5 +1454,5 @@ func (g *Git) copyFolder(cache *os.Root, name, folder string, from *os.Root) err
 	if err := confine.RemoveAll(cache, filepath.Join(name, filepath.Base(folder))); err != nil {
 		return g.failed("the releases cache could not be written", err)
 	}
-	return g.unpack(cache, name, folder, func(made *os.Root) error { return confine.CopyTree(made, from) })
+	return g.unpack(cache, name, folder, func(made *os.Root, _ string) error { return confine.CopyTree(made, from) })
 }

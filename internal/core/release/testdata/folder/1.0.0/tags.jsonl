@@ -1,0 +1,6 @@
+{"description":"Code","dimension_id":"layer","name":null,"position":1,"tag_id":"code"}
+{"description":"Go","dimension_id":"part","name":null,"position":1,"tag_id":"go"}
+{"description":"Errors","dimension_id":"concern","name":null,"position":1,"tag_id":"go.errors"}
+{"description":"Servers","dimension_id":"concern","name":null,"position":2,"tag_id":"go.server"}
+{"description":"A file of Go code","dimension_id":"language","name":null,"position":1,"tag_id":"lang-go"}
+{"description":"A package that serves HTTP","dimension_id":"framework","name":null,"position":1,"tag_id":"http-server"}

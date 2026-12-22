@@ -352,6 +352,10 @@ type Binding struct {
 	// rulebook's own plugin or analyzer; "" for a tool's own entry.
 	// Decides: which declared checker code the binding needs.
 	Checker string `json:"checker,omitempty"`
+	// Place is the n of the binding's row in a rulebook kept as tables, where
+	// it is not the binding's position in the rule's list; 0 where it is.
+	// Display only.
+	Place int `json:"-"`
 }
 
 // RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the

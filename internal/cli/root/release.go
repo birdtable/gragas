@@ -85,6 +85,9 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 	s.data = report
 	lead := releaseBlocks(plan, folder)
 	if !s.applied {
+		if _, err := coreapi.ReleasesFolder(world, req.Releases); err != nil {
+			return s.releaseFailed(err)
+		}
 		s.changes = []string{"would make " + folder}
 		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.releaseApplyLine(c)},
 			append(lead, model.DryRunFooter{Flag: applyFlag})...)

@@ -12,8 +12,10 @@ internal/cli/cmd/journal
 internal/cli/cmd/plugin
 internal/cli/cmd/preset
 internal/cli/cmd/prove
+internal/cli/cmd/query
 internal/cli/cmd/release
 internal/cli/cmd/rule
+internal/cli/cmd/schema
 internal/cli/cmd/status
 internal/cli/cmd/tools
 internal/cli/cmd/upgrade
