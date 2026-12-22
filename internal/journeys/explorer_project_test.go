@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,10 +11,16 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 )
 
-// standinRun runs args in dir in the crash child, which holds a stand-in
-// explorer copy, with env's own settings and folders, so it reads the releases
-// that env has fetched.
+// standinRun is crashRun with no flag of its own.
 func standinRun(t *testing.T, dir string, env map[string]string, args ...string) result {
+	t.Helper()
+	return crashRun(t, dir, env, nil, args...)
+}
+
+// crashRun runs args in dir in the crash child, which holds a stand-in
+// explorer copy, with env's own settings and folders, so it reads the releases
+// that env has fetched; flags go to the child before them.
+func crashRun(t *testing.T, dir string, env map[string]string, flags []string, args ...string) result {
 	t.Helper()
 	env = maps.Clone(env)
 	env["COLUMNS"], env["GRAGAS_GIT"] = "200", journeyGit(t)
@@ -22,7 +29,7 @@ func standinRun(t *testing.T, dir string, env map[string]string, args ...string)
 	for _, k := range slices.Sorted(maps.Keys(placedEnv)) {
 		kv = append(kv, k+"="+placedEnv[k])
 	}
-	res := testenv.Build("cmd/gragas-crash").Dir(dir).Env(kv...).Run(append([]string{"run", "-cached", "--"}, args...)...)
+	res := testenv.Build("cmd/gragas-crash").Dir(dir).Env(kv...).Run(slices.Concat([]string{"run", "-cached"}, flags, []string{"--"}, args)...)
 	return result{stdout: string(res.Stdout), stderr: string(res.Stderr), code: res.Code}
 }
 
@@ -54,4 +61,20 @@ func TestExplorerWritesAPinnedReleaseWithTheReportInTheStandalonePageAlone(t *te
 	write(t, dir, ".gragas/report.json", "{")
 	ends(t, "a report that is not JSON", standinRun(t, dir, env, "explorer", "--packaging", "standalone", "--out", "broken"), 4,
 		"not ready", "is not JSON: remove the file")
+}
+
+// Risk: a folder with no page in it, or with a page that refuses its own rows,
+// passed off as the explorer.
+func TestExplorerWithNoCopyOfItsOwnVersionWritesNothing(t *testing.T) {
+	t.Parallel()
+	dir, env := docsBook(t), ruleEnv(t)
+	for copyOf, says := range map[string]string{
+		"none":   "built without the explorer",
+		"v9.9.9": "was built for v9.9.9",
+	} {
+		ends(t, copyOf, crashRun(t, dir, env, []string{"-copy", copyOf}, "explorer", "--packaging", "standalone", "--out", copyOf), 4, "not ready", says)
+		if _, err := os.Stat(filepath.Join(dir, copyOf)); !os.IsNotExist(err) {
+			t.Errorf("%s: the folder was made: %v", copyOf, err)
+		}
+	}
 }

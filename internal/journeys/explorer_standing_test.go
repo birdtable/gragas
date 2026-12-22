@@ -70,3 +70,17 @@ func TestExplorerMarksABindingInAnOpenConflictBlocked(t *testing.T) {
 		t.Errorf("two values of one entry mark nothing blocked:\n%s", page)
 	}
 }
+
+// Risk: a page that lists no release for a rule on trial when git could not
+// be asked, or one that carries git's own output to its readers.
+func TestExplorerSaysInItsOwnWordsThatGitFailed(t *testing.T) {
+	t.Parallel()
+	dir, env := standinBook(t, "true")
+	write(t, dir, "rules.jsonl", strings.ReplaceAll(read(t, dir, "rules.jsonl"), `"status":"active"`, `"status":"trial"`))
+	write(t, dir, ".git/HEAD", "")
+	ends(t, "explorer", crashRun(t, dir, env, []string{"-git-fails", "fatal: planted words"}, "explorer", "--packaging", "standalone", "--out", "site"), 0, "done")
+	page := read(t, dir, "site/index.html")
+	if !strings.Contains(page, "git did not answer for the repository's history; gragas query says why") || strings.Contains(page, "planted words") {
+		t.Errorf("the page of a git that failed:\n%s", page)
+	}
+}
