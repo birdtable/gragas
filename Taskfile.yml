@@ -1144,7 +1144,7 @@ tasks:
   # ---- pre-push members ----
 
   build:
-    desc: Build ./bin/gragas, stamped, cgo off
+    desc: Build ./bin/gragas, stamped, cgo on, since the store links DuckDB through cgo
     vars:
       INPUTS: "{{.GO_INPUTS}}"
     status:
@@ -1164,7 +1164,7 @@ tasks:
       - cmd: |
           gragas_tmp=$(go run -trimpath ./cmd/gragas-tmp) || exit 1
           out="$gragas_tmp/gragas-build-$$"
-          CGO_ENABLED=0 go build -trimpath \
+          CGO_ENABLED=1 go build -trimpath \
             -ldflags="-X main.version=$(git describe --tags --match 'v*' --abbrev=7 2>/dev/null || echo v0.0.0-dev) -X main.commit=$(git rev-parse --short=7 HEAD)" \
             -o "$out" ./cmd/gragas || exit 1
           {{.GATE}} place "$out" bin/gragas
