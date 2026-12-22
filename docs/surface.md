@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:244b25a3569ddbbd299451a728a961f75d59d2855586c142b968bdfbdcb383c8`
+Listing digest: `sha256:bfff3035a3e3bb64befdb0d988ae5d57c15d770e25f171d6eb2af39a02085cc6`
 
-Listing sum: `22ed2b373a9914b452f921243b50861115c7ac7b39add02c04757cd7abf8ce02`
+Listing sum: `cdd078ef4b6c61d0cbcb36fe4369546295aa4193b5fb80e5782e52dd0a6307fc`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `22ed2b373a9914b452f921243b50861115c7ac7b39add02c04757cd7abf8ce02`
 
 ## internal/model
 
-796 exported names.
+797 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -376,6 +376,7 @@ Listing sum: `22ed2b373a9914b452f921243b50861115c7ac7b39add02c04757cd7abf8ce02`
 - `DocsFrontMatter` (const) **experimental**: `DocsPlace = "front matter"` - The places a docs profile may give a field.
 - `DocsOmitted` (const) **experimental**: `DocsPlace = "omitted"` - The places a docs profile may give a field.
 - `DocsOption` (type) **experimental**: `` struct{Option string `json:"option"`} `` - DocsOption is the option of a tool's config that sets a diagnostic's docs URL (S37).
+- `DocsPage` (type) **experimental**: `struct{Path string; Data []byte; Source []byte; Rendering Rendering}` - DocsPage is one page of a docs export, in bytes.
 - `DocsPlace` (type) **experimental**: `string` - DocsPlace is where a host takes one exported field (docs/spec.md S49).
 - `DocsProfile` (type) **experimental**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string}` - DocsProfile is how a docs host takes the exported pages.
 - `Done` (const) **experimental**: `Word = "done"` - The eight closing words.
@@ -2101,3 +2102,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `bc198f656af1e577ee1883e60cd7534757705b67b8809f48d135a5f7d3f95811` the rendering manifest is a document of its own, so contract validate and fields know it
 - step `02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
 - step `4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a` RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental.
+- step `aae34db810d34d1c78d215da0818ce517fe295187c4db0b973b8d6055e6a39fa` model.DocsPage, one page of a docs export in bytes with what the rendering manifest lists of it, experimental

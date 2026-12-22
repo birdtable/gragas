@@ -1075,6 +1075,7 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+            - github.com/birdtable/gragas/internal/wording$
         layer-core-contract:
           list-mode: lax
           files: ["**/internal/core/contract/**"]
@@ -3319,6 +3320,7 @@ linters:
             - regexp$
             - slices$
             - strings$
+            - time$
             - unicode$
             - github.com/birdtable/gragas
           deny:

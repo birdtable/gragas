@@ -637,3 +637,5 @@ changes:
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
   - step: "4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a"
     reason: "RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental."
+  - step: "aae34db810d34d1c78d215da0818ce517fe295187c4db0b973b8d6055e6a39fa"
+    reason: "model.DocsPage, one page of a docs export in bytes with what the rendering manifest lists of it, experimental"

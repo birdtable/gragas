@@ -299,6 +299,7 @@ layers:
       - internal/model
       - internal/ordered
       - internal/port
+      - internal/wording
     std:
       - context
       - errors
@@ -306,6 +307,7 @@ layers:
       - regexp
       - slices
       - strings
+      - time
       - unicode
     why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context"
 
