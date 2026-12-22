@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -19,6 +20,8 @@ func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	mustGit(t, dir, "init", "-q", "-b", "main")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	for _, name := range []string{"hooks/pre-commit", "hooks/pre-push", "go.mod", "go.sum", "tools/go.mod", "tools/go.sum", "tools/gitleaks.mod", "tools/gitleaks.sum", ".gitleaks.toml"} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
