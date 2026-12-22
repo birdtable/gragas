@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/dev/pinned"
 )
 
 // fakeTaskConfig is what a test asks of the stand-in task (standin_test.go).
@@ -283,6 +284,21 @@ func TestTheBrowserEnginesReachTheMembers(t *testing.T) {
 		if slices.Contains(got, "GRAGAS_NOT_KEPT=1") {
 			t.Error("GRAGAS_NOT_KEPT, a name no table holds, reaches the members")
 		}
+	}
+}
+
+// TestTheReleasesFolderReachesTheMembers: GRAGAS_DEV_RELEASES, which gate/ci-prepare.sh sets to the folder it
+// placed the rulebook release in, reaches the explorer's tests through the allowlist. Planted failure: the name
+// left out of gateKept was dropped, so the night's release run found no release under .tools/releases.
+func TestTheReleasesFolderReachesTheMembers(t *testing.T) {
+	t.Parallel()
+	kv := pinned.ReleasesVar + "=" + t.TempDir()
+	got, err := allowed(t.Context(), append(configtest.Inherited(), kv))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(got, kv) {
+		t.Errorf("%s is dropped from the members' environment, so the explorer's tests look under .tools/releases", pinned.ReleasesVar)
 	}
 }
 

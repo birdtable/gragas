@@ -569,9 +569,10 @@ tasks:
     cmds:
       - task: gate-build
         timeout: 5m
-      # release-body is a child process: a variable of this command line reaches it only if it is passed on, and the two the
-      # release is run with off main and off the release machine are SNAPSHOT (the guard's) and NAMES_NOT_ASKED (names').
-      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
+      # release-body is a child process: a variable of this command line reaches it only if it is passed on. The release is run
+      # with SNAPSHOT (the guard's) and NAMES_NOT_ASKED (names') off main and off the release machine, and the night's Linux
+      # row with longer TEST_TIMEOUT and HATCH_TIMEOUT.
+      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} TEST_TIMEOUT={{.TEST_TIMEOUT}} HATCH_TIMEOUT={{.HATCH_TIMEOUT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
         timeout: 131m
 
   # What the release's CPU budget judges: tools-check and the guard first (the guard runs changie from .tools/bin), then warm and the members, one tree under hatch budget --cpu.
@@ -1866,7 +1867,9 @@ tasks:
     desc: the release tier whole, as the night's extra check on Linux
     vars: {CALL_LIMIT: 4m0s}
     cmds:
-      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} release CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+      # Longer test limits, as on ci-release-tests: cmd/gragas and the root ./internal outran TEST_TIMEOUT on a hosted runner
+      # while the tier's members ran side by side. release hands both on to release-body.
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} release CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m HATCH_TIMEOUT=29m
         timeout: 59m
 
   ci-release-tests:
