@@ -95,8 +95,8 @@ func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 // project of its own repository with no installed build, over a source with
 // releases 0.9.0 and 1.0.0. With no lock, upgrade is not ready, offering
 // init. With the lock and the pin at 0.9.0 it fetches and plans 1.0.0, the
-// newest, and the pin's own move with it; --version 0.9.0 is nothing to
-// upgrade, a release not listed is refused, and an empty --version is a usage
+// newest, and the pin's own move with it; --to 0.9.0 is nothing to
+// upgrade, a release not listed is refused, and an empty --to is a usage
 // error. With the pin moved to 1.0.0, the plan names the step, the rule
 // tightened and the one retired, and the waiver that retirement leaves
 // redundant. Each plan ends declined, and no file changes. --apply is no flag
@@ -130,9 +130,9 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	ends(t, "upgrade with the pin at the lock's release", newest, 6, "release 1.0.0 is the target: the newest the source lists",
 		"moves from release 0.9.0 to 1.0.0, held to content_hash", "nothing was changed")
 	goldenShown(t, "upgrade-newest-80", scrub(transcript([]string{"upgrade"}, newest), dir))
-	ends(t, "upgrade to the lock's release", run(t, dir, env, "upgrade", "--version", "0.9.0"), 0, "done", "nothing to upgrade", "the source lists release 1.0.0")
-	ends(t, "upgrade to a release not listed", run(t, dir, env, "upgrade", "--version", "2.0.0"), 5, "refused", "lists no release 2.0.0", "as 1.0.0")
-	ends(t, "upgrade to no release", run(t, dir, env, "upgrade", "--version", ""), 2, "--version is empty")
+	ends(t, "upgrade to the lock's release", run(t, dir, env, "upgrade", "--to", "0.9.0"), 0, "done", "nothing to upgrade", "the source lists release 1.0.0")
+	ends(t, "upgrade to a release not listed", run(t, dir, env, "upgrade", "--to", "2.0.0"), 5, "refused", "lists no release 2.0.0", "as 1.0.0")
+	ends(t, "upgrade to no release", run(t, dir, env, "upgrade", "--to", ""), 2, "--to is empty")
 	if now := filesBelow(t, dir); !maps.Equal(now, unchanged) {
 		t.Fatal("an upgrade to a release the pin does not name changed the project's files")
 	}

@@ -60,7 +60,7 @@ func upRelease(t *testing.T, version string) map[string]string {
 
 // upPin is the pin of release version of the stand-in, held to hash.
 func upPin(version, hash string) string {
-	return `{"content_hash":"` + hash + `","format":1,"parts":["base"],"rulebook":"fixture-parent","source":"` + upFrom + `","version":"` + version + `"}` + "\n"
+	return `{"content_hash":"` + hash + `","format":1,"rulebook":"fixture-parent","source":"` + upFrom + `","tags":["part:base"],"version":"` + version + `"}` + "\n"
 }
 
 // upLockOf is the lock of release version whose files are files and whose
@@ -264,9 +264,9 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"withdrawn, installed": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0", withdrawn: out12},
 			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "install"},
 		"withdrawn, given": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", given: "1.2.0", withdrawn: out12},
-			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "--version"},
+			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "--to"},
 		"withdrawn, the pin moved": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", withdrawn: out12},
-			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "--version"},
+			word: model.Refused, says: []string{"release 1.2.0 is withdrawn", "refuses good code"}, hint: "--to"},
 		"older, installed": {u: upProject{lists: all, pin: "1.2.0", lock: "1.2.0", installed: "1.0.0"},
 			word: model.Refused, says: []string{"an upgrade moves a project forward"}, hint: "gragas status"},
 		"older, given": {u: upProject{lists: all, pin: "1.2.0", lock: "1.2.0", given: "1.0.0"},
@@ -276,7 +276,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"given, no version": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", given: "../1.2.0"},
 			word: model.Refused, says: []string{"not a version"}, hint: "as 1.2.0"},
 		"given, not listed": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", given: "1.2.9"},
-			word: model.Refused, says: []string{"lists no release 1.2.9"}, hint: "--version"},
+			word: model.Refused, says: []string{"lists no release 1.2.9"}, hint: "--to"},
 		"the lock's given, the pin moved": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", given: "1.0.0"},
 			word: model.Refused, says: []string{upLock, "1.0.0", pinFile + " names release 1.2.0"}, hint: "leave the version out"},
 		"no lock": {u: upProject{lists: all, pin: "1.0.0"}, word: model.NotReady, says: []string{upLock}, hint: project.InitLine},

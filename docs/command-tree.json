@@ -1639,7 +1639,7 @@
       "context": "both",
       "flags": [
         {
-          "name": "version",
+          "name": "to",
           "type": "string",
           "default": "",
           "usage": "The release to upgrade to, when no build of the rulebook is installed"

@@ -29,7 +29,7 @@
   gragas baseline <id> --count <n>           show the plan
   gragas baseline <id> --count <n> --apply   lower the count
   gragas upgrade                             show the plan
-  gragas upgrade --version 1.2.0             plan the move to that release
+  gragas upgrade --to 1.2.0                  plan the move to that release
   gragas fetch                               say what it would fetch
   gragas fetch --apply                       fetch it
   gragas contract validate <file>            check a document

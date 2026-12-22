@@ -50,7 +50,7 @@ $ gragas --help
     gragas check --json                        as one JSON
   document
     gragas upgrade                             show the plan
-    gragas upgrade --version 1.2.0             plan the move
+    gragas upgrade --to 1.2.0                  plan the move
   to that release
     gragas fetch                               say what it
   would fetch

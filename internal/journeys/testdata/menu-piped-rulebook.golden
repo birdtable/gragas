@@ -31,7 +31,7 @@ $ gragas
     gragas check                               list the findings
     gragas check --json                        as one JSON document
     gragas upgrade                             show the plan
-    gragas upgrade --version 1.2.0             plan the move to that release
+    gragas upgrade --to 1.2.0                  plan the move to that release
     gragas fetch                               say what it would fetch
     gragas fetch --apply                       fetch it
     gragas contract validate <file>            check a document

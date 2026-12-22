@@ -23,9 +23,8 @@ func Row() kit.Command {
 		Summary: "Show the plan of moving a project to a newer release of its rulebook",
 		Examples: [2]kit.Example{
 			{Line: "gragas upgrade", Does: "show the plan"},
-			{Line: "gragas upgrade --version 1.2.0", Does: "plan the move to that release"},
+			{Line: "gragas upgrade --to 1.2.0", Does: "plan the move to that release"},
 		},
-		Writes:   []string{"the releases cache"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -41,7 +40,7 @@ func New(s kit.Session) *cobra.Command {
 
 The release it moves to is the first of these:
   1. the one installed in the project, as its package manager placed it
-  2. the one --version gives
+  2. the one --to gives
   3. the one the pin, .gragas/pin.json, names, when it is ahead of
      the lock
   4. the newest the pin's source lists and has not withdrawn
@@ -66,13 +65,13 @@ than the lock's, or another rulebook, is refused; a project with no
 lock is not ready.
 
   gragas upgrade
-  gragas upgrade --version 1.2.0
+  gragas upgrade --to 1.2.0
   gragas upgrade --json`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return s.Exit(s.Upgrade(cmd.Context(), cmd))
 		},
 	}
-	c.Flags().String("version", "", "The release to upgrade to, when no build of the rulebook is installed")
+	c.Flags().String("to", "", "The release to upgrade to, when no build of the rulebook is installed")
 	return c
 }

@@ -620,7 +620,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 8, 2 | check | B | in a project, listing of findings, and the report on request; in a rulebook, the gate listing of S14 | done; findings (fail-on in a project; any finding in a rulebook); refused (in a folder with neither a rulebook nor a pin, naming gragas init) |
 | 8 | waive | P | plan, ending with the suppression text to add | done; declined; refused; not ready |
 | 8 | baseline | P | plan | done; declined; refused; not ready |
-| 8 (or 2) | upgrade | B: the project's pin, `--version` for the release to move to, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused; not ready |
+| 8 (or 2) | upgrade | B: the project's pin, `--to` for the release to move to, or a rulebook's own parent, import and upstream pins | plan | done; declined; refused; not ready |
 | 8 | fetch | B | plan (the release the pin names, or in a rulebook the parent's, into the releases cache) | done; refused; not ready |
 | 10 | contract validate, fields, fixture | A | listing | done; findings; not ready |
 | all | (bare) | A | the menu at a terminal; help when nobody can answer | done; usage |
@@ -917,7 +917,7 @@ Ten flows. Each step names the command, the domain in brackets, and the file tou
 ### Flow 4: upgrade and switch
 
 Upgrade:
-1. The dependency bot bumps the pin's version in a pull request: the pin file, by the bot. Or it bumps the rulebook's package, where the project installs one; or a person gives the release, with `--version`; or nobody chose one, and upgrade looks for it.
+1. The dependency bot bumps the pin's version in a pull request: the pin file, by the bot. Or it bumps the rulebook's package, where the project installs one; or a person gives the release, with `--to`; or nobody chose one, and upgrade looks for it.
 2. upgrade [8]: the target is the installed build's release, else the one given, else the pin's when it is ahead of the lock, else the newest the source lists and has not withdrawn, so a project with nothing installed learns of a new release here. An installed build at another release than the one given or a moved pin is refused, naming both, and so is a withdrawn target, one older than the lock, and an installed file that is not its release's. The engine fetches the new release and the withdrawn list, from the pin's source alone and into the releases cache alone, verifies its digests and computes its content hash, held to the pin's when the pin names that release; a source out of reach ends not ready. The plan says how the target was chosen, names a newer release the source lists, and shows the new hash as a re-pin that only the yes makes, per changed rule the consumer action, the tool entries that change, waivers and baselines affected, the three-way diff for every copied preset, checker-code changes with a diff link, agent files to rewrite. Yes → the lock (new release, digests, yes entry, provenance), the state file (last fetch, withdrawn seen), the copied presets where the team accepted, the agent files.
 3. check [8] on the branch: the findings the upgrade left, if any.
 
