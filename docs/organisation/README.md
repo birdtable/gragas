@@ -1,3 +1,9 @@
+---
+type: reference
+status: current
+as-of: 2026-12-22
+for: The questions an organisation asks over its projects' reports
+---
 # The organisation's queries
 
 Each `.sql` file here is one documented question over every project's `report.json`. A query reads one relation, `reports(project, body JSON)`, with DuckDB's JSON functions, and reads `report.json` by its published contract alone. No file here defines or restates a view; the ones a query joins (`rules_in_force`) are the shared views the store keeps.

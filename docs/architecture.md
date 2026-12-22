@@ -237,6 +237,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `sources.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `decisions.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `history.jsonl` | a rulebook | a file of the rulebook the engine works on |
+| `reports.jsonl` | a rulebook | a file its reader makes from the projects' reports, for the organisation's queries |
 | `exclusions.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `withdrawn.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `bindings/` | a rulebook | a folder of the rulebook the engine works on |
