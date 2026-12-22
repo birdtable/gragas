@@ -22,7 +22,7 @@ Name rules or parts to prove only theirs, as in `gragas prove go.errors --apply`
 
 ## The levels
 
-`--level` is `isolated` or `sandboxed`, and `isolated` when you leave it out. Isolated runs the tool in a scratch folder with this account's files and the network. Sandboxed holds it behind the sandbox the settings file's `sandbox` key names ([settings](../../../../docs/settings.md)). Run `--level isolated` only on a rulebook you trust.
+`--level` is `isolated` or `sandboxed`, and `isolated` when you leave it out. Isolated runs the tool in a scratch folder with this account's files and the network. Sandboxed holds it behind the sandbox the settings file's `sandbox` key names (see the [settings reference](../../../../docs/settings.md)). Run `--level isolated` only on a rulebook you trust.
 
 These kinds of tool run only when you type `--level`:
 
@@ -47,7 +47,7 @@ A cell that reads "not run" proves nothing. Its reason is one of:
 | --- | --- |
 | no pair | give the binding a good and a bad example |
 | tool missing | install the tool at the tested version ([plugins and tools](adding-a-plugin-and-a-tool.md)) |
-| sandbox missing | set `sandbox: netblock` ([settings](../../../../docs/settings.md)). An example that the run says is run sandboxed for its name needs it; for the others `--level isolated` does, on a rulebook you trust |
+| sandbox missing | set `sandbox: netblock` (see the [settings reference](../../../../docs/settings.md)). An example that the run says is run sandboxed for its name needs it; for the others `--level isolated` does, on a rulebook you trust |
 | limit hit | the run passed its deadline or memory limit |
 | tool failed | the tool ended without an answer |
 

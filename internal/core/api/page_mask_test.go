@@ -11,8 +11,8 @@ import (
 
 // TestAFileHidesAListedNameHoweverItIsSpelled: a name only an escape spells is
 // hidden in a value and in a key, in .json and .jsonl, a file with no name
-// stays byte for byte, and two keys or paths that hiding makes one are not
-// ready.
+// stays byte for byte, and two keys or paths that hiding makes one, and a
+// .json or .jsonl that does not decode to its end, are not ready.
 func TestAFileHidesAListedNameHoweverItIsSpelled(t *testing.T) {
 	t.Parallel()
 	names, err := format.ParseNames([]byte("zorbquux\nblivet\n"))
@@ -41,6 +41,9 @@ func TestAFileHidesAListedNameHoweverItIsSpelled(t *testing.T) {
 	for said, files := range map[string][]model.File{
 		"two keys":  {{Path: "rules.jsonl", Data: []byte(`{"zorbquux":1,"blivet":2}`)}},
 		"two files": {{Path: "tests/zorbquux.txt"}, {Path: "tests/blivet.txt"}},
+		// a file the names list cannot be held against to its end
+		"cut.json is not JSON to its end": {{Path: "cut.json", Data: []byte(`{"a":"zorb\u0071uux"`)}},
+		".jsonl is not JSON to its end":   {{Path: "zorbquux.jsonl", Data: []byte("{}\n{\"a\":\"zorb\\u0071uux\"}x\n")}},
 	} {
 		out, err := maskedFiles(files, names)
 		if !errors.Is(err, ErrNotReady) || out != nil || !strings.Contains(err.Error(), said) {

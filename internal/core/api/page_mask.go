@@ -35,9 +35,9 @@ func maskedFiles(files []model.File, names *format.Names) ([]model.File, error) 
 		seen[shown] = true
 		var data []byte
 		if ext := path.Ext(f.Path); ext == ".json" || ext == ".jsonl" {
-			var one bool
-			if data, one = maskedJSON(f.Data, names); !one {
-				return nil, docsNotReady("%s has two keys that are the same once the listed names are hidden: rename one", shown)
+			var err error
+			if data, err = maskedJSON(f.Data, names); err != nil {
+				return nil, docsNotReady("%s %w", shown, err)
 			}
 		} else {
 			data = []byte(names.Mask(string(f.Data)))
@@ -47,12 +47,19 @@ func maskedFiles(files []model.File, names *format.Names) ([]model.File, error) 
 	return out, nil
 }
 
+// Why a file's JSON cannot leave: each is said after the file's shown path.
+var (
+	errMaskedKeys = errors.New("has two keys that are the same once the listed names are hidden: rename one")
+	errMaskedPart = errors.New("is not JSON to its end, so the listed names cannot be held against all of it: mend or remove it")
+)
+
 // maskedJSON is data with each name hidden. Where a value or a key holds one,
 // also one that only an escape spells, the values are written again;
-// otherwise, and where data is not JSON, only the text is masked. It is false
-// where hiding would make two keys of one object the same.
-func maskedJSON(data []byte, names *format.Names) ([]byte, bool) {
-	text := func() []byte { return []byte(names.Mask(string(data))) }
+// otherwise only the text is masked. Data that does not decode to its end, or
+// cannot be written again, is an error, for a name in it could be spelt so
+// that its text does not show it; so is hiding that makes two keys of one
+// object the same.
+func maskedJSON(data []byte, names *format.Names) ([]byte, error) {
 	in := json.NewDecoder(bytes.NewReader(data))
 	in.UseNumber()
 	var out bytes.Buffer
@@ -64,21 +71,21 @@ func maskedJSON(data []byte, names *format.Names) ([]byte, bool) {
 		if err := in.Decode(&v); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
-			return text(), true
+			return nil, errMaskedPart
 		}
 		if err := enc.Encode(mask.value(v)); err != nil {
-			return text(), true
+			return nil, errMaskedPart
 		}
 	}
 	if mask.lost {
-		return nil, false
+		return nil, errMaskedKeys
 	}
 	// a key given twice keeps one value, so the walk can miss a name that the
 	// text still holds behind an escape
 	if !mask.found && !spelt(data, names) {
-		return text(), true
+		return []byte(names.Mask(string(data))), nil
 	}
-	return []byte(names.Mask(out.String())), true
+	return []byte(names.Mask(out.String())), nil
 }
 
 // spelt is whether a string of data, as written, holds a listed name.

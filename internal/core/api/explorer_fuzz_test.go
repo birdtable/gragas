@@ -3,14 +3,16 @@ package coreapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/format"
 )
 
 // FuzzMaskedJSON (tests.generated.1): no listed name is left in what
-// maskedJSON writes, as text or behind an escape, and JSON stays JSON. The
-// names are made up.
+// maskedJSON writes, as text or behind an escape, and what it writes is JSON
+// to its end, every value of a .jsonl too. The names are made up.
 func FuzzMaskedJSON(f *testing.F) {
 	names, err := format.ParseNames([]byte("quillfern\nmorrow-vale\n"))
 	if err != nil {
@@ -24,26 +26,24 @@ func FuzzMaskedJSON(f *testing.F) {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		got, one := maskedJSON(data, names)
-		if !one {
+		got, err := maskedJSON(data, names)
+		if err != nil {
 			return
 		}
 		if m := names.Find(string(got)); m != "" {
 			t.Errorf("%q still holds %q", got, m)
 		}
-		if !json.Valid(data) {
-			return
-		}
-		if !json.Valid(got) {
-			t.Errorf("%q became %q, which is not JSON", data, got)
-		}
-		// every string as written, those of a key given twice too
+		// every value of it decodes, and every string as written, those of
+		// a key given twice too, is free of the names
 		in := json.NewDecoder(bytes.NewReader(got))
 		in.UseNumber()
 		for {
 			token, err := in.Token()
-			if err != nil {
+			if errors.Is(err, io.EOF) {
 				return
+			}
+			if err != nil {
+				t.Fatalf("%q became %q, which is not JSON: %v", data, got, err)
 			}
 			if s, ok := token.(string); ok && names.Find(s) != "" {
 				t.Errorf("%q holds %q behind an escape", got, s)
