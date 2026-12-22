@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 )
@@ -36,7 +37,12 @@ func run(stdout, stderr io.Writer, make func() (string, error)) int {
 	dir, err := make()
 	if err != nil {
 		if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-			return say(stderr, 1, "gragas-tmp: the temp folder is not trusted: %s\n  fix: %s\n", u.Observed, u.Fix)
+			var said strings.Builder
+			said.WriteString("gragas-tmp: the temp folder is not trusted: " + u.Observed + "\n")
+			for _, step := range u.Fix {
+				said.WriteString("  fix: " + step + "\n")
+			}
+			return say(stderr, 1, "%s", said.String())
 		}
 		return say(stderr, 1, "gragas-tmp: %v\n", err)
 	}

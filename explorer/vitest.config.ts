@@ -16,6 +16,7 @@ import {
   type Plugin,
   type TestProjectInlineConfiguration,
 } from "vitest/config";
+import type { BrowserCommand } from "vitest/node";
 import { engines, project } from "./test/engines.ts";
 
 // Where Vitest writes what a run leaves behind: a failed browser test's
@@ -69,6 +70,11 @@ function freePort(): Promise<number> {
     });
   });
 }
+
+// The reader's own setting, which only the node side can ask the page for.
+const reducedMotion: BrowserCommand<[on: boolean]> = async ({ page }, on) => {
+  await page.emulateMedia({ reducedMotion: on ? "reduce" : "no-preference" });
+};
 
 // The browser pre-bundles each library the first time a test imports it, and a
 // run that finds one late reloads the page with two copies of React. Naming the
@@ -131,7 +137,7 @@ function browserProject(
           browser,
           name: project(name, browser),
         })),
-        commands: { freePort, builtElement },
+        commands: { freePort, builtElement, reducedMotion },
         screenshotDirectory: attachmentsDir,
       },
     },

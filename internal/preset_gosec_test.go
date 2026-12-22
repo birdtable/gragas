@@ -131,6 +131,7 @@ func gosecModules(preset string, rules []string, plants map[string]gosecPlant) (
 // rule, a rule held silent whose plant is reported, or a golangci-lint bump
 // that brings a gosec whose rules nobody has listed.
 func TestEachGosecRuleThePresetTurnsOnFindsItsPlantAndSparesItsControl(t *testing.T) {
+	t.Parallel()
 	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)

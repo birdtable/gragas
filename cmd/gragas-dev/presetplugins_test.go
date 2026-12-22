@@ -269,7 +269,7 @@ func TestThePluginPinsAreReadStrictly(t *testing.T) {
 		{"a second block", "plugins:\n" + good + "\nplugins:\n", "a second plugins: block"},
 		{"pinned twice", "plugins:\n" + good + "\n" + good + "\n", "pinned twice"},
 		{"not a pin", "plugins:\n  golangci-lint: 1.0.0\n", "is not"},
-		// The version is the manifest schema's and the lock's: no leading zero (PR 2394).
+		// The version is the manifest schema's and the lock's: no leading zero.
 		{"a leading zero", "plugins:\n" + pinLine("golangci-lint", "1.0.01", "golangci-lint/v1.0.01", pinObject, pinCommit, pinDigest) + "\n", "is not"},
 		{"a field short", "plugins:\n  golangci-lint@1.0.0: {tag: golangci-lint/v1.0.0, object: " + pinObject + ", commit: " + pinCommit + "}\n", "has 3 fields"},
 		{"fields out of order", "plugins:\n  golangci-lint@1.0.0: {object: " + pinObject + ", tag: golangci-lint/v1.0.0, commit: " + pinCommit + `, digest: "` + pinDigest + `"}` + "\n", "in that order"},

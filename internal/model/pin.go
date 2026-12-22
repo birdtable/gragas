@@ -1,12 +1,13 @@
 package model
 
+import "strings"
+
 // Pin is a project's pin, the one small file in which a repository names its
 // rulebook (.gragas/pin.json): one JSON object on one line, in the canonical
 // form go-files' jsonl writes, its members in byte order. Its version is
 // Format, an integer from 1, as the lock's is. It holds four members always,
 // the release a pin follows, Version and ContentHash, both or neither, and
-// the kinds the project declares and the fingerprint of the key its releases
-// are signed with, each on its own.
+// the fingerprint of the key its releases are signed with, on its own.
 type Pin struct {
 	// Rulebook is the rulebook's short name, never empty.
 	Rulebook string `json:"rulebook"`
@@ -17,9 +18,11 @@ type Pin struct {
 	// from: a git host, a mirror or a path on this machine, never a folder of
 	// the repository.
 	Source string `json:"source"`
-	// Parts are the parts in play for the project, at least one, none empty,
-	// in the pin's order.
-	Parts []string `json:"parts"`
+	// Tags are the tags the project declares, each dimension:name, none twice,
+	// in the pin's order. The "part" dimension names the parts in play, at
+	// least one, and "kind" the kinds of program (spec 16.2, S73), by which
+	// status and the agent files filter and which a manifest narrows.
+	Tags []string `json:"tags"`
 	// Format is the pin file's own version, an integer from 1 up to the one
 	// this gragas reads, named as the lock's is. It is not the rulebook's
 	// format.
@@ -33,14 +36,51 @@ type Pin struct {
 	// tree's listing, every folder, file and link but .git, by path, in path
 	// order, a file by the sha256 of its bytes. Set exactly when Version is.
 	ContentHash string `json:"content_hash,omitzero"`
-	// Kinds are the kinds the project declares (spec 16.2, S73), in the pin's
-	// order, none empty and none twice; empty when the pin names none.
-	// Status and the agent files filter by them, and a manifest narrows them.
-	Kinds []string `json:"kinds,omitzero"`
 	// KeyFingerprint is the fingerprint of the key the release's signature
 	// must verify with, written key in the pin, in the form
 	// ssh.FingerprintSHA256 gives ("SHA256:" and 43 unpadded base64
 	// characters); empty when the pin names none. Set only with a Version: a
 	// folder of the repository is not signed.
 	KeyFingerprint string `json:"key,omitzero"`
+}
+
+// The dimensions whose tags choose rules: a rule's scope names parts and kinds.
+const (
+	PartDimension = "part"
+	KindDimension = "kind"
+)
+
+// A MissingTag is a refusal row: a package that declares no tag of a dimension
+// that refuses that.
+type MissingTag struct {
+	Package   string
+	Dimension string
+}
+
+// DeclaredTags are parts and kinds as a pin declares them.
+func DeclaredTags(parts, kinds []string) []string {
+	var tags []string
+	for _, p := range parts {
+		tags = append(tags, PartDimension+":"+p)
+	}
+	for _, k := range kinds {
+		tags = append(tags, KindDimension+":"+k)
+	}
+	return tags
+}
+
+// Parts are the names of the pin's part tags, in its order.
+func (p Pin) Parts() []string { return p.named(PartDimension) }
+
+// Kinds are the names of the pin's kind tags, in its order; nil when none.
+func (p Pin) Kinds() []string { return p.named(KindDimension) }
+
+func (p Pin) named(dimension string) []string {
+	var names []string
+	for _, t := range p.Tags {
+		if name, ok := strings.CutPrefix(t, dimension+":"); ok {
+			names = append(names, name)
+		}
+	}
+	return names
 }

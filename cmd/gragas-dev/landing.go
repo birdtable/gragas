@@ -278,8 +278,8 @@ func landingMembersParse(args []string, stderr io.Writer) (landingMembersOf, []l
 }
 
 // runLandingMembers is task landing's run of its members: each member, in the order given, under its
-// own timeout, and every one of them whatever the one before it ended. A red member said a red that was ruled on
-// (a known red) and stopped the run there, so the goldens after it never ran; now each red is said as it ends and
+// own timeout, and every one of them whatever the one before it ended. A known red among the members
+// stopped the run there, so the goldens after it never ran; now each red is said as it ends and
 // again in the closing line, and the run ends failed when any member was red, done when none was. The members run
 // as landing run's task does: the clone's own task, given the environment cut to the allowlist (newTaskRunner).
 func runLandingMembers(ctx context.Context, args, environ []string, stdout, stderr io.Writer) int {

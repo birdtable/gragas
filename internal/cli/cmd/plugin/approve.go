@@ -119,7 +119,7 @@ func approveEnding(s kit.Session, ref string, err error) int {
 		}
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error(), Next: next})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the plugin could not be approved: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the plugin could not be approved: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // approvalScreen is what the approval covers, as blocks above the closing word.

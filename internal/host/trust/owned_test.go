@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,10 +47,10 @@ func TestWindowsRootsFileIsReadOnceRootsReadIsRefused(t *testing.T) {
 		}
 		return p
 	}
-	refused := func(t *testing.T, err error, why, fix string) {
+	refused := func(t *testing.T, err error, why string, fix ...string) {
 		t.Helper()
 		o, ok := errors.AsType[*Owned](err)
-		if !ok || !strings.Contains(o.Why, why) || o.Fix != fix {
+		if !ok || !strings.Contains(o.Why, why) || !slices.Equal(o.Fix, fix) {
 			t.Errorf("%v; want refused as %q, fix %q", err, why, fix)
 		}
 	}
@@ -66,7 +67,7 @@ func TestWindowsRootsFileIsReadOnceRootsReadIsRefused(t *testing.T) {
 		_, owner := trusttest.SystemFile(t)
 		p := put(t, "nobodys.yaml")
 		data, err := readOwned(p, owner, []string{other(2), other(3)}, nil)
-		refused(t, err, "is owned by "+me+", not by this account or root", ownerFix(t, p, owner))
+		refused(t, err, "is owned by "+me+", not by this account or root", ownerFix(t, p, owner)...)
 		if data != nil || !errors.Is(err, gotrust.ErrNotOwners) {
 			t.Errorf("%q, %v; want nothing read, matching ErrNotOwners", data, err)
 		}
@@ -152,10 +153,10 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 		}
 		return p
 	}
-	refused := func(t *testing.T, err error, why, fix string) {
+	refused := func(t *testing.T, err error, why string, fix ...string) {
 		t.Helper()
 		o, ok := errors.AsType[*Owned](err)
-		if !ok || !strings.Contains(o.Why, why) || o.Fix != fix {
+		if !ok || !strings.Contains(o.Why, why) || !slices.Equal(o.Fix, fix) {
 			t.Errorf("%v; want refused as %q, fix %q", err, why, fix)
 		}
 	}
@@ -175,10 +176,10 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 		p := put(t, "theirs.yaml")
 		data, err := readOwned(p, owner, []string{other(2)}, nil)
 		fix := ownerFix(t, p, owner)
-		if fix == "" {
+		if len(fix) == 0 {
 			t.Fatalf("go-files gives no line that hands %s to %s", p, owner)
 		}
-		refused(t, err, "is owned by "+me+", not by this account or root", fix)
+		refused(t, err, "is owned by "+me+", not by this account or root", fix...)
 		if data != nil || !errors.Is(err, gotrust.ErrNotOwners) {
 			t.Errorf("%q, %v; want nothing read, matching ErrNotOwners", data, err)
 		}
@@ -216,7 +217,7 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 	t.Run("a folder is refused", func(t *testing.T) {
 		t.Parallel()
 		_, err := ReadOwned(dir, nil)
-		refused(t, err, "is a folder, not a regular file", "")
+		refused(t, err, "is a folder, not a regular file")
 	})
 	t.Run("a pipe is refused, and does not hold the run", func(t *testing.T) {
 		t.Parallel()
@@ -248,7 +249,7 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 		p, release := testenv.HoldRead(t)
 		defer release()
 		_, err := ReadOwned(p, nil)
-		if o, ok := errors.AsType[*Owned](err); !ok || o.Fix != "" {
+		if o, ok := errors.AsType[*Owned](err); !ok || len(o.Fix) != 0 {
 			t.Errorf("%v; want refused with no fix", err)
 		}
 	})
@@ -262,7 +263,7 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 		sid := "S-1-5-21-1-2-3-1001"
 		p := put(t, "sid.yaml")
 		_, err := readOwned(p, sid, []string{rootAccount}, nil)
-		refused(t, err, "is owned by "+me+", not by this account or root; only an elevated shell can give it to this account", ownerFix(t, p, sid))
+		refused(t, err, "is owned by "+me+", not by this account or root; only an elevated shell can give it to this account", ownerFix(t, p, sid)...)
 	})
 	t.Run("a missing file matches fs.ErrNotExist and is no refusal", func(t *testing.T) {
 		t.Parallel()
@@ -282,27 +283,30 @@ func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 	})
 }
 
-// ownerFix is the line that gives the file at p to owner, from go-files' own
-// steps for it on this system (gotrust.Fix.Commands), or "" where go-files
+// ownerFix is the lines that give the file at p to owner, from go-files' own
+// steps for it on this system (gotrust.Fix.Commands), or none where go-files
 // gives none, as for a path not in the form of the owner's system. Each word
-// of each step is in the line, and the line is those steps as fixLine prints
+// of each step is in its line, and the lines are those steps as fixSteps gives
 // them, whose quoting TestEachFixGoFilesGivesIsTheLineItWroteBefore holds.
-func ownerFix(t *testing.T, p, owner string) string {
+func ownerFix(t *testing.T, p, owner string) []string {
 	t.Helper()
 	f := gotrust.Fix{Path: p, Owner: owner}
 	steps, ok := f.Commands()
 	if !ok {
-		return ""
+		return nil
 	}
-	line := fixLine(f)
-	for _, s := range steps {
+	lines := fixSteps(f)
+	if len(lines) != len(steps) {
+		t.Fatalf("the lines %q are not one a step of go-files' %+v", lines, steps)
+	}
+	for i, s := range steps {
 		for _, w := range s.Argv {
-			if !strings.Contains(line, w) {
-				t.Fatalf("the line %q leaves out %q of go-files' step %q", line, w, s.Argv)
+			if !strings.Contains(lines[i], w) {
+				t.Fatalf("the line %q leaves out %q of go-files' step %q", lines[i], w, s.Argv)
 			}
 		}
 	}
-	return line
+	return lines
 }
 
 // refusedAsGoFiles fails t unless err is ReadOwned's refusal of the file at
@@ -325,13 +329,13 @@ func refusedAsGoFiles(t *testing.T, err error, p, owner string) {
 		t.Errorf("%v; want refused in go-files' words %q", err, u.Observed)
 	}
 	steps, ok := u.Fix.Commands()
-	if !ok || len(steps) == 0 {
-		t.Fatalf("go-files gives no command that fixes %s: %+v", p, u.Fix)
+	if !ok || len(steps) == 0 || len(steps) != len(o.Fix) {
+		t.Fatalf("the fix %q is not one line a step of go-files' for %s: %+v", o.Fix, p, u.Fix)
 	}
-	for _, s := range steps {
+	for i, s := range steps {
 		for _, w := range s.Argv {
-			if !strings.Contains(o.Fix, w) {
-				t.Errorf("fix %q leaves out %q of go-files' command %q", o.Fix, w, s.Argv)
+			if !strings.Contains(o.Fix[i], w) {
+				t.Errorf("fix %q leaves out %q of go-files' command %q", o.Fix[i], w, s.Argv)
 			}
 		}
 	}

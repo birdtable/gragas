@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,7 +79,7 @@ func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 			t.Errorf("%v; want it to match ErrNotOwners and not fs.ErrNotExist", err)
 		case !strings.Contains(o.Why, "another account can change") || !strings.Contains(o.Why, dir):
 			t.Errorf("why %q; want the folder %s named as one another account can change", o.Why, dir)
-		case !strings.Contains(o.Fix, dir):
+		case !strings.Contains(strings.Join(o.Fix, "\n"), dir):
 			t.Errorf("fix %q; want a line that names the folder %s", o.Fix, dir)
 		case o.Reason != FolderAbove:
 			t.Errorf("reason %d; want FolderAbove (%d), so a reader that must not print the words says its own fix", o.Reason, FolderAbove)
@@ -136,7 +137,7 @@ func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 			t.Fatalf("%q, %v; want nothing read, refused as *Owned", data, err)
 		case !errors.Is(err, gotrust.ErrNotPlain) || errors.Is(err, gotrust.ErrNotOwners):
 			t.Errorf("%v; want it to match ErrNotPlain and not ErrNotOwners", err)
-		case o.Reason != NotRegular || o.Fix != "" || strings.Contains(o.Why, "another account"):
+		case o.Reason != NotRegular || len(o.Fix) != 0 || strings.Contains(o.Why, "another account"):
 			t.Errorf("reason %d, why %q, fix %q; want NotRegular (%d), the kind named and no fix", o.Reason, o.Why, o.Fix, NotRegular)
 		}
 	})
@@ -168,20 +169,20 @@ func TestAWalkRefusalIsTheReadsRefusalOfTheSameCause(t *testing.T) {
 		name   string
 		u      *Unsafe
 		reason Reason
-		fix    string
+		fix    []string
 		is     error
 	}{
-		{"a name on a disk whose owners are not judged", &Unsafe{Observed: "base is on the volume mounted on base, which ignores ownership", Fix: MountFix, Unjudged: true}, OnMount, readMountFix, gotrust.ErrMount},
-		{"a mount entry", &Unsafe{Observed: "the mount disk, which is no mount's root", Fix: MountEntryFix, Entry: true}, MountEntry, readMountEntryFix, gotrust.ErrMountEntry},
-		{"a folder others can write, with the walk's fix", &Unsafe{Observed: dir + " can be written by others", Fix: "chmod o-w " + dir}, FolderAbove, "chmod o-w " + dir, gotrust.ErrNotOwners},
-		{"a folder others can write, with no fix", &Unsafe{Observed: dir + " can be written by others"}, FolderAbove, "make " + dir + " this account's only, or move the file to a folder that is", gotrust.ErrNotOwners},
-		{"a name on the way that is no folder", &Unsafe{Observed: dir + " names a device or a pipe, not a path on a drive or a volume", NotPlain: true}, NotRegular, "", gotrust.ErrNotPlain},
+		{"a name on a disk whose owners are not judged", &Unsafe{Observed: "base is on the volume mounted on base, which ignores ownership", Fix: []string{MountFix}, Unjudged: true}, OnMount, []string{readMountFix}, gotrust.ErrMount},
+		{"a mount entry", &Unsafe{Observed: "the mount disk, which is no mount's root", Fix: []string{MountEntryFix}, Entry: true}, MountEntry, []string{readMountEntryFix}, gotrust.ErrMountEntry},
+		{"a folder others can write, with the walk's fix", &Unsafe{Observed: dir + " can be written by others", Fix: []string{"chmod o-w " + dir}}, FolderAbove, []string{"chmod o-w " + dir}, gotrust.ErrNotOwners},
+		{"a folder others can write, with no fix", &Unsafe{Observed: dir + " can be written by others"}, FolderAbove, []string{"make " + dir + " this account's only, or move the file to a folder that is"}, gotrust.ErrNotOwners},
+		{"a name on the way that is no folder", &Unsafe{Observed: dir + " names a device or a pipe, not a path on a drive or a volume", NotPlain: true}, NotRegular, nil, gotrust.ErrNotPlain},
 	} {
 		o := aboveOwned(path, dir, c.u)
 		switch {
 		case o.Reason != c.reason:
 			t.Errorf("%s: reason %d; want %d", c.name, o.Reason, c.reason)
-		case o.Fix != c.fix:
+		case !slices.Equal(o.Fix, c.fix):
 			t.Errorf("%s: fix %q; want %q", c.name, o.Fix, c.fix)
 		case !errors.Is(o, c.is):
 			t.Errorf("%s: %v; want it to match %v", c.name, o, c.is)

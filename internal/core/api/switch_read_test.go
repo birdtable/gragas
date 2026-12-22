@@ -63,7 +63,7 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	}
 	w.Seed(switchRepo, map[string]string{
 		".git":  "gitdir: elsewhere\n",
-		pinFile: `{"content_hash":"` + fromHash + `","format":1,"parts":["base"],"rulebook":"` + pinned + `","source":"` + switchFrom + `","version":"0.9.0"}` + "\n",
+		pinFile: `{"content_hash":"` + fromHash + `","format":1,"rulebook":"` + pinned + `","source":"` + switchFrom + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
 	})
 	return w, fromHash, toHash
 }

@@ -35,6 +35,12 @@ const (
 	banUser   = "arch.ports.24: an account and its folders differ by system"
 	banUnsafe = "arch.ports.24: unsafe reads memory"
 	banOwner  = "arch.ports.24: the meaning of an account's id and of a file's owner differs by system"
+	// The bans a test is spared from: product code and a shared test helper
+	// are not.
+	banMode     = "arch.ports.24: outside a test, no hard link is made and no mode is set by name"
+	banReadlink = "arch.ports.24: outside a test, a link's target is read with go-files' confine.Readlink"
+	banRemove   = "arch.ports.24: outside a test, a file or a tree is removed with go-files' confine.Remove or RemoveAll"
+	banResolve  = "arch.ports.24: a test of host/fs resolves a root with confine.Resolve"
 )
 
 // osBanPlant is one planted use: the name gate/os-api.txt bans, the imports
@@ -56,6 +62,9 @@ func osBanPlants() []osBanPlant {
 		{"os.Process.Signal", `"os/exec"`, "", "var c *exec.Cmd\n_ = c.Process.Signal // plant", banProc, "forbidigo"},
 		{"os.Process.Wait", `"os"`, "p *os.Process", "_ = p.Wait", banProc, "forbidigo"},
 		{"os.Process.WithHandle", `"os"`, "p *os.Process", "_ = p.WithHandle", banProc, "forbidigo"},
+		{"os.File.Chmod", `"os"`, "f *os.File", "_ = f.Chmod", banLink, "forbidigo"},
+		{"os/exec.Cmd.Environ", `"os/exec"`, "", "var c *exec.Cmd\n_ = c.Environ // plant", banProc, "forbidigo"},
+		{"os/exec.Cmd.Start", `"os/exec"`, "", "var c *exec.Cmd\n_ = c.Start // plant", banProc, "forbidigo"},
 		{"os.ProcessState", `"os"`, "", "var _ *os.ProcessState", banProc, "forbidigo"},
 		{"os.ProcessState.String", `"os/exec"`, "", "var c *exec.Cmd\n_ = c.ProcessState.String // plant", banProc, "forbidigo"},
 		{"os.ProcessState.Sys", `"os/exec"`, "e *exec.ExitError", "_ = e.Sys", banProc, "forbidigo"},
@@ -78,6 +87,12 @@ func osBanPlants() []osBanPlant {
 		{"os.Root.RemoveAll", `"os"`, "r *os.Root", "_ = r.RemoveAll", banLink, "forbidigo"},
 		{"os.Root.Rename", `"os"`, "r *os.Root", "_ = r.Rename", banLink, "forbidigo"},
 		{"os.Root.Symlink", `"os"`, "r *os.Root", "_ = r.Symlink", banLink, "forbidigo"},
+		{"os.Link", `"os"`, "", "_ = os.Link", banMode, "forbidigo"},
+		{"os.Chmod", `"os"`, "", "_ = os.Chmod", banMode, "forbidigo"},
+		{"os.Readlink", `"os"`, "", "_ = os.Readlink", banReadlink, "forbidigo"},
+		{"path/filepath.EvalSymlinks", `"path/filepath"`, "", "_ = filepath.EvalSymlinks", banResolve, "forbidigo"},
+		{"os.Remove", `"os"`, "", "_ = os.Remove", banRemove, "forbidigo"},
+		{"os.RemoveAll", `"os"`, "", "_ = os.RemoveAll", banRemove, "forbidigo"},
 		{"os.Chdir", `"os"`, "", "_ = os.Chdir", banRun, "forbidigo"},
 		{"os.File.Chdir", `"os"`, "f *os.File", "_ = f.Chdir", banRun, "forbidigo"},
 		{"os.Clearenv", `"os"`, "", "_ = os.Clearenv", banRun, "forbidigo"},
@@ -232,6 +247,7 @@ func osBanModule(t *testing.T, plants []osBanPlant) (map[string]string, []int) {
 // Planted failure: the plants are the failure; a row dropped, narrowed past
 // a form or given another message leaves its plant unreported.
 func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
+	t.Parallel()
 	list, err := os.ReadFile(filepath.Join(root, "gate", "os-api.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -260,7 +276,7 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 			t.Errorf("the plant of %s (%q) is not reported at %s with %q by %s", p.name, p.line+p.imports, at, p.says, p.linter)
 		}
 	}
-	all := []string{banProc, banLink, banRun, banTemp, banPath, banWrite, banSocket, banExport, banBuild, banSyslog, banRPC, banUser, banUnsafe, banOwner}
+	all := []string{banProc, banLink, banRun, banTemp, banPath, banWrite, banSocket, banExport, banBuild, banSyslog, banRPC, banUser, banUnsafe, banOwner, banMode, banReadlink, banResolve, banRemove}
 	for _, l := range report {
 		if !strings.HasPrefix(l, "control/") {
 			continue
@@ -276,22 +292,20 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 	}
 }
 
-// TestTheAccountBanSparesTheAdminGroupTestAlone holds the one exclusion of the
-// account and owner ban: os.Chown in internal/host/trust/trust_test.go is
-// not reported, and the same call is in a second test beside it, in the
+// TestTheAccountBanSparesNoFile holds that the account and owner ban has no
+// exclusion: os.Chown is reported in two tests of internal/host/trust, in the
 // package's own code, in another folder of the host layer and in the core.
-// Planted failure: the four files are the failure; an exclusion widened to the
-// folder, to the host layer or to every test leaves one of them unreported.
-func TestTheAccountBanSparesTheAdminGroupTestAlone(t *testing.T) {
+// Planted failure: the five files are the failure; an exclusion of a file, of
+// the folder, of the host layer or of every test leaves one of them unreported.
+func TestTheAccountBanSparesNoFile(t *testing.T) {
 	const call = "\n\nimport \"os\"\n\n// Own gives a file to an account.\nfunc Own() error { return os.Chown(\"a\", 0, 0) }\n"
-	const spared = "internal/host/trust/trust_test.go"
-	refused := []string{"internal/host/trust/second_test.go", "internal/host/trust/trust.go", "internal/host/fs/fs.go", "internal/core/proof/proof.go"}
+	refused := []string{"internal/host/trust/trust_test.go", "internal/host/trust/second_test.go", "internal/host/trust/trust.go", "internal/host/fs/fs.go", "internal/core/proof/proof.go"}
 	files, _ := osBanModule(t, nil)
-	files[spared] = "package trust" + strings.Replace(call, "Own", "own", 2)
-	files[refused[0]] = "package trust" + strings.ReplaceAll(call, "Own", "ownSecond")
-	files[refused[1]] = "package trust" + call
-	files[refused[2]] = "package fs" + call
-	files[refused[3]] = "package proof" + call
+	files[refused[0]] = "package trust" + strings.Replace(call, "Own", "own", 2)
+	files[refused[1]] = "package trust" + strings.ReplaceAll(call, "Own", "ownSecond")
+	files[refused[2]] = "package trust" + call
+	files[refused[3]] = "package fs" + call
+	files[refused[4]] = "package proof" + call
 	bin := pinnedLint(t)
 	out, ok := lint(t, bin, writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",
 		"--enable-only=forbidigo", "--max-issues-per-linter=0", "--max-same-issues=0", "--allow-parallel-runners", "./..."))
@@ -308,7 +322,48 @@ func TestTheAccountBanSparesTheAdminGroupTestAlone(t *testing.T) {
 			t.Errorf("os.Chown in %s is not reported:\n%s", file, out)
 		}
 	}
-	if reported(spared) {
-		t.Errorf("os.Chown in %s is reported, and that file is spared by name:\n%s", spared, out)
+}
+
+// TestTheBansOutsideATestSpareATestAlone holds the exclusion of each ban a
+// test is spared from: a test file makes every one of the calls and is not
+// reported, and the same calls are reported in the package's own code, in a
+// product file whose name ends in test.go and in a shared test helper. A test
+// of host/fs is spared all but EvalSymlinks.
+// Planted failure: the files are the failure; an exclusion widened past
+// the test files leaves a plant unreported, and one dropped reports the test.
+func TestTheBansOutsideATestSpareATestAlone(t *testing.T) {
+	const calls = "\n\nimport (\n\t\"os\"\n\t\"path/filepath\"\n)\n\n// Use makes the calls.\nfunc Use() {\n" +
+		"\t_ = os.Link\n\t_ = os.Chmod\n\t_ = os.Readlink\n\t_ = filepath.EvalSymlinks\n\t_ = os.RemoveAll\n}\n"
+	const spared, fsTest = "internal/core/proof/proof_test.go", "internal/host/fs/fs_test.go"
+	refused := []string{"internal/core/proof/proof.go", "internal/core/proof/latest.go", "internal/repo/repotest/repotest.go"}
+	files, _ := osBanModule(t, nil)
+	files[spared] = "package proof" + strings.Replace(calls, "Use", "use", 2)
+	files[fsTest] = "package fs" + calls
+	files[refused[0]] = "package proof" + calls
+	files[refused[1]] = "package proof" + strings.Replace(calls, "Use", "latest", 2)
+	files[refused[2]] = "package repotest" + calls
+	bin := pinnedLint(t)
+	out, ok := lint(t, bin, writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",
+		"--enable-only=forbidigo", "--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./..."))
+	if ok {
+		t.Fatalf("no plant is reported:\n%s", out)
+	}
+	reported := func(file, says string) bool {
+		return slices.ContainsFunc(strings.Split(out, "\n"), func(l string) bool {
+			return strings.HasPrefix(l, file+":") && strings.Contains(l, says)
+		})
+	}
+	for _, says := range []string{banMode, banReadlink, banResolve, banRemove} {
+		for _, file := range refused {
+			if !reported(file, says) {
+				t.Errorf("%s does not report %q:\n%s", file, says, out)
+			}
+		}
+		if reported(spared, says) {
+			t.Errorf("%s reports %q, and a test is spared from it:\n%s", spared, says, out)
+		}
+		if reported(fsTest, says) != (says == banResolve) {
+			t.Errorf("a test of host/fs is refused EvalSymlinks alone, and %q is not so:\n%s", says, out)
+		}
 	}
 }

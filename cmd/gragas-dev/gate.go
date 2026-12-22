@@ -295,7 +295,7 @@ func goOver(ctx context.Context, environ []string, dir string, args ...string) (
 // closureHosts are the platforms the shipped binary's modules are read for:
 // gate.ShippedPlatforms, every system the binary is built for. The list joins
 // what each platform reads, so it is the same whichever host writes or checks
-// it, and a module only one system links is on it for every host (A67).
+// it, and a module only one system links is on it for every host.
 func closureHosts() ([]host, error) {
 	return hostsOf("gate.ShippedPlatforms", gate.ShippedPlatforms())
 }
