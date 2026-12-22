@@ -75,6 +75,8 @@ func (e *ManifestError) Error() string {
 //   - cache-vars in needs when no grant gives cache_vars;
 //   - a baseline when needs does not name tool-baseline, and tool-baseline
 //     in needs when the manifest holds no baseline;
+//   - a preset.more when needs does not name preset-files, and preset-files in
+//     needs when the manifest holds no preset.more;
 //   - a counted.exclusions path, or a counted.loosening at, given a second
 //     time: the schema's uniqueItems compares whole entries, so
 //     it cannot hold one path to one entry, and a path given twice would count
@@ -114,6 +116,9 @@ func Judge(m plugin.Tool) error {
 		return err
 	}
 	if err := judgeBaselineFeature(m); err != nil {
+		return err
+	}
+	if err := judgePresetFilesFeature(m); err != nil {
 		return err
 	}
 	if !tool {
@@ -390,6 +395,22 @@ func judgeBaselineFeature(m plugin.Tool) error {
 		return &ManifestError{Path: "/baseline", Why: fmt.Sprintf("the manifest holds baseline and needs does not name %s: a manifest that holds baseline needs the feature, so an engine without it refuses the plugin and counts no file by it", plugin.Shown(plugin.FeatureToolBaseline))}
 	case m.Baseline == nil && need >= 0:
 		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no baseline: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureToolBaseline))}
+	}
+	return nil
+}
+
+// judgePresetFilesFeature holds preset.more and the feature preset-files to
+// each other, as judgeBaselineFeature holds baseline: a manifest that holds
+// more files and does not need the feature is refused, so no engine writes the
+// first file and says nothing of the others.
+func judgePresetFilesFeature(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeaturePresetFiles)
+	held := m.Preset != nil && m.Preset.More != nil
+	switch {
+	case held && need < 0:
+		return &ManifestError{Path: "/preset/more", Why: fmt.Sprintf("the manifest holds preset.more and needs does not name %s: a manifest that holds more files needs the feature, so an engine without it refuses the plugin and leaves none of them unwritten", plugin.Shown(plugin.FeaturePresetFiles))}
+	case !held && need >= 0:
+		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no preset.more: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePresetFiles))}
 	}
 	return nil
 }
