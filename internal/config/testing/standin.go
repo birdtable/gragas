@@ -9,13 +9,26 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-proc/proc"
 )
 
 // standinSource is the folder of standin.wasm's source, from the module's root.
 const standinSource = "internal/dev/standin"
+
+// standinTimeout bounds one go run of the stand-in's build: long enough for a
+// cold build cache on a loaded machine.
+const standinTimeout = 10 * time.Minute
+
+// standinDrain is how long the pipes of one go run are read once its tree is
+// killed.
+const standinDrain = 10 * time.Second
+
+// standinOutput caps each stream of one go run of the stand-in's build.
+const standinOutput = 1 << 20
 
 // StandinWasm is standin.wasm, built from the tree into t's temporary folder
 // with the command the design names, GOOS=wasip1 GOARCH=wasm go build -trimpath
@@ -100,33 +113,35 @@ func buildStandin(t testing.TB, file, old, replacement string) []byte {
 		filestest.WriteFile(t, overlay, doc)
 		args = append(args, "-overlay", overlay)
 	}
-	build := withArgs(exec.CommandContext(t.Context(), "go"), append(args, "-o", out, ".")...)
-	build.Dir, build.Env = src, env
-	if said, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("could not build standin.wasm: %v\n%s", err, GoSaid(string(said)))
-	}
-	ver := exec.CommandContext(t.Context(), "go", "env", "GOVERSION")
-	ver.Dir, ver.Env = src, env
-	said, err := ver.Output()
-	if err != nil {
-		t.Fatalf("could not read the toolchain's version: %v", err)
-	}
+	version := buildAndAsk(t, src, env, append(args, "-o", out, "."))
 	wasm, err := os.ReadFile(filepath.Clean(out))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("standin.wasm: %d bytes, built by %s", len(wasm), strings.TrimSpace(string(said)))
+	t.Logf("standin.wasm: %d bytes, built by %s", len(wasm), version)
 	return wasm
 }
 
-// withArgs is cmd with args appended to its Args: the one place this package's
-// helpers hand a program its words after the Cmd is made, for the stand-in's go
-// build (the caller's flags, overlay and temp output). The caller makes cmd
-// with a constant program, so G204 reads the program and only the words pass it
-// here.
-func withArgs(cmd *exec.Cmd, args ...string) *exec.Cmd {
-	cmd.Args = append(cmd.Args, args...)
-	return cmd
+// buildAndAsk runs the go of PATH in src with env: first the build args give,
+// then the question of the toolchain's version, which it answers.
+func buildAndAsk(t testing.TB, src string, env, args []string) string {
+	t.Helper()
+	// proc.Run takes a path and looks nothing up, so go is found first.
+	gobin, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (proc.Result, error) {
+		return proc.Run(t.Context(), proc.Cmd{Path: gobin, Args: args, Dir: src, Env: env, Timeout: standinTimeout, MaxOutput: standinOutput, Drain: standinDrain})
+	}
+	if r, err := run(args...); err != nil || r.Code != 0 {
+		t.Fatalf("could not build standin.wasm: exit %d, %v\n%s", r.Code, err, GoSaid(string(append(r.Stdout, r.Stderr...))))
+	}
+	ver, err := run("env", "GOVERSION")
+	if err != nil || ver.Code != 0 {
+		t.Fatalf("could not read the toolchain's version: exit %d, %v", ver.Code, err)
+	}
+	return strings.TrimSpace(string(ver.Stdout))
 }
 
 // moduleRoot is the folder holding go.mod, from the test's own folder up: a

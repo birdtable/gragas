@@ -131,7 +131,7 @@ func gather(entries []model.Entry, known map[model.RuleID]bool) (map[model.RuleI
 		if e.Dir {
 			continue
 		}
-		id, n, file, ok := split(e.Path)
+		id, n, file, ok := PairFile(e.Path)
 		if !ok {
 			note(e.Path, Finding{Msg: fmt.Sprintf("%s is not pairs/<rule id>/<n>/good.* or bad.*", clip(e.Path))})
 			continue
@@ -197,9 +197,22 @@ func loadRule(tree port.Tree, root model.Root, r model.Rule, folders map[int]*fo
 	return pairs, findings, nil
 }
 
-// split reads a listed path as pairs/<id>/<n>/<file>, where the file is good.
-// or bad. and an extension. ok is false for any other shape.
-func split(p string) (id model.RuleID, n int, file string, ok bool) {
+// PairEntries are the files and folders below the folder of one rule's pairs, by
+// their paths from root. An absent folder is none, not an error.
+func PairEntries(tree port.Tree, root model.Root, id model.RuleID) ([]model.Entry, error) {
+	entries, err := tree.List(root, PairsDir+"/"+string(id), model.Every)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list the pairs of %s: %w", id, err)
+	}
+	return entries, nil
+}
+
+// PairFile reads a path below a rulebook's root as pairs/<id>/<n>/<file>, where
+// the file is good. or bad. and an extension. ok is false for any other shape.
+func PairFile(p string) (id model.RuleID, n int, file string, ok bool) {
 	parts := strings.Split(p, "/")
 	if len(parts) != 4 || parts[0] != PairsDir || parts[1] == "" {
 		return "", 0, "", false

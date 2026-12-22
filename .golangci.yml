@@ -264,16 +264,10 @@ linters:
         # rendered from the project's layer table, never written here.
         # gragas: the rows below are rendered from layers.yaml, the layer table,
         # by gragas gen (arch.layers.2, .9); gen --check fails when they differ.
-        # The two rows below are gragas's own: the shared
-        # console module owns the terminal, its look and the stop signal, so no
-        # file here names a Charm package or reads a signal itself.
-        no-charm:
-          files: ["$all"]
-          deny:
-            - pkg: charm.land
-              desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
-            - pkg: github.com/charmbracelet
-              desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
+        # The row below is gragas's own: the shared console module owns the stop
+        # signal, so no command reads one itself. No row bans Charm: a package may
+        # import it directly. One module still writes to the terminal and reads
+        # from it (cli.look.1), and a Charm import is no leave for a second.
         no-signal-in-cmd:
           files: ["**/cmd/**"]
           deny:
@@ -4274,7 +4268,7 @@ linters:
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/held.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/toolscheck.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/held.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/toolscheck.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/cmd/gragas-new/check.go", "!**/internal/repo/repotest/repotest.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
@@ -4350,7 +4344,7 @@ linters:
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/remove.go", "!**/cmd/gragas-generate/main.go", "!**/cmd/gragas-release/archive.go", "!**/cmd/gragas-release/build.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/remove.go", "!**/cmd/gragas-generate/main.go", "!**/cmd/gragas-release/archive.go", "!**/cmd/gragas-release/build.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"

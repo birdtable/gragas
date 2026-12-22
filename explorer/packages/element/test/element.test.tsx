@@ -5,7 +5,11 @@
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
+import { page } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { findings } from "../../core/test/axe.ts";
+import { themes } from "../../core/test/render.tsx";
+import { measured } from "../../core/test/contrast.ts";
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import {
   define,
@@ -117,6 +121,35 @@ describe("the entry", () => {
     expect(customElements.get("gragas-explorer")).toBe(made);
     expect(define("gragas-explorer-two")).not.toBe(made);
   });
+});
+
+describe("the accessibility sweep in a plain host page", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+
+  for (const id of viewIds) {
+    for (const theme of themes) {
+      for (const width of [1440, 390]) {
+        test(`${id} in ${theme} at ${String(width)}`, async () => {
+          await page.viewport(width, 900);
+          // The element paints no ground: a host that asks for a theme draws
+          // its page in it.
+          hostStyle(
+            `:root { color-scheme: ${theme} } body { background: Canvas; color: CanvasText }`,
+          );
+          const element = mount({
+            src,
+            view: id,
+            rule: ruleId,
+            "data-theme": theme,
+          });
+          await ready(element, id);
+          expect(await findings("view", measured)).toEqual([]);
+        });
+      }
+    }
+  }
 });
 
 describe("the view attribute", () => {

@@ -28,6 +28,8 @@ const gitDrain = 10 * time.Second
 type Pipes struct {
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// limit is GitWithin's; zero is gitTimeout.
+	limit time.Duration
 }
 
 // GitRun runs the host's git (Git, testenv.GitPath) in dir with env as its
@@ -52,6 +54,13 @@ func GitPiped(t testing.TB, dir string, env []string, p Pipes, args ...string) (
 	return pipedGit(t.Context(), Git(t), dir, env, p, args...)
 }
 
+// GitWithin is GitRun under limit in place of gitTimeout, for the one git of a
+// test that is known to take longer: adding a whole tree on a busy runner.
+func GitWithin(t testing.TB, dir string, env []string, limit time.Duration, args ...string) (stdout, stderr []byte, code int, err error) {
+	t.Helper()
+	return pipedGit(t.Context(), Git(t), dir, env, Pipes{limit: limit}, args...)
+}
+
 // GitRunner is GitPiped with no t, for a goroutine of a test that may not fail it.
 type GitRunner func(dir string, env []string, p Pipes, args ...string) (stdout, stderr []byte, code int, err error)
 
@@ -69,10 +78,14 @@ func PipedGit(t testing.TB) GitRunner {
 
 // pipedGit runs the git at path with the test's auto gc and maintenance off.
 func pipedGit(ctx context.Context, path, dir string, env []string, p Pipes, args ...string) (stdout, stderr []byte, code int, err error) {
+	limit := p.limit
+	if limit == 0 {
+		limit = gitTimeout
+	}
 	r, err := proc.Run(ctx, proc.Cmd{
 		Path: path, Args: append([]string{"-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...),
 		Dir: dir, Env: env, Stdin: p.Stdin, Stdout: p.Stdout, Stderr: p.Stderr,
-		Timeout: gitTimeout, MaxOutput: gitOutput, Drain: gitDrain,
+		Timeout: limit, MaxOutput: gitOutput, Drain: gitDrain,
 	})
 	return r.Stdout, r.Stderr, r.Code, err
 }

@@ -15,7 +15,8 @@ import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
-import { measured } from "./contrast.ts";
+import { viewIds } from "../src/views.ts";
+import { measured } from "../../core/test/contrast.ts";
 import { addresses, close, open, views } from "./open-view.tsx";
 
 const widths = [1440, 390] as const;
@@ -103,6 +104,27 @@ describe("the sweep", () => {
           expect(document.documentElement.dataset["theme"]).toBe(theme);
           const found = await findings("page", measured);
           expect(against(rows, { view, theme, width }, found)).toEqual([]);
+        });
+      }
+    }
+  }
+});
+
+/** The iframe entry draws the eleven views, with no here (compose-embed.ts).
+ * Nothing on these pages is excused: the known list is the standalone's. */
+describe("the sweep in embed mode", () => {
+  for (const view of viewIds) {
+    for (const theme of themes) {
+      for (const width of widths) {
+        test(`${view} embedded in ${theme} at ${String(width)}`, async () => {
+          await page.viewport(width, 900);
+          document.documentElement.dataset["theme"] = theme;
+          await open(view, { embed: true });
+          expect(document.documentElement.dataset["theme"]).toBe(theme);
+          expect(document.querySelector("[data-shell][data-embed]")).not.toBe(
+            null,
+          );
+          expect(await findings("page", measured)).toEqual([]);
         });
       }
     }

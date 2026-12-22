@@ -12,7 +12,7 @@ import (
 // TestTheJoinNamesEveryCommandPackage: internal/cli/root/join_gen.go is what
 // gragas-dev gen commands writes from the folders below internal/cli/cmd, so a
 // command package that is not joined, or a join of one that is gone, fails here
-// as well as at make gen-check (arch.ports.12: the root is the only joiner).
+// as well as at task generated-commands (arch.ports.12: the root is the only joiner).
 func TestTheJoinNamesEveryCommandPackage(t *testing.T) {
 	t.Parallel()
 	fsys := os.DirFS(root)

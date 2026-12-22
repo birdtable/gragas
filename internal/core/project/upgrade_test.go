@@ -146,15 +146,33 @@ func TestCheckerCodeChangesAreShownByName(t *testing.T) {
 	}
 }
 
-// TestTheWithdrawnWordIsTheSecondLine: what this machine's list says of the
-// pin's release comes straight after the move, so a withdrawn target is read
-// first. Risk: a withdrawn release planned with no mark.
-func TestTheWithdrawnWordIsTheSecondLine(t *testing.T) {
+// TestAnUpgradePlanSaysFirstHowItsTargetWasChosen: straight after the move
+// come how the release was chosen, the pin's own move with the hash and where
+// it comes from, what the withdrawn list says and a newer release, in that
+// order and before any rule; and the delta holds the pin's two fields. Risk: a
+// pin moved, or a newer release left behind, that the plan does not show.
+func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
-	in.Withdrawn = "release 1.3.0 is withdrawn, as the list read on 2026-12-01 says"
-	_, secs := project.PlanUpgrade(in)
-	if got := sectionOf(t, secs, project.UpgradeChanges); len(got) < 2 || got[1] != in.Withdrawn {
-		t.Errorf("what changes = %q, want the withdrawn word second", got)
+	in.Chosen, in.Newer = "given on the command", "1.4.0"
+	in.Withdrawn = "release 1.3.0 is not withdrawn, as the source's list says now"
+	in.Pin = &project.PinMove{File: ".gragas/pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new"}
+	delta, secs := project.PlanUpgrade(in)
+	want := []string{
+		"release 1.3.0 is the target: given on the command",
+		".gragas/pin.json moves from release 1.2.0 to 1.3.0, held to content_hash t2:new, which the source gives: the project holds no record of this release",
+		in.Withdrawn,
+		"the source lists release 1.4.0, newer than 1.3.0",
+	}
+	if got := sectionOf(t, secs, project.UpgradeChanges); len(got) < 5 || !slices.Equal(got[1:5], want) {
+		t.Errorf("what changes = %q, want %q after the move", got, want)
+	}
+	moved := []model.Change{
+		{Entity: "lock", Field: "release", Before: "1.2.0", After: "1.3.0"},
+		{Entity: "pin", Field: "version", Before: "1.2.0", After: "1.3.0"},
+		{Entity: "pin", Field: "content_hash", Before: "t2:old", After: "t2:new"},
+	}
+	if !slices.Equal(delta.Changes, moved) {
+		t.Errorf("the delta is %+v, want %+v", delta.Changes, moved)
 	}
 }

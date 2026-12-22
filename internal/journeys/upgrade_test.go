@@ -3,19 +3,15 @@ package journeys
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
-
-// upgradeDay is a day as the plan prints the date this machine's withdrawn
-// list was read on, which the binary's clock gives and no test sets.
-var upgradeDay = regexp.MustCompile(`\b20\d\d-\d\d-\d\d\b`)
 
 // replaced is s with old put as with exactly n times, failing the journey if
 // s holds old another number of times, so a stand-in that moves is caught.
@@ -95,19 +91,21 @@ func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 
-// TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing: the built binary in a
-// project of its own repository, over a source whose releases 0.9.0 and
-// 1.0.0 are both fetched. With no lock, upgrade is not ready, offering
-// init; with the lock at the pin's release it is done, nothing to upgrade.
-// With the pin moved to 1.0.0, the plan names the step, the rule tightened
-// and the one retired, the waiver that retirement leaves redundant and what
-// this machine's withdrawn list says, then ends declined, and no file
-// changes. --apply is no flag of it. A lock of a newer release, or of
-// another rulebook, is refused, and so is a lock its cached copy does not
-// match, naming the fetch. The plan is shown at 80 columns, the day the list
-// was read as <today>. Risk: an upgrade that writes, plans from a copy not
-// held to the lock, or plans a move back or across rulebooks.
-func TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing(t *testing.T) {
+// TestAnUpgradeIsPlannedAndWritesNothingInTheProject: the built binary in a
+// project of its own repository with no installed build, over a source with
+// releases 0.9.0 and 1.0.0. With no lock, upgrade is not ready, offering
+// init. With the lock and the pin at 0.9.0 it fetches and plans 1.0.0, the
+// newest, and the pin's own move with it; --to 0.9.0 is nothing to
+// upgrade, a release not listed is refused, and an empty --to is a usage
+// error. With the pin moved to 1.0.0, the plan names the step, the rule
+// tightened and the one retired, and the waiver that retirement leaves
+// redundant. Each plan ends declined, and no file changes. --apply is no flag
+// of it. A lock of a newer release than a pin put back, of another rulebook,
+// or held to other bytes than the source gives is refused, and a source out of
+// reach is not ready. The plans are shown at 80 columns. Risk: an upgrade that
+// writes, plans from a copy not held to the lock, or plans a move back or
+// across rulebooks.
+func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
@@ -127,7 +125,20 @@ func TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing(t *testing.T) {
 
 	ends(t, "upgrade with no lock", run(t, dir, env, "upgrade"), 4, "not ready", "gragas init")
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
-	ends(t, "upgrade at the pin's release", run(t, dir, env, "upgrade"), 0, "done", "nothing to upgrade")
+	unchanged := filesBelow(t, dir)
+	newest := run(t, dir, env, "upgrade")
+	ends(t, "upgrade with the pin at the lock's release", newest, 6, "release 1.0.0 is the target: the newest the source lists",
+		"moves from release 0.9.0 to 1.0.0, held to content_hash", "nothing was changed")
+	goldenShown(t, "upgrade-newest-80", scrub(transcript([]string{"upgrade"}, newest), dir))
+	toLocked := []string{"upgrade", "--to", "0.9.0"}
+	locked := run(t, dir, env, toLocked...)
+	ends(t, "upgrade to the lock's release", locked, 0, "done", "nothing to upgrade", "the source lists release 1.0.0")
+	goldenShown(t, "upgrade-to-locked-80", scrub(transcript(toLocked, locked), dir))
+	ends(t, "upgrade to a release not listed", run(t, dir, env, "upgrade", "--to", "2.0.0"), 5, "refused", "lists no release 2.0.0", "as 1.0.0")
+	ends(t, "upgrade to no release", run(t, dir, env, "upgrade", "--to", ""), 2, "--to is empty")
+	if now := filesBelow(t, dir); !maps.Equal(now, unchanged) {
+		t.Fatal("an upgrade to a release the pin does not name changed the project's files")
+	}
 
 	fetchRelease(t, dir, source, "1.0.0", env)
 	write(t, dir, filepath.Join(".gragas", "waivers.yaml"), "format: 1\nwaivers:\n  - id: w-1\n    rule: std.errors.3\n    path: internal/legacy\n"+
@@ -144,18 +155,24 @@ func TestAnUpgradeIsPlannedFromTheCacheAndWritesNothing(t *testing.T) {
 			t.Fatalf("upgrade changed %s", p)
 		}
 	}
-	goldenShown(t, "upgrade-plan-80", upgradeDay.ReplaceAllString(scrub(transcript(args, plan), dir), "<today>"))
+	goldenShown(t, "upgrade-plan-80", scrub(transcript(args, plan), dir))
 	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 2, "--apply")
 
 	for _, tc := range []struct {
 		what, rulebook, v, bundle string
 		says                      []string
 	}{
-		{"a lock its copy does not match", "fixture-parent", "0.9.0", bundles["1.0.0"], []string{"refused", "not held to the lock", "gragas fetch --apply"}},
+		{"a lock its copy does not match", "fixture-parent", "0.9.0", bundles["1.0.0"], []string{"refused", "hash-mismatch", "put .gragas/lock.json back as it was committed"}},
 		{"a lock of a newer release", "fixture-parent", "1.1.0", old, []string{"refused", "an upgrade moves a project forward"}},
 		{"a lock of another rulebook", "other", "0.9.0", old, []string{"refused", "a switch, not an upgrade"}},
 	} {
 		upgradeLock(t, dir, tc.rulebook, tc.v, tc.bundle)
 		ends(t, tc.what, run(t, dir, env, "upgrade"), 5, tc.says...)
 	}
+
+	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
+	if err := os.Rename(filepath.FromSlash(source), filepath.FromSlash(source)+".gone"); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "upgrade with the source out of reach", run(t, dir, env, "upgrade"), 4, "not ready", "and run gragas upgrade again")
 }

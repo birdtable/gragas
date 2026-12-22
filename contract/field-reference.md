@@ -1,6 +1,6 @@
 # The contract's field reference, v1
 
-A skeleton written from the schemas under `internal/host/assets/contract/schema/v2/` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `make gen`; a hand edit is lost.
+A skeleton written from the schemas under `internal/host/assets/contract/schema/v2/` by `gragas-generate`; the handbook completes the derivation column. Edit the schemas and run `task gen`; a hand edit is lost.
 
 ## document-bundle
 
