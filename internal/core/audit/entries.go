@@ -23,6 +23,16 @@ import (
 // the call is the reason the tool's rules are not checked, in the call's
 // words.
 func readEntries(ctx context.Context, in Input, c config) (verdict, string, error) {
+	on, why, halt := entriesOn(ctx, in, c)
+	if halt != nil || why != "" {
+		return nil, why, halt
+	}
+	return func(b Binding) string { return judgeEntry(on, c, b) }, "", nil
+}
+
+// entriesOn is the entries the tool's plugin reads from c, each by its key
+// with whether it is on, or why there are none to judge, or the halt.
+func entriesOn(ctx context.Context, in Input, c config) (map[string]bool, string, error) {
 	if in.Entries == nil {
 		return nil, "no plugin of " + c.Tool + " is there to read its config", nil
 	}
@@ -52,7 +62,7 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 	for _, e := range got.Entries {
 		on[e.Key] = e.On
 	}
-	return func(b Binding) string { return judgeEntry(on, c, b) }, "", nil
+	return on, "", nil
 }
 
 // judgeEntry is the finding, "" for none, of one binding: an entry at its key

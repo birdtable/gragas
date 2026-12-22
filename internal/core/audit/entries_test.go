@@ -41,6 +41,8 @@ type seam struct {
 	mu    sync.Mutex
 	asked []plugin.PlanRequest
 	err   error
+	// whole is the text of each file of documents as it was sent.
+	whole []string
 }
 
 func (s *seam) entries(tool string) (audit.EntriesCall, string, string) {

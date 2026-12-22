@@ -19,7 +19,8 @@ const ReadersFile = "audit/readers.yaml"
 // the config whose files list spares the host layer. Slots are, for the
 // os-files and os-boundary kinds, the keys of the config's lists of files
 // that only a project of the kind SlotKind spares; the row gives both or
-// neither.
+// neither. Folders, Extensions, ReadAs and Refused are the entry-folders
+// kind's (audit.Source).
 type Reader struct {
 	Tool     string
 	Files    []string
@@ -27,6 +28,11 @@ type Reader struct {
 	Host     string
 	Slots    []string
 	SlotKind string
+
+	Folders    string
+	Extensions []string
+	ReadAs     string
+	Refused    []string
 	// Exclusions and Directive are the row's counted: the key
 	// paths, from the config's root, of the lists whose items exclude code
 	// from the tool, and the word of a Go comment that silences it at its
@@ -99,7 +105,17 @@ func readerRows(data []byte) ([]Reader, error) {
 
 // readerRow is one row of the document, held to its shape (checkReader).
 func readerRow(m *ordered.Map) (Reader, error) {
-	r := Reader{Tool: m.Str("tool"), Kind: m.Str("kind"), Host: m.Str("host"), SlotKind: m.Str("slot_kind")}
+	r := Reader{Tool: m.Str("tool"), Kind: m.Str("kind"), Host: m.Str("host"), SlotKind: m.Str("slot_kind"),
+		Folders: m.Str("folders"), ReadAs: m.Str("read_as")}
+	for key, into := range map[string]*[]string{"extensions": &r.Extensions, "refused": &r.Refused} {
+		for _, v := range m.List(key) {
+			text, isText := v.(string)
+			if !isText || text == "" {
+				return Reader{}, fmt.Errorf("an item of %s is not a text", key)
+			}
+			*into = append(*into, text)
+		}
+	}
 	for _, f := range m.List("files") {
 		name, isName := f.(string)
 		if !isName {
@@ -134,9 +150,29 @@ func checkReader(r Reader) error {
 		return fmt.Errorf("the kind %s has no slots", r.Kind)
 	}
 	for _, f := range r.Files {
-		if f == "" || f == "." || f == ".." || strings.ContainsAny(f, `/\`) {
+		if !bareName(f) {
 			return fmt.Errorf("the file %q is not a name at the root", f)
 		}
+	}
+	return checkFolders(r)
+}
+
+func bareName(f string) bool {
+	return f != "" && f != "." && f != ".." && !strings.ContainsAny(f, `/\`)
+}
+
+// checkFolders holds the entry-folders kind's members to it: the kind gives
+// folders, extensions and read_as, refused if it has any, and no other kind
+// gives one of the four.
+func checkFolders(r Reader) error {
+	given := r.Folders != "" || len(r.Extensions) > 0 || r.ReadAs != "" || len(r.Refused) > 0
+	switch {
+	case r.Kind != audit.KindEntryFolders && given:
+		return fmt.Errorf("the kind %s has no folders", r.Kind)
+	case r.Kind != audit.KindEntryFolders:
+		return nil
+	case r.Folders == "" || len(r.Extensions) == 0 || !bareName(r.ReadAs):
+		return errors.New("it needs folders, extensions and a read_as that is a file name")
 	}
 	return nil
 }

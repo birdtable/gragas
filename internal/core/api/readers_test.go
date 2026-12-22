@@ -77,6 +77,11 @@ func TestAReadersFileThatIsNotWholeRefusesEveryTool(t *testing.T) {
 		"no rows":            {"readers: []\n", "holds no readers"},
 		"not a mapping":      {"- a\n", "no mapping"},
 		"a file that is not": {"readers:\n  - {tool: a, files: [3], kind: k}\n", "is not a name"},
+		"folders elsewhere":  {"readers:\n  - {tool: a, files: [a.yml], kind: entries, folders: d}\n", "has no folders"},
+		"no folders":         {"readers:\n  - {tool: a, files: [a.yml], kind: entry-folders, extensions: [.yml], read_as: r.yml}\n", "needs folders"},
+		"no extensions":      {"readers:\n  - {tool: a, files: [a.yml], kind: entry-folders, folders: d, read_as: r.yml}\n", "needs folders"},
+		"a path to read as":  {"readers:\n  - {tool: a, files: [a.yml], kind: entry-folders, folders: d, extensions: [.yml], read_as: d/r.yml}\n", "needs folders"},
+		"a refused not text": {"readers:\n  - {tool: a, files: [a.yml], kind: entry-folders, folders: d, extensions: [.yml], read_as: r.yml, refused: [3]}\n", "is not a text"},
 	} {
 		r := readersFrom(t, tc.doc)
 		if len(r.Rows) != 0 || !strings.Contains(r.Refused, tc.want) {

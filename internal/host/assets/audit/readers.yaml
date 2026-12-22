@@ -5,6 +5,12 @@
 #               are the tool's plugin's answer
 #   toml-keys   a key of a TOML document
 #   task-names  a key is a task the file must define
+#   entry-folders
+#               entries, in the files of the folders the config's list at
+#               folders names: every file of extensions below them, joined as
+#               the documents of one file named read_as, which the tool's
+#               plugin reads. A config that sets a key of refused is not
+#               checked
 #   yaml-keys   a key of a release tool's YAML file; a repo with no such file
 #               has no finding, the tool being its own choice
 #   os-files    the Go files that name an operating system, outside the folders
@@ -116,6 +122,18 @@ readers:
   - tool: eslint
     files: [eslint.config.js, eslint.config.mjs, eslint.config.cjs, eslint.config.ts, eslint.config.mts, eslint.config.cts]
     kind: entries
+  # ast-grep 0.51.0 reads sgconfig.yml, else sgconfig.yaml, and every .yml and
+  # .yaml rule file below each folder of ruleDirs, one id in all of them once:
+  # hidden files too, hidden folders and linked files not, nor what a
+  # .gitignore in the folder leaves out. With customLanguages it loads a
+  # library. Its plugin reads one file of rules, rules.yml.
+  - tool: ast-grep
+    files: [sgconfig.yml, sgconfig.yaml]
+    kind: entry-folders
+    folders: ruleDirs
+    extensions: [.yml, .yaml]
+    read_as: rules.yml
+    refused: [customLanguages]
   - tool: gitleaks
     files: [.gitleaks.toml]
     kind: toml-keys

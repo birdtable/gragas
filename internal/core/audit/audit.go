@@ -118,6 +118,9 @@ const (
 	// KindEntries reads a key as an entry of the tool's config that must be
 	// on, the entries being the tool's plugin's answer.
 	KindEntries = "entries"
+	// KindEntryFolders is KindEntries over the files of the folders a config
+	// names (readEntryFolders).
+	KindEntryFolders = "entry-folders"
 	// KindTOMLKeys reads a key of a TOML document.
 	KindTOMLKeys = "toml-keys"
 	// KindTaskNames reads a key as a task the file must define.
@@ -146,6 +149,10 @@ const (
 // os-files and os-boundary kinds, the keys of the config's lists of files
 // that only a project of the kind SlotKind spares: each list holds "$all"
 // alone in any other project, and something more in one of that kind.
+// Folders, Extensions, ReadAs and Refused are the entry-folders kind's: the
+// config's key that lists the folders, the extensions of the files read from
+// them, the file name the tool's plugin reads their joined text as, and the
+// keys a config may not set and be read.
 type Source struct {
 	Tool     string
 	Files    []string
@@ -153,6 +160,11 @@ type Source struct {
 	Host     string
 	Slots    []string
 	SlotKind string
+
+	Folders    string
+	Extensions []string
+	ReadAs     string
+	Refused    []string
 }
 
 // Takes is whether b is one of the source's bindings: one of its tool, and,
@@ -256,6 +268,8 @@ func readerOf(kind string) (reader, bool) {
 	switch kind {
 	case KindEntries:
 		return readEntries, true
+	case KindEntryFolders:
+		return readEntryFolders, true
 	case KindTOMLKeys:
 		return neverHalts(readTOMLKeys), true
 	case KindTaskNames:
@@ -326,7 +340,7 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 	}
 	slices.SortStableFunc(bs, func(x, y Binding) int { return strings.Compare(x.Rule, y.Rule) })
 	for _, b := range bs {
-		if b.Off && src.Kind != KindEntries {
+		if b.Off && src.Kind != KindEntries && src.Kind != KindEntryFolders {
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: b.Rule + " binds " + b.Key + " off, and only a plugin's entries tell an entry that is off"})
 			continue
 		}

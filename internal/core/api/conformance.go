@@ -110,7 +110,8 @@ func partsIn(raw string) []string {
 func sourcesOf(rs []Reader) []audit.Source {
 	out := make([]audit.Source, len(rs))
 	for i, r := range rs {
-		out[i] = audit.Source{Tool: r.Tool, Files: r.Files, Kind: r.Kind, Host: r.Host, Slots: r.Slots, SlotKind: r.SlotKind}
+		out[i] = audit.Source{Tool: r.Tool, Files: r.Files, Kind: r.Kind, Host: r.Host, Slots: r.Slots, SlotKind: r.SlotKind,
+			Folders: r.Folders, Extensions: r.Extensions, ReadAs: r.ReadAs, Refused: r.Refused}
 	}
 	return out
 }
