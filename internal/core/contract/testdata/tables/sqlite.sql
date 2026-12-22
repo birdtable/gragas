@@ -239,6 +239,12 @@ CREATE TABLE IF NOT EXISTS rules (
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+CREATE TABLE IF NOT EXISTS saved_queries (
+  name TEXT NOT NULL CHECK (name <> ''),
+  description TEXT NOT NULL CHECK (description <> ''),
+  sql TEXT NOT NULL CHECK (sql <> ''),
+  PRIMARY KEY (name)
+) STRICT;
 CREATE TABLE IF NOT EXISTS scope_tags (
   scope_id TEXT NOT NULL,
   tag_id TEXT NOT NULL,

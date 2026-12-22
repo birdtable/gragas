@@ -33,7 +33,7 @@ func Tables() []ddl.Table {
 		tools(), exampleTargets(), bindings(), bindingOptions(),
 		documentTags(), documentScopes(),
 		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(),
-		reports(), settings(),
+		reports(), savedQueries(), settings(),
 	}
 }
 
