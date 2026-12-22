@@ -2166,11 +2166,68 @@ func (e Code) Valid() bool {
 	return false
 }
 
+// Refusal is a message or part of one of plugin contract 2.
+type Refusal struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Refusal) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["path"] = canon.String(x.Path)
+	o["message"] = canon.String(x.Message)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Refusal) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Refusal) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "path", "message"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["path"]
+		if !ok {
+			return fault(p, "has no member path")
+		}
+		s1, err := text(m, pointer(p, "path"), 0, 1024, nil)
+		if err != nil {
+			return err
+		}
+		x.Path = s1
+	}
+	{
+		m, ok := o["message"]
+		if !ok {
+			return fault(p, "has no member message")
+		}
+		s1, err := text(m, pointer(p, "message"), 1, 2048, nil)
+		if err != nil {
+			return err
+		}
+		x.Message = s1
+	}
+	return nil
+}
+
 // Error is a message or part of one of plugin contract 2.
 type Error struct {
 	Code    Code    `json:"code"`
 	Message string  `json:"message"`
 	Path    *string `json:"path"`
+	// Refusals is every refusal of a preset, the first one met first, then the rest sorted by path, then message, as text (/entries/10 before /entries/2); only with code refused, of the preset op, to an engine that has the feature refusal-list. message and path are those of the first item. Past 100 the last message says how many are not listed.
+	Refusals []Refusal `json:"refusals"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -2181,6 +2238,9 @@ func (x Error) ToCanon() canon.Value {
 	o["message"] = canon.String(x.Message)
 	if x.Path != nil {
 		o["path"] = canon.String((*x.Path))
+	}
+	if x.Refusals != nil {
+		o["refusals"] = listOf(x.Refusals, func(x0 Refusal) canon.Value { return x0.ToCanon() })
 	}
 	return o
 }
@@ -2197,7 +2257,7 @@ func (x *Error) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "code", "message", "path"); err != nil {
+	if err := known(o, p, "code", "message", "path", "refusals"); err != nil {
 		return err
 	}
 	{
@@ -2235,6 +2295,21 @@ func (x *Error) read(v canon.Value, p string) error {
 			}
 			s = s1
 			x.Path = &s
+		}
+	}
+	{
+		m, ok := o["refusals"]
+		if ok {
+			a1, err := array(m, pointer(p, "refusals"), 0, 100)
+			if err != nil {
+				return err
+			}
+			x.Refusals = make([]Refusal, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.Refusals[i1].read(e1, index(pointer(p, "refusals"), i1)); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil

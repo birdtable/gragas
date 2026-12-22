@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -62,7 +63,12 @@ func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.Pr
 		mark = *in.Mark
 	}
 	return answer(ctx, o, plugin.OpPreset, in.ToCanon(), func(out []byte) (plugin.PresetResponse, error) {
-		return o.host.cfg.Codec.DecodePreset(out, mark)
+		res, err := o.host.cfg.Codec.DecodePreset(out, mark)
+		ce, ok := errors.AsType[*plugin.CallError](err)
+		if ok && ce.Refusals != nil && !slices.Contains(o.host.cfg.Features, plugin.FeatureRefusalList) {
+			return res, &plugin.AnswerError{Path: "/error/refusals", Why: "is a list, and the request did not say " + plugin.FeatureRefusalList}
+		}
+		return res, err
 	})
 }
 

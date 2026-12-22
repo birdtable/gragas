@@ -3,6 +3,7 @@
   "features": [
     "cache-vars",
     "off-entries",
+    "refusal-list",
     "tool-baseline"
   ]
 }

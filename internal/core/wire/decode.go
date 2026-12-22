@@ -307,7 +307,33 @@ func (c *Codec) envelope(data []byte, op plugin.Op, round int) (canon.Object, er
 	if e.Path != nil {
 		call.Path = *e.Path
 	}
+	if e.Refusals != nil {
+		if fault := listFault(op, call, e.Refusals); fault != nil {
+			return nil, fault
+		}
+		call.Refusals = e.Refusals
+	}
 	return nil, call
+}
+
+// listFault is why list is no list of the refusals of call, the answer of op,
+// nil for a good one: only a refused preset holds one, its first item is the
+// error's own message and path, and each path is held to the pointer's rule.
+// Its bounds are the schema's.
+func listFault(op plugin.Op, call *plugin.CallError, list []plugin.Refusal) error {
+	const at = "/error/refusals"
+	if op != plugin.OpPreset || call.Code != plugin.CodeRefused {
+		return &plugin.AnswerError{Path: at, Why: "is a list, which only a preset's refused holds"}
+	}
+	if len(list) == 0 || list[0].Message != call.Message || list[0].Path != call.Path {
+		return &plugin.AnswerError{Path: at, Why: "does not start with the error's own message and path"}
+	}
+	for i, r := range list {
+		if why := pointerFault(r.Path); why != "" {
+			return &plugin.AnswerError{Path: at + "/" + strconv.Itoa(i) + "/path", Why: why}
+		}
+	}
+	return nil
 }
 
 // asAnswer is err, a refusal of a generated FromCanon, as an AnswerError at
