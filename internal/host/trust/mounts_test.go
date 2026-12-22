@@ -255,3 +255,24 @@ func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 		t.Errorf("the refusal's entry = %d, %q; want the 1st and a reason that does not hold it", place, reason)
 	}
 }
+
+// TestEveryRefusalOfAMountEntryKeepsItsReason: each way go-files says it
+// refuses an entry is said as a reason of its own, and words not known here as
+// the fixed one, so no path of go-files's words is said.
+func TestEveryRefusalOfAMountEntryKeepsItsReason(t *testing.T) {
+	t.Parallel()
+	const other = "is refused as a mount"
+	for words, want := range map[string]string{
+		", which is not an absolute, clean path":                "is not an absolute, clean path",
+		", which names nothing":                                 "names nothing",
+		", and a name above it is not one only root may change": "is below a name that is not one only root may change",
+		", a link any account may change":                       "is a link, which any account that can change it points at another disk",
+		", whose mount cannot be told":                          "is on a mount that cannot be told",
+		", which is no mount's root: it names a disk":           "is no mount's root: it names the disk beneath it, and lends that disk a pass",
+		": /secretfolder is something new":                      other,
+	} {
+		if got := entryReason(words); got != want {
+			t.Errorf("entryReason(%q) = %q, want %q", words, got, want)
+		}
+	}
+}
