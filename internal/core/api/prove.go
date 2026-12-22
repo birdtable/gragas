@@ -32,7 +32,9 @@ type ProveAsk struct {
 	// minimum engine of the tested set the grid proposes.
 	MinimumEngine string
 	// Run is the journal id of the run; an empty one is made from the clock.
-	Run   string
+	Run string
+	// Level is the level the cases are run at. An example with the name of a
+	// config file its tool runs as code is run sandboxed whatever it is.
 	Level model.Level
 	// LevelNamed is that --level was given: at the isolated level a tool that
 	// loads from a folder of the project is run only then.
@@ -196,6 +198,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 		return out, fmt.Errorf("plan the jobs: %w", err)
 	}
 	w := proveWriting{p: p, ask: ask, rep: rep, served: served, stuck: map[string]string{}}
+	jobs = w.byName(jobs)
 	if err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return out, err
 	}

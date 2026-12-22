@@ -127,11 +127,12 @@ func seedGridAssets(t *testing.T, w *porttest.World) {
 // sidedSteps is the world's Steps with the run's output by side: proof.Run
 // prepares the good side of a batch first and the bad side second, so an odd
 // runner bound is a good side, answered with nothing, and an even one a bad
-// side, answered with bad.
+// side, answered with bad. scopes is what each runner was bound with.
 type sidedSteps struct {
 	port.Steps
-	bad   string
-	bound int
+	bad    string
+	bound  int
+	scopes []plugin.Scope
 }
 
 func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner, error) {
@@ -140,6 +141,7 @@ func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner
 		return nil, err
 	}
 	s.bound++
+	s.scopes = append(s.scopes, sc)
 	out := ""
 	if s.bound%2 == 0 {
 		out = s.bad

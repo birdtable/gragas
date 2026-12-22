@@ -69,7 +69,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 		lead = append(lead, model.DryRunFooter{Flag: applyFlag})
 		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
 	}
-	lead := append(s.linked(got), s.unserved(got)...)
+	lead := s.proveLead(got)
 	lead = append(lead, proveTable(coreapi.ProofRows(got.Cells, got.Names))...)
 	what := fmt.Sprintf("%s run, %s kept", model.Plural(got.Run, "case"), model.Plural(got.Kept, "cell"))
 	switch {
@@ -97,7 +97,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 // machine cannot run, and the one file the run writes (architecture.md: a
 // report write's plan is the file set).
 func (s *session) provePlan(got coreapi.Proved) []model.Block {
-	lead := append(s.linked(got), s.unserved(got)...)
+	lead := s.proveLead(got)
 	if len(got.Planned) > 0 {
 		var cases []string
 		for _, pc := range got.Planned {
@@ -109,6 +109,12 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 		lead = append(lead, model.Note{Text: model.Plural(got.Kept, "cell") + " kept as it stands"})
 	}
 	return append(lead, model.Heading{Text: "what is written where"}, model.List{Items: []string{s.change("write", got.File)}})
+}
+
+// proveLead is what the plan and the end of a run each say first: the linked
+// tools, the raised examples and the tools this machine cannot run.
+func (s *session) proveLead(got coreapi.Proved) []model.Block {
+	return slices.Concat(s.linked(got), raisedNotes(got), s.unserved(got))
 }
 
 // linked notes each tool whose cases link a folder of the project, and for
@@ -127,6 +133,21 @@ func (s *session) linked(got coreapi.Proved) []model.Block {
 				"--level sandboxed holds it where this system has a sandbox, and --level isolated runs it as it is"
 		}
 		out = append(out, model.Note{Text: text})
+	}
+	return out
+}
+
+// raisedNotes notes, once, each example run at the sandboxed level for its
+// name.
+func raisedNotes(got coreapi.Proved) []model.Block {
+	var out []model.Block
+	told := map[[2]string]bool{}
+	for _, c := range got.Planned {
+		if c.Raised == "" || told[[2]string{c.Tool, c.Raised}] {
+			continue
+		}
+		told[[2]string{c.Tool, c.Raised}] = true
+		out = append(out, model.Note{Text: c.Tool + ": the example at " + c.Raised + " has the name of a config file the tool runs as code, so it is run at the sandboxed level"})
 	}
 	return out
 }
