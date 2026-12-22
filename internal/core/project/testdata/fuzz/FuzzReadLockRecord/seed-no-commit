@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"files\":[],\"fingerprint\":\"0\",\"format\":1,\"plugins\":[],\"release\":\"0\",\"tools\":[],\"version\":\"0.0.0\"}\n")

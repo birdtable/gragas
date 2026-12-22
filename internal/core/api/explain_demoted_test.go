@@ -3,7 +3,7 @@ package coreapi
 import (
 	"testing"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/gragas/internal/model"
 )

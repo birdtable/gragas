@@ -66,11 +66,11 @@ func rulebookKeys() []string { return []string{"name", "source", "kind", "format
 
 // ParseRulebookIndex reads an index. The file is read as every project file is (one
 // reader, strict YAML, the format key judged first), and holds format and
-// rulebooks, a list of entries. An entry needs a name (lower case letters,
-// digits and hyphens, starting with a letter, no name twice), a source, a
-// kind (written as a name is), format (a whole number from 1) and latest
-// (major.minor.patch); health is a mapping of name to number, and may be
-// left out, which reads as none published. file names the file in a refusal.
+// rulebooks, a list of entries, both required. An entry needs a name (lower
+// case letters, digits and hyphens, starting with a letter, no name twice), a
+// source, a kind (written as a name is), format (a whole number from 1) and
+// latest (major.minor.patch); health is a mapping of name to number, and may
+// be left out, which reads as none published. file names the file in a refusal.
 func ParseRulebookIndex(file string, data []byte) (RulebookIndex, error) {
 	r := reader{file: file, name: "the index"}
 	if len(data) > MaxRulebookIndex {
@@ -82,6 +82,7 @@ func ParseRulebookIndex(file string, data []byte) (RulebookIndex, error) {
 	}
 	f := r.fields(m, "")
 	var out RulebookIndex
+	f.missing("rulebooks", true)
 	for _, row := range f.rows("rulebooks", rulebookKeys(), rowName("rulebook", "name")) {
 		e := RulebookEntry{
 			Name: row.str("name", true), Source: row.str("source", true), Kind: row.str("kind", true),

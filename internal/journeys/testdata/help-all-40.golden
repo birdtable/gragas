@@ -123,9 +123,7 @@ $ gragas --help --all
 
   USAGE
 
-
     gragas [command] [--flags]
-
 
   COMMANDS
 
@@ -163,8 +161,6 @@ $ gragas --help --all
                          project's pin
                          or a rulebook's
                          parent names
-    help [command]       Help about any
-                         command
     init [--flags]       Set up a
                          project or a
                          rulebook

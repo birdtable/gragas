@@ -565,7 +565,7 @@ type Remote interface {
 	// as it is, never with the cache's.
 	TipFile(ctx context.Context, from, path string) (model.TipFile, error)
 	// Sum answers go-files' treesum digest of the tree at root, a folder
-	// Medium.Release or Medium.Held answered, as treesum gives it ("t2:" and 64 lowercase
+	// Medium.Release or Medium.Held answered, or a Sandbox.Prepare's Root, as treesum gives it ("t2:" and 64 lowercase
 	// hex digits): every folder, file and link but .git, by path, in path
 	// order, a file by the sha256 of its bytes. An empty tree has a sum of its
 	// own. A tree treesum refuses, or one past the adapter's caps, is an error.

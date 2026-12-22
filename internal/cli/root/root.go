@@ -17,8 +17,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-run/version"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/config"

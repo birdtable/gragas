@@ -5,8 +5,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-shell/shell"
 
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"

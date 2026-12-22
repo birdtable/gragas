@@ -68,9 +68,7 @@ $ gragas --help
 
   USAGE
 
-
     gragas [command] [--flags]
-
 
   COMMANDS
 
@@ -86,7 +84,6 @@ $ gragas --help
                                           holds it
     fetch [--flags]                       Fetch the rulebook release a project's
                                           pin or a rulebook's parent names
-    help [command]                        Help about any command
     init [--flags]                        Set up a project or a rulebook
     journal [command]                     List, recover or restore runs that
                                           wrote here
