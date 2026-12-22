@@ -18,8 +18,7 @@
 #             host's started behind the network block (supply.release.6).
 # hatch is run by go tool at the version tools/go.mod pins, as the hooks run it, and it fetches
 # goreleaser held to the sha256 tools.yaml pins. No cache is restored.
-# Run from the root of the tag's checkout, with TAG (the v* tag) set, as go-release sets it; engine needs
-# no TAG, and refuses one that VERSION does not name.
+# Run from the root of the tag's checkout, with VERSION and TAG set as go-release sets them (below).
 # internal/release_workflow_test.go holds this file.
 set -euo pipefail
 
@@ -30,24 +29,28 @@ GOWORK=off
 GOTOOLCHAIN=local
 export SYSTEMS GOFLAGS GOWORK GOTOOLCHAIN
 
-# A dry run (go-release's dry-run input) has no tag: DRY_RUN is set and VERSION is 0.0.0-dry.<sha7>, the
-# version goreleaser's snapshot names its archives with (.goreleaser.yaml's snapshot.version_template).
+# The version, read here and nowhere below, in the two forms go-release gives it. On a tag VERSION is the
+# tag itself, v and all: vX.Y.Z or vX.Y.Z-rc.N. A dry run (go-release's dry-run input) has no tag: DRY_RUN
+# is set and VERSION is 0.0.0-dry.<sha7>, the version goreleaser's snapshot names its archives with
+# (.goreleaser.yaml's snapshot.version_template). Any other form is refused. TAG is what the binary calls
+# itself, with one v. go-release may run engine in a container that is not given TAG, so engine alone does
+# without one; a TAG that VERSION does not name is refused.
+: "${VERSION:?VERSION is not set}"
 if [ -n "${DRY_RUN:-}" ]; then
-  TAG="v${VERSION:?a dry run names no VERSION}"
-elif [ "${1:-}" = engine ]; then
-  # go-release may run engine in a container that is not given TAG, so engine takes the tag from VERSION.
-  want="v${VERSION:?VERSION is not set}"
-  [ "${TAG:-$want}" = "$want" ] || { echo "release-build.sh: TAG is $TAG and VERSION names $want"; exit 1; }
-  TAG=$want
+  [[ $VERSION =~ ^0\.0\.0-dry\.[0-9a-f]{7}$ ]] || { echo "release-build.sh: a dry run's VERSION is $VERSION, not 0.0.0-dry.<sha7>"; exit 1; }
+  TAG="v$VERSION"
 else
+  [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "release-build.sh: a tag's VERSION is $VERSION, not vX.Y.Z or vX.Y.Z-rc.N"; exit 1; }
+  [ "${1:-}" != engine ] || TAG=${TAG:-$VERSION}
   : "${TAG:?TAG names no tag}"
+  [ "$TAG" = "$VERSION" ] || { echo "release-build.sh: TAG is $TAG and VERSION is $VERSION"; exit 1; }
 fi
 
 case "${1:-}" in
   engine)
-    : "${TARGET:?TARGET names no target}" "${VERSION:?VERSION is not set}"
+    : "${TARGET:?TARGET names no target}"
     here="$(go env GOOS)_$(go env GOARCH)"
-    [ "$TARGET" = "$here" ] || { echo "release-build.sh: the engine of $TARGET runs on a runner of $TARGET, not $here"; exit 1; }
+    [ "$TARGET" = "$here" ] || { echo "release-build.sh: $TAG: the engine of $TARGET runs on a runner of $TARGET, not $here"; exit 1; }
     root=$(pwd)
     case "$here" in
       windows_*) root=$(pwd -W 2>/dev/null || pwd) ;;
@@ -67,14 +70,14 @@ case "${1:-}" in
       linux_*) ext="-Wl,--build-id=none"; ldd --version | sed -n 1p ;; # sed reads it all: head leaves early, and pipefail reds ldd's SIGPIPE
       darwin_*)
         ext=""
-        id=$(printf '%s' "v$VERSION $(git rev-parse HEAD) $here" | shasum -a 256)
+        id=$(printf '%s' "$TAG $(git rev-parse HEAD) $here" | shasum -a 256)
         uuid="-B 0x${id:0:32}"
         ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;
     esac
     out=".tools/engine/$here/gragas$(go env GOEXE)"
     go build -trimpath -buildvcs=false \
-      -ldflags "-buildid= $uuid -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
+      -ldflags "-buildid= $uuid -X main.version=$TAG -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
       -o "$out" ./cmd/gragas
     # Started once, on its own system: a binary the system will not load is red here, on a dry run as on
     # a tag, before anything is archived or published.
