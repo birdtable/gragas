@@ -32,7 +32,7 @@ var readTable = regexp.MustCompile(`(?i)\b(?:FROM|JOIN)\s+([a-z_]+)`)
 func TestEveryTableAViewReadsIsPublishedOrAProjectFact(t *testing.T) {
 	t.Parallel()
 	known := slices.Clone(projectFactTables())
-	for _, tb := range contract.Tables() {
+	for _, tb := range append(contract.Tables(), contract.StandingTables()...) {
 		known = append(known, tb.Name)
 	}
 	for _, d := range link.Definitions() {

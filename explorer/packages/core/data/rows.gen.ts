@@ -1,7 +1,7 @@
-// Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl and of link.PageSets; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl and of link.PageWords; edits are lost, so edit the source and run task gen.
 import * as z from "zod";
 
-/** The page's rows.json: the version of the program that wrote it, and each set of rows: a page query's, or one the engine computes. */
+/** The page's rows.json: the version of the program that wrote it, and each page query's rows. */
 export const RowsDocument = z.strictObject({
   program: z.string(),
   rows: z.strictObject({
