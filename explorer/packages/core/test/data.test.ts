@@ -46,6 +46,7 @@ import {
   type Bundle,
   type Report,
 } from "./support.ts";
+import { bundleOf, rowsOf } from "./rows.ts";
 
 const served = documents();
 const server = setupServer(...fixtureHandlers(base, served));
@@ -142,10 +143,7 @@ describe("the inline script blocks", () => {
 
 describe("the page's rows", () => {
   const file = "rows.json";
-  const rows = {
-    program: "v1.2.0",
-    rows: { rulebook: [], "rule-prose": [], terms: [] },
-  };
+  const rows = { ...rowsOf(bundleOf()), program: "v1.2.0" };
   const from = (value: unknown, program?: string): DataSource => ({
     base,
     inline: { read: (f) => (f === file ? JSON.stringify(value) : undefined) },
