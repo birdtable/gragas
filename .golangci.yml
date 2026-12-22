@@ -4131,7 +4131,7 @@ linters:
             - strings$
             - unicode$
             - github.com/birdtable/gragas
-            - github.com/birdtable/go-console/shell
+            - github.com/birdtable/go-shell/shell
             - github.com/birdtable/go-files/appdirs
           deny:
             - pkg: os
@@ -4231,13 +4231,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-console/ui is imported by internal/host/term only"
             - pkg: github.com/birdtable/go-console/ui/
               desc: "arch.ports.6: github.com/birdtable/go-console/ui is imported by internal/host/term only"
-        own-birdtable-go-console-shell:
+        own-birdtable-go-shell-shell:
           files: ["$all", "!**/internal/config/*.go", "!**/internal/cli/root/*.go", "!**/internal/core/api/*_test.go", "!**/cmd/gragas/*.go", "!**/internal/host/term/*.go", "!**/internal/host/tool/tool.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/trust/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
-            - pkg: github.com/birdtable/go-console/shell$
-              desc: "arch.ports.6: github.com/birdtable/go-console/shell is imported by internal/config only"
-            - pkg: github.com/birdtable/go-console/shell/
-              desc: "arch.ports.6: github.com/birdtable/go-console/shell is imported by internal/config only"
+            - pkg: github.com/birdtable/go-shell/shell$
+              desc: "arch.ports.6: github.com/birdtable/go-shell/shell is imported by internal/config only"
+            - pkg: github.com/birdtable/go-shell/shell/
+              desc: "arch.ports.6: github.com/birdtable/go-shell/shell is imported by internal/config only"
         own-birdtable-go-console-uitest:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/cli/root/*.go", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:

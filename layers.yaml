@@ -1102,7 +1102,7 @@ effects:
 # (arch.ports.6); pure marks one a pure package may import. A library with no
 # owner is imported nowhere in gragas. Test-only packages are exempt: the
 # journeys hold the lock and use go-console's test helpers. Each package of the
-# platform's libraries (go-files, go-run, go-console) is a row of its
+# platform's libraries (go-files, go-run, go-console, go-shell) is a row of its
 # own, with its one adapter package.
 external:
   - path: github.com/spf13/cobra
@@ -1161,7 +1161,7 @@ external:
     # The command tree reaches the kit only through the Draw function main
     # fills from host/term; no file of cli/root imports it
     # (TestNothingOfTheKitIsImported holds them).
-  - path: github.com/birdtable/go-console/shell
+  - path: github.com/birdtable/go-shell/shell
     owner: internal/config
     pure: true
     # The shell key and GRAGAS_SHELL are read by
