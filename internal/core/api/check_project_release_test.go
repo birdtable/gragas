@@ -161,6 +161,9 @@ func TestCheckFindsAToolOutsideTheTestedSet(t *testing.T) {
 			if c.finding && (f[0].Entity != "tool lint-a" || !strings.Contains(f[0].Msg, "lint-a 2.4.0") || !strings.Contains(f[0].Msg, "holds 2.5.0") || f[0].Fix == "") {
 				t.Errorf("finding = %+v, want lint-a 2.4.0 against 2.5.0, with a fix", f[0])
 			}
+			if got.Word() != model.Done || got.FailOn([]model.GateKind{model.GateInstalledFileDiffers, model.GateUpgradeOwed}) || got.FailOn([]model.GateKind{model.GateUntestedVersion}) != c.finding {
+				t.Errorf("the run ends %s; an untested version is no refusal, and fails only where fail-on names it", got.Word())
+			}
 			rows := notCheckedWith(got, "tool versions:")
 			if c.row != (len(rows) == 1) || len(rows) > 1 || c.row && (rows[0].Tool != "" || !strings.Contains(rows[0].Msg, "lint-a 2.4.0")) {
 				t.Errorf("tool version rows = %+v, want one naming lint-a 2.4.0 and no tool: %v", rows, c.row)

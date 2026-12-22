@@ -218,3 +218,118 @@ func TestPluginsThatCannotBeOpenedLeaveTheInstalledBuildNotChecked(t *testing.T)
 		t.Errorf("findings = %+v, want none that no build is installed", f)
 	}
 }
+
+// TestCheckSaysThatAnInstalledBuildIsAtAnotherReleaseThanTheLock: an installed
+// build whose own manifest gives another version than the lock's is one
+// upgrade-owed that names both, and none of its files is held to a lock of
+// another release; a fail-on of that id fails on it and one of another does
+// not. A manifest that gives no version that can be read is no such finding:
+// the files are held to the lock, and the manifest is the one that differs.
+//
+// Risk: a dependency bumped with no upgrade run changes the rules the tools
+// hold, and check passes. Planted: the compare in movedBuild taken out reports
+// each changed file and no upgrade owed.
+func TestCheckSaysThatAnInstalledBuildIsAtAnotherReleaseThanTheLock(t *testing.T) {
+	t.Parallel()
+	const manifest = installedAt + "/package.json"
+	for name, c := range map[string]struct {
+		installed, says, fix string // says is "" where the version is not one
+	}{
+		"past the lock":     {installed: "1.1.0", says: "the installed build is at 1.1.0, the lock at 1.0.0", fix: "accept the upgrade plan to release 1.1.0"},
+		"behind the lock":   {installed: "0.9.0", says: "the installed build is at 0.9.0, the lock at 1.0.0", fix: "install release 1.0.0, which the lock holds"},
+		"no order between":  {installed: "nightly", says: "the installed build is at nightly, the lock at 1.0.0", fix: "accept the upgrade plan to release nightly"},
+		"no version at all": {installed: "1.1.0 and more"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := installedFiles("1.0.0")
+			files["package.json"] = installedFiles(c.installed)["package.json"]
+			if c.says != "" {
+				files["presets/lint-a/a.json"] = "{\"k\":\"off\"}\n"
+			}
+			w, l, a := installedWorld(t, true, below(installedAt, files))
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			owed, differs := ofKind(got, model.GateUpgradeOwed), ofKind(got, model.GateInstalledFileDiffers)
+			if c.says == "" {
+				if len(owed) != 0 || len(differs) != 1 || differs[0].File != manifest {
+					t.Fatalf("findings = %+v, want the manifest alone, as a file that differs", got.Findings)
+				}
+				return
+			}
+			if len(owed) != 1 || len(differs) != 0 || owed[0].File != manifest || !strings.Contains(owed[0].Msg, c.says) || !strings.HasPrefix(owed[0].Fix, c.fix) {
+				t.Fatalf("findings = %+v, want one upgrade owed at %s saying %q, with the fix %q", got.Findings, manifest, c.says, c.fix)
+			}
+			if !got.FailOn([]model.GateKind{model.GateUpgradeOwed}) || got.FailOn([]model.GateKind{model.GateInstalledFileDiffers}) || got.Word() != model.Done {
+				t.Errorf("a fail-on of upgrade-owed must fail on it, one of another id must not, and the run is done")
+			}
+		})
+	}
+}
+
+// TestCheckHoldsEveryInstalledCopyOfAMonorepoToTheOneLock: two packages with a
+// copy each are both held, so an edit to the second is found; one copy that
+// two packages reach, by a link of each or placed above them, is held once; and
+// a package whose copy moved on is owed the upgrade while the other's is held.
+//
+// Risk: a monorepo's second copy is edited and only the first is read.
+// Planted: installedCopies made to stop at its first copy loses the second's
+// finding; its seen test taken out gives the shared copy's twice; nearestBuild
+// kept to the package's own folder says nothing of the one above.
+func TestCheckHoldsEveryInstalledCopyOfAMonorepoToTheOneLock(t *testing.T) {
+	t.Parallel()
+	const one, two, store = "apps/one/" + installedAt, "apps/two/" + installedAt, "store/rulebook"
+	edited := installedFiles("1.0.0")
+	edited["presets/lint-a/a.json"] = "{\"k\":\"off\"}\n"
+	join := func(parts ...map[string]string) map[string]string {
+		out := map[string]string{}
+		for _, p := range parts {
+			maps.Copy(out, p)
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		files         map[string]string
+		links         []string
+		differs, owed []string
+	}{
+		"both clean":         {files: join(below(one, installedFiles("1.0.0")), below(two, installedFiles("1.0.0")))},
+		"the second edited":  {files: join(below(one, installedFiles("1.0.0")), below(two, edited)), differs: []string{two + "/presets/lint-a/a.json"}},
+		"both edited":        {files: join(below(one, edited), below(two, edited)), differs: []string{one + "/presets/lint-a/a.json", two + "/presets/lint-a/a.json"}},
+		"one copy, linked":   {files: below(store, edited), links: []string{one, two}, differs: []string{one + "/presets/lint-a/a.json"}},
+		"one copy, above":    {files: below("apps/"+installedAt, edited), differs: []string{"apps/" + installedAt + "/presets/lint-a/a.json"}},
+		"the second moved":   {files: join(below(one, edited), below(two, installedFiles("1.1.0"))), differs: []string{one + "/presets/lint-a/a.json"}, owed: []string{two + "/package.json"}},
+		"one package has it": {files: below(two, edited), differs: []string{two + "/presets/lint-a/a.json"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			packages := map[string]string{"apps/one/.gragas/manifest.yaml": "format: 1\nparts: [go]\n", "apps/two/.gragas/manifest.yaml": "format: 1\nparts: [go]\n"}
+			w, l, a := installedWorld(t, true, join(packages, c.files))
+			l.Folder = ""
+			a.Files.Manifest = ".gragas/manifest.yaml"
+			a.OpenHistory = tracked(t, w, l, packages).OpenHistory
+			for _, at := range c.links {
+				w.Link(w.root, at, "../../../../"+store)
+			}
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			at := func(k model.GateKind) []string {
+				var out []string
+				for _, f := range ofKind(got, k) {
+					out = append(out, f.File)
+				}
+				return out
+			}
+			if d, o := at(model.GateInstalledFileDiffers), at(model.GateUpgradeOwed); !slices.Equal(d, c.differs) || !slices.Equal(o, c.owed) {
+				t.Errorf("files that differ %v and upgrades owed %v, want %v and %v", d, o, c.differs, c.owed)
+			}
+			if f := ofKind(got, model.GateNoBuildInstalled); len(f) != 0 {
+				t.Errorf("findings = %+v, want none that no build is installed", f)
+			}
+		})
+	}
+}

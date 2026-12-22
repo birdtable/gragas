@@ -200,8 +200,9 @@ const (
 	// GateArchived is a pin that names a rulebook the release marks archived:
 	// it takes no further changes.
 	GateArchived GateKind = "archived"
-	// GateUpgradeOwed is a lock that holds another release than the pin's: the
-	// pin moved and no upgrade's yes has moved the lock with it.
+	// GateUpgradeOwed is a lock that holds another release than the pin's, or
+	// than an installed build's: the pin or the package moved and no upgrade's
+	// yes has moved the lock with it.
 	GateUpgradeOwed GateKind = "upgrade-owed"
 	// GateInstalledFileDiffers is a file the lock holds a digest for that the
 	// project's copy holds with another digest, or does not hold: a file of the
