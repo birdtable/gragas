@@ -212,14 +212,14 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `adapters/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `profiles/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `rulebook/` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
-| `rulebook/ids.lock` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `rulebook/ids.lock` | a rulebook | every rule id issued, where the book has the file: `rule new` adds the new id and `validate` finds an id listed with no rule, or a rule not listed |
 | `rulebook/rules.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rulebook/parts.yaml` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rulebook/products.yaml` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rulebook/baseline.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rulebook/schema/rules-json.schema.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
 | `rules.json` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
-| `ids.lock` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
+| `ids.lock` | a rulebook | every rule id issued, where the book has the file: `rule new` adds the new id and `validate` finds an id listed with no rule, or a rule not listed |
 | `core/data` | the explorer workspace | a module of the workspace, named from its packages folder |
 | `core/selectors` | the explorer workspace | a module of the workspace, named from its packages folder |
 | `core/messages` | the explorer workspace | a module of the workspace, named from its packages folder |
