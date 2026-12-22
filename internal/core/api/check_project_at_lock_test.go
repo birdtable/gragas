@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // seedRelease makes release version of bookFrom: the book whose one rule
@@ -208,7 +209,9 @@ func TestABumpedPinsOwnReleaseIsHeldToTheWithdrawnList(t *testing.T) {
 // TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked: a lock at the
 // pin's release that holds the tag at one commit, while the tag names another
 // now, gives check a warning row naming both commits and the release, and the
-// run is checked as before; a tag still at the lock's commit gives none.
+// run is checked as before; a tag still at the lock's commit gives none. Either
+// way the check reads the release's bundle once, for the book, the placed files
+// and the warning alike.
 //
 // Risk: a maintainer who moves a release's tag changes which commit the
 // release is said to come from, and the project is told nothing of it.
@@ -225,7 +228,7 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
+			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n", ".gragas/presets/lint-a/own": "kept\n"}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 			// the release is read by the one path that reads a pinned release, so its bundle is a real one
 			bundleJSON := boundBundle(t, "1.1.0", "absent")
@@ -248,10 +251,14 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			files[".gragas/lock.json"] = lockJSON("example", "1.1.0", bundle, locked, sum)
 			w.Seed(string(l.Root), files)
 			w.Seed(releasesCache, nil)
-			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
+			reads := &bundleReads{Schema: w.Ports().Schema}
+			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: reads}
 			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if reads.n != 1 {
+				t.Errorf("the check read the release's bundle %d times, want once", reads.n)
 			}
 			var warned string
 			for _, n := range got.NotChecked {
@@ -267,4 +274,17 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			}
 		})
 	}
+}
+
+// bundleReads counts the bundles read through the contract's schemas.
+type bundleReads struct {
+	port.Schema
+	n int
+}
+
+func (r *bundleReads) Check(name string, doc []byte) ([]model.Problem, error) {
+	if strings.HasSuffix(name, "document-bundle.schema.json") {
+		r.n++
+	}
+	return r.Schema.Check(name, doc)
 }
