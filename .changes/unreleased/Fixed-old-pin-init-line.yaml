@@ -3,6 +3,7 @@ body: >-
   **The `gragas init` line printed for a `pin.yaml` no longer names the old version.** It named the version and the
   content hash of the old pin, a version made before `gragas release`, which `init` refuses. It now names the
   rulebook, the source, the parts and the kinds, and `init` plans the newest release. Where no `--version` was
-  given, the `--apply` line of that plan names the version it planned. Where the source holds no release made with
-  `gragas release`, `init`, `upgrade` and `fetch` now say that the rulebook's owner makes one first.
+  given, the `--apply` line of that plan names the version it planned. Run over a
+  `pin.yaml`, `init` and `upgrade` now end on the same `gragas init` line as `check`. Where the source holds no
+  release made with `gragas release`, `init`, `upgrade` and `fetch` now say that the rulebook's owner makes one first.
 time: 2026-12-22T13:10:00.000000000+01:00

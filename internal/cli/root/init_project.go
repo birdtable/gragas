@@ -21,8 +21,15 @@ import (
 
 const initProject = "gragas init --kind project"
 
-// alreadyPinned ends an init in a folder whose pin is not init's to change.
+// alreadyPinned ends an init in a folder whose pin is not init's to change. A
+// pin left in YAML ends it as it ends check: with the way to set the project
+// up again.
 func (s *session) alreadyPinned() int {
+	if here, err := s.p.World.Tree.Open(""); err == nil {
+		if old := coreapi.OldPin(s.p.World, string(here)); old != nil {
+			return s.end(ending{word: model.NotReady, what: coreapi.Reason(old), next: cmp.Or(coreapi.OldPinNext(old, "gragas check", s.line), "gragas status")})
+		}
+	}
 	return s.end(ending{word: model.NotReady, what: "already pinned: this folder follows a rulebook", next: "gragas status"})
 }
 
