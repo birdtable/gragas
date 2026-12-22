@@ -350,7 +350,7 @@ CREATE TABLE IF NOT EXISTS rules (
   statement TEXT NOT NULL CHECK (statement <> ''),
   strength TEXT NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status TEXT NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
-  origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  origin TEXT NOT NULL CHECK (origin IN ('authored', 'imported', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
   zero_by TEXT CHECK (zero_by <> ''),
@@ -361,7 +361,7 @@ COMMENT ON COLUMN rules.rule_id IS E'the rule''s own name';
 COMMENT ON COLUMN rules.statement IS E'what the rule says';
 COMMENT ON COLUMN rules.strength IS E'how binding the rule is';
 COMMENT ON COLUMN rules.status IS E'where it is in its life';
-COMMENT ON COLUMN rules.origin IS E'written for this rulebook, or carried from an older one';
+COMMENT ON COLUMN rules.origin IS E'written for this rulebook, carried from an older one, or borrowed from an import';
 COMMENT ON COLUMN rules.replaced_by_rule_id IS E'the rule that replaces this one, when it is retired';
 COMMENT ON COLUMN rules.review_by IS E'the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding';
 COMMENT ON COLUMN rules.zero_by IS E'the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding';

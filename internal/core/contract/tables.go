@@ -199,7 +199,7 @@ func rules() ddl.Table {
 			required("statement", "what the rule says"),
 			oneOf("strength", "how binding the rule is", "must", "should", "may"),
 			oneOf("status", "where it is in its life", "active", "proposed", "trial", "retired"),
-			oneOf("origin", "written for this rulebook, or carried from an older one", "authored", "migrated"),
+			oneOf("origin", "written for this rulebook, carried from an older one, or borrowed from an import", "authored", "imported", "migrated"),
 			optional("replaced_by_rule_id", "the rule that replaces this one, when it is retired"),
 			optional("review_by", "the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding"),
 			optional("zero_by", "the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding"),

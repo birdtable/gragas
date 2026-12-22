@@ -228,7 +228,7 @@ CREATE TABLE IF NOT EXISTS rules (
   statement TEXT NOT NULL CHECK (statement <> ''),
   strength TEXT NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status TEXT NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
-  origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  origin TEXT NOT NULL CHECK (origin IN ('authored', 'imported', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
   zero_by TEXT CHECK (zero_by <> ''),
