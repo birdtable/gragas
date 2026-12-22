@@ -1,0 +1,5 @@
+{"description":"the layer of the rulebook a package draws on","dimension_id":"layer","when_missing":"nothing"}
+{"description":"a part of a layer","dimension_id":"part","when_missing":"nothing"}
+{"description":"what a part's rules are about","dimension_id":"concern","when_missing":"nothing"}
+{"description":"the language a file is written in","dimension_id":"language","when_missing":"nothing"}
+{"description":"what a package is built on","dimension_id":"framework","when_missing":"nothing"}
