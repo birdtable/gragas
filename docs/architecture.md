@@ -348,7 +348,7 @@ Five kinds of input come from a program or a repository the engine does not cont
 | a report file | the fidelity finding kinds the report states, `fail-on` | free text, names |
 | a signals batch | the counts it carries | everything else |
 
-A syntax-tree test over `link`, `proof`, `project`, `release`, `coreapi` and `contract`, which reads every document first, fails a condition, a switch or its case, a comparison or a map key that reads a display-only field, and carries a planted read that must fail [arch.ports.19, gates.plants.1]. It type-checks each context against the contract types' export data, and fails a context that `layers.yaml` does not list, or that does not type-check. The decision is A46.
+A syntax-tree test over `link`, `proof`, `project`, `release`, `coreapi`, `contract` and `publish`, which reads every document first, fails a condition, a switch or its case, a comparison or a map key that reads a display-only field, and carries a planted read that must fail [arch.ports.19, gates.plants.1]. It type-checks each context against the contract types' export data, and fails a context that `layers.yaml` does not list, or that does not type-check. The decision is A46.
 
 A second walk holds the project check to the hand-written types the same way: no condition of `project`, or of coreapi's `check_project` files, reads a field of `model` or `release` whose doc says "Display only", each step of the check is in a file the walk reads, and a planted read fails beside a clean control (`internal/display_fields_test.go`) [arch.ports.19, gates.plants.1].
 

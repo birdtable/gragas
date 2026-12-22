@@ -36,10 +36,11 @@ import (
 )
 
 // decidingContexts are the packages that decide on data from outside: the
-// four architecture 4.3 names and coreapi, and internal/core/contract, which
-// reads every document first.
+// four architecture 4.3 names and coreapi, internal/core/contract, which
+// reads every document first, and internal/core/publish, which decides what a
+// page of a docs export leaves out.
 func decidingContexts() []string {
-	return []string{"internal/core/link", "internal/core/proof", "internal/core/project", "internal/core/release", "internal/core/api", "internal/core/contract"}
+	return []string{"internal/core/link", "internal/core/proof", "internal/core/project", "internal/core/release", "internal/core/api", "internal/core/contract", "internal/core/publish"}
 }
 
 // displayOnly is each package that selects a field of a contract type and
