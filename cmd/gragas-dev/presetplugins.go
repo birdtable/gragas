@@ -428,7 +428,7 @@ func ranFor(took, limit time.Duration) string {
 // run alone: a state folder its approvals are kept in, a settings file of its
 // own that names no file of the account's, and, for a member that fetches, a
 // cache folder the release is placed in. pins are the plugins tools.yaml pins,
-// held to plugins/lock.yaml; approve approves each by its pinned digest. done
+// held to plugins/lock.json; approve approves each by its pinned digest. done
 // takes the run's folder away.
 type approvedRun struct {
 	gragas, tmp string
@@ -445,7 +445,7 @@ type runOpts struct {
 	st         stamps
 }
 
-// newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.yaml
+// newApprovedRun reads the pins of tools.yaml at root and holds plugins/lock.json
 // to them, then makes the run's folders under a new folder named by prefix and
 // builds gragas from the module at src into it. cache moves the cache folder
 // too; where one variable moves both, the state folder already holds it. st
