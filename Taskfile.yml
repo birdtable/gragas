@@ -122,7 +122,7 @@ vars:
   # setting is a var each caller forwards (a test holds that every commit member does) and the file env: turns it into off.
   NO_NETWORK: "0"
   # Files go build, vet and test read besides the .go files: the embedded folders (a test names any new one).
-  EMBED_DIRS: internal/dev/templates/command internal/host/assets internal/host/term internal/config/vars_system.txt internal/port/contracttest/testdata
+  EMBED_DIRS: internal/dev/templates/command internal/host/assets internal/host/term internal/config/vars_system.txt internal/port/contracttest/testdata internal/scaletest/cases internal/scaletest/testdata
   GO_INPUTS: "'*.go' go.mod go.sum Taskfile.yml {{.EMBED_DIRS}}"
   EXPLORER_INPUTS: explorer presets/prettier tools.yaml .node-version Taskfile.yml
   # What the commit's four members read: the commit runs one only when a path of its inputs is staged (the commit's call
@@ -1160,24 +1160,22 @@ tasks:
         timeout: 40m
 
   # A squash's subject and body are in no commit until the merge writes them on main, so no scan of a branch reads
-  # them: the lander gives the file that holds them. The scan is secrets-scan's, over a commit made here that holds
-  # the file alone and that no ref names (an object left for git gc; no ref, index or work tree moves). An empty file
-  # would be a scan of nothing, so it is red.
+  # them: the lander gives the file that holds them. gragas-dev secrets-text reads it for secrets, as secrets-scan
+  # does, and for private text and listed names, as leak does at a push, which needs GRAGAS_NAMES_FILE. It is green
+  # only when both readings ran and found nothing. They read a commit that holds the text as its message and as a
+  # file, in a temporary repository made for the run and removed after it, a red run's too: nothing is written to
+  # this clone. A missing or empty file would be a reading of nothing, so it is red. No tier's tools-check is before it,
+  # so it holds the two programs it runs, both from TOOLS and neither from PATH, to their pins itself.
   secrets-text:
-    desc: "The secret scan over one text file that no commit holds, a squash's subject and body: TEXT=<absolute path>"
+    desc: "Secrets, private text and listed names in one text file that no commit holds, a squash's subject and body: TEXT=<absolute path>"
     requires:
       vars: [TEXT]
+    deps: [gate-build]
     cmds:
-      - cmd: |
-          set -eu
-          text={{shellQuote .TEXT}}
-          [ -s "$text" ] || { echo "secrets-text: there is no text to scan: $text is missing or empty" >&2; exit 1; }
-          export GIT_AUTHOR_NAME=gate GIT_AUTHOR_EMAIL=gate@localhost GIT_COMMITTER_NAME=gate GIT_COMMITTER_EMAIL=gate@localhost
-          blob=$(git -C "{{.SECRETS_DIR}}" hash-object -w --stdin < "$text")
-          tree=$(printf '100644 blob %s\tsquash.txt\n' "$blob" | git -C "{{.SECRETS_DIR}}" mktree)
-          commit=$(git -C "{{.SECRETS_DIR}}" commit-tree -m "the text to scan" "$tree")
-          "{{.TOOLS}}/task{{exeExt}}" secrets-scan SCAN="$commit" SECRETS_DIR="{{.SECRETS_DIR}}"
-        timeout: 3m
+      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin "{{.TOOLS}}" --go hatch,gitleaks'
+        timeout: 1m
+      - cmd: '{{.GATE}} secrets-text --tools "{{.TOOLS}}" -C "{{.ROOT_DIR}}" -- {{shellQuote .TEXT}}'
+        timeout: 11m
 
   # ---- pre-push members ----
 

@@ -31,7 +31,7 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
-	source := newBuiltSource(t, env, true)
+	source := newPlacingSource(t, env)
 	built := source.release(t, "")
 	want := built.files[releasedPreset]
 	if want == "" {
@@ -119,7 +119,7 @@ func TestPresetInAProjectWhoseReleasePlacesNothingEndsNotReady(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
-	source := newBuiltSource(t, env, false)
+	source := newBuiltSource(t, env)
 	built := source.release(t, "")
 	dir := newFolder(t)
 	ends(t, "init --apply", run(t, dir, env, append(source.initArgs(built), "--apply")...), 0, "done")

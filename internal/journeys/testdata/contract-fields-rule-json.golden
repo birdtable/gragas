@@ -45,7 +45,7 @@ $ gragas contract fields rule --json
     },
     {
       "name": "exemptions[].path",
-      "type": "textOrEmpty",
+      "type": "pathOrEmpty",
       "since": "1.0",
       "default": "\"\""
     },
