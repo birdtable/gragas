@@ -32,7 +32,7 @@ left:
     count: 2
     catch: ticket
     ticket: "the whole-tree lint member fails on an exclusion that no longer matches"
-    why: "linters.exclusions.warn-unused with the whole-tree lint member failing on its warning; no member holds it today"
+    why: "warn-unused is set, and golangci-lint names a dead exclusion but ends 0 on that warning; no member fails on it today"
   - class: "a suppression left behind once its finding is gone"
     count: 2
     catch: test

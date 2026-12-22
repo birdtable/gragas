@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+  **A failed recovery prints the fix of a folder that is not trusted.** Where
+  `gragas journal recover --apply` fails on a folder others can change, and the
+  fix takes two commands or more, the commands are now printed, one a line. In
+  `--json` they are in `hint` and `next`. No field is added.
+time: 2026-12-22T12:30:00.00000Z

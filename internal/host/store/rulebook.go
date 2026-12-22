@@ -101,7 +101,7 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 // private folder once the handle that wrote is closed, before the file is
 // opened for reading.
 func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile, keep func(dir string)) (rb port.Rulebook, err error) {
-	dir, remove, err := trust.FreshFolder(nil, "store-")
+	dir, remove, err := trust.FreshFolder(nil, nil, "store-")
 	if err != nil {
 		return nil, fmt.Errorf("store: load: the private folder: %w", err)
 	}

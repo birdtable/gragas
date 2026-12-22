@@ -5,6 +5,7 @@
 import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
 import type { ReactElement, ReactNode } from "react";
+import { usePortalHome } from "../portal-home.ts";
 import { say } from "../say.ts";
 import "../base.css";
 import "./filter-sheet.css";
@@ -27,8 +28,9 @@ export function FilterSheet({
   onClose,
   children,
 }: FilterSheetProps): ReactElement {
+  const [anchor, home] = usePortalHome();
   return (
-    <div data-part="filter-sheet">
+    <div data-part="filter-sheet" ref={anchor}>
       <Button
         data-region="trigger"
         className="gr-button gr-target"
@@ -48,7 +50,7 @@ export function FilterSheet({
           if (!next) onClose();
         }}
       >
-        <Dialog.Portal>
+        <Dialog.Portal container={home}>
           <Dialog.Backdrop className="gr-sheet-backdrop" />
           <Dialog.Popup
             data-part="filter-sheet"

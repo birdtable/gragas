@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  **`gragas upgrade` lists the releases of a repository on this machine on Windows.** A pin writes a path
+  with forward slashes. The release was fetched from such a path, but the list of releases was refused as
+  "not an absolute, clean path", so the upgrade was not planned.
+time: 2026-12-22T10:30:00.00000Z

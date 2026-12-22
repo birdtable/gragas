@@ -16,10 +16,12 @@ import (
 // TestARecoveryThatRolledNothingBackIsNotDone: run r1 is open, and the
 // journal cannot roll it back. In a root another account owns, journal
 // recover --apply ends refused, with whose folder it is and the line to type;
-// on any other error it ends failed, with the error. Either way a.txt and the
-// open run stay as they were, and under --json the document's word is the
-// exit code's. Risk: "done: no run was open, and nothing was changed" over a
-// run that is still open.
+// on any other error it ends failed, with the error, and the steps of a fix
+// that takes two are lines of their own. Either way a.txt and the open run stay
+// as they were, and under --json the document's word is the exit code's.
+// Risk: "done: no run was open, and nothing was changed" over a run that is
+// still open, or a folder that is not trusted and no line to type.
+// Planted: the ending made without the steps.
 func TestARecoveryThatRolledNothingBackIsNotDone(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -39,6 +41,12 @@ func TestARecoveryThatRolledNothingBackIsNotDone(t *testing.T) {
 			err:  errors.New("no space is left"),
 			word: model.Failed, code: exit.Failed,
 			says: []string{"still open", "no space is left"},
+		},
+		"a folder whose fix takes two steps": {
+			err:  twoSteps(),
+			word: model.Failed, code: exit.Failed,
+			says: []string{"still open", "others can write the state folder"},
+			next: "chmod o-w state\nchmod o-w above",
 		},
 	} {
 		for _, asJSON := range []bool{false, true} {
@@ -69,8 +77,15 @@ func TestARecoveryThatRolledNothingBackIsNotDone(t *testing.T) {
 					if r.Ended != string(tc.word) || data["word"] != string(tc.word) || r.Error == nil || r.Next != tc.next {
 						t.Errorf("the document ends %q, its data %v, next %q, error %+v; want %q and next %q", r.Ended, data["word"], r.Next, r.Error, tc.word, tc.next)
 					}
-				} else if j.sc.closing() != tc.word || !strings.Contains(j.sc.output(), tc.next) {
-					t.Errorf("want %q and the line %q; said:\n%s", tc.word, tc.next, said)
+				} else {
+					if j.sc.closing() != tc.word {
+						t.Errorf("want %q; said:\n%s", tc.word, said)
+					}
+					for step := range strings.SplitSeq(tc.next, "\n") {
+						if !strings.Contains(j.sc.output(), step) || strings.Contains(j.sc.output(), step+`\n`) {
+							t.Errorf("want the line %q, with no other joined to it; said:\n%s", step, said)
+						}
+					}
 				}
 				for _, says := range tc.says {
 					if !strings.Contains(said, says) {
