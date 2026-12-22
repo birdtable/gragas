@@ -4752,6 +4752,12 @@ linters:
         - pattern: ^os\.(Remove|RemoveAll)$
           pkg: ^os$
           msg: "arch.ports.24: outside a test, a file or a tree is removed with go-files' confine.Remove or RemoveAll"
+        - pattern: ^exec\.(Cmd\.(CombinedOutput|Env|Output|Run)|Env)$
+          pkg: ^os/exec$
+          msg: "arch.ports.24: outside a test, a program is run and its environment set through go-proc's proc.Run"
+        - pattern: ^os\.TempDir$
+          pkg: ^os$
+          msg: "arch.ports.24: outside a test, a scratch folder is one the caller gives, not the system's os.TempDir"
         - pattern: ^os\.File\.Chown$
           pkg: ^os$
           msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
@@ -5378,6 +5384,12 @@ linters:
       - path: _test\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: outside a test, a file or a tree is removed with go-files' confine\\.Remove"
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "arch\\.ports\\.24: outside a test, a program is run and its environment set"
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "arch\\.ports\\.24: outside a test, a scratch folder is one the caller gives"
       # filepath.EvalSymlinks is banned in the tests of host/fs and in every .go
       # file that is no test. RE2 has no lookahead, so "no test" is spelt as the
       # endings that are not _test.go.
