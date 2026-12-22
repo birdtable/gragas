@@ -180,14 +180,21 @@ func placed(g guide, anchors []string, cites []guideCite) (under [][]string, res
 	return under, rest
 }
 
-// guidePage is a guide's page and the ids of the rules it carries.
-func (b *docsBook) guidePage(g guide, read guideBooks) (model.DocsPage, []string, error) {
+// anchors are the anchors of the headings of g's sections, and every anchor
+// its page has taken for them and its title.
+func (g guide) anchors() (map[string]bool, []string) {
 	taken := map[string]bool{}
 	anchorOf(docsOneLine(g.Title), taken)
 	anchors := make([]string, len(g.Sections))
 	for i, s := range g.Sections {
 		anchors[i] = anchorOf(docsOneLine(s.Heading), taken)
 	}
+	return taken, anchors
+}
+
+// guidePage is a guide's page and the ids of the rules it carries.
+func (b *docsBook) guidePage(g guide, read guideBooks) (model.DocsPage, []string, error) {
+	taken, anchors := g.anchors()
 	under, rest := placed(g, anchors, read.cites[g.Source])
 	if len(rest) > 0 {
 		anchorOf(uncited, taken)

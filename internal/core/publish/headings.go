@@ -30,9 +30,7 @@ func headings(data []byte) []pageHeading {
 	var walk func(markdown.Node)
 	walk = func(n markdown.Node) {
 		if n.Kind == markdown.HeadingNode {
-			if text := strings.TrimSpace(nodeText(n)); text != "" {
-				out = append(out, pageHeading{level: n.Level, anchor: anchorOf(text, taken)})
-			}
+			out = append(out, pageHeading{level: n.Level, anchor: anchorOf(strings.TrimSpace(nodeText(n)), taken)})
 			return
 		}
 		for _, c := range n.Children {
@@ -53,10 +51,14 @@ func nodeText(n markdown.Node) string {
 	return b.String()
 }
 
+// anchorsOf are the anchors of a page: a heading of no letter or digit has
+// none to link to.
 func anchorsOf(data []byte) []string {
 	var out []string
 	for _, h := range headings(data) {
-		out = append(out, h.anchor)
+		if h.anchor != "" {
+			out = append(out, h.anchor)
+		}
 	}
 	return out
 }

@@ -305,6 +305,7 @@ layers:
       - context
       - errors
       - fmt
+      - net/url
       - regexp
       - slices
       - strconv

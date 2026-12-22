@@ -659,3 +659,5 @@ changes:
     reason: "the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental."
   - step: "6185f9788a0adf4d42d5e664d1024db1ea6d30f1f80fea0ffd11514cd315f29a"
     reason: "the docs export manifest lists the anchors of each page"
+  - step: "807739277837053e4982c8fd48c78387e5a297045596b60fdd76845b82ec4039"
+    reason: "model.DocsTarget, where a rule's page or a guide's section is published, experimental"

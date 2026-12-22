@@ -13,3 +13,15 @@ type DocsPage struct {
 	// by whoever digests Data and Source.
 	Rendering Rendering
 }
+
+// DocsTarget is where a rule's page, or a section of a guide, is published.
+type DocsTarget struct {
+	// Rule is set for a rule, Guide and Anchor for a section of a guide.
+	Rule   string
+	Guide  string
+	Anchor string
+	// URL is under the rulebook's docs base URL and Explorer under its
+	// explorer URL; each is "" where the rulebook gives no such address.
+	URL      string
+	Explorer string
+}
