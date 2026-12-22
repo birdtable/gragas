@@ -20,17 +20,6 @@ var ErrNotSelect = errors.New("the query is not one SELECT")
 // and says nothing of the rulebook.
 var ErrRulebookRefused = errors.New("the store refuses what it was handed")
 
-// QueryStopped is Rulebook.Select's error for a statement that was run and did
-// not answer: one the engine refuses, such as a table that is not there, or one
-// past a limit. Why says so to a person, on one line.
-type QueryStopped struct {
-	Why string
-	Err error
-}
-
-func (e *QueryStopped) Error() string { return e.Why }
-func (e *QueryStopped) Unwrap() error { return e.Err }
-
 // ErrClosed is what a method of a Rulebook answers after Close.
 var ErrClosed = errors.New("the store is closed")
 
@@ -88,7 +77,7 @@ type Rulebook interface {
 	// to its placeholders in order, or by name for a Named, and answers every
 	// row. A value of params is a value and never part of the text. Anything but one SELECT matches
 	// ErrNotSelect and runs nothing; a statement the store cannot run is a
-	// *QueryStopped, and answers no rows.
+	// *model.QueryStopped, and answers no rows.
 	Select(ctx context.Context, query string, params ...any) (model.StoreRows, error)
 	// Close releases the store. A second Close does nothing.
 	Close() error

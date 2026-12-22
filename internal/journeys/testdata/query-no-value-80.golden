@@ -1,0 +1,10 @@
+$ gragas query SELECT rule_id FROM rules WHERE strength = $s
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    the query was not run; check that each $name in it has a value and
+  that each value has its $name: store: select: query: incorrect argument count
+  for command: have 0 want 1
+    gragas query --help
+--- stderr

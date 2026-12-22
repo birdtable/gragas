@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
@@ -115,16 +114,21 @@ func maskQueryErr(names *format.Names, err error) error {
 // first, and any other is the engine's own.
 func storeNotReady(err error) error {
 	if errors.Is(err, port.ErrRulebookRefused) {
-		return fmt.Errorf("%w: the store refuses the rulebook: %w", ErrNotReady, err)
+		return &queryNotReady{msg: "the store refuses the rulebook: " + err.Error(), err: err}
 	}
 	return err
 }
 
-// QueryReason is why a query found no rules ready to read, without the closing
-// word it ends on.
-func QueryReason(err error) string {
-	return strings.TrimPrefix(Reason(err), ErrNotReady.Error()+": ")
+// queryNotReady is why a query found no rules ready to read. It matches
+// ErrNotReady, whose words the closing word already says.
+type queryNotReady struct {
+	msg string
+	err error // nil when nothing beneath failed
 }
+
+func (e *queryNotReady) Error() string        { return e.msg }
+func (e *queryNotReady) Is(target error) bool { return target == ErrNotReady }
+func (e *queryNotReady) Unwrap() error        { return e.err }
 
 // QueryNext is the line to type after a query that found no rules ready to
 // read; pinned says a project's were asked, and line is the caller's line
@@ -172,8 +176,8 @@ func notAnswered(ctx context.Context, err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return &QueryRefused{Err: err, Msg: "the query ran longer than a query may"}
 	}
-	if stop, ok := errors.AsType[*port.QueryStopped](err); ok {
+	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
 		return &QueryRefused{Err: err, Msg: stop.Why}
 	}
-	return &QueryRefused{Err: err, Msg: "the query was not answered: " + err.Error()}
+	return &QueryRefused{Err: err, Msg: "the query was not run; check that each $name in it has a value and that each value has its $name: " + err.Error()}
 }

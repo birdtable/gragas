@@ -192,19 +192,19 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 	return answer(a), nil
 }
 
-// stopped is err as port.QueryStopped, for a limit or DuckDB's own refusal,
+// stopped is err as model.QueryStopped, for a limit or DuckDB's own refusal,
 // whose words are its message without the excerpt that points into the query.
 // Any other error is as it was.
 func stopped(err error) error {
 	var de *duckdb.Error
 	switch {
 	case errors.Is(err, query.ErrTooManyRows):
-		return &port.QueryStopped{Why: "the answer has more rows than a query may give", Err: err}
+		return &model.QueryStopped{Why: "the answer has more rows than a query may give", Err: err}
 	case errors.Is(err, query.ErrTooManyBytes):
-		return &port.QueryStopped{Why: "the answer is larger than a query may give", Err: err}
+		return &model.QueryStopped{Why: "the answer is larger than a query may give", Err: err}
 	case errors.As(err, &de):
 		said, _, _ := strings.Cut(de.Msg, "\n\nLINE ")
-		return &port.QueryStopped{Why: strings.Join(strings.Fields(said), " "), Err: err}
+		return &model.QueryStopped{Why: strings.Join(strings.Fields(said), " "), Err: err}
 	}
 	return err
 }

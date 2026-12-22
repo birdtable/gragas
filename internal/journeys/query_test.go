@@ -191,9 +191,10 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 
 // TestTheQueryGoldens: query at 80 columns against its goldens (cli.look.8):
 // the rows as a table, an answer of no row, a write refused with what to type
-// next, a table that is not there, a name no value was given for, a value typed wrong, and, in a project whose pin names a rulebook kept
-// as YAML, not ready with the reason. Each golden is new and is read by a
-// person in the diff before it lands (tests.generated.5).
+// next, a table that is not there, a name no value was given for, a value typed
+// wrong, and, in a project whose pin names a rulebook kept as YAML, not ready
+// with the reason. Each golden is new and is read by a person in the diff
+// before it lands (tests.generated.5).
 // Risk: a query that answers from no rules, or from a part of them, and looks
 // answered.
 func TestTheQueryGoldens(t *testing.T) {
@@ -218,5 +219,38 @@ func TestTheQueryGoldens(t *testing.T) {
 			t.Errorf("%s: exit %d, want %d\n%s%s", c.golden, r.code, c.code, r.stdout, r.stderr)
 		}
 		uitest.Golden(t, c.golden, transcript(append([]string{"query"}, c.args...), r))
+	}
+}
+
+// TestAQuerySaysNoListedName: with a names list held, a name of it in a cell,
+// in a column's name, in the words the engine refuses a query with or in a
+// path a query is asked about is hidden, on a terminal and in the document.
+// Risk: query prints what every other command hides. Planted: the refusal's
+// own words handed on as the engine gives them.
+func TestAQuerySaysNoListedName(t *testing.T) {
+	t.Parallel()
+	const listed = "zebraword"
+	dir, env := queryBook(t), ruleEnv(t)
+	list := filepath.Join(t.TempDir(), "names")
+	if err := os.WriteFile(list, []byte(listed+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", list
+	for what, c := range map[string]struct {
+		code int
+		args []string
+	}{
+		"a cell":           {0, []string{"SELECT $who AS said", "--param", "who=ask " + listed}},
+		"a cell of a list": {0, []string{"SELECT [$who] AS said", "--param", "who=" + listed}},
+		"a column":         {0, []string{"SELECT 1 AS " + listed}},
+		"a refusal":        {5, []string{"SELECT rule_id FROM " + listed}},
+		"a path":           {5, []string{"SELECT $files", "--file", "../" + listed}},
+	} {
+		for _, args := range [][]string{c.args, append(slices.Clone(c.args), "--json")} {
+			r := queryRun(t, dir, env, "", args...)
+			if said := r.stdout + r.stderr; r.code != c.code || strings.Contains(said, listed) || !strings.Contains(said, "name>") && !strings.Contains(said, "name\\u003e") {
+				t.Errorf("%s, %q: exit %d, want %d and the name hidden\n%s", what, args, r.code, c.code, said)
+			}
+		}
 	}
 }

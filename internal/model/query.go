@@ -31,3 +31,14 @@ type QueryAnswer struct {
 	// full, so an answer about them is said with it.
 	Missing []MissingTag
 }
+
+// QueryStopped is Rulebook.Select's error for a statement that was run and did
+// not answer: one the engine refuses, such as a table that is not there, or one
+// past a limit. Why says so to a person, on one line.
+type QueryStopped struct {
+	Why string
+	Err error
+}
+
+func (e *QueryStopped) Error() string { return e.Why }
+func (e *QueryStopped) Unwrap() error { return e.Err }

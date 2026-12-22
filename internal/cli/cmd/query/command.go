@@ -150,7 +150,7 @@ func notAnswered(s kit.Session, err error, pinned bool) int {
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.QueryReason(err), Next: coreapi.QueryNext(err, pinned, s.Line)})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.QueryNext(err, pinned, s.Line)})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error() + ". query reads a rulebook's tables", Next: "gragas init"})
 	}

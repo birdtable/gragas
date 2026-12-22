@@ -22,7 +22,7 @@ func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.
 		return "", nil, err
 	}
 	if !at.tables {
-		return "", nil, fmt.Errorf("%w: %s is kept as YAML (%s), and a query reads a rulebook kept as tables", ErrNotReady, whose, at.identity())
+		return "", nil, &queryNotReady{msg: fmt.Sprintf("%s is kept as YAML (%s), and a query reads a rulebook kept as tables", whose, at.identity())}
 	}
 	return tableFiles(tree, root)
 }
@@ -48,7 +48,7 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	names := contract.TableFiles()
 	if listed[names["rulebook"]] == "" {
-		return "", nil, fmt.Errorf("%w: the release %s of %s holds its rules as a built bundle, and a query reads a rulebook kept as tables", ErrNotReady, l.Pin.Version, l.Pin.Rulebook)
+		return "", nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds its rules as a built bundle, and a query reads a rulebook kept as tables", l.Pin.Version, l.Pin.Rulebook)}
 	}
 	var files []model.StoreFile
 	for _, name := range names {
@@ -80,5 +80,5 @@ func wholeBook(ctx context.Context, rb port.Rulebook) error {
 	if len(got.Rows) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", ErrNotReady, cell[string](got.Rows[0][0]))
+	return &queryNotReady{msg: fmt.Sprintf("the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", cell[string](got.Rows[0][0]))}
 }
