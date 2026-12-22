@@ -200,8 +200,7 @@ func (a proofAge) unavailable() []model.Unavailable {
 }
 
 // unproven is each binding that ships with no proof, or without one that is
-// older than what it was proven on, and each tool whose proofs' age was not
-// compared.
+// older than what it was proven on.
 func unproven(b model.Bundle, aged proofAge) []string {
 	var out []string
 	for _, r := range b.Book.Rules {
@@ -213,9 +212,6 @@ func unproven(b model.Bundle, aged proofAge) []string {
 				out = append(out, fmt.Sprintf("%s ships a binding of %s without its proof under %s %s, which is older than what it was proven on: gragas prove --apply", r.ID, x.Tool, x.Tool, v))
 			}
 		}
-	}
-	for _, u := range aged.unavailable() {
-		out = append(out, u.Name+" was "+u.Reason)
 	}
 	return out
 }

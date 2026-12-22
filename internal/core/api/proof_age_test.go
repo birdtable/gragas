@@ -150,11 +150,11 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 			if len(got.Bundle.Grid.Cells) != tc.cells || len(got.Bundle.Proofs) != tc.cells {
 				t.Errorf("the release holds %d cells and %d proofs, want %d of each", len(got.Bundle.Grid.Cells), len(got.Bundle.Proofs), tc.cells)
 			}
-			old := slices.ContainsFunc(got.Told, func(s string) bool {
+			old := slices.ContainsFunc(got.Unproven, func(s string) bool {
 				return strings.Contains(s, "go.errors.1") && strings.Contains(s, "lint-a 2.5.0, which is older than what it was proven on")
 			})
 			if old != tc.told {
-				t.Errorf("told %q, want the old proof listed: %v", got.Told, tc.told)
+				t.Errorf("unproven %q, want the old proof listed: %v", got.Unproven, tc.told)
 			}
 			if want := 1 - tc.cells; got.LeftOut != want {
 				t.Errorf("left out %d results, want %d", got.LeftOut, want)

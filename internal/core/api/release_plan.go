@@ -72,6 +72,9 @@ type ReleasePlan struct {
 	Refused []model.BundleRefusal
 	// Told is what the release is listed with and not refused over.
 	Told []string
+	// Unproven is told's lines of the bindings that ship without a proof,
+	// one a binding or more, so a surface may show a part of them.
+	Unproven []string
 	// LeftOut counts the proof results left out of the release because they
 	// are out of date.
 	LeftOut int
@@ -169,6 +172,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
 	plan.Refused = append(refusedOf(plan, got), versionRefusals(rep, plan)...)
 	plan.LeftOut = len(aged.stale)
+	plan.Unproven = unproven(plan.Bundle, aged)
 	plan.Told = append(told(plan.Bundle, aged, got.Bumped, expected), notes...)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder
@@ -255,13 +259,17 @@ func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 	}
 }
 
-// told is what a release is listed with and not refused over.
+// told is what a release is listed with and not refused over, the bindings
+// without a proof aside (unproven) and the tools whose proofs' age was not
+// compared.
 func told(b model.Bundle, aged proofAge, bumped release.Bumped, expected *release.Level) []string {
 	var out []string
 	if e := b.Book.Identity.Extends; e != nil && !model.PortableSource(e.Source) {
 		out = append(out, fmt.Sprintf("the release names no source for its parent %s: a release carries an https:// or ssh:// address, and rulebook.yaml gives none", e.Rulebook))
 	}
-	out = append(out, unproven(b, aged)...)
+	for _, u := range aged.unavailable() {
+		out = append(out, u.Name+" was "+u.Reason)
+	}
 	if expected != nil && !bumped.First && release.Exceeds(bumped.Level, *expected) {
 		out = append(out, fmt.Sprintf("the bump is %s, larger than the %s expected", bumped.Level, *expected))
 	}
