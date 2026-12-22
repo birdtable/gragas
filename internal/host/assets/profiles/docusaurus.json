@@ -1,0 +1,19 @@
+{
+  "fields": {
+    "title": {"place": "front matter", "column": "rules.rule_id"},
+    "description": {"place": "front matter", "column": "rules.statement"},
+    "type": {"place": "front matter", "value": "standard"},
+    "status": {"place": "front matter", "column": "rules.status"},
+    "owner": {"place": "front matter", "column": "rule_tags.tag_id", "dimension": "owner"},
+    "enforced by": {"place": "front matter", "column": "bindings.tool_id"},
+    "rule id": {"place": "body", "column": "rules.rule_id"},
+    "strength": {"place": "body", "column": "rules.strength"},
+    "standing": {"place": "body", "column": "rule_standing.standing"},
+    "sources": {"place": "body", "column": "sources.title"},
+    "attribution": {"place": "body", "column": "sources.attribution"}
+  },
+  "urls": {
+    "rule": "rules/{rules.rule_id}",
+    "guide": "guides/{documents.document_id}#{document_sections.heading}"
+  }
+}
