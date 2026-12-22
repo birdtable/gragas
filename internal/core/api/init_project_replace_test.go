@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -88,6 +89,49 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	if now[".gragas/state.json"] != state {
 		t.Errorf("the state file is now %q", now[".gragas/state.json"])
 	}
+}
+
+// TestProjectInitOverAReplacedPinPlacesTheReleasesFiles: where the built
+// release places a file, an init that replaces the pin writes that file too and
+// the lock holds its digest. A person's file at that path is refused by name,
+// and the pin stays with everything else.
+// Risk: a project moved off its pin without the files its tools read, or a
+// person's file lost to a pin's change.
+func TestProjectInitOverAReplacedPinPlacesTheReleasesFiles(t *testing.T) {
+	t.Parallel()
+	pinned := func(t *testing.T, more map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
+		t.Helper()
+		w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+		w.SeedAnnotatedRelease(bookFrom, "v0.8.0", "fixture-parent", sourceTree())
+		files := map[string]string{".gragas/pin.json": handPin(porttest.TreeSum(sourceTree()))}
+		maps.Copy(files, more)
+		return w, w.Seed("proj", files), f
+	}
+	t.Run("nothing at the path", func(t *testing.T) {
+		t.Parallel()
+		w, root, f := pinned(t, nil)
+		if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done || out.Nothing {
+			t.Fatalf("ends %s: %+v, %v", out.Word, out.Refusal, out.Cause)
+		}
+		if got, _ := w.File(root, placedAt); got != placedText {
+			t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
+		}
+		if held := lockTools(t, w, root); held[placedAt] != digest.Prefixed([]byte(placedText)) {
+			t.Errorf("the lock holds the tool files %v, want %s at its digest", held, placedAt)
+		}
+	})
+	t.Run("a person's file at the path", func(t *testing.T) {
+		t.Parallel()
+		w, root, f := pinned(t, map[string]string{placedAt: "mine\n"})
+		before := heldFiles(t, w, root)
+		out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+		if out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), placedAt) {
+			t.Fatalf("outcome = %+v, want a refusal that names %s", out, placedAt)
+		}
+		if now := heldFiles(t, w, root); !maps.Equal(now, before) {
+			t.Errorf("the project now holds %v", now)
+		}
+	})
 }
 
 // TestProjectInitReplacesNoOtherPin: a pin beside a lock, one of a built
