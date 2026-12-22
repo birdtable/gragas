@@ -58,7 +58,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev tools-cross --platforms goos/goarch,... id=package... [--bin dir] [-C dir]
        gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... [--browsers-row GOOS/GOARCH] -- args
-       gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev public-text-patterns [--apply] [-C dir]
        gragas-dev shapes (--out file | --check [--tools dir]) [--base ref] [--branch name]... [-C dir]
        gragas-dev pin-place [-C dir]
@@ -130,11 +129,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   pnpm     run the pinned pnpm (or node, with --program) in dir with the pinned tools folder first on PATH, joined
            with the system's own list separator, and pnpm kept from managing its own version; after "--" the words
            are the program's own, and its exit code is the command's
-  secrets  one pass of the secret scan: gitleaks over the stage (staged), the tracked
-           files as they are (tree) or a revision range, once a --config, each named by
-           absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
-           grafts file, a line git wrote to gitleaks's stderr, or a count of commits
-           scanned that is not git's own log's
   public-text-patterns  fetch ci's public-text files at the commit public-text.yml calls and, with
            --apply, write the copies and then the pin under gate/public-text, each by
            Writer.Replace; a failed or empty fetch writes nothing and is red
@@ -240,8 +234,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runToolsCross(ctx, m.environ, args[1:], stdout, stderr)
 		case "pnpm":
 			return runPnpm(ctx, m.environ, args[1:], stdout, stderr)
-		case "secrets":
-			return runSecrets(ctx, m.environ, args[1:], stdout, stderr)
 		case "public-text-patterns":
 			return runPublicTextPatterns(ctx, m.environ, args[1:], stdout, stderr)
 		case "shapes":

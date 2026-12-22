@@ -161,6 +161,26 @@ func TestWhatTheSchemasCannotSay(t *testing.T) {
 			_, err := c.DecodePreset(ok(`{"files":[{"path":"a","text":"x\n# m\n"}]}`), "m")
 			return err
 		}, "/ok/files/0/text"},
+		{"merge files out of order", func() error {
+			_, err := c.DecodeMerge(ok(`{"merged":true,"files":[{"path":"b","text":"{}"},{"path":"a","text":"{}"}]}`))
+			return err
+		}, "/ok/files/1/path"},
+		{"a merge file that repeats a path", func() error {
+			_, err := c.DecodeMerge(ok(`{"merged":true,"files":[{"path":"a","text":"{}"},{"path":"a","text":"{}"}]}`))
+			return err
+		}, "/ok/files/1/path"},
+		{"a merge file path that climbs", func() error {
+			_, err := c.DecodeMerge(ok(`{"merged":true,"files":[{"path":"../a","text":"{}"}]}`))
+			return err
+		}, "/ok/files/0/path"},
+		{"merge files for a merge not done", func() error {
+			_, err := c.DecodeMerge(ok(`{"merged":false,"files":[{"path":"a","text":"{}"}]}`))
+			return err
+		}, "/ok/files"},
+		{"a merge that is done and names no file", func() error {
+			_, err := c.DecodeMerge(ok(`{"merged":true}`))
+			return err
+		}, "/ok"},
 		{"an error code the operation does not answer", func() error {
 			_, err := c.DecodeRank([]byte(`{"error":{"code":"refused","message":"m"}}`), 0)
 			return err

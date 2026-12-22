@@ -352,6 +352,8 @@ func bodiesOf(op plugin.Op) (request, response bodyReader) {
 		return &plugin.FindingsRequest{}, &plugin.FindingsResponse{}
 	case plugin.OpRank:
 		return &plugin.RankRequest{}, &plugin.RankResponse{}
+	case plugin.OpMerge:
+		return &plugin.MergeRequest{}, &plugin.MergeResponse{}
 	default:
 		return &plugin.PresetRequest{}, &plugin.PresetResponse{}
 	}

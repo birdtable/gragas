@@ -22,6 +22,37 @@ func preparedTaskRunProblems(script string) []string {
 	return out
 }
 
+// preparedModuleProblems is what is wrong with the modules gate/ci-prepare.sh fetches: the root module's and the tools module's, each
+// on a line of its own.
+func preparedModuleProblems(script string) []string {
+	var out []string
+	for _, line := range []string{"go mod download", "go -C tools mod download"} {
+		if !strings.Contains(script, "\n"+line+"\n") {
+			out = append(out, "it does not run "+line)
+		}
+	}
+	return out
+}
+
+// TestThePrepareScriptFetchesTheToolsModulesToo: where the built tools come from the shared folder, nothing builds them, so their modules
+// are not in the job's cache: the nightly's macOS legs were red on hatch and dupl with the module proxy off. Plants: each download dropped.
+func TestThePrepareScriptFetchesTheToolsModulesToo(t *testing.T) {
+	t.Parallel()
+	prepare := read(t, "gate/ci-prepare.sh")
+	for _, p := range preparedModuleProblems(prepare) {
+		t.Errorf("gate/ci-prepare.sh: %s", p)
+	}
+	for _, line := range []string{"go mod download", "go -C tools mod download"} {
+		planted := strings.Replace(prepare, "\n"+line+"\n", "\n", 1)
+		if planted == prepare {
+			t.Fatalf("plant %q changes nothing", line)
+		}
+		if len(preparedModuleProblems(planted)) == 0 {
+			t.Errorf("plant without %q is judged sound: the test reads nothing", line)
+		}
+	}
+}
+
 // TestThePrepareScriptRunsTheToolsTaskFromACopy: the release task of tools.lock fails tools.yaml's pins, so tools-go removes it for a
 // rebuild, and a system may refuse to delete an exe while it runs: the nightly's Windows prepare was red with "Access is denied". The
 // script runs the task from a copy outside the folder. Plants: the run from .tools/bin back, the copy dropped, the copy after the run.
