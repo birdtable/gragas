@@ -35,14 +35,18 @@ func (e *UnservedTools) Error() string {
 func (e *UnservedTools) Unwrap() error { return ErrNotReady }
 
 // PluginNext is the line to type after a read ended by the plugins: the
-// install of a tool no plugin serves, or the approval of one Open refuses;
-// false for any other error.
+// install of a tool no plugin serves, the approval of one Open refuses, or the
+// listing where the newest version of one is not known or does not open; false
+// for any other error.
 func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*UnservedTools](err); ok {
 		return "gragas plugin add <folder>", true
 	}
 	if u, ok := errors.AsType[*UnapprovedPlugin](err); ok {
 		return "gragas plugin approve " + u.Ref.Name + "@" + u.Ref.Version, true
+	}
+	if _, ok := errors.AsType[*newestUnread](err); ok {
+		return "gragas plugin list", true
 	}
 	return "", false
 }
@@ -65,12 +69,10 @@ func presetChain(ctx context.Context, p port.Ports, root model.Root, book model.
 
 // rankers are the rank ops of the plugins installed under root, by the tool
 // each serves. Nothing is opened until a value is ranked: a read whose values
-// are all the same as text calls no plugin. The first rank opens every
-// installed plugin and keeps one of each tool: the one whose range serves the
-// version the tested set names, else the first in the order List gives. Two
-// that both serve the tested version are an error, for which one ranks is not
-// the engine's to pick. The rest are closed; close closes those kept. A plugin that is refused, fails to
-// open or fails a rank is the error the read ends on, the first one kept: a
+// are all the same as text calls no plugin. The first rank opens the newest
+// version of every installed plugin and keeps one of each tool, as
+// chosenPlugins chooses it. The rest are closed; close closes those kept. A
+// plugin that is refused, fails to open or fails a rank is the error the read ends on, the first one kept: a
 // rank it did not give is unknown, never the same (fail closed).
 type rankers struct {
 	plugins port.Plugins
