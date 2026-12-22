@@ -50,8 +50,11 @@ func apiTypes(t *testing.T) []string {
 // types of internal/core/api are the lines of gate/api-types.txt, and
 // gate/baselines.yaml holds how many they are, so a type added to the
 // operations surface moves the list and the count where a reviewer reads
-// them, and the count only falls as types are deleted. Risk: a type added to
-// the api with the list and the count left behind.
+// them. The count falls as types are deleted, and rises only by a ruling that
+// names each new type with its reason. Review holds the ruling and the reason:
+// no test reads the merge base or asks for one.
+// Risk: a type added to the api with the list and the count left behind, or a
+// line written twice raising the count with no new type named.
 func TestTheApiTypesAreTheListAndTheListIsCountedInTheBaselines(t *testing.T) {
 	t.Parallel()
 	b, err := os.ReadFile(filepath.Join(root, "gate", "api-types.txt"))
@@ -75,6 +78,9 @@ func TestTheApiTypesAreTheListAndTheListIsCountedInTheBaselines(t *testing.T) {
 			t.Errorf("gate/api-types.txt lists %s, which internal/core/api no longer declares", n)
 		}
 	}
+	if !isTheList(listed, have) {
+		t.Errorf("gate/api-types.txt is not the declared types, each once and sorted: it has %d lines for %d types", len(listed), len(have))
+	}
 	data, err := os.ReadFile(filepath.Join(root, "gate", "baselines.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -82,5 +88,24 @@ func TestTheApiTypesAreTheListAndTheListIsCountedInTheBaselines(t *testing.T) {
 	want := "\napi_types: " + strconv.Itoa(len(listed)) + "\n"
 	if !strings.Contains("\n"+string(data), want) {
 		t.Errorf("gate/baselines.yaml holds no line %q: gate/api-types.txt lists %d types", strings.TrimSpace(want), len(listed))
+	}
+}
+
+// isTheList is whether listed is have as it stands: order and repeats too.
+func isTheList(listed, have []string) bool { return slices.Equal(listed, have) }
+
+// TestALineWrittenTwiceIsNotTheApiList: the plant for the comparison above. A
+// repeated line passes the two membership loops and, with the count raised to
+// match, the count.
+func TestALineWrittenTwiceIsNotTheApiList(t *testing.T) {
+	t.Parallel()
+	have := []string{"A", "B"}
+	if !isTheList([]string{"A", "B"}, have) {
+		t.Error("the list as declared is refused")
+	}
+	for name, listed := range map[string][]string{"a line twice": {"A", "B", "B"}, "out of order": {"B", "A"}} {
+		if isTheList(listed, have) {
+			t.Errorf("%s passes", name)
+		}
 	}
 }

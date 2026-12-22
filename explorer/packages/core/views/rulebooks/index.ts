@@ -6,4 +6,4 @@ export {
   RulebooksRegion,
   type RulebooksRegionProps,
 } from "./rulebooks.tsx";
-export { rulebooksView, type RulebooksView } from "./selectors.ts";
+export { ruleMapRows, rulebooksView, type RulebooksView } from "./selectors.ts";

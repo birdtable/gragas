@@ -6,6 +6,7 @@
 // pixels. Where the engine reports layout shifts (the Layout Instability API,
 // which Chromium has and WebKit does not), their sum, the cumulative layout
 // shift, is at most 0.1. At 320 and 390 the page never scrolls sideways.
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
   createExplorerClient,
   documentBlocks,
@@ -16,7 +17,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import * as z from "zod";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
 
@@ -35,7 +35,7 @@ function inline(file: string, text: string): void {
 }
 
 function open(hash: string): void {
-  inline("bundle.json", bundleText);
+  for (const { file, text } of fixtureDocuments()) inline(file, text);
   inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {

@@ -104,6 +104,10 @@ type Cache struct {
 	// copy, a lock or a write refused, an old copy the sweep could not remove.
 	// Nil is not told.
 	Report func(msg string)
+	// Folder, when not nil, answers Dir at each Load large enough to be
+	// copied, so a run that loads none makes no folder. When it fails, that
+	// Load keeps no copy and Report is told.
+	Folder func() (model.Root, error)
 	// reading, when a test of this package sets it, is called with a Load's
 	// private folder before a copy is streamed there.
 	reading func(dir string)
@@ -135,6 +139,16 @@ type loadFresh func(ctx context.Context, keep func(dir string)) (port.Rulebook, 
 func (c *Cache) load(ctx context.Context, key string, l query.Limits, fresh loadFresh) (port.Rulebook, error) {
 	if !versionName.MatchString(c.Version) {
 		return nil, fmt.Errorf("store: the speed copy: %q is not a version folder's name", c.Version)
+	}
+	if c.Folder != nil {
+		dir, err := c.Folder()
+		if err != nil {
+			c.report("no speed copy is kept", err)
+			return fresh(ctx, nil)
+		}
+		placed := *c
+		placed.Dir, placed.Folder = dir, nil
+		c = &placed
 	}
 	folder, name := filepath.Join(string(c.Dir), c.Version), key+suffix
 	seen, rb, err := c.open(ctx, folder, name, l)

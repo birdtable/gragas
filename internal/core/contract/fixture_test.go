@@ -21,14 +21,15 @@ const fixtureDir = "../../../contract/fixture"
 // fixtureDocs is each fixture document by file name and its kind.
 func fixtureDocs() map[string]Kind {
 	return map[string]Kind{
-		"bundle.json":          Bundle,
-		"changelog.json":       Changelog,
-		"report-clean.json":    Report,
-		"report-weakened.json": Report,
-		"plan.json":            Plan,
-		"sarif.json":           SARIF,
-		"proposal.json":        Proposal,
-		"grid.json":            Grid,
+		"bundle.json":             Bundle,
+		"changelog.json":          Changelog,
+		"report-clean.json":       Report,
+		"report-weakened.json":    Report,
+		"plan.json":               Plan,
+		"sarif.json":              SARIF,
+		"proposal.json":           Proposal,
+		"grid.json":               Grid,
+		"rendering-manifest.json": RenderingManifest,
 	}
 }
 

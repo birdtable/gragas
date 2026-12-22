@@ -139,7 +139,8 @@ func TestCheckProjectJudgesTheRepositoryUnderThePinnedPartsOnly(t *testing.T) {
 		if len(got.Findings) != 0 || got.Word() != model.Done || len(got.NotChecked) == 0 {
 			t.Errorf("%s: findings %+v, ended %q; want none and done", name, got.Findings, got.Word())
 		}
-		if len(rowSaying(got, "no rule of the rulebook binds the names key")) != 1 || len(rowSaying(got, "binds a count key")) != 1 {
+		none := "none of the rules of the part " + c.parts[0] + " binds "
+		if len(rowSaying(got, none+"the names key")) != 1 || len(rowSaying(got, none+"a count key")) != 1 {
 			t.Errorf("%s: the rows are %+v; want one each for the names and the counts", name, got.NotChecked)
 		}
 	}

@@ -22,6 +22,14 @@ const fixture = (name: string): string =>
     ),
     "utf8",
   );
+// The block the Go side wrote for a definition made to leave it
+// (cmd/gragas/page_rows_test.go holds this file to what the program writes).
+const hostileBlock = readFileSync(
+  fileURLToPath(new URL("fixtures/hostile-rows.txt", import.meta.url)),
+  "utf8",
+).trimEnd();
+const emptyRows =
+  '<script type="application/json" data-file="rows.json"></script>';
 const baselines = readFileSync(
   fileURLToPath(new URL("../../../../gate/baselines.yaml", import.meta.url)),
   "utf8",
@@ -148,6 +156,34 @@ describe.each(engines)("the page from a file in %s", (name, type) => {
       await page.close();
     },
   );
+
+  test("a definition made to leave its block is shown as text, and runs nothing", async () => {
+    const file = join(dirname(fileURLToPath(url)), "hostile.html");
+    const built = readFileSync(fileURLToPath(url), "utf8");
+    expect(built).toContain(emptyRows);
+    writeFileSync(
+      file,
+      built.replace(emptyRows, () => hostileBlock),
+    );
+    const page = await launch();
+    const seen = await open(page, `${pathToFileURL(file).href}#/terms`);
+    await page.waitForSelector("#term-hostile");
+    await page.waitForLoadState("networkidle");
+    expect(
+      await page.textContent('#term-hostile [data-part="terms-definition"]'),
+    ).toBe(
+      "</script><script>window.__ran=1</script><b>bold</b><img src=x onerror=window.__ran=2><!--",
+    );
+    expect(
+      await page.locator("#term-hostile :is(script, b, img)").count(),
+    ).toBe(0);
+    expect(await page.evaluate(() => typeof Reflect.get(window, "__ran"))).toBe(
+      "undefined",
+    );
+    expect(seen.console).toEqual([]);
+    expect(await violationsOf(page)).toEqual([]);
+    await page.close();
+  });
 
   test("a script assigned from another origin is refused by trusted types", async () => {
     const page = await launch();

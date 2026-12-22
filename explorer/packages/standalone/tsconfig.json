@@ -12,6 +12,7 @@
     "vite.config.ts",
     "vite.embed.config.ts",
     "page-plugin.ts",
-    "embed-plugin.ts"
+    "embed-plugin.ts",
+    "notices-file.ts"
   ]
 }

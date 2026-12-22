@@ -43,7 +43,8 @@ func New(s kit.Session) *cobra.Command {
 		Long: `Which gragas this is: its release tag, the commit it was built
 from, the Go release that built it, the target, and the
 format and contract versions it reads. --json gives the same
-as one JSON document.
+as one JSON document, and says whether the program embeds a
+marked copy of the explorer or the placeholder page.
 
   gragas version
   gragas --version
@@ -81,7 +82,7 @@ const untaggedPrefix = "v0.0.0-"
 // null, with the reason under Notes (cli.output.9).
 func doc(b kit.Build) coreapi.Version {
 	v := coreapi.Version{Contract: model.ContractVersion, Version: b.Version, Go: cmp.Or(b.Go, "unknown"),
-		Target: target(), Format: model.FormatVersion}
+		Target: target(), Format: model.FormatVersion, Explorer: cmp.Or(b.Explorer, "placeholder")}
 	if !strings.HasPrefix(b.Version, untaggedPrefix) {
 		tag := b.Version
 		v.Tag = &tag

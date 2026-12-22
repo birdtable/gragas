@@ -105,6 +105,17 @@ func TestAColourWithoutAValueInOneModeIsRefused(t *testing.T) {
 	}
 }
 
+// TestATypeSizeOfAWrongFormIsRefused: the size scale is held to lengths as
+// the other scales are (web.tokens.4).
+func TestATypeSizeOfAWrongFormIsRefused(t *testing.T) {
+	t.Parallel()
+	_, doc := shipped(t)
+	_, err := tokens.ParseBytes(replace(t, doc, `"xs": "0.8125rem"`, `"xs": "small"`))
+	if err == nil || !strings.Contains(err.Error(), `size.xs: "small" is no length`) {
+		t.Errorf("ParseBytes = %v, want size.xs refused", err)
+	}
+}
+
 // TestThePaletteTheTerminalEmbedsIsWhatTheDocumentGenerates: palette.json is the
 // golden of the palette, byte for byte what the document renders, and names
 // its generator, so the terminal and the web share role names and values

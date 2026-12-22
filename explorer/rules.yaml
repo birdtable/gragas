@@ -94,7 +94,7 @@ rules:
     task: on the private tracker
   - id: web.content.8
     status: proposed
-    task: on the private tracker
+    not-this-product: "the page has no logo and no favicon"
   - id: web.content.9
     status: proposed
     check: explorer/packages/core/test/messages.test.ts
@@ -109,16 +109,19 @@ rules:
     task: on the private tracker
   - id: web.delivery.1
     status: proposed
+    # No check: nothing here takes a change's pictures or refuses one without them.
     task: on the private tracker
   - id: web.delivery.2
     status: proposed
     check: Taskfile.yml
   - id: web.delivery.3
     status: proposed
+    # No check: nothing here can tell that a builder looked at the page.
     task: on the private tracker
   - id: web.delivery.4
     status: active
-    task: on the private tracker
+    # The rubric a reviewer reads a view against; a lens, not a gate.
+    check: docs/explorer-boards/rubric.md
   - id: web.delivery.5
     status: active
     task: on the private tracker
@@ -133,7 +136,7 @@ rules:
     check: explorer/packages/standalone/test/env.test.ts
   - id: web.delivery.9
     status: proposed
-    task: on the private tracker
+    check: explorer/test/bundle-env.test.ts
   - id: web.delivery.10
     status: proposed
     task: on the private tracker
@@ -193,7 +196,7 @@ rules:
     task: on the private tracker
   - id: web.parts.2
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.parts.3
     status: proposed
     task: on the private tracker
@@ -208,16 +211,16 @@ rules:
     task: on the private tracker
   - id: web.parts.7
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.parts.8
     status: proposed
     task: on the private tracker
   - id: web.parts.9
     status: proposed
-    task: on the private tracker
+    not-this-product: "the page raises no notifications"
   - id: web.parts.10
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.parts.11
     status: proposed
     task: on the private tracker
@@ -229,28 +232,30 @@ rules:
     task: on the private tracker
   - id: web.parts.14
     status: proposed
-    task: on the private tracker
+    # The words and their defaults are held by packages/core/test/messages.test.ts.
+    check: explorer/packages/core/parts/catalogue.test.tsx
   - id: web.parts.15
     status: proposed
     task: on the private tracker
   - id: web.parts.16
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.parts.17
     status: active
     check: explorer/packages/standalone/test/boards-journey.test.tsx
   - id: web.parts.18
     status: proposed
-    task: on the private tracker
+    # explorer-typecheck; the strict flags are held by test/compiler-flags.test.ts.
+    check: Taskfile.yml
   - id: web.parts.19
     status: proposed
-    task: on the private tracker
+    not-this-product: "the explorer is written on one stack"
   - id: web.parts.20
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.parts.21
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.permissions.1
     status: proposed
     not-this-product: "no identity or roles in a static explorer"
@@ -316,7 +321,7 @@ rules:
     check: explorer/packages/standalone/test/page.test.ts
   - id: web.speed.5
     status: proposed
-    task: on the private tracker
+    check: explorer/test/dependencies-shrink.test.ts
   - id: web.speed.6
     status: retired
     retired: nothing owed
@@ -349,10 +354,14 @@ rules:
     task: on the private tracker
   - id: web.states.8
     status: proposed
-    task: on the private tracker
+    not-this-product: "the page reads no API specified outside this repository"
   - id: web.states.9
     status: proposed
-    task: on the private tracker
+    # rows.gen.ts is a strict type of every column a page query gives, so a
+    # column that goes leaves the file stale there, and a view reading a column
+    # the type lacks fails explorer-typecheck. cmd/gragas/atlas_data_test.go
+    # holds the atlas's own column lists to the queries.
+    check: cmd/gragas-generate/page_rows_test.go
   - id: web.states.10
     status: proposed
     not-this-product: "assumes a live server or writes; explorer has neither"
@@ -361,7 +370,7 @@ rules:
     check: explorer/packages/core/test/data.test.ts
   - id: web.states.12
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/standalone/test/live-update.test.tsx
   - id: web.states.13
     status: proposed
     check: explorer/packages/standalone/test/journey.test.tsx
@@ -382,10 +391,10 @@ rules:
     not-this-product: "assumes a live server or writes; explorer has neither"
   - id: web.states.19
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.states.20
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.structure.1
     status: active
     check: "eslint:no-restricted-globals"
@@ -394,7 +403,7 @@ rules:
     check: "eslint:no-restricted-imports"
   - id: web.structure.3
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.structure.4
     status: active
     task: on the private tracker
@@ -403,25 +412,25 @@ rules:
     check: explorer/packages/core/test/purity.test.ts
   - id: web.structure.6
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.structure.7
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.structure.8
     status: proposed
     task: on the private tracker
   - id: web.structure.9
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.structure.10
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.structure.11
     status: active
     check: explorer/packages/contract/test/fields.test.ts
   - id: web.structure.12
     status: proposed
-    task: on the private tracker
+    not-this-product: "no new site is started from the explorer"
   - id: web.testing.1
     status: proposed
     check: explorer/packages/standalone/test/journey.test.tsx
@@ -439,7 +448,7 @@ rules:
     task: on the private tracker
   - id: web.testing.6
     status: proposed
-    task: on the private tracker
+    check: explorer/test/atlas.test.ts
   - id: web.testing.7
     status: proposed
     task: on the private tracker
@@ -463,7 +472,7 @@ rules:
     task: on the private tracker
   - id: web.testing.14
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/parts/canary.test.tsx
   - id: web.testing.15
     status: active
     check: explorer/vitest.config.ts
@@ -472,22 +481,22 @@ rules:
     task: on the private tracker
   - id: web.tokens.2
     status: proposed
-    task: on the private tracker
+    not-this-product: "the token source is in this repository, at no version"
   - id: web.tokens.3
     status: proposed
     check: explorer/packages/tokens/test/tokens.test.ts
   - id: web.tokens.4
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.5
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.6
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.7
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.8
     status: active
     check: internal/dev/tokens/tokens_test.go
@@ -505,16 +514,16 @@ rules:
     check: explorer/packages/tokens/test/fonts.test.ts
   - id: web.tokens.13
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.14
     status: proposed
-    task: on the private tracker
+    not-this-product: "the token source is in this repository, with no upstream"
   - id: web.tokens.15
     status: active
     check: internal/dev/tokens/tokens_test.go
   - id: web.tokens.16
     status: proposed
-    task: on the private tracker
+    not-this-product: "the explorer writes no utility classes"
   - id: web.tokens.17
     status: proposed
     check: explorer/packages/tokens/test/tokens.test.ts
@@ -589,6 +598,9 @@ rules:
     check: explorer/eslint.config.js
   - id: react.performance.1
     status: proposed
+    # packages/standalone/test/live-update.test.tsx holds commits and changed
+    # rows, not rendered rows; test/web-rules.test.ts fails a live list its
+    # budgets do not name.
     task: on the private tracker
   - id: react.performance.2
     status: proposed
@@ -649,7 +661,8 @@ rules:
     check: explorer/packages/core/test/data.test.ts
   - id: react.testing.3
     status: proposed
-    task: on the private tracker
+    # The words and their defaults are held by packages/core/test/messages.test.ts.
+    check: explorer/packages/core/parts/catalogue.test.tsx
   - id: react.testing.4
     status: proposed
     task: on the private tracker

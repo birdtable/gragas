@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'The explorer''s health page said "0 of 0 that ran; 0 not run" under the proof pass rate of a release whose proof grid is empty. It now says "none recorded".'
+time: 2026-12-22T13:30:00.000000000+01:00

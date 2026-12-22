@@ -15,6 +15,8 @@ import (
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/spf13/pflag"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -361,7 +363,7 @@ func TestEveryFormNamesAFlagItsCommandTakes(t *testing.T) {
 	s := &session{rec: &recorder{}}
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
-		if _, ok := c.Annotations[writes]; ok && c.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) == nil {
+		if how, ok := c.Annotations[writes]; ok && how != kit.WritesAlways && c.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) == nil {
 			t.Errorf("%s writes and does not take %s", c.CommandPath(), applyFlag)
 		}
 		for _, k := range c.Commands() {

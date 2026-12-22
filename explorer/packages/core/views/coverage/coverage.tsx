@@ -7,7 +7,6 @@
 // the one orchestrator that asks the cache. Every word is the message module's,
 // every number the formatter's.
 import { Collapsible } from "@base-ui/react/collapsible";
-import type { BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
@@ -16,7 +15,9 @@ import {
   retryLoad,
   type DataState,
   type Loaded,
+  rowsFile,
 } from "../../data/index.ts";
+import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
   createSay,
@@ -33,7 +34,7 @@ import {
   StackedStandingBar,
   StatusMark,
 } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
+import { rowsRegion } from "../../selectors/index.ts";
 import {
   coverageView,
   standingOrder,
@@ -46,10 +47,8 @@ import {
 import "../../parts/base.css";
 import "./coverage.css";
 
-type Bundle = z.output<typeof BundleDocument>;
-
 /** The address's search: the one standing the colour follows, or none for all. */
-export const coverageSearch = z.strictObject({
+export const coverageSearchSchema = z.strictObject({
   standing: z.enum(standingOrder).optional(),
   /** One part's short (the slug its rules' ids start with): only its row. */
   part: z.string().min(1).optional(),
@@ -230,15 +229,15 @@ function Upstream({ view }: Readonly<{ view: CoverageData }>): ReactElement {
 }
 
 function Content({
-  bundle,
+  data,
   chosen,
   part,
 }: Readonly<{
-  bundle: Bundle;
+  data: RowsDocumentValue;
   chosen: Chosen;
   part: string | null;
 }>): ReactElement {
-  const view = coverageView(bundle, chosen);
+  const view = coverageView(data.rows, chosen);
   const rows =
     part === null ? view.parts : view.parts.filter((r) => r.slug === part);
   return (
@@ -286,7 +285,7 @@ function Content({
 }
 
 export type CoverageRegionProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<RowsDocumentValue>;
   chosen: Chosen;
   /** One part's short, when the address names one; else every part. */
   part?: string | null;
@@ -332,28 +331,28 @@ export function CoverageRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} chosen={chosen} part={part} />
+        <Content data={region.value} chosen={chosen} part={part} />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle the shell loaded and hands it down. */
+/** The page: reads the cached rows of the page and hands it down. */
 export function CoveragePage({
   search,
-}: Readonly<{ search: z.output<typeof coverageSearch> }>): ReactElement {
+}: Readonly<{ search: z.output<typeof coverageSearchSchema> }>): ReactElement {
   const client = useQueryClient();
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
   });
   return (
     <CoverageRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={rowsRegion(rows, rows.dataUpdatedAt)}
       chosen={search.standing ?? null}
       part={search.part ?? null}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, rowsFile);
       }}
     />
   );

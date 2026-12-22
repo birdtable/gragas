@@ -1,6 +1,6 @@
 // The attention view in a real browser, both engines: the same
 // component renders with no provider, in both themes, at 1440 and at 390 pixels
-// width; every state it declares draws; the eight kinds are groups; "high
+// width; every state it declares draws; the seven kinds are groups; "high
 // override rate" says no batches were given; the day used is stated.
 import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
@@ -9,7 +9,7 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./attention.stories.tsx";
 import { AttentionRegion, type AttentionRegionProps } from "./attention.tsx";
-import { bundleOf, earlyDay } from "./fixture.ts";
+import { bundleOf, dataOf, earlyDay } from "./fixture.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -97,7 +97,7 @@ const items = (): Element[] => [
 ];
 
 describe("the default story", () => {
-  test("shows the eight kinds as groups, in order", () => {
+  test("shows the seven kinds as groups, in order", () => {
     shown = render(draw(args("Default")));
     expect(groups().map((g) => g.getAttribute("data-kind"))).toEqual([
       "unproven",
@@ -107,7 +107,6 @@ describe("the default story", () => {
       "trial-overrun",
       "blocked",
       "override-rate",
-      "review-held",
     ]);
   });
 
@@ -137,23 +136,6 @@ describe("the default story", () => {
     expect(text).not.toContain("Decision:");
   });
 
-  test("dashes the decision, with its reason, for a bundle older than 1.2", () => {
-    shown = render(
-      draw({
-        ...args("Default"),
-        region: {
-          state: "ready",
-          file: "bundle.json",
-          value: { ...bundleOf(), contract: "1.1" },
-        },
-      }),
-    );
-    const dashed = shown.container.querySelector(
-      '[data-part="attention-decision"]',
-    );
-    expect(dashed?.textContent).toContain("older than contract 1.2");
-  });
-
   test("says the override rate is not computed, and shows no item for it", () => {
     shown = render(draw(args("Default")));
     const group = shown.container.querySelector(
@@ -178,11 +160,39 @@ describe("the default story", () => {
     expect(
       shown.container.querySelectorAll('[data-part="attention-conflict"]'),
     ).toHaveLength(1);
-    expect(
-      shown.container.querySelector(
-        '[data-part="attention-further"][data-kind="renderings"]',
-      )?.textContent,
-    ).toContain("no stale rendering");
+  });
+
+  test("lists a conflict's rules, one an item", () => {
+    const props = args("Default");
+    if (props.region.state !== "ready") throw new Error("not ready");
+    const { value } = props.region;
+    const rules = ["go.errors.1", "go.errors.2"];
+    shown = render(
+      draw({
+        ...props,
+        region: {
+          ...props.region,
+          value: {
+            ...value,
+            rows: {
+              ...value.rows,
+              conflicts: rules.map((id) => ({
+                n: 1,
+                id,
+                message: "both",
+                fix: "one",
+              })),
+            },
+          },
+        },
+      }),
+    );
+    const listed = [
+      ...shown.container.querySelectorAll(
+        '[data-part="attention-conflict"] ul > li',
+      ),
+    ];
+    expect(listed.map((li) => li.textContent)).toEqual(rules);
   });
 
   test("offers each kind as a link that sets it in the address", () => {
@@ -192,7 +202,7 @@ describe("the default story", () => {
     ].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("#/attention");
     expect(hrefs).toContain("#/attention?kind=overdue");
-    expect(hrefs).toHaveLength(9);
+    expect(hrefs).toHaveLength(8);
   });
 
   test("offers no button that applies anything", () => {
@@ -227,13 +237,13 @@ describe("the other states", () => {
     expect(shown.container.textContent).toContain("no rule needs a person");
   });
 
-  test("a bundle with nothing to look at says so and still names the day", () => {
+  test("a rulebook with nothing to look at says so and still names the day", () => {
     shown = render(
       draw({
         region: {
           state: "ready",
-          file: "bundle.json",
-          value: { ...bundleOf(), rules: [], conflicts: [] },
+          file: "rows.json",
+          value: dataOf({ ...bundleOf(), rules: [], conflicts: [] }),
         },
         today: earlyDay,
         onRetry: () => undefined,
@@ -241,6 +251,36 @@ describe("the other states", () => {
     );
     expect(shown.container.textContent).toContain("no rule needs a person");
     expect(items()).toHaveLength(0);
+  });
+
+  test("a trial not counted shows its reason, and no all-clear", () => {
+    const why = "the clone is cut short: run git fetch --unshallow --tags";
+    const value = dataOf({ ...bundleOf(), conflicts: [] });
+    shown = render(
+      draw({
+        region: {
+          state: "ready",
+          file: "rows.json",
+          value: {
+            ...value,
+            rows: {
+              ...value.rows,
+              marks: [],
+              "not-checked": [{ what: "rule-trials", why }],
+            },
+          },
+        },
+        today: earlyDay,
+        filters: { kind: "trial-overrun" },
+        onRetry: () => undefined,
+      }),
+    );
+    const held = [
+      ...shown.container.querySelectorAll('[data-part="attention-uncounted"]'),
+    ].map((li) => li.textContent);
+    expect(held.join()).toContain("go.errors.3");
+    for (const item of held) expect(item).toContain(why);
+    expect(shown.container.textContent).not.toContain("no rule in this kind");
   });
 
   test("error offers Retry", () => {

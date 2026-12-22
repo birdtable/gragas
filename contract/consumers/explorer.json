@@ -14,7 +14,7 @@
       "decisions[].slug", "decisions[].title", "sources[].slug", "sources[].title", "sources[].locator",
       "history[].number", "history[].kind", "history[].when",
       "changelog[].change", "changelog[].sentence", "changelog[].consumer_action",
-      "health.numbers[].name", "health.numbers[].value", "health.numbers[].reason", "rule_map[].rows[].mark"
+      "health.numbers[].name", "health.numbers[].value", "health.numbers[].reason"
     ]},
     {"document": "report", "fields": [
       "contract", "versions.contract", "pin.rulebook", "pin.version", "release.version", "run_time", "lock_digest",

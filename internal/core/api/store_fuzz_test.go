@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -57,5 +58,35 @@ func FuzzTableCell(f *testing.F) {
 			}
 		}
 		walk(v)
+	})
+}
+
+// FuzzPlaceBindings (tests.generated.1): whatever a release's bindings table
+// holds, placing its rows' n on the bundle's rules does not panic.
+func FuzzPlaceBindings(f *testing.F) {
+	for _, s := range []string{"", "\n\n", `{"rule_id":"a.b.1","n":2}` + "\n" + `{"rule_id":"a.b.1","n":1}` + "\n", `{"rule_id":7}`, "{", "null"} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		rules := []model.Rule{{ID: "a.b.1", Bindings: []model.Binding{{}}}}
+		_ = placeBindings(rules, []model.StoreFile{{Name: contract.TableFiles()["bindings"], Data: data}})
+	})
+}
+
+// FuzzNotJSON (tests.generated.1): whatever a docs profile holds, asking where
+// it stops being JSON does not panic, a file that is not JSON is always said to
+// be none, and the line said is one of the file's.
+func FuzzNotJSON(f *testing.F) {
+	for _, s := range []string{"", "{}", "{\n\"a\": }", "[1,\n2", "1e999", "\n\n{", "{} {}"} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		line, bad := notJSON(data)
+		if !bad && !json.Valid(data) {
+			t.Fatalf("%q is not JSON and passes", data)
+		}
+		if bad && (line < 1 || line > 1+bytes.Count(data, []byte("\n"))) {
+			t.Errorf("%q: line %d is no line of it", data, line)
+		}
 	})
 }

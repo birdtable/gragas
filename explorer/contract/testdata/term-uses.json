@@ -1,0 +1,75 @@
+[
+  {
+    "case": "the slug as a word",
+    "slug": "gate",
+    "text": "Run the gate first.",
+    "used": true
+  },
+  {
+    "case": "capitals",
+    "slug": "gate",
+    "text": "GATE every change.",
+    "used": true
+  },
+  {
+    "case": "at the start",
+    "slug": "gate",
+    "text": "gate every change",
+    "used": true
+  },
+  {
+    "case": "at the end",
+    "slug": "gate",
+    "text": "Run the gate",
+    "used": true
+  },
+  {
+    "case": "inside a longer word",
+    "slug": "gate",
+    "text": "Delegate the gates.",
+    "used": false
+  },
+  {
+    "case": "a digit beside it",
+    "slug": "gate",
+    "text": "Open gate2 now.",
+    "used": false
+  },
+  {
+    "case": "a hyphen read as a space",
+    "slug": "request-id",
+    "text": "Send the Request ID.",
+    "used": true
+  },
+  {
+    "case": "the hyphen itself",
+    "slug": "request-id",
+    "text": "Send the request-id.",
+    "used": true
+  },
+  {
+    "case": "two words run together",
+    "slug": "request-id",
+    "text": "Send the requestid.",
+    "used": false
+  },
+  {
+    "case": "a letter with an accent beside it",
+    "slug": "gate",
+    "text": "égaté, égate",
+    "used": true
+  },
+  { "case": "an overlap", "slug": "a-a", "text": "xa a a", "used": true },
+  {
+    "case": "a slug with a dot",
+    "slug": "go.mod",
+    "text": "Keep go.mod tidy.",
+    "used": true
+  },
+  {
+    "case": "a dot stands for itself",
+    "slug": "go.mod",
+    "text": "Read the go mod cache.",
+    "used": false
+  }
+]

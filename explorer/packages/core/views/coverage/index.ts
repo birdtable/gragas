@@ -2,7 +2,7 @@
 // which the shell's compose.ts is the one file to import.
 export {
   CoveragePage,
-  coverageSearch,
+  coverageSearchSchema,
   CoverageRegion,
   type CoverageRegionProps,
 } from "./coverage.tsx";

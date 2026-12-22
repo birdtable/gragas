@@ -1,0 +1,18 @@
+$ gragas handbook
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+gragas handbook
+Chapter                       About
+adding-a-plugin-and-a-tool    Adding a plugin and a tool
+asking-for-rules              Asking for rules
+closing-words-and-exit-codes  Closing words and exit codes
+lines-init-prints             The lines init prints
+pinning-a-release             Pinning a rulebook release by its content hash
+plans-and-the-yes             Plans and the yes
+proving-a-rulebook            Proving a rulebook's rules
+releasing-a-rulebook          Making and releasing a rulebook
+standings                     Standings
+
+  done       9 chapters; read one with gragas handbook <chapter>
+--- stderr

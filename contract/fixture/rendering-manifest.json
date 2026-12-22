@@ -1,0 +1,43 @@
+{
+  "accepted": [
+    {
+      "fields": [
+        "owner"
+      ],
+      "set": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "when": "2026-01-02T03:04:05Z",
+      "who": "gragas docs"
+    }
+  ],
+  "contract": "2.0",
+  "profile": "docusaurus",
+  "renderings": [
+    {
+      "anchors": [
+        "go",
+        "errors",
+        "errors-1"
+      ],
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "the fixture rulebook"
+        }
+      ],
+      "language": "en",
+      "omitted": [
+        "owner"
+      ],
+      "path": "rules/go.md",
+      "rules": [
+        {
+          "rule": "go.errors.1",
+          "standing": "enforced"
+        }
+      ],
+      "source_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "written_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

@@ -112,8 +112,13 @@ C23    not asked  a preset, recorded,
                   reads back as the same
                   entries: preset is not
                   in provides
+C25    not run    the manifest is one
+                  the opener takes: the
+                  manifest is not one
+                  the opener reads (see
+                  C1, C2 and C4)
 
   findings   plugins/lint-b/2.0.0: 4
-  passed, 3 failed, 11 not run, 5 not
+  passed, 3 failed, 12 not run, 5 not
   asked
 --- stderr

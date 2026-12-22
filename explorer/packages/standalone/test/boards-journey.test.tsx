@@ -8,6 +8,7 @@
 // are named here rather than held. Where the code is not yet on the board, the
 // kind of each difference is named in gaps and held as it is: a gap closed or a
 // new one opened fails the check until the list says so.
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
   createExplorerClient,
   documentBlocks,
@@ -23,7 +24,6 @@ import seedText from "../../../core/parts.seed.yaml?raw";
 import phoneBoard from "../../../../docs/explorer-boards/canvas/RulesPhone.dc.html?raw";
 import tabletBoard from "../../../../docs/explorer-boards/canvas/RulesTablet.dc.html?raw";
 import desktopBoard from "../../../../docs/explorer-boards/canvas/RulesDesktop.dc.html?raw";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
 
@@ -148,7 +148,7 @@ function inline(file: string, text: string): void {
 }
 
 function open(hash: string): void {
-  inline("bundle.json", bundleText);
+  for (const { file, text } of fixtureDocuments()) inline(file, text);
   inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {

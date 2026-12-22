@@ -50,9 +50,10 @@ export const defaultMessages = {
 
   "absent.not-in-bundle": "not in the bundle",
   "absent.none-recorded": "none recorded",
+  "absent.no-release": "There is no release yet.",
+  "absent.not-on-page": "not on this page yet",
+  "absent.not-proven": "no pass recorded",
   "absent.not-run": "not run",
-  "absent.decision-gap":
-    "this bundle is older than contract 1.2 and does not say which decision a rule names",
   "absent.contract-gap": "the contract has no field for it yet",
   "absent.structured": "a structured value, shown by the rule view",
 
@@ -211,25 +212,10 @@ export const defaultMessages = {
   "terms.question":
     "What does this word mean in this rulebook, what literal does it carry, and where is it used?",
   "terms.count": { one: "{count} term", other: "{count} terms" },
-  "terms.translations.count": {
-    one: "{count} translation, {stale} stale",
-    other: "{count} translations, {stale} stale",
-  },
-  "terms.switch": "Show definitions in",
-  "terms.switch.authoritative": "{language} (authoritative)",
   "terms.literal": "Literal",
   "terms.definition": "Definition",
-  "terms.definition.in": "Definition in {language}",
   "terms.used-by": "Used by",
   "terms.used-by.none": "No rule's statement or reasoning uses it.",
-  "terms.translations": "Translations",
-  "terms.translations.none": "No translation.",
-  "terms.translation.line": "{language}: {text}",
-  "terms.mark.stale":
-    "stale: the authoritative text changed after this translation",
-  "terms.mark.fallback":
-    "fallback: no {language} translation, the authoritative text is shown",
-  "terms.mark.translation-stale": "stale",
   "terms.no-terms": "no terms",
   "terms.handbook":
     "The rulebook defines no term yet; read the handbook to add the first.",
@@ -255,7 +241,6 @@ export const defaultMessages = {
   "relations.kind.part": "part",
   "relations.kind.term": "term",
   "relations.edge.cites": "cites",
-  "relations.edge.excludes": "excludes",
   "relations.edge.covers": "covers",
   "relations.edge.holds": "holds",
   "relations.edge.defined-in": "is defined in",
@@ -287,8 +272,8 @@ export const defaultMessages = {
   "rulebooks.imports": "Imports by part",
   "rulebooks.imports.none": "This rulebook imports no part of another.",
   "rulebooks.imports.parts": "parts: {parts}",
+  "rulebooks.imports.parts.all": "every part",
   "rulebooks.imports.hash": "fingerprint: {hash}",
-  "rulebooks.imports.hash.unrecorded": "fingerprint: unrecorded",
   "rulebooks.maps": "Rule maps",
   "rulebooks.maps.none": "No rulebook maps its rules onto this one.",
   "rulebooks.maps.counts":
@@ -305,8 +290,6 @@ export const defaultMessages = {
   "rulebooks.licence.rules": "Rules",
   "rulebooks.licence.checker-code": "Checker code",
   "rulebooks.licence.presets": "Presets",
-  "rulebooks.archived": "Archived",
-  "rulebooks.archived.successor": "Successor",
   "rulebooks.no-rulebook": "no rulebook",
   "rulebooks.handbook":
     "There is no rulebook to describe yet; read the handbook to start one.",
@@ -317,7 +300,6 @@ export const defaultMessages = {
   "rule.missing": "No rule goes by {id}.",
   "rule.anatomy": "What it says",
   "rule.reasoning": "Reasoning",
-  "rule.aliases": "Also known as",
   "rule.pairs": "Pairs",
   "rule.pairs.line": "pair {number}, a {target}",
   "rule.bindings": "Bindings",
@@ -325,7 +307,6 @@ export const defaultMessages = {
   "rule.binding.line": "rung {rung}, runs {point}",
   "rule.binding.remedy": "Remedy",
   "rule.binding.proof": "Proof",
-  "rule.binding.proof.line": "{result} at the {level} level, tool {version}",
   "rule.decisions": "Decisions",
   "rule.decisions.none": "No decision cites this rule.",
   "rule.decision.line": "{title}, {who}, {date}",
@@ -333,7 +314,9 @@ export const defaultMessages = {
   "rule.sources.none": "No source is recorded.",
   "rule.history": "History",
   "rule.history.none": "No step of its history is recorded.",
-  "rule.history.line": "step {number}, {kind}, {when}, {who}",
+  "rule.history.step": "step {number}",
+  "rule.history.status": "to {status}",
+  "rule.history.decision": "decision {decision}",
   "rule.terms": "Terms it uses",
   "rule.terms.none": "Its statement and reasoning use no defined term.",
   "rule.relations": "Related rules",
@@ -411,6 +394,9 @@ export const defaultMessages = {
   "attention.all-proposed":
     "Every rule is still proposed, so the whole book is listed, grouped by what is missing.",
   "attention.nothing": "no rule needs a person today",
+  "attention.nothing.counted":
+    "no rule needs a person today on what was counted",
+  "attention.trial.uncounted": "on trial, releases not counted",
   "attention.handbook":
     "Attention is computed on demand from the bundle's dates, so it is never written as a page.",
   "attention.filter.kind": "Kind",
@@ -429,7 +415,6 @@ export const defaultMessages = {
   "attention.kind.trial-overrun": "Trial over its allowed releases",
   "attention.kind.blocked": "Blocked binding",
   "attention.kind.override-rate": "High override rate",
-  "attention.kind.review-held": "Held by a linter, still in review text",
   "attention.why.unproven":
     "A binding of this rule has no passing proof: it is missing, failing or not run.",
   "attention.why.missing": "It lacks: {what}.",
@@ -438,14 +423,11 @@ export const defaultMessages = {
   "attention.why.past-zero-by": "It is still planned after its zero-by date.",
   "attention.why.trial-overrun":
     "It has shipped in {shipped} releases as a trial; the allowance is {allowed}.",
-  "attention.why.review-held":
-    "A tool holds it now, but {path} still shows it as {shown}; the next release rebuilds that file.",
   "attention.why.blocked":
     "A binding of this rule is in an unresolved entry conflict.",
   "attention.override-rate.none": "override rate: no batches given",
   "attention.override-rate.why":
     "The explorer reads one bundle and never carries report batches, so this kind is not computed here; the attention command takes two batches.",
-  "attention.decision.label": "Decision:",
   "attention.missing.pair": "an example pair",
   "attention.missing.source": "a source",
   "attention.missing.decision": "a decision",
@@ -458,9 +440,6 @@ export const defaultMessages = {
   "attention.conflicts": "Open conflicts",
   "attention.conflicts.none": "no open conflict",
   "attention.conflicts.fix": "Fix",
-  "attention.renderings": "Stale renderings",
-  "attention.renderings.none": "no stale rendering",
-  "attention.renderings.row": "{path} shows {shown}; the rule is now {now}",
   "shell.view.attention": "Attention",
 
   // The words of the rules view.
@@ -527,17 +506,14 @@ export const defaultMessages = {
   "tools.counts.tools": { one: "{count} tool", other: "{count} tools" },
   "tools.counts.entries": { one: "{count} entry", other: "{count} entries" },
   "tools.counts.rules": { one: "{count} rule", other: "{count} rules" },
-  "tools.counts.unmapped": "{count} unmapped",
   "tools.tile.tools": "Tools",
   "tools.tile.entries": "Entries",
   "tools.tile.rules": "Rules",
-  "tools.tile.unmapped": "Unmapped",
   "tools.group.label": "Group by",
   "tools.group.tool": "Tool",
   "tools.group.kind": "Kind",
   "tools.filter.tool": "Tool",
   "tools.filter.kind": "Kind",
-  "tools.filter.unmapped": "Unmapped only",
   "tools.filter.label": "Filter the tools",
   "tools.applied": "{shown} entries of {total}",
   "tools.list.caption": "The tools of this rulebook",
@@ -555,8 +531,6 @@ export const defaultMessages = {
   "tools.col.open": "Details",
   "tools.open": "Open {tool}",
   "tools.panel.title": "{tool}",
-  "tools.unmapped.row": "{count} entries no rule holds",
-  "tools.unmapped.names": "Names",
   "tools.fold.summary": "{rule}: {count} upstream entries",
   "tools.rung": "rung {rung}",
   "tools.rule-link": "Rule {rule}",
@@ -579,6 +553,7 @@ export const defaultMessages = {
     "The report names no entry that differs from the rulebook.",
   "here.rules": "Rules in section {section}",
   "here.rule.as-set": "as-set",
+  "here.rule.excluded": "excluded",
   "here.rule.held": "held",
   "here.rule.not-held": "not held",
   "here.rule.not-observed": "not observed",

@@ -9,8 +9,8 @@
 // never skips it silently; the adapter hides that file, and .gitkeep, from
 // Read and List.
 //
-// The explorer is a marked copy written into explorer-copy/, which nobody
-// commits. Without it, the adapter answers the
+// The explorer is a marked copy that `task explorer-copy` writes into
+// explorer-copy/, which nobody commits. Without it, the adapter answers the
 // placeholder page of explorer-placeholder/, which is data and carries
 // PlaceholderMarker for the release recipe to refuse. Both answer under the
 // path explorer/.
@@ -36,6 +36,21 @@ const PlaceholderMarker = "gragas:explorer-placeholder"
 
 // ExplorerDir is the folder of the port's paths the explorer answers under.
 const ExplorerDir = "explorer"
+
+// The two words for the explorer a program embeds.
+const (
+	Marked      = "marked"
+	Placeholder = "placeholder"
+)
+
+// Explorer says which of the two a answers: a copy is marked by the manifest
+// it was written with.
+func Explorer(a port.Assets) string {
+	if _, err := a.Read(path.Join(ExplorerDir, "manifest.json")); err != nil {
+		return Placeholder
+	}
+	return Marked
+}
 
 // Assets is the port over three folders of files.
 type Assets struct {

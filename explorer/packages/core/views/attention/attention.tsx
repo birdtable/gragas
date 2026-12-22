@@ -1,13 +1,12 @@
 // The attention view: the rules that need a person now, grouped by
-// why, in eight kinds, each item with its rule, date and owner; the rulebook's
-// open conflicts and stale renderings follow as two further lists. The day is
+// why, in seven kinds, each item with its rule, date and owner; the rulebook's
+// open conflicts follow as a further list. The day is
 // read once from the clock when the page draws and is shown (S55, web.content.4);
 // "high override rate" needs two batches the bundle never carries, so it says
 // "override rate: no batches given". The kind filter is in the URL
 // (`#/attention?kind=overdue`), a link a keyboard reaches. The view is the
 // rulebook's, never one project's. `AttentionRegion` is plain props and imports
 // no data layer (react.components.1); `AttentionPage` is the one orchestrator.
-import type { BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
@@ -19,6 +18,7 @@ import {
   today as clockToday,
   type DataState,
   type Loaded,
+  type RowsDocumentValue,
 } from "../../data/index.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
@@ -34,7 +34,7 @@ import {
   ErrorFrame,
   Link,
 } from "../../parts/index.ts";
-import { bundleRegion } from "../../selectors/index.ts";
+import { rowsRegion } from "../../selectors/index.ts";
 import {
   attentionKinds,
   attentionView,
@@ -45,8 +45,6 @@ import {
 } from "./selectors.ts";
 import "../../parts/base.css";
 import "./attention.css";
-
-type Bundle = z.output<typeof BundleDocument>;
 
 export const attentionSearchSchema = z.strictObject({
   kind: z.enum(attentionKinds).optional(),
@@ -103,13 +101,7 @@ function Why({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
           what: format.list(
             item.missing.map((m) => say(`attention.missing.${m}`)),
           ),
-        })}{" "}
-        {item.decision === null ? null : (
-          <span data-part="attention-decision">
-            {say("attention.decision.label")}{" "}
-            <Dash reason={say(item.decision.reason)} />
-          </span>
-        )}
+        })}
       </p>
     );
   }
@@ -119,16 +111,6 @@ function Why({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
         {say("attention.why.trial-overrun", {
           shipped: format.number(item.trial.shipped, 0),
           allowed: format.number(item.trial.allowed, 0),
-        })}
-      </p>
-    );
-  }
-  if (item.kind === "review-held") {
-    return (
-      <p>
-        {say("attention.why.review-held", {
-          path: item.path ?? "",
-          shown: item.shown ?? "",
         })}
       </p>
     );
@@ -166,10 +148,10 @@ function Item({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
         </dd>
         <dt>{say("attention.item.owner")}</dt>
         <dd data-part="attention-owner">
-          {item.owner.kind === "dash" ? (
-            <Dash reason={say(item.owner.reason)} />
+          {item.owners.kind === "dash" ? (
+            <Dash reason={say(item.owners.reason)} />
           ) : (
-            item.owner.value
+            format.list(item.owners.value)
           )}
         </dd>
       </dl>
@@ -177,33 +159,65 @@ function Item({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
   );
 }
 
+function Uncounted({
+  uncounted,
+}: Readonly<{
+  uncounted: NonNullable<AttentionGroup["uncounted"]>;
+}>): ReactElement {
+  return (
+    <>
+      <p className="gr-attention-mark">{say("attention.trial.uncounted")}</p>
+      <ul className="gr-attention-options">
+        {uncounted.rules.map((rule) => (
+          <li key={rule} data-part="attention-uncounted">
+            <Link href={`#${destinationPath({ route: "rule", id: rule })}`}>
+              {rule}
+            </Link>{" "}
+            <Dash reason={uncounted.why} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Body({ group }: Readonly<{ group: AttentionGroup }>): ReactElement {
+  if (group.uncounted !== null) {
+    return <Uncounted uncounted={group.uncounted} />;
+  }
+  if (group.needsBatches) {
+    return (
+      <>
+        <p data-part="attention-override-rate">
+          {say("attention.override-rate.none")}
+        </p>
+        <p className="gr-attention-mark">
+          {say("attention.override-rate.why")}
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="gr-attention-mark">
+        {group.items.length === 0
+          ? say("attention.group.empty")
+          : say("attention.group.count", { count: group.items.length })}
+      </p>
+      <ul className="gr-attention-items">
+        {group.items.map((item) => (
+          <Item key={`${item.kind}/${item.rule}`} item={item} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function Group({ group }: Readonly<{ group: AttentionGroup }>): ReactElement {
   return (
     <li data-part="attention-group" data-kind={group.kind}>
       <h2>{say(`attention.kind.${group.kind}`)}</h2>
-      {group.needsBatches ? (
-        <>
-          <p data-part="attention-override-rate">
-            {say("attention.override-rate.none")}
-          </p>
-          <p className="gr-attention-mark">
-            {say("attention.override-rate.why")}
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="gr-attention-mark">
-            {group.items.length === 0
-              ? say("attention.group.empty")
-              : say("attention.group.count", { count: group.items.length })}
-          </p>
-          <ul className="gr-attention-items">
-            {group.items.map((item) => (
-              <Item key={`${item.kind}/${item.rule}`} item={item} />
-            ))}
-          </ul>
-        </>
-      )}
+      <Body group={group} />
     </li>
   );
 }
@@ -218,10 +232,7 @@ function Further({ view }: Readonly<{ view: AttentionView }>): ReactElement {
         ) : (
           <ul className="gr-attention-items">
             {view.conflicts.map((c) => (
-              <li
-                key={`${c.entity}/${c.message}`}
-                data-part="attention-conflict"
-              >
+              <li key={c.n} data-part="attention-conflict">
                 <p>{c.message}</p>
                 <p className="gr-attention-mark">
                   {say("attention.conflicts.fix")}:{" "}
@@ -231,36 +242,17 @@ function Further({ view }: Readonly<{ view: AttentionView }>): ReactElement {
                     c.fix.value
                   )}
                 </p>
-                {c.rule.kind === "value" ? (
-                  <Link
-                    href={`#${destinationPath({ route: "rule", id: c.rule.value })}`}
-                  >
-                    {c.rule.value}
-                  </Link>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section data-part="attention-further" data-kind="renderings">
-        <h2>{say("attention.renderings")}</h2>
-        {view.staleRenderings.length === 0 ? (
-          <p>{say("attention.renderings.none")}</p>
-        ) : (
-          <ul className="gr-attention-items">
-            {view.staleRenderings.map((s) => (
-              <li key={`${s.rule}/${s.path}`} data-part="attention-rendering">
-                <Link
-                  href={`#${destinationPath({ route: "rule", id: s.rule })}`}
-                >
-                  {s.rule}
-                </Link>{" "}
-                {say("attention.renderings.row", {
-                  path: s.path,
-                  shown: s.shown,
-                  now: s.now,
-                })}
+                <ul className="gr-attention-options">
+                  {c.rules.map((rule) => (
+                    <li key={rule}>
+                      <Link
+                        href={`#${destinationPath({ route: "rule", id: rule })}`}
+                      >
+                        {rule}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>
@@ -271,15 +263,15 @@ function Further({ view }: Readonly<{ view: AttentionView }>): ReactElement {
 }
 
 function Content({
-  bundle,
+  rows,
   today,
   filters,
 }: Readonly<{
-  bundle: Bundle;
+  rows: RowsDocumentValue["rows"];
   today: string;
   filters: Filters;
 }>): ReactElement {
-  const view = attentionView(bundle, today, filters);
+  const view = attentionView(rows, today, filters);
   const shown = view.shownGroups.reduce((n, g) => n + g.items.length, 0);
   return (
     <>
@@ -293,7 +285,9 @@ function Content({
       ) : null}
       <p data-part="attention-counts">
         {view.itemCount === 0
-          ? say("attention.nothing")
+          ? view.groups.some((g) => g.uncounted !== null)
+            ? say("attention.nothing.counted")
+            : say("attention.nothing")
           : say("attention.count", {
               count: view.ruleCount,
               items: format.number(view.itemCount, 0),
@@ -316,7 +310,7 @@ function Content({
 }
 
 export type AttentionRegionProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<RowsDocumentValue>;
   /** The day the dates are judged against, `YYYY-MM-DD`: the clock's, read by the page. */
   today: string;
   /** The filter in the URL; none when absent. */
@@ -359,28 +353,33 @@ export function AttentionRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} today={today} filters={filters ?? {}} />
+        <Content
+          rows={region.value.rows}
+          today={today}
+          filters={filters ?? {}}
+        />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle and the clock, and hands both down. */
+/** The page: reads the rows and the clock, and hands them down. */
 export function AttentionPage({
   search,
 }: Readonly<{ search: z.output<typeof attentionSearchSchema> }>): ReactElement {
   const client = useQueryClient();
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
   });
+  const region = rowsRegion(rows, rows.dataUpdatedAt);
   return (
     <AttentionRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={region}
       today={clockToday()}
       filters={search}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, region.file);
       }}
     />
   );

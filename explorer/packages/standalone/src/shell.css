@@ -65,9 +65,12 @@ body {
 
 [data-shell] main:focus,
 [data-shell] main h1:focus {
+  /* A route change moves focus here by script; the ring below shows it to a
+     keyboard reader. */
   outline: none;
 }
 
+[data-shell] main:focus-visible,
 [data-shell] main h1:focus-visible {
   outline: 2px solid var(--gr-focus);
   outline-offset: 2px;
@@ -87,7 +90,7 @@ body {
 /* The skip control is out of sight until it has focus. */
 .gr-skip {
   position: absolute;
-  left: var(--gr-space-2);
+  inset-inline-start: var(--gr-space-2);
   top: -100dvh;
   padding: var(--gr-space-2) var(--gr-space-3);
   color: var(--gr-text-ink);

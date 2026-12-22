@@ -84,12 +84,15 @@ const (
 	// GatePreset is a committed preset file that is not what the book
 	// generates: regenerating it would leave a diff (supply.provenance.4).
 	GatePreset GateKind = "generated preset differs"
+	// GateRefused is an entry the plugin of its tool refused to write into a
+	// preset: the plugin's first refusal of the run.
+	GateRefused GateKind = "plugin refused an entry"
 )
 
 // LinkKinds are the kinds of the link's findings, in the order a listing
 // groups them.
 func LinkKinds() []GateKind {
-	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset}
+	return []GateKind{GateConflict, GateZeroBy, GateUnmapped, GateNoAdapter, GateOutOfRange, GatePreset, GateRefused}
 }
 
 // LinkCheck is the id a SARIF result of a link finding of kind carries,
@@ -156,9 +159,10 @@ type RulebookCheck struct {
 }
 
 // Word is how check ends in a rulebook: findings when validate, the gate or
-// the proof grid found one, otherwise done. A notice never changes it (S40).
+// the proof grid found one, otherwise done. A notice never changes it (S40),
+// and nor does a finding of an exported file.
 func (c RulebookCheck) Word() Word {
-	if len(c.Gate) > 0 || len(c.Proof) > 0 {
+	if slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return !f.Kind.Rendering() }) || len(c.Proof) > 0 {
 		return Findings
 	}
 	return c.Validation.Word()
@@ -231,7 +235,22 @@ const (
 	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
 	// still in the project and no longer read.
 	GateUnreadRecord GateKind = "unread-record"
+	// GateRenderingStale is an exported file whose source has moved since it
+	// was written.
+	GateRenderingStale GateKind = "rendering-stale"
+	// GateRenderingEdited is an exported file that is not what was written,
+	// or a manifest that lists what no export writes.
+	GateRenderingEdited GateKind = "rendering-edited"
+	// GateRenderingMissing is a file a manifest lists that is gone.
+	GateRenderingMissing GateKind = "rendering-missing"
 )
+
+// Rendering is whether k is a kind of an exported file: check says one in a
+// rulebook as in a project, and it ends neither on findings unless --fail-on
+// names it.
+func (k GateKind) Rendering() bool {
+	return k == GateRenderingStale || k == GateRenderingEdited || k == GateRenderingMissing
+}
 
 // ProjectKinds are the kinds of the project check, in the order a listing
 // groups them.
@@ -239,7 +258,8 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord,
+		GateRenderingStale, GateRenderingEdited, GateRenderingMissing}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -344,6 +364,10 @@ type ProjectCheck struct {
 	// Own are the entries the project's own settings add to the files a release
 	// places, or change in them: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
+	// Nested are the folders below the pin's that are projects of their own,
+	// which the check read no manifest or config set of. The document names
+	// each in a row of NotChecked; this is what the closing line counts.
+	Nested []string `json:"-"`
 }
 
 // OwnWord is how an entry of a project's own settings stands to the release's.
@@ -398,6 +422,11 @@ func (p ProjectCheck) Word() Word {
 		return NotReady
 	}
 	return Done
+}
+
+// FailOn is whether a finding of one of the kinds listed is in the check.
+func (c RulebookCheck) FailOn(kinds []GateKind) bool {
+	return slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return slices.Contains(kinds, f.Kind) })
 }
 
 // FailOn is whether a finding of one of the kinds listed is in the check.

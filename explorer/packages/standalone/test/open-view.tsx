@@ -1,14 +1,16 @@
 // The standalone app's twelve views by their addresses, for the tests that walk
 // every one of them: each drawn over the fixture bundle, and taken down again.
+import { addresses as walked } from "../../core/test/addresses.ts";
+import { fixtureDocuments } from "../../core/test/rows.ts";
 import {
   createExplorerClient,
   documentBlocks,
   type DataSource,
 } from "@gragas/core";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { Profiler } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { expect } from "vitest";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import {
   createAppRouter,
@@ -21,20 +23,7 @@ export const views = [...viewIds, "here"] as const;
 export type View = (typeof views)[number];
 
 /** Each view at one address that draws it: a view with none does not compile. */
-export const addresses = {
-  rules: "#/rules",
-  rule: "#/rules/go.errors.1",
-  relations: "#/relations/rule/go.errors.1",
-  rulebooks: "#/rulebooks",
-  tools: "#/tools",
-  coverage: "#/coverage",
-  standing: "#/standing",
-  health: "#/health",
-  changelog: "#/changelog",
-  terms: "#/terms",
-  attention: "#/attention",
-  here: "#/here",
-} as const satisfies Record<View, string>;
+export const addresses: Readonly<Record<View, string>> = walked;
 let root: Root | undefined;
 let router: AppRouter | undefined;
 let host: HTMLElement | undefined;
@@ -72,29 +61,59 @@ export async function open(
  * entry does. */
 export function draw(
   address: string,
-  { embed = false }: Readonly<{ embed?: boolean }> = {},
+  {
+    embed = false,
+    documents = fixtureDocuments(),
+    report = reportText,
+    base = "http://127.0.0.1:9/",
+    paged = false,
+    client = createExplorerClient(),
+    onCommit = () => undefined,
+  }: Readonly<{
+    embed?: boolean;
+    /** Where what is not inline is fetched from. */
+    base?: string;
+    /** The address kept in the page's own hash, as the app a reader opens keeps it. */
+    paged?: boolean;
+    /** The query cache, for a test that changes what it holds. */
+    client?: ReturnType<typeof createExplorerClient>;
+    /** Told of every commit of the app. */
+    onCommit?: () => void;
+    documents?: readonly { file: string; text: string }[];
+    /** The report beside the page; null for none. */
+    report?: string | null;
+  }> = {},
 ): void {
-  inline("bundle.json", bundleText);
-  inline("report.json", reportText);
+  for (const { file, text } of documents) inline(file, text);
+  if (report !== null) inline("report.json", report);
   const joined = address.includes("?") ? "&" : "?";
   if (embed) window.location.hash = `${address}${joined}embed=1`;
+  else if (paged) window.location.hash = address;
   const source: DataSource = {
-    base: "http://127.0.0.1:9/",
+    base,
     inline: documentBlocks(document),
   };
   router = createAppRouter({
-    client: createExplorerClient(),
+    client,
     source,
-    history: embed
-      ? createPageHistory(["embed"])
-      : createMemoryHistory({ initialEntries: [address.slice(1)] }),
+    history:
+      embed || paged
+        ? createPageHistory(["embed"])
+        : createMemoryHistory({ initialEntries: [address.slice(1)] }),
     embed,
   });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  root.render(<RouterProvider router={router} />);
+  root.render(
+    <Profiler id="app" onRender={onCommit}>
+      <RouterProvider router={router} />
+    </Profiler>,
+  );
 }
+
+/** The hash of an app drawn with its address there (embed or paged). */
+export const where = (): string => decodeURIComponent(window.location.hash);
 
 export function close(): void {
   root?.unmount();

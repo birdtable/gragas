@@ -44,18 +44,28 @@ func renderText(p page) string {
 			fmt.Fprintf(&b, "  needs: %s\n", strings.Join(g.Tags, ", "))
 		}
 		for _, r := range rows {
-			fmt.Fprintf(&b, "  %s  %s\n", r.ID, r.Text)
-			for _, c := range r.Extra {
-				// a value's later lines are indented under it, so none reads as
-				// a line of the answer's own, such as "next: "
-				fmt.Fprintf(&b, "    %s: %s\n", c.Name, strings.ReplaceAll(c.Value, "\n", "\n      "))
-			}
+			textRow(&b, r)
 		}
 	}
 	if p.cut && p.to < p.total {
 		fmt.Fprintf(&b, "next: %s\n", p.next(p.to))
 	}
 	return b.String()
+}
+
+// textRow writes one rule: its id and text, where it is excepted, and under it
+// each further value.
+func textRow(b *strings.Builder, r Row) {
+	fmt.Fprintf(b, "  %s  %s", r.ID, r.Text)
+	for _, e := range r.Except {
+		fmt.Fprintf(b, "; except in %s, because %s", e.Paths, e.Reason)
+	}
+	b.WriteByte('\n')
+	for _, c := range r.Extra {
+		// a value's later lines are indented under it, so none reads as
+		// a line of the answer's own, such as "next: "
+		fmt.Fprintf(b, "    %s: %s\n", c.Name, strings.ReplaceAll(c.Value, "\n", "\n      "))
+	}
 }
 
 // JSON is the answer as one document: "groups", a map from each scope that
@@ -115,13 +125,17 @@ func renderJSON(p page) []byte {
 	return b.Bytes()
 }
 
-// writeRow writes one row as a JSON object: "id", "text", then each extra
-// column the query named, keyed by its name, in the query's order.
+// writeRow writes one row as a JSON object: "id", "text", "except" where the
+// rule has exemptions, then each extra column the query named, keyed by its name, in the query's order.
 func writeRow(b *bytes.Buffer, r Row) {
 	b.WriteString(`{"id":`)
 	b.Write(enc(r.ID))
 	b.WriteString(`,"text":`)
 	b.Write(enc(r.Text))
+	if len(r.Except) > 0 {
+		b.WriteString(`,"except":`)
+		b.Write(enc(r.Except))
+	}
 	for _, c := range r.Extra {
 		b.WriteByte(',')
 		b.Write(enc(c.Name))

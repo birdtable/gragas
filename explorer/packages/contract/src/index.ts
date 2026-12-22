@@ -6,6 +6,7 @@ export * from "./document-changelog.gen.js";
 export * from "./document-grid.gen.js";
 export * from "./document-plan.gen.js";
 export * from "./document-proposal.gen.js";
+export * from "./document-rendering-manifest.gen.js";
 export * from "./document-report.gen.js";
 export * from "./document-sarif.gen.js";
 export * from "./entity-baseline.gen.js";

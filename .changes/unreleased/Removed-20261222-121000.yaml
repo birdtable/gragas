@@ -1,0 +1,3 @@
+kind: Removed
+body: '**The explorer''s tools page no longer counts unmapped entries.** The count could not show an entry that no rule holds. The `unmapped` filter is gone from the page''s address, so a saved link that carries it says the address is wrong.'
+time: 2026-12-22T12:10:00Z

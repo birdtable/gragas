@@ -36,6 +36,9 @@ type Facts struct {
 	// Stale are the committed preset files that are not what the book
 	// generates.
 	Stale []StalePreset
+	// Refused are the entries a plugin refused to write, one for each plugin
+	// that refused.
+	Refused []PluginRefusal
 }
 
 // Range is a tool whose chosen plugin serves Served, a tool version range,
@@ -60,7 +63,7 @@ type StalePreset struct {
 func Findings(f Facts) []model.GateFinding {
 	return slices.Concat(conflictFindings(f.Conflicts), zeroByFindings(f.Book, f.Coverage, f.Today),
 		unmappedFindings(f.Coverage), noAdapterFindings(f.Book, f.Unserved), noTargetFindings(f.UnservedTargets),
-		rangeFindings(f.Book, f.OutOfRange), presetFindings(f.Stale))
+		rangeFindings(f.Book, f.OutOfRange), presetFindings(f.Stale), refusedFindings(f.Refused))
 }
 
 // gateFinding is a link finding of kind about entity, concerning rule.
@@ -259,6 +262,36 @@ func presetFindings(stale []StalePreset) []model.GateFinding {
 		out = append(out, gateFinding(model.GatePreset, "", s.Path, s.Path,
 			s.Path+" is not what the book generates for "+s.Tool+": "+s.First,
 			"gragas preset --apply"))
+	}
+	return out
+}
+
+// PluginRefusal is an entry the plugin of Tool refused to write into its preset, at
+// Path of the request. Says is the plugin's own message, already escaped.
+type PluginRefusal struct {
+	Tool       string
+	Entry      Entry
+	Path, Says string
+}
+
+// refusedFindings are each refused entry, concerning its first rule. A call
+// answers one refusal, so the finding says others may follow.
+func refusedFindings(rs []PluginRefusal) []model.GateFinding {
+	var out []model.GateFinding
+	for _, r := range rs {
+		var rules []string
+		for _, id := range r.Entry.Rules {
+			rules = append(rules, string(id))
+		}
+		b := r.Entry.Binding
+		var first model.RuleID
+		if len(r.Entry.Rules) > 0 {
+			first = r.Entry.Rules[0]
+		}
+		out = append(out, gateFinding(model.GateRefused, first, entityOf(model.EntryRef{Tool: r.Tool, Target: b.Target, Key: b.Key}), "",
+			"the plugin of "+r.Tool+" refused "+b.Key+" of "+strings.Join(rules, ", ")+" at "+r.Path+": "+r.Says+
+				" (its first refusal: a call gives one, and others may follow once this one is mended)",
+			"gragas rebind "+string(first)))
 	}
 	return out
 }

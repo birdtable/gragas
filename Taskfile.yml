@@ -1534,6 +1534,13 @@ tasks:
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node -- scripts/ensure-contract.ts -- "{{.TOOLS}}/pnpm{{exeExt}}" --filter @gragas/contract run build'
         timeout: 5m
 
+  explorer-copy:
+    desc: Build the explorer's packagings and write the copy the next Go build embeds into internal/host/assets/explorer-copy/, which git ignores, with the manifest of its files; without it the program holds the placeholder page
+    deps: [explorer-contract]
+    cmds:
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node --env "VITE_GRAGAS_VERSION=$(git describe --tags --match ''v*'' --abbrev=7 2>/dev/null || echo v0.0.0-dev)" -- scripts/explorer-copy.ts "{{.EXPLORER_COPY_OUT | default (print .ROOT_DIR "/internal/host/assets/explorer-copy")}}" -- "{{.TOOLS}}/pnpm{{exeExt}}"'
+        timeout: 10m
+
   explorer-typecheck:
     desc: Type-check the explorer workspace, incrementally; the pinned node runs each package's tsc, and the build info is written to .tools/cache/tsc, which git ignores (never in the tree). The pre-push hook links .tools into its throwaway tree, so branches and trees share that cache between pushes; tsc keys each file by content, so a stale entry is rechecked, not trusted
     deps: [explorer-contract]

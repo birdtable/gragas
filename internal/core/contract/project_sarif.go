@@ -42,6 +42,12 @@ func projectText(k model.GateKind) string {
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
 	case model.GateUnreadRecord:
 		return "A waivers or baselines file of an earlier gragas is no longer read"
+	case model.GateRenderingStale:
+		return "An exported file's source has moved since it was written"
+	case model.GateRenderingEdited:
+		return "An exported file is not what was written, or its manifest lists what no export writes"
+	case model.GateRenderingMissing:
+		return "A file a rendering manifest lists is gone"
 	default:
 		return ""
 	}

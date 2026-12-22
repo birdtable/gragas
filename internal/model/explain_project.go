@@ -74,6 +74,10 @@ type ProjectExplained struct {
 	// and kinds, enforced or not, each with how it is held. Empty for another
 	// subject, and for a path no part covers.
 	Rules []PathRule `json:"rules"`
+	// NoProject says, for a path, why a folder above it that holds a pin is no
+	// project of its own, so this project answers; "" where there is none. For
+	// the listing alone.
+	NoProject string `json:"-"`
 	// Says is, for a rule, what the release says of it and one example pair,
 	// whether a tool holds the rule or not. Nil for another subject.
 	Says *RuleText `json:"says,omitempty"`

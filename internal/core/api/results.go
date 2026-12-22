@@ -1,5 +1,7 @@
 package coreapi
 
+import "github.com/birdtable/gragas/internal/model"
+
 // The JSON result types, declared once here with their tags (cli.output.2):
 // the command tree fills them and prints them unchanged.
 
@@ -28,16 +30,12 @@ type Result struct {
 	Error   *Error   `json:"error,omitempty"`
 }
 
-// Error is why a run did not get there: its kind, from the exit code, the
-// message and the line to type.
-type Error struct {
-	Kind string `json:"kind"`
-	Msg  string `json:"msg"`
-	Hint string `json:"hint,omitempty"`
-}
+// Error is why a run did not get there.
+type Error = model.Error
 
 // Version is what version --json prints: the build, the Go release, the target
-// and the versions of the format and the contract the build reads. A value the
+// the versions of the format and the contract the build reads, and whether it
+// embeds a marked copy of the explorer or the placeholder page. A value the
 // build cannot establish is null, and Notes says why, by field name
 // (cli.output.9).
 type Version struct {
@@ -48,6 +46,7 @@ type Version struct {
 	Go       string            `json:"go"`
 	Target   string            `json:"target"`
 	Format   int               `json:"format"`
+	Explorer string            `json:"explorer"`
 	Notes    map[string]string `json:"notes,omitempty"`
 }
 

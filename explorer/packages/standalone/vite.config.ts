@@ -1,10 +1,11 @@
 // The standalone build (gragas#306): one classic script, one stylesheet,
 // fonts as files, no dynamic import. The hook in page-plugin.ts only rewrites tags.
 import { defineConfig } from "vite";
+import { noticesFile } from "./notices-file.ts";
 import { standalonePage } from "./page-plugin.ts";
 
 export default defineConfig({
-  plugins: [standalonePage()],
+  plugins: [standalonePage(), noticesFile()],
   base: "./",
   build: {
     outDir: "dist",

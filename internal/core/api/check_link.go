@@ -18,6 +18,8 @@ import (
 type linkChecked struct {
 	findings []model.GateFinding
 	presets  int
+	// unchecked are the rows of the presets a refusal left unjudged
+	unchecked []model.Unavailable
 }
 
 // gateLink puts the link's part of check into the gate's facts and the
@@ -35,6 +37,7 @@ func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport
 			return err
 		}
 		in.Link, out.Presets = l.findings, l.presets
+		out.Unavailable = append(out.Unavailable, l.unchecked...)
 	}
 	return nil
 }
@@ -82,13 +85,22 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 		return out, err
 	}
 	stale, n, err := stalePresets(ctx, p, root, book, chain, served)
+	var refused []link.PluginRefusal
+	if r, ok := errors.AsType[*presetsRefused](err); ok {
+		refused, err = r.Refused, nil
+	}
 	if err != nil {
 		return out, err
 	}
 	f := link.Facts{Book: book, Conflicts: chain.Conflicts, Coverage: link.Coverage(book, held, up),
 		Today: p.Clock.Now().UTC().Format("2006-01-02"), Unserved: unserved,
-		UnservedTargets: link.UnservedTargets(book, targetsOf(served)), OutOfRange: outOfRange(book.Identity.Tested, served), Stale: stale}
-	return linkChecked{findings: link.Findings(f), presets: n}, nil
+		UnservedTargets: link.UnservedTargets(book, targetsOf(served)), OutOfRange: outOfRange(book.Identity.Tested, served), Stale: stale, Refused: refused}
+	var unchecked []model.Unavailable
+	for _, r := range refused {
+		unchecked = append(unchecked, model.Unavailable{Name: "the preset of " + r.Tool,
+			Reason: "its plugin refused an entry, so it was not generated or compared"})
+	}
+	return linkChecked{findings: link.Findings(f), presets: n, unchecked: unchecked}, nil
 }
 
 // allIn says whether every one of tools is in of.
@@ -120,9 +132,12 @@ func outOfRange(tested *model.Tested, served map[string]port.Plugin) []link.Rang
 // and how many were compared. A book that makes no file compares none.
 func stalePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.StalePreset, int, error) {
 	gen, err := generatePresets(ctx, p, root, book, chain, served)
-	if err != nil || len(gen.Files) == 0 {
+	// a refusal leaves the files of the other tools, which are compared and
+	// answered with it
+	if _, refused := errors.AsType[*presetsRefused](err); err != nil && !refused || len(gen.Files) == 0 {
 		return nil, 0, err
 	}
+	refused := err
 	var made presetsMade
 	for _, f := range gen.Files {
 		made.files = append(made.files, PresetFile{Tool: f.Tool, Path: path.Join(presetsDir, f.Tool, f.File.Path), Data: f.File.Data, CopyOnce: f.CopyOnce, Mark: f.Mark})
@@ -137,5 +152,5 @@ func stalePresets(ctx context.Context, p port.Ports, root model.Root, book model
 			out = append(out, link.StalePreset{Tool: f.Tool, Path: f.Path, First: f.First})
 		}
 	}
-	return out, r.Compared, nil
+	return out, r.Compared, refused
 }

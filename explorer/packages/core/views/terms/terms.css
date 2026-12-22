@@ -8,9 +8,7 @@
   color: var(--gr-text-muted);
 }
 
-.gr-terms-switch,
 .gr-terms-list,
-.gr-terms-translations,
 .gr-terms-used {
   display: grid;
   gap: var(--gr-space-3);
@@ -19,15 +17,9 @@
   list-style: none;
 }
 
-.gr-terms-switch,
 .gr-terms-used {
   display: flex;
   flex-wrap: wrap;
-}
-
-.gr-terms-switch [aria-current="true"] {
-  font-weight: 700;
-  text-decoration: underline;
 }
 
 [data-part="terms-term"] {
@@ -62,7 +54,7 @@
 
 .gr-terms-mark {
   color: var(--gr-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--gr-size-xs);
 }
 
 @media (max-width: 40rem) {

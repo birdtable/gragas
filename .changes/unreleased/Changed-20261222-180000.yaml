@@ -1,0 +1,3 @@
+kind: Changed
+body: "A folder below the project's with a `.gragas/pin.json` of its own is a project of its own: `check` reads no manifest or config set below it, names it, and counts such folders in its closing line. `explain` of a path below one ends not ready and gives the line to type there, and `waive --path` of one is refused with its line."
+time: 2026-12-22T18:00:00.000000000+01:00

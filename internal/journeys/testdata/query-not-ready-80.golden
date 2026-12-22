@@ -1,0 +1,9 @@
+$ gragas query SELECT rule_id FROM rules
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  the rulebook the pin names is kept as YAML (rulebook.yaml), and a
+  query reads a rulebook kept as tables
+    gragas version
+--- stderr

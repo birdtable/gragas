@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The explorer''s page draws its views from `rows.json`, which `gragas explorer` makes. A host of the element or a plugin copies it beside `bundle.json`; a `src` that points at a release''s `bundle.json` alone no longer draws the views.'
+time: 2026-12-22T13:00:00.000000000+01:00

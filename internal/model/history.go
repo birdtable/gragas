@@ -22,6 +22,12 @@ type Lifecycle struct {
 // artifact's digest in reviewed, which it must hold.
 const CheckerReviewKind = "checker-review"
 
+// DocsKind is the kind of the history entry that records a yes to the fields a
+// docs profile leaves out: entity docs:<profile>, with the digest of that set in
+// changed, under the field omissions. In a rulebook's history it holds the
+// status active, the acceptance in force, as every line there holds a status.
+const DocsKind = "docs"
+
 // HistoryEntry is one line of history.jsonl. The file is append-only, and
 // each entry names the one before it on its branch.
 type HistoryEntry struct {

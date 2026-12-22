@@ -83,6 +83,10 @@ func treeOf(v any) (canon.Value, Kind) {
 		return x.ToCanon(), Grid
 	case *mc.GridDocument:
 		return deref(x), Grid
+	case mc.RenderingManifestDocument:
+		return x.ToCanon(), RenderingManifest
+	case *mc.RenderingManifestDocument:
+		return deref(x), RenderingManifest
 	}
 	return nil, ""
 }

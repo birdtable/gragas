@@ -77,6 +77,11 @@ func bindsChosen(book model.Book, chosen map[model.RuleID]bool) bool {
 // proveOnly splits jobs by the rules chosen: the jobs of the chosen rules'
 // cases, and the cell keys of every other case, whose cells the run keeps as
 // they stand, fresh or not. chosen nil is every rule, and keeps nothing apart.
+//
+// A job with a chosen case that places examples keeps every case that places
+// one, of any rule: a cell's inputs hold all the placed cases of its job
+// (proof.Inputs), so one keyed beside the chosen alone would be stale to every
+// later read. Plan then keeps them all, or runs them all when one is stale.
 func proveOnly(jobs []proof.Job, chosen map[model.RuleID]bool) ([]proof.Job, map[model.CellKey]bool) {
 	if chosen == nil {
 		return jobs, nil
@@ -86,8 +91,9 @@ func proveOnly(jobs []proof.Job, chosen map[model.RuleID]bool) ([]proof.Job, map
 	for _, j := range jobs {
 		held := j
 		held.Cases = nil
+		placed := slices.ContainsFunc(j.Cases, func(c proof.Case) bool { return chosen[c.Rule] && proof.Places(c) })
 		for _, c := range j.Cases {
-			if chosen[c.Rule] {
+			if chosen[c.Rule] || placed && proof.Places(c) {
 				held.Cases = append(held.Cases, c)
 				continue
 			}

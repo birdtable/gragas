@@ -1,6 +1,8 @@
 # The exported types of internal/core/api, one a line, sorted. A type added
 # to the operations surface is added here and counted in gate/baselines.yaml
-# (api_types); the count only falls as types are deleted.
+# (api_types); the count falls as types are deleted, and rises only by a ruling
+# that names each new type, with its reason on the line above it. Review holds
+# the ruling and the reason: no test reads the merge base or asks for one.
 AuditPlugins
 BookReport
 BundleAsk

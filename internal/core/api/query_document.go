@@ -1,0 +1,95 @@
+package coreapi
+
+import (
+	"encoding/json"
+	"strconv"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// QueryHelp is the line to type after a query that is refused.
+const QueryHelp = "gragas query --help"
+
+// maskAnswer is a with each name of the list hidden in every text it holds, as
+// a report's findings are: a row can quote a rule, a title or a path that
+// holds one. No list leaves it as it is.
+func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
+	if names == nil {
+		return a
+	}
+	a.Dir, a.Release = names.Mask(a.Dir), names.Mask(a.Release)
+	for i, c := range a.Rows.Columns {
+		a.Rows.Columns[i] = names.Mask(c)
+	}
+	for _, r := range a.Rows.Rows {
+		for i, c := range r {
+			r[i] = maskValue(names, c)
+		}
+	}
+	all := func(texts []string) {
+		for i, t := range texts {
+			texts[i] = names.Mask(t)
+		}
+	}
+	for i := range a.Undeclared {
+		u := &a.Undeclared[i]
+		u.Dimension, u.DeclaredIn = names.Mask(u.Dimension), names.Mask(u.DeclaredIn)
+		all(u.Tags)
+	}
+	a.Refused = names.Mask(a.Refused)
+	for i, f := range a.Findings {
+		a.Findings[i].Entity, a.Findings[i].File, a.Findings[i].Msg = names.Mask(f.Entity), names.Mask(f.File), names.Mask(f.Msg)
+	}
+	return a
+}
+
+// QueryDocument is a as the document.
+func QueryDocument(a model.QueryAnswer) model.QueryDoc {
+	doc := model.QueryDoc{Schema: model.QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
+		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), UndecidedRules: a.Undecided, Undeclared: []model.QueryDocUndeclared{}, Findings: []model.QueryDocFinding{}}
+	if a.Unaged {
+		doc.NotChecked = []string{NotCheckedQueryProofAge}
+	}
+	if a.TrialsUncounted != "" {
+		doc.NotChecked = append(doc.NotChecked, a.TrialsUncounted)
+	}
+	if a.NoHistory {
+		doc.NotChecked = append(doc.NotChecked, notCheckedNoHistory)
+	}
+	if a.Refused != "" {
+		doc.Word, doc.Error = string(model.Refused), &model.Error{Kind: string(model.Refused), Msg: a.Refused, Hint: QueryHelp}
+	}
+	for _, r := range a.Rows.Rows {
+		row := make([]any, len(r))
+		for i, c := range r {
+			row[i] = c
+			if f, ok := c.(float64); ok {
+				// JSON has no number for these
+				switch s := strconv.FormatFloat(f, 'g', -1, 64); s {
+				case "NaN", "+Inf", "-Inf":
+					row[i] = s
+				}
+			}
+		}
+		doc.Rows = append(doc.Rows, row)
+	}
+	for _, u := range a.Undeclared {
+		when := "refuse"
+		if u.Warns {
+			when = "warn"
+		}
+		doc.Undeclared = append(doc.Undeclared, model.QueryDocUndeclared{Dimension: u.Dimension, WhenMissing: when, DeclaredIn: u.DeclaredIn,
+			Tags: append([]string{}, u.Tags...)})
+	}
+	for _, f := range a.Findings {
+		doc.Findings = append(doc.Findings, model.QueryDocFinding{File: f.File, Line: f.Line, Message: f.Msg})
+	}
+	if a.Rules != nil {
+		doc.Rules = json.RawMessage(a.Rules.Text)
+	}
+	if c := a.Cut; c != nil {
+		doc.Cut = &model.QueryDocCut{From: c.From, Total: c.Total, LeftOut: c.Total - c.From - len(a.Rows.Rows), Tokens: c.Tokens, Limit: c.Limit}
+	}
+	return doc
+}

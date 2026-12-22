@@ -1,13 +1,11 @@
-// The rule view's page (gragas#2396, on the selectors of gragas#294 and the
-// contract fields of gragas#1425): one rule's statement and standing, its
+// The rule view's page (gragas#2396): one rule's statement and standing, its
 // anatomy, the bindings that hold it, the decisions and sources behind it, its
 // history, and each term it uses as a link to that term's entry in the terms
 // view (`#/terms?term=<slug>`, gragas#1685 line 1). `RuleRegion` is plain
-// props and imports no data layer, so an embed mounts it with a bundle in
-// hand (react.components.1); `RulePage` is the one orchestrator that asks the
-// cache. A value the bundle does not state is a dash with its reason
+// props and imports no data layer, so an embed mounts it with rows in hand
+// (react.components.1); `RulePage` is the one orchestrator that asks the
+// cache. A value nothing states is a dash with its reason
 // (web.states.5); every word is the message module's.
-import type { BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
@@ -18,6 +16,8 @@ import {
   type DataState,
   type Destination,
   type Loaded,
+  type RowsDocumentValue,
+  rowsFile,
 } from "../../data/index.ts";
 import {
   createSay,
@@ -32,13 +32,17 @@ import {
   EmptyFrame,
   ErrorFrame,
   Link,
+  StandingMarks,
 } from "../../parts/index.ts";
-import { bundleRegion, termsUsedBy } from "../../selectors/index.ts";
-import { ruleView, type RuleView } from "./selectors.ts";
+import { rowsRegion, termsUsedBy } from "../../selectors/index.ts";
+import {
+  ruleView,
+  type HistoryRow,
+  type RuleView,
+  type Rows,
+} from "./selectors.ts";
 import "../../parts/base.css";
 import "./rule.css";
-
-type Bundle = z.output<typeof BundleDocument>;
 
 /** The rule's address names it; nothing is searched or filtered on this page. */
 export const ruleSearchSchema = z.strictObject({});
@@ -60,13 +64,6 @@ const href = (destination: Destination): string =>
 /** The hash of a term's entry in the terms view: the one link of line 1 of gragas#1685. */
 export const termHref = (slug: string): string =>
   `#/terms?term=${encodeURIComponent(slug)}`;
-
-const proofWord = {
-  pass: "proof.pass",
-  fail: "proof.fail",
-  "not run": "proof.not-run",
-  reviewed: "proof.reviewed",
-} as const;
 
 function Cell({
   value,
@@ -105,12 +102,6 @@ function Anatomy({ view }: Readonly<{ view: RuleView }>): ReactElement {
         <dd>
           <Cell value={view.anatomy.reasoning} />
         </dd>
-        {view.aliases.length === 0 ? null : (
-          <>
-            <dt>{say("rule.aliases")}</dt>
-            <dd>{view.aliases.join(", ")}</dd>
-          </>
-        )}
         {view.pairs.length === 0 ? null : (
           <>
             <dt>{say("rule.pairs")}</dt>
@@ -152,15 +143,7 @@ function Bindings({ view }: Readonly<{ view: RuleView }>): ReactElement {
                   {b.proof.kind === "dash" ? (
                     <Dash reason={say(b.proof.reason)} />
                   ) : (
-                    b.proof.value.map((c) => (
-                      <span key={`${c.level}-${c.toolVersion}`}>
-                        {say("rule.binding.proof.line", {
-                          result: say(proofWord[c.result]),
-                          level: c.level,
-                          version: c.toolVersion,
-                        })}
-                      </span>
-                    ))
+                    say("proof.pass")
                   )}
                 </dd>
               </dl>
@@ -204,9 +187,8 @@ function Sources({ view }: Readonly<{ view: RuleView }>): ReactElement {
         <ul className="gr-rule-list">
           {view.sources.map((s) => (
             <li key={s.slug} data-part="rule-source">
-              <Link href={href(s.destination)}>{s.slug}</Link>{" "}
-              <Cell value={s.title} /> (<Cell value={s.kind} />,{" "}
-              <Cell value={s.locator} />)
+              <Link href={href(s.destination)}>{s.slug}</Link> {s.title} (
+              {s.kind}, {s.locator})
             </li>
           ))}
         </ul>
@@ -215,7 +197,23 @@ function Sources({ view }: Readonly<{ view: RuleView }>): ReactElement {
   );
 }
 
-function History({ view }: Readonly<{ view: RuleView }>): ReactElement {
+/** What one step's line holds, in words; what it lacks is left out. */
+function stepLine(h: HistoryRow): string {
+  return [
+    say("rule.history.step", { number: h.number }),
+    h.kind,
+    h.status === null ? null : say("rule.history.status", { status: h.status }),
+    h.when,
+    h.who,
+    h.decision === null
+      ? null
+      : say("rule.history.decision", { decision: h.decision }),
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
+}
+
+function Steps({ view }: Readonly<{ view: RuleView }>): ReactElement {
   return (
     <Panel name="history" title={say("rule.history")}>
       {view.history.length === 0 ? (
@@ -224,12 +222,7 @@ function History({ view }: Readonly<{ view: RuleView }>): ReactElement {
         <ol className="gr-rule-list">
           {view.history.map((h) => (
             <li key={h.number} data-part="rule-step">
-              {say("rule.history.line", {
-                number: h.number,
-                kind: h.kind,
-                when: h.when,
-                who: h.who,
-              })}
+              {stepLine(h)}
             </li>
           ))}
         </ol>
@@ -283,24 +276,27 @@ function Relations({ view }: Readonly<{ view: RuleView }>): ReactElement {
 }
 
 function Content({
-  bundle,
+  rows,
   id,
-}: Readonly<{ bundle: Bundle; id: string }>): ReactElement {
-  const result = ruleView(bundle, id);
-  if (result.kind !== "found") {
+}: Readonly<{
+  rows: Rows;
+  id: string;
+}>): ReactElement {
+  const view = ruleView(rows, id);
+  if (view === null) {
     return (
       <EmptyFrame title={say("rule.missing", { id })}>
         <p>{say("rule.question")}</p>
       </EmptyFrame>
     );
   }
-  const { view } = result;
   return (
     <article data-part="rule" data-status={view.status}>
       <header>
         <h2 data-part="rule-id">{view.id}</h2>
         <p data-part="rule-standing">
-          {view.strength}, {view.status}, {view.standing}
+          {view.strength}, {view.status},{" "}
+          <StandingMarks standing={view.standing} marks={view.marks} />
         </p>
         {view.retired === null ? null : (
           <p data-part="rule-retired" role="note">
@@ -316,18 +312,18 @@ function Content({
         )}
       </header>
       <Anatomy view={view} />
-      <Terms slugs={termsUsedBy(bundle, view.id)} />
+      <Terms slugs={termsUsedBy(rows, view.id)} />
       <Bindings view={view} />
       <Decisions view={view} />
       <Sources view={view} />
-      <History view={view} />
+      <Steps view={view} />
       <Relations view={view} />
     </article>
   );
 }
 
 export type RuleRegionProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<RowsDocumentValue>;
   /** The rule's id, from the address. */
   id: string;
   onRetry: () => void;
@@ -366,13 +362,13 @@ export function RuleRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content bundle={region.value} id={id} />
+        <Content rows={region.value.rows} id={id} />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the one cached bundle the shell loaded and the rule the address names. */
+/** The page: reads the rows the route loaded, for the rule the address names. */
 export function RulePage({
   params,
 }: Readonly<{
@@ -380,16 +376,16 @@ export function RulePage({
   params: Readonly<Record<string, string>>;
 }>): ReactElement {
   const client = useQueryClient();
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
+  const rows = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
   });
   return (
     <RuleRegion
-      region={bundleRegion(bundle, bundle.dataUpdatedAt)}
+      region={rowsRegion(rows, rows.dataUpdatedAt)}
       id={params["id"] ?? ""}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, rowsFile);
       }}
     />
   );

@@ -50,31 +50,11 @@ func SearchWords(ctx context.Context, rb port.Rulebook, text string) ([]Match, e
 	if err != nil {
 		return nil, fmt.Errorf("link: search the words: %w", err)
 	}
-	rows := make([]WordRow, 0, len(got.Rows))
-	var items, total int64
-	for _, cells := range got.Rows {
-		row, ok := WordRow{}, len(cells) == 5
-		var length int64
-		var held string
-		if ok {
-			var is [5]bool
-			row.Item, is[0] = cells[0].(string)
-			length, is[1] = cells[1].(int64)
-			held, is[2] = cells[2].(string)
-			items, is[3] = cells[3].(int64)
-			total, is[4] = cells[4].(int64)
-			ok = is == [5]bool{true, true, true, true, true}
-		}
-		if !ok {
-			return nil, fmt.Errorf("link: search the words: the store answered the row %v", cells)
-		}
-		row.Length = int(length)
-		if row.Held, err = heldWords(held); err != nil {
-			return nil, err
-		}
-		rows = append(rows, row)
+	rows, items, total, err := wordRows(got.Rows)
+	if err != nil {
+		return nil, err
 	}
-	return RankWords(rows, int(items), int(total)), nil
+	return RankWords(rows, items, total), nil
 }
 
 // heldWords reads the words searchWords writes in one cell, each before its

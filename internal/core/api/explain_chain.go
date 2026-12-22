@@ -6,20 +6,17 @@ import (
 	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
-// parentLayer is the parent's bundle as a layer of a chain: its name, and the
+// parentLayer is the parent's release as a layer of a chain: its name, and the
 // rules it holds with the bindings it released, as values (A10). Each binding
-// is copied whole by bindingOf, and no decision is made on one here: the
-// contract marks a binding's fields deciding for what an overlay's binding is
-// held to (S70), and link's Tighten is what compares them. A rule's strength
-// is display only, copied for the standing a plan prints and never compared.
-func parentLayer(name string, doc *mc.BundleDocument) model.ChainLayer {
-	rules := make([]model.Rule, 0, len(doc.Rules))
-	at := map[model.RuleID]int{}
-	for _, r := range doc.Rules {
-		at[model.RuleID(r.ID)] = len(rules)
-		rules = append(rules, model.Rule{ID: model.RuleID(r.ID), Status: model.Status(r.Status), Strength: model.Strength(r.Strength)})
+// is copied whole, and no decision is made on one here: the contract marks a
+// binding's fields deciding for what an overlay's binding is held to (S70),
+// and link's Tighten is what compares them. A rule's strength is display
+// only, copied for the standing a plan prints and never compared.
+func parentLayer(name string, released []model.Rule) model.ChainLayer {
+	rules := make([]model.Rule, 0, len(released))
+	for _, r := range released {
+		rules = append(rules, model.Rule{ID: r.ID, Status: r.Status, Strength: r.Strength, Bindings: r.Bindings})
 	}
-	attach(rules, at, doc.Bindings)
 	return model.ChainLayer{Name: name, Book: model.Book{Identity: model.RulebookIdentity{Name: name}, Rules: rules}}
 }
 

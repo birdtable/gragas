@@ -13,16 +13,13 @@ import {
   type DuckDBBundles,
 } from "@duckdb/duckdb-wasm/blocking";
 import * as z from "zod";
-import type { QueryStatement } from "./queries.ts";
 
 /** One open database: its queries, the files it was given, and its end. */
 export interface OpenDuckDB {
   /** The rows of a query, each as the JSON DuckDB writes for it (to_json), so a bigint, a struct or a list is plain data. */
   readonly rows: (sql: string) => Record<string, unknown>[];
-  /** Runs one statement that returns no rows (a CREATE), the way the loader's connection does. */
-  readonly exec: (sql: string) => void;
-  /** Prepares one statement with ? parameters, the way a saved query is run. */
-  readonly prepare: (sql: string) => QueryStatement;
+  /** Runs one statement, the way the loader's connection does, and returns DuckDB's own result. */
+  readonly exec: (sql: string) => unknown;
   /** Hands the database one file's bytes under a name that read_json can open. */
   readonly register: (name: string, bytes: Uint8Array) => void;
   /** Registers every file below a folder, named by its path below it, and returns the names in path order. */
@@ -80,10 +77,7 @@ export async function openDuckDB(): Promise<OpenDuckDB> {
         .map((row) => RowSchema.parse(JSON.parse(String(row.j))));
     },
     exec(sql) {
-      conn.query(sql);
-    },
-    prepare(sql) {
-      return conn.prepare(sql);
+      return conn.query(sql);
     },
     register(name, bytes) {
       db.registerFileBuffer(name, bytes);

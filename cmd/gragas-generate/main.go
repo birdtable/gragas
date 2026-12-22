@@ -1,6 +1,7 @@
 // Command gragas-generate writes the models of the contract from its
 // schemas: Go types, TypeScript types, zod schemas, the field reference, the
-// explorer's field list and the engine's SQL for the explorer's tests. It is its
+// explorer's field list, the engine's SQL for the explorer's tests and the types
+// of the explorer page's rows. It is its
 // own program, apart from gragas-dev, so
 // the program that judges a change links no generator.
 package main
@@ -24,6 +25,7 @@ import (
 	"github.com/birdtable/gragas/internal/dev/generate/pluginwire"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/exit"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 
 	"github.com/birdtable/go-files/confine"
@@ -34,22 +36,24 @@ const usage = `usage: gragas-generate [--check] [-C dir]
 
   Writes the Go types, the TypeScript types, the zod schemas, the field
   reference and the explorer's field list from the contract schemas, and the
-  explorer's module of the engine's tables, views and saved queries. With
+  explorer's module of the engine's tables, views and saved queries, and of
+  the page's rows.json. With
   --check, writes nothing and fails on a generated file that differs, is
   missing or is left over.
 `
 
 func main() {
 	// Ctrl+C and SIGTERM are the kit's: its Main cancels the context the run is
-	// given, on every system. The generators take no context.
-	os.Exit(term.Main(context.Background(), "gragas-generate", os.Stderr, func(_ context.Context, args []string) int {
-		return run(args, os.Stdout, os.Stderr)
+	// given, on every system. Only the store that describes the page queries
+	// takes it.
+	os.Exit(term.Main(context.Background(), "gragas-generate", os.Stderr, func(ctx context.Context, args []string) int {
+		return run(ctx, args, os.Stdout, os.Stderr)
 	}))
 }
 
 // run is the program with its streams, so a test drives it without a process.
-func run(args []string, stdout, stderr io.Writer) int {
-	return runGenerate(args, stdout, stderr)
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return runGenerate(ctx, args, stdout, stderr)
 }
 
 // replaceIn writes data to path in root whole, through go-files/write's FileIn:
@@ -78,7 +82,7 @@ const (
 var errGenerate = errors.New("stale; run task gen")
 
 // runGenerate is the generate command with its flags.
-func runGenerate(args []string, stdout, stderr io.Writer) int {
+func runGenerate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("generate", flag.ContinueOnError)
 	fl.SetOutput(stderr)
@@ -88,7 +92,7 @@ func runGenerate(args []string, stdout, stderr io.Writer) int {
 		talk.Text(usage)
 		return exitUsage
 	}
-	if err := generateCommand(*dir, *check, &say.Speaker{W: stdout}); err != nil {
+	if err := generateCommand(ctx, *dir, *check, &say.Speaker{W: stdout}); err != nil {
 		talk.Text("gragas-generate: " + err.Error() + "\n")
 		return exitFailed
 	}
@@ -108,13 +112,13 @@ func generatedOwned(path string) bool {
 	return false
 }
 
-func generateCommand(dir string, check bool, out *say.Speaker) (err error) {
+func generateCommand(ctx context.Context, dir string, check bool, out *say.Speaker) (err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	in, err := readGenerateInput(root)
+	in, err := readGenerateInput(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -256,7 +260,7 @@ func leftovers(root *os.Root, made map[string][]byte) ([]string, error) {
 }
 
 // readGenerateInput reads the schemas and the consumers' lists under dir.
-func readGenerateInput(root *os.Root) (generate.Input, error) {
+func readGenerateInput(ctx context.Context, root *os.Root) (generate.Input, error) {
 	in := generate.Input{Schemas: map[string][]byte{}, Consumers: map[string][]byte{}}
 	for _, r := range []struct {
 		folder string
@@ -293,7 +297,10 @@ func readGenerateInput(root *os.Root) (generate.Input, error) {
 		return in, err
 	}
 	in.Fixture = fixture
-	in.SharedSQL, err = readSharedSQL(root)
+	if in.SharedSQL, err = readSharedSQL(root); err != nil {
+		return in, err
+	}
+	in.PageQueries, err = readPageQueries(ctx, root)
 	return in, err
 }
 
@@ -308,7 +315,9 @@ func readSharedSQL(root *os.Root) (generate.SharedSQL, error) {
 		return generate.SharedSQL{}, fmt.Errorf("root read file: %w", err)
 	}
 	s := generate.SharedSQL{SavedQueries: queries}
-	tables := append(contract.Tables(), contract.ProjectTables()...)
+	// Those of a load with facts: the views and the shipped find read tables
+	// that are no file of a rulebook.
+	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables())
 	slices.SortFunc(tables, func(a, b contract.Table) int { return strings.Compare(a.Name, b.Name) })
 	for _, t := range tables {
 		out := generate.SharedTable{Name: t.Name}
@@ -321,6 +330,62 @@ func readSharedSQL(root *os.Root) (generate.SharedSQL, error) {
 		s.Views = append(s.Views, generate.SharedView{Name: v.Name, SQL: v.Query})
 	}
 	return s, nil
+}
+
+// readPageQueries is the explorer page's queries of the repository under root,
+// none where it holds none, each with the columns the engine's store says it
+// gives on the engine's empty tables and views.
+func readPageQueries(ctx context.Context, root *os.Root) (queries []generate.PageQuery, err error) {
+	data, err := root.ReadFile(filepath.FromSlash(generate.PageQueriesFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("root read file: %w", err)
+	}
+	queries, err = generate.PageQueries(data)
+	if err != nil {
+		return nil, fmt.Errorf("the page queries: %w", err)
+	}
+	tables := slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables())
+	rb, err := hoststore.New(contract.TableFiles(), nil).Load(ctx, tables, nil, link.StandingDefinitions(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("load the empty tables: %w", err)
+	}
+	defer func() { err = errors.Join(err, rb.Close()) }()
+	for i, q := range queries {
+		got, err := rb.Select(ctx, "SELECT column_name, column_type FROM (DESCRIBE "+q.SQL+")")
+		if err != nil {
+			return nil, fmt.Errorf("the page query %q: %w", q.Name, err)
+		}
+		for _, r := range got.Rows {
+			name, named := r[0].(string)
+			typ, typed := r[1].(string)
+			if !named || !typed {
+				return nil, fmt.Errorf("the page query %q: the store describes a column as %T and %T, not text", q.Name, r[0], r[1])
+			}
+			queries[i].Columns = append(queries[i].Columns, generate.SharedColumn{Name: name, Type: typ})
+		}
+	}
+	if err := pageWords(queries, link.PageWords()); err != nil {
+		return nil, err
+	}
+	return queries, nil
+}
+
+// pageWords gives each query of queries the closed sets of words of its
+// columns. A query that has lost such a column is refused, as the page's types
+// would hold any text in it.
+func pageWords(queries []generate.PageQuery, words map[string]map[string][]string) error {
+	for i, q := range queries {
+		for column := range words[q.Name] {
+			if !slices.ContainsFunc(q.Columns, func(c generate.SharedColumn) bool { return c.Name == column }) {
+				return fmt.Errorf("the page query %q gives no column %q, which holds a closed set of words", q.Name, column)
+			}
+		}
+		queries[i].Words = words[q.Name]
+	}
+	return nil
 }
 
 // readTree reads every file below folder, by its path below it.

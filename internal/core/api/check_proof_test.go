@@ -13,30 +13,33 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// proofCheckWorld is the preset book with go.errors.1 active and rules as its
-// rule file, the contract's schemas seeded, and the proof grid of the cells
-// cell gives for its one binding; a nil cell seeds no grid file.
+// proofCheckWorld is the prove world with rules as its rule file and the
+// proof grid of the cells cell gives for its one binding, each with the inputs
+// an apply of prove keys it by there. A nil cell is the preset book instead,
+// which has no tested set, and no grid file.
 func proofCheckWorld(t *testing.T, rules string, cell func(text string, rung int) model.Cell) (*porttest.World, model.Root) {
 	t.Helper()
-	more := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
-	seed := func() (*porttest.World, model.Root) {
-		w, root := presetWorldFiles(t, rules, more)
+	if cell == nil {
+		w, root := presetWorldFiles(t, rules, map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"})
 		w.SeedSchemas("v2/document-grid.schema.json")
 		w.SeedAssets(realContractSchemas(t))
 		return w, root
 	}
-	w, root := seed()
-	if cell == nil {
-		return w, root
+	first := newProveWorld(t, rules, nil)
+	proved, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true))
+	if err != nil || len(proved.Cells) != 1 {
+		t.Fatalf("prove: %v, cells %+v", err, proved.Cells)
 	}
-	rep, err := coreapi.LoadBook(context.Background(), w.Ports(), root)
+	rep, err := coreapi.LoadBook(context.Background(), first.ports, first.root)
 	if err != nil || len(rep.Findings) > 0 {
 		t.Fatalf("LoadBook: %v, findings %v", err, rep.Findings)
 	}
 	r := rep.Book.Rules[0]
 	b := r.Bindings[0]
-	more[proveGrid] = encoded(t, cell(proof.BindingText(b.Ref(r.ID)), int(b.Rung)))
-	return seed()
+	made := cell(proof.BindingText(b.Ref(r.ID)), int(b.Rung))
+	made.Inputs = proved.Cells[0].Inputs
+	pw := newProveWorld(t, rules, map[string]string{proveGrid: encoded(t, made)})
+	return pw.w, pw.root
 }
 
 // proofCheck runs CheckRulebook over w at root with no base ref: the proof

@@ -1,16 +1,14 @@
 // The coverage view's selectors: rules to entries and entries to
 // rules, by part and by tool, under the standing the reader chose. They read
-// the one parsed bundle: a rule is held when the bundle's rules_to_bindings
-// names it, an entry is traced when bindings_to_rules names it. Nothing is
-// recomputed differently from the contract (the derivation is the contract's);
-// the tool's and the part's rows only group what the bundle already states.
-// A value the bundle does not state is a dash with its reason (web.states.5).
-import type { BundleDocument } from "@gragas/contract";
-import type * as z from "zod";
+// the page's rows: a rule is held when "rules-held" names it, an entry is
+// traced when "coverage-entries" says so. Which those are is the engine's
+// queries' to say; the tool's and the part's rows only group them.
+// A value the rows do not state is a dash with its reason (web.states.5).
+import type { RowsDocumentValue } from "../../data/index.ts";
 import { dash, type Dashable } from "../../messages/index.ts";
 import type { Standing } from "../../parts/index.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
+type Rows = RowsDocumentValue["rows"];
 
 /** The six standings, in the order of the legend. */
 export const standingOrder = [
@@ -24,7 +22,7 @@ export const standingOrder = [
 
 export type Chosen = Standing | null;
 
-/** n of m: the numerator the bundle's lists give over the set they count. */
+/** n of m: the numerator the rows give over the set they count. */
 export interface Ratio {
   readonly n: number;
   readonly of: number;
@@ -64,12 +62,13 @@ export interface CoverageView {
   readonly ruleCount: number;
 }
 
-const live = (r: Bundle["rules"][number]): boolean =>
+const live = (r: Rows["rules"][number]): boolean =>
   r.status !== "retired" && r.status !== "proposed";
 
 const partOf = (id: string): string => id.split(".")[0] ?? "";
 
-const entryOf = (b: Bundle["bindings"][number]): string => `${b.tool}/${b.key}`;
+const entryOf = (e: Rows["coverage-entries"][number]): string =>
+  `${e.tool}/${e.entry}`;
 
 function ratio(n: number, of: number): Dashable<Ratio> {
   return of === 0
@@ -77,28 +76,29 @@ function ratio(n: number, of: number): Dashable<Ratio> {
     : { kind: "value", value: { n, of } };
 }
 
-export function coverageView(bundle: Bundle, chosen: Chosen): CoverageView {
-  const held = new Set(bundle.coverage.rules_to_bindings);
-  const traced = new Set(bundle.coverage.bindings_to_rules);
-  const standingOf = new Map(bundle.rules.map((r) => [r.id, r.standing]));
+export function coverageView(rows: Rows, chosen: Chosen): CoverageView {
+  const held = new Set(rows["rules-held"].map((r) => r.id));
+  const traced = new Set(
+    rows["coverage-entries"].filter((e) => e.traced).map(entryOf),
+  );
+  const standingOf = new Map(rows.rules.map((r) => [r.id, r.standing]));
   const wanted = (ruleId: string): boolean =>
     chosen === null || standingOf.get(ruleId) === chosen;
 
-  const liveRules = bundle.rules.filter((r) => live(r) && wanted(r.id));
+  const liveRules = rows.rules.filter((r) => live(r) && wanted(r.id));
   const entries = new Map<string, { tool: string; rules: Set<string> }>();
-  for (const b of bundle.bindings) {
-    // an off binding asks nothing of code, so it traces no entry
-    if (b.severity === "off" || !wanted(b.rule)) continue;
-    const key = entryOf(b);
+  for (const e of rows["coverage-entries"]) {
+    if (!wanted(e.id)) continue;
+    const key = entryOf(e);
     const found = entries.get(key) ?? {
-      tool: b.tool,
+      tool: e.tool,
       rules: new Set<string>(),
     };
-    found.rules.add(b.rule);
+    found.rules.add(e.id);
     entries.set(key, found);
   }
 
-  const parts: PartRow[] = bundle.structure.parts.map((part) => {
+  const parts: PartRow[] = rows.parts.map((part) => {
     const mine = liveRules.filter((r) => partOf(r.id) === part.slug);
     const theirs = [...entries].filter(([, e]) =>
       [...e.rules].some((id) => partOf(id) === part.slug),
@@ -106,9 +106,7 @@ export function coverageView(bundle: Bundle, chosen: Chosen): CoverageView {
     return {
       slug: part.slug,
       name: part.name,
-      layer:
-        bundle.structure.layers.find((l) => l.slug === part.layer)?.name ??
-        part.layer,
+      layer: part.layer,
       rules: ratio(mine.filter((r) => held.has(r.id)).length, mine.length),
       entries: ratio(
         theirs.filter(([key]) => traced.has(key)).length,
@@ -116,7 +114,7 @@ export function coverageView(bundle: Bundle, chosen: Chosen): CoverageView {
       ),
       segments: standingOrder.map((standing) => ({
         standing,
-        count: bundle.rules.filter(
+        count: rows.rules.filter(
           (r) => partOf(r.id) === part.slug && r.standing === standing,
         ).length,
       })),
@@ -137,12 +135,10 @@ export function coverageView(bundle: Bundle, chosen: Chosen): CoverageView {
     };
   });
 
-  const extended = bundle.identity.extends;
-  const imported = bundle.rules.filter(
-    (r) => r.origin === "imported" && wanted(r.id),
-  );
+  const extended = rows.extends[0];
+  const imported = rows["rules-imported"].filter((r) => wanted(r.id));
   const upstream: Dashable<UpstreamSet> =
-    extended === null || extended === undefined || imported.length === 0
+    extended === undefined || imported.length === 0
       ? dash("absent.none-recorded")
       : {
           kind: "value",
@@ -154,7 +150,7 @@ export function coverageView(bundle: Bundle, chosen: Chosen): CoverageView {
         };
 
   return {
-    release: bundle.release.version,
+    release: rows.identity[0]?.version ?? "",
     chosen,
     held: {
       n: liveRules.filter((r) => held.has(r.id)).length,
@@ -167,6 +163,6 @@ export function coverageView(bundle: Bundle, chosen: Chosen): CoverageView {
     parts,
     tools,
     upstream,
-    ruleCount: bundle.rules.length,
+    ruleCount: rows.rules.length,
   };
 }

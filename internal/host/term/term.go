@@ -245,19 +245,7 @@ func (t *Terminal) refuse() error {
 // with a real backslash, is shown like a<U+200B>b.txt. shell.Quote refuses the
 // real character, so only the screen is confused, and only by such a name;
 // escaping the backslash would double every Windows path.
-func Strip(text string) string {
-	var b strings.Builder
-	b.Grow(len(text))
-	for _, r := range text {
-		if !model.Unshowable(r) {
-			b.WriteRune(r)
-			continue
-		}
-		q := strconv.QuoteRuneToASCII(r)
-		b.WriteString(q[1 : len(q)-1])
-	}
-	return b.String()
-}
+func Strip(text string) string { return model.Shown(text) }
 
 // Look is the way this terminal is drawn to: its width (the terminal's, else
 // COLUMNS, at most 96), whether it paints, and whether it is the accessible

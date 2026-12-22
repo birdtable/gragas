@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "document-rendering-manifest.schema.json",
+  "title": "The files a docs export wrote into one folder (document)",
+  "description": "the files a docs export wrote into one folder; the document came after v0.2.0, which ships without it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "profile",
+    "accepted",
+    "renderings"
+  ],
+  "properties": {
+    "contract": {
+      "$ref": "common.schema.json#/$defs/contract",
+      "x-introduced": "2.0",
+      "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major"
+    },
+    "profile": {
+      "$ref": "common.schema.json#/$defs/slug",
+      "description": "the docs profile the files were written for",
+      "x-introduced": "2.0",
+      "x-decides": "whether a second export may write into the folder"
+    },
+    "accepted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fields",
+          "set",
+          "who",
+          "when"
+        ],
+        "properties": {
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "common.schema.json#/$defs/text"
+            },
+            "description": "the omitted fields that were accepted, in order",
+            "x-introduced": "2.0"
+          },
+          "set": {
+            "$ref": "common.schema.json#/$defs/digest",
+            "x-introduced": "2.0",
+            "description": "the digest of that set of fields",
+            "x-decides": "whether the entry is the one a yes recorded"
+          },
+          "who": {
+            "$ref": "common.schema.json#/$defs/text",
+            "x-introduced": "2.0",
+            "description": "who the yes is recorded under, as its history line names it"
+          },
+          "when": {
+            "$ref": "common.schema.json#/$defs/timestamp",
+            "x-introduced": "2.0",
+            "description": "when the plan was made"
+          }
+        }
+      },
+      "description": "the sets of omitted fields a yes accepted, with who and when",
+      "x-introduced": "2.0"
+    },
+    "renderings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "source_hash",
+          "written_hash",
+          "language",
+          "rules",
+          "omitted",
+          "attribution"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "common.schema.json#/$defs/path",
+            "description": "relative to the manifest's folder, with forward slashes",
+            "x-introduced": "2.0",
+            "x-decides": "which file a re-read opens"
+          },
+          "source_hash": {
+            "$ref": "common.schema.json#/$defs/digest",
+            "description": "the digest of the rows the file was made from",
+            "x-introduced": "2.0",
+            "x-decides": "whether the file is stale"
+          },
+          "written_hash": {
+            "$ref": "common.schema.json#/$defs/digest",
+            "description": "the digest of the bytes written",
+            "x-introduced": "2.0",
+            "x-decides": "whether the file was edited"
+          },
+          "language": {
+            "$ref": "common.schema.json#/$defs/language",
+            "x-introduced": "2.0"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rule",
+                "standing"
+              ],
+              "properties": {
+                "rule": {
+                  "$ref": "common.schema.json#/$defs/id",
+                  "x-introduced": "2.0"
+                },
+                "standing": {
+                  "$ref": "common.schema.json#/$defs/standing",
+                  "x-introduced": "2.0"
+                }
+              }
+            },
+            "description": "the standing each rule had when the file was written",
+            "x-introduced": "2.0"
+          },
+          "anchors": {
+            "type": "array",
+            "maxItems": 10000,
+            "default": [],
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "description": "the anchors of the page's headings, each the text after # as the docs host makes it, in the page's order, an equal heading with the number it gets; left out or empty means they are not known",
+            "x-introduced": "2.0",
+            "x-decides": "whether a link into the page's last export has moved"
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/text"
+            },
+            "description": "the exported fields the profile left out of this file",
+            "x-introduced": "2.0"
+          },
+          "attribution": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "licence",
+                "text"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "rules",
+                    "presets",
+                    "checker_code"
+                  ],
+                  "x-introduced": "2.0"
+                },
+                "licence": {
+                  "$ref": "common.schema.json#/$defs/text",
+                  "x-introduced": "2.0"
+                },
+                "text": {
+                  "$ref": "common.schema.json#/$defs/text",
+                  "x-introduced": "2.0"
+                }
+              }
+            },
+            "description": "who is to be credited for each kind of content in the file",
+            "x-introduced": "2.0"
+          }
+        }
+      },
+      "x-introduced": "2.0"
+    }
+  }
+}

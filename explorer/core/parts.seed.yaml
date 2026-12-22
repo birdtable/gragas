@@ -375,17 +375,16 @@ views:
   - view: tools
     route: /tools
     purpose: >-
-      A rulebook owner or a project owner opens this view to see which tools do the enforcing and where a config has drifted from the rules. It answers: what runs, and what runs that no rule explains?
+      A rulebook owner or a project owner opens this view to see which tools do the enforcing and where a config has drifted from the rules. It answers: what runs?
     conveys:
       - "Each tool, with how many entries and rules it has and the version range its plugin describes."
       - "How projects set each tool: the observation counts, as a word and a symbol."
-      - "The unmapped entries: in a config, with no rule behind them, with the reason where an overlay excluded the rule."
       - "A key to the six observations."
     breakpoints: { phone: 390, tablet: 900, desktop: 1440 }
     states: [default, loading, empty, error, stale]
     parts:
       - name: tools-head
-        purpose: "the title and how many tools and unmapped entries there are"
+        purpose: "the title and how many tools there are"
         measured: { count: { phone: 1, tablet: 1, desktop: 1 } }
       - name: tools-list
         purpose: "the tools the bindings name"
@@ -393,12 +392,6 @@ views:
       - name: tools-row
         purpose: "one tool: entries, rules, plugin range and observation counts"
         measured: { min-height: { phone: 64, tablet: 56, desktop: 52 }, count: { phone: 4, tablet: 4, desktop: 4 } }
-      - name: tools-unmapped
-        purpose: "entries in a config that no rule explains"
-        measured: { count: { phone: 2, tablet: 2, desktop: 2 } }
-      - name: tools-unmapped-row
-        purpose: "one unmapped entry, with why it is unmapped"
-        measured: { min-height: { phone: 64, tablet: 56, desktop: 52 } }
       - name: tools-key
         purpose: "the six observations as word and symbol"
         measured: { count: { phone: null, tablet: 6, desktop: 6 }, width: { phone: null, tablet: 852, desktop: 264 } }

@@ -3,6 +3,8 @@
 # only the root's ignore files, so explorer/.gitignore's dist/ is not seen:
 # build output is ignored here at any depth.
 **/dist/
+**/dist-embed/
+**/dist-folder/
 # vitest's own folder: failure screenshots, and the element's build its browser
 # test imports.
 **/.vitest/

@@ -23,6 +23,8 @@ func bundleDoesNotHold() map[string]string {
 		"Book.Rules[].Tags":     "held by a book loaded from tables, whose tags build the bundle's structure",
 		"Book.Vocabulary":       "held by a book loaded from tables, whose tags build the bundle's structure",
 		"Book.Clashed":          "a finding of the load, which belongs to the source and not to a release",
+		// The n of the tables' rows: a query of a release places them itself.
+		"Book.Rules[].Bindings[].Place": "a bundle lists a rule's bindings in order and holds no n",
 		// No place in the contract.
 		"Book.Identity.Budgets":                          "the prose lint's, run on the source",
 		"Book.Identity.CommittedGenerated":               "the source repository's generated files",
@@ -74,6 +76,7 @@ func TestABundleReadBackHoldsItsBook(t *testing.T) {
 		Overlay: "fixture-base", Rule: "base.errors.1", Number: 1, Decision: "wrap-errors", Who: "alex", When: "2026-01-02",
 		Lifted: &model.Lifted{Decision: "wrap-errors", Who: "alex", When: "2026-02-03"},
 	}}
+	b.Book.Rules[0].Bindings[0].Place = 1
 	doc, err := contract.BundleDoc(b)
 	if err != nil {
 		t.Fatalf("BundleDoc: %v", err)

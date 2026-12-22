@@ -37,6 +37,14 @@ type Plugins interface {
 	// refuses matches ErrModule and none of its code has run; a ctx that ends
 	// is its own error.
 	Try(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)
+	// Judge is what Open holds a manifest's content to past its bundle: the
+	// features it needs, the engine's judgement of it and the names a step's
+	// environment sets itself. It is nil for a manifest Open would not refuse
+	// for these, and else Open's own refusal, matching ErrFeature or
+	// ErrManifest. It reads nothing but m and runs no code. gragas plugin test
+	// holds a bundle to it (C25), so an author learns of a refusal before a
+	// user installs the plugin.
+	Judge(m plugin.Tool) error
 }
 
 // Trial is a module under test (Plugins.Try): a Plugin, whose typed calls are
