@@ -1,3 +1,0 @@
-kind: Fixed
-body: "The JSON Schema of the pin file now accepts the same rulebook names as gragas itself, so an editor that uses it marks a name that gragas would refuse: one of spaces alone, or an address that may hold a login or a token."
-time: 2026-12-22T20:01:00Z
