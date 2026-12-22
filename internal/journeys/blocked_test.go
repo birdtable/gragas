@@ -51,6 +51,10 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	if !ok {
 		return
 	}
+	if len(args) == 6 && args[1] == foldersWord {
+		foldersRole(t, args)
+		return
+	}
 	if len(args) != 4 || args[1] != "dial" {
 		t.Fatalf("the row child was given %q", args)
 	}

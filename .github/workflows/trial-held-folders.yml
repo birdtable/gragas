@@ -1,0 +1,38 @@
+# A throwaway: one journey case on the hosted Linux runners. Its branches are never merged.
+name: trial-held-folders
+
+on:
+  push:
+    branches: ['trial/held-folders-a', 'trial/held-folders-b']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - name: the runner
+        run: |
+          set -euo pipefail
+          grep -F 'github.com/birdtable/go-proc v' go.mod
+          uname -r
+          cat /sys/kernel/security/lsm; echo
+      - name: the case
+        run: go test -count=1 -v -run '^TestAHeldProgramAndItsChildKeepToTheirFolders$' ./internal/journeys
