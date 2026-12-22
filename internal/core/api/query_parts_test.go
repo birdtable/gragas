@@ -92,11 +92,11 @@ func TestAQuerysDocumentIsWrittenForEveryNumber(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(QueryDocument(model.QueryAnswer{Rows: model.StoreRows{Columns: []string{"a", "a", "b", "c", "d"},
 		Rows: [][]any{{math.NaN(), math.Inf(1), math.Inf(-1), 1.5, nil}}}}))
-	if want := `"columns":["a","a","b","c","d"],"rows":[["NaN","+Inf","-Inf",1.5,null]],"missing_tags":[]`; err != nil || !strings.Contains(string(data), want) {
+	if want := `"columns":["a","a","b","c","d"],"rows":[["NaN","+Inf","-Inf",1.5,null]],"undecided_rules":0,"undeclared":[]}`; err != nil || !strings.Contains(string(data), want) {
 		t.Errorf("the document = %s, %v, want %s in it", data, err, want)
 	}
 	data, err = json.Marshal(QueryDocument(model.QueryAnswer{}))
-	if want := `"columns":[],"rows":[],"missing_tags":[]`; err != nil || !strings.Contains(string(data), want) {
+	if want := `"columns":[],"rows":[],"undecided_rules":0,"undeclared":[]}`; err != nil || !strings.Contains(string(data), want) {
 		t.Errorf("the document of no answer = %s, %v, want %s in it", data, err, want)
 	}
 }
@@ -185,11 +185,12 @@ func TestAnAnswerHidesAListedName(t *testing.T) {
 		t.Fatal(err)
 	}
 	const said = "of zorbquux"
-	got := maskAnswer(names, model.QueryAnswer{Dir: said, Release: said, Missing: []model.MissingTag{{Package: said, Dimension: said}},
-		Rows: model.StoreRows{Columns: []string{said}, Rows: [][]any{{said, int64(1), nil}}}})
-	const hidden = "of <name>"
-	want := model.QueryAnswer{Dir: hidden, Release: hidden, Missing: []model.MissingTag{{Package: hidden, Dimension: hidden}},
-		Rows: model.StoreRows{Columns: []string{hidden}, Rows: [][]any{{hidden, int64(1), nil}}}}
+	of := func(text string) model.QueryAnswer {
+		return model.QueryAnswer{Dir: text, Release: text, Refused: text,
+			Undeclared: []model.Undeclared{{Dimension: text, DeclaredIn: text, Tags: []string{text}, Packages: []string{text}, Others: []string{text}}},
+			Rows:       model.StoreRows{Columns: []string{text}, Rows: [][]any{{text, int64(1), nil}}}}
+	}
+	got, want := maskAnswer(names, of(said)), of("of <name>")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the answer = %+v, want %+v", got, want)
 	}

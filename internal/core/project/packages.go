@@ -73,18 +73,35 @@ type Dimension struct {
 	WhenMissing string
 }
 
-// Undeclared are the refusal rows of pkgs over dims: for each dimension whose
-// when_missing is refuse, each package that declares no tag of it, by
+// Holding are the folders of the packages of pkgs that hold paths, in the order
+// of pkgs, each once: of a file the package it is in, and of a package's own
+// folder that package. pkgs holds the root.
+func Holding(pkgs []Package, paths []string) []string {
+	ids, held := packageIDs(pkgs), map[int64]bool{}
+	for _, p := range paths {
+		held[packageOf(ids, path.Join(p, "x"))] = true
+	}
+	var out []string
+	for _, pkg := range pkgs {
+		if held[pkg.ID] {
+			out = append(out, pkg.Path)
+		}
+	}
+	return out
+}
+
+// Undeclared are the rows of pkgs over dims: for each dimension whose
+// when_missing is refuse or warn, each package that declares no tag of it, by
 // dimension and then package.
 func Undeclared(dims []Dimension, pkgs []Package) []model.MissingTag {
 	var out []model.MissingTag
 	for _, d := range dims {
-		if d.WhenMissing != "refuse" {
+		if d.WhenMissing != "refuse" && d.WhenMissing != "warn" {
 			continue
 		}
 		for _, p := range pkgs {
 			if !slices.ContainsFunc(p.Tags, func(t string) bool { return strings.HasPrefix(t, d.ID+":") }) {
-				out = append(out, model.MissingTag{Package: p.Path, Dimension: d.ID})
+				out = append(out, model.MissingTag{Package: p.Path, Dimension: d.ID, Warns: d.WhenMissing == "warn"})
 			}
 		}
 	}

@@ -26,10 +26,31 @@ type QueryAnswer struct {
 	// Release is the pinned release that was read, "" for a rulebook's folder.
 	Release string
 	Rows    StoreRows
-	// Missing are the packages of the project that declare no tag of a
-	// dimension that refuses that: which rules apply to them is not known in
-	// full, so an answer about them is said with it.
-	Missing []MissingTag
+	// Undeclared are the dimensions that packages of the project declare no tag
+	// of, where the rulebook asks for one and the query reads the tags. A query
+	// that reads none has none.
+	Undeclared []Undeclared
+	// Undecided is how many rules in force could not be decided for the
+	// packages asked about, over the dimensions that warn.
+	Undecided int
+	// Refused says why the query is refused for a package that declares no tag,
+	// "" when it is answered. An answer that is refused has no rows.
+	Refused string
+}
+
+// Undeclared is one dimension that packages of a project declare no tag of.
+type Undeclared struct {
+	Dimension string
+	// Warns is a dimension that warns. The zero value refuses.
+	Warns bool
+	// Tags are the dimension's tags, as a pin declares them (kind:cli).
+	Tags []string
+	// Packages are those the query asks about that declare none, and Others the
+	// rest of the project's that declare none, each by its folder.
+	Packages, Others []string
+	// DeclaredIn is the pin that takes the tags, "" when a pin takes no tag of
+	// the dimension.
+	DeclaredIn string
 }
 
 // QueryStopped is Rulebook.Select's error for a statement that was run and did

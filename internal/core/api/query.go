@@ -55,8 +55,23 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
 	rows, err := selected(ctx, rb, q, files)
-	return model.QueryAnswer{Dir: dir, Rows: rows}, err
+	return closed(rb, model.QueryAnswer{Dir: dir, Rows: rows}, err)
 }
+
+// closed is a, or err, once rb is closed: no answer goes out with an error.
+func closed(rb port.Rulebook, a model.QueryAnswer, err error) (model.QueryAnswer, error) {
+	if cerr := rb.Close(); cerr != nil {
+		err = errors.Join(err, fmt.Errorf("%w: %w", errNotClosed, cerr))
+	}
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
+	return a, nil
+}
+
+// errNotClosed is a store that did not close: a fault of the machine, whatever
+// the query ended on.
+var errNotClosed = errors.New("close the store")
 
 // QueryProject answers q from the rulebook the pin of the project at start
 // names, as the lock holds it, and from the project's own packages and files.
@@ -96,15 +111,19 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, missing, err := LoadFacts(ctx, p, start, ask.Files, tables, named)
+	facts, err := loadFacts(ctx, p, start, ask.Files, tables, named)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
-	if err := wholeBook(ctx, rb); err != nil {
-		return model.QueryAnswer{}, errors.Join(err, rb.Close())
+	out := model.QueryAnswer{Dir: dir, Release: l.Pin.Version}
+	if err = wholeBook(ctx, facts.rb); err == nil {
+		out.Rows, err = selected(ctx, facts.rb, q, files)
 	}
-	rows, err := selected(ctx, rb, q, files)
-	return model.QueryAnswer{Dir: dir, Release: l.Pin.Version, Rows: rows, Missing: missing}, err
+	// A query that cannot be run says so first, whatever a package declares.
+	if err == nil {
+		out, err = judged(ctx, p.Store, facts, q, files, out)
+	}
+	return closed(facts.rb, out, err)
 }
 
 // onDisk are those of files, paths from the project's folder, that are on disk.
@@ -157,6 +176,24 @@ func (e *queryNotReady) Error() string        { return e.msg }
 func (e *queryNotReady) Is(target error) bool { return target == ErrNotReady }
 func (e *queryNotReady) Unwrap() error        { return e.err }
 
+// QueryInforms says whether err, of Query or QueryProject, says only that no
+// rules are there yet: no project or rulebook, a release not fetched, or a
+// rulebook not all there as tables. A hook goes on after such an end. All else
+// is a mistake in the line or a fault, a pin or a store that is broken among
+// them, and so is an error not known here.
+func QueryInforms(err error) bool {
+	if errors.Is(err, errNotClosed) || errors.Is(err, port.ErrUnavailable) {
+		return false
+	}
+	if nr, ok := errors.AsType[*queryNotReady](err); ok {
+		return nr.err == nil
+	}
+	if _, ok := errors.AsType[*project.NotReady](err); ok {
+		return true
+	}
+	return errors.Is(err, port.ErrNotFetched) || errors.Is(err, ErrNoBook)
+}
+
 // QueryNext is the line to type after a query that found no rules ready to
 // read; pinned says a project's were asked, and line is the caller's line
 // maker, as ProjectNext takes it.
@@ -170,7 +207,7 @@ func QueryNext(err error, pinned bool, line func([]string) (string, error)) stri
 	return "gragas version"
 }
 
-// selected runs q on rb, every value bound, and closes rb.
+// selected runs q on rb, every value bound.
 func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []string) (model.StoreRows, error) {
 	var params []any
 	if files != nil {
@@ -181,10 +218,7 @@ func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []s
 	}
 	rows, err := rb.Select(ctx, q.SQL, params...)
 	if err != nil {
-		return model.StoreRows{}, errors.Join(notAnswered(ctx, err), rb.Close())
-	}
-	if err := rb.Close(); err != nil {
-		return model.StoreRows{}, fmt.Errorf("close the store: %w", err)
+		return model.StoreRows{}, notAnswered(ctx, err)
 	}
 	return rows, nil
 }

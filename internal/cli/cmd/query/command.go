@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/cli/kit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -24,12 +25,16 @@ const (
 	fileFlag  = "file"
 	filesFlag = "files-from"
 	paramFlag = "param"
+	hookFlag  = "hook"
 )
 
 // typed are the flags as they were typed. They are bound and not asked for by
 // name: cobra answers a list it is asked for by reading its own print of it,
 // where one empty value is none, and an empty path has to be refused.
-type typed struct{ files, params []string }
+type typed struct {
+	files, params []string
+	hook          bool
+}
 
 // stdin is the one value --files-from takes: the paths come from there.
 const stdin = "-"
@@ -65,6 +70,13 @@ is one that takes too long or answers too much. The rulebook has to be
 kept as tables: a pinned release that holds its rules only as a built
 bundle is not ready. It reads and changes nothing.
 
+Where the rulebook asks for a tag that a package does not declare, such
+as its kind, which rules apply to it is not known: a query about that
+package is refused, or answered with the number of rules that could not
+be decided, as the rulebook says. A query is about the packages of its
+--file paths, also when its text reads others. With no path, one that
+reads the tags is about every package, also when its WHERE names one.
+
   gragas query "SELECT rule_id, statement FROM rules"
   gragas query "SELECT path FROM files WHERE list_contains($files, path)" --file a/x.go
   gragas query "SELECT rule_id FROM rules WHERE strength = $s" --param s=must`
@@ -79,23 +91,33 @@ func New(s kit.Session) *cobra.Command {
 	c.Flags().StringArrayVar(&in.files, fileFlag, nil, "A path the query reads in $files (repeatable)")
 	c.Flags().String(filesFlag, "", "Read more paths for $files from standard input, one to a line: -")
 	c.Flags().StringArrayVar(&in.params, paramFlag, nil, "A value the query reads by name, as name=value (repeatable)")
+	c.Flags().BoolVar(&in.hook, hookFlag, false, "In a hook: print the same, and exit 0 when the question could be read but not answered in full")
 	return c
 }
 
+// run answers the query and is the code the run ends with. In a hook that is
+// 0 when the end only informs: the code End answers is compared first, so a
+// run that could not say how it ended keeps its own.
 func run(c *cobra.Command, s kit.Session, sql string, in typed) int {
-	ctx := c.Context()
+	ctx, pinned := c.Context(), false
+	stopped := func(err error) int {
+		code := notAnswered(s, err, pinned)
+		if in.hook && code == exit.NotReady && coreapi.QueryInforms(err) {
+			return exit.Done
+		}
+		return code
+	}
 	q, err := asked(c, s, sql, in)
 	if err != nil {
-		return notAnswered(s, err, false)
+		return stopped(err)
 	}
 	book, err := s.HoldsRulebook(ctx)
 	if err != nil {
-		return notAnswered(s, err, false)
+		return stopped(err)
 	}
-	pinned := false
 	if !book {
 		if pinned, err = s.HoldsPin(ctx); err != nil {
-			return notAnswered(s, err, false)
+			return stopped(err)
 		}
 	}
 	// a folder with neither is asked in the rulebook form, which says so
@@ -106,7 +128,17 @@ func run(c *cobra.Command, s kit.Session, sql string, in typed) int {
 		a, err = s.Query(ctx, q)
 	}
 	if err != nil {
-		return notAnswered(s, err, pinned)
+		return stopped(err)
+	}
+	if a.Refused != "" {
+		if s.JSON() {
+			s.Document(coreapi.QueryDocument(a))
+		}
+		code := s.End(kit.Ending{Word: model.Refused, What: a.Refused, Next: coreapi.QueryHelp})
+		if in.hook && code == exit.Refused {
+			return exit.Done
+		}
+		return code
 	}
 	return kit.EndListing(s, coreapi.QueryDocument(a), model.Plural(len(a.Rows.Rows), "row"), lead(a))
 }
@@ -144,9 +176,9 @@ func notAnswered(s kit.Session, err error, pinned bool) int {
 	var refused *coreapi.QueryRefused
 	switch {
 	case errors.As(err, &usage):
-		return s.End(kit.Ending{Word: model.Usage, What: usage.Msg, Next: "gragas query --help"})
+		return s.End(kit.Ending{Word: model.Usage, What: usage.Msg, Next: coreapi.QueryHelp})
 	case errors.As(err, &refused):
-		return s.End(kit.Ending{Word: model.Refused, What: refused.Msg, Next: "gragas query --help"})
+		return s.End(kit.Ending{Word: model.Refused, What: refused.Msg, Next: coreapi.QueryHelp})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
@@ -157,8 +189,8 @@ func notAnswered(s kit.Session, err error, pinned bool) int {
 	return s.End(kit.Ending{Word: model.Failed, What: "the query could not be run: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
-// lead is the answer above the closing word: the rows, and each package whose
-// rules are not known in full. A short width drops the columns from the right.
+// lead is the answer above the closing word: the rows, and what they leave
+// open. A short width drops the columns from the right.
 func lead(a model.QueryAnswer) []model.Block {
 	var out []model.Block
 	if len(a.Rows.Rows) == 0 {
@@ -177,8 +209,8 @@ func lead(a model.QueryAnswer) []model.Block {
 		}
 		out = append(out, t)
 	}
-	for _, m := range a.Missing {
-		out = append(out, model.Note{Text: fmt.Sprintf("the package %s declares no tag of %s, so which rules apply to it is not known in full", m.Package, m.Dimension)})
+	for _, n := range coreapi.QueryNotes(a) {
+		out = append(out, model.Note{Text: n})
 	}
 	return out
 }

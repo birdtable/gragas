@@ -12,9 +12,10 @@ import (
 
 // TestEachPackageDeclaresItsOwnTags: the root and each folder with a manifest
 // are packages, each with the pin's tags as its manifest narrows them, and a
-// dimension that refuses yields a row for each package with no tag of it.
+// dimension that refuses or warns yields a row for each package with no tag of
+// it, which says which of the two. One that asks for nothing yields none.
 // Planted failures: a package takes the pin's tags, not its manifest's; a
-// dimension that only warns yields a row.
+// dimension that warns yields no row, or one that refuses.
 func TestEachPackageDeclaresItsOwnTags(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
@@ -39,12 +40,37 @@ func TestEachPackageDeclaresItsOwnTags(t *testing.T) {
 		t.Errorf("Packages = %+v\nwant %+v", got, want)
 	}
 	rows := project.Undeclared([]project.Dimension{
-		{ID: "kind", WhenMissing: "warn"}, {ID: "language", WhenMissing: "refuse"}, {ID: "part", WhenMissing: "refuse"},
+		{ID: "concern", WhenMissing: "nothing"}, {ID: "kind", WhenMissing: "warn"}, {ID: "language", WhenMissing: "refuse"},
+		{ID: "layer", WhenMissing: "warn"}, {ID: "part", WhenMissing: "refuse"},
 	}, got)
-	refused := []model.MissingTag{
+	missing := []model.MissingTag{
 		{Package: ".", Dimension: "language"}, {Package: "packages/api", Dimension: "language"}, {Package: "packages/web", Dimension: "language"},
+		{Package: ".", Dimension: "layer", Warns: true}, {Package: "packages/api", Dimension: "layer", Warns: true}, {Package: "packages/web", Dimension: "layer", Warns: true},
 	}
-	if !reflect.DeepEqual(rows, refused) {
-		t.Errorf("Undeclared = %+v, want %+v", rows, refused)
+	if !reflect.DeepEqual(rows, missing) {
+		t.Errorf("Undeclared = %+v, want %+v", rows, missing)
+	}
+}
+
+// TestAPathIsHeldByTheNearestPackage: a file is held by the package it is in, a
+// package's own folder by that package, and a path in none by the root's; each
+// package is named once, in the packages' order.
+// Risk: a query about a package's folder is judged by the package above it.
+// Planted: a path looked up from the folder above it alone.
+func TestAPathIsHeldByTheNearestPackage(t *testing.T) {
+	t.Parallel()
+	pkgs := []project.Package{{ID: 1, Path: "."}, {ID: 2, Path: "a"}, {ID: 3, Path: "a/b"}, {ID: 4, Path: "c"}}
+	for name, c := range map[string]struct{ paths, want []string }{
+		"no path":                    {nil, nil},
+		"a file of a package":        {[]string{"a/x.go"}, []string{"a"}},
+		"a file further down":        {[]string{"a/b/deep/x.go"}, []string{"a/b"}},
+		"a package's folder":         {[]string{"a/b"}, []string{"a/b"}},
+		"the project's folder":       {[]string{"."}, []string{"."}},
+		"a name that starts as one":  {[]string{"ab/x.go"}, []string{"."}},
+		"two of one, in other order": {[]string{"c/y.go", "a/x.go", "c/x.go"}, []string{"a", "c"}},
+	} {
+		if got := project.Holding(pkgs, c.paths); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: Holding(%q) = %q, want %q", name, c.paths, got, c.want)
+		}
 	}
 }

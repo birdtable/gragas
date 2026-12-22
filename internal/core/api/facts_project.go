@@ -26,39 +26,54 @@ import (
 // is refused. The project is found from start by its pin. A change of the
 // project changes the facts' files alone, so the store's copy is named anew
 // and built once, under its lock. The answer is the store, which the caller
-// closes, and the refusal rows of the packages that declare no tag of a
-// dimension that refuses that.
+// closes, and a row for each package that declares no tag of a dimension that
+// refuses or warns of that.
 func LoadFacts(ctx context.Context, p port.Ports, start string, names ProjectNames, book []model.StoreFile, named []string) (port.Rulebook, []model.MissingTag, error) {
+	f, err := loadFacts(ctx, p, start, names, book, named)
+	return f.rb, f.missing, err
+}
+
+// loadedFacts is the store with a project's facts in it, the path of the
+// project's pin, its packages and the rows of those that declare no tag asked
+// for.
+type loadedFacts struct {
+	rb      port.Rulebook
+	pinPath string
+	pkgs    []project.Package
+	missing []model.MissingTag
+}
+
+func loadFacts(ctx context.Context, p port.Ports, start string, names ProjectNames, book []model.StoreFile, named []string) (loadedFacts, error) {
 	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, projectPinPath)
 	if err != nil {
-		return nil, nil, projectNotReady(err)
+		return loadedFacts{}, projectNotReady(err)
 	}
 	matchers, dims, err := readTagging(ctx, p.Store, book)
 	if err != nil {
-		return nil, nil, err
+		return loadedFacts{}, err
 	}
 	paths, err := factPaths(ctx, p.History, l, named)
 	if err != nil {
-		return nil, nil, fmt.Errorf("facts: %w", err)
+		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
 	all, err := project.Gather(p.Dependencies, l.Root, paths, nil)
 	if err != nil {
-		return nil, nil, fmt.Errorf("facts: %w", err)
+		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
 	facts := belowFolder(all, l.Folder)
 	pkgs, err := project.Packages(p.Tree, l, project.Names(names), facts.Paths)
 	if err != nil {
-		return nil, nil, fmt.Errorf("facts: %w", err)
+		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
 	files, err := factFiles(matchers.InFolders(l.Folder, pkgs, matchers.Rows(pkgs, facts)))
 	if err != nil {
-		return nil, nil, err
+		return loadedFacts{}, err
 	}
 	rb, err := p.Store.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables()), contract.TableChecks(), link.Definitions(), append(slices.Clone(book), files...))
 	if err != nil {
-		return nil, nil, fmt.Errorf("facts: load: %w", err)
+		return loadedFacts{}, fmt.Errorf("facts: load: %w", err)
 	}
-	return rb, project.Undeclared(dims, pkgs), nil
+	return loadedFacts{rb: rb, pinPath: l.PinPath, pkgs: pkgs, missing: project.Undeclared(dims, pkgs)}, nil
 }
 
 // factPaths are the paths of the facts, from the project's root, in order and
@@ -164,9 +179,14 @@ func declarable(ctx context.Context, rb port.Rulebook) (map[string]string, error
 	out := map[string]string{}
 	for _, r := range got.Rows {
 		dimension, tag := cell[string](r[0]), cell[string](r[1])
-		out[dimension+":"+strings.TrimPrefix(tag, model.KindDimension+".")] = tag
+		out[declaredName(dimension, tag)] = tag
 	}
 	return out, nil
+}
+
+// declaredName is a part's or a kind's tag as a project declares it.
+func declaredName(dimension, tag string) string {
+	return dimension + ":" + strings.TrimPrefix(tag, model.KindDimension+".")
 }
 
 // cell is a store's cell as a T, the zero T for a null.
