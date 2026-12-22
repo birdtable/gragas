@@ -333,3 +333,43 @@ func TestCheckHoldsEveryInstalledCopyOfAMonorepoToTheOneLock(t *testing.T) {
 		})
 	}
 }
+
+// TestTheCILineFailsOnAnEditedInstalledFile: the kinds the printed CI line
+// names fail a check of a project with an edited installed file, and pass one
+// whose files are as released. Risk: a CI step that can never fail.
+func TestTheCILineFailsOnAnEditedInstalledFile(t *testing.T) {
+	t.Parallel()
+	for name, edited := range map[string]bool{"edited": true, "as released": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := below(installedAt, installedFiles("1.0.0"))
+			if edited {
+				files[installedAt+"/presets/lint-a/a.json"] += "edited\n"
+			}
+			w, l, a := installedWorld(t, true, files)
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wiring, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{Root: l.Root, Line: markedLine})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var named []model.GateKind
+			for _, line := range wiring.Lines {
+				if line.Kind != model.WiringCI {
+					continue
+				}
+				words := strings.Fields(strings.TrimSuffix(line.Text, ">"))
+				for i, word := range words {
+					if word == "--fail-on" && i+1 < len(words) {
+						named = append(named, model.GateKind(words[i+1]))
+					}
+				}
+			}
+			if got.FailOn(named) != edited {
+				t.Errorf("a check that fails on %q fails: %t, want %t; findings %+v", named, !edited, edited, got.Findings)
+			}
+		})
+	}
+}
