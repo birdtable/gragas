@@ -21,7 +21,7 @@ func TestAGeneratedBookAnswersWhichRulesApply(t *testing.T) {
 	}
 	var builds atomic.Int32
 	for name, s := range map[string]port.Store{
-		"files": New(scaletest.TableFiles()),
+		"files": New(scaletest.TableFiles(), nil),
 		"copy":  WithCache(scaletest.TableFiles(), cacheOf(t, 1, &builds)),
 	} {
 		rb, err := b.Load(t.Context(), s)
@@ -64,7 +64,7 @@ func TestAWordSearchFindsTheFiveBestRulesFromTheFilesAndFromTheCopy(t *testing.T
 	last := map[string]float64{"library": score(10, 1), "tsx": score(22, 46)}
 	var builds atomic.Int32
 	for name, s := range map[string]port.Store{
-		"files": New(scaletest.TableFiles(), scaletest.Fill()...),
+		"files": New(scaletest.TableFiles(), nil, scaletest.Fill()...),
 		"copy":  WithCache(scaletest.TableFiles(), cacheOf(t, 1, &builds), scaletest.Fill()...),
 	} {
 		rb, err := b.Load(t.Context(), s)

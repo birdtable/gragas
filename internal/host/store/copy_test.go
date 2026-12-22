@@ -540,7 +540,7 @@ func TestAQueryOnTheCopyAndOnTheFilesReturnsEqualRows(t *testing.T) {
 	var builds atomic.Int32
 	files := threeRows("p2")
 	defs := []port.Definition{{Name: "kinds", Query: "SELECT parent_id, kind FROM children"}}
-	direct, err := New(fileOf()).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, defs, files)
+	direct, err := New(fileOf(), nil).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, defs, files)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -120,7 +120,7 @@ func world(out port.Terminal, cfg config.Config) port.Ports {
 
 		// The store: the one adapter of the Store port, over DuckDB linked through cgo.
 		// A command loads a rulebook once, however many of its steps read it.
-		Store: hoststore.Once(hoststore.New(storeFiles(), coreapi.StoreFill()...)),
+		Store: hoststore.Once(hoststore.New(storeFiles(), cfg.Mounts, coreapi.StoreFill()...)),
 	}
 }
 

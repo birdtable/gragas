@@ -29,7 +29,7 @@ import (
 // often it loaded a rulebook, with what it said.
 func loadsOf(t *testing.T, cfg config.Config, dir string, args ...string) (int, int, string) {
 	t.Helper()
-	counted, loads := porttest.CountLoads(hoststore.New(contract.TableFiles()))
+	counted, loads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil))
 	code, said := ranOver(t.Context(), t, cfg, dir, counted, args...)
 	return loads(), code, said
 }
@@ -105,7 +105,7 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 func TestTheStoreMainWiresLoadsOnce(t *testing.T) {
 	t.Parallel()
 	got := world(term.New(term.Options{Out: io.Discard}), lockConfig(t)).Store
-	if want := hoststore.Once(hoststore.New(nil)); fmt.Sprintf("%T", got) != fmt.Sprintf("%T", want) {
+	if want := hoststore.Once(hoststore.New(nil, nil)); fmt.Sprintf("%T", got) != fmt.Sprintf("%T", want) {
 		t.Errorf("the run's store is a %T, want %T", got, want)
 	}
 }
@@ -165,7 +165,7 @@ func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
 	} {
 		ctx, stop := context.WithCancel(t.Context())
 		var seen []string
-		watched := porttest.AfterLoad(hoststore.New(contract.TableFiles()), func() {
+		watched := porttest.AfterLoad(hoststore.New(contract.TableFiles(), nil), func() {
 			seen = append(seen, storeFolders(temp)...)
 			if c.interrupted {
 				stop()

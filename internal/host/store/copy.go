@@ -97,6 +97,9 @@ type Cache struct {
 	// Writer puts a copy in place whole, so a reader sees no copy or all of
 	// it, and removes the copies a sweep drops.
 	Writer port.Writer
+	// Mounts are config.Config's Mounts, as New takes them, for the private
+	// folder of a Load from the files and of one that opens a copy.
+	Mounts []string
 	// Report is told of a fault of the cache, which fails no Load: a damaged
 	// copy, a lock or a write refused, an old copy the sweep could not remove.
 	// Nil is not told.
@@ -117,7 +120,7 @@ type Cache struct {
 // purpose, since whoever can write the copy can write its digest. The change
 // that first calls WithCache holds that by a test.
 func WithCache(files map[string]string, c *Cache, fill ...string) port.Store {
-	return adapter{files: maps.Clone(files), fill: slices.Clone(fill), limits: limits(), cache: c}
+	return adapter{files: maps.Clone(files), mounts: slices.Clone(c.Mounts), fill: slices.Clone(fill), limits: limits(), cache: c}
 }
 
 // loadFresh loads the files into a private folder and opens the store there.
@@ -269,7 +272,7 @@ func (c *Cache) open(ctx context.Context, folder, name string, l query.Limits) (
 	if want == "" || !plain(folder, name) {
 		return want, nil, errNoCopy
 	}
-	dir, remove, err := trust.FreshFolder(nil, nil, "store-")
+	dir, remove, err := trust.FreshFolder(nil, c.Mounts, "store-")
 	if err != nil {
 		return want, nil, fmt.Errorf("store: load: the private folder: %w", err)
 	}

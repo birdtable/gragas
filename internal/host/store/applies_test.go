@@ -17,7 +17,7 @@ func TestTheRulesOfAFileAreThoseOfThePlainQuery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rb, err := b.Load(t.Context(), New(scaletest.TableFiles()))
+	rb, err := b.Load(t.Context(), New(scaletest.TableFiles(), nil))
 	if err != nil {
 		t.Fatal(err)
 	}

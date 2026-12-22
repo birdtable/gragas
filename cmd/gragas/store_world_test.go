@@ -5,7 +5,10 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/birdtable/go-files/trust/trusttest"
+
 	"github.com/birdtable/gragas/internal/config"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -45,4 +48,26 @@ func TestTheWorldsStoreFillsTheWordTable(t *testing.T) {
 	if want := [][]any{{int64(2)}}; !reflect.DeepEqual(got.Rows, want) {
 		t.Errorf("the word table answers %v, want %v", got.Rows, want)
 	}
+}
+
+// TestTheWorldsStoreTakesTheConfiguredMounts is a Bind plant, as the store's
+// own: with the temp folder on a disk mounted nosuid, the store main makes
+// loads a rulebook once GRAGAS_MOUNTS, or the mounts key, names the disk.
+// Risk: every command that loads a rulebook is refused there, with a fix line
+// that names the setting the person already set. Planted: main handing the
+// store no mounts.
+func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
+	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
+		for _, name := range configtest.TempNames(t) {
+			t.Setenv(name, dir)
+		}
+		tables := append(contract.Tables(), contract.CopyTables()...)
+		rb, err := world(nil, config.Config{Mounts: []string{entry}}).Store.Load(t.Context(), tables, nil, nil, nil)
+		if err != nil {
+			t.Fatalf("a load with the temp folder on a disk the mounts name: %v", err)
+		}
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 }

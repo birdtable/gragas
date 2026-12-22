@@ -47,9 +47,11 @@ const privateName = "rulebook.duckdb"
 // them; the adapter holds no name of the product, so the caller hands the map
 // over. A table with no entry reads no file: its rows are derived, by fill, the
 // statements every Load runs in order once the files are in, before the
-// definitions and the checks.
-func New(files map[string]string, fill ...string) port.Store {
-	return newStore(files, limits(), fill...)
+// definitions and the checks. mounts are config.Config's Mounts: a Load's
+// private folder may lie on a disk they name, as every other folder gragas
+// makes may.
+func New(files map[string]string, mounts []string, fill ...string) port.Store {
+	return newStore(files, mounts, limits(), fill...)
 }
 
 // limits are the limits of each query a rulebook answers, the speed copy's
@@ -60,12 +62,13 @@ func limits() query.Limits {
 
 // newStore is the adapter with the limits l, so a test can pass each limit
 // with a small query.
-func newStore(files map[string]string, l query.Limits, fill ...string) port.Store {
-	return adapter{files: maps.Clone(files), fill: slices.Clone(fill), limits: l}
+func newStore(files map[string]string, mounts []string, l query.Limits, fill ...string) port.Store {
+	return adapter{files: maps.Clone(files), mounts: slices.Clone(mounts), fill: slices.Clone(fill), limits: l}
 }
 
 type adapter struct {
 	files  map[string]string
+	mounts []string
 	fill   []string
 	limits query.Limits
 	cache  *Cache // nil: no speed copy (WithCache sets it)
@@ -105,7 +108,7 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 // private folder once the handle that wrote is closed, before the file is
 // opened for reading.
 func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile, keep func(dir string)) (rb port.Rulebook, err error) {
-	dir, remove, err := trust.FreshFolder(nil, nil, "store-")
+	dir, remove, err := trust.FreshFolder(nil, a.mounts, "store-")
 	if err != nil {
 		return nil, fmt.Errorf("store: load: the private folder: %w", err)
 	}

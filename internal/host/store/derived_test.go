@@ -39,7 +39,7 @@ func TestADerivedTableIsFilledOnEveryLoadBeforeTheChecks(t *testing.T) {
 	none := []port.TableCheck{{Name: "no parent has five", Query: "SELECT parent_id FROM tally WHERE held = 5"}}
 	one := []port.TableCheck{{Name: "no parent has one", Query: "SELECT parent_id FROM tally WHERE held = 1"}}
 	for name, s := range map[string]port.Store{
-		"files": New(fileOf(), tally),
+		"files": New(fileOf(), nil, tally),
 		"copy":  WithCache(fileOf(), c, tally),
 	} {
 		for range 2 {
