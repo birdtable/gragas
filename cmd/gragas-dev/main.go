@@ -239,13 +239,13 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 		case "shapes":
 			return runShapes(ctx, m.environ, args[1:], stdout, stderr)
 		case "fuzz":
-			return runFuzz(ctx, args[1:], stdout, stderr)
+			return runFuzz(ctx, m.environ, args[1:], stdout, stderr)
 		case "wide":
 			return runWide(ctx, m.environ, args[1:], stdout, stderr)
 		case "affected":
 			return runAffected(ctx, m.environ, args[1:], stdout, stderr)
 		case "boards":
-			return runBoards(ctx, args[1:], stdout, stderr)
+			return runBoards(ctx, m.environ, args[1:], stdout, stderr)
 		case "licences":
 			return runLicences(ctx, args[1:], stdout, stderr)
 		case "gate":

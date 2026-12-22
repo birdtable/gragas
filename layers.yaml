@@ -1240,6 +1240,8 @@ external:
       - {owner: cmd/gragas-release, why: "the toolchain's environment is proc.Needed, proc.Bare and proc.HomeEnv, and a program's file name is proc.FileName for the system its row names, not a list of variables or a .exe of gragas's own", files: [toolchain.go, verify.go, tests]}
       - {owner: cmd/gragas-dev, why: "tools-check and tools-go name a tool's program for its row's system through proc.FileName, not a windows/ prefix and a .exe of its own, and its tests name this system's programs through proc.LocalFileName; and the allowlist of the environment landing run hands git and task starts from proc.Needed and proc.HomeEnv's names, so no file of the gate names a system variable", files: [toolscheck.go, taskrun.go, tests]}
       - {owner: cmd/gragas-tmp, why: "its base test points every home and temp variable at a folder of its own through proc.HomeEnv, and names none of them", files: [tests]}
+      - {owner: cmd/gragas-new, why: "check's copy lists the tree's files by git through proc.Run, its tree killed whole at a deadline and its output capped", files: [check.go]}
+      - {owner: internal/repo/repotest, why: "the tasks and the builds the gate's tests run go through proc.Run, a tree killed whole at the test's end; a test helper, not a host adapter", files: [repotest.go]}
   - path: github.com/birdtable/go-proc/load
     owner: internal/host/clock
     # The host's load average is go-proc's load.Read, read by clock.Busy for
