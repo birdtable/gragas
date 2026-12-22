@@ -59,6 +59,9 @@ type ReleasePlan struct {
 	// Version is the release's: the bump's, or identity's for a first
 	// release. It names the folder, <out>/<version>/.
 	Version string
+	// Identity is the name of the file the release writes the version into,
+	// in the form the rulebook is kept in.
+	Identity string
 	// Level is the size of the bump, "" for a first release.
 	Level string
 	// Bundle is the bundle that would be written.
@@ -108,6 +111,9 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
+		return ReleasePlan{}, err
+	}
+	if plan.Identity, err = identityName(p.Tree, ask.Root); err != nil {
 		return ReleasePlan{}, err
 	}
 	version := rep.Book.Identity.Version
