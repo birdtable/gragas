@@ -32,7 +32,7 @@ func DocsTargets(ctx context.Context, rb port.Rulebook, profile model.DocsProfil
 	if len(head) != 1 {
 		return nil, nil, fmt.Errorf("docs targets: %w: the rulebook table has %d rows, want one", ErrBadTables, len(head))
 	}
-	l := &linker{base: strings.TrimRight(head[0][0], "/"), explorer: strings.TrimRight(head[0][1], "/"),
+	l := &linker{base: strings.TrimRight(head[0][0], "/"), explorer: head[0][1],
 		held: map[string][]byte{}, targets: []model.DocsTarget{}}
 	for _, p := range pages {
 		l.held[p.Path] = p.Data
@@ -71,7 +71,9 @@ func (l *linker) rules(ctx context.Context, rb port.Rulebook, pattern string) er
 		}
 		t := model.DocsTarget{Rule: id}
 		if l.explorer != "" {
-			t.Explorer = l.explorer + "/" + url.PathEscape(id)
+			// the explorer's routes are hashes, after its address as the
+			// rulebook writes it: a host may not take a slash it did not give
+			t.Explorer = l.explorer + "#/rules/" + url.PathEscape(id)
 		}
 		t.URL = l.link(id, pattern, held)
 		l.targets = append(l.targets, t)
@@ -95,6 +97,10 @@ func (l *linker) sections(ctx context.Context, rb port.Rulebook, pattern string)
 			return err
 		}
 		for _, anchor := range anchors {
+			// the manifest cannot list it, and a cut one leads elsewhere
+			if tooLong(anchor) {
+				continue
+			}
 			t := model.DocsTarget{Guide: g.ID, Anchor: anchor}
 			t.URL = l.link(g.ID+"#"+anchor, pattern, map[string]string{
 				"documents.document_id": g.ID, "document_sections.heading": anchor})
@@ -138,7 +144,12 @@ func (l *linker) link(entity, pattern string, values map[string]string) string {
 	filled := true
 	fill := func(s string, escape func(string) string) string {
 		return docsHole.ReplaceAllStringFunc(s, func(hole string) string {
-			v := values[strings.Trim(hole, "{}")]
+			column := strings.Trim(hole, "{}")
+			v := values[column]
+			// an id that names a page stands as the page's file does
+			if v != "" && (column == "rules.rule_id" || column == "documents.document_id") {
+				v = pageName(v)
+			}
 			// a dot segment would lead out of the base URL
 			filled = filled && v != "" && v != "." && v != ".."
 			return escape(v)

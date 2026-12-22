@@ -6,16 +6,22 @@ import (
 	"strings"
 )
 
-// docsPath is the path of the page of id in the folder dir. Two ids never give
-// one path, also where the file system ignores case, and no id gives a path
-// outside dir: lower-case letters, digits, "-" and an inner "." stand for
-// themselves, ":" is "~", and every other byte is "_" and its two hex digits.
-// A name that would begin with "_" begins "x_" before it, since a docs host
-// leaves such a file out; "__" stands in no other name.
+// docsPath is the path of the page of id in the folder dir.
 func docsPath(dir, id string) (string, error) {
 	if id == "" {
 		return "", fmt.Errorf("a page of %s has no id", dir)
 	}
+	return dir + "/" + pageName(id) + ".md", nil
+}
+
+// pageName is the name of the page of id, for its file and for its URL, without
+// the ".md". Two ids never give
+// one name, also where the file system ignores case, and no name leads out of
+// its folder: lower-case letters, digits, "-" and an inner "." stand for
+// themselves, ":" is "~", and every other byte is "_" and its two hex digits.
+// A name that would begin with "_" begins "x_" before it, since a docs host
+// leaves such a file out; "__" stands in no other name.
+func pageName(id string) string {
 	stem, _, _ := strings.Cut(id, ".")
 	var b strings.Builder
 	for i := range len(id) {
@@ -36,7 +42,7 @@ func docsPath(dir, id string) (string, error) {
 	if strings.HasPrefix(name, "_") {
 		name = "x_" + name
 	}
-	return dir + "/" + name + ".md", nil
+	return name
 }
 
 // windowsDevice answers whether a file of this stem names a device on one of

@@ -3,6 +3,8 @@ package publish
 import (
 	"context"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -37,8 +39,8 @@ func TestEveryLinkIsThePatternUnderTheBaseURL(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []model.DocsTarget{
-		{Rule: "a.1", URL: "https://h/docs/rules/a.1", Explorer: "https://x/a.1"},
-		{Rule: "b c?#", URL: "https://h/docs/rules/b%20c%3F%23", Explorer: "https://x/b%20c%3F%23"},
+		{Rule: "a.1", URL: "https://h/docs/rules/a.1", Explorer: "https://x#/rules/a.1"},
+		{Rule: "b c?#", URL: "https://h/docs/rules/b_20c_3f_23", Explorer: "https://x#/rules/b%20c%3F%23"},
 		{Guide: "g", Anchor: "errors", URL: "https://h/docs/guides/g#errors"},
 		{Guide: "g", Anchor: "errors-2", URL: "https://h/docs/guides/g#errors-2"},
 	}
@@ -55,6 +57,60 @@ func TestEveryLinkIsThePatternUnderTheBaseURL(t *testing.T) {
 	for _, g := range got {
 		if g.URL != "" || g.Explorer != "" {
 			t.Errorf("a link was made with no address: %+v", g)
+		}
+	}
+}
+
+// An id's page has a spelled name, and the URL takes it; the explorer's address
+// is a hash route, whether its base ends in a slash or not. An anchor too long
+// for the manifest is no target.
+func TestALinkNamesThePageAsItsFileDoes(t *testing.T) {
+	t.Parallel()
+	profile := model.DocsProfile{RuleURL: "rules/{rules.rule_id}", GuideURL: "guides/{documents.document_id}#{document_sections.heading}"}
+	rb := linkedBook("https://h", "https://x/e/")
+	rb.rows["SELECT rule_id FROM rules"] = table("rule_id", "go:a_b")
+	rb.rows["CAST(y.rule_id"] = table("rule_id value", "go:a_b;go:a_b")
+	rb.rows["FROM document_sections"] = table("document_id heading body", "g;"+strings.Repeat("a", longestName+1)+";")
+	path, err := docsPath("rules", "go:a_b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, bad, err := DocsTargets(context.Background(), rb, profile, []model.DocsPage{{Path: path}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []model.DocsTarget{{Rule: "go:a_b", URL: "https://h/rules/go~a_5fb", Explorer: "https://x/e/#/rules/go:a_b"}}
+	if !slices.Equal(got, want) || len(bad) != 0 || path != "rules/go~a_5fb.md" {
+		t.Errorf("targets = %+v, findings %v, the file %s", got, bad, path)
+	}
+}
+
+// Over the most the manifest lists, a page's anchors are not said, and none of
+// the last export's is called gone.
+func TestTooManyAnchorsAreNotKnown(t *testing.T) {
+	t.Parallel()
+	var page strings.Builder
+	// each heading its own: equal ones take long to number
+	for i := range mostAnchors + 1 {
+		page.WriteString("## a" + strconv.Itoa(i) + "\n\n")
+	}
+	data := []byte(page.String())
+	if got := anchorsOf(data); got != nil {
+		t.Fatalf("%d anchors are listed", len(got))
+	}
+	last := model.RenderingManifest{Renderings: []model.Rendering{{Path: "p.md", Anchors: []string{"gone"}}}}
+	if bad := MovedAnchors(last, []model.DocsPage{{Path: "p.md", Data: data}}); len(bad) != 0 {
+		t.Errorf("findings %v", bad)
+	}
+}
+
+// The explorer's link is its address untouched, then the rule's route.
+func TestTheExplorersAddressIsKeptAsWritten(t *testing.T) {
+	t.Parallel()
+	for _, base := range []string{"https://h/x/explorer/", "https://h/x/explorer", "https://h/x/index.html"} {
+		got, _, err := DocsTargets(context.Background(), linkedBook(nil, base), model.DocsProfile{}, nil)
+		if err != nil || len(got) == 0 || got[0].Explorer != base+"#/rules/a.1" {
+			t.Errorf("of %s: %+v, %v", base, got, err)
 		}
 	}
 }
