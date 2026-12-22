@@ -61,7 +61,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 		})
 		return c.out, nil
 	}
-	got, err := releaseAtLock(ctx, p, l, ask)
+	got, err := heldAtLock(ctx, p, l, ask)
 	if err == nil {
 		c.from, err = placesOf(p.Tree, got)
 	}

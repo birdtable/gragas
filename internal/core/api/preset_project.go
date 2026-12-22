@@ -61,7 +61,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 	if err != nil {
 		return projectPlaces{}, err
 	}
-	got, err := releaseAtLock(ctx, p, out.l, ask)
+	got, err := heldAtLock(ctx, p, out.l, ask)
 	if err != nil {
 		return projectPlaces{}, err
 	}

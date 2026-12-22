@@ -129,7 +129,7 @@ func bookReady(rep BookReport, l project.Loaded) error {
 }
 
 // checkProject holds the project l was loaded from (project.Load) to the
-// bindings of the rulebook its pin names, once pinnedBook finds it ready. The
+// bindings of the rulebook its pin names, once projectBook finds it ready. The
 // project's units are the pin's folder and each package with a manifest
 // (projectUnits), and a manifest that widens the pin is ErrNotReady. The
 // bindings are the rung 0 (tool, key) ones of the active and trial rules in
@@ -145,7 +145,7 @@ func bookReady(rep BookReport, l project.Loaded) error {
 //
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
-	rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
+	rep, _, err := projectBook(ctx, p, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, err
 	}

@@ -22,18 +22,13 @@ func TestAProjectWithAYAMLPinIsSetUpAgainByTheLineItIsGiven(t *testing.T) {
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	env["COLUMNS"] = "200"
-	built := newPlacingSource(t, env).release(t, "")
+	book := newPlacingSource(t, env)
+	built := book.release(t, "")
 	placed := built.files[releasedPreset]
 	if placed == "" {
 		t.Fatalf("release %s ships no %s", built.version, releasedPreset)
 	}
-	// check reads the rule files, which gragas release does not write yet
-	rules := projectBook()
-	rules["rulebook.yaml"] = strings.NewReplacer("name: example\n", "name: "+built.name+"\n", "version: 1.0.0\n", "version: "+built.version+"\n").Replace(rules["rulebook.yaml"])
-	files := maps.Clone(built.files)
-	maps.Copy(files, rules)
-	source, hash := releaseRepoOf(t, env, files), fingerprintOf(t, files)
-	gitIn(t, source, env, "tag", "-a", "-m", "release\n\nfingerprint: "+hash, "v"+built.version, "v1.0.0^{commit}")
+	source, hash := book.bare, built.fingerprint
 
 	// the three files as the old form kept them, and a change of the person's
 	old := map[string]string{

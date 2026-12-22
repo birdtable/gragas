@@ -35,7 +35,7 @@ type placedProject struct {
 	bare bool   // the lock holds no placed file
 
 	files     map[string]string // laid over the project's own
-	uncached  bool              // the release is not in the releases cache
+	unshipped bool              // the release ships no file where its plugin says it places one
 	folderPin bool              // the pin names a folder of rules, and there is no lock
 	noMerge   bool              // the release's plugin merges nothing
 	twoOf     bool              // the release's plugin serves the target config beside source
@@ -77,6 +77,13 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	tree := releaseBook(testedAt("0.1.0"), "k")
 	maps.Copy(tree, upRelease(t, "1.0.0"))
 	tree[coreapi.BundlePath] = strings.ReplaceAll(tree[coreapi.BundlePath], `"fixture-parent"`, `"example"`)
+	const partless = "\"layers\": [],\n    \"parts\": []"
+	if !strings.Contains(tree[coreapi.BundlePath], partless) {
+		t.Fatal("the stand-in bundle has a part now: pin that one")
+	}
+	tree[coreapi.BundlePath] = strings.Replace(tree[coreapi.BundlePath], partless,
+		`"layers": [{"name": "Language", "order": 1, "slug": "language"}],
+    "parts": [{"concerns": [], "layer": "language", "name": "Go", "order": 1, "slug": "go"}]`, 1)
 	spoil := mergesOwn()
 	if c.noMerge {
 		spoil = nil
@@ -86,6 +93,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	}
 	shipsPlugin(t, tree, "standin", places, spoil...)
 	tree["presets/standin/standin.conf"] = presetKeys
+	if c.unshipped {
+		delete(tree, "presets/standin/standin.conf")
+	}
 	w.SeedRelease(bookFrom, "v1.0.0", tree)
 	sum := porttest.TreeSum(tree)
 	copied, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.0.0")
@@ -94,10 +104,6 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	}
 	if err != nil {
 		t.Fatal(err)
-	}
-	if c.uncached {
-		a.Releases.Cache = "/cache/empty"
-		w.Seed("/cache/empty", nil)
 	}
 	lock := lockOfRelease("1.0.0", digest.Prefixed([]byte(tree[coreapi.BundlePath])), sum)
 	if !c.bare {
@@ -205,7 +211,7 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 		"gone":                               {in: placedProject{gone: true, held: presetKeys}, want: []string{differs, "is gone", again}},
 		"not in the lock, and the release's": {in: placedProject{bare: true}},
 		"not in the lock, and a person's":    {in: placedProject{bare: true, have: "mine\n"}, want: []string{differs, "is not release 1.0.0's: ", "move it away"}},
-		"the release not in the cache":       {in: placedProject{own: "d on\n", uncached: true}, want: []string{"not checked : ", "release 1.0.0"}},
+		"the release does not ship the file": {in: placedProject{own: "d on\n", unshipped: true}, want: []string{"not checked : the placed files were not held to release 1.0.0: ", "presets/standin/standin.conf"}},
 		"settings no plugin is there to merge": {in: placedProject{own: "d on\n", install: func(*porttest.World, model.Root) *porttest.StandinPlugin { return nil }},
 			want: []string{"not checked : the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas plugin add"}},
 		"settings the plugin refuses": {in: placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
