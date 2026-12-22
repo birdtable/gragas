@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -35,6 +36,7 @@ func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string,
 		return model.QueryAnswer{}, err
 	}
 	out, err := queryBook(ctx, p, root, q)
+	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
@@ -77,6 +79,7 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 		return model.QueryAnswer{}, err
 	}
 	out, err := queryProject(ctx, p, start, pinFile, q, ask)
+	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
@@ -146,6 +149,19 @@ func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, q model.QueryAsk,
 	a := model.QueryAnswer{Findings: findings}
 	a.Rows, a.Cut = asking.Guard(rows, q.Offset, settings.SizeGuard.Value)
 	return a, nil
+}
+
+// holdNext marks a cut whose next command would hold a listed name: the
+// command repeats what was typed, and one with a name hidden would not run.
+func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut) {
+	if names == nil || cut == nil {
+		return
+	}
+	typed := append([]string{q.SQL}, q.Files...)
+	for _, v := range q.Params {
+		typed = append(typed, v.Name+"="+v.Value)
+	}
+	cut.NextHidden = slices.ContainsFunc(typed, func(s string) bool { return names.Mask(s) != s })
 }
 
 // maskQueryErr is err with each name of the list hidden, also in the words of a
