@@ -12,7 +12,9 @@ import "github.com/birdtable/gragas/internal/port"
 // is enforced by a proven binding, else reviewed by a reviewed one, else
 // advisory when it is a may and planned when not. It is unproven when a binding
 // that counts is none of blocked, proven and reviewed. rules_in_force is the
-// rules that are active or on trial.
+// rules that are active or on trial, by their status alone, and gives their
+// rule_id and strength but no standing; the views of what applies read it, so a
+// proposed or retired rule is in none of them.
 func StandingDefinitions() []port.Definition {
 	return []port.Definition{
 		{Name: "rule_standing", Query: `SELECT r.rule_id, r.status, r.strength,
@@ -36,7 +38,7 @@ FROM rules r LEFT JOIN (
   LEFT JOIN example_pairs e ON e.rule_id = b.rule_id AND e.number = b.pair
 ) h USING (rule_id)
 GROUP BY r.rule_id, r.status, r.strength`},
-		{Name: "rules_in_force", Query: `SELECT rule_id, strength, standing FROM rule_standing WHERE status IN ('active', 'trial')`},
+		{Name: "rules_in_force", Query: `SELECT rule_id, strength FROM rules WHERE status IN ('active', 'trial')`},
 	}
 }
 
