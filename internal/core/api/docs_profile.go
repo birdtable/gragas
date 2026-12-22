@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/publish"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -25,11 +25,11 @@ const profilesDir = "profiles"
 // engine. A root that is "" is not looked in. rb is the store the caller has
 // open: the columns a profile names are the columns it holds. A name no place
 // knows, and a profile that is refused, are findings.
-func LoadDocsProfile(ctx context.Context, p port.Ports, rb port.Rulebook, name string, project, rulebook model.Root) (model.DocsProfile, []format.Finding, error) {
+func LoadDocsProfile(ctx context.Context, p port.Ports, rb port.Rulebook, name string, project, rulebook model.Root) (model.DocsProfile, []publish.Finding, error) {
 	none := model.DocsProfile{Name: name}
 	file := path.Join(profilesDir, name+".json")
 	data, err := []byte(nil), error(fs.ErrNotExist)
-	if format.DocsName(name) {
+	if publish.DocsName(name) {
 		data, err = readDocsProfile(p, file, project, rulebook)
 	}
 	if errors.Is(err, fs.ErrNotExist) {
@@ -37,7 +37,7 @@ func LoadDocsProfile(ctx context.Context, p port.Ports, rb port.Rulebook, name s
 		if err != nil {
 			return none, nil, err
 		}
-		return none, []format.Finding{{Msg: fmt.Sprintf("no docs profile is called %q; the known ones are %s",
+		return none, []publish.Finding{{Msg: fmt.Sprintf("no docs profile is called %q; the known ones are %s",
 			name, strings.Join(known, ", "))}}, nil
 	}
 	if err != nil {
@@ -48,9 +48,9 @@ func LoadDocsProfile(ctx context.Context, p port.Ports, rb port.Rulebook, name s
 		return none, nil, err
 	}
 	if line, ok := notJSON(data); ok {
-		return none, []format.Finding{{File: file, Line: line, Msg: "a profile is JSON, and this is not"}}, nil
+		return none, []publish.Finding{{File: file, Line: line, Msg: "a profile is JSON, and this is not"}}, nil
 	}
-	profile, bad := format.ReadDocsProfile(file, name, data, has)
+	profile, bad := publish.ReadDocsProfile(file, name, data, has)
 	return profile, bad, nil
 }
 
@@ -111,7 +111,7 @@ func docsProfiles(p port.Ports, roots ...model.Root) ([]string, error) {
 	var names []string
 	for _, f := range files {
 		name, ok := strings.CutSuffix(path.Base(f), ".json")
-		if ok && path.Dir(f) == profilesDir && format.DocsName(name) {
+		if ok && path.Dir(f) == profilesDir && publish.DocsName(name) {
 			names = append(names, name)
 		}
 	}
