@@ -59,7 +59,7 @@ func Jobs(rules []model.Rule, pairs []Pair, tools []Tool) ([]Job, error) {
 			c := Case{Rule: r.ID, Binding: b}
 			if p, ok := byNumber[key{r.ID, b.Pair}]; ok {
 				c.Pair = p
-			} else if places(c) {
+			} else if Places(c) {
 				continue
 			}
 			casesOf[b.Tool] = append(casesOf[b.Tool], c)

@@ -67,7 +67,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 		out.Run += len(j.Cases)
 		for _, c := range j.Cases {
 			out.Planned = append(out.Planned, ProveCase{Binding: proof.BindingText(c.Binding.Ref(c.Rule)),
-				Rule: string(c.Rule), Entry: entryOf(c.Binding), Tool: j.Tool, Version: j.Version})
+				Rule: string(c.Rule), Entry: entryOf(c.Binding), Tool: j.Tool, Version: j.Version, Raised: raisedAt(j, c, w.ask.Level)})
 		}
 	}
 	out.Kept = len(w.planned.Kept)
@@ -128,7 +128,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	if run == "" {
 		run = fmt.Sprintf("prove-%d-%s", w.p.Clock.Now().UnixNano(), digest.Hex([]byte(w.ask.Root))[:8])
 	}
-	r := proveRead{p: w.p, root: w.ask.Root, served: w.served, level: w.ask.Level}
+	r := proveRead{p: w.p, root: w.ask.Root, served: w.served}
 	var failed []model.GateFinding
 	tell := func(j proof.Job, err error) {
 		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), "mend what it says, then gragas prove --apply"))

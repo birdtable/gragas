@@ -155,18 +155,26 @@ const roomyTotal = 64 * MaxTableFile
 // its target, and the byte cap the caller passes.
 func loadTablesWithin(t *testing.T, files, links map[string]string, rows map[string]model.StoreRows, maxBytes int64) (model.Book, *porttest.World, error) {
 	t.Helper()
+	got, w, err := loadedTables(t, files, links, rows, maxBytes)
+	return got.Book, w, err
+}
+
+// loadedTables is loadTablesWithin with all the load answers.
+func loadedTables(t *testing.T, files, links map[string]string, rows map[string]model.StoreRows, maxBytes int64) (Loaded, *porttest.World, error) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedStore(porttest.StoreSeed{Selects: rows})
 	root := w.Seed("book", files)
 	for p, target := range links {
 		w.Link(root, p, target)
 	}
+	w.SeedSchemas(rulemapSchema)
 	p := w.Ports()
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON}, maxBytes)
-	return got.Book, w, err
+	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON, Schema: p.Schema}, maxBytes)
+	return got, w, err
 }
 
 // decodeJSON stands for the caller's decoder.
@@ -542,6 +550,7 @@ func identityRows() map[string]model.StoreRows {
 		takesQuery:          {Columns: []string{"other_rulebook", "n", "take"}, Rows: [][]any{{"web", int64(1), "part:go"}, {"web", int64(2), "part:cli"}, {"web", int64(3), "part:ui"}}},
 		testedToolsQuery:    {Columns: []string{"tool_id", "version"}, Rows: [][]any{{"lint", "1.0.0"}}},
 		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
+		testedAdaptersQuery: {Columns: []string{"name", "version"}, Rows: [][]any{{"lint-adapter", "2.0.0"}}},
 		handPresetToolQuery: {Columns: []string{"tool_id"}, Rows: [][]any{{"style"}}},
 	}
 }
@@ -563,7 +572,8 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 		Governance: model.Governance{Contribution: "open", CheckerPublishers: []string{"ann"}, CheckerProof: "tested",
 			CheckerSecondReviewer: true, TrialReleases: 2, ReviewDays: 180},
 		Tested: &model.Tested{MinEngine: "0.9.0", Tools: []model.Version{{Name: "lint", Version: "1.0.0"}},
-			Plugins: []model.Version{{Name: "go", Version: "0.2.0"}}},
+			Plugins:  []model.Version{{Name: "go", Version: "0.2.0"}},
+			Adapters: []model.Version{{Name: "lint-adapter", Version: "2.0.0"}}},
 		Budgets:            &model.Budgets{StatementWords: 40},
 		HandWrittenPresets: []string{"style"},
 	}
@@ -739,6 +749,58 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	}
 }
 
+// TestATableRulebookKeepsItsRuleMaps: rulemap/<name>.yaml is read beside the
+// tables, and a row whose left no rule of the book has is a finding.
+// Control: a row whose left is a rule of the book is none.
+func TestATableRulebookKeepsItsRuleMaps(t *testing.T) {
+	t.Parallel()
+	rows := tablesOf(model.Book{Rules: []model.Rule{{ID: "base.a.1", Statement: "S.", Strength: model.Must, Status: model.Active}}}, "enforced", nil)
+	for _, c := range []struct {
+		left     string
+		findings int
+	}{{"base.a.1", 0}, {"base.a.9", 1}} {
+		got, _, err := loadedTables(t, map[string]string{
+			"rules.jsonl":        "r\n",
+			"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: " + c.left + "\n    mark: none\n    reason: it has none\n",
+		}, nil, rows, roomyTotal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Book.RuleMaps) != 1 || got.Book.RuleMaps[0].Toward != "other" || len(got.Findings) != c.findings {
+			t.Errorf("left %s: maps %v, findings %v, want one map toward other and %d findings", c.left, got.Book.RuleMaps, got.Findings, c.findings)
+		}
+	}
+}
+
+// TestATableRulebookReadsItsOwnersAndItsRuleMaps: one load gives a rule the
+// owner its tag names and reads the rule map beside the tables, and the
+// findings of both are answered.
+// Risk: one of the two overwrites what the other said, and it goes unsaid.
+func TestATableRulebookReadsItsOwnersAndItsRuleMaps(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{
+		{ID: "base.a.1", Statement: "S.", Strength: model.Must, Status: model.Active},
+		{ID: "base.a.2", Statement: "T.", Strength: model.Must, Status: model.Active},
+	}}
+	tags := map[model.RuleID][]model.RuleTag{
+		"base.a.1": {{Tag: "owner.alex", Dimension: "owner"}},
+		"base.a.2": {{Tag: "owner.alex", Dimension: "owner"}, {Tag: "owner.kim", Dimension: "owner"}},
+	}
+	got, _, err := loadedTables(t, map[string]string{
+		"rules.jsonl":        "r\n",
+		"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: base.a.9\n    mark: none\n    reason: it has none\n",
+	}, nil, tablesOf(book, "enforced", tags), roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Book.Rules[0].Owner != "alex" || len(got.Book.RuleMaps) != 1 {
+		t.Errorf("owner %q and maps %v, want alex and one map", got.Book.Rules[0].Owner, got.Book.RuleMaps)
+	}
+	if len(got.Findings) != 2 {
+		t.Errorf("findings %v, want one for the two owner tags and one for the map's unknown rule", got.Findings)
+	}
+}
+
 // findingsBeside is the findings LoadTables makes of a tables rulebook in the
 // folder book, with one layer of one part, and files beside its tables.
 func findingsBeside(t *testing.T, files ...string) []Finding {
@@ -797,5 +859,34 @@ func TestAFileTheTablesDoNotReplaceIsNoFinding(t *testing.T) {
 		"lang/go/libraries.yaml", "checkers/one/checker.yaml", "pairs/base.arch.1/1/bad.yaml", "base/arch/guide.md", "history.jsonl")
 	if len(got) != 0 {
 		t.Errorf("findings %+v, want none", got)
+	}
+}
+
+// TestARulesOwnerIsItsOwnerTag: the tag of dimension owner says who answers
+// for a rule, and the tag stays among the rule's tags. A rule with two has no
+// one owner, which is a finding naming both.
+// Risk: a release says of no rule who owns it, and the guard over owners sees
+// nothing.
+func TestARulesOwnerIsItsOwnerTag(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{{ID: "a.b.1", Statement: "a"}, {ID: "a.b.2", Statement: "b"}, {ID: "a.b.3", Statement: "c"}}}
+	tags := map[model.RuleID][]model.RuleTag{
+		"a.b.1": {{Tag: "cli", Dimension: "kind"}, {Tag: "owner.alex", Dimension: "owner"}},
+		"a.b.2": {{Tag: "owner.alex", Dimension: "owner"}, {Tag: "owner.kim", Dimension: "owner"}},
+	}
+	got, _, err := loadedTables(t, map[string]string{"r.jsonl": "{}\n"}, nil, tablesOf(book, "draft", tags), roomyTotal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := got.Book.Rules
+	if owners := []string{rules[0].Owner, rules[1].Owner, rules[2].Owner}; !slices.Equal(owners, []string{"alex", "", ""}) {
+		t.Errorf("owners %q, want alex and none for the other two", owners)
+	}
+	if !slices.Equal(rules[0].Tags, tags["a.b.1"]) {
+		t.Errorf("tags %v, want the store's rows %v", rules[0].Tags, tags["a.b.1"])
+	}
+	want := []Finding{{File: "rule_tags.jsonl", Msg: "rule a.b.2 has the owner tags owner.alex and owner.kim: a rule has one owner, so keep one"}}
+	if !slices.Equal(got.Findings, want) {
+		t.Errorf("findings %v, want %v", got.Findings, want)
 	}
 }

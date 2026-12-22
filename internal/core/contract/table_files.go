@@ -21,7 +21,7 @@ func TableFiles() map[string]string {
 
 // References are the dangling-reference queries of the published tables, one
 // for each foreign key, by ddl.References: DuckDB holds no key, so the store
-// adapter runs each after a load and refuses on a count above 0.
+// adapter runs each after a load, as a query of the rows that point at nothing.
 func References() ([]ddl.Reference, error) {
 	refs, err := ddl.References(Tables())
 	if err != nil {

@@ -73,8 +73,8 @@ func Inputs(j Job, c Case) model.Digest {
 		part("resolved " + p)
 	}
 	var beside []Case
-	if places(c) {
-		beside = slices.DeleteFunc(slices.Clone(j.Cases), func(m Case) bool { return !places(m) })
+	if Places(c) {
+		beside = slices.DeleteFunc(slices.Clone(j.Cases), func(m Case) bool { return !Places(m) })
 	}
 	part(strconv.Itoa(len(beside)))
 	for _, m := range beside {
@@ -86,8 +86,8 @@ func Inputs(j Job, c Case) model.Digest {
 	return model.Digest(digest.Prefixed(b.Bytes()))
 }
 
-// places is whether runJob places c's examples in a folder and runs the tool
+// Places is whether runJob places c's examples in a folder and runs the tool
 // on them: a binding below the reviewed rung, with a pair path.
-func places(c Case) bool {
+func Places(c Case) bool {
 	return c.Binding.Rung != model.MaxRung && c.Binding.PairPath != ""
 }

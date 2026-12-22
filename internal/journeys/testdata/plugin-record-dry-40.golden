@@ -8,6 +8,9 @@ Record standin@1.0.0
   src/a.txt
   the tool is 1.4.2: its version was
   asked, and nothing else was run
+  the plugin does not name the config
+  files its tool runs as code, so the
+  fixtures were not weighed
 
 what is written where
   make

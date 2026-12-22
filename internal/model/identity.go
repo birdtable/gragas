@@ -113,6 +113,9 @@ type Extends struct {
 	Version string `json:"version"`
 	// Source is where releases come from. Decides.
 	Source string `json:"source,omitempty"`
+	// SourceRefused says a release's bundle named a source in a form no
+	// release carries. It is not read, and nothing is fetched from it.
+	SourceRefused bool `json:"-"`
 	// ContentHash is the content hash of the pinned release, in the form
 	// internal/digest writes, given by the maintainer (init asks for it, S67).
 	// Decides: a fetched release that does not hash to it is refused.
