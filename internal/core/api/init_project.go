@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -237,12 +236,4 @@ func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports) ProjectInit {
 
 // releaseBook is the release's rules, with their scope and the bindings the
 // release gives them, and its structure.
-func releaseBook(r pinnedRelease) model.Book {
-	book := contract.BookOf(r.doc)
-	at := make(map[model.RuleID]int, len(book.Rules))
-	for i, rule := range book.Rules {
-		at[rule.ID] = i
-	}
-	attach(book.Rules, at, r.doc.Bindings)
-	return book
-}
+func releaseBook(r pinnedRelease) model.Book { return r.book }

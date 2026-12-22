@@ -126,7 +126,7 @@ func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 		return model.Resolved{}, err
 	}
 	if rel != nil {
-		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, &rel.doc))
+		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, rel.book.Rules))
 	}
 	r, err := link.Resolve(book, parents)
 	if err != nil {
