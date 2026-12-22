@@ -33,7 +33,7 @@ import (
 // line from one root end in the same files and the journey holds every end to
 // a golden; it is never a terminal. Those are its differences from cmd/gragas.
 
-const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... [-releases folder] -- <gragas arguments>
+const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... [-releases folder] [-cached] -- <gragas arguments>
 
   run the gragas command line in this folder as cmd/gragas runs it, with the
   clock at -at; with -stop n, say "stopped n <stage>" on stderr at boundary
@@ -75,6 +75,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	var tags []string
 	fl.Func("tag", "a tag of the one commit", func(s string) error { tags = append(tags, s); return nil })
 	releases := fl.String("releases", "", "the folder every rulebook source is read from")
+	cached := fl.Bool("cached", false, "read the releases cache through the settings' git")
 	if err := fl.Parse(args); err != nil || fl.NArg() == 0 || (*plant != "" && *plant != "intent-late") {
 		errs.line("%s", runUsage)
 		return exit.Usage
@@ -91,6 +92,9 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	w.Steps = tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
 		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Cache: config.ToolsDir(cfg.CacheDir)})
 	remote, medium := sources(*releases, config.ReleasesDir(cfg.CacheDir))
+	if *cached {
+		remote, medium = cachedSources(cfg, getenv("HOME"))
+	}
 	code := root.Execute(ctx, root.Process{
 		Args:        line,
 		Stdout:      stdout,
