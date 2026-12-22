@@ -11,9 +11,9 @@ import {
   freshness,
   keys,
   retryLoad,
-  type BundleValue,
   type DataState,
   type Loaded,
+  type RowsDocumentValue,
 } from "../../data/index.ts";
 import { createFormatter } from "../../formatter/index.ts";
 import {
@@ -30,7 +30,7 @@ import {
   useSheet,
 } from "../../parts/index.ts";
 import { say } from "../../parts/say.ts";
-import { bundleRegion } from "../../selectors/index.ts";
+import { rowsRegion } from "../../selectors/index.ts";
 import type { StandingSearch } from "./search.ts";
 import {
   standingView,
@@ -309,23 +309,23 @@ export type StandingPageProps = Readonly<{
   onBack?: (() => void) | undefined;
 }>;
 
-/** The one orchestrator: the address in, the loaded bundle in, plain values out. */
+/** The one orchestrator: the address in, the page's rows in, plain values out. */
 export function StandingPage({
   search,
   onSearch,
   onBack,
 }: StandingPageProps): ReactElement {
   const client = useQueryClient();
-  // The shell has loaded the bundle before it draws a page; this only reads it.
-  const snapshot = useQuery<Loaded<BundleValue>>({
-    queryKey: keys.bundle(),
+  // The route has asked for the rows before it draws the page; this only reads.
+  const snapshot = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
     queryFn: skipToken,
     ...freshness,
   });
-  const region = bundleRegion(snapshot, snapshot.dataUpdatedAt);
+  const region = rowsRegion(snapshot, snapshot.dataUpdatedAt);
   const state: DataState<StandingView> =
     region.state === "ready" || region.state === "stale"
-      ? { ...region, value: standingView(region.value, search) }
+      ? { ...region, value: standingView(region.value.rows, search) }
       : region;
   return (
     <StandingBody
@@ -336,7 +336,7 @@ export function StandingPage({
       }}
       onBack={onBack}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, "rows.json");
       }}
     />
   );

@@ -1,18 +1,13 @@
-// The standing view's selectors over the fixture bundle, in node: the
+// The standing view's selectors over the fixture's rows, in node: the
 // counts per standing as sums over the rules, the marks beside a standing, both
 // groupings, the filters, the dash for rules whose scope names no kind, and the
 // agreement with the figures the Markdown page states.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-  BundleDocument,
-  FieldListSchema,
-  parse,
-  recordReads,
-  unlisted,
-} from "@gragas/contract";
+import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { documents, type Bundle } from "../../test/support.ts";
+import { rowsOf } from "../../test/rows.ts";
 import { standingOrder, standingView } from "./selectors.ts";
 
 function fixture(): Bundle {
@@ -22,13 +17,17 @@ function fixture(): Bundle {
 }
 
 const bundle = fixture();
+const viewOf = (
+  of: Bundle,
+  query?: Parameters<typeof standingView>[1],
+): ReturnType<typeof standingView> => standingView(rowsOf(of).rows, query);
 const countOf = (
   segments: readonly { standing: string; count: number }[],
   standing: string,
 ): number => segments.find((s) => s.standing === standing)?.count ?? -1;
 
 describe("the standings of the fixture bundle", () => {
-  const view = standingView(bundle);
+  const view = viewOf(bundle);
 
   it("sums the rules of each standing, in the order of the tokens, zero kept", () => {
     expect(view.chain.segments.map((s) => s.standing)).toEqual([
@@ -66,7 +65,7 @@ describe("the standings of the fixture bundle", () => {
         r.id === "web.forms.1" ? { ...r, marks: ["trial"] } : r,
       ),
     };
-    const marked = standingView(trial).chain.marked;
+    const marked = viewOf(trial).chain.marked;
     expect(marked).toContainEqual({
       standing: "enforced",
       mark: "trial",
@@ -87,7 +86,7 @@ describe("the standings of the fixture bundle", () => {
 
 describe("the kinds and the filters", () => {
   it("groups by kind and keeps the rules that name none in a dash group with its reason", () => {
-    const view = standingView(bundle, { by: "kind" });
+    const view = viewOf(bundle, { by: "kind" });
     const dashed = view.groups.find((g) => g.key.kind === "dash");
     expect(dashed?.key).toEqual({
       kind: "dash",
@@ -100,15 +99,13 @@ describe("the kinds and the filters", () => {
   });
 
   it("filters by part and by kind, and says what it applied", () => {
-    const go = standingView(bundle, { part: "go" });
+    const go = viewOf(bundle, { part: "go" });
     expect(go.chain.total).toBe(6);
     expect(go.applied).toEqual([{ name: "part", value: "go" }]);
-    const service = standingView(bundle, { kind: "service" });
+    const service = viewOf(bundle, { kind: "service" });
     expect(service.chain.total).toBe(1);
     expect(service.groups.map((g) => g.id)).toEqual(["go"]);
-    expect(
-      standingView(bundle, { part: "web", kind: "service" }).groups,
-    ).toEqual([]);
+    expect(viewOf(bundle, { part: "web", kind: "service" }).groups).toEqual([]);
   });
 });
 
@@ -141,7 +138,7 @@ describe("agreement with the Markdown page", () => {
       ...bundle,
       rules: bundle.rules.filter((r) => r.id.startsWith("go.errors.")),
     };
-    const view = standingView(only);
+    const view = viewOf(only);
     for (const standing of standingOrder) {
       expect(countOf(view.chain.segments, standing)).toBe(
         stated.get(standing) ?? 0,
@@ -151,26 +148,5 @@ describe("agreement with the Markdown page", () => {
       expect(m.count).toBe(marks.get(`${m.standing}/${m.mark}`));
     }
     expect(view.chain.marked).toHaveLength(marks.size);
-  });
-});
-
-describe("what the view reads", () => {
-  it("is listed in the consumer-driven field list, and never the proof grid", () => {
-    const recorder = recordReads(bundle);
-    standingView(recorder.value);
-    standingView(recorder.value, { by: "kind", part: "go", kind: "service" });
-    const reads = recorder.reads();
-    expect(reads.filter((f) => f.startsWith("proof_grid"))).toEqual([]);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "standing", "bundle", reads)).toEqual([]);
   });
 });

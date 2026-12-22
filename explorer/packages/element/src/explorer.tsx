@@ -93,7 +93,9 @@ function Notices({
   return <p role="note">{say("shell.unreleased")}</p>;
 }
 
-// The terms view reads the page's rows, asked for only while it is drawn.
+const rowViews: ReadonlySet<string> = new Set(["terms", "standing"]);
+
+// The terms and standing views read the page's rows, asked for only while it is drawn.
 function Rows({ source }: Readonly<{ source: DataSource }>): null {
   useQuery(rowsQuery(source));
   return null;
@@ -224,7 +226,7 @@ export function Explorer(props: ExplorerProps): ReactElement {
     body = (
       <>
         <Notices source={source} />
-        {resolved.place.view === "terms" ? <Rows source={source} /> : null}
+        {rowViews.has(resolved.place.view) ? <Rows source={source} /> : null}
         <View place={resolved.place} full={full} navigate={navigate} />
       </>
     );

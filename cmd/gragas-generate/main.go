@@ -364,6 +364,14 @@ func readPageQueries(ctx context.Context, root *os.Root) (queries []generate.Pag
 			queries[i].Columns = append(queries[i].Columns, generate.SharedColumn{Name: name, Type: typ})
 		}
 	}
+	for _, set := range link.PageSets(nil) {
+		q := generate.PageQuery{Name: set.Name, Words: map[string][]string{}}
+		for _, c := range set.Columns {
+			q.Columns = append(q.Columns, generate.SharedColumn{Name: c.Name, Type: "VARCHAR"})
+			q.Words[c.Name] = c.Values
+		}
+		queries = append(queries, q)
+	}
 	return queries, nil
 }
 

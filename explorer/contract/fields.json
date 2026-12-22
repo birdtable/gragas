@@ -189,21 +189,6 @@
       ]
     },
     {
-      "view": "standing",
-      "reads": [
-        {
-          "document": "bundle",
-          "fields": [
-            "rules[].id",
-            "rules[].marks[]",
-            "rules[].scope.kinds[]",
-            "rules[].standing",
-            "structure.kinds[].slug"
-          ]
-        }
-      ]
-    },
-    {
       "view": "health",
       "reads": [
         {

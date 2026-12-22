@@ -23,6 +23,9 @@ type PageQuery struct {
 	Name    string
 	SQL     string
 	Columns []SharedColumn
+	// Words are the values a column holds one of, by the column's name, for a
+	// column of a set the engine computes.
+	Words map[string][]string
 }
 
 // PageQueries reads the rows of the page queries' file, their columns not yet
@@ -58,9 +61,9 @@ func zodType(t string) (string, bool) {
 // PageRowsModule writes the TypeScript module of the page queries.
 func PageRowsModule(queries []PageQuery) ([]byte, error) {
 	var b strings.Builder
-	b.WriteString("// " + Marker + " from the columns of " + PageQueriesFile + "; edits are lost, so edit the source and run task gen.\n")
+	b.WriteString("// " + Marker + " from the columns of " + PageQueriesFile + " and of link.PageSets; edits are lost, so edit the source and run task gen.\n")
 	b.WriteString("import * as z from \"zod\";\n")
-	b.WriteString("\n/** The page's rows.json: the version of the program that wrote it, and each page query's rows. */\n")
+	b.WriteString("\n/** The page's rows.json: the version of the program that wrote it, and each set of rows: a page query's, or one the engine computes. */\n")
 	b.WriteString("export const RowsDocument = z.strictObject({\n")
 	b.WriteString("  program: z.string(),\n")
 	b.WriteString("  rows: z.strictObject({\n")
@@ -70,6 +73,9 @@ func PageRowsModule(queries []PageQuery) ([]byte, error) {
 			typ, ok := zodType(c.Type)
 			if !ok {
 				return nil, fmt.Errorf("page rows: the column %q of %q has the type %q, which rows.json has no place for", c.Name, q.Name, c.Type)
+			}
+			if words := q.Words[c.Name]; len(words) > 0 {
+				typ = "z.enum([\"" + strings.Join(words, "\", \"") + "\"])"
 			}
 			fmt.Fprintf(&b, "        %q: %s,\n", c.Name, typ)
 		}

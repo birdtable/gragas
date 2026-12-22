@@ -4,6 +4,7 @@
 // the here view is not; and the journeys atlas's seven embedded cases pass
 // through the portal's page (its docs-portal plugin column).
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import { rowsOf } from "../../core/test/rows.ts";
 import { viewIds } from "@gragas/element";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
@@ -25,6 +26,7 @@ const worker = setupWorker(
       headers: { "Content-Type": "application/json" },
     }),
   ),
+  http.get(`${folder}rows.json`, () => HttpResponse.json(rowsOf())),
   http.get(`${folder}report.json`, () => {
     reports.count += 1;
     return new HttpResponse(null, { status: 404 });

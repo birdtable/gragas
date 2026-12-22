@@ -8,6 +8,8 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/asking"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -22,15 +24,17 @@ var ErrPageBlock = errors.New("the page has no single empty data block for " + R
 // pageDocument is the page's rows as it reads them. The page and the program
 // ship together, so it is no part of the published contract: program is the
 // version of the program that wrote it, and a page of another version does not
-// read it. Rows holds each page query's rows by the query's name.
+// read it. Rows holds each set of rows by its name: a page query's, or one the
+// engine computes.
 type pageDocument struct {
 	Program string                      `json:"program"`
 	Rows    map[string][]map[string]any `json:"rows"`
 }
 
 // PageRows is the explorer page's rows.json: the page queries run on rb, which
-// holds the rulebook's tables, written by the program of version program.
-func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program string) ([]byte, error) {
+// holds the rulebook's tables, and the sets the engine computes from held,
+// written by the program of version program.
+func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program string, held []model.Held) ([]byte, error) {
 	queries, err := assets.Read(asking.PageQueriesFile)
 	if err != nil {
 		return nil, fmt.Errorf("the page queries: %w", err)
@@ -38,6 +42,12 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, program
 	rows, err := asking.PageRows(ctx, rb, queries)
 	if err != nil {
 		return nil, fmt.Errorf("page rows: %w", err)
+	}
+	for _, set := range link.PageSets(held) {
+		if _, taken := rows[set.Name]; taken {
+			return nil, fmt.Errorf("page rows: the page query %q has the name of a computed set", set.Name)
+		}
+		rows[set.Name] = set.Rows
 	}
 	out, err := json.Marshal(pageDocument{Program: program, Rows: rows})
 	if err != nil {

@@ -1,7 +1,7 @@
-// Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from the columns of internal/host/assets/queries/page_queries.jsonl and of link.PageSets; edits are lost, so edit the source and run task gen.
 import * as z from "zod";
 
-/** The page's rows.json: the version of the program that wrote it, and each page query's rows. */
+/** The page's rows.json: the version of the program that wrote it, and each set of rows: a page query's, or one the engine computes. */
 export const RowsDocument = z.strictObject({
   program: z.string(),
   rows: z.strictObject({
@@ -22,6 +22,29 @@ export const RowsDocument = z.strictObject({
         "slug": z.string(),
         "definition": z.string(),
         "literal": z.string(),
+      }),
+    ),
+    "rule-kinds": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "kind": z.string(),
+      }),
+    ),
+    "kinds": z.array(
+      z.strictObject({
+        "slug": z.string(),
+      }),
+    ),
+    "standing": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "standing": z.enum(["proposed", "enforced", "reviewed", "planned", "advisory", "retired"]),
+      }),
+    ),
+    "marks": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "mark": z.enum(["trial", "blocked", "unproven"]),
       }),
     ),
   }),
