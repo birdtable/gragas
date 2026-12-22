@@ -118,6 +118,9 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	if err != nil {
 		return nil, err
 	}
+	if err := b.hasPart(req.Part); err != nil {
+		return nil, err
+	}
 	rows, err := b.rows()
 	if err != nil {
 		return nil, err

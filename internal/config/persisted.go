@@ -179,7 +179,7 @@ type Kept struct {
 func Persisted() []Kept {
 	return []Kept{
 		{Names: []string{"rulebook/rules.json", "rulebook/ids.lock"},
-			Place: InRepository, WrittenBy: "gen --apply", Rebuilt: "yes, by gen --apply from the rulebook's YAML",
+			Place: InRepository, WrittenBy: "nothing: gen wrote them, and format 3 ended gen", Rebuilt: "no",
 			Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
 		{Names: []string{"*.run.lock", "*.root.lock", "log.lock", "*.lock.holder"}, Place: InState,
 			WrittenBy: "every run that writes: the run lock of its root for its life, the root lock of a root around apply, prove and cache clear, and the log lock around one line of runs.jsonl",

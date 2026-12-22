@@ -8,7 +8,8 @@ import (
 )
 
 // LockFile is the list of every rule id ever issued, beside the book's other
-// files. gragas gen writes it; the load reads it to hold ids frozen.
+// files. No command writes it since format 3 ended gen; where a book has one,
+// the load holds its ids frozen.
 const LockFile = "ids.lock"
 
 // lockedIDs reads the book's ids.lock, when there is one, and adds a finding

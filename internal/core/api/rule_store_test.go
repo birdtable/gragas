@@ -328,3 +328,17 @@ func TestRuleEditSaysWhatMoved(t *testing.T) {
 		}
 	}
 }
+
+// TestRuleNewRefusesAPartNoTagNames: where the rulebook names its parts, a new
+// rule is of one of them.
+// Risk: a mistyped part is taken, and the rule applies to no project.
+func TestRuleNewRefusesAPartNoTagNames(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA)
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": ruleLineA, "tags.jsonl": `{"description":"Go","dimension_id":"part","position":1,"tag_id":"go"}` + "\n"})
+	_, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "og", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
+	var refused *model.RuleRefused
+	if !errors.As(err, &refused) || !strings.Contains(refused.Msg, `no part "og"`) {
+		t.Fatalf("the plan answered %v, want a refusal that names the part", err)
+	}
+}

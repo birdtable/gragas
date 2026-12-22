@@ -890,3 +890,19 @@ func TestARulesOwnerIsItsOwnerTag(t *testing.T) {
 		t.Errorf("findings %v, want %v", got.Findings, want)
 	}
 }
+
+// TestARuleOfAPartNoTagNamesIsAFinding: where the tables name parts, the first
+// word of every rule's id is one of them.
+// Risk: a rule applies to no project and validate says nothing.
+func TestARuleOfAPartNoTagNamesIsAFinding(t *testing.T) {
+	t.Parallel()
+	book := model.Book{
+		Vocabulary: model.Vocabulary{Tags: []model.VocabularyTag{{ID: "go", Dimension: "part"}}},
+		Rules:      []model.Rule{{ID: "go.style.1", Statement: "a"}, {ID: "og.style.1", Statement: "b"}},
+	}
+	got := placed("rules.jsonl", book.Rules, book.Vocabulary)
+	want := []Finding{{File: "rules.jsonl", Msg: `rule og.style.1 is of the part "og", which no part tag names, so it applies to no project: give it a part of tags.jsonl`}}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings %v, want %v", got, want)
+	}
+}
