@@ -71,7 +71,7 @@ func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
 	}
 	bin := pinnedLintAt(t)
 	depguard := func() *exec.Cmd {
-		return exec.CommandContext(t.Context(), bin, "run", "--allow-parallel-runners", "--default=none", "--enable=depguard", "./...")
+		return exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--default=none", "--enable=depguard", "./...")
 	}
 	const outside = "cmd/gragas-docs"
 	for _, c := range rows {
@@ -217,7 +217,7 @@ func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
 	}
 	bin := pinnedLintAt(t)
 	forbidigo := func() *exec.Cmd {
-		cmd := exec.CommandContext(t.Context(), bin, "run", "--enable-only=forbidigo",
+		cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=forbidigo",
 			"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./...")
 		cmd.Env = []string{"GOFLAGS=-mod=mod", "GOPROXY=off", "GOOS=linux"}
 		return cmd

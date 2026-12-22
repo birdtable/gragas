@@ -179,6 +179,9 @@ func (p pnpmRun) as(t *testing.T, dir string, cmd *exec.Cmd, registry, px string
 		home = t.TempDir()
 	}
 	// The caller's exec.Command looked pnpm up on this process's PATH, which is not the run's.
+	if cmd.Args[0] != "pnpm" {
+		t.Fatalf("%v is not a pnpm command", cmd.Args)
+	}
 	cmd.Path, cmd.Err = p.pnpm, nil
 	cmd.Dir = dir
 	cmd.Env = slices.DeleteFunc(configtest.Inherited(), func(kv string) bool {

@@ -103,7 +103,7 @@ func pinnedLintAt(t *testing.T) string {
 	if err := sumPinned(bin, sums); err != nil {
 		t.Fatal(err)
 	}
-	out, ok := lint(t, bin, "", exec.CommandContext(t.Context(), bin, "version"))
+	out, ok := lint(t, bin, "", exec.CommandContext(t.Context(), "golangci-lint", "version"))
 	if !ok {
 		t.Fatalf("%s does not run, so the lint cannot be run:\n%s", bin, out)
 	}
@@ -181,9 +181,11 @@ func TestTheLintPinIsTheOneToolsYamlHolds(t *testing.T) {
 // it waits on, or fails beside, a gate's lint on the same host.
 func lint(t *testing.T, bin, dir string, cmd *exec.Cmd) (string, bool) {
 	t.Helper()
-	if cmd.Err != nil || cmd.Path != bin {
-		t.Fatalf("golangci-lint is %s, not the pinned %s: %v", cmd.Path, bin, cmd.Err)
+	// The caller's exec.Command looked the name up on this process's PATH, which may not hold the pinned one.
+	if cmd.Args[0] != "golangci-lint" {
+		t.Fatalf("%v is not a golangci-lint command", cmd.Args)
 	}
+	cmd.Path, cmd.Err = bin, nil
 	if slices.Contains(cmd.Args, "run") && !slices.Contains(cmd.Args, "--allow-parallel-runners") {
 		t.Fatalf("%v runs golangci-lint without --allow-parallel-runners, unlike task lint", cmd.Args)
 	}
