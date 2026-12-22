@@ -12,6 +12,11 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// settingRefused is a value of a setting that cannot be held.
+type settingRefused struct{ Msg string }
+
+func (e *settingRefused) Error() string { return e.Msg }
+
 // SettingsInForce is the settings of one call: gragas's own, then what
 // rulebook's own row sets, then the settings file of the project whose files projectFS
 // reads, then flags, a flag not given left out. A name in the project's file
@@ -29,11 +34,11 @@ func SettingsInForce(ctx context.Context, rulebook port.Rulebook, projectFS fs.F
 	}
 	if len(refused) != 0 {
 		f := refused[0]
-		return model.Settings{}, nil, fmt.Errorf("%s:%d: %s", f.File, f.Line, f.Msg)
+		return model.Settings{}, nil, &settingRefused{Msg: fmt.Sprintf("%s:%d: %s", f.File, f.Line, f.Msg)}
 	}
 	for _, name := range model.SettingNames() {
 		if v, given := flags[name]; given && v < 1 {
-			return model.Settings{}, nil, fmt.Errorf("the flag for %s: %d is not a whole number of 1 or more", name, v)
+			return model.Settings{}, nil, &settingRefused{Msg: fmt.Sprintf("the flag for %s: %d is not a whole number of 1 or more", name, v)}
 		}
 	}
 	return project.ResolveSettings(book, own, flags), findings, nil

@@ -29,6 +29,9 @@ func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
 	for i, m := range a.Missing {
 		a.Missing[i] = model.MissingTag{Package: names.Mask(m.Package), Dimension: names.Mask(m.Dimension)}
 	}
+	for i, f := range a.Findings {
+		a.Findings[i].Entity, a.Findings[i].File, a.Findings[i].Msg = names.Mask(f.Entity), names.Mask(f.File), names.Mask(f.Msg)
+	}
 	return a
 }
 
@@ -48,6 +51,31 @@ type QueryDoc struct {
 	Rows    [][]any  `json:"rows"`
 	// MissingTags are the packages whose rules are not known in full.
 	MissingTags []queryMissingTag `json:"missing_tags"`
+	// Findings are those of the project's settings file.
+	Findings []queryFinding `json:"findings"`
+	// Cut is there where the size guard left rows out.
+	Cut *queryCut `json:"cut,omitempty"`
+}
+
+// queryFinding is one finding of the project's settings file.
+type queryFinding struct {
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Message string `json:"message"`
+}
+
+// queryCut is the part of an answer that Rows holds.
+type queryCut struct {
+	// From is the rows given before these, Total the rows of the whole answer
+	// and LeftOut those still to give.
+	From    int `json:"from"`
+	Total   int `json:"total_rows"`
+	LeftOut int `json:"left_out"`
+	// Tokens is the estimate of the whole answer and Limit the size guard.
+	Tokens int `json:"tokens"`
+	Limit  int `json:"limit"`
+	// Next is the command that gives the rows from here on, "" after the last.
+	Next string `json:"next"`
 }
 
 // queryMissingTag is a package that declares no tag of a dimension that asks
@@ -60,7 +88,7 @@ type queryMissingTag struct {
 // QueryDocument is a as the document.
 func QueryDocument(a model.QueryAnswer) QueryDoc {
 	doc := QueryDoc{Schema: QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
-		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), MissingTags: []queryMissingTag{}}
+		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), MissingTags: []queryMissingTag{}, Findings: []queryFinding{}}
 	for _, r := range a.Rows.Rows {
 		row := make([]any, len(r))
 		for i, c := range r {
@@ -77,6 +105,12 @@ func QueryDocument(a model.QueryAnswer) QueryDoc {
 	}
 	for _, m := range a.Missing {
 		doc.MissingTags = append(doc.MissingTags, queryMissingTag{Package: m.Package, Dimension: m.Dimension})
+	}
+	for _, f := range a.Findings {
+		doc.Findings = append(doc.Findings, queryFinding{File: f.File, Line: f.Line, Message: f.Msg})
+	}
+	if c := a.Cut; c != nil {
+		doc.Cut = &queryCut{From: c.From, Total: c.Total, LeftOut: c.Total - c.From - len(a.Rows.Rows), Tokens: c.Tokens, Limit: c.Limit}
 	}
 	return doc
 }

@@ -14,6 +14,11 @@ type QueryAsk struct {
 	Files []string
 	// Params are bound as text, each to $ and its name.
 	Params []QueryParam
+	// Flags are the settings this call gives over every other source, by
+	// their names. nil is none.
+	Flags map[string]int
+	// Offset is how many rows of the answer an earlier call already gave.
+	Offset int
 }
 
 // QueryParam is one value of a query and the name it is bound to.
@@ -31,6 +36,20 @@ type QueryAnswer struct {
 	// dimension that refuses that: which rules apply to them is not known in
 	// full, so an answer about them is said with it.
 	Missing []MissingTag
+	// Findings are what the project's settings file holds that no setting
+	// reads; every caller prints them.
+	Findings []Finding
+	// Cut says which rows Rows holds where the size guard left any out, nil
+	// for a whole answer.
+	Cut *QueryCut
+}
+
+// QueryCut is the part of an answer that the size guard let through.
+type QueryCut struct {
+	// From is the rows before these, Total the rows of the whole answer.
+	From, Total int
+	// Tokens is the estimate of the whole answer and Limit the guard.
+	Tokens, Limit int
 }
 
 // QueryStopped is Rulebook.Select's error for a statement that was run and did
