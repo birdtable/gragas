@@ -56,10 +56,7 @@ func (s Scope) Applies(r model.Rule, dir string, match Glob) Applied {
 		return Applied{}
 	}
 	if sc := r.Scope; sc != nil {
-		if len(sc.Parts) > 0 && shared(sc.Parts, s.Parts) == "" {
-			return Applied{}
-		}
-		if len(sc.Kinds) > 0 && len(s.Kinds) > 0 && shared(sc.Kinds, s.Kinds) == "" {
+		if !namesHold(sc, s.Parts, s.Kinds) {
 			return Applied{}
 		}
 		if len(sc.Paths) > 0 && matched(sc.Paths, dir, match) == "" {
@@ -76,6 +73,14 @@ func (s Scope) Applies(r model.Rule, dir string, match Glob) Applied {
 		}
 	}
 	return Applied{Verdict: InScope}
+}
+
+// namesHold is whether the parts and kinds of sc hold where these are: parts
+// when one of them is there, kinds when one of them is declared, or no kind
+// is. Status and check both read a scope by it.
+func namesHold(sc *model.RuleScope, parts, kinds []string) bool {
+	return (len(sc.Parts) == 0 || shared(sc.Parts, parts) != "") &&
+		(len(sc.Kinds) == 0 || len(kinds) == 0 || shared(sc.Kinds, kinds) != "")
 }
 
 // shared is the first of named that have holds, "" when none does.

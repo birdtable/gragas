@@ -149,3 +149,31 @@ func TestStatusHoldsEachFoundToolToTheTestedSet(t *testing.T) {
 		t.Fatalf("tool %+v, want null found with the read's reason", got.Tools[0])
 	}
 }
+
+// TestStatusAndCheckAgreeOnAScopeByKindWhereNoKindIsDeclared: a project that
+// declares no kind lists the rule a scope by kind narrows, as check judges it
+// there, and an exemption by kind lifts nothing from it. Risk: status shows
+// fewer rules than check judges.
+func TestStatusAndCheckAgreeOnAScopeByKindWhereNoKindIsDeclared(t *testing.T) {
+	t.Parallel()
+	in := statusOf()
+	in.Loaded.Pin.Tags = []string{"part:go"}
+	in.Book.Rules[0].Scope = &model.RuleScope{Kinds: []string{"service"}}
+	var listed []model.RuleID
+	for _, g := range project.Status(in).Groups {
+		for _, r := range g.Rules {
+			listed = append(listed, r.ID)
+		}
+	}
+	var judged []model.RuleID
+	folder := project.Scope{Parts: []string{"go"}}
+	for _, r := range in.Book.Rules {
+		if folder.Applies(r, "", nil).Verdict == project.InScope {
+			judged = append(judged, r.ID)
+		}
+	}
+	want := []model.RuleID{"go.errors.1", "go.errors.2"}
+	if !slices.Equal(listed, want) || !slices.Equal(judged, want) {
+		t.Fatalf("status lists %v and check judges %v, want %v for both", listed, judged, want)
+	}
+}
