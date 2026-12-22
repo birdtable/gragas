@@ -50,7 +50,13 @@ func extendsOf(e *mc.RulebookExtends) *model.Extends {
 	if e == nil {
 		return nil
 	}
-	return &model.Extends{Rulebook: string(e.Rulebook), Version: string(e.Version), Source: string(e.Source), ContentHash: model.Digest(e.ContentHash)}
+	// the bundle is another party's file, and git also takes a path, so only an
+	// address a release may carry is read; any other is none
+	source := string(e.Source)
+	if !model.PortableSource(source) {
+		source = ""
+	}
+	return &model.Extends{Rulebook: string(e.Rulebook), Version: string(e.Version), Source: source, ContentHash: model.Digest(e.ContentHash)}
 }
 
 func ruleRead(r mc.Rule) model.Rule {

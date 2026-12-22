@@ -31,7 +31,7 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 	}
 	tag := map[string]string{coreapi.BundlePath: string(data)}
 	hash := porttest.TreeSum(tag)
-	for name, named := range map[string]string{"named": source, "not named": ""} {
+	for name, named := range map[string]string{"named": source, "not named": "", "a path on a machine": "../parent.git"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
@@ -51,9 +51,9 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 			}
 			_, err = coreapi.ResolvedOf(t.Context(), w.Ports(), ask, book)
 			switch {
-			case named != "" && err != nil:
+			case named == source && err != nil:
 				t.Errorf("resolved through the named parent: %v", err)
-			case named == "" && (err == nil || !strings.Contains(err.Error(), "names no source")):
+			case named != source && (err == nil || !strings.Contains(err.Error(), "names no source")):
 				t.Errorf("resolved with no source: %v, want not ready saying the release names none", err)
 			}
 		})
