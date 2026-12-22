@@ -119,7 +119,7 @@ Every package may also import its own package, and its tests the stand-ins. A te
 
 ## The contexts
 
-arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api The contexts are `internal/core/asking`, `internal/core/link`, `internal/core/proof`, `internal/core/format`, `internal/core/release`, `internal/core/project`, `internal/core/audit`, `internal/core/contract`, `internal/core/plugins`, `internal/core/publish`. Each has a rule of its own in `.golangci.yml` that refuses the other eight, beside what its layer's row leaves out.
+arch.ports.8: no context imports another; what one needs from another arrives as an argument, and the contexts meet only in internal/core/api The contexts are `internal/core/asking`, `internal/core/link`, `internal/core/proof`, `internal/core/format`, `internal/core/release`, `internal/core/project`, `internal/core/audit`, `internal/core/contract`, `internal/core/plugins`, `internal/core/publish`. Each has a rule of its own in `.golangci.yml` that refuses every other one, beside what its layer's row leaves out.
 
 ## The explorer's modules
 

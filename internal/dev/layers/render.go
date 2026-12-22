@@ -313,7 +313,7 @@ func (t *Table) Doc() string {
 	for _, r := range t.Rows {
 		w.add(r.templateLine())
 	}
-	w.add("", "## The contexts", "", t.Contexts.Why+" The contexts are "+codes(t.ContextPackages())+". Each has a rule of its own in `"+t.LintFile+"` that refuses the other eight, beside what its layer's row leaves out.", "")
+	w.add("", "## The contexts", "", t.Contexts.Why+" The contexts are "+codes(t.ContextPackages())+". Each has a rule of its own in `"+t.LintFile+"` that refuses every other one, beside what its layer's row leaves out.", "")
 	w.add("## The explorer's modules", "", t.Explorer.Why+" The same table is written as the boundary configuration `"+t.EslintFile+"`, which explorer/eslint.config.js reads.", "", "| Module | Folder | May import |", "|---|---|---|")
 	for _, m := range t.Explorer.Modules {
 		may := "nothing"
