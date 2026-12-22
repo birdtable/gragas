@@ -45,7 +45,7 @@ type Definition struct {
 
 // Store makes a store the core asks questions of from table values and the
 // bytes of files, both handed over by the caller: the port reads no folder,
-// takes no path and holds no table, view or rule of the product (D15, D30). The
+// takes no path and holds no table, view or rule of the product. The
 // files are the truth and what Load makes is a copy of them, kept as long as
 // the Rulebook is open (D16, D19).
 type Store interface {
@@ -54,7 +54,8 @@ type Store interface {
 	// definitions, the named SELECTs kept over them, and files, the bytes of the files the Tree adapter listed and judged. No tables is
 	// refused, and so is a file that is not in the form the tables name,
 	// naming the file and the line; nothing is answered then. A check that
-	// returns a row refuses the load, and every such refusal matches ErrRulebookRefused. No files is an empty rulebook, not an
+	// returns a row refuses the load: every check runs, and the refusal carries all
+	// that found one as model.BrokenChecks. Every such refusal matches ErrRulebookRefused. No files is an empty rulebook, not an
 	// error.
 	Load(ctx context.Context, tables []ddl.Table, checks []TableCheck, definitions []Definition, files []model.StoreFile) (Rulebook, error)
 }

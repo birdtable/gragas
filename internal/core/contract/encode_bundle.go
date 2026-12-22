@@ -114,7 +114,7 @@ func bundleDocOf(b model.Bundle) (mc.BundleDocument, error) {
 		},
 		Released:   b.Released,
 		Identity:   identityOf(id),
-		Structure:  structureOf(b.Book.Structure, b.Guides),
+		Structure:  w.structure(),
 		Terms:      listed(w.terms()),
 		Rules:      listed(w.rules()),
 		Exclusions: mapped(b.Book.Exclusions, exclusionOf),
@@ -522,6 +522,15 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 		}
 	})
 	return out
+}
+
+// structure is the bundle's structure: from the tags of a book loaded from the
+// rulebook's tables, else from the structure file's.
+func (w *bundleWriter) structure() mc.Structure {
+	if v := w.b.Book.Vocabulary; len(v.Tags) > 0 {
+		return w.structureFromTags(v, w.b.Guides)
+	}
+	return structureOf(w.b.Book.Structure, w.b.Guides)
 }
 
 // structureOf is the structure flattened as the contract holds it: each

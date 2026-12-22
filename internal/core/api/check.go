@@ -58,7 +58,7 @@ type CheckAsk struct {
 // base that cannot be found is not ready here too.
 func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.RulebookCheck, *model.Refusal, error) {
 	// The one rulebook first, before the names file or the journal is read.
-	if _, err := format.Find(p.Tree, ask.Root); err != nil {
+	if _, err := findBook(p.Tree, ask.Root); err != nil {
 		if !noOneBook(err) || ask.BaseRef == "" || ask.OpenHistory == nil {
 			return model.RulebookCheck{}, nil, fmt.Errorf("find the rulebook: %w", err)
 		}
@@ -69,6 +69,10 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		return model.RulebookCheck{}, nil, err
 	}
 	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: release.NotAvailable()}
+	if rep.Refused {
+		// There is no book to hold to anything: the finding is the answer.
+		return out, nil, ctx.Err()
+	}
 	if err := proofFindings(p, ask, rep, &out); err != nil {
 		return out, nil, err
 	}
@@ -94,7 +98,8 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	p.History = h
 	in, ref, err := gateIn(ctx, p, ask, &out)
 	if ref != nil || err != nil {
-		return out, ref, err
+		// Reading a book quotes its rows, which may hold a listed name.
+		return out, ref, MaskRefusal(p.Owned, ask.NamesFile, err)
 	}
 	if err := gateLink(ctx, p, ask.Root, rep, &in, &out); err != nil {
 		return out, nil, err
@@ -122,35 +127,9 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 	if err != nil {
 		return release.GateIn{}, nil, err
 	}
-	var in release.GateIn
-	was, err := format.Load(ctx, at, p.Schema, ask.Root)
-	switch {
-	case noOneBook(err):
-		// No book, or two (the old format, or two fixtures tying at one
-		// depth): there is no one base book to hold HEAD to.
-		in.NoBase = true
-	case err != nil:
-		return in, nil, fmt.Errorf("the merge base's rulebook could not be read: %w", err)
-	default:
-		in.Base = was.Book
-		if err := histories(ctx, p, ask, at, join(was.Dir, format.HistoryFile), &in); err != nil {
-			return in, nil, err
-		}
-	}
-	now, err := format.Load(ctx, head, p.Schema, ask.Root)
-	if noOneBook(err) && !in.NoBase {
-		// The working folder holds one, HEAD none or two: committed so.
-		in.Gone, in.GoneFile = "HEAD "+holds(err), join(was.Dir, format.IdentityFile)
-		return in, nil, nil
-	}
-	if err != nil {
-		return in, nil, fmt.Errorf("HEAD's rulebook could not be read: %w", err)
-	}
-	if !in.NoBase && now.Dir != was.Dir {
-		// The shallowest book wins, so a branch can move the book by adding a
-		// shallower one: the gate judges the one book of the merge base.
-		in.Gone, in.GoneFile = "HEAD's rulebook is "+join(now.Dir, format.IdentityFile)+", so the old one is no longer judged", join(was.Dir, format.IdentityFile)
-		return in, nil, nil
+	in, now, ref, err := gateBooks(ctx, p, ask, sides{at: at, head: head, base: base}, out)
+	if ref != nil || err != nil || in.Gone != "" {
+		return in, ref, err
 	}
 	hist := join(now.Dir, format.HistoryFile)
 	in.Book, in.HistoryFile = now.Book, hist

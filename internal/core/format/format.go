@@ -24,6 +24,9 @@ import (
 // not run.
 const NamesNoticeFile = "names check"
 
+// NamesUnlisted is that notice's words where no names list was given.
+const NamesUnlisted = "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"
+
 // The two files this part reads, and the schemas that hold them.
 const (
 	IdentityFile    = "rulebook.yaml"
@@ -159,6 +162,23 @@ func skipped(file string) bool {
 // and nothing reports it. None is ErrNoBook, and two at the shallowest depth
 // are ErrTwoBooks naming both.
 func Find(tree port.Tree, root model.Root) (string, error) {
+	return findFolder(tree, root, IdentityFile)
+}
+
+// FindTables is Find for the store form: the folder that holds the one file
+// named file, which the caller takes from the contract context's TableFiles
+// for the rulebook table (this context does not name the tables, arch.ports.6).
+// Nothing reads a row to find the folder. The same folders are skipped and the
+// same errors answered as Find.
+func FindTables(tree port.Tree, root model.Root, file string) (string, error) {
+	if file == "" || strings.Contains(file, "/") {
+		return "", fmt.Errorf("the rulebook's table file %q is not a file name", file)
+	}
+	return findFolder(tree, root, file)
+}
+
+// findFolder is the folder, relative to root, of the one file named name.
+func findFolder(tree port.Tree, root model.Root, name string) (string, error) {
 	entries, err := tree.List(root, "", model.Every)
 	if err != nil {
 		return "", fmt.Errorf("list the repository: %w", err)
@@ -166,7 +186,7 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 	var found []string
 	depth := 0
 	for _, e := range entries {
-		if e.Dir || path.Base(e.Path) != IdentityFile || skipped(e.Path) {
+		if e.Dir || path.Base(e.Path) != name || skipped(e.Path) {
 			continue
 		}
 		d := strings.Count(e.Path, "/")
@@ -187,7 +207,13 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 		}
 		return dir, nil
 	}
-	return "", fmt.Errorf("%w: %s and %s; keep one", ErrTwoBooks, found[0], found[1])
+	// The folder of the first is answered with the error, so a caller can
+	// tell how deep the two are.
+	dir := path.Dir(found[0])
+	if dir == "." {
+		dir = ""
+	}
+	return dir, fmt.Errorf("%w: %s and %s; keep one", ErrTwoBooks, found[0], found[1])
 }
 
 // Load finds the rulebook in the repository at root and reads its identity and
@@ -299,7 +325,7 @@ func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options)
 	out.Doubled = map[string]Site{}
 	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: &out, ids: map[model.RuleID]string{}, refs: &[]ref{}, slugs: &[]slugRef{}, cites: &[]citeRef{}, prose: &[]proseItem{}, opts: opts}
 	if opts.Names == nil {
-		out.Notices = append(out.Notices, Finding{File: NamesNoticeFile, Msg: "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"})
+		out.Notices = append(out.Notices, Finding{File: NamesNoticeFile, Msg: NamesUnlisted})
 	}
 	return out, r.loadRest(out.Book.Structure)
 }

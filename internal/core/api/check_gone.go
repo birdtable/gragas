@@ -35,7 +35,7 @@ func checkGone(ctx context.Context, p port.Ports, ask CheckAsk, missing error) (
 	if err != nil {
 		return out, nil, err
 	}
-	book, err := format.Find(at, ask.Root) // its folder, "" for the root
+	book, err := findBook(at, ask.Root)
 	switch {
 	case noOneBook(err):
 		return model.RulebookCheck{}, nil, missing
@@ -43,7 +43,7 @@ func checkGone(ctx context.Context, p port.Ports, ask CheckAsk, missing error) (
 		return out, nil, fmt.Errorf("the merge base's rulebook could not be found: %w", err)
 	}
 	out.Base = base
-	out.Gate = release.Gate(release.GateIn{Gone: "the working folder " + holds(missing), GoneFile: join(book, format.IdentityFile)})
+	out.Gate = release.Gate(release.GateIn{Gone: "the working folder " + holds(missing), GoneFile: book.identity()})
 	return out, nil, ctx.Err()
 }
 
@@ -55,6 +55,9 @@ func noOneBook(err error) bool {
 
 // holds says what a folder whose rulebook err could not find holds.
 func holds(err error) string {
+	if errors.Is(err, errBothForms) {
+		return "holds the rulebook in both forms"
+	}
 	if errors.Is(err, ErrTwoBooks) {
 		return "holds more than one " + format.IdentityFile
 	}

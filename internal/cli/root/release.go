@@ -59,7 +59,9 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	}
 	plan, err := coreapi.PlanRelease(ctx, world, ask)
 	if err != nil {
-		return s.releaseFailed(err)
+		// A release loads the book with no names list, and its error quotes
+		// the first finding, which may quote a row.
+		return s.releaseFailed(coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err))
 	}
 	return s.releaseEnded(ctx, c, world, req, plan)
 }

@@ -24,8 +24,10 @@ const (
 // What marks each place, relative to the working folder: a rulebook has its
 // identity file, or the parts table of schema v2 when the owner's rulebook
 // is still in it; a project has its pin.
-func rulebookMarks() []string { return []string{"rulebook.yaml", "rulebook/parts.yaml"} }
-func projectMarks() []string  { return []string{".gragas/pin.json"} }
+func rulebookMarks() []string {
+	return []string{"rulebook.jsonl", "rulebook.yaml", "rulebook/parts.yaml"}
+}
+func projectMarks() []string { return []string{".gragas/pin.json"} }
 
 // placeOf reads the working folder through the Tree port. A folder that cannot
 // be opened or read is neither: the menu then leads with init.

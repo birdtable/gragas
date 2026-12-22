@@ -3,7 +3,7 @@ $ gragas rule retire go.errors.2
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}\n{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.2","statement":"Wrap errors.","status":"retired","strength":"must"}
-history.jsonl: {"after":{"status":"retired"},"before":{"status":"proposed"},"command":"rule retire go.errors.2","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:72b91243d5de0aa1e31f39aaa33856b28e59bfa34019474e335dde0471878f93","previous":"sha256:1c4d112c4d1be300fa0df67117d6f3a1b3579e1cbbb6149becece3a6fbc4e64a","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl: {"after":{"status":"retired"},"before":{"status":"proposed"},"command":"rule retire go.errors.2","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:72b91243d5de0aa1e31f39aaa33856b28e59bfa34019474e335dde0471878f93","previous":"sha256:2891ad05a15fba3bfd09ac0ab2c2174fa8e5748e5d024a847b6ed6a3cca349cc","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   retire go.errors.2: nothing was written
     gragas rule retire go.errors.2 --apply

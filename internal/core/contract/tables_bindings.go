@@ -10,6 +10,7 @@ func tools() ddl.Table {
 		Columns: []ddl.Column{
 			required("tool_id", "the tool's slug"),
 			required("description", "what the tool checks"),
+			{Name: "hand_written_presets", Type: ddl.Bool, Comment: "true: the tool's presets are written by hand, not rendered"},
 		},
 		PrimaryKey: []string{"tool_id"},
 	}
@@ -43,7 +44,7 @@ func bindings() ddl.Table {
 	severity := oneOf("severity", "error, warning, info or off", "error", "warning", "info", "off")
 	reason := optional("reason", "why the entry is off")
 	// A reason is given when the entry is off, and only then.
-	reason.Check = "reason <> '' AND severity = 'off'"
+	reason.Check = "reason IS NULL OR (reason <> '' AND severity = 'off')"
 	rung := required("rung", "0 an upstream preset to 6 a review")
 	rung.Type, rung.Check = ddl.Integer, "rung >= 0 AND rung <= 6"
 	pair := optional("pair", "the number of the pair that proves the binding")

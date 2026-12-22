@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
 
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -94,7 +92,7 @@ func parentToFetch(ctx context.Context, p port.Ports, root model.Root) (pinned, 
 	if err != nil {
 		return pinned{}, model.Fetch{}, err
 	}
-	out := model.Fetch{Schema: model.FetchSchema, Pin: path.Join(rep.Dir, format.IdentityFile), Parent: true}
+	out := model.Fetch{Schema: model.FetchSchema, Pin: rep.identityFile(), Parent: true}
 	pin, ok := parentPin(rep.Book)
 	if !ok {
 		if unreadIdentity(rep) {
@@ -111,10 +109,14 @@ func parentToFetch(ctx context.Context, p port.Ports, root model.Root) (pinned, 
 	return pin, out, nil
 }
 
-// unreadIdentity says rulebook.yaml has a finding, so the identity read is
+// unreadIdentity says the rulebook's identity file has a finding, so the identity read is
 // the zero value and says nothing of a parent.
 func unreadIdentity(rep BookReport) bool {
-	file := path.Join(rep.Dir, format.IdentityFile)
+	// A rulebook kept as tables that the store refuses was not read at all.
+	if rep.Refused {
+		return true
+	}
+	file := rep.identityFile()
 	for _, f := range rep.Findings {
 		if f.File == file {
 			return true
