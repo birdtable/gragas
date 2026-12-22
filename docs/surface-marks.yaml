@@ -561,3 +561,5 @@ changes:
     reason: "port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental."
   - step: "a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599"
     reason: "the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental"
+  - step: "50287c81c3e376a47960289162a5834aafde1cfa525919b446adaaf732f4064f"
+    reason: "check holds each installed file to the lock: port.LinkedName is the third Names of Tree.ReadWithin, a read through links that stay in the root, for files a package manager placed; model.GateNoBuildInstalled is the finding of a project with a lock and no installed build, last in ProjectKinds, which --fail-on reads. Experimental."

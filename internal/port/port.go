@@ -185,8 +185,15 @@ type Tree interface {
 	// and a name made after the count is not seen. With AnyName, the file is
 	// read by any of its names, as a package manager's store links them.
 	//
-	// A max outside [0, MaxInt64) is no bound, and a names that is neither is
-	// no rule: each is refused, with no bytes, before the file is opened, never
+	// With LinkedName, a link at any step of path, the last included, is
+	// followed too, while where it leads stays inside root, and the file it
+	// leads to is read by any of its names. A link that leads out, or back to
+	// itself, matches ErrOutside and answers no bytes, and one whose target is
+	// missing matches fs.ErrNotExist. It is for reading alone: nothing is ever
+	// written through a link.
+	//
+	// A max outside [0, MaxInt64) is no bound, and a names that is none of the
+	// three is no rule: each is refused, with no bytes, before the file is opened, never
 	// read as unbounded, and max+1 never overflows.
 	ReadWithin(root model.Root, path string, max int64, names Names) ([]byte, error)
 	// Stat answers the entry at path, slash-separated and relative to root,
@@ -239,8 +246,8 @@ type Tree interface {
 }
 
 // Names says by which names Tree.ReadWithin reads a file. The zero value is
-// SoleName, the stricter. A value that is neither is refused by every adapter,
-// which compares it to the two itself: the port holds no method.
+// SoleName, the strictest. A value that is none of them is refused by every
+// adapter, which compares it to them itself: the port holds no method.
 type Names uint8
 
 const (
@@ -248,6 +255,9 @@ const (
 	SoleName Names = iota
 	// AnyName reads a file by any of its names.
 	AnyName
+	// LinkedName reads a file by any of its names, and through each link on its
+	// path that stays inside the root, as a package manager lays a package out.
+	LinkedName
 )
 
 // Owned reads the one kind of file that lies outside every root: a file the

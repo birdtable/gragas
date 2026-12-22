@@ -136,8 +136,8 @@ func bookReady(rep BookReport, l project.Loaded) error {
 // scope in a unit (project.Scope.Applies), and a rule an exemption lifts in a
 // unit is a line of Exempt; each tool's config files are judged against the
 // bindings of the units they govern (checkConfigs), then the tier contract,
-// the exemptions, the waivers (waiverChecks), the baselines (baselineChecks)
-// then the names, the tracked files and the counts
+// the exemptions, the waivers (waiverChecks), the baselines (baselineChecks),
+// the installed files (installedChecks), then the names, the tracked files and the counts
 // (repoChecks), the state and the release. The one file it writes is the explain index, when the ask
 // keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
@@ -245,6 +245,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, l, ask.Files.Baselines, date, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
+	installed, rows := installedChecks(ctx, p.Tree, l, units, ask, rep.Book.Identity.Tested)
+	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, ask).AddTo(out)
 	tools := found.states(rep.Book.Identity.Tested)

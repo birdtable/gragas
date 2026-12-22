@@ -31,13 +31,15 @@ func projectText(k model.GateKind) string {
 	case model.GateUpgradeOwed:
 		return "The lock holds another release than the pin: an upgrade's yes is owed"
 	case model.GateInstalledFileDiffers:
-		return "A file placed below .gragas/presets no longer has the digest the lock holds for it, or is gone"
+		return "An installed file, of the release's build or below .gragas/presets, does not have the digest the lock holds for it, or is gone"
 	case model.GateUntestedVersion:
 		return "A tool runs at a version the pinned release's tested set does not hold"
 	case model.GateBaselinePastZeroBy:
 		return "A baseline still counts something past its zero-by"
 	case model.GateBaselineGrown:
 		return "A baseline's count is above the one the merge base holds"
+	case model.GateNoBuildInstalled:
+		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
 	default:
 		return ""
 	}
