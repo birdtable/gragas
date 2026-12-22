@@ -894,6 +894,9 @@
       "review_days": 180,
       "trial_releases": 2
     },
+    "hand_written_presets": [
+      "sqlfluff"
+    ],
     "imports": [
       {
         "content_hash": "t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2",
@@ -1651,7 +1654,8 @@
     },
     {
       "definition": "A word no statement uses any more.",
-      "slug": "stale-word"
+      "slug": "stale-word",
+      "status": "retired"
     }
   ],
   "tested_set": {
