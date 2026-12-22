@@ -204,7 +204,7 @@ func ruleReasoning() ddl.Table {
 		Comment: "rule_reasoning is why a rule is as it is: one row a rule.",
 		Columns: []ddl.Column{
 			{Name: "rule_id", Type: ddl.Text, Comment: "the rule"},
-			required("definition", "what the rule means"),
+			optional("definition", "what the rule means"),
 			{Name: "pros", Type: ddl.List, Comment: "what is for it, [] when none"},
 			{Name: "cons", Type: ddl.List, Comment: "what is against it, [] when none"},
 			optional("decision", "the decision that settled it, when one did"),

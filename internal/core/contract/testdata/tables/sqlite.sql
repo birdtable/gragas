@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS lock_tools (
 ) STRICT;
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
-  definition TEXT NOT NULL CHECK (definition <> ''),
+  definition TEXT CHECK (definition <> ''),
   pros TEXT NOT NULL,
   cons TEXT NOT NULL,
   decision TEXT CHECK (decision <> ''),

@@ -208,7 +208,7 @@ COMMENT ON COLUMN lock_tools.path IS 'the file''s slash-separated path';
 COMMENT ON COLUMN lock_tools.digest IS 'the file''s digest';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id VARCHAR NOT NULL,
-  definition VARCHAR NOT NULL CHECK (definition <> ''),
+  definition VARCHAR CHECK (definition <> ''),
   pros VARCHAR[] NOT NULL,
   cons VARCHAR[] NOT NULL,
   decision VARCHAR CHECK (decision <> ''),
