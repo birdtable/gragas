@@ -107,9 +107,17 @@ func TestTheChecksFileIsReadStrictly(t *testing.T) {
 // with no model, and every check read has a rule, a command and a file.
 // Risk: a panic on a file a repository holds, or a check with nothing to run.
 func FuzzHeldChecks(f *testing.F) {
-	f.Add([]byte(`{"version":1,"checks":[{"rule":"a.b.1","command":"npm run x","wired":{"file":"package.json","name":"x"}}]}`))
-	f.Add([]byte(`{"version":1,"checks":[{"rule":"a.b.1","command":"x","wired":{"file":".husky/pre-commit"}}]}`))
-	f.Add([]byte(`{"version":2}`))
+	for _, seed := range []string{
+		`{"checks":[{"command":"npm run x","rule":"a.b.1","wired":{"file":"Taskfile.yml","name":"check"}}],"format":1}` + "\n",
+		`{"checks":[{"command":"npm run x","rule":"a.b.1","wired":{"file":".husky/pre-commit"}}],"format":1}` + "\n",
+	} {
+		// a seed the reader refuses would leave what follows a read unrun
+		if _, err := project.ParseHeldChecks("checks.json", []byte(seed)); err != nil {
+			f.Fatalf("the seed %q is refused: %v", seed, err)
+		}
+		f.Add([]byte(seed))
+	}
+	f.Add([]byte(`{"format":2}` + "\n"))
 	f.Add([]byte(`{`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		got, err := project.ParseHeldChecks("checks.json", data)
