@@ -1,0 +1,148 @@
+package main
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// factsBook is a rulebook of three dimensions, one of them, language, refusing
+// a package with no tag of it, and a matcher of each kind the test reads.
+func factsBook() []model.StoreFile {
+	lines := func(name string, rows ...string) model.StoreFile {
+		return model.StoreFile{Name: name, Data: []byte(strings.Join(rows, "\n") + "\n")}
+	}
+	return []model.StoreFile{
+		lines("dimensions.jsonl",
+			`{"description":"d","dimension_id":"kind","when_missing":"refuse"}`,
+			`{"description":"d","dimension_id":"language","when_missing":"refuse"}`,
+			`{"description":"d","dimension_id":"uses","when_missing":"nothing"}`),
+		lines("tags.jsonl",
+			`{"description":"d","dimension_id":"kind","tag_id":"kind:cli"}`,
+			`{"description":"d","dimension_id":"kind","tag_id":"kind:library"}`,
+			`{"description":"d","dimension_id":"language","tag_id":"language:go"}`,
+			`{"description":"d","dimension_id":"uses","tag_id":"uses:web"}`),
+		lines("tag_matchers.jsonl",
+			`{"matcher_kind":"path","name":null,"pattern":"**/*.go","tag_id":"language:go"}`,
+			`{"matcher_kind":"dependency","name":"example.com/web","pattern":null,"tag_id":"uses:web"}`,
+			`{"matcher_kind":"declared","name":"kind:cli","pattern":null,"tag_id":"kind:cli"}`,
+			`{"matcher_kind":"declared","name":"kind:library","pattern":null,"tag_id":"kind:library"}`,
+			`{"matcher_kind":"declared","name":"language:go","pattern":null,"tag_id":"language:go"}`),
+	}
+}
+
+func writeFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, body := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func projectPaths(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	err := fs.WalkDir(os.DirFS(dir), ".", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			out = append(out, p)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func selected(t *testing.T, rb port.Rulebook, query string) []string {
+	t.Helper()
+	got, err := rb.Select(t.Context(), query)
+	if err != nil {
+		t.Fatalf("Select %q: %v", query, err)
+	}
+	out := make([]string, len(got.Rows))
+	for i, r := range got.Rows {
+		out[i] = strings.TrimSuffix(fmt.Sprintln(r...), "\n")
+	}
+	return out
+}
+
+// TestAProjectsFactsAreLoadedForEachOfItsPackages: a monorepo of two packages
+// gives each its own declared tags, a dimension that refuses with no declared
+// tag yields a refusal row for each package, file_tags and package_tags name
+// the matcher and its evidence, and a changed file or dependency changes the
+// facts and writes nothing in the project.
+func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".git/HEAD":               "ref: refs/heads/main\n",
+		".gragas/pin.json":        `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","part:web","kind:cli","kind:library"]}` + "\n",
+		"book/README.md":          "a rulebook\n",
+		"a/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
+		"a/go.mod":                "module example.com/a\n\ngo 1.27\n\nrequire example.com/web v1.0.0\n",
+		"a/main.go":               "package main\n",
+		"b/.gragas/manifest.yaml": "format: 1\nparts: [web]\nkinds: [library]\n",
+	})
+	p := world(nil, config.Config{})
+	load := func() (port.Rulebook, []coreapi.MissingTag) {
+		t.Helper()
+		before := projectPaths(t, dir)
+		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook())
+		if err != nil {
+			t.Fatalf("LoadFacts: %v", err)
+		}
+		t.Cleanup(func() {
+			if err := rb.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		if after := projectPaths(t, dir); !slices.Equal(after, before) {
+			t.Errorf("the project's files after a load = %q, want %q", after, before)
+		}
+		return rb, missing
+	}
+	const packageTags = "SELECT p.path, t.tag_id, t.matcher_id, t.evidence FROM package_tags t JOIN packages p USING (package_id) ORDER BY 1, 2"
+	const fileTags = "SELECT f.path, p.path, t.tag_id, t.matcher_id, t.evidence FROM file_tags t JOIN files f USING (path) JOIN packages p USING (package_id) ORDER BY 1, 3"
+	equal := func(rb port.Rulebook, query string, want []string) {
+		t.Helper()
+		if got := selected(t, rb, query); !slices.Equal(got, want) {
+			t.Errorf("%s\n= %q\nwant %q", query, got, want)
+		}
+	}
+
+	rb, missing := load()
+	equal(rb, packageTags, []string{
+		". kind:cli 3 kind:cli", ". kind:library 4 kind:library",
+		"a kind:cli 3 kind:cli", "a uses:web 2 example.com/web v1.0.0",
+		"b kind:library 4 kind:library",
+	})
+	equal(rb, fileTags, []string{"a/main.go a language:go 1 a/main.go"})
+	want := []coreapi.MissingTag{{Package: ".", Dimension: "language"}, {Package: "a", Dimension: "language"}, {Package: "b", Dimension: "language"}}
+	if !slices.Equal(missing, want) {
+		t.Errorf("refusal rows = %+v, want %+v", missing, want)
+	}
+
+	writeFiles(t, dir, map[string]string{"a/go.mod": "module example.com/a\n\ngo 1.27\n", "b/lib.go": "package b\n"})
+	rb, _ = load()
+	equal(rb, packageTags, []string{
+		". kind:cli 3 kind:cli", ". kind:library 4 kind:library",
+		"a kind:cli 3 kind:cli",
+		"b kind:library 4 kind:library",
+	})
+	equal(rb, fileTags, []string{"a/main.go a language:go 1 a/main.go", "b/lib.go b language:go 1 b/lib.go"})
+}
