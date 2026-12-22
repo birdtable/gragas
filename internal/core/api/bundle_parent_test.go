@@ -65,7 +65,7 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 // Risk: a release that publishes somebody's folders.
 func TestAParentByLocalPathIsNotInTheBundle(t *testing.T) {
 	t.Parallel()
-	for source, carried := range map[string]string{"/home/someone/parent.git": "", "https://example.com/parent.git": "https://example.com/parent.git"} {
+	for source, carried := range map[string]string{"../parent.git": "", "https://example.com/parent.git": "https://example.com/parent.git"} {
 		b, _ := fixtureAssembled(t, "parity/repo", true)
 		b.Book.Identity.Kind = model.KindOverlay
 		b.Book.Identity.Extends = &model.Extends{Rulebook: "base", Version: "1.0.0", Source: source}

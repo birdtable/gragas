@@ -14,8 +14,8 @@ func TestOnlyAPortableSourceIsOne(t *testing.T) {
 	for source, want := range map[string]bool{
 		"https://example.com/book.git":      true,
 		"ssh://git@example.com/book.git":    true,
-		"/home/someone/book.git":            false,
-		"C:/books/book.git":                 false,
+		"../book.git":                       false,
+		"books/book.git":                    false,
 		"file:///books/book.git":            false,
 		"https://user@example.com/b.git":    false,
 		"ssh://git:pw@example.com/b.git":    false,
