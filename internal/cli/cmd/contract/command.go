@@ -191,9 +191,9 @@ func fixture(s kit.Session) *cobra.Command {
 		Long: `Writes into the folder --out, which must exist, the fixture
 rulebook's documents and the conformance suite: the cases in
 fixture/cases.json, the files they name under fixture/ and the
-schemas they name. Without --apply it lists the files it would write and writes
-nothing. It writes only inside --out, takes the folder's lock while
-it does and adds no history line.
+schemas they name. Without --apply it lists the files it would write
+and writes nothing. It writes only inside --out, takes the folder's
+lock while it does and adds no history line.
 
   gragas contract fixture --out ./fixture
   gragas contract fixture --out ./fixture --apply`,
