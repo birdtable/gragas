@@ -39,10 +39,11 @@ func gridWorld(t *testing.T, files map[string]string) (proof.Decode, *porttest.W
 	return func(data []byte) (model.ProofGrid, error) { return contract.ReadGrid(data, s) }, w, root
 }
 
-// TestTheProofGridFileDecidesTheStandingOfARule: the grid read from proof/grid.json
-// is what link.Derive reads. A passing cell makes the rule enforced, a failing
-// cell marks it unproven, and no grid file leaves it planned.
-func TestTheProofGridFileDecidesTheStandingOfARule(t *testing.T) {
+// TestTheProofGridFileDecidesWhichBindingsAreProven: the grid read from
+// proof/grid.json is what the standing tables hold: a passing cell is a row of
+// binding_proofs, and a failing cell, a rung-6 review beside a pass, and no
+// grid file are none.
+func TestTheProofGridFileDecidesWhichBindingsAreProven(t *testing.T) {
 	t.Parallel()
 	b := model.Binding{Tool: "lint", Key: "k", Rung: 3, Pair: 1}
 	rule := model.Rule{ID: "a.b.1", Status: model.Active, Strength: model.Must, Bindings: []model.Binding{b}, Pairs: []model.Pair{{Number: 1}}}
@@ -52,12 +53,12 @@ func TestTheProofGridFileDecidesTheStandingOfARule(t *testing.T) {
 		result model.Truth
 		file   bool
 		review bool
-		want   string
+		want   int
 	}{
-		"no file":                 {file: false, want: "planned, unproven"},
-		"pass":                    {model.TruthPass, true, false, "enforced"},
-		"fail":                    {model.TruthFail, true, false, "planned, unproven"},
-		"a rung-6 review besides": {model.TruthPass, true, true, "planned, unproven"},
+		"no file":                 {file: false},
+		"pass":                    {model.TruthPass, true, false, 1},
+		"fail":                    {model.TruthFail, true, false, 0},
+		"a rung-6 review besides": {model.TruthPass, true, true, 0},
 	} {
 		files := map[string]string{"rulebook.yaml": "x"}
 		decode, w, root := gridWorld(t, files)
@@ -77,10 +78,9 @@ func TestTheProofGridFileDecidesTheStandingOfARule(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: Read: %v", name, err)
 		}
-		cells := grid.Cells
-		held, err := link.Derive(book, proof.Truths(book, cells), model.Chain{}) // a book with one rule holds no conflict
-		if err != nil || len(held) != 1 || held[0].String() != tc.want {
-			t.Errorf("%s: Derive = %v, %v, want %q", name, held, err, tc.want)
+		proven, _ := link.StandingFacts(book.Rules, proof.Truths(book, grid.Cells), model.Chain{}) // a book with one rule holds no conflict
+		if len(proven) != tc.want {
+			t.Errorf("%s: proven %v, want %d", name, proven, tc.want)
 		}
 	}
 }

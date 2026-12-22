@@ -241,41 +241,25 @@ func TestADecisionThatNamesAWinnerResolvesAConflictOnlyWithTheRelation(t *testin
 	}
 }
 
-// TestDeriveBlocksTheBindingsOfAnOpenConflict: both rules of an open conflict
-// read "planned, blocked"; a rule with another proven binding is "enforced,
-// blocked"; once a decision resolves the conflict nothing is blocked. The
-// plant is the chain left empty.
-func TestDeriveBlocksTheBindingsOfAnOpenConflict(t *testing.T) {
+// TestAnOpenConflictBlocksItsBindings: the bindings of an open conflict are the
+// blocked rows of the standing tables, each by its place; a resolved conflict
+// and an empty chain block none.
+func TestAnOpenConflictBlocksItsBindings(t *testing.T) {
 	t.Parallel()
 	a := cfRule("a.b.1", cfEntry("k", 1, model.SeverityError))
 	b := cfRule("a.b.2", cfEntry("k", 2, model.SeverityError), cfEntry("other", 1, model.SeverityError))
 	book := model.Book{Rules: []model.Rule{a, b}}
-	grid := model.Grid{}
-	for _, r := range book.Rules {
-		for _, bd := range r.Bindings {
-			grid[bd.Ref(r.ID)] = model.TruthPass
-		}
-	}
 	chain := model.Chain{Conflicts: link.Conflicts(book, nil)}
-	rows, err := link.Derive(book, grid, chain)
-	if err != nil {
-		t.Fatal(err)
+	_, blocked := link.StandingFacts(book.Rules, nil, chain)
+	if want := []model.BindingPlace{{Rule: "a.b.1", N: 1}, {Rule: "a.b.2", N: 1}}; !slices.Equal(blocked, want) {
+		t.Errorf("blocked %v, want %v", blocked, want)
 	}
-	if got := rows[0].String(); got != "planned, blocked" {
-		t.Errorf("the rule whose only binding is in the conflict reads %q, want planned, blocked", got)
-	}
-	if got := rows[1].String(); got != "enforced, blocked" {
-		t.Errorf("the rule with another proven binding reads %q, want enforced, blocked", got)
-	}
-	clean, _ := link.Derive(book, grid, model.Chain{})
-	if got := clean[0].String(); got != "enforced" || strings.Contains(clean[1].String(), "blocked") {
-		t.Errorf("the plant (an empty chain) reads %q and %q, want nothing blocked", got, clean[1].String())
-	}
-	resolved := chain
-	resolved.Conflicts = []model.Conflict{chain.Conflicts[0]}
+	resolved := model.Chain{Conflicts: []model.Conflict{chain.Conflicts[0]}}
 	resolved.Conflicts[0].Winner = "a.b.2"
-	if rows, _ := link.Derive(book, grid, resolved); rows[0].Has(model.MarkBlocked) {
-		t.Errorf("a resolved conflict still blocks: %s", rows[0])
+	for name, c := range map[string]model.Chain{"an empty chain": {}, "resolved": resolved} {
+		if _, got := link.StandingFacts(book.Rules, nil, c); len(got) != 0 {
+			t.Errorf("%s blocks %v", name, got)
+		}
 	}
 }
 

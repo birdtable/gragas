@@ -73,7 +73,7 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			return out, err
 		}
 	}
-	held, err := link.Derive(book, model.Grid{}, chain)
+	held, err := Standings(ctx, p.Store, book.Rules, model.Grid{}, chain)
 	if err != nil {
 		return out, fmt.Errorf("derive what is held: %w", err)
 	}

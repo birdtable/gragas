@@ -1,34 +1,40 @@
 package store
 
 import (
+	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/scaletest"
 )
 
-// TestTheStandingViewSaysWhatTheDeriveDoes holds rule_standing to link.Derive
-// on a rule for each way a binding counts. Risk: the release reads another
-// standing from the view than the other commands print.
-func TestTheStandingViewSaysWhatTheDeriveDoes(t *testing.T) {
+// TestTheStandingViewSaysWhatItsFileHolds holds rule_standing on a rule for
+// each way a binding counts. testdata/rule_standing.golden is a line a rule by
+// rule id: the standing, then whether it is on trial, blocked and unproven. It
+// is changed by a person who reads it and never by this test. Risk: the view,
+// which alone decides a standing, changes its mind unseen.
+func TestTheStandingViewSaysWhatItsFileHolds(t *testing.T) {
 	t.Parallel()
 	rules, grid, chain := scaletest.StandingRules()
-	view, derived, err := scaletest.Standings(t.Context(), New(scaletest.TableFiles(), nil), rules, grid, chain)
+	view, err := scaletest.Standings(t.Context(), New(scaletest.TableFiles(), nil), rules, grid, chain)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(view) != len(rules) || len(derived) != len(rules) {
-		t.Fatalf("%d rules: the view has %d, the derive %d", len(rules), len(view), len(derived))
+	data, err := os.ReadFile("testdata/rule_standing.golden")
+	if err != nil {
+		t.Fatal(err)
 	}
-	want := map[string]bool{}
-	for _, line := range derived {
-		want[line] = true
+	want := slices.Collect(strings.Lines(string(data)))
+	if len(want) != len(rules) || len(view) != len(rules) {
+		t.Fatalf("%d rules: the view has %d, the file %d", len(rules), len(view), len(want))
 	}
 	wrong := 0
-	for _, line := range view {
-		if !want[line] {
+	for i, line := range view {
+		if line != want[i] {
 			wrong++
 			if wrong <= 5 {
-				t.Errorf("the view says %q, the derive does not", line)
+				t.Errorf("the view says %q, the file %q", line, want[i])
 			}
 		}
 	}

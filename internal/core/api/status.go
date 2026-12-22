@@ -8,7 +8,6 @@ import (
 	"path"
 	"time"
 
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
@@ -77,7 +76,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	if err != nil {
 		return none, fmt.Errorf("read the proof grid: %w", err)
 	}
-	held, err := link.Derive(rep.Book, proof.Truths(rep.Book, grid.Cells), model.Chain{})
+	held, err := Standings(ctx, p.Store, rep.Book.Rules, proof.Truths(rep.Book, grid.Cells), model.Chain{})
 	if err != nil {
 		return none, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}

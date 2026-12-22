@@ -40,6 +40,7 @@ func checkFiles(rules, history string) map[string]string {
 func checkWorld(t *testing.T, r porttest.Repo) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	seedPlanned(w)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 	root := w.Seed(checkRepoRoot, checkFiles(checkRules, ""))
@@ -209,6 +210,7 @@ func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 	t.Parallel()
 	plain := map[string]string{"go.mod": "module example\n"}
 	w := porttest.NewWorld(t)
+	seedPlanned(w)
 	root := w.Seed("/project", plain)
 	ask := coreapi.CheckAsk{Root: root,
 		OpenHistory: func() (port.History, error) { t.Error("history opened"); return nil, errors.New("no") }}
@@ -217,6 +219,7 @@ func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 	}
 
 	w = porttest.NewWorld(t)
+	seedPlanned(w)
 	root = w.Seed("/project", plain)
 	w.SeedRepo(root, checkRepo(plain, nil))
 	p := w.Ports()
@@ -250,6 +253,7 @@ func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
+			seedPlanned(w)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 			root := w.Seed(checkRepoRoot, c.folder)
@@ -293,6 +297,7 @@ func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
+			seedPlanned(w)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 			root := w.Seed(checkRepoRoot, c.head)

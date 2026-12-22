@@ -35,6 +35,7 @@ func nextRelease(t *testing.T, previous []byte, version string, change map[strin
 	files[proof.Path] = fixtureGrid(t, golden)
 	maps.Copy(files, change)
 	root := w.Seed("repo", files)
+	seedFixtureStanding(t, w)
 	w.SeedRepo(root, porttest.Repo{})
 	return coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
 		Root:      root,

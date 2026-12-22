@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -49,13 +50,12 @@ func encoded(t *testing.T, cells ...model.Cell) string {
 	return string(data)
 }
 
-// TestExplainReadsTheRulebooksProofGridAndShowsItsCells: explain derives the
-// standing from the grid in the rulebook's folder and gives each binding the
-// cells behind its proof. A pass makes the rule enforced; a fail marks it
-// unproven and the cell says so; a not run names its reason. With no grid the
-// rule reads as it always has, planned and unproven, with no cells. Risk: an
-// explain that still passes the empty grid, or that shows a truth with no
-// cell behind it.
+// TestExplainReadsTheRulebooksProofGridAndShowsItsCells: explain loads the
+// proofs of the grid in the rulebook's folder for the standing, shows the
+// standing the store answers, and gives each binding the cells behind its
+// proof. A pass is a row of binding_proofs; a fail and a not run are none, and
+// the cell says which. With no grid there are no cells. Risk: an explain that
+// still passes the empty grid, or that shows a truth with no cell behind it.
 func TestExplainReadsTheRulebooksProofGridAndShowsItsCells(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -81,6 +81,7 @@ func TestExplainReadsTheRulebooksProofGridAndShowsItsCells(t *testing.T) {
 				grid = func(text string, rung int) string { return encoded(t, tc.cell(text, rung)) }
 			}
 			w, root := explainGridWorld(t, grid)
+			seedStanding(w, "go.errors.1 "+strings.ReplaceAll(tc.standing, ",", ""), "go.errors.2 proposed")
 			e, err := coreapi.ExplainRule(context.Background(), w.Ports(), root, "go.errors.1", coreapi.ExplainAsk{Contracts: w.Ports().Schema})
 			if err != nil || len(e.Rules) != 1 || len(e.Rules[0].Bindings) != 1 {
 				t.Fatalf("explained %+v, %v", e, err)
@@ -89,6 +90,12 @@ func TestExplainReadsTheRulebooksProofGridAndShowsItsCells(t *testing.T) {
 			h := model.Held{Rule: r.Rule, Standing: r.Standing, Marks: r.Marks}
 			if h.String() != tc.standing {
 				t.Errorf("standing %q, want %q", h.String(), tc.standing)
+			}
+			loads := w.StoreLoaded()
+			proofs := contract.StandingTableFiles()["binding_proofs"]
+			loaded := slices.ContainsFunc(loads[len(loads)-1].Files, func(f model.StoreFile) bool { return f.Name == proofs })
+			if loaded != (tc.proof == model.TruthPass) {
+				t.Errorf("a binding_proofs row is loaded: %v, with the proof %s", loaded, tc.proof)
 			}
 			b := r.Bindings[0]
 			if b.Proof != tc.proof {

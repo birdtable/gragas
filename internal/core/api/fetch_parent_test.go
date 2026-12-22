@@ -97,6 +97,7 @@ func TestFetchParentOfARulebookWithNoParentHasNothingToFetch(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	w := porttest.NewWorld(t)
+	seedPlanned(w)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	root := w.Seed("book", map[string]string{

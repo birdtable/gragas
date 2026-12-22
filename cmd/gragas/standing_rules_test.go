@@ -1,16 +1,23 @@
-package link_test
+package main
 
 import (
 	"fmt"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	"github.com/birdtable/gragas/internal/core/link"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
+
+// standings is what the view says of the rules, over the store main wires.
+func standings(t *testing.T, rules []model.Rule, grid model.Grid, chain model.Chain) ([]model.Held, error) {
+	t.Helper()
+	return coreapi.Standings(t.Context(), shutWorld(t).Store, rules, grid, chain)
+}
 
 // bind is a binding of the given rung that names pair n; each rung and pair
 // is its own binding.
@@ -39,10 +46,10 @@ func cells(r model.Rule, t model.Truth, at ...int) model.Grid {
 	return g
 }
 
-// TestDeriveSaysWhatSpec17PrintsForEachCase: every row of spec 17.2 and the
+// TestAStandingSaysWhatSpec17PrintsForEachCase: every row of spec 17.2 and the
 // examples of 17.3, one case each. pass and fail are the places of the
 // bindings the grid says pass and fail; the others are not run.
-func TestDeriveSaysWhatSpec17PrintsForEachCase(t *testing.T) {
+func TestAStandingSaysWhatSpec17PrintsForEachCase(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name       string
@@ -77,9 +84,9 @@ func TestDeriveSaysWhatSpec17PrintsForEachCase(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			grid := merge(cells(c.r, model.TruthPass, c.pass...), cells(c.r, model.TruthFail, c.fail...))
-			got, err := link.Derive(model.Book{Rules: []model.Rule{c.r}}, grid, model.Chain{})
+			got, err := standings(t, []model.Rule{c.r}, grid, model.Chain{})
 			if err != nil || len(got) != 1 {
-				t.Fatalf("Derive = %v, %v", got, err)
+				t.Fatalf("standings = %v, %v", got, err)
 			}
 			if got[0].String() != c.want {
 				t.Errorf("got %q, want %q", got[0], c.want)
@@ -90,8 +97,8 @@ func TestDeriveSaysWhatSpec17PrintsForEachCase(t *testing.T) {
 
 // TestAStatusAndStrengthThatCannotBeHeldAreRefusedWhateverTheGridSays: a trial
 // on a may (with no binding, and with a passing one), a status that is none of
-// the four and a strength that is none of the three have no row, with or
-// without proof; the others still do.
+// the four and a strength that is none of the three are refused, each by
+// name, with or without proof.
 func TestAStatusAndStrengthThatCannotBeHeldAreRefusedWhateverTheGridSays(t *testing.T) {
 	t.Parallel()
 	proven := rule("a.b.1", model.Trial, model.May, bind(1, 0))
@@ -103,7 +110,7 @@ func TestAStatusAndStrengthThatCannotBeHeldAreRefusedWhateverTheGridSays(t *test
 		rule("a.b.4", model.Active, "maybe"),
 	}}
 	for name, grid := range map[string]model.Grid{"empty": nil, "passing": cells(proven, model.TruthPass, 0)} {
-		got, err := link.Derive(book, grid, model.Chain{})
+		got, err := standings(t, book.Rules, grid, model.Chain{})
 		if err == nil {
 			t.Fatalf("%s grid: no error", name)
 		}
@@ -112,8 +119,8 @@ func TestAStatusAndStrengthThatCannotBeHeldAreRefusedWhateverTheGridSays(t *test
 				t.Errorf("%s grid: %s is not named in %v", name, id, err)
 			}
 		}
-		if len(got) != 1 || got[0].Rule != "a.b.2" {
-			t.Errorf("%s grid: rows = %v, want only a.b.2", name, got)
+		if len(got) != 0 || strings.Contains(err.Error(), "a.b.2") {
+			t.Errorf("%s grid: rows = %v and %v, want no row and a.b.2 not named", name, got, err)
 		}
 	}
 }
@@ -129,9 +136,9 @@ func TestAPassRecordedForOneBindingDoesNotCarryToAnotherAfterAnUnbindOrAReorder(
 	before := rule("a.b.1", model.Active, model.Must, proven, never)
 	grid := cells(before, model.TruthPass, 0)
 	held := func(r model.Rule) string {
-		got, err := link.Derive(model.Book{Rules: []model.Rule{r}}, grid, model.Chain{})
+		got, err := standings(t, []model.Rule{r}, grid, model.Chain{})
 		if err != nil || len(got) != 1 {
-			t.Fatalf("Derive = %v, %v", got, err)
+			t.Fatalf("standings = %v, %v", got, err)
 		}
 		return got[0].String()
 	}
@@ -153,6 +160,34 @@ func TestAPassRecordedForOneBindingDoesNotCarryToAnotherAfterAnUnbindOrAReorder(
 	remedied.Remedy = "fix it" // display only: the proof stands
 	if got := held(rule("a.b.1", model.Active, model.Must, remedied)); got != "enforced" {
 		t.Errorf("after only the remedy changed: %q, want enforced", got)
+	}
+}
+
+// TestAnOpenConflictsBindingIsBlocked: a rule whose only binding is in an open
+// conflict reads "planned, blocked", one with another proven binding "enforced,
+// blocked", and a resolved conflict blocks nothing. The plant is the chain left
+// empty.
+func TestAnOpenConflictsBindingIsBlocked(t *testing.T) {
+	t.Parallel()
+	a := rule("a.b.1", model.Active, model.Must, bind(1, 0))
+	b := rule("a.b.2", model.Active, model.Must, bind(2, 0), bind(3, 0))
+	grid := merge(cells(a, model.TruthPass, 0), cells(b, model.TruthPass, 0, 1))
+	open := model.Conflict{Sides: []model.ConflictSide{{Ref: a.Bindings[0].Ref(a.ID)}, {Ref: b.Bindings[0].Ref(b.ID)}}}
+	resolved := open
+	resolved.Winner = b.ID
+	for _, c := range []struct {
+		name      string
+		conflicts []model.Conflict
+		want      string
+	}{
+		{"open", []model.Conflict{open}, "[planned, blocked enforced, blocked]"},
+		{"the plant, an empty chain", nil, "[enforced enforced]"},
+		{"resolved", []model.Conflict{resolved}, "[enforced enforced]"},
+	} {
+		got, err := standings(t, []model.Rule{a, b}, grid, model.Chain{Conflicts: c.conflicts})
+		if err != nil || fmt.Sprint(got) != c.want {
+			t.Errorf("%s: %v, %v, want %s", c.name, got, err, c.want)
+		}
 	}
 }
 
@@ -179,44 +214,63 @@ func merge(a, b model.Grid) model.Grid {
 	return out
 }
 
+// heldRules are n generated rules that have a standing, with their grid.
+func heldRules(rng *configtest.Draw, n int) ([]model.Rule, model.Grid) {
+	var rules []model.Rule
+	grid := model.Grid{}
+	for len(rules) < n {
+		r, g := randomRule(rng, fmt.Sprintf("p.c.%d", len(rules)+1))
+		if r.Status == model.Trial && r.Strength == model.May {
+			continue
+		}
+		rules = append(rules, r)
+		grid = merge(grid, g)
+	}
+	return rules, grid
+}
+
+// said is what the view says of each rule, by rule.
+func said(t *testing.T, rules []model.Rule, grid model.Grid) map[model.RuleID]string {
+	t.Helper()
+	got, err := standings(t, rules, grid, model.Chain{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[model.RuleID]string{}
+	for _, h := range got {
+		by[h.Rule] = h.String()
+	}
+	return by
+}
+
 // TestStandingIsAFunctionOfTheRulesOwnStatusBindingsAndCells (property): for
 // generated rules, a rule's row is the same alone, among others, and in any
 // order, and retiring it changes that row and no other.
 func TestStandingIsAFunctionOfTheRulesOwnStatusBindingsAndCells(t *testing.T) {
 	t.Parallel()
-	rng := configtest.NewDraw(185)
-	for n := range 300 {
-		var rules []model.Rule
-		grid := model.Grid{}
-		for i := range 1 + rng.IntN(6) {
-			r, g := randomRule(rng, fmt.Sprintf("p.c.%d", i+1))
-			rules = append(rules, r)
-			grid = merge(grid, g)
+	rules, grid := heldRules(configtest.NewDraw(185), 300)
+	all := said(t, rules, grid)
+	reversed := slices.Clone(rules)
+	slices.Reverse(reversed)
+	if got := said(t, reversed, grid); !maps.Equal(got, all) {
+		t.Errorf("the order of the rules moved a row")
+	}
+	for _, r := range rules[:20] {
+		if got := said(t, []model.Rule{r}, grid)[r.ID]; got != all[r.ID] {
+			t.Errorf("%s alone %q, among others %q", r.ID, got, all[r.ID])
 		}
-		all, _ := link.Derive(model.Book{Rules: rules}, grid, model.Chain{})
-		byRule := map[model.RuleID]string{}
-		for _, h := range all {
-			byRule[h.Rule] = h.String()
+	}
+	retired := slices.Clone(rules)
+	for i := 0; i < len(retired); i += 7 {
+		retired[i].Status = model.Retired
+	}
+	for i, got := range retired {
+		want := all[got.ID]
+		if i%7 == 0 {
+			want = "retired"
 		}
-		for _, r := range rules {
-			alone, _ := link.Derive(model.Book{Rules: []model.Rule{r}}, grid, model.Chain{})
-			if (len(alone) == 1) != (byRule[r.ID] != "") || (len(alone) == 1 && alone[0].String() != byRule[r.ID]) {
-				t.Fatalf("case %d: %s alone %v, among others %q", n, r.ID, alone, byRule[r.ID])
-			}
-		}
-		// Retire one: only its row moves.
-		k := rng.IntN(len(rules))
-		retired := append([]model.Rule(nil), rules...)
-		retired[k].Status = model.Retired
-		after, _ := link.Derive(model.Book{Rules: retired}, grid, model.Chain{}) // a generated invalid rule has no row
-		for _, h := range after {
-			if h.Rule == rules[k].ID {
-				if h.String() != "retired" {
-					t.Fatalf("case %d: retired rule stands %q", n, h)
-				}
-			} else if want, ok := byRule[h.Rule]; ok && h.String() != want {
-				t.Fatalf("case %d: retiring %s moved %s from %q to %q", n, rules[k].ID, h.Rule, want, h)
-			}
+		if after := said(t, retired, grid)[got.ID]; after != want {
+			t.Fatalf("%s stands %q after others retired, want %q", got.ID, after, want)
 		}
 	}
 }
@@ -227,24 +281,61 @@ func TestStandingIsAFunctionOfTheRulesOwnStatusBindingsAndCells(t *testing.T) {
 func TestUnprovenIsNeverEnforced(t *testing.T) {
 	t.Parallel()
 	rng := configtest.NewDraw(1850)
-	for n := range 300 {
-		r, _ := randomRule(rng, "p.c.1")
-		_, stale := randomRule(rng, "p.c.1") // a grid of other bindings, all of them possibly pass
+	rules, _ := heldRules(rng, 300)
+	_, stale := heldRules(rng, 300) // a grid of other bindings, all of them possibly pass
+	for _, r := range rules {
 		for i := range r.Bindings {
 			if r.Bindings[i].Rung == model.MaxRung {
 				r.Bindings[i].Pair = 7 // no such pair
 			}
 			r.Bindings[i].Tool = "never-run" // none of the stale grid's bindings
 		}
-		got, _ := link.Derive(model.Book{Rules: []model.Rule{r}}, stale, model.Chain{})
-		if len(got) == 1 && (got[0].Standing == model.StandingEnforced || got[0].Standing == model.StandingReviewed) {
-			t.Fatalf("case %d: %v is %s with nothing proven", n, r.Bindings, got[0])
+	}
+	got, err := standings(t, rules, stale, model.Chain{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, h := range got {
+		if h.Standing == model.StandingEnforced || h.Standing == model.StandingReviewed {
+			t.Fatalf("%v is %s with nothing proven", rules[i].Bindings, h)
+		}
+	}
+}
+
+// TestAddingABindingNeverTakesAStandingAway (property): a binding added to any
+// rule leaves an enforced or reviewed rule one of the two.
+func TestAddingABindingNeverTakesAStandingAway(t *testing.T) {
+	t.Parallel()
+	rng := configtest.NewDraw(18500)
+	rules, grid := heldRules(rng, 300)
+	held := func(h model.Held) bool {
+		return h.Standing == model.StandingEnforced || h.Standing == model.StandingReviewed
+	}
+	before, err := standings(t, rules, grid, model.Chain{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range rules {
+		more := bind(model.Rung(rng.IntN(7)), 1)
+		more.Key = "extra"
+		rules[i].Bindings = append(slices.Clone(rules[i].Bindings), more)
+		if rng.IntN(2) == 0 {
+			grid[more.Ref(rules[i].ID)] = model.TruthPass
+		}
+	}
+	after, err := standings(t, rules, grid, model.Chain{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range before {
+		if held(before[i]) && !held(after[i]) {
+			t.Fatalf("%s fell from %s to %s", before[i].Rule, before[i], after[i])
 		}
 	}
 }
 
 // TestTheFixtureBookStandsAsItsGoldenCounts: the standings of a fixture
-// rulebook that has every kind of rule, counted. testdata/derive.golden is
+// rulebook that has every kind of rule, counted. testdata/standings.golden is
 // written by a person who reads it and never by this test.
 func TestTheFixtureBookStandsAsItsGoldenCounts(t *testing.T) {
 	t.Parallel()
@@ -259,7 +350,7 @@ func TestTheFixtureBookStandsAsItsGoldenCounts(t *testing.T) {
 		rule("f.a.8", model.Retired, model.Must),
 	}
 	grid := merge(merge(cells(rules[1], model.TruthPass, 0), cells(rules[2], model.TruthPass, 0)), cells(rules[5], model.TruthFail, 0))
-	rows, err := link.Derive(model.Book{Rules: rules}, grid, model.Chain{})
+	rows, err := standings(t, rules, grid, model.Chain{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,11 +369,11 @@ func TestTheFixtureBookStandsAsItsGoldenCounts(t *testing.T) {
 	for _, m := range model.Marks() {
 		fmt.Fprintf(&got, "mark %-8s %d\n", m, marks[m])
 	}
-	b, err := os.ReadFile("testdata/derive.golden")
+	b, err := os.ReadFile("testdata/standings.golden")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.String() != string(b) {
-		t.Errorf("the counts differ from testdata/derive.golden; got:\n%s", got.String())
+		t.Errorf("the counts differ from testdata/standings.golden; got:\n%s", got.String())
 	}
 }

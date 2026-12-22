@@ -69,6 +69,7 @@ const (
 func fixtureBundleDoc(t *testing.T) mc.BundleDocument {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	seedPlanned(w)
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v2", name)] = body
@@ -171,6 +172,7 @@ func presetWorldFiles(t *testing.T, rules string, more map[string]string) (*port
 func presetWorldNoPlugin(t *testing.T, rules string, more map[string]string) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	seedPlanned(w)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	files := map[string]string{
@@ -238,6 +240,7 @@ kinds: []
 func ruleWorld(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	seedPlanned(w)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	root := w.Seed("repo", map[string]string{

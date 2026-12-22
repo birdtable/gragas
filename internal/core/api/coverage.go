@@ -47,7 +47,7 @@ func ListCoverage(ctx context.Context, p port.Ports, root model.Root) (model.Cov
 	if n := len(in.rep.Findings); n > 0 {
 		return model.Coverage{}, &FindingsError{Count: n}
 	}
-	held, err := link.Derive(in.rep.Book, model.Grid{}, model.Chain{})
+	held, err := Standings(ctx, p.Store, in.rep.Book.Rules, model.Grid{}, model.Chain{})
 	if err != nil {
 		return model.Coverage{}, fmt.Errorf("derive what is held: %w", err)
 	}

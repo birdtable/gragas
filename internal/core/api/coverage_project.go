@@ -37,7 +37,7 @@ func CoverageProject(ctx context.Context, p port.Ports, start, pinFile string, a
 		part, _, _ := strings.Cut(string(r.ID), ".")
 		return !slices.Contains(l.Pin.Parts(), part)
 	})
-	held, err := link.Derive(book, model.Grid{}, model.Chain{})
+	held, err := Standings(ctx, p.Store, book.Rules, model.Grid{}, model.Chain{})
 	if err != nil {
 		return model.Coverage{}, fmt.Errorf("derive what the release holds: %w", err)
 	}

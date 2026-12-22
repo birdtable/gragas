@@ -126,6 +126,7 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 	w.SeedAssets(assets)
 	files := fixtureFiles(t, change)
 	root := w.Seed(dir, files)
+	seedFixtureStanding(t, w)
 	w.SeedRepo(root, repo)
 	if head, ok := repo.Heads["HEAD"]; ok {
 		w.Track(root, slices.Sorted(maps.Keys(head.Files))...)

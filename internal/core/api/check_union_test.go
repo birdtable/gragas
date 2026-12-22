@@ -34,6 +34,7 @@ func TestCheckNoticesAHistoryGitDoesNotMergeByUnion(t *testing.T) {
 				files["book/.gitattributes"] = c.attrs
 			}
 			w := porttest.NewWorld(t)
+			seedPlanned(w)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 			root := w.Seed(checkRepoRoot, files)

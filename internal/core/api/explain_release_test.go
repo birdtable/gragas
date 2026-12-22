@@ -162,6 +162,7 @@ func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]str
 	maps.Copy(tag, more)
 	hash := porttest.TreeSum(tag)
 	w := porttest.NewWorld(t)
+	seedPlanned(w)
 	w.SeedSchemas("v2/document-bundle.schema.json", "v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {

@@ -1,6 +1,7 @@
 package link_test
 
 import (
+	"cmp"
 	"slices"
 	"testing"
 
@@ -16,21 +17,21 @@ func covRule(id string, bs ...model.Binding) model.Rule {
 	return model.Rule{ID: model.RuleID(id), Status: model.Active, Strength: model.Must, Bindings: bs, Pairs: []model.Pair{{Number: 1}}}
 }
 
-func covered(t *testing.T, rules []model.Rule, g model.Grid, up map[string]model.Upstream) model.Coverage {
-	t.Helper()
-	book := model.Book{Rules: rules}
-	held, err := link.Derive(book, g, model.Chain{})
-	if err != nil {
-		t.Fatal(err)
+// covered is the coverage of the rules, each standing as stands says of it and
+// planned when it says nothing: the rows a test writes in the view's place.
+func covered(rules []model.Rule, stands map[model.RuleID]model.Standing, up map[string]model.Upstream) model.Coverage {
+	held := make([]model.Held, len(rules))
+	for i, r := range rules {
+		held[i] = model.Held{Rule: r.ID, Standing: cmp.Or(stands[r.ID], model.StandingPlanned)}
 	}
-	return link.Coverage(book, held, up)
+	return link.Coverage(model.Book{Rules: rules}, held, up)
 }
 
 // TestAnUnboundRulebookHoldsNothingAndExplainsNothing: no binding is zero rules
 // held, zero entries explained, and every rule is listed as planned.
 func TestAnUnboundRulebookHoldsNothingAndExplainsNothing(t *testing.T) {
 	t.Parallel()
-	c := covered(t, []model.Rule{covRule("go.errors.1"), covRule("go.errors.2")}, nil, nil)
+	c := covered([]model.Rule{covRule("go.errors.1"), covRule("go.errors.2")}, nil, nil)
 	if c.RulesHeld() != 0 || len(c.Entries) != 0 || len(c.Unmapped) != 0 || len(c.Rules) != 2 || false {
 		t.Fatalf("got %+v", c)
 	}
@@ -46,10 +47,10 @@ func TestAnUnboundRulebookHoldsNothingAndExplainsNothing(t *testing.T) {
 func TestABoundRuleIsHeldOnlyOnceProvenAndItsEntryIsExplained(t *testing.T) {
 	t.Parallel()
 	r := covRule("go.errors.1", covBind("lint", "errcheck", 1))
-	for truth, held := range map[model.Truth]int{model.TruthNotRun: 0, model.TruthFail: 0, model.TruthPass: 1} {
-		c := covered(t, []model.Rule{r}, cells(r, truth, 0), nil)
+	for standing, held := range map[model.Standing]int{model.StandingPlanned: 0, model.StandingEnforced: 1, model.StandingReviewed: 1} {
+		c := covered([]model.Rule{r}, map[model.RuleID]model.Standing{r.ID: standing}, nil)
 		if c.RulesHeld() != held || len(c.Entries) != 1 || c.Entries[0].Entry != "config: errcheck" || !slices.Equal(c.Entries[0].Rules, []model.RuleID{"go.errors.1"}) {
-			t.Fatalf("%s: got %+v", truth, c)
+			t.Fatalf("%s: got %+v", standing, c)
 		}
 	}
 }
@@ -68,7 +69,7 @@ func upstream() map[string]model.Upstream {
 func TestAnAdoptedSetIsOneCoveredUnitAndAnEntryAddedAfterThePinIsUnmapped(t *testing.T) {
 	t.Parallel()
 	r := covRule("go.style.1", covBind("lint", "recommended", 0))
-	c := covered(t, []model.Rule{r}, cells(r, model.TruthPass, 0), upstream())
+	c := covered([]model.Rule{r}, map[model.RuleID]model.Standing{r.ID: model.StandingEnforced}, upstream())
 	if len(c.Entries) != 1 || c.Entries[0].Set != "recommended" || !slices.Equal(c.Entries[0].Members, []string{"a", "b", "c"}) {
 		t.Fatalf("the set is not one unit: %+v", c.Entries)
 	}
@@ -86,41 +87,11 @@ func TestAnAdoptedSetIsOneCoveredUnitAndAnEntryAddedAfterThePinIsUnmapped(t *tes
 func TestASetNoBindingAdoptsExplainsNothingAndAToolWithNoFileCountsZero(t *testing.T) {
 	t.Parallel()
 	r := covRule("go.style.1", covBind("lint", "recommended", 1), covBind("other", "x", 1))
-	c := covered(t, []model.Rule{r}, nil, upstream())
+	c := covered([]model.Rule{r}, nil, upstream())
 	if len(c.Unmapped) != 4 || c.Entries[0].Set != "" {
 		t.Fatalf("got %+v", c)
 	}
-	if c = covered(t, []model.Rule{r}, nil, nil); len(c.Unmapped) != 0 {
+	if c = covered([]model.Rule{r}, nil, nil); len(c.Unmapped) != 0 {
 		t.Fatalf("no file counts zero: %+v", c.Unmapped)
-	}
-}
-
-// TestAddingABindingNeverLowersRulesHeld: for random books and grids, a binding
-// added to any rule leaves the count of held rules where it was or higher.
-func TestAddingABindingNeverLowersRulesHeld(t *testing.T) {
-	t.Parallel()
-	seed := uint64(1)
-	rnd := func(n int) int { // a fixed sequence, so a failure is the same on every run
-		seed = seed*6364136223846793005 + 1442695040888963407
-		return int(seed>>33) % n
-	}
-	for range 300 {
-		rules := make([]model.Rule, 1+rnd(4))
-		g := model.Grid{}
-		for i := range rules {
-			rules[i] = covRule("a.b."+string(rune('1'+i)), covBind("lint", "k"+string(rune('a'+rnd(5))), model.Rung(rnd(7))))
-			rules[i].Bindings[0].Pair = rnd(2)
-			g[rules[i].Bindings[0].Ref(rules[i].ID)] = []model.Truth{model.TruthPass, model.TruthFail, model.TruthNotRun}[rnd(3)]
-		}
-		before := covered(t, rules, g, nil).RulesHeld()
-		i := rnd(len(rules))
-		more := covBind("lint", "extra"+string(rune('a'+rnd(5))), model.Rung(rnd(7)))
-		rules[i].Bindings = append(slices.Clone(rules[i].Bindings), more)
-		if rnd(2) == 0 {
-			g[more.Ref(rules[i].ID)] = model.TruthPass
-		}
-		if after := covered(t, rules, g, nil).RulesHeld(); after < before {
-			t.Fatalf("held fell from %d to %d adding %+v to %s", before, after, more, rules[i].ID)
-		}
 	}
 }

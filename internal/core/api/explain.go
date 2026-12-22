@@ -67,7 +67,7 @@ func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid b
 	if err != nil {
 		return listing{}, err
 	}
-	if l.held, err = link.Derive(l.book, l.grid, chain); err != nil {
+	if l.held, err = Standings(ctx, p.Store, l.book.Rules, l.grid, chain); err != nil {
 		return listing{}, fmt.Errorf("derive what is held: %w", err)
 	}
 	// What ships is what the installed plugins' presets would write: the
