@@ -42,11 +42,9 @@ LedgerAsk
 LineMaker
 Liner
 Lines
-LintJoinError
 Loosening
 Moved
 NameList
-NoLintPreset
 OpenRecordError
 Outcome
 OwnerFile
@@ -60,13 +58,13 @@ PresetFile
 PresetFileState
 PresetReport
 PresetState
+PresetStop
 ProjectAsk
 ProjectChoices
 ProjectDoc
 ProjectExplainDoc
 ProjectInit
 ProjectNames
-ProjectPreset
 ProjectToolsDoc
 ProjectWiringAsk
 ProofCellRow
