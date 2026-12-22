@@ -42,7 +42,7 @@ const browsersPathEnv = "PLAYWRIGHT_BROWSERS_PATH"
 // browsersPathValue is the one value of browsersPathEnv, wherever the file sets it: the folder the pin
 // check reads is the constant browsersFolder of cmd/gragas-dev/browsers.go, so a browser started from any other folder
 // runs browsers no check read.
-const browsersPathValue = "{{.ROOT_DIR}}/.tools/playwright"
+const browsersPathValue = "{{.ROOT_DIR}}/.tools/playwright-1.65.0"
 
 // browsersPathSet is browsersPathEnv set to browsersPathValue in a command line: a shell assignment of the value
 // quoted, or the --env of gragas-dev pnpm, whose quote closes after the value.
@@ -228,7 +228,7 @@ func browsersEnvProblems(name string, env any) []string {
 		} else if s, ok := m.Val(k).(string); !ok {
 			problems = append(problems, fmt.Sprintf("task %s runs a browser and sets %s in its env to no plain string: a sh: value runs a program before the pin check", name, k))
 		} else if s != browsersPathValue {
-			problems = append(problems, fmt.Sprintf("task %s runs a browser and sets %s in its env to %q, not %s: the pin check reads that folder alone (gragas#2107)", name, k, s, browsersPathValue))
+			problems = append(problems, fmt.Sprintf("task %s runs a browser and sets %s in its env to %q, not %s: the pin check reads that folder alone", name, k, s, browsersPathValue))
 		}
 	}
 	return problems
@@ -362,14 +362,15 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 	const check = `      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
 `
-	const run = `      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
+	const run = `      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0"{{if .BROWSER_ENGINES}} --env "GRAGAS_BROWSER_ENGINES={{.BROWSER_ENGINES}}"{{end}} -- run test{{if .SHARD}} --shard={{.SHARD}}{{end}}'
         timeout: 10m
 `
 	// the value is the folder of the pin check, read from its own source
-	if folder := `const browsersFolder = ".tools/playwright"`; !strings.Contains(read(t, "cmd/gragas-dev/browsers.go"), "\n"+folder+"\n") || browsersPathValue != "{{.ROOT_DIR}}/.tools/playwright" {
-		t.Fatalf("cmd/gragas-dev/browsers.go no longer holds %s, or browsersPathValue (%s) is not that folder under ROOT_DIR: the browsers path the Taskfile sets is the folder the pin check reads", folder, browsersPathValue)
+	if name := `const browsersName = "playwright"`; !strings.Contains(read(t, "cmd/gragas-dev/browsers.go"), "\n"+name+"\n") ||
+		!strings.Contains(read(t, "tools.yaml"), "\n  playwright: "+strings.TrimPrefix(browsersPathValue, "{{.ROOT_DIR}}/.tools/playwright-")+"\n") {
+		t.Fatalf("cmd/gragas-dev/browsers.go no longer holds %s, or browsersPathValue (%s) does not end in the version tools.yaml pins: the browsers path the Taskfile sets is the folder the pin check reads", name, browsersPathValue)
 	}
-	env, _, err := browsersProblems(strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: \"{{.ROOT_DIR}}/.tools/playwright\"}\n    cmds:\n"+check+run, 1))
+	env, _, err := browsersProblems(strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: \"{{.ROOT_DIR}}/.tools/playwright-1.65.0\"}\n    cmds:\n"+check+run, 1))
 	if err != nil || len(env) != 0 {
 		t.Errorf("the browsers path in the task's env with the pin check first: %v, %q, want no problem", err, env)
 	}
@@ -392,19 +393,19 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 		{"no pin check", strings.Replace(real, check+run, run, 1), "task explorer-test runs a browser with no browsers pin check before it"},
 		{"the pin check after the browser", strings.Replace(real, check+run, run+check, 1), "task explorer-test checks the browsers pin after it runs a browser"},
 		{"the flag outside the tools step", strings.Replace(real, lint, "run lint "+browsersFlag+" --concurrency", 1), "tasks.explorer-lint.cmds.0.cmd passes " + browsersFlag + " outside the tools step"},
-		{"the browsers path in the task's env, no pin check", strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: \"{{.ROOT_DIR}}/.tools/playwright\"}\n    cmds:\n"+strings.Replace(run, ` --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"`, "", 1), 1),
+		{"the browsers path in the task's env, no pin check", strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: \"{{.ROOT_DIR}}/.tools/playwright-1.65.0\"}\n    cmds:\n"+strings.Replace(run, ` --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0"`, "", 1), 1),
 			"task explorer-test runs a browser with no browsers pin check before it"},
 		// the browsers path is the pin check's folder in the member's env, its run line and the tools step
-		{"the member's env names another folder, the --env dropped", strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: other/browsers}\n    cmds:\n"+check+strings.Replace(run, ` --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright"`, "", 1), 1),
-			`task explorer-test runs a browser and sets PLAYWRIGHT_BROWSERS_PATH in its env to "other/browsers", not {{.ROOT_DIR}}/.tools/playwright`},
-		{"the run line's --env names another folder", strings.Replace(real, run, strings.Replace(run, "{{.ROOT_DIR}}/.tools/playwright", "{{.ROOT_DIR}}/other/browsers", 1), 1),
-			"tasks.explorer-test.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright 0"},
-		{"the run line's --env names a folder below the pin's", strings.Replace(real, run, strings.Replace(run, "{{.ROOT_DIR}}/.tools/playwright", "{{.ROOT_DIR}}/.tools/playwright/other", 1), 1),
-			"tasks.explorer-test.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright 0"},
-		{"the tools step installs into another folder", strings.Replace(real, `--env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright\"`, `--env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/other/browsers\"`, 1),
-			"tasks.tools.cmds.16.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright 0"},
+		{"the member's env names another folder, the --env dropped", strings.Replace(real, "    cmds:\n"+check+run, "    env: {PLAYWRIGHT_BROWSERS_PATH: other/browsers}\n    cmds:\n"+check+strings.Replace(run, ` --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0"`, "", 1), 1),
+			`task explorer-test runs a browser and sets PLAYWRIGHT_BROWSERS_PATH in its env to "other/browsers", not {{.ROOT_DIR}}/.tools/playwright-1.65.0`},
+		{"the run line's --env names another folder", strings.Replace(real, run, strings.Replace(run, "{{.ROOT_DIR}}/.tools/playwright-1.65.0", "{{.ROOT_DIR}}/other/browsers", 1), 1),
+			"tasks.explorer-test.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright-1.65.0 0"},
+		{"the run line's --env names a folder below the pin's", strings.Replace(real, run, strings.Replace(run, "{{.ROOT_DIR}}/.tools/playwright-1.65.0", "{{.ROOT_DIR}}/.tools/playwright-1.65.0/other", 1), 1),
+			"tasks.explorer-test.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright-1.65.0 0"},
+		{"the tools step installs into another folder", strings.Replace(real, `--env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0\"`, `--env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/other/browsers\"`, 1),
+			"tasks.tools.cmds.16.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright-1.65.0 0"},
 		{"a second assignment after the held one", strings.Replace(real, run, strings.Replace(run, `-- run test`, `-- run test --env PLAYWRIGHT_BROWSERS_PATH=other`, 1), 1),
-			"tasks.explorer-test.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 2 times and sets it to {{.ROOT_DIR}}/.tools/playwright 1"},
+			"tasks.explorer-test.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 2 times and sets it to {{.ROOT_DIR}}/.tools/playwright-1.65.0 1"},
 		// a call of the check in any other form is no pin check
 		{"the check prints", strings.Replace(real, check, strings.Replace(check, `browsers --platform`, `browsers --print --platform`, 1), 1), notPin},
 		{"the check reads another folder", strings.Replace(real, check, strings.Replace(check, `{{ARCH}}"`, `{{ARCH}} -C elsewhere"`, 1), 1), notPin},
