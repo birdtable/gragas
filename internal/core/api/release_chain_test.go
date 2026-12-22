@@ -13,9 +13,9 @@ import (
 
 const chainRules = "core/base/rules/errors.yaml"
 
-// chainBook is the base fixture's rulebook at identity version 1.3.0, with
+// chainBook is the base fixture's rulebook at identity version declared, with
 // the changes of edits made to its errors rules, each old text for its new.
-func chainBook(t *testing.T, edits ...[2]string) map[string]string {
+func chainBook(t *testing.T, declared string, edits ...[2]string) map[string]string {
 	t.Helper()
 	base := filesBelow(t, fixtureBase)
 	identity := base[format.IdentityFile]
@@ -30,7 +30,7 @@ func chainBook(t *testing.T, edits ...[2]string) map[string]string {
 		rules = strings.Replace(rules, e[0], e[1], 1)
 	}
 	return fixtureFiles(t, unblocked(t, map[string]string{
-		format.IdentityFile: strings.Replace(identity, "\nversion: 1.2.0\n", "\nversion: 1.3.0\n", 1),
+		format.IdentityFile: strings.Replace(identity, "\nversion: 1.2.0\n", "\nversion: "+declared+"\n", 1),
 		chainRules:          rules,
 	}))
 }
@@ -73,9 +73,9 @@ func TestALaterReleaseKeepsTheActionsOfTheReleasesBeforeIt(t *testing.T) {
 		version, level string
 		book           map[string]string
 	}{
-		{"1.3.0", "", chainBook(t)},
-		{"1.4.0", "minor", chainBook(t, added)},
-		{"1.4.1", "patch", chainBook(t, added, reworded)},
+		{"1.3.0", "", chainBook(t, "1.3.0")},
+		{"1.4.0", "minor", chainBook(t, "1.3.0", added)},
+		{"1.4.1", "patch", chainBook(t, "1.4.0", added, reworded)},
 	}
 	written := map[string]string{}
 	for _, s := range steps {
@@ -92,6 +92,9 @@ func TestALaterReleaseKeepsTheActionsOfTheReleasesBeforeIt(t *testing.T) {
 			t.Fatalf("release %s wrote no %s", s.version, coreapi.FolderChangelog)
 		}
 		written[s.version] = file
+		if got := plan.Bundle.Book.Identity.Version; got != s.version {
+			t.Errorf("the bundle of release %s has the identity %s; want the release's version", s.version, got)
+		}
 		ask.Previous = path.Join(releaseOut, s.version)
 	}
 	minor := chainEntries(t, "1.4.0", written["1.4.0"])["1.4.0"]

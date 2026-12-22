@@ -13,7 +13,8 @@ import (
 // rulebook or a tested plugin by its own, since neither has a table here.
 func naturalKeys() []string {
 	return []string{"files.path", "lock_files.path", "lock_tools.path", "lock_plugins.name",
-		"rulebook_extends.other_rulebook", "rulebook_imports.other_rulebook", "tested_plugins.name"}
+		"reports.project", "rulebook_extends.other_rulebook",
+		"rulebook_imports.other_rulebook", "tested_plugins.name"}
 }
 
 // oneRow is whether t holds one row, keyed by only_row.
