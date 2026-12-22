@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:cd6079c187a43d23b7ad910d1347b097145c9717f67b7ccd5bc41f283df8d9d3`
+Listing digest: `sha256:f6f0ec322e92cf0108c2538fcda2011b81b613bca809b6edb11ab76afb51a68b`
 
-Listing sum: `7e1366bea117004095254e439dfd62258f1cc005bc7bd1ef7978834ecdcce14e`
+Listing sum: `6fa1d080dbf8fc5a8b905543632e5089f25ea64bf80d15f2ec467e107a4b4406`
 
 ## internal/port
 
@@ -307,7 +307,7 @@ Listing sum: `7e1366bea117004095254e439dfd62258f1cc005bc7bd1ef7978834ecdcce14e`
 - `Closing.Word` (method) **experimental**: `func() Word` - Word is the closing word.
 - `Column` (type) **experimental**: `struct{Title string; Priority int}` - Column is one column of a Table.
 - `CommentBlock` (const) **experimental**: `CommentSyntax = "block"` - CommentBlock is a text between /* and */.
-- `CommentForm` (type) **experimental**: `struct{Kind string; Words []string; After []string; Files []string; AnyCase bool}` - CommentForm is one way a tool's ignore comment is written: the kind it counts as, its words, what may stand before a word (After), the files it is read in (a glob with no slash is of the base name) and whether the tool reads it in any case.
+- `CommentForm` (type) **experimental**: `struct{Kind string; Words []string; After []string; Files []string; AnyCase bool; Between string; WholeWord bool; Closed bool; Leading bool}` - CommentForm is one way a tool's ignore comment is written: the kind it counts as, its words, what may stand before a word (After), the files it is read in (a glob with no slash is of the base name) and whether the tool reads it in any case.
 - `CommentHash` (const) **experimental**: `CommentSyntax = "hash"` - CommentHash is a line that starts with #.
 - `CommentSlash` (const) **experimental**: `CommentSyntax = "slash"` - CommentSlash is a line that starts with //.
 - `CommentSyntax` (type) **experimental**: `string` - CommentSyntax is how a comment is written in a preset file.
@@ -2087,3 +2087,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `fb666ceb5cb92ef8719f2e595bb95c3b64782119cc66f0d3e7c551b34909757b` model gains CauseFile, listed by GateCauses: a counted file that is new or changed and was not counted ends the run not ready, and the Next line follows the cause. Experimental.
 - step `bbc80464e940f684fbe76df01fe1c684a4694eea020e617aa5c690bf88b45412` model gains CauseBaseCopy, listed by GateCauses: a counted line in a file whose merge-base copy is past the read cap ends the run not ready, and the Next line says that copy could not be counted. Experimental.
 - step `eaa3736c16a1ea124ef4e2af152abe78c13a48347e81a8055787e2806c1038d9` model gains CommentForm, one way a tool's ignore comment is written, as a readers row gives it to the counts. Experimental.
+- step `f18e69c23ae1fc19f66b06ffc530ee646341e6463b91440372cdfac1ac7e62b8` model's CommentForm gains Between, WholeWord, Closed and Leading, which narrow a form to where its tool reads a word. Experimental.

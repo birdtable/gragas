@@ -29,7 +29,8 @@ func countOnly(r Reader) error {
 }
 
 // formsOf is the forms of counted.directives: one to 16 mappings of kind,
-// words, after, files and any_case, and nothing else.
+// words, after and files, the narrowings of model.CommentForm, and nothing
+// else.
 func formsOf(items []any) ([]model.CommentForm, error) {
 	if len(items) == 0 || len(items) > maxForms {
 		return nil, fmt.Errorf("counted.directives holds %d forms, and holds one to %d", len(items), maxForms)
@@ -38,24 +39,33 @@ func formsOf(items []any) ([]model.CommentForm, error) {
 	for i, it := range items {
 		m, isMap := it.(*ordered.Map)
 		if !isMap || slices.ContainsFunc(m.Keys(), func(k string) bool {
-			return !slices.Contains([]string{"kind", "words", "after", "files", "any_case"}, k)
+			return !slices.Contains([]string{"kind", "words", "after", "files", "any_case", "between", "whole_word", "closed", "leading"}, k)
 		}) {
-			return nil, fmt.Errorf("counted.directives[%d] is not a mapping of kind, words, after, files and any_case", i)
+			return nil, fmt.Errorf("counted.directives[%d] is not a mapping of kind, words, after, files and their narrowings", i)
 		}
 		kind, isText := m.Val("kind").(string)
 		words, wordsOK := formStrings(m.List("words"), maxValues)
 		after, afterOK := formStrings(m.List("after"), len(audit.AfterValues()))
 		files, filesOK := formStrings(m.List("files"), maxFiles)
-		anyCase, isBool := m.Val("any_case").(bool)
-		if _, has := m.Get("any_case"); has && !isBool {
-			return nil, fmt.Errorf("counted.directives[%d].any_case is not true or false", i)
+		between, betweenText := m.Val("between").(string)
+		if _, has := m.Get("between"); has && (!betweenText || !slices.Contains([]string{audit.BetweenSpace, audit.BetweenStars, audit.BetweenNonLetter}, between)) {
+			return nil, fmt.Errorf("counted.directives[%d].between is not space, stars or non-letters", i)
+		}
+		flags := map[string]bool{}
+		for _, k := range []string{"any_case", "whole_word", "closed", "leading"} {
+			on, isBool := m.Val(k).(bool)
+			if _, has := m.Get(k); has && !isBool {
+				return nil, fmt.Errorf("counted.directives[%d].%s is not true or false", i, k)
+			}
+			flags[k] = on
 		}
 		if !isText || kind == "" || len(kind) > maxDirective || !wordsOK || !afterOK || !filesOK ||
 			slices.ContainsFunc(after, func(a string) bool { return !slices.Contains(audit.AfterValues(), a) }) ||
 			slices.ContainsFunc(files, func(p string) bool { _, err := pathglob.Matches(p, ""); return err != nil }) {
 			return nil, fmt.Errorf("counted.directives[%d] wants a kind, and lists of words, of after values and of file patterns", i)
 		}
-		out = append(out, model.CommentForm{Kind: kind, Words: words, After: after, Files: files, AnyCase: anyCase})
+		out = append(out, model.CommentForm{Kind: kind, Words: words, After: after, Files: files, AnyCase: flags["any_case"],
+			Between: between, WholeWord: flags["whole_word"], Closed: flags["closed"], Leading: flags["leading"]})
 	}
 	return out, nil
 }

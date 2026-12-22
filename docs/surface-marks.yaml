@@ -659,3 +659,5 @@ changes:
     reason: "model gains CauseBaseCopy, listed by GateCauses: a counted line in a file whose merge-base copy is past the read cap ends the run not ready, and the Next line says that copy could not be counted. Experimental."
   - step: "eaa3736c16a1ea124ef4e2af152abe78c13a48347e81a8055787e2806c1038d9"
     reason: "model gains CommentForm, one way a tool's ignore comment is written, as a readers row gives it to the counts. Experimental."
+  - step: "f18e69c23ae1fc19f66b06ffc530ee646341e6463b91440372cdfac1ac7e62b8"
+    reason: "model's CommentForm gains Between, WholeWord, Closed and Leading, which narrow a form to where its tool reads a word. Experimental."

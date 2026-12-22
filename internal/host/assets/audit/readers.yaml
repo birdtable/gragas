@@ -116,40 +116,61 @@ readers:
   - tool: tsc
     files: [tsconfig.json]
     kind: entries
-    # TypeScript 6.0.3: src/compiler/scanner.ts takes @ts-ignore and
-    # @ts-expect-error after // or in a block comment's last line, and
-    # src/compiler/types.ts takes @ts-nocheck as a // pragma in any case.
+    # TypeScript 6.0.3, src/compiler/scanner.ts: @ts-ignore and
+    # @ts-expect-error after // or ///, or on the last line of a block
+    # comment. parser.ts takes @ts-nocheck as a // pragma of the file's first
+    # comments, in any case. Wider than the tool: no lexer, so one in a string
+    # or inside another comment counts, and four slashes count.
     counted:
       directives:
         - kind: ts-ignore
           words: ["@ts-ignore", "@ts-expect-error"]
-          after: ["//", "/*", line]
+          after: ["//"]
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: ts-ignore
+          words: ["@ts-ignore", "@ts-expect-error"]
+          after: ["/*", line]
+          between: stars
+          closed: true
           files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
         - kind: ts-nocheck
           words: ["@ts-nocheck"]
           after: ["//"]
-          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+          leading: true
+          whole_word: true
           any_case: true
-  # ESLint 10 reads flat config only, in this order, and its plugin refuses a
-  # legacy .eslintrc file by name, so no legacy name is listed: a project that
-  # has only one is not checked, with ESLint's own words. A config that
-  # imports a file beyond itself is not checked either.
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: ts-nocheck
+          words: ["@ts-nocheck:"]
+          after: ["//"]
+          leading: true
+          any_case: true
+          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
   - tool: eslint
     files: [eslint.config.js, eslint.config.mjs, eslint.config.cjs, eslint.config.ts, eslint.config.mts, eslint.config.cts]
     kind: entries
-    # ESLint 10.16.0, lib/languages/js/source-code/source-code.js: a block
-    # comment may disable or set a rule, a line comment only
-    # eslint-disable-line and eslint-disable-next-line.
+    # ESLint 10.16.0, lib/shared/directives.js and source-code.js: a comment
+    # whose first word is one of these; a line comment only the two -line
+    # ones. In a .vue or .svelte template <!-- too, by their plugins, whose
+    # own rules are not read here. Wider than the tool: no lexer, so one in a
+    # string or inside another comment counts.
     counted:
       directives:
         - kind: eslint-disable
-          words: [eslint-disable]
+          words: [eslint-disable, eslint-disable-line, eslint-disable-next-line]
           after: ["/*"]
+          whole_word: true
           files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
         - kind: eslint-disable
           words: [eslint-disable-line, eslint-disable-next-line]
           after: ["//"]
+          whole_word: true
           files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+        - kind: eslint-disable
+          words: [eslint-disable, eslint-disable-line, eslint-disable-next-line]
+          after: ["<!--"]
+          whole_word: true
+          files: ["*.vue", "*.svelte"]
         - kind: eslint rule
           words: ["eslint "]
           after: ["/*"]
@@ -161,17 +182,17 @@ readers:
     files: [.gitleaks.toml]
     kind: toml-keys
     # gitleaks 8.30.1, detect/detect.go: a finding whose line holds the words
-    # is skipped, in any file, so these are the kinds of text file a
-    # repository usually holds.
+    # is skipped, in any file. A form that reads any file passes over a file
+    # with a NUL byte, which is binary.
     counted:
       directives:
         # \x3a is a colon: written plain, these two lines would count.
         - kind: "gitleaks\x3aallow"
           words: ["gitleaks\x3aallow"]
           after: [any]
-          files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro", "*.go", "*.json", "*.toml", "*.css", "*.scss", "*.sass", "*.less", "*.html", "*.htm", "*.md", "*.markdown", "*.sql", "*.sh", "*.bash", "*.yml", "*.yaml"]
+          files: ["*"]
   # ast-grep 0.51.0, crates/config/src/combined.rs: a comment whose first
-  # letters are ast-grep-ignore.
+  # letters are ast-grep-ignore. Wider than the tool: no lexer.
   - tool: ast-grep
     kind: count-only
     counted:
@@ -179,6 +200,7 @@ readers:
         - kind: ast-grep-ignore
           words: [ast-grep-ignore]
           after: ["//", "/*", "#", "<!--"]
+          between: non-letters
           files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro", "*.go", "*.html", "*.htm", "*.css", "*.sh", "*.bash", "*.yml", "*.yaml"]
   - tool: task
     files: [Taskfile.yml, taskfile.yml, Taskfile.yaml, taskfile.yaml, Taskfile.dist.yml, taskfile.dist.yml, Taskfile.dist.yaml, taskfile.dist.yaml]

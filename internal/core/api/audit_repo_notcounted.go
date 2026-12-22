@@ -4,6 +4,7 @@ package coreapi
 // of the counts.
 
 import (
+	"bytes"
 	"context"
 	"maps"
 	"slices"
@@ -46,6 +47,14 @@ func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, obje
 		case err != nil:
 			left[p] = true
 			r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
+		case len(b) > maxRead && a.formsAlone(p):
+			found, err := audit.CountForms(countings(a.Counting), p, bytes.NewReader(b))
+			if err != nil {
+				left[p] = true
+				r.gap(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base and was not counted: "+err.Error())
+				continue
+			}
+			was = append(was, found...)
 		case len(b) > maxRead:
 			left[p] = true
 			why := p + " " + pastCap() + " at the merge base and was not counted"

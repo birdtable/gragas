@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -60,7 +62,13 @@ func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped [
 		switch {
 		case errors.Is(err, errPastCap):
 			skipped = append(skipped, t.Path)
-			lost[t.Path] = pastCap()
+			if !a.formsAlone(t.Path) {
+				lost[t.Path] = pastCap()
+			} else if found, err := a.countStream(t.Path); err != nil {
+				lost[t.Path] = "could not be read"
+			} else {
+				takes = append(takes, take{Path: t.Path, Counted: found})
+			}
 		case err != nil:
 			unread++
 			if !errors.Is(err, fs.ErrNotExist) {
@@ -71,6 +79,27 @@ func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped [
 		}
 	}
 	return takes, skipped, unread, lost
+}
+
+// formsAlone says the counts read p for a tool's ignore comments and nothing
+// else, which they do line by line, so no size keeps p from them.
+func (a RepoAudit) formsAlone(p string) bool {
+	return !strings.HasSuffix(p, ".go") && a.counted(p) && !slices.ContainsFunc(a.Counting, func(c Counting) bool {
+		return slices.Contains(c.Configs, path.Base(p))
+	})
+}
+
+// countStream is the ignore comments of the work-tree file p, however large.
+func (a RepoAudit) countStream(p string) (found []audit.Counted, err error) {
+	f, err := a.Src.Open(p)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", p, err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	if found, err = audit.CountForms(countings(a.Counting), p, f); err != nil {
+		return nil, fmt.Errorf("read %s: %w", p, err)
+	}
+	return found, nil
 }
 
 // pastCap is what a row says of a file past maxRead.

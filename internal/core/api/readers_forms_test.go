@@ -7,8 +7,8 @@ import (
 )
 
 // TestARowsDirectivesAreHeldToTheirShape: counted.directives is one to 16
-// forms of kind, words, after, files and any_case, and a count-only row holds
-// them alone; anything else refuses the file whole.
+// forms of kind, words, after, files and their narrowings, and a count-only
+// row holds them alone; anything else refuses the file whole.
 // Risk: a misspelt form is read as one that matches nothing, or everything.
 //
 // boundary: maxForms
@@ -50,6 +50,10 @@ func TestARowsDirectivesAreHeldToTheirShape(t *testing.T) {
 		"no kind":             row("[{words: [w], after: [any], files: [a]}]"),
 		"another key":         row("[{kind: k, words: [w], after: [any], files: [a], why: y}]"),
 		"any_case as a word":  row("[{kind: k, words: [w], after: [any], files: [a], any_case: maybe}]"),
+		"an unknown between":  row("[{kind: k, words: [w], after: [any], files: [a], between: dots}]"),
+		"whole_word a word":   row("[{kind: k, words: [w], after: [any], files: [a], whole_word: maybe}]"),
+		"closed as a word":    row("[{kind: k, words: [w], after: [any], files: [a], closed: maybe}]"),
+		"leading as a word":   row("[{kind: k, words: [w], after: [any], files: [a], leading: maybe}]"),
 		"a count-only file":   "readers:\n  - tool: a\n    kind: count-only\n    files: [a]\n    counted:\n      directives: [" + good + "]\n",
 		"count-only, nothing": "readers:\n  - tool: a\n    kind: count-only\n",
 	} {

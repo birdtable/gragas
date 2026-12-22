@@ -10,4 +10,11 @@ type CommentForm struct {
 	After   []string
 	Files   []string
 	AnyCase bool
+	// Between is what may stand between After and a word; WholeWord, Closed
+	// and Leading narrow where the tool reads a word: it ends there, its
+	// comment ends on the same line, it is among the file's first comments.
+	Between   string
+	WholeWord bool
+	Closed    bool
+	Leading   bool
 }
