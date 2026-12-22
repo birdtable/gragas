@@ -1,11 +1,14 @@
 package coreapi_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -196,5 +199,43 @@ func TestProveKeepsTheCellsOfAToolItDoesNotRun(t *testing.T) {
 	after, kept := cellOf(got.Cells, "go.errors.1")
 	if !kept || after != before || got.Word != model.Findings || !slices.Equal(got.Linked, want) {
 		t.Errorf("got %q, %v of %+v, want the cell as it was, lint-a named as standing and findings", after, kept, got)
+	}
+}
+
+// TestProveSaysNoResultStandsWhereNoneWasFound: a cell that says "not run" is
+// kept, and the tool is not said to have results of an earlier run.
+func TestProveSaysNoResultStandsWhereNoneWasFound(t *testing.T) {
+	t.Parallel()
+	pw := linkedWorld(t, map[string]string{"lint-a": "2.5.0", "typescript": "6.0.3"}, true)
+	first, err := coreapi.Prove(t.Context(), pw.ports, named(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cells := slices.Clone(first.Cells)
+	for i := range cells {
+		if cells[i].Tool == "lint-a" {
+			cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonToolMissing
+		}
+	}
+	grid, err := contract.EncodeGrid(model.ProofGrid{Cells: cells, TestedSet: &first.Proposal.Set})
+	if err != nil {
+		t.Fatal(err)
+	}
+	was, _ := pw.w.File(pw.root, first.File)
+	ch, err := pw.ports.FileJournal.Begin(pw.root, "plant", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(ch.Replace(first.File, grid, digest.Hex([]byte(was))), ch.Done()); err != nil {
+		t.Fatal(err)
+	}
+	bare := proveAsk(pw.root, true)
+	bare.Run = "prove-bare"
+	got, err := coreapi.Prove(t.Context(), pw.ports, bare)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, ok := cellOf(got.Cells, "go.errors.1"); !ok || r != model.TruthNotRun || len(got.Linked) != 1 || got.Linked[0].Stands {
+		t.Errorf("got %q, %v, %+v, want the cell kept and nothing said to stand", r, ok, got.Linked)
 	}
 }

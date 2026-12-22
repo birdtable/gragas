@@ -120,9 +120,9 @@ func (s *session) linked(got coreapi.Proved) []model.Block {
 		if l.Unnamed {
 			was := ""
 			if l.Stands {
-				was = "its results stand from an earlier run. "
+				was = "Its results are from an earlier run and were not checked again. "
 			}
-			text = l.Tool + ": not run: it loads code from the project's " + l.Folder + ", and no --level was given; " + was +
+			text = l.Tool + ": not run: it loads code from the project's " + l.Folder + ", and no --level was given. " + was +
 				"At the isolated level that code can read and write this account's files and use the network. " +
 				"--level sandboxed holds it where this system has a sandbox, and --level isolated runs it as it is"
 		}

@@ -70,12 +70,16 @@ func (w *proveWriting) links(jobs []proof.Job, grid []model.Cell, out *Proved) [
 			run = append(run, j)
 			continue
 		}
-		if was := cellsOfJob(grid, j); len(was) > 0 {
-			w.planned.Kept = append(w.planned.Kept, was...)
-			out.Linked[at].Stands = true
-		}
+		was := cellsOfJob(grid, j)
+		w.planned.Kept = append(w.planned.Kept, was...)
+		out.Linked[at].Stands = out.Linked[at].Stands || slices.ContainsFunc(was, hasResult)
 	}
 	return run
+}
+
+// hasResult is whether c holds what a run found, which a cell not run does not.
+func hasResult(c model.Cell) bool {
+	return c.Result == model.TruthPass || c.Result == model.TruthFail || c.Result == model.TruthReviewed
 }
 
 // cellsOfJob is the cells of grid for the cases of j.
