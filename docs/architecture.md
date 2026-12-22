@@ -639,7 +639,7 @@ The files under `gate/` are the engine's own, read by `gragas-dev` and the tests
 
 | File | Holds | Rules |
 |---|---|---|
-| `baselines.json` | every shrink-only list the design names: the closure list, the accessibility known list, `suppressions.txt`, `.gitleaks.toml`, the size tail, the quarantine, the console allow list, the escape counts. A row: path, owner, ticket, metric, the stage by which its count is zero. Growth before that stage, or a non-zero count at it, fails | gates.ratchets.1, gates.ratchets.4 |
+| `gate/baselines.yaml` | every shrink-only list the design names: the closure list, the accessibility known list, `suppressions.txt`, `.gitleaks.toml`, the size tail, the quarantine, the console allow list, the escape counts. A row: path, owner, ticket, metric, the stage by which its count is zero. Growth before that stage, or a non-zero count at it, fails | gates.ratchets.1, gates.ratchets.4 |
 | `exemptions.yaml` | one format for every exception: path, rule, reason naming an artifact, owner, expiry. The gate fails on an expired entry and on an unused one | gates.exemptions.2, gates.exemptions.4 |
 | `budgets.yaml` | tier and package budgets with their floors (13.1) | tests.measures.2, gates.command.3 |
 | gate/budgets.yaml | one row per tier, `tier-pre-commit`, `tier-pre-push`, `tier-full` and `tier-release`: the limit in seconds that `hatch budget` holds a tier's wall time to | gates.command.3 |

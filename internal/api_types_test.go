@@ -48,7 +48,7 @@ func apiTypes(t *testing.T) []string {
 
 // TestTheApiTypesAreTheListAndTheListIsCountedInTheBaselines: the exported
 // types of internal/core/api are the lines of gate/api-types.txt, and
-// gate/baselines.json holds how many they are, so a type added to the
+// gate/baselines.yaml holds how many they are, so a type added to the
 // operations surface moves the list and the count where a reviewer reads
 // them, and the count only falls as types are deleted. Risk: a type added to
 // the api with the list and the count left behind.
@@ -75,12 +75,12 @@ func TestTheApiTypesAreTheListAndTheListIsCountedInTheBaselines(t *testing.T) {
 			t.Errorf("gate/api-types.txt lists %s, which internal/core/api no longer declares", n)
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(root, "gate", "baselines.json"))
+	data, err := os.ReadFile(filepath.Join(root, "gate", "baselines.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := "\napi_types: " + strconv.Itoa(len(listed)) + "\n"
 	if !strings.Contains("\n"+string(data), want) {
-		t.Errorf("gate/baselines.json holds no line %q: gate/api-types.txt lists %d types", strings.TrimSpace(want), len(listed))
+		t.Errorf("gate/baselines.yaml holds no line %q: gate/api-types.txt lists %d types", strings.TrimSpace(want), len(listed))
 	}
 }

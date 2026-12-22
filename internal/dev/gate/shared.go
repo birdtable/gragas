@@ -13,7 +13,7 @@ import (
 
 // sharedShrink holds gate/shared.yaml to the base's, as subsetsShrink holds
 // the subset list. The file says its allowances only shrink, and the count
-// in gate/baselines.json lets both sides grow, so this reads each row of the
+// in gate/baselines.yaml lets both sides grow, so this reads each row of the
 // base and finds what the head's row lets in that the base's did not: a
 // package added to allow, a tests reprieve the base's row did not have (or
 // one that now ends on another wait), a row turned back to later, which drops

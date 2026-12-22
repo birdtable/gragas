@@ -15,7 +15,7 @@ import (
 // CLAUDE.md, and the comments of the Makefile and of gate/*.yaml, and takes no
 // code span or link, whose words are a command or an address. The lines that
 // may stay are listed in gate/prose-durations.txt, one "path: line" a line,
-// and the list only shrinks: gate/baselines.json counts it, and a line the
+// and the list only shrinks: gate/baselines.yaml counts it, and a line the
 // prose no longer holds is itself a finding until it is taken out.
 
 var (
