@@ -3,7 +3,7 @@ $ gragas init --kind rulebook --name demo --owner team-a
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 After applying, add these to the rulebook:
-  git ignore        .gragas/state.yaml
+  git ignore        .gragas/state.json
 
 what changes
   a base rulebook demo at version 1.0.0

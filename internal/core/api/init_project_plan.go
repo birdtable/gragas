@@ -53,8 +53,31 @@ func projectSummary(f ProjectInit, file string) string {
 	return "what gragas found of this machine's tools, none yet"
 }
 
-// projectPlan is the files, the lock last, and the plan for the release got.
-func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]model.Target, model.Plan, error) {
+// projectOwn is the pin and the state file init writes, over what inputs read
+// of them. A pin the form replaces is written only over the bytes read, and a
+// state file beside it stays as it is.
+func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
+	pin, err := project.RenderPin(f.pin())
+	if err != nil {
+		return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	own := []model.Target{{Path: projectPinPath, Data: pin}}
+	if f.replaced != nil {
+		own[0].Before = digestIn(inputs, projectPinPath)
+		if digestIn(inputs, projectStatePath) != "" {
+			return own, nil
+		}
+	}
+	state, err := project.RenderState(model.ProjectState{Format: project.StateFormat})
+	if err != nil {
+		return nil, fmt.Errorf("init: the state file: %w", err)
+	}
+	return append(own, model.Target{Path: projectStatePath, Data: state}), nil
+}
+
+// projectPlan is the files, those the release places first and the lock last,
+// and the plan for the release got.
+func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing) ([]model.Target, model.Plan, error) {
 	var files []model.LockFile
 	var plugins []string
 	for _, e := range got.List.Files {
@@ -65,21 +88,11 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 	}
 	lock := model.LockRecord{
 		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
-		Files: files, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{},
+		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: []model.LockPlugin{},
 	}
-	pin, err := project.RenderPin(f.pin())
-	if err != nil {
-		return nil, model.Plan{}, fmt.Errorf("the pin this form would write is refused: %w", err)
-	}
-	targets := []model.Target{{Path: projectPinPath, Data: pin}}
-	if f.replaced != nil {
-		targets[0].Before = digestIn(inputs, projectPinPath)
-	}
-	if f.replaced == nil || digestIn(inputs, projectStatePath) == "" {
-		targets = append(targets, model.Target{Path: projectStatePath, Data: project.RenderState(model.ProjectState{Format: project.StateFormat})})
-	}
-	pl := model.Plan{Inputs: inputs}
-	for _, t := range targets {
+	targets := slices.Concat(placed.Targets, own)
+	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
+	for _, t := range own {
 		c := model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)}
 		if t.Path == projectPinPath && f.replaced != nil {
 			c.Before = "the rulebook followed: " + f.replaced.Rulebook + " " + f.replaced.Version
@@ -99,6 +112,7 @@ func projectPlan(f ProjectInit, got release.Fetched, inputs []model.Input) ([]mo
 	if f.replaced != nil {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedLines(f.replaced)...)
 	}
+	pl.Sections = append(pl.Sections, placedSection(placed)...)
 	if len(plugins) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
 	}

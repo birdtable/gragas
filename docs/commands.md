@@ -11,23 +11,23 @@ Every command gragas has, from the one registry the program is built from. Any c
 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
-| validate | R | listing | nothing | done, findings | validate |
-| rule (new, edit, retire) | R | plan | rules.jsonl, history.jsonl | done, declined, refused | plan |
+| validate | R | listing | the rulebook's table files, in canonical form (--apply) | done, findings | validate |
+| rule (new, edit, promote, demote, retire) | R | plan | rules.jsonl, history.jsonl | done, declined, refused | plan |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ filesand plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | explain | B | listing | nothing | done | explain |
-| preset | B | plan | presets/<tool>/ files, the lint file in a project | done, findings, declined, refused, not ready | plan |
+| preset | B | plan | presets/<tool>/ files, .gragas/presets/<tool>/ files and lock.json in a project | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | release (tag) | R | plan | <releases>/<version>/, the tag v<version> and its commit (release tag) | done, declined, refused, not ready, busy | plan |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
 | init | A | plan | the pin and the presets of a project, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, rulebook.yaml, structure.yaml and the first line of history.jsonl for a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
-| waive | P | plan | .gragas/waivers.yaml | done, declined, refused, not ready | plan |
-| baseline | P | plan | .gragas/baselines.yaml | done, declined, refused, not ready | plan |
-| upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/waivers.yaml, this machine's state file, .gragas/state.yaml, .gragas/history.jsonl | done, declined, refused, not ready | plan |
-| fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.yaml | done, refused, not ready | fetch |
+| waive | P | plan | .gragas/waivers.json | done, declined, refused, not ready | plan |
+| baseline | P | plan | .gragas/baselines.json | done, declined, refused, not ready | plan |
+| upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, .gragas/waivers.json, this machine's state file, .gragas/state.json, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| fetch | B | plan | the releases cache, in a project, this machine's state file, .gragas/state.json | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
 | version | A | listing | nothing | done | version |

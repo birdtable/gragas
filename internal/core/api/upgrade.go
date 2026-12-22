@@ -73,15 +73,16 @@ type upgrading struct {
 
 // Upgrade is the change that moves the project ua names from the release its
 // lock holds to its target: the waivers the move re-keys or closes, what the
-// source withdraws, the pin when it names another release, the lock, and the
-// line of the yes in the project's history, last. The project is read again
-// under the lock, and a file that changed after it was read is refused. A
-// project with no lock is not ready, offering init, and so is one whose
-// source, plugins or releases cannot be read. A lock that names another
-// rulebook, a target that is older, withdrawn or not listed, an installed
-// build that is not the release chosen, and a release or an installed file
-// that is not the one a record holds are refused. A target the lock holds, or
-// a pin that names a folder, is ErrNothingToUpgrade.
+// source withdraws, the pin when it names another release, the files the
+// target places, the lock, and the line of the yes in the project's history,
+// last. The project is read again under the lock, and a file that changed
+// after it was read is refused. A project with no lock is not ready, offering
+// init, and so is one whose source, plugins or releases cannot be read. A lock
+// that names another rulebook, a waivers file an earlier gragas wrote, a target
+// that is older, withdrawn or not listed, an installed build that is not the
+// release chosen, a release or an installed file that is not the one a record
+// holds, and a placed file someone changed or wrote are refused. A target the
+// lock holds, or a pin that names a folder, is ErrNothingToUpgrade.
 func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk) (*Change, *model.Refusal, error) {
 	who, err := recorded(ask.Who)
 	if err != nil {
@@ -138,6 +139,12 @@ func upgradePlanError(err error) error {
 // words, and whether it is one; any other error is passed on.
 func upgradeEnding(err error) (*model.Refusal, bool, error) {
 	stop, ok := errors.AsType[*upgradeStop](err)
+	if ref, refused := errors.AsType[*apply.RefusedError](err); refused {
+		stop, ok = &upgradeStop{word: model.Refused, msg: ref.Reason, hint: ref.Hint}, true
+	}
+	if nr, notReady := errors.AsType[*apply.NotReadyError](err); notReady {
+		stop, ok = &upgradeStop{word: model.NotReady, msg: nr.Reason, hint: nr.Hint}, true
+	}
 	if !ok {
 		return nil, false, err
 	}
@@ -177,6 +184,9 @@ func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (
 		}
 		return upgrading{}, err
 	}
+	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {
+		return upgrading{}, refusedUpgrade(carryOver(old, besidePin(l, pask.Files.Waivers)), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
+	}
 	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash}
 	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}, waivers: rec.Waivers}
 	if err := w.read(); err != nil {
@@ -184,6 +194,9 @@ func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (
 	}
 	got, err := r.input(ctx)
 	if err != nil {
+		return upgrading{}, err
+	}
+	if err := w.place(ctx, got.to); err != nil {
 		return upgrading{}, err
 	}
 	return w.files(got)
@@ -231,10 +244,14 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if err != nil {
 		return upgradeGot{}, err
 	}
+	log, err := r.changelog(to)
+	if err != nil {
+		return upgradeGot{}, err
+	}
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
 		Old: bundleBook(from.doc).Rules, New: bundleBook(to.doc).Rules,
-		OldCode: codeOf(from.doc), NewCode: codeOf(to.doc),
+		OldCode: codeOf(from.doc), NewCode: codeOf(to.doc), Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
 		Chosen:    t.how, Newer: newer,
 	}

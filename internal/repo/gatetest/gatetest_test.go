@@ -2,6 +2,7 @@ package gatetest
 
 import (
 	"io/fs"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -25,8 +26,12 @@ func TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets(t *testing.T) {
 	if rel, err := filepath.Rel(rels, book.Dir); err != nil || !filepath.IsLocal(rel) {
 		t.Fatalf("Of's Dir %s is not below %s", book.Dir, rels)
 	}
-	if _, err := fs.Stat(book.Rulebook, "rulebook.yaml"); err != nil {
-		t.Fatalf("the pinned book holds no rulebook.yaml: %v", err)
+	held, name := book.Rulebook, "rulebook.yaml"
+	if book.Bundled {
+		held, name = os.DirFS(book.Dir), pinned.BundleFile
+	}
+	if _, err := fs.Stat(held, name); err != nil {
+		t.Fatalf("the pinned book holds no %s: %v", name, err)
 	}
 	if book.Root != root {
 		t.Errorf("Of's Root is %s, want %s", book.Root, root)

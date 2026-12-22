@@ -1,7 +1,6 @@
 package journeys
 
 import (
-	"encoding/json"
 	"maps"
 	"path/filepath"
 	"strconv"
@@ -16,24 +15,9 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 	dir := newFolder(t)
 	ends(t, "init on release "+r.version, run(t, dir, s.env, "init", "--kind", "project", "--rulebook", r.name, "--from", s.bare,
 		"--version", r.version, "--parts", "base", "--apply"), 0, "done")
-	write(t, dir, filepath.Join(".gragas", "waivers.yaml"), waiverOf("base.errors.1"))
+	write(t, dir, filepath.Join(".gragas", "waivers.json"), waiverOf("base.errors.1"))
 	commitAll(t, dir, s.env)
 	return dir
-}
-
-// projectLock is what these journeys read of a project's lock.
-type projectLock struct {
-	Version, Fingerprint string
-	Files                []struct{ Path, Digest string }
-}
-
-func projectLockOf(t *testing.T, dir string) projectLock {
-	t.Helper()
-	var l projectLock
-	if err := json.Unmarshal([]byte(read(t, dir, filepath.Join(".gragas", "lock.json"))), &l); err != nil {
-		t.Fatalf("read the lock: %v", err)
-	}
-	return l
 }
 
 // onRelease fails the journey unless the pin and the lock of the project in
@@ -78,8 +62,8 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 
 	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 0, "done")
 	onRelease(t, dir, next)
-	waivers := read(t, dir, filepath.Join(".gragas", "waivers.yaml"))
-	if !strings.Contains(waivers, "rule: base.errors.3\n") || strings.Contains(waivers, "rule: base.errors.1\n") {
+	waivers := read(t, dir, filepath.Join(".gragas", "waivers.json"))
+	if !strings.Contains(waivers, `"rule":"base.errors.3"`) || strings.Contains(waivers, `"rule":"base.errors.1"`) {
 		t.Errorf("the waiver was not re-keyed to base.errors.3:\n%s", waivers)
 	}
 	history := filepath.Join(".gragas", "history.jsonl")

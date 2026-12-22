@@ -70,7 +70,7 @@ func stateRecordWorld(t *testing.T, state string, index map[string]string) (proj
 // file that already says the same.
 func TestCheckRecordsTheToolsItFoundInTheStateFile(t *testing.T) {
 	t.Parallel()
-	const state = "format: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-21\", releases: [0.9.0]}\n"
+	state := jsonLine("format: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-21\", releases: [0.9.0]}\n")
 	row := model.StateTool{Name: "lint-a", Version: "2.5.0", Tested: true}
 	for _, c := range []struct {
 		name    string

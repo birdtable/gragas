@@ -1,0 +1,3 @@
+kind: Fixed
+body: check and status read a release made by gragas release from its bundle, where they ended not ready right after init.
+time: 2026-12-22T09:10:00.000000000+01:00

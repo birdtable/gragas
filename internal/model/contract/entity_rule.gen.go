@@ -339,7 +339,7 @@ func (v *RuleRelationsKind) fromAt(c canon.Value, at string) error {
 
 // RuleRelations is has the shape the schema gives it.
 type RuleRelations struct {
-	// Display only.
+	// Decides: which of a rule's lists of related rules a release read back holds the relation in, so which pairs of rules are held to conflict.
 	// Since contract 1.0.
 	Kind RuleRelationsKind `json:"kind"`
 	// Display only.

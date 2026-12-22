@@ -40,7 +40,7 @@ type ProjectInit struct {
 const (
 	projectPinPath   = ".gragas/pin.json"
 	projectLockPath  = ".gragas/lock.json"
-	projectStatePath = ".gragas/state.yaml"
+	projectStatePath = ".gragas/state.json"
 )
 
 // pin is the pin this form writes.
@@ -52,8 +52,9 @@ func (f ProjectInit) pin() model.Pin {
 	return pin
 }
 
-// projectInitFiles are the files the project form writes: the pin, the lock,
-// the state file and the history its yes is appended to, and no other.
+// projectInitFiles are the files the project form makes a project of: the pin,
+// the lock, the state file and the history its yes is appended to. Beside them
+// it writes the files the release places (placeScope), and no other.
 func projectInitFiles() []string {
 	return []string{projectPinPath, projectLockPath, projectStatePath, format.ProjectHistoryFile}
 }
@@ -123,11 +124,13 @@ func (f ProjectInit) Check(p port.Ports) error {
 // InitProject is the project form of init (S39): it fetches the release the
 // form names, held to the hash given, and plans the three files a project is
 // made of: the pin, the state file and the lock, which names the resolved
-// release and the digest of each of its files. Its yes is one line appended to the
-// project's history, the run's last step. It writes nothing else, and a
-// project that already has any of the three is not this command's to change,
-// but for a pin written by hand to the rulebook's source (SourcePin), which
-// the plan names and replaces, leaving a state file that is there. A
+// release and the digest of each of its files; and the files the release
+// places for a tool that cannot extend an installed build, each with its
+// digest in the lock. Its yes is one line appended to the project's history,
+// the run's last step. It writes nothing else, and a project that already has
+// any of the three is not this command's to change, but for a pin written by
+// hand to the rulebook's source (SourcePin), which the plan names and
+// replaces, leaving a state file that is there. A
 // release the cache does not hold is fetched only when rs.Fetch says so,
 // which the command sets for a dry run too, the fetch going to the releases
 // cache and not into the project; the refusal of
@@ -156,33 +159,22 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		var pl model.Plan
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash
 		}
-		targets, pl, err = projectPlan(f, got.held, inputs)
-		if err == nil {
-			pl.Sections = append(pl.Sections, summarySection(f, releaseBook(got)))
-		}
-		if err != nil {
-			return model.Plan{}, err
-		}
-		same, err := f.held(inputs, targets)
+		var pl model.Plan
+		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: l.Command}, f, got, inputs)
 		if err != nil {
 			return model.Plan{}, err
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		if same {
-			// a plan with nothing to change, so the run ends done and writes no yes
-			pl, targets = model.Plan{Inputs: inputs, Yes: pl.Yes}, nil
-		}
 		return pl, nil
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
 	return NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: projectInitFiles(), Plan: plan, Render: render, Record: record,
+		Scope: append(projectInitFiles(), placeScope("")), Plan: plan, Render: render, Record: record,
 	}), nil
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
@@ -100,12 +101,6 @@ func HeldToLock(tree port.Tree, lock *model.LockRecord, book model.Root) error {
 // carries.
 func BundleBook(doc mc.BundleDocument) model.Book { return bundleBook(doc) }
 
-// WithParentSource is the parent's source given to a bundle's book from the
-// held copy's own extends, for the tests of what it refuses.
-func WithParentSource(book *model.Book, held *model.Extends) error {
-	return withParentSource(book, held)
-}
-
 // BookAtLock is the book explain and tools read for l, for the tests of where
 // a release pin's book comes from.
 func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
@@ -116,29 +111,6 @@ func BookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 // tests of what it reads and refuses.
 func TowardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book) ([]release.Toward, error) {
 	return towardBooks(ctx, p, rs, b, nil)
-}
-
-// ProjectPresetOf is the join and the comparison of ReadProjectPreset over a
-// given preset, for the tests of what it answers without a release.
-func ProjectPresetOf(p port.Ports, l project.Loaded, base []byte, at, tool string) (ProjectPreset, error) {
-	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool}, ProjectNames{})
-}
-
-// ProjectPresetWith is ProjectPresetOf with the names of the engine's own
-// project files, for the tests of the names a preset refuses.
-func ProjectPresetWith(p port.Ports, l project.Loaded, base []byte, at, tool string, files ProjectNames) (ProjectPreset, error) {
-	return projectPresetOf(p, l, renderedLint{Data: base, Path: at, Tool: tool}, files)
-}
-
-// SoleLintOf is the choice lintRender makes among the presets a release makes,
-// given the path each one gives, for the tests of what it refuses.
-func SoleLintOf(release string, paths ...string) (string, error) {
-	var out []renderedLint
-	for _, at := range paths {
-		out = append(out, renderedLint{Path: at})
-	}
-	got, err := soleLint(release, out)
-	return got.Path, err
 }
 
 // SuppressionLines is the suppression section of waive's plan, for the test
@@ -157,9 +129,27 @@ func PresetFolderOf(ctx context.Context, p port.Ports, root model.Root, b model.
 	return files, err
 }
 
-// LintRenderOf is the text of the preset the release l holds makes for a
-// project to extend, for the tests of what it refuses.
-func LintRenderOf(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) ([]byte, error) {
-	r, err := lintRender(ctx, p, l, ask)
-	return r.Data, err
+// ProjectBook is the book check and status hold the project l to.
+func ProjectBook(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (BookReport, error) {
+	rep, _, err := projectBook(ctx, p, l, ask)
+	return rep, err
 }
+
+// HeldRelease is the held copy of the release l pins.
+func HeldRelease(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (release.Fetched, error) {
+	got, _, err := releaseAtLock(ctx, p, l, ask)
+	return got.held, err
+}
+
+// ReleaseGrid is the proof grid of a held release, and whether it holds one.
+func ReleaseGrid(tree port.Tree, got release.Fetched, decode proof.Decode) (model.ProofGrid, bool, error) {
+	return releaseGrid(tree, got, decode)
+}
+
+// ResolvedOf is the chain of a release's book resolved through its parent.
+func ResolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book) (model.Resolved, error) {
+	return resolvedOf(ctx, p, ask, book, true)
+}
+
+// Told is what a release of b is listed with and not refused over.
+func Told(b model.Bundle) []string { return told(b, release.Bumped{}, nil) }

@@ -20,7 +20,7 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 | These pages and the checks that hold them to the schemas | this folder |
 | The overlay's rebind records under `bindings/` | [rules](rules.md) shows the one record the fixture has |
 
-No schema takes the `bindings/` records, and no page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.yaml` or a `migrate` command.
+No schema takes the `bindings/` records, and no page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.json` or a `migrate` command.
 
 ## The pages
 

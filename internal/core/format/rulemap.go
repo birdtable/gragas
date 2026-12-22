@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // RuleMapDir is the folder of a book's rule maps: rulemap/<name>.yaml, one
@@ -40,6 +41,18 @@ func (r reader) ruleMaps() error {
 		}
 		r.out.Book.RuleMaps = append(r.out.Book.RuleMaps, r.ruleMapOf(e.Path, doc))
 	}
+	return nil
+}
+
+// tableRuleMaps reads into out the rule maps beside the tables of the folder
+// dir: a map is a document of its own, which no table holds.
+func tableRuleMaps(tree port.Tree, schema port.Schema, root model.Root, dir string, out *Loaded) error {
+	var refs []ref
+	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: out, refs: &refs}
+	if err := r.ruleMaps(); err != nil {
+		return err
+	}
+	r.checkRuleRefs()
 	return nil
 }
 

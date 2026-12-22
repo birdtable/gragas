@@ -70,7 +70,7 @@ const (
 // StateFile is the project's state file, relative to the project root: the one
 // place its path is written, for the table and for the line init prints to keep
 // it out of git (store.state-files.1).
-const StateFile = ".gragas/state.yaml"
+const StateFile = ".gragas/state.json"
 
 // PinFile is the project's pin, relative to the project root: the file in
 // which a repository names its rulebook. internal/core/project
@@ -94,8 +94,8 @@ const (
 	ProjectWaivers
 	ProjectBaselines
 	ProjectReport
-	// ProjectPresets is a folder: the copied presets of one tool, owned by
-	// the project after the copy.
+	// ProjectPresets is a folder: the preset files of one tool that gragas
+	// places, each as its release ships it.
 	ProjectPresets
 	ProjectState
 	// ProjectManifest is a package's manifest, below the package's folder.
@@ -135,9 +135,9 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectHistory:
 		return path.Join(ProjectDir, "history.jsonl")
 	case ProjectWaivers:
-		return path.Join(ProjectDir, "waivers.yaml")
+		return path.Join(ProjectDir, "waivers.json")
 	case ProjectBaselines:
-		return path.Join(ProjectDir, "baselines.yaml")
+		return path.Join(ProjectDir, "baselines.json")
 	case ProjectReport:
 		return path.Join(ProjectDir, "report.json")
 	case ProjectPresets:
@@ -145,7 +145,7 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectState:
 		return StateFile
 	case ProjectManifest:
-		return path.Join(of, ProjectDir, "manifest.yaml")
+		return path.Join(of, ProjectDir, "manifest.json")
 	}
 	return ""
 }
@@ -195,8 +195,8 @@ func Persisted() []Kept {
 		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectWaivers, ""), ProjectPath(ProjectBaselines, "")}, Place: InProject,
 			WrittenBy: "the project plans", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectPresets, "*") + "*", ProjectPath(ProjectPresets, "*") + "**/*"}, Place: InProject,
-			WrittenBy: "the project plans that copy a preset, after which the project owns it",
-			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as shipped, so an edit shows", Durability: "replaced whole, flushed"},
+			WrittenBy: "the project plans that place a preset: init and preset",
+			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as placed, so an edit shows and is never overwritten", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectManifest, ""), ProjectPath(ProjectManifest, "**")}, Place: InProject,
 			WrittenBy: "the project plans, or a person", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectReport, "")}, Place: InProject, WrittenBy: "report",

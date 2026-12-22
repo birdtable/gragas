@@ -38,15 +38,20 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 	}
 	s.data = rep
 	if check {
-		return s.presetChecked(rep)
+		return s.presetChecked(rep, "what the rulebook makes")
 	}
-	s.applied = applyGiven(c)
-	code := s.ruleChange(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+	return s.presetWritten(ctx, c, rep, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		return coreapi.Preset(ctx, w, ask)
 	})
+}
+
+// presetWritten runs the change that writes the preset files of rep, and says
+// in the run's document which it wrote. The document is made after the run
+// ends: only a run that ended done wrote its files.
+func (s *session) presetWritten(ctx context.Context, c *cobra.Command, rep coreapi.PresetReport, change func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error)) int {
+	s.applied = applyGiven(c)
+	code := s.ruleChange(ctx, c, nil, change)
 	if s.applied && code == exit.Done {
-		// the document is made after the run ends: only a run that ended done
-		// wrote its files
 		for i, f := range rep.Files {
 			if f.State == coreapi.PresetDiffers {
 				rep.Files[i].State = coreapi.PresetWritten
@@ -57,12 +62,12 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 	return code
 }
 
-// presetChecked ends a --check: done with the count when every file is what the
-// book makes, otherwise findings, each differing file named with where it
+// presetChecked ends a --check: done with the count when every file is than,
+// what it is held to in words, otherwise findings, each differing file named with where it
 // first differs. Each tool of hand_written_presets is named as hand-written,
 // and each file the project owns as the project's, for neither is compared
 // nor counted.
-func (s *session) presetChecked(rep coreapi.PresetReport) int {
+func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 	var lead []model.Block
 	for _, tool := range rep.HandWritten {
 		lead = append(lead, model.Note{Text: tool + ": hand-written (hand_written_presets), so not compared"})
@@ -72,9 +77,14 @@ func (s *session) presetChecked(rep coreapi.PresetReport) int {
 	}
 	n := 0
 	for _, f := range rep.Files {
-		if f.State == coreapi.PresetDiffers {
+		switch f.State {
+		case coreapi.PresetDiffers:
 			n++
-			lead = append(lead, model.Note{Text: f.Path + ": differs from what the rulebook makes: " + f.First})
+			lead = append(lead, model.Note{Text: f.Path + ": differs from " + than + ": " + f.First})
+		case coreapi.PresetDropped:
+			n++
+			lead = append(lead, model.Note{Text: f.Path + ": " + f.First})
+		case coreapi.PresetSame, coreapi.PresetWritten:
 		}
 	}
 	if n == 0 {
@@ -88,16 +98,13 @@ func (s *session) presetChecked(rep coreapi.PresetReport) int {
 // compare, failed for any other.
 func (s *session) presetNotReady(err error) int {
 	var findings *coreapi.FindingsError
-	var noPreset *coreapi.NoLintPreset
-	var joinErr *coreapi.LintJoinError
+	var stop *model.PresetStop
 	var unapproved *coreapi.UnapprovedPlugin
 	switch {
 	case errors.As(err, &unapproved):
 		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas plugin approve " + unapproved.Ref.Name + "@" + unapproved.Ref.Version})
-	case errors.As(err, &noPreset):
-		return s.end(ending{word: model.NotReady, what: err.Error() + ": pin a release that makes it, or install the plugin that does", next: "gragas plugin add <folder>"})
-	case errors.As(err, &joinErr):
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: "edit " + coreapi.ProjectLintOverrides + ", then run gragas preset"})
+	case errors.As(err, &stop):
+		return s.end(ending{word: stop.Word, what: stop.Why, next: stop.Next})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.end(ending{word: model.NotReady, what: err.Error() + ". preset writes a rulebook's presets", next: "gragas init"})
 	case errors.Is(err, coreapi.ErrNoPlugin):
@@ -114,8 +121,8 @@ func (s *session) presetNotReady(err error) int {
 	return s.end(ending{word: model.Failed, what: "the presets could not be made: " + err.Error(), steps: model.StepsOf(err)})
 }
 
-// presetProject is preset in a project: the lint file made from the lock's
-// release and lint/project.yml, written on --apply, compared under --check.
+// presetProject is preset in a project: the files the lock's release places
+// there, written on --apply, compared under --check.
 func (s *session) presetProject(ctx context.Context, c *cobra.Command, check bool) int {
 	k := kitSession{s}
 	here, err := s.p.World.Tree.Open("")
@@ -127,37 +134,19 @@ func (s *session) presetProject(ctx context.Context, c *cobra.Command, check boo
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}
 	pask := k.projectAsk(string(here))
-	m, err := coreapi.ReadProjectPreset(ctx, world, string(here), pinPath, pask)
+	rep, version, err := coreapi.ProjectPresetCheck(ctx, world, string(here), pinPath, pask)
 	if err != nil {
 		return s.presetNotReady(err)
 	}
-	rep := coreapi.ProjectPresetReport(m)
 	s.data = rep
 	if check {
-		return s.presetProjectChecked(m)
+		return s.presetChecked(rep, "what release "+version+" places")
 	}
-	s.applied = applyGiven(c)
-	code := s.ruleChange(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+	return s.presetWritten(ctx, c, rep, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, "preset")
 		if err != nil {
 			return nil, nil, err
 		}
 		return coreapi.PresetProject(ctx, w, ask, string(here), pinPath, pask)
 	})
-	if s.applied && code == exit.Done && m.State == coreapi.PresetDiffers {
-		rep.Files[0].State = coreapi.PresetWritten
-		s.data = rep
-	}
-	return code
-}
-
-// presetProjectChecked ends a --check in a project: done when the lint file is
-// what the release and lint/project.yml make, otherwise findings naming the
-// first line that differs and whether it lies inside a slot.
-func (s *session) presetProjectChecked(m coreapi.ProjectPreset) int {
-	if m.State != coreapi.PresetDiffers {
-		return s.end(ending{word: model.Done, what: "1 preset file compared, none differs"})
-	}
-	note := model.Note{Text: m.Path + ": differs from what release " + m.Release + " and " + coreapi.ProjectLintOverrides + " make: " + m.First}
-	return s.end(ending{word: model.Findings, what: "1 of 1 preset file differs", next: "gragas preset --apply"}, note)
 }

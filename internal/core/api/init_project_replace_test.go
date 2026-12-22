@@ -52,9 +52,9 @@ func heldFiles(t *testing.T, w *porttest.World, root model.Root) map[string]stri
 // Risk: a pin lost with nothing said of it, or a key dropped in silence.
 func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	t.Parallel()
-	const state = "format: 2\n# kept\n"
+	const state = `{"format": 1, "kept": true}` + "\n"
 	w, root, f := pinnedByHand(t, sourceTree(), map[string]string{
-		".gragas/pin.json": handPin(porttest.TreeSum(sourceTree())), ".gragas/state.yaml": state,
+		".gragas/pin.json": handPin(porttest.TreeSum(sourceTree())), ".gragas/state.json": state,
 	})
 	before := heldFiles(t, w, root)
 	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
@@ -85,8 +85,8 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	if err != nil || lock.Version != "0.9.0" {
 		t.Errorf("the lock written = %+v, %v", lock, err)
 	}
-	if now[".gragas/state.yaml"] != state {
-		t.Errorf("the state file is now %q", now[".gragas/state.yaml"])
+	if now[".gragas/state.json"] != state {
+		t.Errorf("the state file is now %q", now[".gragas/state.json"])
 	}
 }
 

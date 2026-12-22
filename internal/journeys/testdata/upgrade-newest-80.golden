@@ -14,6 +14,9 @@ What changes
   rule std.errors.2: should to must
   rule std.errors.3: active to retired
 
+Consumer actions
+  none is known: release 1.0.0 ships no changelog.json
+
 What is written where
   .gragas/pin.json: release 1.0.0 and its content_hash
   .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest

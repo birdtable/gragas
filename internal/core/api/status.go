@@ -47,6 +47,8 @@ type StatusAsk struct {
 	// the state file; nil asks nothing, and the file is then not taken as this
 	// machine's own.
 	OpenHistory func() (port.History, error)
+	// Releases reads a release pin's bundle from the cache.
+	Releases Releases
 }
 
 // StatusAt finds the project the working folder start is in, with the pin at
@@ -69,11 +71,17 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
 		return none, projectNotReady(err)
 	}
-	rep, err := pinnedBook(ctx, p, l, "")
+	rep, got, err := projectBook(ctx, p, l, ProjectAsk{Releases: ask.Releases})
 	if err != nil {
 		return none, err
 	}
-	grid, err := proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Contracts))
+	var grid model.ProofGrid
+	proofs := true
+	if got != nil {
+		grid, proofs, err = releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Contracts))
+	} else {
+		grid, err = proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Contracts))
+	}
 	if err != nil {
 		return none, fmt.Errorf("read the proof grid: %w", err)
 	}
@@ -82,7 +90,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 		return none, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}
 	in := project.StatusInput{
-		Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine,
+		Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs,
 	}
 	if ask.Files.State != "" {
 		in.StatePath = path.Join(l.Folder, ask.Files.State)

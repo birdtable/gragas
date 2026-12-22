@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -30,7 +31,25 @@ func TestMain(m *testing.M) {
 	if code, ok := blockedChild(); ok {
 		os.Exit(code)
 	}
-	os.Exit(configtest.Main(m))
+	os.Exit(configtest.Main(letGo{m}))
+}
+
+// letGo is the package's tests and then one look at what they left: a store
+// that is closed has removed its private folder and let go of its lock, so
+// none is there when the run ends. Risk: a store no one closes, which a system
+// that removes open files hides and Windows ends the run on, with no test
+// named. Planted: a rulebook loaded through main's store with its handle
+// closed and the store left open (red here on Linux too).
+type letGo struct{ m *testing.M }
+
+func (l letGo) Run() int {
+	code := l.m.Run()
+	left, err := filepath.Glob(filepath.Join(os.TempDir(), "gragas-work*", "store-*[0-9a-f]"))
+	if err == nil && len(left) == 0 {
+		return code
+	}
+	fmt.Fprintf(os.Stderr, "the tests ran, and a store was not closed: its folder is still there: %q (%v)\n", left, err)
+	return max(code, 1)
 }
 
 // newTree is a Tree that is closed when t ends, before t's temporary folders

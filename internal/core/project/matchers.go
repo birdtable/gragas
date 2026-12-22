@@ -52,6 +52,17 @@ var ErrMatcher = errors.New("the tag matcher is refused")
 type Matchers struct {
 	rows  []Matcher
 	globs []pathglob.Glob // a row's glob, by its place in rows; zero for a named one
+	// declares is the tag of each part and kind by the name a project declares
+	// it with (part:go, kind:cli).
+	declares map[string]string
+}
+
+// Declaring is m that also gives a package the tag of each name of declares it
+// declares, where no matcher gave it: a part and a kind are the project's own
+// word, as check reads them, and need no matcher.
+func (m Matchers) Declaring(declares map[string]string) Matchers {
+	m.declares = declares
+	return m
 }
 
 // NewMatchers judges rows: each has a tag, a kind of evidence that is one of the
@@ -80,4 +91,12 @@ func NewMatchers(rows []Matcher) (Matchers, error) {
 		}
 	}
 	return m, nil
+}
+
+// PathGlob is Glob over pathglob's grammar, the matcher check judges a path
+// with: the project's own folder ("") matches what matches no folder at all
+// (**), and a glob outside the grammar matches nothing.
+func PathGlob(glob, at string) bool {
+	g, err := pathglob.Parse(glob)
+	return err == nil && g.Match(at)
 }

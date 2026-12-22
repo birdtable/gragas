@@ -55,8 +55,30 @@ func upMoved(t *testing.T, waivers string) upProject {
 // "" for one that is not there.
 func upFiles(w *porttest.World) map[string]string {
 	out := map[string]string{}
-	for _, p := range []string{pinFile, upLock, upState, upWaivers, format.ProjectHistoryFile} {
+	for _, p := range []string{pinFile, upLock, upState, upWaivers, format.ProjectHistoryFile, placedAt, ownAt} {
 		out[p], _ = w.File(upRepo, p)
+	}
+	return out
+}
+
+// waiversText is w as gragas writes the waivers file.
+func waiversText(t *testing.T, w model.Waivers) string {
+	t.Helper()
+	b, err := project.RenderWaivers(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// offForm is w with an empty ticket written out, which reads the same and is
+// not how gragas writes the file.
+func offForm(t *testing.T, w model.Waivers) string {
+	t.Helper()
+	text := waiversText(t, w)
+	out := strings.ReplaceAll(text, `"state":"active"}`, `"state":"active","ticket":""}`)
+	if out == text {
+		t.Fatal("no waiver was given a ticket")
 	}
 	return out
 }
@@ -79,7 +101,7 @@ func planned(t *testing.T, w *porttest.World, u upProject) *coreapi.Change {
 // Risk: a pin at one release and a lock at another, or a move with no record.
 func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	t.Parallel()
-	u := upMoved(t, string(project.RenderWaivers(threeWaivers())))
+	u := upMoved(t, waiversText(t, threeWaivers()))
 	w := upWorld(t, u)
 	ch := planned(t, w, u)
 	out := ch.Apply(t.Context(), "")
@@ -98,7 +120,7 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	want.Waivers[0].State = model.WaiverClosed
 	want.Waivers[0].Closed = &model.WaiverClosing{By: testWho, On: "2026-11-22", Why: model.ClosedRedundant}
 	want.Waivers[1].Rule = "std.errors.30"
-	if s := string(project.RenderWaivers(want)); got[upWaivers] != s {
+	if s := waiversText(t, want); got[upWaivers] != s {
 		t.Errorf("the waivers are\n%s\nwant\n%s", got[upWaivers], s)
 	}
 	if !strings.Contains(got[upState], upFrom) {
@@ -117,15 +139,17 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 }
 
 // TestAnUpgradeWritesOnlyWhatTheMoveChanges: a waivers file no waiver of which
-// moves is left as it is, even one laid out by hand, a pin that names the
+// moves is left as it is, even one gragas would write otherwise, a pin that names the
 // release already stays, and a state file git tracks is not written.
 //
 // Risk: an upgrade that rewrites a person's file for nothing.
 func TestAnUpgradeWritesOnlyWhatTheMoveChanges(t *testing.T) {
 	t.Parallel()
-	byHand := "# ours\nformat: 1\nwaivers: []\n"
-	tracked := "format: 2\nwithdrawn: []\n"
-	u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0", files: map[string]string{upWaivers: byHand, upState: tracked},
+	stays := threeWaivers()
+	stays.Waivers = stays.Waivers[2:]
+	other := offForm(t, stays)
+	tracked := `{"format":2,"withdrawn":[]}` + "\n"
+	u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0", files: map[string]string{upWaivers: other, upState: tracked},
 		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			w.SeedRepo(upRepo, porttest.Repo{Index: map[string]string{upState: tracked}})
 		}}
@@ -156,7 +180,7 @@ func TestAnUpgradeWritesOverNoEdit(t *testing.T) {
 	for _, file := range []string{pinFile, upLock, upWaivers, upState} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
-			u := upMoved(t, string(project.RenderWaivers(threeWaivers())))
+			u := upMoved(t, waiversText(t, threeWaivers()))
 			w := upWorld(t, u)
 			armed, edited := false, ""
 			u.ask = func(a *coreapi.ProjectAsk) {
@@ -196,7 +220,7 @@ func TestAnUpgradeWritesOverNoEdit(t *testing.T) {
 // history for one move.
 func TestAnUpgradeAnotherRunMadeFirstIsDone(t *testing.T) {
 	t.Parallel()
-	u := upMoved(t, string(project.RenderWaivers(threeWaivers())))
+	u := upMoved(t, waiversText(t, threeWaivers()))
 	w := upWorld(t, u)
 	first := planned(t, w, u)
 	u.run = "run-2"
@@ -213,13 +237,13 @@ func TestAnUpgradeAnotherRunMadeFirstIsDone(t *testing.T) {
 	}
 }
 
-// TestAnUpgradeRewritesNoWaiversFileLaidOutByHand: a waivers file the move
-// changes a waiver of, with a comment of its own, is refused by its line.
-// Risk: a person's comments lost to a whole-file write.
-func TestAnUpgradeRewritesNoWaiversFileLaidOutByHand(t *testing.T) {
+// TestAnUpgradeRewritesNoWaiversFileOffItsForm: a waivers file the move
+// changes a waiver of, in another form than gragas writes, is refused by its
+// line. Risk: a whole-file write over lines the move does not own.
+func TestAnUpgradeRewritesNoWaiversFileOffItsForm(t *testing.T) {
 	t.Parallel()
-	_, _, r, err := upgraded(t, upMoved(t, "# ours\n"+string(project.RenderWaivers(threeWaivers()))))
-	if err != nil || r == nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), upWaivers+" is not in gragas's own form from line 1") {
-		t.Errorf("got %+v, %v; want it refused at line 1 of %s", r, err, upWaivers)
+	_, _, r, err := upgraded(t, upMoved(t, offForm(t, threeWaivers())))
+	if err != nil || r == nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), upWaivers+" is not in gragas's own form from line") {
+		t.Errorf("got %+v, %v; want %s refused by its line", r, err, upWaivers)
 	}
 }

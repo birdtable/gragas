@@ -76,6 +76,10 @@ type Config struct {
 	// mounted nosuid, or noexec without nosuid, is judged by its owners in
 	// place of refused, in the walk of each program.
 	Mounts []string
+	// LetGo is told of a folder of the releases cache before Discard removes
+	// it, so whoever reads the cache holds it open no longer; nil when nobody
+	// does. An error of it ends the Discard with nothing removed.
+	LetGo func(dir string) error
 }
 
 // Git runs git for one run. Make it with New.

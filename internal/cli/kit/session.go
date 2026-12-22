@@ -181,6 +181,11 @@ type Sources interface {
 	RuleNew(ctx context.Context, cmd Cmd, req model.NewStoredRule) int
 	// RuleEdit plans the change of a rule's statement or strength.
 	RuleEdit(ctx context.Context, cmd Cmd, req model.EditStoredRule) int
+	// RulePromote plans the step of a rule up its life, on a decision.
+	RulePromote(ctx context.Context, cmd Cmd, req model.PromoteStoredRule) int
+	// RuleDemote asks for the reason when it is left out, then plans the rule
+	// back to proposed.
+	RuleDemote(ctx context.Context, cmd Cmd, req model.DemoteStoredRule) int
 	// RuleRetire plans the retirement of a rule, its id kept.
 	RuleRetire(ctx context.Context, cmd Cmd, req model.RetireStoredRule) int
 }
