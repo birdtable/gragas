@@ -10,8 +10,7 @@ entry                            version  result   level  rung  reason
 golangci-lint config: errorlint  2.1.0    pass     pair   1     age not
                                                                 compared: no
                                                                 plugin here
-                                                                writes a preset
-                                                                for it
+                                                                serves it
 golangci-lint config: errorlint  2.2.0    not run  -      -     not in the grid
 
   done       go.errors.1: planned, unproven

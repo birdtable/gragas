@@ -11,8 +11,7 @@ Notices
 lint until reworded; the count only
 falls.
 The rulebook holds no rule yet. Write
-one with `gragas rule new`, or bring
-some in with `gragas import`.
+one with `gragas rule new`.
 
   done       0 rules, 0 findings, 1
   notice

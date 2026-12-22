@@ -1,6 +1,6 @@
 {
   "accepted": [],
-  "contract": "2.2",
+  "contract": "2.3",
   "profile": "docusaurus",
   "renderings": [
     {
@@ -130,8 +130,8 @@
       "omitted": [],
       "path": "handbook/keeping-a-project-current.md",
       "rules": [],
-      "source_hash": "sha256:ca69431424895c992b7deb73202b6e3f2ae7c53da0959a96089cf36a13a69c4c",
-      "written_hash": "sha256:ca69431424895c992b7deb73202b6e3f2ae7c53da0959a96089cf36a13a69c4c"
+      "source_hash": "sha256:96f132d762aa643c992d1924896b6ba017064005b32c8c727cb5f084b0f700b9",
+      "written_hash": "sha256:96f132d762aa643c992d1924896b6ba017064005b32c8c727cb5f084b0f700b9"
     },
     {
       "anchors": [
@@ -158,8 +158,8 @@
       "omitted": [],
       "path": "handbook/pinning-a-release.md",
       "rules": [],
-      "source_hash": "sha256:c62393ff2d565a9be6e2271ff4f7a5d5dd319aa9578a17b9f2a3a374cd317ad8",
-      "written_hash": "sha256:c62393ff2d565a9be6e2271ff4f7a5d5dd319aa9578a17b9f2a3a374cd317ad8"
+      "source_hash": "sha256:8862461212c1dbe6f20cbfd47532d435eb67e5c63c17574df855f42ff92e4ac2",
+      "written_hash": "sha256:8862461212c1dbe6f20cbfd47532d435eb67e5c63c17574df855f42ff92e4ac2"
     },
     {
       "anchors": [
@@ -249,8 +249,8 @@
       "omitted": [],
       "path": "handbook/when-a-run-goes-wrong.md",
       "rules": [],
-      "source_hash": "sha256:8d46586d7f7a2e1392575429f2919d2db1a0bbceef19aedccc5e5215c2c06599",
-      "written_hash": "sha256:8d46586d7f7a2e1392575429f2919d2db1a0bbceef19aedccc5e5215c2c06599"
+      "source_hash": "sha256:00dbaa955d96d7ec2318d6457bc4e833007b0f8325d2d3a76a3ab6c96f8e700c",
+      "written_hash": "sha256:00dbaa955d96d7ec2318d6457bc4e833007b0f8325d2d3a76a3ab6c96f8e700c"
     },
     {
       "attribution": [
