@@ -112,9 +112,10 @@ func (w bodyWriter) list(n markdown.Node) string {
 	return strings.Join(items, between)
 }
 
-// item is the blocks of a list's item. A list that begins with an empty item,
-// or at another number than 1, cannot interrupt a paragraph, so a blank line
-// stands before it even in a tight list.
+// item is the blocks of a list's item. A blank line stands between them, or a
+// host may read a line as part of the block above it, a row of a table among
+// them. In a tight list only a list that can interrupt a paragraph, one that
+// begins with words and at 1 if numbered, follows on the next line.
 func (w bodyWriter) item(nodes []markdown.Node, between string) string {
 	var b strings.Builder
 	for _, n := range nodes {
@@ -122,12 +123,13 @@ func (w bodyWriter) item(nodes []markdown.Node, between string) string {
 		if s == "" {
 			continue
 		}
-		if b.Len() > 0 {
-			if n.Kind == markdown.ListNode && !strings.HasPrefix(s, "- ") && !strings.HasPrefix(s, "1. ") {
-				b.WriteString("\n\n")
-			} else {
-				b.WriteString(between)
-			}
+		interrupts := n.Kind == markdown.ListNode && (strings.HasPrefix(s, "- ") || strings.HasPrefix(s, "1. "))
+		switch {
+		case b.Len() == 0:
+		case interrupts:
+			b.WriteString(between)
+		default:
+			b.WriteString("\n\n")
 		}
 		b.WriteString(s)
 	}
