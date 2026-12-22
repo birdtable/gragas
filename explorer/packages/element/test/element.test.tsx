@@ -157,6 +157,34 @@ describe("the accessibility sweep in a plain host page", () => {
   }
 });
 
+// The two frames the element draws in place of a view.
+describe("the accessibility sweep of the frames with no view", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+
+  const frames = [
+    { state: "missing", attributes: {} },
+    { state: "refused", attributes: { src, view: "nope" } },
+  ] as const;
+
+  for (const { state, attributes } of frames) {
+    for (const theme of themes) {
+      for (const width of [1440, 390]) {
+        test(`${state} in ${theme} at ${String(width)}`, async () => {
+          await page.viewport(width, 900);
+          plainHost();
+          const element = mount({ ...attributes, "data-theme": theme });
+          await expect
+            .poll(() => find(element, `[data-state="${state}"]`))
+            .not.toBeNull();
+          expect(await findings("view", measured)).toEqual([]);
+        });
+      }
+    }
+  }
+});
+
 describe("a light host page on a dark system", () => {
   afterAll(async () => {
     await commands.systemScheme(null);
