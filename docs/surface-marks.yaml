@@ -611,6 +611,12 @@ changes:
     reason: "a release's identity carries the tools whose presets are written by hand: the contract's Rulebook gains HandWrittenPresets. Experimental."
   - step: "9c50b4ca07662cc34ee5b35848de9ea04e9c9872f53a3835ef47ef53670d2d3c"
     reason: "a release's term says it is retired: the contract's Term gains Status, of the new type TermStatus. Experimental."
+  - step: "c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b"
+    reason: "model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental."
+  - step: 8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be
+    reason: "rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same"
+  - step: "542479adad051ec5acb0ad64282915479d317794ace273307231c1abb5a30240"
+    reason: "rule promote and rule demote over the tables: model gains PromoteStoredRule and DemoteStoredRule, RuleRefused gains NotReady, and core/api gains PlanRulePromote and PlanRuleDemote. Experimental."
   - step: "0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf"
     reason: "model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental."
   - step: d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559
@@ -637,3 +643,5 @@ changes:
     reason: "model.ChangelogRelease declares Version and Date apart, since Version alone may decide: which releases an upgrade lists the consumer actions of. The fields and their types stay. Experimental."
   - step: "02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5"
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
+  - step: "aff920fa9602770bae06e3b5ef39e458ed4c2e3db1b35780e7f610aacadf25c7"
+    reason: "the joined surface of rule promote and demote with what the drain carries; each one's own step above says what it changes. Experimental."

@@ -10,7 +10,7 @@
     },
     {
       "command": "rule",
-      "covers": ["rule edit", "rule new", "rule retire"],
+      "covers": ["rule demote", "rule edit", "rule new", "rule promote", "rule retire"],
       "seed": "tables",
       "args": ["rule", "new", "--concern", "go.errors", "--statement", "Return errors, do not panic.", "--strength", "must", "--apply"],
       "points": 6

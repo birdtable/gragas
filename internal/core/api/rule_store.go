@@ -55,6 +55,8 @@ type ruleTarget struct {
 	kind  string
 	argv  []string
 	owner *string
+	// decision is the slug of the decision a step stands on, "" for none.
+	decision string
 }
 
 // ruleChange is a plan before it is numbered: its command's words and its
