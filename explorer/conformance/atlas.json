@@ -155,7 +155,6 @@
       "markdown": {
         "pages": ["rules/*.md"],
         "cant": {
-          "anatomy": "the page has no reasoning and no examples",
           "bindings": "the page names each binding's tool and no entry, rung, run point or remedy",
           "proof-grid": "the page draws no proof grid",
           "history": "the page has no history",

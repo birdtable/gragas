@@ -49,7 +49,7 @@ func markdownChecks() []markdownSays {
 		{"rules", "no-rules", "tags/owner~docs.md", []string{"No rule in force is filed under this tag."}, nil},
 		{"rules", "no-rules", "nav.md", []string{"](handbook/"}, nil},
 		{"rules", "marks", "tags/owner~web.md", []string{"](../rules/go.errors.3.md)", "planned", "trial"}, nil},
-		{"rule", "anatomy", "rules/go.errors.1.md", []string{"Wrap an error with its cause.", "Strength: must", "Status: active", "Owner: owner:platform"}, []string{"The cause says where it began."}},
+		{"rule", "anatomy", "rules/go.errors.1.md", []string{"Wrap an error with its cause.", "Strength: must", "Status: active", "Owner: owner:platform", "A wrapped error still answers errors.Is for its cause.", `return fmt.Errorf("open the file: %w", err)`}, nil},
 		{"rule", "bindings", "rules/go.errors.1.md", []string{"Enforced by: review"}, []string{"Is the cause kept?"}},
 		{"rule", "bindings", "rules/go.errors.1.md", nil, []string{"wrapcheck-cause", "Rung", "rung", "deploy", "Wrap it where it returns."}},
 		{"rule", "history", "rules/go.errors.1.md", nil, []string{"release-steward", "2026-01-03", "promote"}},
@@ -166,10 +166,9 @@ func markdownPages(t *testing.T) map[string]string {
 		"rules.jsonl": `{"rule_id":"go.errors.3","statement":"Name the failed step.","strength":"must","status":"trial","origin":"authored"}`,
 		"tags.jsonl": `{"tag_id":"owner:web","dimension_id":"owner","description":"The web team."}` + "\n" +
 			`{"tag_id":"owner:docs","dimension_id":"owner","description":"The docs team."}`,
-		"rule_tags.jsonl":      `{"rule_id":"go.errors.3","tag_id":"owner:web"}`,
-		"rule_reasoning.jsonl": `{"rule_id":"go.errors.1","definition":"The cause says where it began.","pros":[],"cons":[]}`,
-		"decisions.jsonl":      `{"decision_id":"wrap-errors","title":"Wrap errors","text":"A cause is kept.","who":"maintainers","decided_on":"2026-01-02","cited_sources":["wrapping"],"cited_rules":["go.errors.1"],"cited_bindings":[],"rejected":[]}`,
-		"terms.jsonl":          `{"term_id":"cause","definition":"The error an error came from.","literal":"errors.Unwrap","status":"active"}`,
+		"rule_tags.jsonl": `{"rule_id":"go.errors.3","tag_id":"owner:web"}`,
+		"decisions.jsonl": `{"decision_id":"wrap-errors","title":"Wrap errors","text":"A cause is kept.","who":"maintainers","decided_on":"2026-01-02","cited_sources":["wrapping"],"cited_rules":["go.errors.1"],"cited_bindings":[],"rejected":[]}`,
+		"terms.jsonl":     `{"term_id":"cause","definition":"The error an error came from.","literal":"errors.Unwrap","status":"active"}`,
 		"tools.jsonl": `{"tool_id":"review","description":"A person reviews the change.","hand_written_presets":false}` + "\n" +
 			`{"tool_id":"vet","description":"The compiler's own checks.","hand_written_presets":false}`,
 		"example_pairs.jsonl": `{"rule_id":"go.errors.1","number":1,"target":"source"}`,
@@ -195,6 +194,9 @@ func markdownPages(t *testing.T) map[string]string {
 	}
 	for name, row := range more {
 		writeIn(t, dir, name, row+"\n")
+	}
+	if err := os.CopyFS(filepath.Join(dir, "pairs"), os.DirFS(filepath.Join("testdata", "docs-export", "pairs"))); err != nil {
+		t.Fatal(err)
 	}
 	// the rows above are written by hand: this puts each in its canonical form
 	if code, said := run("validate", "--apply"); code != 0 {

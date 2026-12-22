@@ -17,7 +17,7 @@ import (
 // helper of this package, and is not on the list is red, and so is a line that names no such test.
 
 // goldenReaders are the calls that read a golden: the shared module's uitest.Golden and this package's two.
-func goldenReaders() []string { return []string{"Golden", "matchesGolden", "goldenOf"} }
+func goldenReaders() []string { return []string{"Golden", "FileIn", "matchesGolden", "goldenOf"} }
 
 // goldenTestsIn returns, sorted, the names of the Test functions in the source files (name to text) that
 // read a golden, following calls to this package's own functions.

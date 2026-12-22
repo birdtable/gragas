@@ -65,7 +65,7 @@ func readDocs(ctx context.Context, p port.Ports, ask docsAsk) (want docsWanted, 
 	if err != nil {
 		return docsWanted{}, nil, err
 	}
-	pages, bad, err := DocsPages(ctx, rb, profile, chapters...)
+	pages, bad, err := DocsPages(ctx, rb, profile, src.pairs, chapters...)
 	if err != nil {
 		return docsWanted{}, nil, maskErr(src.names, docsNotReady("%w", err))
 	}

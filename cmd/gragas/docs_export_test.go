@@ -47,7 +47,7 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 		if err != nil || len(bad) != 0 {
 			t.Fatalf("%s: %v %v", c.profile, bad, err)
 		}
-		pages, bad, err := coreapi.DocsPages(t.Context(), rb, profile)
+		pages, bad, err := coreapi.DocsPages(t.Context(), rb, profile, nil)
 		if err != nil || len(bad) != 0 {
 			t.Fatalf("%s: %v %v", c.profile, bad, err)
 		}
@@ -75,7 +75,7 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 	if err != nil || len(bad) != 0 {
 		t.Fatal(bad, err)
 	}
-	pages, bad, err := coreapi.DocsPages(t.Context(), rb, profile)
+	pages, bad, err := coreapi.DocsPages(t.Context(), rb, profile, nil)
 	if err != nil || len(bad) != 0 {
 		t.Fatal(bad, err)
 	}

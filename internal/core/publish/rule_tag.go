@@ -15,6 +15,8 @@ type ruleSource struct {
 	ReplacedBy string
 	Fields     []docsValue
 	Credits    []string
+	Why        ruleReason
+	Pairs      []model.RulePair
 }
 
 type docsValue struct {
@@ -32,7 +34,8 @@ FROM rules r JOIN rule_standing s USING (rule_id) ORDER BY r.rule_id`,
 	}
 	pages := []model.DocsPage{}
 	for _, r := range rows {
-		src := ruleSource{Rule: r[0], ReplacedBy: r[1], Standing: standingOf(r[2:]), Credits: b.credits[r[0]]}
+		src := ruleSource{Rule: r[0], ReplacedBy: r[1], Standing: standingOf(r[2:]), Credits: b.credits[r[0]],
+			Why: b.reasons[r[0]], Pairs: b.pairs[r[0]]}
 		b.ruled = append(b.ruled, src)
 		page, err := b.rulePage(src)
 		if err != nil {
@@ -53,6 +56,8 @@ func standingOf(cells []string) docsStanding {
 func (b *docsBook) rulePage(src ruleSource) (model.DocsPage, error) {
 	listed := model.Rendering{Rules: []model.RenderingRule{{Rule: src.Rule, Standing: src.Standing.Word}}}
 	if src.ReplacedBy != "" {
+		// the page shows neither, so its source holds neither
+		src.Why, src.Pairs = ruleReason{}, nil
 		to, err := docsPath("rules", src.ReplacedBy)
 		if err != nil {
 			return model.DocsPage{}, err
@@ -84,7 +89,11 @@ func (b *docsBook) rulePage(src ruleSource) (model.DocsPage, error) {
 	if list.Len() > 0 {
 		text += "\n" + list.String()
 	}
-	page, err := b.page("rules", src.Rule, text, src.rows(), listed, src.Credits)
+	explained, err := explanation(src.Why, src.Pairs)
+	if err != nil {
+		return model.DocsPage{}, err
+	}
+	page, err := b.page("rules", src.Rule, text+explained, src.rows(), listed, src.Credits)
 	if len(title) > 0 {
 		page.Title = strings.Join(title, ", ")
 	}
@@ -126,7 +135,7 @@ func (s ruleSource) rows() []any {
 	for i, f := range s.Fields {
 		fields[i] = []any{f.Field, f.Place, docsValues(f.Values)}
 	}
-	return []any{s.Rule, docsValues(s.Standing.words()), s.ReplacedBy, fields, docsValues(s.Credits)}
+	return []any{s.Rule, docsValues(s.Standing.words()), s.ReplacedBy, fields, docsValues(s.Credits), s.Why.reasonRows(), pairRows(s.Pairs)}
 }
 
 // listField answers whether a field may hold several values, so that a host
