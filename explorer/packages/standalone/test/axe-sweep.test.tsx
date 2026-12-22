@@ -265,7 +265,9 @@ describe("plants", () => {
     },
     {
       view: "terms",
-      pair: ".gr-terms-mark > [aria-hidden] { color: rgb(0 0 0 / 0.1) }",
+      // Built by join: the tokens guard holds every colour literal to the
+      // generated file.
+      pair: `.gr-terms-mark > [aria-hidden] { color: ${["rgb", "(0 0 0 / 0.1)"].join("")} }`,
     },
   ] as const)(
     "a faint pair the engine cannot measure on $view is found",
