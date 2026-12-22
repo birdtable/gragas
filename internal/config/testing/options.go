@@ -37,7 +37,7 @@ const VacuousCheckVar = "VACUOUS_CHECK"
 // No credential name, GOAUTH, NETRC or GOFLAGS, is ever kept, nor GOPRIVATE:
 // a test's go never fetches (supply.install.10).
 func options(keep ...string) []testenv.Option {
-	names := append([]string{noWorkspaceVar, ReleasesVar}, keep...)
+	names := append([]string{noWorkspaceVar, ReleasesVar, MeasureMachineVar}, keep...)
 	return []testenv.Option{testenv.Keep(names...), testenv.GoOffline()}
 }
 
@@ -50,6 +50,12 @@ func options(keep ...string) []testenv.Option {
 // pinned imports packages whose own tests import this one;
 // TestTheTestsKeepTheReleasesVar holds the two names equal.
 const ReleasesVar = "GRAGAS_DEV_RELEASES"
+
+// MeasureMachineVar is config's MeasureMachineVar, which starts the measure of
+// the store at scale and says whose floor it is held to. It is written here,
+// not imported, since this package imports nothing of the module;
+// TestTheTestsKeepTheMeasuresMachine holds the two names equal.
+const MeasureMachineVar = "GRAGAS_MEASURE_MACHINE"
 
 // noWorkspaceVar is the one go setting gragas keeps beside testenv.GoOffline,
 // set to off before testenv.Main : no workspace, so a

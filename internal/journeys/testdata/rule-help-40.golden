@@ -25,8 +25,9 @@ gragas  v1.2.3 (abc1234) go<version>
   COMMANDS
 
     edit <id> [--flags]  Change a rule's
-                         statement or
-                         strength
+                         statement,
+                         strength, owner
+                         or dates
     new [--flags]        Add a draft
                          rule to a
                          concern
