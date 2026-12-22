@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8204423785e122cec4f4e7327dd727d49b438d072c6aa745395404a4d6dc1334`
+Listing digest: `sha256:cbdd1ad954dfb530dcac37ad8e6d147265c0f23bc89526ffa477fa43ac9bed5f`
 
-Listing sum: `bb9735106fa9dcab71a28975b8d9e16127b936357361576be9724a4fce7b0ec4`
+Listing sum: `998f4f493b1074a90562c76f43a171f43b6db89a16180b2d4322e897354dd594`
 
 ## internal/port
 
@@ -412,7 +412,7 @@ Listing sum: `bb9735106fa9dcab71a28975b8d9e16127b936357361576be9724a4fce7b0ec4`
 - `ExplainedBinding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
 - `ExplainedCell` (type) **experimental**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
 - `ExplainedRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
-- `Extends` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; ContentHash Digest `json:"content_hash,omitempty"`} `` - Extends is a parent rulebook at a pin.
+- `Extends` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; SourceRefused bool `json:"-"`; ContentHash Digest `json:"content_hash,omitempty"`} `` - Extends is a parent rulebook at a pin.
 - `Failed` (const) **experimental**: `Word = "failed"` - The eight closing words.
 - `Failure` (type) **experimental**: `struct{}` - A Failure is the engine itself failing: an unreadable settings file, a child that dies, a torn journal.
 - `Failure.Kind` (method) **experimental**: `func() Kind` - Kind is how it failed.
@@ -2040,3 +2040,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
 - step `6fc644520348ba5c888d7eff49e03e206b83c6b2d886c7427c36dbbc58e7eeb6` a bundle's extends names where the parent's release is fetched from: the contract's RulebookExtends gains Source, and model.PortableSource says which addresses a release carries. Experimental.
+- step `ddf81a38cb6697fd93c03df98ac7909313b48264a2b6b3c159b09e4766d2c6d0` model.Extends gains SourceRefused, set when a bundle names a source in a form no release carries. Experimental.

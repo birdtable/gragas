@@ -605,3 +605,5 @@ changes:
     reason: "ProveLink says whether an earlier result stands, experimental"
   - step: "6fc644520348ba5c888d7eff49e03e206b83c6b2d886c7427c36dbbc58e7eeb6"
     reason: "a bundle's extends names where the parent's release is fetched from: the contract's RulebookExtends gains Source, and model.PortableSource says which addresses a release carries. Experimental."
+  - step: "ddf81a38cb6697fd93c03df98ac7909313b48264a2b6b3c159b09e4766d2c6d0"
+    reason: "model.Extends gains SourceRefused, set when a bundle names a source in a form no release carries. Experimental."

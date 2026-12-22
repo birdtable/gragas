@@ -109,7 +109,11 @@ func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 	rel, err := parentBundle(ctx, p, rs, book)
 	// a pin whose hash is in no form stays refused as it is
 	if unnamed && pin.formRefused("") == nil && notThere(err) {
-		return model.Resolved{}, &ParentError{Err: err, Msg: "parent not fetched: the release names no source for its parent " + pin.rulebook + " " + pin.version +
+		other := ""
+		if !errors.Is(err, port.ErrNotFetched) {
+			other = "the releases cache holds it under another fingerprint than the pin's, and "
+		}
+		return model.Resolved{}, &ParentError{Err: err, Msg: "parent not fetched: " + other + "the release names no source for its parent " + pin.rulebook + " " + pin.version +
 			": a release carries an https:// or ssh:// address, and its rulebook gave none"}
 	}
 	if err != nil {

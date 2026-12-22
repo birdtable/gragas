@@ -17,6 +17,7 @@ import (
 // under a listed one is not listed again.
 func bundleDoesNotHold() map[string]string {
 	return map[string]string{
+		"Book.Identity.Extends.SourceRefused": "set only by a read of a bundle whose source is in another form",
 		// Derived by a load, or held by a book loaded from tables alone.
 		"Book.Rules[].Standing": "derived from the grid, not written by the owners",
 		"Book.Rules[].Tags":     "held by a book loaded from tables, whose tags build the bundle's structure",
