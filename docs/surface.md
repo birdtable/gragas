@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b8e778c72a41cda461fdecfc1fcdc873847b50a79f310410c08917639565ce0c`
+Listing digest: `sha256:893626cd760be16da6dfbbb850fa346510be9db3ac39682ca95deec4482bd233`
 
-Listing sum: `8c568ac46a5394e8a3116aac8e004cd6ef37ad7f9007712616e05d37b3d0ac8a`
+Listing sum: `f8e41899f246cec0ef2330b5d529c918ee99c84d5803ca6184740ccef1e495ba`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `8c568ac46a5394e8a3116aac8e004cd6ef37ad7f9007712616e05d37b3d0ac8a`
 
 ## internal/model
 
-803 exported names.
+806 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -492,6 +492,9 @@ Listing sum: `8c568ac46a5394e8a3116aac8e004cd6ef37ad7f9007712616e05d37b3d0ac8a`
 - `GateProofNoPair` (const) **experimental**: `GateKind = "binding with no pair"` - GateProofNoPair is a binding below rung 6 with no example pair to be proven on.
 - `GateProofNotRun` (const) **experimental**: `GateKind = "proof not run"` - GateProofNotRun is a cell of a binding that was not run, with its reason, or a version of the tested set the binding has no cell for.
 - `GateRefused` (const) **experimental**: `GateKind = "plugin refused an entry"` - GateRefused is an entry the plugin of its tool refused to write into a preset: the plugin's first refusal of the run.
+- `GateRenderingEdited` (const) **experimental**: `GateKind = "rendering-edited"` - GateRenderingEdited is one whose hash is not the one that was written.
+- `GateRenderingMissing` (const) **experimental**: `GateKind = "rendering-missing"` - GateRenderingMissing is one the manifest lists and the project does not hold.
+- `GateRenderingStale` (const) **experimental**: `GateKind = "rendering-stale"` - GateRenderingStale is an exported file the rendering manifest lists whose source moved since it was written.
 - `GateRestarted` (const) **experimental**: `GateKind = "branch made before a restart"` - GateRestarted is a branch made before the base ref's history began again at a restart: its lines hold to a history the base no longer has, and it is made again from the restart.
 - `GateRewritten` (const) **experimental**: `GateKind = "history rewritten"` - GateRewritten is a line of the merge base's history.jsonl that is no longer where it was, byte for byte: removed, rewritten or moved.
 - `GateTierContract` (const) **experimental**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs.
@@ -2127,3 +2130,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c2d9b0f18c65262a65938cb6fb1236b13d43b849b0aad7092bb6235451ee7f69` the joined surface of contract 2.1 with the upstream list of a tool; each one's own step above says what it changes. Experimental.
 - step `3685d7330aac3b82e28c0315d3b5b93ac6c3d17ab14b7fabd208a4e65c37556a` a project's own checks: model.HeldRow and HeldState, ProjectCheck.ProjectChecks and HeldByOwnCheck, the gate kind project-check-missing and config.ProjectChecks, the checks file. Experimental.
 - step `9c706b3de48c8cc356656c34a6b33e78678feab414c277b687744460c595060a` model.PluginApproval.PresetMore, the further preset files an approval covers. Experimental.
+- step `6c8d8dd587f339d84c11c60947297c41ff621acdc7fc593b6d93af973e13e930` model.GateRenderingStale, GateRenderingEdited and GateRenderingMissing, the finding kinds of exported files. Experimental.

@@ -138,8 +138,16 @@
   },
   "renderings": [
     {
+      "path": "AGENTS.md",
+      "state": "missing"
+    },
+    {
       "path": "REVIEW.md",
       "state": "edited"
+    },
+    {
+      "path": "docs/handbook.md",
+      "state": "stale"
     }
   ],
   "run_time": "2026-11-13T09:00:00Z",

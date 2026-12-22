@@ -44,6 +44,12 @@ func projectText(k model.GateKind) string {
 		return "A waivers or baselines file of an earlier gragas is no longer read"
 	case model.GateProjectCheckMissing:
 		return "A check the project names as its own for a rule is not where it says, or names no rule of the project"
+	case model.GateRenderingStale:
+		return "An exported file's source moved since the file was written"
+	case model.GateRenderingEdited:
+		return "An exported file does not have the hash it was written with"
+	case model.GateRenderingMissing:
+		return "An exported file the rendering manifest lists is gone"
 	default:
 		return ""
 	}

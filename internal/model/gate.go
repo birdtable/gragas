@@ -241,6 +241,16 @@ const (
 	// nothing: the script or the wiring it names is not there, or the project
 	// has no such rule.
 	GateProjectCheckMissing GateKind = "project-check-missing"
+	// GateRenderingStale is an exported file the rendering manifest lists
+	// whose source moved since it was written.
+	GateRenderingStale GateKind = "rendering-stale"
+	// GateRenderingEdited is one whose hash is not the one that was written.
+	// A file that is edited and stale at once is this one finding: the
+	// person's own change has to be seen first.
+	GateRenderingEdited GateKind = "rendering-edited"
+	// GateRenderingMissing is one the manifest lists and the project does not
+	// hold.
+	GateRenderingMissing GateKind = "rendering-missing"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -249,7 +259,8 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
+		GateRenderingStale, GateRenderingEdited, GateRenderingMissing}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

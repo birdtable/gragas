@@ -669,3 +669,5 @@ changes:
     reason: "a project's own checks: model.HeldRow and HeldState, ProjectCheck.ProjectChecks and HeldByOwnCheck, the gate kind project-check-missing and config.ProjectChecks, the checks file. Experimental."
   - step: "9c706b3de48c8cc356656c34a6b33e78678feab414c277b687744460c595060a"
     reason: "model.PluginApproval.PresetMore, the further preset files an approval covers. Experimental."
+  - step: "6c8d8dd587f339d84c11c60947297c41ff621acdc7fc593b6d93af973e13e930"
+    reason: "model.GateRenderingStale, GateRenderingEdited and GateRenderingMissing, the finding kinds of exported files. Experimental."
