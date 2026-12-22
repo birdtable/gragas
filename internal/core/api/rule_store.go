@@ -203,11 +203,20 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, ask model.ChangeAsk, who 
 // open in the journal, and recover rolls it back. A roll-back that fails is
 // joined to the cause.
 func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *model.RuleStorePlan) error {
+	return applyWrites(ctx, p, root, journalled{kind: "rule", command: plan.Command, plan: string(plan.Digest)}, plan.Writes)
+}
+
+// journalled is what the file journal keeps of a run of writes: the kind that
+// names the run, its command and the digest of its plan.
+type journalled struct{ kind, command, plan string }
+
+// applyWrites writes each file of writes in one run of the file journal.
+func applyWrites(ctx context.Context, p port.Ports, root model.Root, said journalled, writes []model.RuleWrite) error {
 	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("apply the rule plan: %w", err)
+		return fmt.Errorf("apply the %s plan: %w", said.kind, err)
 	}
-	before := make([][]byte, len(plan.Writes))
-	for i, w := range plan.Writes {
+	before := make([][]byte, len(writes))
+	for i, w := range writes {
 		cur, err := p.Tree.Read(root, w.Path)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("read %s: %w", w.Path, err)
@@ -217,28 +226,28 @@ func ApplyRuleStore(ctx context.Context, p port.Ports, root model.Root, plan *mo
 		}
 		before[i] = cur
 	}
-	extra, err := apply.ExtraBytes(model.RunExtra{Command: plan.Command, Plan: string(plan.Digest)})
+	extra, err := apply.ExtraBytes(model.RunExtra{Command: said.command, Plan: said.plan})
 	if err != nil {
-		return fmt.Errorf("the rule run could not be journalled: %w", err)
+		return fmt.Errorf("the %s run could not be journalled: %w", said.kind, err)
 	}
-	run := fmt.Sprintf("rule-%d-%s", p.Clock.Now().UnixNano(), digest.Hex([]byte(plan.Command))[:8])
+	run := fmt.Sprintf("%s-%d-%s", said.kind, p.Clock.Now().UnixNano(), digest.Hex([]byte(said.command))[:8])
 	ch, err := p.FileJournal.Begin(root, run, extra)
 	if err != nil {
-		return fmt.Errorf("the rule run could not be journalled: %w", err)
+		return fmt.Errorf("the %s run could not be journalled: %w", said.kind, err)
 	}
-	for i, w := range plan.Writes {
+	for i, w := range writes {
 		if err := writePlanned(ch, w, before[i]); err != nil {
 			err = fmt.Errorf("write %s: %w", w.Path, err)
 			if back := ch.RollBack(); back != nil {
-				err = errors.Join(err, fmt.Errorf("the rule run could not be rolled back: %w", back))
+				err = errors.Join(err, fmt.Errorf("the %s run could not be rolled back: %w", said.kind, back))
 			}
 			return err
 		}
 	}
 	if err := ch.Done(); err != nil {
-		err = fmt.Errorf("the rule run could not be ended: %w", err)
+		err = fmt.Errorf("the %s run could not be ended: %w", said.kind, err)
 		if back := ch.RollBack(); back != nil {
-			err = errors.Join(err, fmt.Errorf("the rule run could not be rolled back: %w", back))
+			err = errors.Join(err, fmt.Errorf("the %s run could not be rolled back: %w", said.kind, back))
 		}
 		return err
 	}

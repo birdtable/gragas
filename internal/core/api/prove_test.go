@@ -86,6 +86,7 @@ func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]
 	p.Facts.Version = version
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Extends = true
+	p.Facts.CodeConfigs = []string{} // the tool runs no config file as code
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=2.0.0 <3.0.0", VersionArgv: []string{"--version"}}}}
 	plan := p.OnPlan
@@ -127,11 +128,12 @@ func seedGridAssets(t *testing.T, w *porttest.World) {
 // sidedSteps is the world's Steps with the run's output by side: proof.Run
 // prepares the good side of a batch first and the bad side second, so an odd
 // runner bound is a good side, answered with nothing, and an even one a bad
-// side, answered with bad.
+// side, answered with bad. scopes is what each runner was bound with.
 type sidedSteps struct {
 	port.Steps
-	bad   string
-	bound int
+	bad    string
+	bound  int
+	scopes []plugin.Scope
 }
 
 func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner, error) {
@@ -140,6 +142,7 @@ func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner
 		return nil, err
 	}
 	s.bound++
+	s.scopes = append(s.scopes, sc)
 	out := ""
 	if s.bound%2 == 0 {
 		out = s.bad

@@ -39,14 +39,17 @@ func (w proveWriting) ready(jobs []proof.Job, chosen map[model.RuleID]bool, out 
 // links names in out the planned jobs that link a folder, and leaves out
 // those the level does not allow: at the isolated level what a tool loads
 // from the project can read and write this account's files and use the
-// network, so it is run only when the person named the level. What grid holds
-// for a case left out stays in the plan's kept cells, as it was: a run takes
-// no result away that it did not make again.
+// network, so it is run only when the person named the level. The same holds
+// for a tool whose plugin does not name the config files it runs as code
+// (unlisted): a missing list is no empty one. What grid holds for a case left
+// out stays in the plan's kept cells, as it was: a run takes no result away
+// that it did not make again.
 func (w *proveWriting) links(jobs []proof.Job, grid []model.Cell, out *Proved) []proof.Job {
 	unnamed := w.ask.Level == model.Isolated && !w.ask.LevelNamed
 	var run []proof.Job
 	for _, j := range jobs {
-		if j.Resolve == (model.Link{}) {
+		open := w.unlisted(j)
+		if j.Resolve == (model.Link{}) && !open {
 			run = append(run, j)
 			continue
 		}
@@ -55,6 +58,7 @@ func (w *proveWriting) links(jobs []proof.Job, grid []model.Cell, out *Proved) [
 		if at < 0 {
 			at, out.Linked = len(out.Linked), append(out.Linked, l)
 		}
+		out.Linked[at].Unlisted = out.Linked[at].Unlisted || open
 		if !unnamed {
 			run = append(run, j)
 			continue
@@ -64,6 +68,12 @@ func (w *proveWriting) links(jobs []proof.Job, grid []model.Cell, out *Proved) [
 		out.Linked[at].Stands = out.Linked[at].Stands || slices.ContainsFunc(was, hasResult)
 	}
 	return run
+}
+
+// unlisted is whether j would place an example at the isolated level for a tool
+// whose manifest has no code_configs, so that none could be weighed by its name.
+func (w proveWriting) unlisted(j proof.Job) bool {
+	return j.Level == model.Isolated && w.served[j.Tool].Manifest().CodeConfigs == nil && slices.ContainsFunc(j.Cases, proof.Places)
 }
 
 // hasResult is whether c holds what a run found, which a cell not run does not.

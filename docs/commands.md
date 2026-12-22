@@ -11,7 +11,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
-| validate | R | listing | nothing | done, findings | validate |
+| validate | R | listing | the rulebook's table files, in canonical form (--apply) | done, findings | validate |
 | rule (new, edit, promote, demote, retire) | R | plan | rules.jsonl, history.jsonl | done, declined, refused | plan |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |

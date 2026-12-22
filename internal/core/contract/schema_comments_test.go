@@ -31,7 +31,7 @@ func uncommented(ts []ddl.Table) []string {
 // schema says nothing of it.
 func TestEveryTableAndColumnHasAComment(t *testing.T) {
 	t.Parallel()
-	if got := uncommented(append(Tables(), ProjectTables()...)); len(got) != 0 {
+	if got := uncommented(slices.Concat(Tables(), ProjectTables(), CopyTables())); len(got) != 0 {
 		t.Errorf("no comment on: %v", got)
 	}
 	plant := []ddl.Table{{Name: "bare", Columns: []ddl.Column{{Name: "a", Comment: "said"}, {Name: "b"}}}}

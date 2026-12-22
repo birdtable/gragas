@@ -10,12 +10,19 @@ import (
 
 // naturalKeys are the keys that are no <entity>_id because the thing is known
 // by what it is: a file by its path, a locked plugin by its name, and another
-// rulebook or a tested plugin by its own, since neither has a table here.
+// rulebook, a tested plugin or a tested adapter by its own, since none has a
+// table here.
 func naturalKeys() []string {
 	return []string{"files.path", "lock_files.path", "lock_tools.path", "lock_plugins.name",
 		"reports.project", "rulebook_extends.other_rulebook",
-		"rulebook_imports.other_rulebook", "tested_plugins.name"}
+		"rulebook_imports.other_rulebook", "saved_queries.name",
+		"tested_adapters.name", "tested_plugins.name"}
 }
+
+// derivedLinks are the references no foreign key can declare: a word's item is
+// whatever the asking context read the text from, in a table rebuilt on every
+// load and published as no file.
+func derivedLinks() []string { return []string{"words.item_id"} }
 
 // oneRow is whether t holds one row, keyed by only_row.
 func oneRow(t ddl.Table) bool { return slices.Equal(t.PrimaryKey, []string{"only_row"}) }
@@ -75,7 +82,7 @@ func linkFaults(t ddl.Table) []string {
 	for _, c := range t.Columns {
 		stem, isID := strings.CutSuffix(c.Name, "_id")
 		own := slices.Equal(t.PrimaryKey, []string{c.Name})
-		if isID && !own && !foreign(t, c.Name) {
+		if isID && !own && !foreign(t, c.Name) && !slices.Contains(derivedLinks(), t.Name+"."+c.Name) {
 			out = append(out, t.Name+"."+c.Name+": a reference that is no declared foreign key")
 		}
 		refs := map[string]bool{}
@@ -105,14 +112,14 @@ func attributeValue(t ddl.Table) bool {
 // or holds a link no foreign key declares, and every query over it must know.
 func TestTheTablesFollowTheNamingRule(t *testing.T) {
 	t.Parallel()
-	all := append(Tables(), ProjectTables()...)
+	all := slices.Concat(Tables(), ProjectTables(), CopyTables())
 	if got := namingFaults(all); len(got) != 0 {
 		t.Errorf("the tables break the naming rule: %v", got)
 	}
-	for _, key := range naturalKeys() {
+	for _, key := range append(naturalKeys(), derivedLinks()...) {
 		table, column, _ := strings.Cut(key, ".")
 		if _, ok := checkOf(all, table, column); !ok {
-			t.Errorf("the natural key %s is no column of a table", key)
+			t.Errorf("the excepted name %s is no column of a table", key)
 		}
 	}
 	text := func(names ...string) []ddl.Column {

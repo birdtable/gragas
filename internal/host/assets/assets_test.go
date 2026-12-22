@@ -20,7 +20,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // dataFolders are the engine's data folders the adapter embeds, beside it.
 func dataFolders() []string {
-	return []string{"handbook", "audit", "profiles", "fixture", "contract/schema", "contract/fixture", "format/schema", "project/schema", "release"}
+	return []string{"handbook", "audit", "profiles", "fixture", "contract/schema", "contract/fixture", "format/schema", "project/schema", "queries", "release"}
 }
 
 // diskFiles are the files below dir on disk, by slash path from dir, hidden
