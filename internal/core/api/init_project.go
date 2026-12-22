@@ -174,11 +174,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		f, err := f.replacing(ctx, p, root)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, f.refusedPlan(err)
 		}
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, f.refusedPlan(err)
 		}
 		if f.ContentHash == "" {
 			f.ContentHash = got.held.Hash

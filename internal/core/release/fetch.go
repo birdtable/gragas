@@ -245,9 +245,14 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	if err != nil {
 		return Fetched{}, unready(err, want)
 	}
-	for _, expected := range []struct{ by, hash string }{{"the tag's message", stated}, {fieldOf(want), want.ContentHash}} {
+	for _, expected := range []struct {
+		by, hash string
+		given    bool
+	}{{"the tag's message", stated, false}, {fieldOf(want), want.ContentHash, true}} {
 		if expected.hash != "" && got != expected.hash {
-			return Fetched{}, refuse(HashMismatch, "%s gives %s, and release %s of %s has %s: it is not the release that was meant, and it is not used", expected.by, expected.hash, want.Version, clip(want.Source), got)
+			r := refuse(HashMismatch, "%s gives %s, and release %s of %s has %s: it is not the release that was meant, and it is not used", expected.by, expected.hash, want.Version, clip(want.Source), got)
+			r.Given = expected.given
+			return Fetched{}, r
 		}
 	}
 	list, err := listTree(tree, book)
