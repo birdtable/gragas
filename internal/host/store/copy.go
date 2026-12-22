@@ -2,16 +2,22 @@ package store
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/birdtable/go-sql/query"
 
@@ -22,8 +28,20 @@ import (
 )
 
 // suffix ends the name of every copy: <key>.duckdb, the key the digest of
-// what the copy was built from.
-const suffix = ".duckdb"
+// what the copy was built from. sumSuffix ends the name of the digest of the
+// copy's own bytes, kept beside it.
+const (
+	suffix    = ".duckdb"
+	sumSuffix = ".sha256"
+)
+
+// keptCopies is how many copies a sweep leaves, the newest first: enough for
+// the rulebooks one account works on, and a bound on what the cache takes.
+const keptCopies = 8
+
+// errNoCopy is a cache that holds no whole copy of this load: none was built,
+// or it was swept.
+var errNoCopy = errors.New("no copy")
 
 // versionName is a version folder's name: a letter or digit, then letters,
 // digits, dots, dashes and underscores. No separator of any system, and
@@ -35,17 +53,23 @@ var versionName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 // it was made from changed. The copy is this adapter's own file, one folder
 // for each version of its format, never inside a root and never committed or
 // released; it can be made again from what the Load is handed at any time and
-// is replaced whole (architecture 5.5). Its name is the digest of the tables,
-// checks, definitions and files handed in, so a changed file names another
-// copy, and the one it replaces is removed when that one is built.
+// is replaced whole (architecture 5.5). Its name is the digest of the program's
+// own versions and of the tables, checks, definitions and files handed in, so
+// a changed file or another gragas names another copy.
+//
+// A copy is a help and never a need: one that is gone, damaged or does not
+// open is passed over, the files are loaded, and the copy is replaced. A cache
+// that cannot be locked or written fails no Load either. Only a context that
+// ended and a fault of the rulebook itself are errors.
 type Cache struct {
 	// Dir is the folder of the copies: the wiring sets it to a folder in
 	// config's CacheDir, the cache folder go-files' appdirs places on this
 	// system, so the place is the platform package's and no setting moves
 	// it. Each version has a folder in it, and the lock its file.
 	Dir string
-	// Version is the copy's format. Building a copy removes the copies of
-	// every other version.
+	// Version is the copy's format, the name of its folder. The versions of
+	// the program are not the caller's to give: the store puts them in each
+	// copy's name.
 	Version string
 	// Threshold is the number of rows handed in at which a copy starts: the
 	// lines of the files that are not blank. Below it a Load writes its own
@@ -56,137 +80,204 @@ type Cache struct {
 	// with internal/host/fs's Lock.
 	Lock port.Lock
 	// Writer puts a copy in place whole, so a reader sees no copy or all of
-	// it, and removes the copies it replaces.
+	// it, and removes the copies a sweep drops.
 	Writer port.Writer
-	// Report is told of a fault that fails no Load: a stale copy the sweep
-	// could not remove once the new copy is in place. Nil is not told.
+	// Report is told of a fault of the cache, which fails no Load: a damaged
+	// copy, a lock or a write refused, an old copy the sweep could not remove.
+	// Nil is not told.
 	Report func(msg string)
 }
 
 // WithCache is New with the speed copy: a Load handed at least c.Threshold
 // rows opens c's copy of what it is handed, built first when it is missing
-// or stale, and a Load handed fewer is New's.
+// or damaged, and a Load handed fewer is New's.
+//
+// A gate (check in CI, release, prove) loads the files, by New, and never a
+// copy: the digest kept beside a copy shows damage, not a change made on
+// purpose, since whoever can write the copy can write its digest. The change
+// that first calls WithCache holds that by a test.
 func WithCache(files map[string]string, c *Cache) port.Store {
 	return adapter{files: maps.Clone(files), limits: limits(), cache: c}
 }
 
-// copyOf answers the path of the copy named key, built by build when it is
-// missing, and true; or "" and false below the threshold, with nothing built.
-func (c *Cache) copyOf(ctx context.Context, rows int, key string, build func(ctx context.Context, file string) error) (path string, ok bool, err error) {
-	if rows < c.Threshold {
-		return "", false, nil
-	}
+// loadFresh loads the files into a private folder and opens the store there.
+// keep, when not nil, is called with the folder once the file is written and
+// closed, before it is opened.
+type loadFresh func(ctx context.Context, keep func(dir string)) (port.Rulebook, error)
+
+// load answers the load named key from its copy, or by fresh, which leaves a
+// copy for the next one. A ready copy is read without the lock, so no command
+// waits for another over it. The lock is held while a copy is built and put in
+// place, and let go before the store is opened.
+func (c *Cache) load(ctx context.Context, key string, l query.Limits, fresh loadFresh) (port.Rulebook, error) {
 	if !versionName.MatchString(c.Version) {
-		return "", false, fmt.Errorf("store: the speed copy: %q is not a version folder's name", c.Version)
+		return nil, fmt.Errorf("store: the speed copy: %q is not a version folder's name", c.Version)
 	}
-	folder := filepath.Join(c.Dir, c.Version)
-	name := key + suffix
-	path = filepath.Join(folder, name)
-	if built(folder, name) {
-		return path, true, nil
+	folder, name := filepath.Join(c.Dir, c.Version), key+suffix
+	seen, rb, err := c.open(ctx, folder, name, l)
+	if err == nil {
+		return rb, nil
+	}
+	if ended := ctx.Err(); ended != nil {
+		return nil, errors.Join(fmt.Errorf("store: load: %w", ended), err)
+	}
+	if !errors.Is(err, errNoCopy) {
+		c.report("a speed copy is passed over and built again", err)
 	}
 	hold, err := c.Lock.Wait(ctx, model.Root(folder), model.RootLock)
 	if err != nil {
-		return "", false, fmt.Errorf("store: the speed copy: %w", err)
-	}
-	defer func() {
-		if rerr := c.Lock.Release(hold); rerr != nil {
-			path, ok, err = "", false, errors.Join(err, fmt.Errorf("store: the speed copy: %w", rerr))
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("store: the speed copy: %w", err)
 		}
-	}()
-	if !built(folder, name) {
-		if err := c.build(ctx, folder, name, build); err != nil {
-			return "", false, err
+		c.report("no speed copy is kept", err)
+		return fresh(ctx, nil)
+	}
+	release := sync.OnceFunc(func() {
+		if err := c.Lock.Release(hold); err != nil {
+			c.report("the speed copy's lock is not put back", err)
 		}
+	})
+	defer release()
+	if now := sumOf(folder, name); now != "" && now != seen {
+		release()
+		return c.openOr(ctx, folder, name, l, fresh)
 	}
-	// The copy is in place, so a copy the sweep cannot remove (one another
-	// process holds open, on a system that refuses that) fails no Load: it
-	// stays until a later build's sweep removes it, and Report is told.
-	if err := c.sweep(name); err != nil && c.Report != nil {
-		c.Report(fmt.Sprintf("store: a stale speed copy is left for a later sweep: %v", err))
-	}
-	return path, true, nil
+	return fresh(ctx, func(dir string) {
+		defer release()
+		c.put(dir, folder, name)
+	})
 }
 
-// build runs build in a fresh private folder, from trust.FreshFolder as a
-// Load's own folder is, so a half-built copy is never at the copy's name,
-// and streams its bytes into place through the Writer.
-func (c *Cache) build(ctx context.Context, folder, name string, build func(ctx context.Context, file string) error) (err error) {
-	tmp, remove, err := trust.FreshFolder(nil, "copy-")
+// openOr opens the copy another process put in place while this one waited for
+// the lock, or answers by fresh when that copy is gone or damaged already: this
+// Load waits no second time, and the next one builds the copy.
+func (c *Cache) openOr(ctx context.Context, folder, name string, l query.Limits, fresh loadFresh) (port.Rulebook, error) {
+	_, rb, err := c.open(ctx, folder, name, l)
+	if err == nil {
+		return rb, nil
+	}
+	if ended := ctx.Err(); ended != nil {
+		return nil, errors.Join(fmt.Errorf("store: load: %w", ended), err)
+	}
+	c.report("a speed copy is passed over", err)
+	return fresh(ctx, nil)
+}
+
+func (c *Cache) report(what string, err error) {
+	if c.Report != nil {
+		c.Report(fmt.Sprintf("store: %s: %v", what, err))
+	}
+}
+
+// put puts the database file written in dir in the cache, then its digest, so
+// a copy counts as whole only once both are there, and sweeps. The Load has
+// its own file whatever happens here, so a fault is reported and fails nothing.
+func (c *Cache) put(dir, folder, name string) {
+	sum, err := c.stream(dir, privateName, folder, name)
+	if err == nil {
+		err = c.Writer.Replace(model.Root(folder), name+sumSuffix, []byte(sum+"\n"))
+	}
 	if err != nil {
-		return fmt.Errorf("store: build the speed copy: the private folder: %w", err)
+		c.report("no speed copy is kept", err)
+		return
 	}
-	defer func() {
-		if rerr := remove(); rerr != nil {
-			err = errors.Join(err, fmt.Errorf("store: build the speed copy: %w", rerr))
-		}
-	}()
-	if err := build(ctx, filepath.Join(tmp, name)); err != nil {
-		return err
+	if err := c.sweep(name); err != nil {
+		c.report("an old speed copy is left for a later sweep", err)
 	}
-	return c.put(folder, tmp, name)
-}
-
-// put streams the built file name in tmp, opened as a root so a name that is
-// a link out of the folder is refused and not read (G304), to the copy's name
-// in folder through the Writer's ReplaceFrom, so a copy of any size is never
-// held in memory whole.
-func (c *Cache) put(folder, tmp, name string) error {
-	if err := c.stream(tmp, name, folder, name); err != nil {
-		return fmt.Errorf("store: build the speed copy: %w", err)
-	}
-	return nil
 }
 
 // stream puts the file name in from, opened as a root so a name that is a
 // link out of the folder is refused and not read (G304), at toName in to
-// through the Writer's ReplaceFrom: the one way a copy's bytes move, into the
-// cache and out of it.
-func (c *Cache) stream(from, name, to, toName string) (err error) {
+// through the Writer's ReplaceFrom, so a copy of any size is never held in
+// memory whole, and answers the digest of the bytes it moved: the one way a
+// copy's bytes move, into the cache and out of it.
+func (c *Cache) stream(from, name, to, toName string) (sum string, err error) {
 	root, err := os.OpenRoot(from)
 	if err != nil {
-		return fmt.Errorf("open root: %w", err)
+		return "", fmt.Errorf("open root: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
 	f, err := root.Open(name)
 	if err != nil {
-		return fmt.Errorf("root open: %w", err)
+		return "", fmt.Errorf("root open: %w", err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
-	if err := c.Writer.ReplaceFrom(model.Root(to), toName, f); err != nil {
-		return fmt.Errorf("write: %w", err)
+	h := digest.New()
+	if err := c.Writer.ReplaceFrom(model.Root(to), toName, io.TeeReader(f, h)); err != nil {
+		return "", fmt.Errorf("write: %w", err)
 	}
-	return nil
+	return digest.HexOf(h), nil
 }
 
-// openPrivate copies the copy at path into a private folder of its own,
-// through the Writer, and opens that with go-sql's guarded runner, so each
-// rulebook holds a database and a lockdown of its own: DuckDB keeps one
-// database per file in a process, and a second open of the shared copy would
-// meet the first's locked settings. Close removes the private folder; the
-// cache's copy stays. A cancelled ctx is answered before a folder is made or
-// a byte streamed.
-func (c *Cache) openPrivate(ctx context.Context, path string, l query.Limits) (rb port.Rulebook, err error) {
+// open copies the copy name in folder into a private folder of its own,
+// through the Writer, holds its bytes to the digest beside it, and opens it
+// with go-sql's guarded runner, so each rulebook holds a database and a
+// lockdown of its own: DuckDB keeps one database per file in a process, and a
+// second open of the shared copy would meet the first's locked settings. Close
+// removes the private folder; the cache's copy stays. It answers the digest it
+// found beside the copy, whatever came after. The error matches errNoCopy when
+// there is no whole copy, and a cancelled ctx is answered before a folder is
+// made or a byte streamed.
+func (c *Cache) open(ctx context.Context, folder, name string, l query.Limits) (want string, rb port.Rulebook, err error) {
 	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("store: load: %w", err)
+		return "", nil, fmt.Errorf("store: load: %w", err)
+	}
+	want = sumOf(folder, name)
+	if want == "" || !plain(folder, name) {
+		return want, nil, errNoCopy
 	}
 	dir, remove, err := trust.FreshFolder(nil, "store-")
 	if err != nil {
-		return nil, fmt.Errorf("store: load: the private folder: %w", err)
+		return want, nil, fmt.Errorf("store: load: the private folder: %w", err)
 	}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, remove())
 		}
 	}()
-	if err := c.stream(filepath.Dir(path), filepath.Base(path), dir, privateName); err != nil {
-		return nil, fmt.Errorf("store: load: the speed copy: %w", err)
+	got, err := c.stream(folder, name, dir, privateName)
+	if err != nil {
+		return want, nil, fmt.Errorf("store: load: the speed copy: %w", err)
+	}
+	if got != want {
+		return want, nil, fmt.Errorf("store: load: the speed copy %s is damaged: its bytes have the digest %s, not the %q kept beside it", name, got, want)
 	}
 	run, err := query.Open(ctx, filepath.Join(dir, privateName), l)
 	if err != nil {
-		return nil, fmt.Errorf("store: load: %w", err)
+		return want, nil, fmt.Errorf("store: load: the speed copy: %w", err)
 	}
-	return &rulebook{run: run, dir: dir, remove: remove}, nil
+	return want, &rulebook{run: run, dir: dir, remove: remove}, nil
+}
+
+// sumOf is the digest kept beside the copy name in folder, or "" when there is
+// none to read: the hex of one digest and a line end, and no more is read.
+func sumOf(folder, name string) (sum string) {
+	if !plain(folder, name+sumSuffix) {
+		return ""
+	}
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return ""
+	}
+	defer func() {
+		if root.Close() != nil {
+			sum = ""
+		}
+	}()
+	f, err := root.Open(name + sumSuffix)
+	if err != nil {
+		return ""
+	}
+	defer func() {
+		if f.Close() != nil {
+			sum = ""
+		}
+	}()
+	line := make([]byte, 2*digest.Size+1)
+	if _, err := io.ReadFull(f, line); err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(string(line), "\n")
 }
 
 // rowsIn is the number of rows handed in: the lines of the files that are not
@@ -203,18 +294,32 @@ func rowsIn(files []model.StoreFile) int {
 	return n
 }
 
-// keyOf is the digest of everything a Load writes from: the tables as the
-// statements DuckDB is given (tables), each check, each definition, the file
-// of each table, and each file handed in, in name order. Every field is
-// written after its length, so no two loads share a key unless they write
-// the same database.
-func keyOf(tables []string, checks []port.TableCheck, definitions []port.Definition, tableFiles map[string]string, files []model.StoreFile) string {
+// versions names what this program was built from, as the Go toolchain wrote it
+// into the program: gragas's own version and commit, and every module with its
+// sum, go-sql, DuckDB's driver and its library among them. It is "" when the
+// program carries none. Two builds of one commit with changes not committed
+// read alike; no release is such a build.
+func versions() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	return info.String()
+}
+
+// keyOf is the digest of everything a Load writes from: the versions of the
+// program that writes, the tables as the statements DuckDB is given (tables),
+// each check, each definition, the file of each table, and each file handed
+// in, in name order. Every field is written after its length, so no two loads
+// share a key unless they write the same database.
+func keyOf(program string, tables []string, checks []port.TableCheck, definitions []port.Definition, tableFiles map[string]string, files []model.StoreFile) string {
 	h := digest.New()
 	field := func(kind string, parts ...string) {
 		for _, p := range append([]string{kind}, parts...) {
 			h.Write([]byte(strconv.Itoa(len(p)) + ":" + p))
 		}
 	}
+	field("program", program)
 	for _, s := range tables {
 		field("table", s)
 	}
@@ -234,42 +339,75 @@ func keyOf(tables []string, checks []port.TableCheck, definitions []port.Definit
 	return digest.HexOf(h)
 }
 
-// built says a copy stands at name in folder: a plain file, not a link.
-func built(folder, name string) bool {
+// plain says a plain file stands at name in folder: no link, folder or pipe.
+func plain(folder, name string) bool {
 	info, err := os.Lstat(filepath.Join(folder, name))
 	return err == nil && info.Mode().IsRegular()
 }
 
-// sweep removes every copy keep replaces: the stale copies in this
-// version's folder, and the copies in the folder of every other version.
-// Each goes through the Writer, which removes one plain file and refuses a
-// link or a folder; no port removes a folder, so another version's folder
-// stays, empty of copies. A link in Dir where a version's folder would be is
-// not a folder, and is passed over; so is an entry named like a copy that is
-// not a plain file (a folder or a link), which the Writer would refuse.
-// Nothing but a copy is removed.
+// aCopy is one copy a sweep found.
+type aCopy struct {
+	folder, name string
+	built        time.Time
+}
+
+// sweep leaves the newest keptCopies copies, keep always one of them, and
+// removes the others with their digests, over the folders of every version:
+// another rulebook's copy, or another gragas's, stays until newer ones push it
+// out. Each file goes through the Writer, which removes one plain file and
+// refuses a link or a folder; no port removes a folder, so a version's folder
+// stays. A link in Dir where a version's folder would be is not a folder, and
+// is passed over; so is an entry named like a copy that is not a plain file (a
+// folder or a link). Nothing but a copy and its digest is removed.
 func (c *Cache) sweep(keep string) error {
-	versions, err := os.ReadDir(c.Dir)
-	if err != nil {
-		return fmt.Errorf("read the versions: %w", err)
+	found, err := c.copies()
+	mine := filepath.Join(c.Dir, c.Version)
+	found = slices.DeleteFunc(found, func(f aCopy) bool { return f.folder == mine && f.name == keep })
+	slices.SortFunc(found, func(a, b aCopy) int {
+		return cmp.Or(b.built.Compare(a.built), strings.Compare(a.name, b.name), strings.Compare(a.folder, b.folder))
+	})
+	errs := []error{err}
+	for _, old := range found[min(keptCopies-1, len(found)):] {
+		// The digest goes first: a copy without one is no copy, so no reader
+		// takes half of the pair for a whole one.
+		errs = append(errs, c.Writer.Remove(model.Root(old.folder), old.name+sumSuffix), c.Writer.Remove(model.Root(old.folder), old.name))
 	}
+	return errors.Join(errs...)
+}
+
+// copies are the copies in the folders of every version, and what could not
+// be read.
+func (c *Cache) copies() ([]aCopy, error) {
+	folders, err := os.ReadDir(c.Dir)
+	if err != nil {
+		return nil, fmt.Errorf("read the versions: %w", err)
+	}
+	var found []aCopy
 	var errs []error
-	for _, v := range versions {
+	for _, v := range folders {
 		if !v.IsDir() {
 			continue
 		}
 		folder := filepath.Join(c.Dir, v.Name())
-		copies, err := os.ReadDir(folder)
+		entries, err := os.ReadDir(folder)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("read version %s: %w", v.Name(), err))
 			continue
 		}
-		for _, f := range copies {
-			stale := f.Type().IsRegular() && strings.HasSuffix(f.Name(), suffix) && (v.Name() != c.Version || f.Name() != keep)
-			if stale {
-				errs = append(errs, c.Writer.Remove(model.Root(folder), f.Name()))
+		for _, f := range entries {
+			if !f.Type().IsRegular() || !strings.HasSuffix(f.Name(), suffix) {
+				continue
 			}
+			info, err := f.Info()
+			if errors.Is(err, fs.ErrNotExist) {
+				continue // another process's sweep took it
+			}
+			if err != nil {
+				errs = append(errs, fmt.Errorf("read the copy %s: %w", f.Name(), err))
+				continue
+			}
+			found = append(found, aCopy{folder: folder, name: f.Name(), built: info.ModTime()})
 		}
 	}
-	return errors.Join(errs...)
+	return found, errors.Join(errs...)
 }
