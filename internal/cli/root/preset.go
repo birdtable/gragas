@@ -77,9 +77,14 @@ func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 	}
 	n := 0
 	for _, f := range rep.Files {
-		if f.State == coreapi.PresetDiffers {
+		switch f.State {
+		case coreapi.PresetDiffers:
 			n++
 			lead = append(lead, model.Note{Text: f.Path + ": differs from " + than + ": " + f.First})
+		case coreapi.PresetDropped:
+			n++
+			lead = append(lead, model.Note{Text: f.Path + ": " + f.First})
+		case coreapi.PresetSame, coreapi.PresetWritten:
 		}
 	}
 	if n == 0 {
@@ -93,7 +98,7 @@ func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 // compare, failed for any other.
 func (s *session) presetNotReady(err error) int {
 	var findings *coreapi.FindingsError
-	var stop *coreapi.PresetStop
+	var stop *model.PresetStop
 	var unapproved *coreapi.UnapprovedPlugin
 	switch {
 	case errors.As(err, &unapproved):

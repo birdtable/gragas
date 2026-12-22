@@ -58,7 +58,6 @@ PresetFile
 PresetFileState
 PresetReport
 PresetState
-PresetStop
 ProjectAsk
 ProjectChoices
 ProjectDoc

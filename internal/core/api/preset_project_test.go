@@ -2,6 +2,8 @@ package coreapi_test
 
 import (
 	"errors"
+	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -27,10 +29,12 @@ func presetHolds(t *testing.T, u upProject, text string) string {
 }
 
 // presetIn is u's project with its release in the cache, the check of its
-// placed files and the change that places them.
-func presetIn(t *testing.T, u upProject) (w *porttest.World, root model.Root, check func() (coreapi.PresetReport, error), change func() (*coreapi.Change, error)) {
+// placed files and the change that places them, each run in the folder in of
+// the repository.
+func presetIn(t *testing.T, u upProject, in ...string) (w *porttest.World, root model.Root, check func() (coreapi.PresetReport, error), change func() (*coreapi.Change, error)) {
 	t.Helper()
 	w, root, ask := u.world(t)
+	start := path.Join(append([]string{upRepo}, in...)...)
 	p := w.Ports()
 	if u.pin != "" {
 		want := release.Want{Source: upFrom, Version: u.pin, ContentHash: porttest.TreeSum(u.release(t, u.pin))}
@@ -40,11 +44,13 @@ func presetIn(t *testing.T, u upProject) (w *porttest.World, root model.Root, ch
 	}
 	ask.Releases.Fetch = false
 	check = func() (coreapi.PresetReport, error) {
-		rep, _, err := coreapi.ProjectPresetCheck(t.Context(), p, upRepo, pinFile, ask)
+		rep, _, err := coreapi.ProjectPresetCheck(t.Context(), p, start, pinFile, ask)
 		return rep, err
 	}
+	runs := 0
 	change = func() (*coreapi.Change, error) {
-		ch, r, err := coreapi.PresetProject(t.Context(), p, model.ChangeAsk{Command: "gragas preset", Applies: "gragas preset --apply", Who: testWho, Run: "run"}, upRepo, pinFile, ask)
+		runs++
+		ch, r, err := coreapi.PresetProject(t.Context(), p, model.ChangeAsk{Command: "gragas preset", Applies: "gragas preset --apply", Who: testWho, Run: fmt.Sprintf("run-%d", runs)}, start, pinFile, ask)
 		if r != nil {
 			t.Fatalf("refused before there is a change: %s", r.Observed())
 		}
@@ -221,7 +227,7 @@ func TestPresetInAProjectWithNothingToPlaceIsNotReady(t *testing.T) {
 			_, cerr := check()
 			_, err := change()
 			for _, err := range []error{cerr, err} {
-				stop, ok := errors.AsType[*coreapi.PresetStop](err)
+				stop, ok := errors.AsType[*model.PresetStop](err)
 				if !ok || stop.Word != model.NotReady || !strings.Contains(stop.Why, c.says) || stop.Next != c.next {
 					t.Errorf("got %v, want not ready with %q, then %s", err, c.says, c.next)
 				}
@@ -239,7 +245,7 @@ func TestPresetRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 	u.files = map[string]string{upLock: presetHolds(t, u, placedText)}
 	w, root, check, _ := presetIn(t, u)
 	_, err := check()
-	stop, ok := errors.AsType[*coreapi.PresetStop](err)
+	stop, ok := errors.AsType[*model.PresetStop](err)
 	if !ok || stop.Word != model.Refused || !strings.Contains(stop.Why, "release 1.0.0 of fixture-parent") || !strings.Contains(stop.Next, "maintainer") {
 		t.Errorf("got %v, want the release refused by name", err)
 	}

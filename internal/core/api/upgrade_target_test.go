@@ -101,7 +101,7 @@ func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.Pro
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v2/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	for _, v := range u.lists {
 		if u.git {

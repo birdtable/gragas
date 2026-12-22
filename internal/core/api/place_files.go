@@ -124,8 +124,8 @@ func placing(tree port.Tree, root model.Root, folder string, files []project.Pla
 const mostGone = 10
 
 // wouldGo says which lines of a refused file the release's file does not have,
-// which placing it would lose: the first mostGone, and how many more. It says
-// nothing of what is no plain file.
+// which placing it would lose: the first mostGone, and how many more. A line
+// that ends otherwise is not lost. It says nothing of what is no plain file.
 func wouldGo(f project.PlaceRefusal) string {
 	if f.Have == nil {
 		return ""
@@ -134,7 +134,7 @@ func wouldGo(f project.PlaceRefusal) string {
 		return link.Generated{Files: []link.PresetFile{{File: model.File{Path: f.Path, Data: data}}}}
 	}
 	var gone []string
-	for _, c := range link.DiffPresets(as(f.Have), as(f.Want)) {
+	for _, c := range link.DiffPresets(as(project.OneLineEnd(f.Have)), as(project.OneLineEnd(f.Want))) {
 		gone = c.Removed
 	}
 	if len(gone) == 0 {

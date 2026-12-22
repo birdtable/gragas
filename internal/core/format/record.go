@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -50,9 +51,10 @@ const ProjectHistoryFile = ".gragas/history.jsonl"
 // ProjectRecord is the record function of a project's plan: given the yes, it
 // makes the one line to append to the project's history, chained as a
 // rulebook's line is. A project's line names what the yes took in its entity
-// and holds no lifecycle field.
-func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, e Entry) func(model.Yes) (model.Target, error) {
-	return appendRecord(tree, schema, root, ProjectHistoryFile, []Entry{e})
+// and holds no lifecycle field. folder is the one that holds .gragas/, relative
+// to the root, "" for the root itself.
+func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, folder string, e Entry) func(model.Yes) (model.Target, error) {
+	return appendRecord(tree, schema, root, path.Join(folder, ProjectHistoryFile), []Entry{e})
 }
 
 // HistoryRecord is the record function of a plan that ends in a yes: given the
@@ -171,7 +173,7 @@ func historyLine(file string, e Entry, y model.Yes, number int, previous model.D
 		return nil, fmt.Errorf("%s: an entry names its entity and who made it", file)
 	}
 	after := lifecycleValue(e.After)
-	if len(after) == 0 && file != ProjectHistoryFile {
+	if len(after) == 0 && !strings.HasSuffix("/"+file, "/"+ProjectHistoryFile) {
 		return nil, fmt.Errorf("%s: the entry for %s holds no lifecycle field after the change", file, e.Entity)
 	}
 	plan := y.Plan

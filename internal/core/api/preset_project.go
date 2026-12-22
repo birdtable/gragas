@@ -6,6 +6,7 @@ package coreapi
 // opened, and the pin stays as it is.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -14,21 +15,11 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
-
-// PresetStop is a project no file is placed in: not ready where there is none
-// to place or to compare, refused where the release is not fit to place one.
-// Why says so and Next is the way on. Nothing is written.
-type PresetStop struct {
-	Word      model.Word
-	Why, Next string
-}
-
-func (e *PresetStop) Error() string { return e.Why }
 
 // projectPlaces is a project at the release its lock names, and the files that
 // release places in it.
@@ -53,7 +44,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 	}
 	out := projectPlaces{lock: path.Join(at.Folder, ask.Files.Lock)}
 	if at.Pin.Version == "" {
-		return projectPlaces{}, &PresetStop{Word: model.NotReady, Why: at.PinPath + " names a folder, and only a release places a file in a project", Next: "gragas status"}
+		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: at.PinPath + " names a folder, and only a release places a file in a project", Next: "gragas status"}
 	}
 	for _, f := range []string{at.PinPath, out.lock} {
 		in, err := inputOf(p.Tree, at.Root, f)
@@ -75,11 +66,11 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 	}
 	pin := out.l.Pin
 	if out.files, err = placesOf(p.Tree, got.held); err != nil {
-		return projectPlaces{}, &PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
+		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}
 	}
 	if len(out.files) == 0 && !held {
-		return projectPlaces{}, &PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
+		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	return out, nil
 }
@@ -88,7 +79,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 // stops where the project has no lock.
 func heldPlaces(lock *model.LockRecord, file string) (bool, error) {
 	if lock == nil {
-		return false, &PresetStop{Word: model.NotReady, Why: "the project has no " + file + ", which holds each placed file by its digest", Next: "gragas init"}
+		return false, &model.PresetStop{Word: model.NotReady, Why: "the project has no " + file + ", which holds each placed file by its digest", Next: "gragas init"}
 	}
 	return slices.ContainsFunc(lock.Tools, func(f model.LockFile) bool { return project.Placed(f.Path) }), nil
 }
@@ -108,7 +99,8 @@ func inputOf(tree port.Tree, root model.Root, name string) (model.Input, error) 
 
 // ProjectPresetCheck compares each file the release of the lock places with
 // the one the project has, and writes nothing. The version is that release's.
-// What is no plain file differs, and the report says why.
+// What is no plain file differs, and the report says why. A file the lock
+// holds that the release places no more is named too.
 func ProjectPresetCheck(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (PresetReport, string, error) {
 	r, err := readProjectPlaces(ctx, p, start, pinFile, ask)
 	if err != nil {
@@ -127,26 +119,66 @@ func ProjectPresetCheck(ctx context.Context, p port.Ports, start, pinFile string
 			one.State, one.First = PresetDiffers, "it "+why
 		case !there:
 			one.State, one.First = PresetDiffers, "it is not there"
-		case digest.Prefixed(have) != digest.Prefixed(f.Data):
-			one.State, one.First = PresetDiffers, firstDifferenceAt(have, f.Data, "release "+version+" has")
+		case !bytes.Equal(project.OneLineEnd(have), project.OneLineEnd(f.Data)):
+			one.State, one.First = PresetDiffers, firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), "release "+version+" has")
 		}
 		rep.Files = append(rep.Files, one)
 	}
+	gone, err := r.dropped(p.Tree)
+	if err != nil {
+		return PresetReport{}, "", err
+	}
+	rep.Files, rep.Compared = append(rep.Files, gone...), rep.Compared+len(gone)
 	return rep, version, nil
+}
+
+// dropped is each placed file the lock holds and its release places no more,
+// with what preset --apply does to it.
+func (r projectPlaces) dropped(tree port.Tree) ([]PresetFileState, error) {
+	var out []PresetFileState
+	for _, h := range r.l.Records.Lock.Tools {
+		if !project.Placed(h.Path) || slices.ContainsFunc(r.files, func(f project.PlaceFile) bool { return f.Path() == h.Path }) {
+			continue
+		}
+		shown := path.Join(r.l.Folder, h.Path)
+		have, there, why, err := readPlaced(tree, r.l.Root, shown)
+		if err != nil {
+			return nil, err
+		}
+		says := "release " + r.l.Pin.Version + " places it no more"
+		switch {
+		case why != "":
+			says += ", and it " + why + ", so gragas preset --apply refuses it"
+		case !there:
+			says += " and it is not there, so gragas preset --apply takes it out of the lock"
+		case !project.AsPlaced(have, h.Digest):
+			says += ", and it was changed after it was placed, so gragas preset --apply refuses it"
+		default:
+			says += ", so gragas preset --apply takes it away"
+		}
+		out = append(out, PresetFileState{Path: shown, Tool: path.Base(path.Dir(h.Path)), State: PresetDropped, First: says})
+	}
+	return out, nil
 }
 
 // PresetProject is the change that places the files of the lock's release in
 // the project, with the digest of each in the lock, which is written last. A
-// file someone changed or wrote is refused by name, and nothing is written.
+// file someone changed or wrote is refused by name, and nothing is written. Its
+// yes is one line of the project's history, the run's last step.
 func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFile string, pask ProjectAsk) (*Change, *model.Refusal, error) {
 	first, err := readProjectPlaces(ctx, p, start, pinFile, pask)
 	if err != nil {
 		return nil, nil, err
 	}
+	who, err := recorded(ask.Who)
+	if err != nil {
+		return nil, nil, err
+	}
 	var targets []model.Target
+	folder, pin := first.l.Folder, first.l.Pin
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
-		Scope: []string{placeScope(first.l.Folder), first.lock},
+		Scope: []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)},
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			r, err := readProjectPlaces(ctx, p, start, pinFile, pask)
 			if err != nil {
@@ -154,10 +186,11 @@ func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start
 			}
 			var plan model.Plan
 			targets, plan, err = r.plan(p.Tree)
-			plan.Command = ask.Command
+			plan.Command, plan.Yes = ask.Command, &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: ask.Command}
 			return plan, err
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
+		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: "preset", Entity: "release:" + pin.Rulebook + "@" + pin.Version}),
 	}
 	return NewChange(p, first.l.Root, spec), nil, nil
 }

@@ -1,3 +1,3 @@
 kind: Changed
-body: '**`gragas preset` in a project writes the files the release places there.** It writes again what is gone, refuses by name what someone changed, and `--check` names each file that differs. It no longer joins `lint/project.yml` into a lint file at the top of the project. A release that places no file ends not ready.'
+body: '**`gragas preset` in a project writes the files the release places there.** It writes again what is gone, refuses by name what someone changed, and `--check` names each file that differs and each one the release places no more. Other line ends alone are no change. A run that writes adds a line to `.gragas/history.jsonl`. It no longer joins `lint/project.yml` into a lint file at the top of the project. A release that places no file ends not ready.'
 time: 2026-12-22T06:51:00Z

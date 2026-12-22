@@ -76,6 +76,8 @@ func installedChecks(ctx context.Context, tree port.Tree, l project.Loaded, unit
 // digests: the lock, or the release an upgrade moves to. Each is read by any of
 // its names, and through a link that stays inside root, as a package manager
 // lays files out: how a file came to its place decides nothing, its bytes do.
+// A file gragas placed is in the project's repository, and a checkout may give
+// it other line ends, which are no change of it (project.AsPlaced).
 func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.LockFile, by string) []model.GateFinding {
 	var out []model.GateFinding
 	for _, f := range files {
@@ -92,7 +94,8 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 		case err != nil:
 			why = "could not be read"
 		default:
-			if got := digest.Prefixed(data); got != f.Digest {
+			got := digest.Prefixed(data)
+			if placed := project.Placed(f.Path) && project.AsPlaced(data, f.Digest); got != f.Digest && !placed {
 				why = "has the digest " + got + ", and " + by + " holds " + f.Digest
 			}
 		}

@@ -12,7 +12,7 @@ shared_allowances: 15
 
 # The exported types of internal/core/api (gate/api-types.txt): the count only
 # falls, and a test holds it to the list.
-api_types: 116
+api_types: 115
 
 # The caps with no boundary test yet (gate/caps-owed.txt): the count only falls,
 # and a test holds it to the list.

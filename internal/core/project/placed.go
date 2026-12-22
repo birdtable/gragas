@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"fmt"
 	"path"
 	"slices"
@@ -66,6 +67,22 @@ func Placed(at string) bool {
 	return ok && two && oneStep(tool) && oneStep(name)
 }
 
+// AsPlaced says whether data is the file of digest want as gragas placed it: its
+// bytes, or those with the other line ends, as a checkout writes a text file.
+// Every other byte counts. The digest is of the release's own bytes.
+func AsPlaced(data []byte, want string) bool {
+	if digest.Prefixed(data) == want {
+		return true
+	}
+	lf := OneLineEnd(data)
+	return digest.Prefixed(lf) == want || digest.Prefixed(bytes.ReplaceAll(lf, []byte("\n"), []byte("\r\n"))) == want
+}
+
+// OneLineEnd is data with \n for each \r\n. A \r with no \n after it stays.
+func OneLineEnd(data []byte) []byte {
+	return bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+}
+
 // oneStep says whether s names one file or folder of the folder it is in.
 func oneStep(s string) bool { return validLockPath(s) && !strings.Contains(s, "/") }
 
@@ -81,6 +98,9 @@ func oneStep(s string) bool { return validLockPath(s) && !strings.Contains(s, "/
 //   - one that has the release's bytes already is taken over, whoever wrote it;
 //   - any other is refused by name, all of them at once, and nothing is
 //     planned.
+//
+// A file that differs in its line ends alone is the same file (AsPlaced), and
+// is not written again for them.
 //
 // A held file outside the presets folder is no placed file, and stays in the
 // lock as it is. A tool or a name that is not one step is an error, though the
@@ -140,15 +160,16 @@ type placeOne struct {
 	want, have    []byte
 }
 
-// same says whether the project has the bytes the release places.
+// same says whether the project has the lines the release places, whatever its
+// line ends.
 func (o placeOne) same() bool {
-	return o.placed && o.there && digest.Prefixed(o.have) == digest.Prefixed(o.want)
+	return o.placed && o.there && bytes.Equal(OneLineEnd(o.have), OneLineEnd(o.want))
 }
 
 // refused is why the file is not touched, "" when nothing of it is lost.
 func (o placeOne) refused() string {
 	switch {
-	case !o.there || o.same() || digest.Prefixed(o.have) == o.locked:
+	case !o.there || o.same() || AsPlaced(o.have, o.locked):
 		return ""
 	case o.locked == "":
 		return "is there and gragas did not place it"
@@ -169,6 +190,8 @@ func (o placeOne) into(out *Placing) {
 		line, writes = "gone, and the release places it no more, so the lock drops it", false
 	case o.same() && o.locked == digest.Prefixed(o.want):
 		return
+	case o.same() && !bytes.Equal(o.have, o.want):
+		line, writes = "already there with the same lines, so it is taken over", false
 	case o.same():
 		line, writes = "already there with the same bytes, so it is taken over", false
 	case o.there:

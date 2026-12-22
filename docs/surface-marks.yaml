@@ -589,3 +589,5 @@ changes:
     reason: "model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental."
   - step: "846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b"
     reason: "model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental."
+  - step: "b41d4fbf39cc95b9daf20251b28b4eac4c7e0b0ef4ced22f5bb20b34d3a01d04"
+    reason: "model.PresetStop with Error: a project no preset file is placed in, moved from the api package. Experimental."
