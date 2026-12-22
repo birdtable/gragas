@@ -615,3 +615,5 @@ changes:
     reason: "model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental"
   - step: "743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b"
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
+  - step: "2019b044cf582929b96e2997568d947cfce3b1595e948b67153a5ab2515f06f1"
+    reason: "a rule's standing is read from the rule_standing view: link.StandingRows and coreapi.Standings come, link.Derive goes, and model.BindingPlace names a binding by its rule and number. Experimental."

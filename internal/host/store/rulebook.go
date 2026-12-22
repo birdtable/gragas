@@ -259,12 +259,16 @@ func cell(v any) any {
 	}
 }
 
-// Once is s with the last rulebook it loaded kept, so that the steps of a
+// onceKeeps is how many rulebooks Once keeps: a command reads the rulebook,
+// and the rows its standing is read over, which are another load.
+const onceKeeps = 2
+
+// Once is s with the two rulebooks asked for last kept, so that the steps of a
 // command that read one rulebook load it once. What is asked for is the same
 // when every name is: of the tables, the checks and the definitions, and of
-// the files with their bytes. A changed byte is another load. The rulebook
-// kept is closed when another takes its place and no caller holds it, and the
-// last one by the store's Close: without it its folder stays on disk.
+// the files with their bytes. A changed byte is another load. A rulebook
+// kept is closed when another takes its place and no caller holds it, and
+// those kept by the store's Close: without it their folders stay on disk.
 func Once(s port.Store) *OnceStore {
 	return &OnceStore{inner: s}
 }
@@ -274,7 +278,8 @@ func Once(s port.Store) *OnceStore {
 type OnceStore struct {
 	inner port.Store
 	mu    sync.Mutex
-	last  *kept
+	// keeps are the answers kept, the one asked for last first.
+	keeps []*kept
 }
 
 // kept is one answer of the store: a rulebook and the handles on it, or the
@@ -296,49 +301,62 @@ func (l *OnceStore) Load(ctx context.Context, tables []ddl.Table, checks []port.
 	now := askedOf(tables, checks, definitions, files)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.last == nil || !l.last.asked.same(now) {
+	i := slices.IndexFunc(l.keeps, func(k *kept) bool { return k.asked.same(now) })
+	var found *kept
+	if i >= 0 {
+		found = l.keeps[i]
+		l.keeps = slices.Delete(l.keeps, i, i+1)
+	} else {
 		rb, err := l.inner.Load(ctx, tables, checks, definitions, files)
 		if err != nil && !errors.Is(err, port.ErrRulebookRefused) {
 			return nil, err
 		}
-		if err := l.evict(); err != nil {
+		if err := l.makeRoom(); err != nil {
 			// The new rulebook is nobody's yet, so it is closed here.
 			if rb != nil {
 				err = errors.Join(err, rb.Close())
 			}
 			return nil, err
 		}
-		l.last = &kept{asked: now, rb: rb, refusal: err}
+		found = &kept{asked: now, rb: rb, refusal: err}
 	}
-	if l.last.refusal != nil {
-		return nil, l.last.refusal
+	l.keeps = slices.Insert(l.keeps, 0, found)
+	if found.refusal != nil {
+		return nil, found.refusal
 	}
-	l.last.held++
-	return &handle{of: l, kept: l.last}, nil
+	found.held++
+	return &handle{of: l, kept: found}, nil
 }
 
-// Close closes the rulebook kept, whatever handles are on it, since the
+// Close closes the rulebooks kept, whatever handles are on them, since the
 // process is done with the store: a handle closed afterwards closes it again,
 // which does nothing. A second Close does nothing either.
 func (l *OnceStore) Close() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	old := l.last
-	l.last = nil
-	if old == nil || old.rb == nil {
-		return nil
+	kept := l.keeps
+	l.keeps = nil
+	var errs []error
+	for _, old := range kept {
+		if old.rb == nil {
+			continue
+		}
+		if err := old.rb.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("Store.Close: %w", err))
+		}
 	}
-	if err := old.rb.Close(); err != nil {
-		return fmt.Errorf("Store.Close: %w", err)
-	}
-	return nil
+	return errors.Join(errs...)
 }
 
-// evict lets go of the rulebook kept; the caller holds mu.
-func (l *OnceStore) evict() error {
-	old := l.last
-	l.last = nil
-	if old == nil || old.rb == nil {
+// makeRoom lets go of the rulebook asked for longest ago when no more can be
+// kept; the caller holds mu.
+func (l *OnceStore) makeRoom() error {
+	if len(l.keeps) < onceKeeps {
+		return nil
+	}
+	old := l.keeps[len(l.keeps)-1]
+	l.keeps = l.keeps[:len(l.keeps)-1]
+	if old.rb == nil {
 		return nil
 	}
 	old.evicted = true

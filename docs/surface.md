@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:6ba45b88a37f72e256d42f1bc746d0f0b3b0674b67f2f76ec5134b0e16ffeadf`
+Listing digest: `sha256:d60a467920858d13abb196e07784fe8b4af4a8b2232e542e106389d91ea4803d`
 
-Listing sum: `f713b29cc52a8db7f8367638cff9de0f96afdbb00d2383aaa4ef4926b79d6804`
+Listing sum: `172d62e19482b6e1b1a49fd02687728c93938d096bb80f11ba29a3d908fc6ef5`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `f713b29cc52a8db7f8367638cff9de0f96afdbb00d2383aaa4ef4926b79d6804`
 
 ## internal/model
 
-777 exported names.
+778 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -233,6 +233,7 @@ Listing sum: `f713b29cc52a8db7f8367638cff9de0f96afdbb00d2383aaa4ef4926b79d6804`
 - `BindRule` (type) **experimental**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `Binding` (type) **experimental**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **experimental**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
+- `BindingPlace` (type) **experimental**: `` struct{Rule RuleID `json:"rule_id"`; N int `json:"n"`} `` - BindingPlace names one binding of a rule by its place in the rule's list, from 1: what a row of the standing tables holds.
 - `BindingRef` (type) **experimental**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **experimental**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
@@ -2042,3 +2043,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be` rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same
 - step `1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b` model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental
 - step `743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
+- step `2019b044cf582929b96e2997568d947cfce3b1595e948b67153a5ab2515f06f1` a rule's standing is read from the rule_standing view: link.StandingRows and coreapi.Standings come, link.Derive goes, and model.BindingPlace names a binding by its rule and number. Experimental.

@@ -8,7 +8,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/cli/root"
@@ -21,17 +23,49 @@ import (
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/host/toml"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// loadsOf runs one command in dir over the adapters main wires and answers how
-// often it loaded a rulebook, with what it said.
-func loadsOf(t *testing.T, cfg config.Config, dir string, args ...string) (int, int, string) {
+// loads counts the loads that reach a store, by what each was asked to load.
+type loads struct {
+	// rulebook are loads of a rulebook's files, standing of the rows its
+	// standing is read over, which hold rules and no rulebook's identity, and
+	// other of anything else.
+	rulebook, standing, other int
+}
+
+type countedByKind struct {
+	port.Store
+	mu     *sync.Mutex
+	counts *loads
+}
+
+func (s countedByKind) Load(ctx context.Context, tables []contract.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	has := func(table string) bool {
+		return slices.ContainsFunc(files, func(f model.StoreFile) bool { return f.Name == contract.TableFiles()[table] })
+	}
+	s.mu.Lock()
+	switch {
+	case has("rulebook"):
+		s.counts.rulebook++
+	case has("rules"):
+		s.counts.standing++
+	default:
+		s.counts.other++
+	}
+	s.mu.Unlock()
+	return s.Store.Load(ctx, tables, checks, definitions, files)
+}
+
+// loadsOf runs one command in dir over the adapters main wires and answers what
+// it loaded, with what it said.
+func loadsOf(t *testing.T, cfg config.Config, dir string, args ...string) (loads, int, string) {
 	t.Helper()
-	counted, loads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil))
-	code, said := ranOver(t.Context(), t, cfg, dir, counted, args...)
-	return loads(), code, said
+	counts := &loads{}
+	code, said := ranOver(t.Context(), t, cfg, dir, countedByKind{Store: hoststore.New(contract.TableFiles(), nil), mu: &sync.Mutex{}, counts: counts}, args...)
+	return *counts, code, said
 }
 
 // ranOver runs one command in dir as main does, over its adapters, with the
@@ -56,8 +90,11 @@ func ranOver(ctx context.Context, t *testing.T, cfg config.Config, dir string, b
 }
 
 // TestEveryCommandThatReadsTheRulebookLoadsItOnce: each command over a
-// rulebook kept as tables reaches the store once, whatever steps of it read
-// the rulebook. A command that writes loads what it would write, and no more.
+// rulebook kept as tables loads the rulebook's files once, whatever steps of
+// it read the rulebook, and the rows standing is read over at most once. Those
+// cannot be in the rulebook's load: the proof grid's facts among them are read
+// from the rulebook once it is loaded. A command that writes loads what it
+// would write, and no more.
 // Risk: a command loads the rulebook twice and takes twice the time.
 func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 	t.Parallel()
@@ -93,8 +130,8 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 		{"rule", "retire", "base.general.1"},
 		{"release", "--releases", releases},
 	} {
-		if loads, _, said := loadsOf(t, cfg, dir, args...); loads != 1 {
-			t.Errorf("gragas %v loaded the rulebook %d times, want once\n%s", args, loads, said)
+		if n, _, said := loadsOf(t, cfg, dir, args...); n.rulebook != 1 || n.standing > 1 || n.other != 0 {
+			t.Errorf("gragas %v loaded the rulebook %d times, the standing rows %d times and %d other things, want 1, at most 1 and 0\n%s", args, n.rulebook, n.standing, n.other, said)
 		}
 	}
 }

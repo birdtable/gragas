@@ -187,10 +187,52 @@ func TestOnceClosesTheNewRulebookWhenTheOldOneFailsToClose(t *testing.T) {
 	if err := rb.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: "other"}}); !errors.Is(err, inner.shut) {
+	load := func(name string) error {
+		rb, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: name}})
+		if err != nil {
+			return err
+		}
+		return rb.Close()
+	}
+	if err := load("second"); err != nil {
+		t.Fatal(err)
+	}
+	if err := load("third"); !errors.Is(err, inner.shut) {
 		t.Fatalf("the load answered %v, want the old rulebook's error", err)
 	}
-	if inner.open != 2 || inner.closed != 2 {
-		t.Errorf("%d rulebooks loaded and %d closed, want 2 and 2", inner.open, inner.closed)
+	if inner.open != 3 || inner.closed != 2 {
+		t.Errorf("%d rulebooks loaded and %d closed, want 3 and 2", inner.open, inner.closed)
+	}
+}
+
+// TestOnceKeepsTheTwoAskedForLast: two rulebooks asked for in turn are two
+// loads; a third takes the place of the one asked for longest ago, which alone
+// is loaded again. The store's Close closes both it keeps.
+// Risk: the rows of one step push out the rulebook, and the next step loads
+// the whole of it again.
+func TestOnceKeepsTheTwoAskedForLast(t *testing.T) {
+	t.Parallel()
+	inner := &shutStore{}
+	s := store.Once(inner)
+	for _, c := range []struct {
+		name  string
+		loads int
+	}{{"a", 1}, {"b", 2}, {"a", 2}, {"b", 2}, {"a", 2}, {"c", 3}, {"a", 3}, {"b", 4}} {
+		rb, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: c.name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := rb.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if inner.open != c.loads {
+			t.Fatalf("after %q: %d loads, want %d", c.name, inner.open, c.loads)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if inner.closed != inner.open {
+		t.Errorf("%d rulebooks loaded and %d closed", inner.open, inner.closed)
 	}
 }
