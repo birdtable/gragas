@@ -659,3 +659,5 @@ changes:
     reason: "the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental."
   - step: "26e1eba6143eca7ad2d3c7acd05ea9391722da3b3ed7f5bcc744696b24da3eba"
     reason: "gragas query is held to the size guard: the query takes settings given by flag and a number of rows to leave out, and the answer carries the settings file's findings and what the guard cut; a refused setting value has its own error. Experimental."
+  - step: "fa11005304f46e2938dc4b65fc6f764eb5ab8d43a071a3618f6b385b96137f36"
+    reason: "the joined surface of the size guard of gragas query with what the fifth drain and the two settings columns carry; each one's own step above says what it changes. Experimental."
