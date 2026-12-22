@@ -195,7 +195,7 @@ func notReadyOf(e *gitrun.NotReady) error {
 		return noIdentity(e.Missing)
 	case gitrun.HookConfig, gitrun.InitGitDir, gitrun.NoRepository, gitrun.FilterConfig,
 		gitrun.FileTransport, gitrun.MergeDriverConfig, gitrun.Submodule, gitrun.OutsideWorkTree,
-		gitrun.HiddenEntry, gitrun.IgnoreCase, gitrun.BundleConfig:
+		gitrun.HiddenEntry, gitrun.IgnoreCase, gitrun.BundleConfig, gitrun.Promisor:
 		// gitrun's own words and fix line, which name the setting or the
 		// folder to change
 	}
