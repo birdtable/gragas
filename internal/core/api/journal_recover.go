@@ -47,6 +47,7 @@ func JournalRecover(ctx context.Context, ports port.Ports, root model.Root, ask 
 		got.Why = string(out.Failure.Kind())
 		if out.Cause != nil {
 			got.Why += ": " + out.Cause.Error()
+			got.Steps = model.StepsOf(out.Cause)
 		}
 	}
 	if got.Word != model.Done && got.Word != model.Busy && got.Word != model.Failed && got.Word != model.Refused {

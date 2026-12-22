@@ -565,5 +565,7 @@ changes:
     reason: "a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental."
   - step: "f2b269e830c6fc0888f72a50943adae177b03645240fbfc77643be0b3f6fcb35"
     reason: "a rule plan says its command word by word and the rows it shows: model.RuleStorePlan gains Argv, Shown and Notice, so a front end quotes the command for its own shell and shows no more than the rows that change. Experimental."
+  - step: "296ac90cacd270147a9ceaa70977004dee3e480c91305557de2c305252cbe2fa"
+    reason: "a failed recovery carries the lines to type: model.Recovery gains Steps, which its document leaves to the ending's hint and next. Experimental."
   - step: "d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f"
     reason: "model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental"
