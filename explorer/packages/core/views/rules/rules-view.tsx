@@ -1,15 +1,14 @@
 // The rules view: "Which rules apply to a program like mine, and
-// what holds each?" It takes the bundle's data region, the filters in force and
+// what holds each?" It takes the data region of the page's rows, the filters in force and
 // callbacks as plain props and imports no data layer (react.components.1), so
 // the standalone packaging, an embed with host-held filters and a story render
 // the same component with no provider. The filters live in the address, never
 // here: a change goes out through `onFilters`.
 import { Input } from "@base-ui/react/input";
 import { Select } from "@base-ui/react/select";
-import type { BundleDocument } from "@gragas/contract";
 import type { ReactElement, ReactNode } from "react";
-import type * as z from "zod";
 import type { DataState, LoadFailure } from "../../data/index.js";
+import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import {
   markSymbols,
   missingFrame,
@@ -41,14 +40,15 @@ import {
 } from "./filters.ts";
 import {
   countsFor,
-  factsFor,
   filterRules,
   groupByPart,
+  layerOf,
+  rulesOf,
+  type Part,
   type Rule,
-  type RuleFacts,
 } from "./selectors.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
+type Rows = RowsDocumentValue["rows"];
 
 /** The six states of a data region, each drawn (web.states.1). */
 export const states = [
@@ -61,7 +61,7 @@ export const states = [
 ] as const;
 
 export type RulesViewProps = Readonly<{
-  region: DataState<Bundle>;
+  region: DataState<Rows>;
   filters: Filters;
   /** Writes the filters; "push" when the filter sheet opens, so Back closes it. */
   onFilters: (next: Filters, how?: "push") => void;
@@ -208,7 +208,7 @@ function Standing({ rule }: Readonly<{ rule: Rule }>): ReactElement {
   );
 }
 
-function holdsCell(facts: RuleFacts): ReactNode {
+function holdsCell(facts: Rule): ReactNode {
   if (facts.tools.length === 0) return <Dash reason={say("rules.none.tool")} />;
   const tools = facts.tools.map((tool) => (
     <Chip key={tool} kind="tool" text={say("rules.chip.tool", { tool })} />
@@ -235,15 +235,20 @@ function holdsCell(facts: RuleFacts): ReactNode {
 /** One table row: each cell is built first, so no word of it is a literal. */
 function rowOf(
   rule: Rule,
-  bundle: Bundle,
+  parts: readonly Part[],
   ruleHref: (id: string) => string,
 ): Row {
-  const facts = factsFor(rule, bundle.bindings, bundle.structure);
   const link = <a href={ruleHref(rule.id)}>{rule.id}</a>;
   const standing = <Standing rule={rule} />;
   const owner =
-    rule.owner === "" ? <Dash reason={say("rules.none.owner")} /> : rule.owner;
-  const layer = facts.layer ?? <Dash reason={say("rules.none.layer")} />;
+    rule.owners.length === 0 ? (
+      <Dash reason={say("rules.none.owner")} />
+    ) : (
+      rule.owners.join(", ")
+    );
+  const layer = layerOf(rule, parts) ?? (
+    <Dash reason={say("rules.none.layer")} />
+  );
   return {
     id: rule.id,
     cells: {
@@ -253,28 +258,28 @@ function rowOf(
       standing,
       owner,
       layer,
-      holds: holdsCell(facts),
+      holds: holdsCell(rule),
     },
   };
 }
 
 function Loaded({
-  bundle,
+  rows,
   filters,
   onFilters,
   onBack,
   ruleHref,
 }: Readonly<{
-  bundle: Bundle;
+  rows: Rows;
   filters: Filters;
   onFilters: (next: Filters, how?: "push") => void;
   onBack: (() => void) | undefined;
   ruleHref: (id: string) => string;
 }>): ReactElement {
-  const { structure } = bundle;
-  const counts = countsFor(bundle.rules, filters, structure.parts);
-  const shown = filterRules(bundle.rules, filters, structure.parts);
-  const groups = groupByPart(shown, structure.parts);
+  const rules = rulesOf(rows);
+  const counts = countsFor(rules, filters, rows.parts);
+  const shown = filterRules(rules, filters, rows.parts);
+  const groups = groupByPart(shown, rows.parts);
   const sheet = useSheet(filters, { onSearch: onFilters, onBack });
   const set = (name: SearchName, value: string | undefined): void => {
     onFilters({
@@ -367,7 +372,9 @@ function Loaded({
                 { key: "layer", label: say("rules.col.layer") },
                 { key: "holds", label: say("rules.col.holds") },
               ]}
-              rows={group.rules.map((rule) => rowOf(rule, bundle, ruleHref))}
+              rows={group.rules.map((rule) =>
+                rowOf(rule, rows.parts, ruleHref),
+              )}
             />
           </section>
         ))
@@ -394,7 +401,7 @@ export function RulesView({
 }
 
 function body(
-  region: DataState<Bundle>,
+  region: DataState<Rows>,
   filters: Filters,
   onFilters: (next: Filters, how?: "push") => void,
   onBack: (() => void) | undefined,
@@ -425,7 +432,7 @@ function body(
         <>
           <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
           <Loaded
-            bundle={region.value}
+            rows={region.value}
             filters={filters}
             onFilters={onFilters}
             onBack={onBack}
@@ -436,7 +443,7 @@ function body(
     case "ready":
       return (
         <Loaded
-          bundle={region.value}
+          rows={region.value}
           filters={filters}
           onFilters={onFilters}
           onBack={onBack}

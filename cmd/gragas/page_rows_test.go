@@ -141,11 +141,12 @@ func TestThePageReadsTheKindsOfAScope(t *testing.T) {
 			`{"tag_id":"kind.service","dimension_id":"kind","description":"d","position":1}`,
 			`{"tag_id":"kind.globbed","dimension_id":"kind","description":"d"}`),
 		lines("tag_matchers.jsonl", `{"tag_id":"kind.globbed","matcher_kind":"path","pattern":"a/**"}`),
-		lines("scopes.jsonl", `{"scope_id":"s","description":"d"}`),
+		lines("scopes.jsonl", `{"scope_id":"s","description":"d"}`, `{"scope_id":"s2","description":"d"}`),
 		lines("scope_tags.jsonl",
 			`{"scope_id":"s","tag_id":"kind.cli","is_excluded":false}`,
-			`{"scope_id":"s","tag_id":"kind.globbed","is_excluded":false}`),
-		lines("rule_scopes.jsonl", `{"rule_id":"go.errors.1","scope_id":"s"}`),
+			`{"scope_id":"s","tag_id":"kind.globbed","is_excluded":false}`,
+			`{"scope_id":"s2","tag_id":"kind.cli","is_excluded":false}`),
+		lines("rule_scopes.jsonl", `{"rule_id":"go.errors.1","scope_id":"s"}`, `{"rule_id":"go.errors.1","scope_id":"s2"}`),
 	)
 	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev", nil)
 	if err != nil {
@@ -154,6 +155,49 @@ func TestThePageReadsTheKindsOfAScope(t *testing.T) {
 	for _, want := range []string{
 		`"rule-kinds":[{"id":"go.errors.1","kind":"cli"}]`,
 		`"kinds":[{"slug":"service"},{"slug":"cli"},{"slug":"globbed"}]`,
+	} {
+		if !strings.Contains(string(doc), want) {
+			t.Errorf("the rows hold no %s:\n%s", want, doc)
+		}
+	}
+}
+
+// TestThePageReadsWhatARuleIsFiledUnder: the parts with their layers, the
+// tools of a rule once each, and its owner tag.
+func TestThePageReadsWhatARuleIsFiledUnder(t *testing.T) {
+	t.Parallel()
+	lines := func(name string, rows ...string) model.StoreFile {
+		return model.StoreFile{Name: name, Data: []byte(strings.Join(rows, "\n") + "\n")}
+	}
+	entry := func(n, tool, entry, rung, more string) string {
+		return `{"rule_id":"go.errors.1","n":` + n + `,"tool_id":"` + tool + `","target":"go","entry":"` + entry +
+			`","severity":"error","rung":` + rung + `,"run_point":"commit"` + more + `}`
+	}
+	rb := pageRulebook(t, "",
+		lines("dimensions.jsonl", `{"dimension_id":"layer","description":"d"}`,
+			`{"dimension_id":"part","description":"d"}`, `{"dimension_id":"owner","description":"d"}`),
+		lines("tags.jsonl",
+			`{"tag_id":"language","dimension_id":"layer","description":"d","name":"Language","position":1}`,
+			`{"tag_id":"go","dimension_id":"part","description":"Go","position":2}`,
+			`{"tag_id":"sql","dimension_id":"part","description":"d","name":"SQL","position":1}`,
+			`{"tag_id":"owner.core","dimension_id":"owner","description":"d"}`),
+		lines("tag_relations.jsonl", `{"tag_id":"go","related_tag_id":"language","relation":"implies"}`,
+			`{"tag_id":"sql","related_tag_id":"language","relation":"implies"}`),
+		lines("rule_tags.jsonl", `{"rule_id":"go.errors.1","tag_id":"owner.core"}`),
+		lines("tools.jsonl", `{"tool_id":"vet","description":"d","hand_written_presets":false}`,
+			`{"tool_id":"lint","description":"d","hand_written_presets":false}`),
+		lines("bindings.jsonl", entry("1", "vet", "a", "3", ""), entry("2", "lint", "b", "1", `,"remedy":"lint --fix"`),
+			entry("3", "lint", "c", "4", "")),
+	)
+	doc, err := coreapi.PageRows(t.Context(), assets.New(), rb, "v0.0.0-dev", nil)
+	if err != nil {
+		t.Fatalf("the rows: %v", err)
+	}
+	for _, want := range []string{
+		`"rules":[{"id":"go.errors.1","status":"active","strength":"must"}]`,
+		`"parts":[{"layer":"Language","name":"SQL","place":1,"slug":"sql"},{"layer":"Language","name":"Go","place":2,"slug":"go"}]`,
+		`"rule-tools":[{"fix":false,"id":"go.errors.1","rung":3,"tool":"vet"},{"fix":true,"id":"go.errors.1","rung":4,"tool":"lint"}]`,
+		`"rule-owners":[{"id":"go.errors.1","owner":"core"}]`,
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("the rows hold no %s:\n%s", want, doc)

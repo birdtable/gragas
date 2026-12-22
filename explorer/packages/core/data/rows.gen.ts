@@ -35,6 +35,35 @@ export const RowsDocument = z.strictObject({
         "slug": z.string(),
       }),
     ),
+    "rules": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "strength": z.string(),
+        "status": z.string(),
+      }),
+    ),
+    "parts": z.array(
+      z.strictObject({
+        "slug": z.string(),
+        "name": z.string(),
+        "layer": z.string(),
+        "place": z.int(),
+      }),
+    ),
+    "rule-tools": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "tool": z.string(),
+        "rung": z.int(),
+        "fix": z.boolean(),
+      }),
+    ),
+    "rule-owners": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "owner": z.string(),
+      }),
+    ),
     "standing": z.array(
       z.strictObject({
         "id": z.string(),

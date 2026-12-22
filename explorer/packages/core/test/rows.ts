@@ -40,6 +40,33 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
         r.scope.kinds.map((kind) => ({ id: r.id, kind })),
       ),
       kinds: bundle.structure.kinds.map((k) => ({ slug: k.slug })),
+      rules: bundle.rules.map((r) => ({
+        id: r.id,
+        strength: r.strength,
+        status: r.status,
+      })),
+      parts: bundle.structure.parts.map((p) => ({
+        slug: p.slug,
+        name: p.name,
+        layer:
+          bundle.structure.layers.find((l) => l.slug === p.layer)?.name ?? "",
+        place: p.order,
+      })),
+      "rule-tools": bundle.rules.flatMap((r) => {
+        const held = bundle.bindings.filter((b) => b.rule === r.id);
+        return [...new Set(held.map((b) => b.tool))].map((tool) => {
+          const own = held.filter((b) => b.tool === tool);
+          return {
+            id: r.id,
+            tool,
+            rung: Math.max(...own.map((b) => b.rung)),
+            fix: own.some((b) => b.remedy !== ""),
+          };
+        });
+      }),
+      "rule-owners": bundle.rules.flatMap((r) =>
+        r.owner === "" ? [] : [{ id: r.id, owner: r.owner }],
+      ),
     },
   };
 }

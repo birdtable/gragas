@@ -1,13 +1,20 @@
 // The rules view's entry: the manifest the shell registers and the
 // plain-props `RulesView` an embed mounts with filters its host holds. The page
-// is the one place that reads the data module: it takes the bundle the shell
-// already loaded from the cache, words its state, and hands the view plain
-// props. It never fetches (the shell owns the load) and never shows a
-// project's overrides or report (spec: the view states the rulebook only).
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+// is the one place that reads the data module: it takes the rows the route
+// already loaded from the cache, words their state, and hands the view plain
+// props. It never shows a project's overrides or report (spec: the view states
+// the rulebook only).
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactElement } from "react";
-import { keys, retryLoad, type BundleValue } from "../../data/index.js";
-import { bundleRegion } from "../../selectors/regions.ts";
+import {
+  freshness,
+  keys,
+  retryLoad,
+  type DataState,
+  type Loaded,
+} from "../../data/index.js";
+import type { RowsDocumentValue } from "../../data/rows.gen.ts";
+import { rowsRegion } from "../../selectors/regions.ts";
 import { filtersSchema, type Filters } from "./filters.ts";
 import { RulesView } from "./rules-view.tsx";
 
@@ -15,7 +22,7 @@ export { filtersSchema, filterNames, searchNames } from "./filters.ts";
 export type { Filters } from "./filters.ts";
 export { RulesView, states } from "./rules-view.tsx";
 export type { RulesViewProps } from "./rules-view.tsx";
-export { countsFor, factsFor, filterRules, groupByPart } from "./selectors.ts";
+export { countsFor, filterRules, groupByPart, rulesOf } from "./selectors.ts";
 
 function Page({
   search,
@@ -28,13 +35,12 @@ function Page({
   onBack?: (() => void) | undefined;
 }>): ReactElement {
   const client = useQueryClient();
-  // The shell's query holds the bundle; this one only reads that entry.
-  const snapshot = useQuery<{ value: BundleValue; from: "inline" | "network" }>(
-    {
-      queryKey: keys.bundle(),
-      enabled: false,
-    },
-  );
+  // The route has asked for the rows before it draws the page; this only reads.
+  const snapshot = useQuery<Loaded<RowsDocumentValue>>({
+    queryKey: keys.rows(),
+    queryFn: skipToken,
+    ...freshness,
+  });
   // The clock is state, not a render-time read, so a stale banner's age moves.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -45,7 +51,11 @@ function Page({
       clearInterval(tick);
     };
   }, []);
-  const region = bundleRegion(snapshot, now);
+  const loaded = rowsRegion(snapshot, now);
+  const region: DataState<RowsDocumentValue["rows"]> =
+    loaded.state === "ready" || loaded.state === "stale"
+      ? { ...loaded, value: loaded.value.rows }
+      : loaded;
   return (
     <RulesView
       region={region}
@@ -55,7 +65,7 @@ function Page({
       }}
       onBack={onBack}
       onRetry={() => {
-        void retryLoad(client, "bundle.json");
+        void retryLoad(client, "rows.json");
       }}
     />
   );

@@ -14,11 +14,13 @@ import {
 } from "../views/rules/filters.ts";
 import {
   countsFor,
-  factsFor,
   filterRules,
   groupByPart,
+  layerOf,
   partOf,
+  rulesOf,
 } from "../views/rules/selectors.ts";
+import { rowsOf } from "./rows.ts";
 import { documents, type Bundle } from "./support.js";
 
 function bundle(): Bundle {
@@ -80,33 +82,39 @@ describe("the filter names", () => {
   });
 });
 
+const rowsFixture = (): ReturnType<typeof rowsOf>["rows"] =>
+  rowsOf(bundle()).rows;
+
 describe("filterRules and countsFor", () => {
-  const b = bundle();
-  const parts = b.structure.parts;
+  const rows = rowsFixture();
+  const rules = rulesOf(rows);
+  const parts = rows.parts;
 
   it("shows every rule under no filter", () => {
-    expect(filterRules(b.rules, {}, parts)).toHaveLength(b.rules.length);
-    expect(countsFor(b.rules, {}, parts).shown).toBe(b.rules.length);
+    expect(filterRules(rules, {}, parts)).toHaveLength(rules.length);
+    expect(countsFor(rules, {}, parts).shown).toBe(rules.length);
   });
 
   it("agrees with the Markdown page's rows for the same filter", () => {
-    const rows = pageRows("go/errors");
-    expect(rows.length).toBeGreaterThan(0);
+    const paged = pageRows("go/errors");
+    expect(paged.length).toBeGreaterThan(0);
     const filters = { part: "go", q: "go.errors." };
-    const got = filterRules(b.rules, filters, parts).map((r) => r.id);
-    expect(got).toEqual(rows.map((r) => r.id));
-    expect(countsFor(b.rules, filters, parts).shown).toBe(rows.length);
+    const got = filterRules(rules, filters, parts).map((r) => r.id);
+    expect(got).toEqual(paged.map((r) => r.id));
+    expect(countsFor(rules, filters, parts).shown).toBe(paged.length);
     const must = filterRules(
-      b.rules,
+      rules,
       { ...filters, strength: "must" as const },
       parts,
     );
-    expect(must).toHaveLength(rows.filter((r) => r.strength === "must").length);
+    expect(must).toHaveLength(
+      paged.filter((r) => r.strength === "must").length,
+    );
   });
 
   it("counts each facet over the other filters, not its own", () => {
-    const c = countsFor(b.rules, { part: "go" }, parts);
-    const all = countsFor(b.rules, {}, parts);
+    const c = countsFor(rules, { part: "go" }, parts);
+    const all = countsFor(rules, {}, parts);
     expect(c.shown).toBe(c.facets.part.get("go"));
     expect(c.facets.part.get("go")).toBe(all.facets.part.get("go"));
     const strengths = [...c.facets.strength.values()].reduce(
@@ -117,54 +125,51 @@ describe("filterRules and countsFor", () => {
   });
 
   it("keeps a value with no match in the list, as a zero", () => {
-    const c = countsFor(b.rules, { part: "go", strength: "may" }, parts);
-    expect(c.facets.part.size).toBe(all(b).facets.part.size);
+    const c = countsFor(rules, { part: "go", strength: "may" }, parts);
+    expect(c.facets.part.size).toBe(
+      countsFor(rules, {}, parts).facets.part.size,
+    );
     expect([...c.facets.part.values()].some((n) => n === 0)).toBe(true);
   });
 
   it("matches a mark, a standing and a tool as the rule states them", () => {
-    for (const r of filterRules(b.rules, { mark: "blocked" }, parts)) {
+    for (const r of filterRules(rules, { mark: "blocked" }, parts)) {
       expect(r.marks).toContain("blocked");
     }
-    for (const r of filterRules(b.rules, { standing: "enforced" }, parts)) {
+    for (const r of filterRules(rules, { standing: "enforced" }, parts)) {
       expect(r.standing).toBe("enforced");
     }
-    const tool = b.rules.flatMap((r) => r.bindings)[0]?.split("/")[0];
+    const tool = rules.flatMap((r) => r.tools)[0];
     if (tool === undefined) throw new Error("the fixture binds nothing");
-    for (const r of filterRules(b.rules, { tool }, parts)) {
-      expect(r.bindings.some((id) => id.startsWith(`${tool}/`))).toBe(true);
+    for (const r of filterRules(rules, { tool }, parts)) {
+      expect(r.tools).toContain(tool);
     }
   });
 });
 
-function all(b: Bundle): ReturnType<typeof countsFor> {
-  return countsFor(b.rules, {}, b.structure.parts);
-}
-
-describe("groupByPart and factsFor", () => {
-  const b = bundle();
+describe("rulesOf, groupByPart and layerOf", () => {
+  const rows = rowsFixture();
+  const rules = rulesOf(rows);
 
   it("groups in the structure's order and loses no rule", () => {
-    const groups = groupByPart(b.rules, b.structure.parts);
-    expect(groups.flatMap((g) => g.rules)).toHaveLength(b.rules.length);
-    const order = b.structure.parts.map((p) => p.slug);
+    const groups = groupByPart(rules, rows.parts);
+    expect(groups.flatMap((g) => g.rules)).toHaveLength(bundle().rules.length);
+    const order = [...rows.parts]
+      .sort((a, b) => a.place - b.place)
+      .map((p) => p.slug);
     const seen = groups.map((g) => g.slug).filter((s) => order.includes(s));
     expect(seen).toEqual(order.filter((s) => seen.includes(s)));
     for (const g of groups) {
-      for (const r of g.rules)
-        expect(partOf(r, b.structure.parts)).toBe(g.slug);
+      for (const r of g.rules) expect(partOf(r, rows.parts)).toBe(g.slug);
     }
   });
 
-  it("names the layer from the structure and reads the tier from bindings", () => {
-    const rule = b.rules.find((r) => r.bindings.length > 0);
+  it("joins a rule's tools by id and takes the strongest rung", () => {
+    const rule = rules.find((r) => r.tools.length > 0);
     if (rule === undefined) throw new Error("the fixture binds nothing");
-    const facts = factsFor(rule, b.bindings, b.structure);
-    expect(facts.tools.length).toBeGreaterThan(0);
-    const held = b.bindings.filter((x) => x.rule === rule.id);
-    const strongest =
-      held.length === 0 ? null : Math.max(...held.map((x) => x.rung));
-    expect(facts.tier).toBe(strongest);
-    expect(facts.layer).not.toBeNull();
+    const held = rows["rule-tools"].filter((x) => x.id === rule.id);
+    expect(rule.tools).toEqual(held.map((x) => x.tool));
+    expect(rule.tier).toBe(Math.max(...held.map((x) => x.rung)));
+    expect(layerOf(rule, rows.parts)).not.toBeNull();
   });
 });

@@ -1,15 +1,15 @@
-// The rules view's selectors: pure functions over the parsed
-// bundle. They filter, count and group the rules the bundle states; they never
-// recompute a standing, a mark or a coverage figure, only read the fields the
-// contract carries (web.structure.5: no document, window or storage).
+// The rules view's selectors: pure functions over the page's rows. They join,
+// filter, count and group; they never compute a standing, a mark or a coverage
+// figure, which the rows carry (web.structure.5: no document, window or
+// storage).
 //
 // Two readings are fixed here and `find` takes the same ones:
 // a rule with no kind in its scope applies to every kind, so it matches any
 // `kind`; and a rule's part is the structure part whose slug, with its slashes
 // as dots, leads the rule's id (the longest such slug), else the id's first
 // segment.
-import type { BundleDocument } from "@gragas/contract";
-import type * as z from "zod";
+import type { RowsDocumentValue } from "../../data/rows.gen.ts";
+import { groupById } from "../../selectors/by-id.ts";
 import {
   filterNames,
   searchNames,
@@ -18,15 +18,60 @@ import {
   type SearchName,
 } from "./filters.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
-export type Rule = Bundle["rules"][number];
-export type Binding = Bundle["bindings"][number];
-export type Part = Bundle["structure"]["parts"][number];
-export type Structure = Bundle["structure"];
+type Rows = RowsDocumentValue["rows"];
+export type Part = Rows["parts"][number];
 
-/** The tool a binding id (`tool/key`) names. */
-export function toolOf(bindingId: string): string {
-  return bindingId.split("/")[0] ?? bindingId;
+/** One rule with what the other rows of the page say of it. */
+export interface Rule {
+  readonly id: string;
+  readonly statement: string;
+  readonly strength: string;
+  readonly status: string;
+  readonly standing: Rows["standing"][number]["standing"];
+  readonly marks: readonly Rows["marks"][number]["mark"][];
+  readonly kinds: readonly string[];
+  readonly tools: readonly string[];
+  /** The rung of the strongest binding, or null when nothing holds the rule. */
+  readonly tier: number | null;
+  /** A binding of the rule carries a remedy. */
+  readonly fix: boolean;
+  readonly owners: readonly string[];
+}
+
+/** The rules the rows name, in their order, each joined to its rows by id. */
+export function rulesOf(rows: Rows): readonly Rule[] {
+  const byRule = <T extends { readonly id: string }>(set: readonly T[]) => {
+    const groups = groupById(set, (row) => row.id);
+    return (id: string): readonly T[] => groups.get(id) ?? [];
+  };
+  const prose = byRule(rows["rule-prose"]);
+  const standings = byRule(rows.standing);
+  const marks = byRule(rows.marks);
+  const kinds = byRule(rows["rule-kinds"]);
+  const tools = byRule(rows["rule-tools"]);
+  const owners = byRule(rows["rule-owners"]);
+  return rows.rules.flatMap(({ id, strength, status }) => {
+    // The engine gives every rule one standing.
+    const [held] = standings(id);
+    if (held === undefined) return [];
+    const holding = tools(id);
+    return [
+      {
+        id,
+        statement: prose(id)[0]?.statement ?? "",
+        strength,
+        status,
+        standing: held.standing,
+        marks: marks(id).map((m) => m.mark),
+        kinds: kinds(id).map((k) => k.kind),
+        tools: holding.map((t) => t.tool),
+        tier:
+          holding.length === 0 ? null : Math.max(...holding.map((t) => t.rung)),
+        fix: holding.some((t) => t.fix),
+        owners: owners(id).map((o) => o.owner),
+      },
+    ];
+  });
 }
 
 const dotted = (slug: string): string => slug.replaceAll("/", ".");
@@ -48,7 +93,7 @@ function valuesOf(
     case "part":
       return [partOf(rule, parts)];
     case "kind":
-      return rule.scope.kinds;
+      return rule.kinds;
     case "strength":
       return [rule.strength];
     case "standing":
@@ -56,9 +101,9 @@ function valuesOf(
     case "mark":
       return rule.marks;
     case "tool":
-      return [...new Set(rule.bindings.map(toolOf))];
+      return rule.tools;
     case "owner":
-      return rule.owner === "" ? [] : [rule.owner];
+      return rule.owners;
     case "status":
       return [rule.status];
   }
@@ -71,13 +116,13 @@ function holds(
   parts: readonly Part[],
 ): boolean {
   // A rule scoped to no kind applies to all of them.
-  if (name === "kind" && rule.scope.kinds.length === 0) return true;
+  if (name === "kind" && rule.kinds.length === 0) return true;
   return valuesOf(rule, name, parts).includes(wanted);
 }
 
 function mentions(rule: Rule, text: string): boolean {
   const needle = text.toLowerCase();
-  return [rule.id, rule.statement, ...rule.aliases].some((field) =>
+  return [rule.id, rule.statement].some((field) =>
     field.toLowerCase().includes(needle),
   );
 }
@@ -97,7 +142,7 @@ function matches(
   return skip === "q" || text === undefined || mentions(rule, text);
 }
 
-/** The rules that meet every filter in force, in the bundle's order. */
+/** The rules that meet every filter in force, in the rows' order. */
 export function filterRules(
   rules: readonly Rule[],
   filters: Filters,
@@ -107,7 +152,7 @@ export function filterRules(
 }
 
 export interface Counts {
-  /** Every rule the bundle holds. */
+  /** Every rule the rows hold. */
   readonly total: number;
   /** The rules that meet every filter: "41 of 76" is shown over total. */
   readonly shown: number;
@@ -181,7 +226,7 @@ export function groupByPart(
     bySlug.set(slug, [...(bySlug.get(slug) ?? []), rule]);
   }
   const known = [...parts]
-    .sort((a, b) => a.order - b.order)
+    .sort((a, b) => a.place - b.place)
     .flatMap((part) => {
       const held = bySlug.get(part.slug);
       bySlug.delete(part.slug);
@@ -197,36 +242,10 @@ export function groupByPart(
   return [...known, ...unknown];
 }
 
-/** What a row says about the tools and the layer behind its rule. */
-export interface RuleFacts {
-  readonly tools: readonly string[];
-  /** The rung of the strongest binding, or null when nothing holds the rule. */
-  readonly tier: number | null;
-  /** A binding of the rule carries a remedy. */
-  readonly fix: boolean;
-  /** The layer the rule's part sits in, or null when the structure lacks the part. */
-  readonly layer: string | null;
-}
-
-export function factsFor(
-  rule: Rule,
-  bindings: readonly Binding[],
-  structure: Structure,
-): RuleFacts {
-  const held = bindings.filter((binding) => binding.rule === rule.id);
-  const part = structure.parts.find(
-    (p) => p.slug === partOf(rule, structure.parts),
-  );
-  const layer =
-    part === undefined
-      ? null
-      : (structure.layers.find((l) => l.slug === part.layer)?.name ?? null);
-  return {
-    tools: [...new Set(rule.bindings.map(toolOf))],
-    tier: held.length === 0 ? null : Math.max(...held.map((b) => b.rung)),
-    fix: held.some((binding) => binding.remedy !== ""),
-    layer,
-  };
+/** The layer the rule's part sits in, or null when the structure lacks the part. */
+export function layerOf(rule: Rule, parts: readonly Part[]): string | null {
+  const slug = partOf(rule, parts);
+  return parts.find((part) => part.slug === slug)?.layer ?? null;
 }
 
 export { filterNames, searchNames };

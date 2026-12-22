@@ -93,7 +93,7 @@ function Notices({
   return <p role="note">{say("shell.unreleased")}</p>;
 }
 
-const rowViews: ReadonlySet<string> = new Set(["terms", "standing"]);
+const rowViews: ReadonlySet<string> = new Set(["terms", "standing", "rules"]);
 
 // The terms and standing views read the page's rows, asked for only while it is drawn.
 function Rows({ source }: Readonly<{ source: DataSource }>): null {

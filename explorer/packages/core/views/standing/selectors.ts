@@ -4,6 +4,7 @@
 // only counts them. Pure, so a node test judges it.
 import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { dash, type Dashable } from "../../messages/index.ts";
+import { groupById } from "../../selectors/by-id.ts";
 
 type Rows = RowsDocumentValue["rows"];
 
@@ -102,11 +103,13 @@ function barOf(rules: readonly Rule[]): Bar {
 
 /** Each rule once, with the marks and the kinds the other rows give it. */
 function rulesOf(rows: Rows): readonly Rule[] {
+  const marks = groupById(rows.marks, (m) => m.id);
+  const kinds = groupById(rows["rule-kinds"], (k) => k.id);
   return rows.standing.map(({ id, standing }) => ({
     id,
     standing,
-    marks: rows.marks.filter((m) => m.id === id).map((m) => m.mark),
-    kinds: rows["rule-kinds"].filter((k) => k.id === id).map((k) => k.kind),
+    marks: (marks.get(id) ?? []).map((m) => m.mark),
+    kinds: (kinds.get(id) ?? []).map((k) => k.kind),
   }));
 }
 
