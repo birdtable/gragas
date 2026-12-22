@@ -79,8 +79,9 @@ func (s builtSource) release(t *testing.T, previous string) builtRelease {
 
 // moveOn edits the book for its next release: base.targets.1 tightened from
 // should to must, base.targets.2 retired, base.errors.1 renumbered to
-// base.errors.3 with its old id kept as an alias and its golangci-lint entry
-// made a warning, which the preset states. The proof grid follows the bindings.
+// base.errors.3 with its old id kept as an alias, and the golangci-lint entry
+// of go.errors.3 made a warning, which the preset the stand-in writes states.
+// The proof grid follows the bindings.
 // identity is the version rulebook.yaml then declares: the one the release
 // computes, or "" to leave it as the last release wrote it.
 func (s builtSource) moveOn(t *testing.T, identity string) {
@@ -99,9 +100,9 @@ func (s builtSource) moveOn(t *testing.T, identity string) {
 	}
 	write(t, s.book, targets, kept+"  - id: base.targets.2\n    statement: Describe a resource in code and an interface in a spec.\n"+
 		"    strength: should\n    status: retired\n    origin: authored\n")
-	body = replaced(t, read(t, s.book, errs), "  - id: base.errors.1\n", "  - id: base.errors.3\n    aliases: [base.errors.1]\n", 1)
-	write(t, s.book, errs, replaced(t, body, "severity: error\n", "severity: warning\n", 1))
-	write(t, s.book, goErrs, replaced(t, read(t, s.book, goErrs), "depends: [base.errors.1]", "depends: [base.errors.3]", 1))
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), "  - id: base.errors.1\n", "  - id: base.errors.3\n    aliases: [base.errors.1]\n", 1))
+	body = replaced(t, read(t, s.book, goErrs), "depends: [base.errors.1]", "depends: [base.errors.3]", 1)
+	write(t, s.book, goErrs, replaced(t, body, "value: 3.5\n        severity: error\n", "value: 3.5\n        severity: warning\n", 1))
 
 	var proof map[string]any
 	if err := json.Unmarshal([]byte(read(t, s.book, grid)), &proof); err != nil {
