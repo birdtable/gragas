@@ -86,44 +86,71 @@ func (b *ruleStoreBook) rewrite(ctx context.Context, sg ruleSigned, target ruleT
 		if row.RuleID != id {
 			continue
 		}
-		before := model.Lifecycle{Status: row.Status}
-		if row.ReplacedBy != nil {
-			before.ReplacedBy = *row.ReplacedBy
+		owner, err := b.ownerOf(id)
+		if err != nil {
+			return nil, err
 		}
+		was := row
 		if err := change(&row); err != nil {
 			return nil, err
 		}
-		fresh, err := jsonl.Marshal(row)
+		writes, now, err := b.rowWrites(lines, i, row, owner, target.owner)
 		if err != nil {
-			return nil, fmt.Errorf("write the rule's line: %w", err)
+			return nil, err
 		}
-		lines[i] = fresh
-		after := model.Lifecycle{Status: row.Status}
-		if row.ReplacedBy != nil {
-			after.ReplacedBy = *row.ReplacedBy
+		before, after := lifecycleOfRow(was, owner), lifecycleOfRow(row, now)
+		changed := changedWords(was, row)
+		if kind == "edit" && before == after && len(changed) == 0 {
+			return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s holds these values already", id), Hint: "nothing to do"}
 		}
-		entry := model.HistoryEntry{Kind: kind, Entity: "rule:" + string(id), Before: &before, After: after}
-		w := model.RuleWrite{Path: below(b.dir, ruleStoreRules), Data: bytes.Join(lines, nil), Before: digestOrNone(b.rules)}
-		return b.plan(ctx, sg, ruleChange{command: command(), summary: kind + " " + string(id), rule: row, entry: entry, w: w})
+		entry := model.HistoryEntry{Kind: kind, Entity: "rule:" + string(id), Before: &before, After: after, Changed: changed}
+		return b.plan(ctx, sg, ruleChange{command: command(), summary: kind + " " + string(id), rule: row, entry: entry, writes: writes})
 	}
 	return nil, &model.RuleRefused{Msg: fmt.Sprintf("there is no rule %s", id), Hint: "list the rules with gragas status"}
+}
+
+// rowWrites are the table writes of a change: rules.jsonl with the row in
+// place of line at, when it moved, and rule_tags.jsonl when to names another
+// owner than owner. The second answer is the owner after the change.
+func (b *ruleStoreBook) rowWrites(lines [][]byte, at int, row model.StoredRule, owner string, to *string) ([]model.RuleWrite, string, error) {
+	fresh, err := jsonl.Marshal(row)
+	if err != nil {
+		return nil, "", fmt.Errorf("write the rule's line: %w", err)
+	}
+	var writes []model.RuleWrite
+	if !bytes.Equal(fresh, lines[at]) {
+		lines[at] = fresh
+		writes = append(writes, model.RuleWrite{Path: below(b.dir, ruleStoreRules), Data: bytes.Join(lines, nil), Before: digestOrNone(b.rules)})
+	}
+	if to == nil || *to == owner {
+		return writes, owner, nil
+	}
+	tags, err := b.retag(row.RuleID, *to)
+	if err != nil {
+		return nil, "", err
+	}
+	return append(writes, tags), *to, nil
 }
 
 // plan numbers and chains the entry, loads the rulebook as the plan would
 // leave it, and answers the plan.
 func (b *ruleStoreBook) plan(ctx context.Context, sg ruleSigned, ch ruleChange) (*model.RuleStorePlan, error) {
 	p, who, at := sg.p, sg.who, sg.at
-	command, summary, rule, entry, w := ch.command, ch.summary, ch.rule, ch.entry, ch.w
+	command, summary, rule, entry, writes := ch.command, ch.summary, ch.rule, ch.entry, ch.writes
 	chain := release.ReadFile(b.history)
 	entry.Format, entry.Number, entry.Previous = model.FormatVersion, chain.Next(), chain.Last()
 	entry.Who, entry.When = who, at.UTC().Format("2006-01-02T15:04:05Z")
-	h := sha256Of(command, w.Data)
+	var data []byte
+	for _, w := range writes {
+		data = append(data, w.Data...)
+	}
+	h := sha256Of(command, data)
 	entry.Plan, entry.Command = h, command
 	line, err := jsonl.Marshal(entry)
 	if err != nil {
 		return nil, fmt.Errorf("write the history entry: %w", err)
 	}
-	writes := []model.RuleWrite{w, {Path: below(b.dir, ruleStoreHistory), Data: line, Append: true, Before: digestOrNone(b.history)}}
+	writes = append(writes, model.RuleWrite{Path: below(b.dir, ruleStoreHistory), Data: line, Append: true, Before: digestOrNone(b.history)})
 	if err := b.loads(ctx, p, writes); err != nil {
 		return nil, err
 	}
@@ -146,10 +173,13 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 		}
 		files = append(files, model.StoreFile{Name: name, Data: data})
 	}
-	if _, have := b.files[ruleStoreRules]; !have {
+	for _, name := range []string{ruleStoreRules, ruleStoreRuleTags} {
+		if _, have := b.files[name]; have {
+			continue
+		}
 		for _, w := range writes {
-			if w.Path == below(b.dir, ruleStoreRules) {
-				files = append(files, model.StoreFile{Name: ruleStoreRules, Data: withWrite(nil, w)})
+			if w.Path == below(b.dir, name) {
+				files = append(files, model.StoreFile{Name: name, Data: withWrite(nil, w)})
 			}
 		}
 	}

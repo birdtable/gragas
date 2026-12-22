@@ -66,7 +66,7 @@ baseline writes the file whole.
 	f.StringVar(&req.Tool, "tool", "", "The tool's slug, as gragas tools shows")
 	f.IntVar(&req.Count, "count", 0, "The count of the rule's findings now; no more than the recorded one")
 	f.StringVar(&req.Owner, "baseline-owner", "", "The person or team who answers for the debt")
-	f.StringVar(&req.ZeroBy, "zero-by", "", "The date its findings must reach zero, YYYY-MM-DD")
+	f.StringVar(&req.ZeroBy, "zero-by", "", "The zero-by date, YYYY-MM-DD")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

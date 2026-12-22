@@ -35,12 +35,16 @@ type NewStoredRule struct {
 }
 
 // EditStoredRule is the request of rule edit over the store: the words of a
-// rule and how firmly it binds. A nil field is left alone. The status has
+// rule, how firmly it binds, who answers for it and its two dates. A nil field
+// is left alone, and an empty owner or date takes it away. The status has
 // commands of its own.
 type EditStoredRule struct {
 	ID        RuleID
 	Statement *string
 	Strength  *Strength
+	// Owner is the name in the rule's tag of dimension owner.
+	Owner            *string
+	ReviewBy, ZeroBy *string
 }
 
 // RetireStoredRule is the request of rule retire over the store: the rule
@@ -77,7 +81,7 @@ type RuleStorePlan struct {
 	Rule StoredRule
 	// Entry is the history entry the plan appends, numbered and chained.
 	Entry HistoryEntry
-	// Writes are the files, rules.jsonl first and history.jsonl last.
+	// Writes are the files the plan changes, history.jsonl last.
 	Writes []RuleWrite
 	// Digest is the digest of the plan: the command and the bytes it writes.
 	Digest Digest

@@ -92,7 +92,7 @@
           "name": "zero-by",
           "type": "string",
           "default": "",
-          "usage": "The date its findings must reach zero, YYYY-MM-DD"
+          "usage": "The zero-by date, YYYY-MM-DD"
         }
       ],
       "exits": [
@@ -1441,6 +1441,18 @@
           "usage": "Write the files"
         },
         {
+          "name": "review-by",
+          "type": "string",
+          "default": "",
+          "usage": "The day it is to be reviewed by, YYYY-MM-DD"
+        },
+        {
+          "name": "rule-owner",
+          "type": "string",
+          "default": "",
+          "usage": "Who answers for it: the name in an owner tag"
+        },
+        {
           "name": "statement",
           "type": "string",
           "default": "",
@@ -1451,6 +1463,12 @@
           "type": "string",
           "default": "",
           "usage": "How firmly it binds: must, should or may"
+        },
+        {
+          "name": "zero-by",
+          "type": "string",
+          "default": "",
+          "usage": "The zero-by date, YYYY-MM-DD"
         }
       ],
       "exits": [

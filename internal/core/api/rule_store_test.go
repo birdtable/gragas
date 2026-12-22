@@ -3,12 +3,14 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
@@ -197,5 +199,67 @@ func TestRuleEditKeepsTheDatesOfTheLine(t *testing.T) {
 	rules, _ := w.File(root, "rules.jsonl")
 	if want := strings.Replace(dated, "Wrap errors.", st, 1); rules != want {
 		t.Errorf("rules.jsonl is\n%s\nwant\n%s", rules, want)
+	}
+}
+
+// TestRuleEditSaysWhatMoved: the entry of an edit carries the rule's whole
+// lifecycle before and after, the owner among it, and the digests of the words
+// that moved; the owner is changed in rule_tags.jsonl alone.
+// Risk: an edit leaves "proposed -> proposed" behind, so no guard can tell
+// which fields it covers.
+func TestRuleEditSaysWhatMoved(t *testing.T) {
+	t.Parallel()
+	const (
+		tagRows = `{"dimension_id":"owner","tag_id":"owner.ann"}` + "\n" + `{"dimension_id":"owner","tag_id":"owner.bo"}` + "\n" + `{"dimension_id":"kind","tag_id":"kind.cli"}` + "\n"
+		filed   = `{"rule_id":"go.style.1","tag_id":"kind.cli"}` + "\n" + `{"rule_id":"go.style.1","tag_id":"owner.ann"}` + "\n" + `{"rule_id":"go.style.2","tag_id":"owner.ann"}` + "\n"
+	)
+	w, p, root := ruleStoreWorld(t, ruleLineA+ruleLineB)
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": ruleLineA + ruleLineB, "tags.jsonl": tagRows, "rule_tags.jsonl": filed})
+	st, owner, day, none := "Wrap every error.", "bo", "2027-06-01", ""
+	entry := func() release.HistoryEntry {
+		t.Helper()
+		hist, _ := w.File(root, "history.jsonl")
+		all := release.ReadFile([]byte(hist)).Entries
+		return all[len(all)-1]
+	}
+	edit := func(req model.EditStoredRule) {
+		t.Helper()
+		req.ID = "go.style.1"
+		plan, err := coreapi.PlanRuleEdit(context.Background(), p, root, "me", ruleStoreAt(), req)
+		ruleApplied(t, p, root, plan, err)
+	}
+
+	edit(model.EditStoredRule{Statement: &st})
+	of := func(v string) model.Digest { return model.Digest(digest.Prefixed([]byte(v))) }
+	e := entry()
+	kept := model.Lifecycle{Status: model.Active, Owner: "ann"}
+	if want := []model.FieldChange{{Field: "statement", Before: of("Wrap errors."), After: of(st)}}; !slices.Equal(e.Changed, want) || *e.Before != kept || e.After != kept {
+		t.Errorf("a statement edit left %+v, %+v, %+v", e.Changed, *e.Before, e.After)
+	}
+
+	edit(model.EditStoredRule{Owner: &owner, ReviewBy: &day, ZeroBy: &day})
+	e = entry()
+	if want := (model.Lifecycle{Status: model.Active, Owner: "bo", ReviewBy: day, ZeroBy: day}); e.After != want || *e.Before != kept || e.Changed != nil {
+		t.Errorf("an owner and date edit left %+v, %+v, %+v", e.Changed, *e.Before, e.After)
+	}
+	if got, _ := w.File(root, "rule_tags.jsonl"); got != strings.Replace(filed, `"go.style.1","tag_id":"owner.ann"`, `"go.style.1","tag_id":"owner.bo"`, 1) {
+		t.Errorf("rule_tags.jsonl is\n%s", got)
+	}
+	if want := `rule edit go.style.1 --rule-owner bo --review-by 2027-06-01 --zero-by 2027-06-01`; e.Command != want {
+		t.Errorf("the command is %q, want %q", e.Command, want)
+	}
+
+	edit(model.EditStoredRule{Owner: &none, ZeroBy: &none})
+	if got, want := entry().After, (model.Lifecycle{Status: model.Active, ReviewBy: day}); got != want {
+		t.Errorf("after taking two away the lifecycle is %+v, want %+v", got, want)
+	}
+
+	nobody, soon, same := "cy", "soon", st
+	for _, bad := range []model.EditStoredRule{{Owner: &nobody}, {ReviewBy: &soon}, {Statement: &same}} {
+		bad.ID = "go.style.1"
+		var refused *model.RuleRefused
+		if _, err := coreapi.PlanRuleEdit(context.Background(), p, root, "me", ruleStoreAt(), bad); !errors.As(err, &refused) {
+			t.Errorf("%+v: got %v, want a refusal", bad, err)
+		}
 	}
 }
