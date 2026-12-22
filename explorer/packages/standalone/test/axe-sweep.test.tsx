@@ -545,6 +545,38 @@ describe("plants", () => {
     expect(weighed(covered, "layout", ["layout"])).toBe("met");
   });
 
+  test("a pair below the window is measured where it is, and put back", () => {
+    const below = document.createElement("div");
+    below.style.cssText = "margin-block-start: 5000px; background: #fff";
+    const pane = document.createElement("div");
+    pane.style.cssText = "block-size: 80px; overflow: auto";
+    const box = document.createElement("div");
+    box.style.cssText = "position: relative; margin-block: 200px";
+    const p = document.createElement("p");
+    p.style.cssText = "margin: 0; color: #000; background: #fff";
+    p.textContent = "good words";
+    box.append(p);
+    pane.append(box);
+    below.append(pane);
+    document.body.append(below);
+    onTestFinished(() => {
+      below.remove();
+    });
+    expect(p.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    const where = (): number[] => [window.scrollY, pane.scrollTop];
+    const before = where();
+    expect(weighed(p, "layout", ["layout"])).toBe("met");
+    expect(where()).toEqual(before);
+    const over = document.createElement("div");
+    over.style.cssText = "position: absolute; inset: 0; background: #000";
+    box.append(over);
+    expect(weighed(p, "layout", ["layout"])).toBe("open");
+    over.remove();
+    p.style.color = "#ccc";
+    expect(weighed(p, "layout", ["layout"])).toBe("broken");
+    expect(where()).toEqual(before);
+  });
+
   test.each(["owner", "ticket", "end"])(
     "a row with no %s is refused",
     (field) => {

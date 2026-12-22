@@ -103,10 +103,34 @@ export function measured(rule: string, el: Element): boolean {
  * pointer, is not seen by the hit test below (uncovered). */
 export const layoutReasons: readonly string[] = ["elmPartiallyObscured"];
 
+/** What `look` answers with the element scrolled to the middle of the window,
+ * which the hit test needs: it finds nothing outside it. Every box that may
+ * have scrolled is put back where it was. */
+function inView<T>(el: Element, look: () => T): T {
+  const held: (readonly [Element, number, number])[] = [];
+  for (let at: Element | null = el; at !== null;) {
+    held.push([at, at.scrollLeft, at.scrollTop]);
+    at = at.assignedSlot ?? above(at);
+  }
+  try {
+    el.scrollIntoView({
+      block: "center",
+      inline: "nearest",
+      behavior: "instant",
+    });
+    return look();
+  } finally {
+    for (const [at, left, top] of held) {
+      at.scrollTo({ left, top, behavior: "instant" });
+    }
+  }
+}
+
 /** Whether nothing lies over the text, or between it and `painter`: at the
  * middle and both ends of every box of it, the first thing hit is the element
  * or inside it, and all from there to the painter are the element's own. A
- * point outside the window decides nothing. */
+ * point outside the window decides nothing, so call it with the element in
+ * view (inView). */
 function uncovered(el: Element, painter: Element): boolean {
   const root = el.getRootNode();
   if (!(root instanceof Document || root instanceof ShadowRoot)) return false;
@@ -147,7 +171,8 @@ export function weighed(
   // The two pairs above have a measure of their own (measured).
   if (el.matches(`${drawn}, ${symbol}`) || thin(el, inkOf(el))) return "open";
   try {
-    if (!uncovered(el, ground(el).at)) return "open";
+    const painter = ground(el).at;
+    if (!inView(el, () => uncovered(el, painter))) return "open";
     return ratio(el) >= 4.5 ? "met" : "broken";
   } catch {
     // ground() found none.
