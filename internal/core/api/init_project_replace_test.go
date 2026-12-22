@@ -186,8 +186,8 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 			if out.Word == model.Done || !strings.Contains(said, c.says) {
 				t.Errorf("ends %s, saying %q, want it to say %q", out.Word, said, c.says)
 			}
-			if ref, _, _ := coreapi.RefusalOf(out.Cause); c.hint != "" && (ref == nil || !strings.HasPrefix(ref.Hint(), c.hint)) {
-				t.Errorf("ends with %+v, want what to do as %q", ref, c.hint)
+			if c.hint != "" && (out.Word != model.Refused || out.Refusal == nil || !strings.HasPrefix(out.Refusal.Hint(), c.hint)) {
+				t.Errorf("ends %s with %+v, want it refused with what to do as %q", out.Word, out.Refusal, c.hint)
 			}
 			if got := heldFiles(t, w, root); !maps.Equal(got, files) {
 				t.Errorf("the project now holds %v", got)

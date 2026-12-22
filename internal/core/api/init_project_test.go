@@ -202,7 +202,7 @@ func TestProjectInitRefusesAReleaseAtAnotherHashAndWritesNothing(t *testing.T) {
 	w, root, f := projectInitWorld(t, standIn(t))
 	f.ContentHash = "t2:" + strings.Repeat("0", 64)
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-	if out.Word == model.Done {
+	if out.Word != model.Refused {
 		t.Fatalf("outcome = %+v, want a refusal", out)
 	}
 	if got := filesOf(t, w, root); len(got) != 0 {
@@ -389,7 +389,7 @@ func TestProjectInitRefusesAVersionsFolderAtAnotherHash(t *testing.T) {
 	w, root, f, _ := folderInitWorld(t)
 	f.ContentHash = "t2:" + strings.Repeat("0", 64)
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
-	if out.Word == model.Done {
+	if out.Word != model.Refused {
 		t.Fatalf("outcome = %+v, want a refusal", out)
 	}
 	if got := filesOf(t, w, root); len(got) != 0 {
