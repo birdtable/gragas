@@ -263,6 +263,8 @@ func (s *session) Baseline(context.Context, kit.Cmd, model.CountBaseline) int   
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
 func (s *session) RuleNew(context.Context, kit.Cmd, model.NewStoredRule) int               { return 0 }
 func (s *session) RuleEdit(context.Context, kit.Cmd, model.EditStoredRule) int             { return 0 }
+func (s *session) RulePromote(context.Context, kit.Cmd, model.PromoteStoredRule) int       { return 0 }
+func (s *session) RuleDemote(context.Context, kit.Cmd, model.DemoteStoredRule) int         { return 0 }
 func (s *session) RuleRetire(context.Context, kit.Cmd, model.RetireStoredRule) int         { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int { return 0 }
 func (s *session) Undo(context.Context, kit.Cmd) int                                       { return 0 }

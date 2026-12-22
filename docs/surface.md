@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:fab7a7ca2aeb6cc6e10afe759c338f88a685f0e78ee960868565b663fe2a6890`
+Listing digest: `sha256:2c8d9122ffca80fd2513be811e7b8a3378eb8fe8a10d704675052dec67ccf025`
 
-Listing sum: `02dba19c19a2f17976ef42b58d3d57679669dfb8e7cbfb6431d624c159b77124`
+Listing sum: `57001b49c6a8103f239ff019b5666caf339b574d94ae6e94a407e66d0f5a7364`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `02dba19c19a2f17976ef42b58d3d57679669dfb8e7cbfb6431d624c159b77124`
 
 ## internal/model
 
-780 exported names.
+782 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -362,6 +362,7 @@ Listing sum: `02dba19c19a2f17976ef42b58d3d57679669dfb8e7cbfb6431d624c159b77124`
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
+- `DemoteStoredRule` (type) **experimental**: `struct{ID RuleID; Reason string}` - DemoteStoredRule is the request of rule demote over the store: an active or trial rule goes back to proposed, for Reason, one line.
 - `Dependency` (type) **experimental**: `struct{Name string; Version string; Ecosystem Ecosystem; Replaced bool}` - Dependency is one dependency a project's manifest names: the name and the version as the manifest writes them, and the ecosystem whose manifest it is.
 - `Diagnostic` (type) **experimental**: `struct{Key string; Message string; Path string; Line int; Column int; Severity string; URL string}` - Diagnostic is one finding an enforcer printed over fixtures.
 - `DiffOptions` (const) **experimental**: `= "options"` - What two bindings of an entry can differ in.
@@ -720,6 +721,7 @@ Listing sum: `02dba19c19a2f17976ef42b58d3d57679669dfb8e7cbfb6431d624c159b77124`
 - `ProjectWiring` (type) **experimental**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
 - `ProjectWiringSchema` (const) **experimental**: `= 1` - ProjectWiringSchema is the schema number of ProjectWiring, the document the project form of init answers with under --json.
 - `PromoteRule` (type) **experimental**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
+- `PromoteStoredRule` (type) **experimental**: `struct{ID RuleID; Decision string}` - PromoteStoredRule is the request of rule promote over the store: the rule moves one step up, on Decision, a decision the rulebook holds.
 - `ProofCheck` (func) **experimental**: `func(k GateKind) string` - ProofCheck is the id SARIF names a proof finding of kind k by, one for each kind, and "" for a kind that is not a proof kind.
 - `ProofGrid` (type) **experimental**: `struct{Cells []Cell; TestedSet *Tested}` - ProofGrid is the proof grid document: its cells, in the order it holds them, and the set of versions the rulebook was last proven on, where the grid names one.
 - `ProofIsolated` (const) **experimental**: `ProofLevel = "isolated"` - The two levels third-party checker code can be asked to reach.
@@ -785,7 +787,7 @@ Listing sum: `02dba19c19a2f17976ef42b58d3d57679669dfb8e7cbfb6431d624c159b77124`
 - `RuleMapDecl` (type) **experimental**: `` struct{Format int `json:"format"`; Toward string `json:"toward"`; Rows []RuleMapRow `json:"rows"`} `` - RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward one other rulebook, read in the direction from this one to that one (S28).
 - `RuleMapRow` (type) **experimental**: `` struct{Left RuleID `json:"left"`; Arrived RuleID `json:"arrived,omitempty"`; Mark MapMark `json:"mark"`; Reason string `json:"reason"`} `` - RuleMapRow is one row a rulebook declares in rulemap/<name>.yaml: a rule of its own, the rule of the mapped rulebook that replaces it, the mark and why.
 - `RulePair` (type) **experimental**: `` struct{Number int `json:"number"`; Good PairText `json:"good"`; Bad PairText `json:"bad"`; Installed string `json:"installed,omitempty"`} `` - RulePair is one example pair of a rule, as its files hold it.
-- `RuleRefused` (type) **experimental**: `struct{Msg, Hint string}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
+- `RuleRefused` (type) **experimental**: `struct{Msg, Hint string; NotReady bool}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
 - `RuleRefused.Error` (method) **experimental**: `func() string`
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
 - `RuleStorePlan` (type) **experimental**: `struct{Argv []string; Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Shown []string; Notice string; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
@@ -2056,7 +2058,12 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ddf81a38cb6697fd93c03df98ac7909313b48264a2b6b3c159b09e4766d2c6d0` model.Extends gains SourceRefused, set when a release's bundle names a source in a form no release carries. Experimental.
 - step `c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b` model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental.
 - step `8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be` rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same
+- step `542479adad051ec5acb0ad64282915479d317794ace273307231c1abb5a30240` rule promote and rule demote over the tables: model gains PromoteStoredRule and DemoteStoredRule, RuleRefused gains NotReady, and core/api gains PlanRulePromote and PlanRuleDemote. Experimental.
+- step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
+- step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
 - step `1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b` model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental
 - step `743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
+- step `aff920fa9602770bae06e3b5ef39e458ed4c2e3db1b35780e7f610aacadf25c7` the joined surface of rule promote and demote with what the drain carries; each one's own step above says what it changes. Experimental.
 - step `02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
 - step `4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a` RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental.
+- step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
