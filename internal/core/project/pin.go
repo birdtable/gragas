@@ -407,6 +407,8 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 		return "", "", r.refuse(r.at, "source is empty: write where the release is fetched from, a git host, a mirror or a path")
 	case sourceFault(source) == "":
 		return "", "", r.refuse(r.at, "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", source)
+	case r.slashesWanted(source):
+		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write it with forward slashes, as %q", source, strings.ReplaceAll(source, `\`, "/"))
 	case !r.releaseSource(source):
 		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
 	}
@@ -439,6 +441,16 @@ func (r pinReader) releaseSource(source string) bool {
 	}
 	_, rest, rooted := strings.Cut(source, "/")
 	return rooted && rest != "." && fs.ValidPath(rest) && !strings.Contains(rest, ":") && r.names.Absolute(source)
+}
+
+// slashesWanted is whether source is refused for its backslashes alone, on a
+// system whose paths start at a drive: written with forward slashes it is a
+// path a release is fetched from, and it starts with what is no slash. Which
+// system that is, the FileNames port answers (releaseSource).
+func (r pinReader) slashesWanted(source string) bool {
+	slashed := strings.ReplaceAll(source, `\`, "/")
+	return slashed != source && !strings.HasPrefix(slashed, "/") &&
+		!r.releaseSource(source) && r.names.Absolute(slashed) && r.releaseSource(slashed)
 }
 
 // secretFault is which part of a URL in source holds what only a secret
