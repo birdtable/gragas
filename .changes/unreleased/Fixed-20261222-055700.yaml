@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**`prove` can run a tool that loads from the project.** A tool whose plugin names a folder to resolve from, such as `node_modules`, finds it linked into the scratch folder of the proof. Each cell is keyed by the versions found of the packages the plugin pins, and a pinned package that is missing or at another version stops the proof and is named.'
+time: 2026-12-22T05:57:00Z
