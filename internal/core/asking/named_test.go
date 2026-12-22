@@ -11,9 +11,12 @@ import (
 // Risk: a SELECT taken for a name, so what worked stops.
 func TestOnlyANameHasTheFormOfAName(t *testing.T) {
 	t.Parallel()
+	if IsName("") {
+		t.Error(`IsName("") = true, want false`)
+	}
 	for typed, want := range map[string]bool{
 		"find": true, "rules-for-files": true, "a1": true,
-		"": false, "1a": false, "-a": false, "Find": false, "a_b": false, "SELECT 1": false, "select 1": false, "find\n": false,
+		"1a": false, "-a": false, "Find": false, "a_b": false, "SELECT 1": false, "select 1": false, "find\n": false,
 	} {
 		if got := IsName(typed); got != want {
 			t.Errorf("IsName(%q) = %v, want %v", typed, got, want)

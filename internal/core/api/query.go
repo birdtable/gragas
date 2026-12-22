@@ -9,9 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -163,28 +161,6 @@ func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
 	return sub, nil
 }
 
-// guarded resolves the settings of the call, runs q on rb, closes rb, and
-// holds the answer to the size guard.
-func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, q model.QueryAsk, name string, files []string) (model.QueryAnswer, error) {
-	settings, findings, err := SettingsInForce(ctx, rb, own, q.Flags)
-	if err != nil {
-		if refused, ok := errors.AsType[*settingRefused](err); ok {
-			err = &QueryRefused{Err: err, Msg: refused.Msg}
-		}
-		return model.QueryAnswer{}, errors.Join(err, rb.Close())
-	}
-	rows, err := selected(ctx, rb, q, name, files)
-	if err != nil {
-		return model.QueryAnswer{}, err
-	}
-	if q.Offset > len(rows.Rows) {
-		return model.QueryAnswer{}, &QueryUsage{Msg: fmt.Sprintf("--offset %d is past the answer, which has %s", q.Offset, model.Plural(len(rows.Rows), "row"))}
-	}
-	a := model.QueryAnswer{Findings: findings}
-	a.Rows, a.Cut = asking.Guard(rows, q.Offset, settings.SizeGuard.Value)
-	return a, nil
-}
-
 // onDisk are those of files, paths from the project's folder, that are on disk.
 // The facts take a named file HEAD does not hold and refuse one that is not
 // there, and a query of such a file answers no row of it instead.
@@ -204,31 +180,6 @@ func onDisk(ctx context.Context, h port.History, l project.Loaded, files []strin
 		}
 	}
 	return out, nil
-}
-
-// holdNext marks a cut whose next command would hold a listed name: the
-// command repeats what was typed, and one with a name hidden would not run.
-func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut) {
-	if names == nil || cut == nil {
-		return
-	}
-	typed := append([]string{q.SQL}, q.Files...)
-	for _, v := range q.Params {
-		typed = append(typed, v.Name+"="+v.Value)
-	}
-	cut.NextHidden = slices.ContainsFunc(typed, func(s string) bool { return names.Mask(s) != s })
-}
-
-// maskQueryErr is err with each name of the list hidden, also in the words of a
-// refusal, which a command prints by themselves: the engine's can quote a row.
-func maskQueryErr(names *format.Names, err error) error {
-	if usage, ok := errors.AsType[*QueryUsage](err); ok && names != nil {
-		return &QueryUsage{Msg: names.Mask(usage.Msg)}
-	}
-	if refused, ok := errors.AsType[*QueryRefused](err); ok && names != nil {
-		return &QueryRefused{Msg: names.Mask(refused.Msg), Err: maskErr(names, refused.Err)}
-	}
-	return maskErr(names, err)
 }
 
 // storeNotReady is a load's error: a rulebook the store refuses is one to mend
