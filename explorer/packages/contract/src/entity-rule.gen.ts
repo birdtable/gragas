@@ -1,18 +1,18 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-rule.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Date, Id, Origin, Reason, Semver, Slug, Standing, StandingMark, Status, Strength, TargetType, Text, TextOrEmpty } from "./common.gen.js";
+import { Date, Id, Origin, Path, PathOrEmpty, Reason, Semver, Slug, Standing, StandingMark, Status, Strength, TargetType, Text, TextOrEmpty } from "./common.gen.js";
 import { Translation } from "./entity-translation.gen.js";
 
 export const RuleScope = z.strictObject({
   parts: z.array(Slug).default([]),
-  paths: z.array(Text).default([]),
+  paths: z.array(Path).default([]),
   kinds: z.array(Slug).default([]),
 });
 export type RuleScope = z.infer<typeof RuleScope>;
 
 export const RuleExemptions = z.strictObject({
-  path: TextOrEmpty.default(""),
+  path: PathOrEmpty.default(""),
   kind: Slug.nullable().default(null),
   reason: Reason,
 });

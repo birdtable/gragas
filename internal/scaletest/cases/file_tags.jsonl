@@ -1,0 +1,5 @@
+{"path":"app/view.ts","tag_id":"typescript","matcher_id":1,"evidence":"app/view.ts"}
+{"path":"app/client.gen.ts","tag_id":"typescript","matcher_id":1,"evidence":"app/client.gen.ts"}
+{"path":"app/client.gen.ts","tag_id":"generated","matcher_id":2,"evidence":"app/client.gen.ts"}
+{"path":"library/index.ts","tag_id":"typescript","matcher_id":1,"evidence":"library/index.ts"}
+{"path":"script.ts","tag_id":"typescript","matcher_id":1,"evidence":"script.ts"}

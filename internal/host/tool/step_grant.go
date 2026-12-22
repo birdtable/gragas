@@ -9,7 +9,9 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -168,7 +170,7 @@ func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, 
 		return nil, nil, nil, err
 	}
 	if ok && pinned {
-		nf.Tried = append(nf.Tried, string(stepGrant)+" "+own.path+" (not tried: a pinned find takes no place below the project)")
+		nf.Tried = append(nf.Tried, string(stepGrant)+" "+own.path+notTaken(own.path))
 	} else if ok {
 		out = append(out, own)
 	}
@@ -181,6 +183,15 @@ func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, 
 			"pin "+g.id+" at a version inside "+g.versions+" in the tools file")
 	}
 	return out, nf, late, nil
+}
+
+// notTaken is what a Tried line says after the grant's own place, which a
+// pinned find takes no program from: whether one is there all the same.
+func notTaken(place string) string {
+	if _, err := os.Lstat(filepath.FromSlash(place)); err != nil {
+		return " (not tried: a pinned find takes no place below the project)"
+	}
+	return " (it is there, and a pinned find takes no program below the project: name one outside it under tool-paths in the settings file or in the tools file)"
 }
 
 // grantPlace is g's own place below root: its path, with the system's suffix

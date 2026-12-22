@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas prove --apply` with no `--level` keeps the cells an earlier run proved for a tool that loads from the project. It used to remove the ones out of date; it now leaves them as they were, says the results are from an earlier run, and does not end done.'
+time: 2026-12-22T06:35:00.000000000+01:00

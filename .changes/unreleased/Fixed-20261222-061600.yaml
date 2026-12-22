@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**`prove` says why a tool is not ready.** A tool that is bound and could not be run was named with no plugin for it, whatever the cause. It now says what the find said: where it looked, that a program below the project is there and is not taken, or that the version found is outside the range, and what to do.'
+time: 2026-12-22T06:16:00Z

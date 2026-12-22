@@ -39,7 +39,7 @@ budgets:
   # and stays in full.
   - id: tier-pre-push
     kind: tier
-    scope: "task pre-push: the leak tier, what leaves, gofmt, the lint of the diff, the stand-in's digest, the tree's operating-system code, the gate's lists and the shapes of the push's commit messages and ref names"
+    scope: "task pre-push: the leak tier, what leaves, its secrets and the shapes of the push's commit messages and ref names"
     unit: seconds
     limit: 10
     cpu_limit: 1065
@@ -93,7 +93,7 @@ budgets:
   # member was added, with room; the member's own command timeouts are the guard for a hang.
   - id: member-standin
     kind: member
-    scope: "task standin: the push member that holds standin.wasm to the digest the tree holds and runs C24's two modules against the host's limits"
+    scope: "task standin: the member that holds standin.wasm to the digest the tree holds and runs C24's two modules against the host's limits"
     unit: seconds
     limit: 60
   # The push's shapes: one git log, a temp file and one node run of the reader over a handful of texts, a few tenths of a second.

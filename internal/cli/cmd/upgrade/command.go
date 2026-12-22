@@ -52,8 +52,10 @@ release is refused whichever way it was chosen.
 Both releases are fetched from the pin's source into the releases
 cache. The one the lock holds is held to the lock, the one the pin
 names to its content_hash, and one the project holds no record of to
-what its source states of it. The files of an installed build are held
-to the release they are of. A source out of reach is not ready.
+the fingerprint its tag states. A tag that states none is refused
+unless --content-hash gives the hash its maintainer gave you. The
+files of an installed build are held to the release they are of. A
+source out of reach is not ready.
 
 The plan names the rules that change, the waivers the move re-keys or
 leaves without a rule, the checker code that changes and the pin's own
@@ -73,5 +75,6 @@ lock is not ready.
 		},
 	}
 	c.Flags().String("to", "", "The release to upgrade to, when no build of the rulebook is installed")
+	c.Flags().String("content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none")
 	return c
 }
