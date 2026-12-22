@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -66,11 +65,7 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 	commit := func() {
 		t.Helper()
 		for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"add", "-A"}, {"commit", "-qm", "state", "--allow-empty"}} {
-			c := exec.CommandContext(t.Context(), cfg.Settings.Programs.Git, args...) //nolint:gosec // the git of the test's host, with arguments written here
-			c.Dir = dir
-			if said, err := c.CombinedOutput(); err != nil {
-				t.Fatalf("git %v: %v\n%s", args, err, said)
-			}
+			configtest.MustGit(t, dir, nil, args...)
 		}
 	}
 	commit()
