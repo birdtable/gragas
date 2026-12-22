@@ -3,6 +3,7 @@
   "features": [
     "cache-vars",
     "off-entries",
+    "preset-files",
     "tool-baseline"
   ]
 }

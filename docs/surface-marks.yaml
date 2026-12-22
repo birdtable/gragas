@@ -667,3 +667,5 @@ changes:
     reason: "the joined surface of contract 2.1 with the upstream list of a tool; each one's own step above says what it changes. Experimental."
   - step: "3685d7330aac3b82e28c0315d3b5b93ac6c3d17ab14b7fabd208a4e65c37556a"
     reason: "a project's own checks: model.HeldRow and HeldState, ProjectCheck.ProjectChecks and HeldByOwnCheck, the gate kind project-check-missing and config.ProjectChecks, the checks file. Experimental."
+  - step: "9c706b3de48c8cc356656c34a6b33e78678feab414c277b687744460c595060a"
+    reason: "model.PluginApproval.PresetMore, the further preset files an approval covers. Experimental."

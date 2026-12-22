@@ -56,7 +56,10 @@ type PluginApproval struct {
 	// Preset is the path the preset is written to, "" for none; ResolveFrom the
 	// folder a run links in, "" for none; Install the tool's install words,
 	// which the engine prints and never runs.
-	Preset      string   `json:"preset"`
+	Preset string `json:"preset"`
+	// PresetMore are the further preset files, in the manifest's order: the
+	// approval covers each of them as it covers Preset.
+	PresetMore  []string `json:"preset_more,omitempty"`
 	ResolveFrom string   `json:"resolve_from"`
 	Install     []string `json:"install"`
 	// Approved is whether Digest is approved on this machine now. Recorded is

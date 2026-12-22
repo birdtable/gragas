@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -71,8 +72,12 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, root model.Ro
 	for _, p := range m.Programs {
 		out.Grants = append(out.Grants, grantOf(p))
 	}
-	if m.Preset != nil {
-		out.Preset = modelplugin.Shown(m.Preset.Path)
+	for i, p := range plugins.PresetPaths(m) {
+		if i == 0 {
+			out.Preset = modelplugin.Shown(p)
+			continue
+		}
+		out.PresetMore = append(out.PresetMore, modelplugin.Shown(p))
 	}
 	out.ResolveFrom, out.Install = linksShown(m)
 	return out, nil
