@@ -93,14 +93,16 @@ func (a ProjectAsk) entriesOf(ctx context.Context, tested *model.Tested, tool st
 }
 
 // lostEntries is each key that is on in was and is not on in is: it is nowhere
-// on there, or stands off there in an entry was does not have.
+// on there, or stands off there in an entry beyond was's.
 func lostEntries(was, is []plugin.Entry) []string {
 	on, off := map[string]bool{}, map[string]bool{}
 	for _, e := range is {
-		switch {
-		case e.On:
+		if e.On {
 			on[e.Key] = true
-		case !slices.ContainsFunc(was, func(b plugin.Entry) bool { return sameEntry(b, e) }):
+		}
+	}
+	for _, e := range beyond(was, is) {
+		if !e.On {
 			off[e.Key] = true
 		}
 	}
@@ -109,6 +111,23 @@ func lostEntries(was, is []plugin.Entry) []string {
 		if e.On && (!on[e.Key] || off[e.Key]) {
 			out = append(out, e.Key)
 		}
+	}
+	return out
+}
+
+// beyond is what is has more than was, in its order: each entry of was stands for
+// one equal to it, so of two equal ones where was has one the second is beyond.
+// An entry does not say which files it holds for where the plugin gives no
+// options, so two that read the same may be two.
+func beyond(was, is []plugin.Entry) []plugin.Entry {
+	left := slices.Clone(was)
+	var out []plugin.Entry
+	for _, e := range is {
+		if i := slices.IndexFunc(left, func(b plugin.Entry) bool { return sameEntry(b, e) }); i >= 0 {
+			left = slices.Delete(left, i, i+1)
+			continue
+		}
+		out = append(out, e)
 	}
 	return out
 }
@@ -122,24 +141,24 @@ func sameEntry(a, b plugin.Entry) bool {
 
 // ownEntries is what is has beyond was, in its order, as the project's own in
 // file for tool: a key was does not have, whether it is on or off, since an
-// exclusion is an entry too; one it has off that is on; and one with another
-// severity, value or options. An entry was has on and is has off is lost, and is
-// not listed here.
+// exclusion is an entry too; one it has off that is on; one with another
+// severity, value or options; and one more of an entry it has. An entry was has
+// on and is has off is lost, and is not listed here.
 func ownEntries(file, tool string, was, is []plugin.Entry) []model.OwnEntry {
 	before := map[string][]plugin.Entry{}
 	for _, e := range was {
 		before[e.Key] = append(before[e.Key], e)
 	}
 	var out []model.OwnEntry
-	for _, e := range is {
+	for _, e := range beyond(was, is) {
 		one := model.OwnEntry{File: file, Tool: tool, Key: e.Key, On: e.On, Word: model.OwnAdded,
 			Severity: severityOf(e), Value: canonText(e.Value), Options: canonText(e.Options)}
 		of := before[e.Key]
 		on := slices.ContainsFunc(of, func(b plugin.Entry) bool { return b.On })
 		switch {
-		case slices.ContainsFunc(of, func(b plugin.Entry) bool { return sameEntry(b, e) }), on && !e.On:
+		case on && !e.On:
 			continue
-		case on == e.On && len(of) > 0:
+		case on == e.On && len(of) > 0 && !slices.ContainsFunc(of, func(b plugin.Entry) bool { return sameEntry(b, e) }):
 			one.Word = model.OwnDiffers
 		}
 		one.Msg = ownSays(one)

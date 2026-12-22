@@ -417,21 +417,26 @@ func TestCheckNamesALostRuleWhateverElseIsNotRead(t *testing.T) {
 
 // TestAnOffTheReleaseHasItselfLosesNothing: a key the release's own file has on
 // and, for a part of the project, off is still on when the merged file has the
-// same two, and is lost when the merged file has an off of its own beside them.
-// Risk: a finding no project can mend, or one more exclusion taken for the
-// release's.
+// same two, and is lost when the merged file has an off of its own beside them,
+// also one that reads the same as the release's: an entry does not say which
+// files it holds for where the plugin gives no options, so equal ones are
+// counted. Risk: a finding no project can mend, or one more exclusion taken for
+// the release's.
 func TestAnOffTheReleaseHasItselfLosesNothing(t *testing.T) {
 	t.Parallel()
 	off := func(folder string) plugin.Entry {
 		return plugin.Entry{Key: "a", Options: canon.Object{"paths": canon.Array{canon.String(folder)}}}
 	}
-	release := []plugin.Entry{{Key: "a", On: true}, off("gen/")}
+	release := []plugin.Entry{{Key: "a", On: true}, off("gen/"), {Key: "c"}}
 	for name, c := range map[string]struct {
 		merged []plugin.Entry
 		lost   string
+		own    []string // what is listed as the project's own
 	}{
-		"the release's two":      {merged: release},
-		"an off of its own more": {merged: append(slices.Clone(release), off("src/")), lost: " turns off a of standin"},
+		"the release's two":                             {merged: release},
+		"an off of its own more":                        {merged: append(slices.Clone(release), off("src/")), lost: " turns off a of standin"},
+		"the same off twice":                            {merged: append(slices.Clone(release), off("gen/")), lost: " turns off a of standin"},
+		"one more of an off the release has nowhere on": {merged: append(slices.Clone(release), plugin.Entry{Key: "c"}), own: []string{ownAt + ": standin c: added, off"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -450,6 +455,13 @@ func TestAnOffTheReleaseHasItselfLosesNothing(t *testing.T) {
 			}
 			if said := placedSaid(got); (said == "") != (c.lost == "") || !strings.Contains(said, c.lost) {
 				t.Errorf("check says %q, want %q", said, c.lost)
+			}
+			var own []string
+			for _, e := range got.Own {
+				own = append(own, e.Msg)
+			}
+			if !slices.Equal(own, c.own) {
+				t.Errorf("the project's own are %q, want %q", own, c.own)
 			}
 		})
 	}

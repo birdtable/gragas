@@ -344,7 +344,8 @@ type ProjectCheck struct {
 type OwnWord string
 
 const (
-	// OwnAdded is an entry the release does not have, or has off.
+	// OwnAdded is an entry the release does not have, or has off, or one more
+	// of an entry it has.
 	OwnAdded OwnWord = "added"
 	// OwnDiffers is one the release has with another severity, value or
 	// options.
