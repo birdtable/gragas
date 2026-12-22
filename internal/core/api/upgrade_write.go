@@ -124,11 +124,19 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	}
 	if moves := project.WaiverMoves(u.in); len(moves) > 0 {
 		// a file with a waiver in it was there to be read
-		if n, ok := project.WaiversLineOff(w.waiverAt.data, w.waivers); !ok {
-			return upgrading{}, refusedUpgrade("move the file's own comments and layout out of it "+againLine,
+		n, ok, err := project.WaiversLineOff(w.waiverAt.data, w.waivers)
+		if err != nil {
+			return upgrading{}, fmt.Errorf("upgrade: %w", err)
+		}
+		if !ok {
+			return upgrading{}, refusedUpgrade("move the file's own layout out of it "+againLine,
 				"%s is not in gragas's own form from line %d, and the upgrade changes %s in it and writes the file whole", w.waiverAt.file, n, model.Plural(len(moves), "waiver"))
 		}
-		u.targets = append(u.targets, w.waiverAt.target(project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))))
+		data, err := project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))
+		if err != nil {
+			return upgrading{}, fmt.Errorf("upgrade: %w", err)
+		}
+		u.targets = append(u.targets, w.waiverAt.target(data))
 	}
 	if kept := got.src.kept; kept.own {
 		next := kept.held.Read(l.Pin.Source, w.by.On, release.Releases(got.src.list), release.StateArchive(got.src.list))
