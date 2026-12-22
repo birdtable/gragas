@@ -106,6 +106,11 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		return nil, nil, err
 	}
 	files = append(files, pairs...)
+	lists, err := upstreamFiles(p.Tree, f.ask.Root, f.dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	files = append(files, lists...)
 	owned, inputs, err := ownerFiles(ctx, p, f.ask.Inputs)
 	if err != nil {
 		return nil, nil, err

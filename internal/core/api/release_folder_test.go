@@ -54,7 +54,13 @@ const releaseOut = "/out"
 // analyzer file holds analyzer.
 func ownerWorld(t *testing.T, analyzer string) (*porttest.World, coreapi.ReleaseAsk) {
 	t.Helper()
-	w, root := fixtureWorldOf(t, "repo", unblocked(t, nil), porttest.Repo{})
+	return ownerWorldOf(t, analyzer, nil)
+}
+
+// ownerWorldOf is ownerWorld with the rulebook's files of change added.
+func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*porttest.World, coreapi.ReleaseAsk) {
+	t.Helper()
+	w, root := fixtureWorldOf(t, "repo", unblocked(t, change), porttest.Repo{})
 	w.Seed("/owner", map[string]string{"package.json": "{\"name\":\"house\"}\n"})
 	w.Seed("/owner/eslint/dist", map[string]string{"index.js": "export default {}\n", "rules/no-x.js": "export const x = 1\n"})
 	w.Seed("/owner/analyzers", map[string]string{"go.mod": "module house/analyzers\n", "wrap/wrap.go": analyzer})
