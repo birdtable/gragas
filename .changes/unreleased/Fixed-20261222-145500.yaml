@@ -1,3 +1,0 @@
-kind: Fixed
-body: '**`gragas init` prints all of a plugin'\''s wiring.** The extends line names its real target, a tool that cannot extend gets its setting line, the install line carries the pin'\''s source and version, and the CI line sets `--fail-on` for `installed-file-differs` and `upgrade-owed`.'
-time: 2026-12-22T14:55:00Z
