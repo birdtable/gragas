@@ -34,7 +34,7 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk,
 			}
 			return planWaive(w, lines, command), nil
 		},
-		render: func(g project.Waived) []byte { return project.RenderWaivers(g.Next) },
+		render: func(g project.Waived) ([]byte, error) { return project.RenderWaivers(g.Next) },
 		closing: func(g project.Waived) string {
 			return "waiver " + g.Waiver.ID + " is recorded for " + g.Waiver.Rule
 		},

@@ -29,7 +29,7 @@ func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerA
 		plan: func(_ context.Context, r ledgerRead[project.Counted], command string) (model.Plan, error) {
 			return planBaseline(r, command), nil
 		},
-		render: func(g project.Counted) []byte { return project.RenderBaselines(g.Next) },
+		render: func(g project.Counted) ([]byte, error) { return project.RenderBaselines(g.Next) },
 		closing: func(g project.Counted) string {
 			x := g.Baseline
 			if g.Closed() {
