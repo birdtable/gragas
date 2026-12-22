@@ -153,7 +153,7 @@ vars:
   # The repository the secret scan reads; a plant names its clone on the command line (internal/secrets_test.go).
   SECRETS_DIR: "{{.ROOT_DIR}}"
   # The heavy packages, by import path: hatch tests packages drops an exact import path, and go test takes one as it takes ./x.
-  HEAVY: github.com/birdtable/gragas/cmd/gragas-dev github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/internal/journeys
+  HEAVY: github.com/birdtable/gragas/internal/journeys github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/cmd/gragas-dev
   # The groups of the repository's own checks that the push's test runs without -race: only those whose
   # measured -race time in gate/race-push.txt is over the line a test holds. They read the tree and start no
   # goroutine of their own to race; the other groups keep -race at push. test-uncached keeps -race on every group.
@@ -622,12 +622,12 @@ tasks:
       - task: secrets-full
       - task: pty
 
-  # The tier in two halves for the night's Windows and macOS rows, which together are longer than one job may run (the Linux row
-  # runs `release` whole): the tests, and the checks with the guard and the self-check. Together they are the members of release-body, none
-  # twice and none left out; the budget line of the tier (hatch budget --tier release) wraps neither, since it judges the sum of the two
-  # rows of a system as one tier, which hatch does not yet.
+  # The tier in three parts for the night's Windows and macOS rows, which together are longer than one job may run (the Linux row
+  # runs `release` whole): the tests, the heavy packages' tests, and the checks with the guard and the self-check. Together they are the
+  # members of release-body, none twice and none left out; the budget line of the tier (hatch budget --tier release) wraps none, since it
+  # judges the sum of the rows of a system as one tier, which hatch does not yet.
   release-tests-part:
-    desc: "Half the release tier: warm, then the tests (test-uncached, gate-tests, test-heavy, pty); the night's ci-release-tests runs it"
+    desc: "A part of the release tier: warm, then the tests (test-uncached, gate-tests, pty); the night's ci-release-tests runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -640,11 +640,19 @@ tasks:
     deps:
       - task: test-uncached
       - task: gate-tests
-      - task: test-heavy
       - task: pty
 
+  release-heavy-part:
+    desc: "A part of the release tier: warm, then test-heavy; the night's ci-release-heavy runs it"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: warm
+        timeout: 17m
+      - task: test-heavy
+
   release-checks-part:
-    desc: "The other half of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
+    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -1598,7 +1606,9 @@ tasks:
   test-heavy:
     desc: The heavy packages' tests, -count=1, shuffled
     cmds:
-      - cmd: go test -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.HEAVY}}
+      # One package a command, one after another: side by side on a hosted Windows runner, all three went over their time.
+      - for: {var: HEAVY}
+        cmd: go test -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}
         timeout: 30m
 
   release-guard:
@@ -1772,7 +1782,7 @@ tasks:
         vars: {CALL_LIMIT: 4m0s}
 
   # The night's release-tier rows (long-runs.yml's go-nightly extra-checks): each sets the runner up (gate/ci-release.sh) and runs the tier
-  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Ubuntu runs it whole; Windows and macOS each run its two halves side by side.
+  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Ubuntu runs it whole; Windows and macOS each run its three parts side by side.
   ci-release:
     desc: the release tier whole, as the night's extra check on Linux
     vars: {CALL_LIMIT: 4m0s}
@@ -1781,14 +1791,21 @@ tasks:
         timeout: 59m
 
   ci-release-tests:
-    desc: half the release tier, the tests, as the night's extra check on Windows and macOS
+    desc: a part of the release tier, the tests, as the night's extra check on Windows and macOS
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
 
+  ci-release-heavy:
+    desc: a part of the release tier, the heavy packages' tests, as the night's extra check on Windows and macOS
+    vars: {CALL_LIMIT: 4m0s}
+    cmds:
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} heavy CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
+
   ci-release-checks:
-    desc: the other half of the release tier, the checks, as the night's extra check on Windows and macOS
+    desc: a part of the release tier, the checks, as the night's extra check on Windows and macOS
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}

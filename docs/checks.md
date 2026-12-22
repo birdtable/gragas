@@ -299,8 +299,8 @@ No tool lays down root files from a template, a repository copies the starting c
 
 gragas releases with GoReleaser and changie, both pinned in `tools.yaml`, from
 `.goreleaser.yaml`, run by the Taskfile. The release tier runs in CI,
-as extra checks of long-runs.yml's go-nightly call each night (`ci-release` on Linux; `ci-release-tests` and
-`ci-release-checks` on Windows and macOS, its two halves side by side, since the whole is longer than an hour),
+as extra checks of long-runs.yml's go-nightly call each night (`ci-release` on Linux; `ci-release-tests`,
+`ci-release-heavy` and `ci-release-checks` on Windows and macOS, its three parts side by side, since the whole is longer than an hour),
 or by a dispatch of long-runs.yml at a branch's head; a tag may read the nightly run. Only
 release.yml's go-release publishes a release, after every proving job; a person's
 `task release-publish` is the fallback.
