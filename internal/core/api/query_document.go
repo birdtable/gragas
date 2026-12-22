@@ -50,7 +50,7 @@ type QueryDoc struct {
 	Columns []string `json:"columns"`
 	Rows    [][]any  `json:"rows"`
 	// MissingTags are the packages whose rules are not known in full.
-	MissingTags []QueryMissingTag `json:"missing_tags"`
+	MissingTags []queryMissingTag `json:"missing_tags"`
 	// Findings are those of the project's settings file.
 	Findings []queryFinding `json:"findings"`
 	// Cut is there where the size guard left rows out.
@@ -78,9 +78,9 @@ type queryCut struct {
 	Next string `json:"next"`
 }
 
-// QueryMissingTag is a package that declares no tag of a dimension that asks
+// queryMissingTag is a package that declares no tag of a dimension that asks
 // for one.
-type QueryMissingTag struct {
+type queryMissingTag struct {
 	Package   string `json:"package"`
 	Dimension string `json:"dimension"`
 }
@@ -88,7 +88,7 @@ type QueryMissingTag struct {
 // QueryDocument is a as the document.
 func QueryDocument(a model.QueryAnswer) QueryDoc {
 	doc := QueryDoc{Schema: QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
-		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), MissingTags: []QueryMissingTag{}, Findings: []queryFinding{}}
+		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), MissingTags: []queryMissingTag{}, Findings: []queryFinding{}}
 	for _, r := range a.Rows.Rows {
 		row := make([]any, len(r))
 		for i, c := range r {
@@ -104,7 +104,7 @@ func QueryDocument(a model.QueryAnswer) QueryDoc {
 		doc.Rows = append(doc.Rows, row)
 	}
 	for _, m := range a.Missing {
-		doc.MissingTags = append(doc.MissingTags, QueryMissingTag{Package: m.Package, Dimension: m.Dimension})
+		doc.MissingTags = append(doc.MissingTags, queryMissingTag{Package: m.Package, Dimension: m.Dimension})
 	}
 	for _, f := range a.Findings {
 		doc.Findings = append(doc.Findings, queryFinding{File: f.File, Line: f.Line, Message: f.Msg})

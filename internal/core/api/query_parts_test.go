@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -152,6 +153,45 @@ func TestAReleasesTablesAreReadAsItsListHoldsThem(t *testing.T) {
 	}
 	if got, err := tables(entry("rulebook.jsonl", book), entry("rules.jsonl", "{}\n")); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "rules.jsonl of the release 1.0.0 of example changed") {
 		t.Errorf("a table that changed = %v, %v, want not ready naming it", got, err)
+	}
+}
+
+// TestAQueryReadsARulebookKeptAsTablesAlone: a rulebook kept as YAML is not
+// ready, with its file named, and one kept as tables is read.
+// Risk: a query of a rulebook in the old form answers that it has no rules.
+func TestAQueryReadsARulebookKeptAsTablesAlone(t *testing.T) {
+	t.Parallel()
+	const book = `{"name":"example"}` + "\n"
+	tables := func(name, data string) (string, []model.StoreFile, error) {
+		w := porttesting.NewWorld(t)
+		root := w.Seed("/book", map[string]string{"rules/" + name: data})
+		return bookTables(w.Ports().Tree, root, "the rulebook")
+	}
+	if dir, got, err := tables(format.IdentityFile, "name: example\n"); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "the rulebook is kept as YAML (rules/"+format.IdentityFile+")") {
+		t.Errorf("a rulebook kept as YAML = %q, %v, %v, want not ready naming its file", dir, got, err)
+	}
+	if dir, got, err := tables("rulebook.jsonl", book); err != nil || dir != "rules" || len(got) != 1 || string(got[0].Data) != book {
+		t.Errorf("a rulebook kept as tables = %q, %v, %v, want its one table", dir, got, err)
+	}
+}
+
+// TestAnAnswerHidesAListedName: a listed name is hidden in every text an
+// answer holds, and a value that is no text stays as it is.
+// Risk: a cell prints a name every other command hides.
+func TestAnAnswerHidesAListedName(t *testing.T) {
+	t.Parallel()
+	names, err := format.ParseNames([]byte("zorbquux\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const said = "of zorbquux"
+	got := maskAnswer(names, model.QueryAnswer{Dir: said, Release: said, Missing: []model.MissingTag{{Package: said, Dimension: said}},
+		Rows: model.StoreRows{Columns: []string{said}, Rows: [][]any{{said, int64(1), nil}}}})
+	const hidden = "of <name>"
+	want := model.QueryAnswer{Dir: hidden, Release: hidden, Missing: []model.MissingTag{{Package: hidden, Dimension: hidden}},
+		Rows: model.StoreRows{Columns: []string{hidden}, Rows: [][]any{{hidden, int64(1), nil}}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the answer = %+v, want %+v", got, want)
 	}
 }
 

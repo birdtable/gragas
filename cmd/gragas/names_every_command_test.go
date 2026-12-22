@@ -30,7 +30,7 @@ func TestNoCommandSaysARefusedRowWithoutTheNamesMask(t *testing.T) {
 		"gragas plugin add": {out}, "gragas plugin approve": {name + "-other"}, "gragas plugin contract": nil,
 		"gragas plugin list": nil, "gragas plugin record": {out}, "gragas plugin test": {out},
 		"gragas plugin upgrade": {out, "x"}, "gragas preset": nil, "gragas prove": nil,
-		"gragas release": {"--releases", out}, "gragas release tag": {out}, "gragas rule": nil,
+		"gragas query": {"SELECT * FROM rules"}, "gragas release": {"--releases", out}, "gragas release tag": {out}, "gragas rule": nil,
 		"gragas rule edit":   {"base.general.1", "--statement", "Say why not."},
 		"gragas rule new":    {"--concern", "base.general", "--statement", "Say why.", "--strength", "must"},
 		"gragas rule retire": {"base.general.1"}, "gragas status": nil, "gragas tools": nil,
