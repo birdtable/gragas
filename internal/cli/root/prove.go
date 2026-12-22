@@ -207,14 +207,19 @@ func (s *session) proveShow(ctx context.Context, root model.Root) int {
 		return s.proveNotReady(err)
 	}
 	s.data = coreapi.ProofReport{File: shown.File, Show: true, Cells: coreapi.ProofRows(shown.Cells, shown.Names), Findings: append([]model.GateFinding{}, shown.Findings...)}
+	// no plugin is opened here, so a pass may be of other inputs: say so
+	age := ""
+	if shown.Unaged {
+		age = "; the age of the results not compared, which gragas check does"
+	}
 	switch {
 	case !shown.Exists:
 		return s.end(ending{word: model.NotReady, what: shown.Why + " (" + shown.File + ")", next: "gragas prove --apply"})
 	case shown.Word == model.Findings:
 		lead := append(proveTable(coreapi.ProofRows(shown.Cells, shown.Names)), proofFindings(shown.Findings)...)
-		return s.end(ending{word: model.Findings, what: shown.Why + " in " + shown.File, next: "gragas prove --apply"}, lead...)
+		return s.end(ending{word: model.Findings, what: shown.Why + " in " + shown.File + age, next: "gragas prove --apply"}, lead...)
 	}
-	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File)}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File) + age}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
 }
 
 // proveTable is the grid's cells, a row each: the binding by its rule and

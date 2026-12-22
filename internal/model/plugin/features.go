@@ -11,6 +11,11 @@ const FeatureCacheVars = "cache-vars"
 // does not know the field would write the entry on.
 const FeatureOffEntries = "off-entries"
 
+// FeatureRefusalList says the engine reads refusals, every refusal of a preset,
+// in a plugin's error: a plugin sends the list to no engine whose requests
+// lack it, and an engine that did not say it takes a list as a broken answer.
+const FeatureRefusalList = "refusal-list"
+
 // FeatureToolBaseline is the feature a manifest needs to hold baseline, how
 // the engine counts the tool's own baseline file (spec S60): an engine without
 // it refuses the plugin at open, so no engine counts a file by a rule it does

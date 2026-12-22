@@ -673,3 +673,5 @@ changes:
     reason: "model.GateRenderingStale, GateRenderingEdited and GateRenderingMissing, the finding kinds of exported files. Experimental."
   - step: "99b4be11b427649e0fd99f998c65511c81ceab8d9a67c0d059845c5b079b91e6"
     reason: "model.WrittenFile and LockRecord.Written are the lock's form 2, and RulebookIdentity gains DocsProfile. Experimental."
+  - step: "7708e89b67b37accf1dd04584cb6ca68f7cd8e431984e7b274e2b25591488753"
+    reason: "init prints every wiring line of a plugin: model gains WiringSetting and WiringRun, both in WiringKinds; experimental"

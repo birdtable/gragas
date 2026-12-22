@@ -95,13 +95,34 @@ func TestClassifyLeavesAnUnprovenBookSilent(t *testing.T) {
 	if got := kinds(proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})); !slices.Equal(got, noPairOnly) {
 		t.Errorf("no pair, a cell: Classify kinds = %q, want one no pair", got)
 	}
-	if got := kinds(proof.Classify(b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)})); !slices.Equal(got, noPairOnly) {
-		t.Errorf("no pair, a grid but no cell of its own: Classify kinds = %q, want one no pair", got)
+	if got := proof.Classify(b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)}); len(got) > 0 {
+		t.Errorf("no pair, a grid with no cell of the tool: Classify = %+v, want none", got)
 	}
 	b.Identity.Tested = &model.Tested{Tools: []model.Version{{Name: "lint", Version: "1"}}}
 	got := kinds(proof.Classify(b, nil))
 	if !slices.Contains(got, model.GateProofNoPair) {
 		t.Errorf("no pair, a tested set: Classify kinds = %q, want a no pair among them", got)
+	}
+}
+
+// TestClassifyAsksForAPairOnlyOfAProvenTool: two bindings of one tool name no
+// pair. A grid of another tool's cells leaves both silent, and the first cell
+// of their own tool makes both findings, the one with no cell included.
+// Risk: a book is red for a tool nobody has proven yet.
+func TestClassifyAsksForAPairOnlyOfAProvenTool(t *testing.T) {
+	t.Parallel()
+	b := book()
+	b.Rules[0].Bindings[0].Pair = 0
+	second := b.Rules[0]
+	second.ID += "9"
+	second.Bindings = []model.Binding{b.Rules[0].Bindings[0]}
+	b.Rules = append(b.Rules, second)
+	if got := proof.Classify(b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)}); len(got) > 0 {
+		t.Errorf("another tool's cells: Classify = %+v, want none", got)
+	}
+	want := []model.GateKind{model.GateProofNoPair, model.GateProofNoPair}
+	if got := kinds(proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})); !slices.Equal(got, want) {
+		t.Errorf("the tool's first cell: Classify kinds = %q, want a no pair for each of its bindings", got)
 	}
 }
 

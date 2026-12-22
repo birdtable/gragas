@@ -37,8 +37,9 @@ rule on trial past the merge base's window. Where the merge
 base holds one rulebook, a branch that removes it or adds a
 second is a finding. With no base ref it is not ready.
 The rulebook's proof grid is judged too: a failing cell, a
-cell not run and why, a binding with no example pair, and
-checker code proven below the governance's checker_proof.
+cell not run and why, a binding with no example pair whose
+tool the grid or the tested set names, and checker code
+proven below the governance's checker_proof.
 --sarif writes every finding as one SARIF document.`
 
 // projectLong is what the help says of a project.

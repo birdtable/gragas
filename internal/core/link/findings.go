@@ -303,10 +303,14 @@ type PluginRefusal struct {
 	Tool       string
 	Entry      Entry
 	Path, Says string
+	// Listed says the plugin sent every refusal it has, so none follows this
+	// one's mending. An entry with no rule is a refusal at no entry.
+	Listed bool
 }
 
-// refusedFindings are each refused entry, concerning its first rule. A call
-// answers one refusal, so the finding says others may follow.
+// refusedFindings are each refusal, concerning the first rule of its entry. A
+// plugin that sends no list answers one refusal, so its finding says others
+// may follow.
 func refusedFindings(rs []PluginRefusal) []model.GateFinding {
 	var out []model.GateFinding
 	for _, r := range rs {
@@ -319,10 +323,17 @@ func refusedFindings(rs []PluginRefusal) []model.GateFinding {
 		if len(r.Entry.Rules) > 0 {
 			first = r.Entry.Rules[0]
 		}
+		if first == "" {
+			out = append(out, gateFinding(model.GateRefused, "", "preset:"+r.Tool, "",
+				"the plugin of "+r.Tool+" refused its preset at "+r.Path+": "+r.Says, "gragas preset"))
+			continue
+		}
+		says := "the plugin of " + r.Tool + " refused " + b.Key + " of " + strings.Join(rules, ", ") + " at " + r.Path + ": " + r.Says
+		if !r.Listed {
+			says += " (its first refusal: a call gives one, and others may follow once this one is mended)"
+		}
 		out = append(out, gateFinding(model.GateRefused, first, entityOf(model.EntryRef{Tool: r.Tool, Target: b.Target, Key: b.Key}), "",
-			"the plugin of "+r.Tool+" refused "+b.Key+" of "+strings.Join(rules, ", ")+" at "+r.Path+": "+r.Says+
-				" (its first refusal: a call gives one, and others may follow once this one is mended)",
-			"gragas rebind "+string(first)))
+			says, "gragas rebind "+string(first)))
 	}
 	return out
 }

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b11368ce1747635c699e4a84c435bb5a83c7c30bbb1530fdb6ba6b8e823daa34`
+Listing digest: `sha256:65e373e49ba67d5a7382d563aa0053aaafa0ab88869ff36b35a89a2baaca9b7c`
 
-Listing sum: `9298d6aba66e335efefcd04f618f1a35706873daf26b8b31ddf86929f98027a0`
+Listing sum: `09a1bf470e21ae2bf0d9d4a7ae45e49e6836021e0bf072e452db1b7f8ac8aef3`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `9298d6aba66e335efefcd04f618f1a35706873daf26b8b31ddf86929f98027a0`
 
 ## internal/model
 
-807 exported names.
+809 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -1000,7 +1000,9 @@ Listing sum: `9298d6aba66e335efefcd04f618f1a35706873daf26b8b31ddf86929f98027a0`
 - `WiringKinds` (func) **experimental**: `func() []WiringKind` - WiringKinds is the closed set, in the order the lines are printed.
 - `WiringLine` (type) **experimental**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Files []string `json:"files,omitempty"`} `` - WiringLine is one line init prints for a person to add.
 - `WiringPointer` (const) **experimental**: `WiringKind = "pointer"` - WiringPointer is the one line AGENTS.md carries to point at the rules.
+- `WiringRun` (const) **experimental**: `WiringKind = "run"` - WiringRun is how a person runs a tool whose plugin says it apart.
 - `WiringSeen` (type) **experimental**: `` struct{Line string `json:"line"`; File string `json:"file"`; Present bool `json:"present"`} `` - WiringSeen is one line of the wiring a check of the project read for: the line, the file it was read in, and whether that file holds it.
+- `WiringSetting` (const) **experimental**: `WiringKind = "setting"` - WiringSetting points a tool that cannot extend at a file init placed.
 - `WiringTiers` (func) **experimental**: `func() []string` - WiringTiers is the closed set of hook tiers, in the order printed.
 - `WithdrawRelease` (type) **experimental**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
 - `WithdrawnList` (type) **experimental**: `` struct{Source string `json:"source"`; Read string `json:"read"`; Releases []string `json:"releases,omitempty"`; Archived *StateArchive `json:"archived,omitzero"`} `` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
@@ -2133,3 +2135,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `9c706b3de48c8cc356656c34a6b33e78678feab414c277b687744460c595060a` model.PluginApproval.PresetMore, the further preset files an approval covers. Experimental.
 - step `6c8d8dd587f339d84c11c60947297c41ff621acdc7fc593b6d93af973e13e930` model.GateRenderingStale, GateRenderingEdited and GateRenderingMissing, the finding kinds of exported files. Experimental.
 - step `99b4be11b427649e0fd99f998c65511c81ceab8d9a67c0d059845c5b079b91e6` model.WrittenFile and LockRecord.Written are the lock's form 2, and RulebookIdentity gains DocsProfile. Experimental.
+- step `7708e89b67b37accf1dd04584cb6ca68f7cd8e431984e7b274e2b25591488753` init prints every wiring line of a plugin: model gains WiringSetting and WiringRun, both in WiringKinds; experimental

@@ -147,6 +147,7 @@ func names() map[string]string {
 		"plan.request/for":                  "For",
 		"request/op":                        "Op",
 		"error/code":                        "Code",
+		"error/refusals/[]":                 "Refusal",
 		"result/kind":                       "Kind",
 
 		"lock":                             "Lock",

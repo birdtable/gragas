@@ -137,11 +137,14 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 			if len(got.Bundle.Grid.Cells) != tc.cells || len(got.Bundle.Proofs) != tc.cells {
 				t.Errorf("the release holds %d cells and %d proofs, want %d of each", len(got.Bundle.Grid.Cells), len(got.Bundle.Proofs), tc.cells)
 			}
-			old := slices.ContainsFunc(got.Told, func(s string) bool {
+			old := slices.ContainsFunc(got.Unproven, func(s string) bool {
 				return strings.Contains(s, "go.errors.1") && strings.Contains(s, "lint-a 2.5.0, which is older than what it was proven on")
 			})
 			if old != tc.told {
-				t.Errorf("told %q, want the old proof listed: %v", got.Told, tc.told)
+				t.Errorf("unproven %q, want the old proof listed: %v", got.Unproven, tc.told)
+			}
+			if want := 1 - tc.cells; got.LeftOut != want {
+				t.Errorf("left out %d results, want %d", got.LeftOut, want)
 			}
 		})
 	}
@@ -221,5 +224,49 @@ func TestAReleaseGivesNoPassRateOverAPartGrid(t *testing.T) {
 				t.Errorf("pair %q: proof-pass-rate = %+v, want a value %v", good, n, value)
 			}
 		}
+	}
+}
+
+// explainProved is go.errors.1 as explain reads it in pw's rulebook.
+func explainProved(t *testing.T, pw proveWorld) model.Explained {
+	t.Helper()
+	pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json")...)
+	assets := map[string]string{}
+	for file, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v2", file)] = body
+	}
+	pw.w.SeedAssets(assets)
+	got, err := coreapi.ExplainRule(t.Context(), pw.ports, pw.root, "go.errors.1", coreapi.ExplainAsk{Contracts: pw.ports.Schema})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// TestExplainShowsAnOldProofAsNotRun: explain reads the same comparison as
+// check: a cell of another pair reads as not run, and one of a tool no plugin
+// serves keeps its result and says its age was not compared.
+// Risk: a rule shown as enforced by a pass of something else.
+func TestExplainShowsAnOldProofAsNotRun(t *testing.T) {
+	t.Parallel()
+	grid := provedGrid(t, proveRules(), nil)
+	for name, tc := range map[string]struct {
+		tool, good string
+		result     model.Truth
+		reason     string
+	}{
+		"the same":       {"lint-a", "package x\n", model.TruthPass, ""},
+		"another pair":   {"lint-a", "package y\n", model.TruthNotRun, "older than what it was proven on"},
+		"no plugin here": {"lint-b", "package x\n", model.TruthPass, "age not compared"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pw := newProveWorldServing(t, tc.tool, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
+			got := explainProved(t, pw)
+			cells := got.Rules[0].Bindings[0].Cells
+			if len(cells) != 1 || cells[0].Result != tc.result || !strings.HasPrefix(string(cells[0].Reason), tc.reason) || (tc.reason == "") != (cells[0].Reason == "") {
+				t.Errorf("cells = %+v, want %s with the reason %q", cells, tc.result, tc.reason)
+			}
+		})
 	}
 }

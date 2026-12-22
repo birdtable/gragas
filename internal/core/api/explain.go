@@ -61,7 +61,11 @@ func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid b
 		if err != nil {
 			return listing{}, fmt.Errorf("read the proof grid: %w", err)
 		}
-		l.grid, l.behind = proof.Truths(l.book, g.Cells), proof.Behinds(l.book, g.Cells)
+		cells, err := shownCells(ctx, p, root, in.rep, g.Cells)
+		if err != nil {
+			return listing{}, err
+		}
+		l.grid, l.behind = proof.Truths(l.book, cells), proof.Behinds(l.book, cells)
 	}
 	chain, err := presetChain(ctx, p, root, l.book)
 	if err != nil {

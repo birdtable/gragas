@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -146,7 +145,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		}
 		got, err := pl.Preset(ctx, req)
 		if err != nil {
-			failed := fmt.Errorf("%s could not write its preset: %w", tool, err)
+			failed := presetFailed(tool, shipped[tool], err)
 			if !refused.add(tool, shipped[tool], err, failed) {
 				return nil, nil, failed
 			}
@@ -159,6 +158,9 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		// preset is (generate.go, copyOnce: !ad.Extends); the mark, where the
 		// plugin was asked for one, holds a copy to these bytes while it is
 		// there
+		for _, note := range got.Notes {
+			notes = append(notes, tool+" says: "+plugin.Shown(note))
+		}
 		out = append(out, presetFilesOf(tool, m, got)...)
 	}
 	if len(refused.Refused) > 0 {
@@ -282,16 +284,10 @@ func (e *presetsRefused) add(tool string, asked []link.Entry, err, failed error)
 	if !ok || ce.Code != plugin.CodeRefused {
 		return false
 	}
-	rest, ok := strings.CutPrefix(ce.Path, "/entries/")
-	if !ok {
+	if _, ok := entryAt(asked, ce.Path); !ok {
 		return false
 	}
-	n, _, _ := strings.Cut(rest, "/")
-	i, cerr := strconv.Atoi(n)
-	if cerr != nil || i < 0 || i >= len(asked) {
-		return false
-	}
-	e.Refused = append(e.Refused, link.PluginRefusal{Tool: tool, Entry: asked[i], Path: plugin.Shown(ce.Path), Says: plugin.Shown(ce.Message)})
+	e.Refused = append(e.Refused, refusalsOf(tool, asked, ce)...)
 	e.errs = append(e.errs, failed)
 	return true
 }

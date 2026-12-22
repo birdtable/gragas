@@ -1,0 +1,3 @@
+kind: Changed
+body: '**`explain` and `status` no longer pass an old proof off as current.** `explain` in a rulebook shows a cell proven on other inputs as not run. `status` opens no plugin, so it says the age of the proofs was not compared.'
+time: 2026-12-22T15:30:00Z

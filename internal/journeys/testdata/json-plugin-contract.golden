@@ -4,6 +4,7 @@
     "cache-vars",
     "off-entries",
     "preset-files",
+    "refusal-list",
     "tool-baseline"
   ]
 }
