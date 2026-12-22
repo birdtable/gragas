@@ -28,7 +28,7 @@ func copyingStore(t *testing.T) (port.Store, string) {
 		Dir: root, Version: "v1", Threshold: 1,
 		Lock: &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}}, Writer: hostfs.Writer{Tree: tree},
 		Report: func(msg string) { t.Errorf("the copy: %s", msg) },
-	}), string(root)
+	}, scaletest.Fill()...), string(root)
 }
 
 // TestTheSpeedCopyIsKeptAndReadThroughTheHostsWriter: over the disk's Writer,

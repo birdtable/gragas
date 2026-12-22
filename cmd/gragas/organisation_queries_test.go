@@ -41,7 +41,7 @@ func (s viewsSeen) Load(ctx context.Context, tables []contract.Table, checks []p
 func standingViews(t *testing.T) []port.Definition {
 	t.Helper()
 	var views []port.Definition
-	if err := coreapi.ValidateRulebook(t.Context(), viewsSeen{hoststore.New(contract.TableFiles()), &views}, nil); err != nil {
+	if err := coreapi.ValidateRulebook(t.Context(), viewsSeen{hoststore.New(contract.TableFiles(), nil), &views}, nil); err != nil {
 		t.Fatalf("validate an empty rulebook: %v", err)
 	}
 	return views
@@ -138,7 +138,7 @@ func TestEachOrganisationQueryReturnsItsDocumentedRowsOverTwoReports(t *testing.
 	for _, c := range cases {
 		t.Run(c.file, func(t *testing.T) {
 			t.Parallel()
-			rb, err := hoststore.New(storeFiles()).Load(t.Context(), append(contract.Tables(), contract.StandingTables()...), contract.TableChecks(), views, organisationFiles(t))
+			rb, err := hoststore.New(storeFiles(), nil).Load(t.Context(), append(contract.Tables(), contract.StandingTables()...), contract.TableChecks(), views, organisationFiles(t))
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}

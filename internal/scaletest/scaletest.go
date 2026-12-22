@@ -15,6 +15,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -69,6 +70,33 @@ func Rules(n int) (Book, error) {
 	return b, nil
 }
 
+// Of is the book of the rows a test writes, by table.
+func Of(rows map[string][]any) (Book, error) {
+	b := Book{}
+	names := TableFiles()
+	for _, table := range slices.Sorted(maps.Keys(rows)) {
+		var out bytes.Buffer
+		w := jsonl.NewWriter(&out)
+		for _, row := range rows[table] {
+			if err := w.Write(row); err != nil {
+				return Book{}, fmt.Errorf("scaletest: a row of %s: %w", table, err)
+			}
+		}
+		b.files = append(b.files, model.StoreFile{Name: names[table], Data: out.Bytes()})
+	}
+	return b, nil
+}
+
+// EveryRuleOfAFile answers, one "path rule" a row, which rules apply to each
+// file: the views of files and of packages together.
+func EveryRuleOfAFile(ctx context.Context, rb port.Rulebook) (model.StoreRows, error) {
+	rows, err := rb.Select(ctx, "SELECT path, rule_id FROM file_rules UNION SELECT f.path, p.rule_id FROM package_rules p JOIN files f USING (package_id)")
+	if err != nil {
+		return model.StoreRows{}, fmt.Errorf("scaletest: the rules of each file: %w", err)
+	}
+	return rows, nil
+}
+
 // TableFiles is the file of each table a Book holds, by table name: what the
 // store under test is made with.
 func TableFiles() map[string]string {
@@ -78,9 +106,13 @@ func TableFiles() map[string]string {
 	return out
 }
 
+// Fill is what fills the derived tables, for the store under test to be made
+// with, as the wiring makes the product's.
+func Fill() []string { return []string{link.FillWords()} }
+
 // Load loads the book into s with every table, check and view of the product.
 func (b Book) Load(ctx context.Context, s port.Store) (port.Rulebook, error) {
-	tables := append(append(contract.Tables(), contract.ProjectTables()...), contract.StandingTables()...)
+	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables(), contract.StandingTables())
 	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.Definitions(), b.files)
 	if err != nil {
 		return nil, fmt.Errorf("scaletest: load %d rules: %w", b.rules, err)
@@ -96,6 +128,15 @@ func FileRules(ctx context.Context, rb port.Rulebook, path string) (model.StoreR
 		return model.StoreRows{}, fmt.Errorf("scaletest: the rules of %s: %w", path, err)
 	}
 	return rows, nil
+}
+
+// Search asks rb for the rules that match text best, best first.
+func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, error) {
+	found, err := link.SearchWords(ctx, rb, text)
+	if err != nil {
+		return nil, fmt.Errorf("scaletest: search for %q: %w", text, err)
+	}
+	return found, nil
 }
 
 // Written is a file a person writes in the first area.

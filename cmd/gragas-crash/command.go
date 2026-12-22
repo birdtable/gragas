@@ -139,7 +139,7 @@ func world(out port.Terminal, cfg config.Config, clk port.Clock, b *bounds) port
 		Terminal:     out, FileNames: tree,
 
 		// The store, as cmd/gragas wires it: a rule command loads the rulebook's tables into it.
-		Store: hoststore.New(tableFiles()),
+		Store: hoststore.New(tableFiles(), cfg.Mounts, coreapi.StoreFill()...),
 
 		FileJournal: countingFileJournal{FileJournal: hostfs.FileJournal{Tree: tree, Dir: cfg.StateDir, Mounts: cfg.Mounts}, b: b, w: writer},
 	}

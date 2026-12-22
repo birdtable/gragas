@@ -203,7 +203,7 @@ func index(cells []model.Cell) map[string][]model.Cell {
 // when it holds nothing: no cell, and no tested version missing.
 func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b model.Binding) (Behind, bool) {
 	got := Behind{Cells: byText[BindingText(b.Ref(r.ID))]}
-	if b.Rung < model.MaxRung && book.Identity.Tested != nil {
+	if b.Rung < model.MaxRung && book.Identity.Tested.NamesTools() {
 		got.OutsideTested = !slices.ContainsFunc(book.Identity.Tested.Tools, func(v model.Version) bool { return v.Name == b.Tool })
 		for _, v := range book.Identity.Tested.Tools {
 			if v.Name != b.Tool || slices.Contains(got.Missing, v.Version) {

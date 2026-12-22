@@ -25,7 +25,7 @@ func TestEachPackageDeclaresItsOwnTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := project.Packages(tree, l, names(), []string{
-		"main.go", "packages/api/.gragas/manifest.yaml", "packages/api/internal/a.go", "packages/web/.gragas/manifest.yaml",
+		"main.go", "packages/api/.gragas/manifest.json", "packages/api/internal/a.go", "packages/web/.gragas/manifest.json",
 	})
 	if err != nil {
 		t.Fatal(err)

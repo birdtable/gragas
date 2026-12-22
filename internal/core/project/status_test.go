@@ -143,9 +143,9 @@ func TestStatusHoldsEachFoundToolToTheTestedSet(t *testing.T) {
 		}
 	}
 	in.State.Tools = nil
-	in.Unread = errors.New("state.yaml:1: not YAML")
+	in.Unread = errors.New("state.json:1: not JSON")
 	got = project.Status(in)
-	if got.Tools[0].Found.Value != nil || got.Tools[0].InTested != nil || got.Tools[0].Found.Reason != "state.yaml:1: not YAML" {
+	if got.Tools[0].Found.Value != nil || got.Tools[0].InTested != nil || got.Tools[0].Found.Reason != "state.json:1: not JSON" {
 		t.Fatalf("tool %+v, want null found with the read's reason", got.Tools[0])
 	}
 }
