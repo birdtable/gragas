@@ -106,6 +106,9 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 		return switching{}, err
 	}
 	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, sa.Start, sa.PinFile)
+	if hint, refused := copyHint(err); refused {
+		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), hint: hint, cause: err}
+	}
 	if err != nil {
 		return switching{}, projectNotReady(err)
 	}

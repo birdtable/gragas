@@ -54,7 +54,11 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 		}
 		out.inputs = append(out.inputs, in)
 	}
-	if out.l, err = loadAtLock(ctx, p, start, pinFile, ask); err != nil {
+	out.l, err = loadAtLock(ctx, p, start, pinFile, ask)
+	if hint, refused := copyHint(err); refused {
+		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: hint, Cause: err}
+	}
+	if err != nil {
 		return projectPlaces{}, err
 	}
 	held, err := heldPlaces(out.l.Records.Lock, out.lock)
@@ -62,6 +66,9 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 		return projectPlaces{}, err
 	}
 	got, err := heldAtLock(ctx, p, out.l, ask)
+	if RefusedRelease(err) {
+		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: lockedHint(err, out.l), Cause: err}
+	}
 	if err != nil {
 		return projectPlaces{}, err
 	}
@@ -92,6 +99,20 @@ func presetStop(err error) error {
 		return &model.PresetStop{Word: model.NotReady, Why: r.Reason, Next: r.Hint}
 	}
 	return err
+}
+
+// presetRefused is err as the change ends on it before there is a plan: a
+// release not fit to place a file is a refusal, and any other error is itself.
+func presetRefused(err error) (*Change, *model.Refusal, error) {
+	stop, ok := errors.AsType[*model.PresetStop](err)
+	if !ok || stop.Cause == nil {
+		return nil, nil, err
+	}
+	r, nerr := model.NewRefusal(stop.Word, stop.Why, nil, stop.Next)
+	if nerr != nil {
+		return nil, nil, fmt.Errorf("make the refusal: %w", nerr)
+	}
+	return nil, &r, nil
 }
 
 // heldPlaces reports whether lock, read from file, holds a placed file, and
@@ -187,7 +208,7 @@ func (r projectPlaces) dropped(tree port.Tree) ([]PresetFileState, error) {
 func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFile string, pask ProjectAsk) (*Change, *model.Refusal, error) {
 	first, err := readProjectPlaces(ctx, p, start, pinFile, pask)
 	if err != nil {
-		return nil, nil, presetStop(err)
+		return presetRefused(presetStop(err))
 	}
 	who, err := recorded(ask.Who)
 	if err != nil {
