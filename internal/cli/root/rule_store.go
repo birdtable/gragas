@@ -92,7 +92,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	case errors.Is(err, ErrNoGit):
 		return s.noGit()
 	case err != nil:
-		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	id, err := h.Who(ctx, root)
 	if err != nil {
@@ -105,7 +105,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 	case errors.As(err, &refused):
 		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
 	case err != nil:
-		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	for _, w := range plan.Writes {
 		s.say(fmt.Sprintf("%s: %s", w.Path, strings.TrimSuffix(string(w.Data), "\n")))
@@ -117,7 +117,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk func(model
 		if errors.As(err, &refused) {
 			return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
 		}
-		return s.end(ending{word: model.Failed, what: "the plan could not be written: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the plan could not be written: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	s.applied = true
 	return s.end(ending{word: model.Done, what: plan.Summary})
@@ -151,7 +151,7 @@ func (s *session) asked(ctx context.Context, c *cobra.Command, qs []prompted) (c
 		}
 		answer, err := s.p.World.Terminal.Ask(ctx, q.prompt())
 		if err != nil && !errors.Is(err, io.EOF) {
-			return s.end(ending{word: model.Failed, what: "the answer could not be read: " + err.Error()}), false
+			return s.end(ending{word: model.Failed, what: "the answer could not be read: " + err.Error(), steps: model.StepsOf(err)}), false
 		}
 		answer = strings.TrimSpace(answer)
 		if answer == "" {

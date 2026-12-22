@@ -138,8 +138,8 @@ func TestToolsCheckReadsItsPathsFromItsFlags(t *testing.T) {
 	}
 }
 
-// TestToolsCheckFindsWindowsToolsByTheirExeNameWithoutAnExecuteBit (
-// W-2 B and C): on windows/amd64 a go tool is name.exe and carries no execute
+// TestToolsCheckFindsWindowsToolsByTheirExeNameWithoutAnExecuteBit:
+// on windows/amd64 a go tool is name.exe and carries no execute
 // bit, so task.exe at mode 0600, built from the lock, is held, and a bare
 // gotestsum, with no .exe, is not the program Windows runs and is named
 // missing. It runs the same on every system: the platform is the flag's.

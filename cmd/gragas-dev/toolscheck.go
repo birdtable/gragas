@@ -105,11 +105,7 @@ func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problem
 			problems = append(problems, "tools-check: "+p)
 		}
 	}
-	for _, tree := range j.pnpmTrees {
-		if p := pnpmTreeProblem(under(j.dir, tree), tree); p != "" {
-			problems = append(problems, "tools-check: "+p)
-		}
-	}
+	problems = append(problems, pnpmProblems(j, files)...)
 	if j.nodeVersion != "" {
 		if p := nodeVersionProblem(ctx, j); p != "" {
 			problems = append(problems, "tools-check: "+p)
@@ -118,10 +114,29 @@ func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problem
 	return problems
 }
 
+// pnpmProblems is what is wrong with j's pnpm trees: each against its lockfile,
+// and the node tools' tree against tools.yaml's pins too.
+func pnpmProblems(j toolsCheckJob, f goToolFiles) (problems []string) {
+	for _, tree := range j.pnpmTrees {
+		if tree == nodeToolsTree {
+			if f.pinsErr != nil {
+				problems = append(problems, "tools-check: "+j.pins+" cannot be read, so no node tool is held to its sha256: "+f.pinsErr.Error())
+			}
+			for _, p := range nodeToolProblems(f.pins, under(j.dir, tree), j.platform) {
+				problems = append(problems, "tools-check: "+p)
+			}
+		}
+		if p := pnpmTreeProblem(under(j.dir, tree), tree); p != "" {
+			problems = append(problems, "tools-check: "+p)
+		}
+	}
+	return problems
+}
+
 // nodeVersionProblem is why the node of j's folder does not print the version
 // .node-version pins, or "". Both are read with their space trimmed, so the
-// carriage return node prints on Windows (PR 1124, W-2) and a file saved with
-// CRLF line ends are not a difference (X106). node --version
+// carriage return node prints on Windows and a file saved with
+// CRLF line ends are not a difference. node --version
 // prints v and the version; the file holds the version alone.
 func nodeVersionProblem(ctx context.Context, j toolsCheckJob) string {
 	data, err := os.ReadFile(under(j.dir, j.nodeVersion))

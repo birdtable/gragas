@@ -93,3 +93,62 @@ func TestShippableIsTheBindingsGenerateShips(t *testing.T) {
 		t.Errorf("notes = %q, want %q", notes, want)
 	}
 }
+
+// TestATrialRuleNeverLowersAnActiveCheck: an entry is a trial only if every
+// rule that holds it is one, and of a trial and an active rule that state one
+// key differently the active one's statement is the one written, whichever id
+// is first. Risk: a trial rule that turns an active rule's error into a
+// warning, or takes its place.
+func TestATrialRuleNeverLowersAnActiveCheck(t *testing.T) {
+	t.Parallel()
+	at := func(target model.TargetType, sev model.Severity) model.Binding {
+		return model.Binding{Tool: "lint-a", Target: target, Key: "k", Severity: sev, Rung: 1}
+	}
+	rule := func(id model.RuleID, s model.Status, b ...model.Binding) model.Rule {
+		return model.Rule{ID: id, Status: s, Bindings: b}
+	}
+	onError, onWarning := at(model.TargetSource, model.SeverityError), at(model.TargetSource, model.SeverityWarning)
+	for _, c := range []struct {
+		name  string
+		rules []model.Rule
+		want  []link.Entry
+		notes []string
+	}{
+		{"the trial rule is first and states it alike",
+			[]model.Rule{rule("go.a.1", model.Trial, onError), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Binding: onError}}, nil},
+		{"the trial rule is last and states it alike",
+			[]model.Rule{rule("go.a.1", model.Active, onError), rule("go.a.2", model.Trial, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Binding: onError}}, nil},
+		{"every rule is a trial",
+			[]model.Rule{rule("go.a.1", model.Trial, onError), rule("go.a.2", model.Trial, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Trial: true, Binding: onError}}, nil},
+		{"the trial rule is first and states it otherwise",
+			[]model.Rule{rule("go.a.1", model.Trial, onWarning), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.2"}, Binding: onError}},
+			[]string{"go.a.1: lint-a source k is not written: go.a.2 already sets the entry otherwise"}},
+		{"the trial rule is first and states it otherwise at another target",
+			[]model.Rule{rule("go.a.1", model.Trial, at(model.TargetConfig, model.SeverityWarning)), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.2"}, Binding: onError}},
+			[]string{"go.a.1: lint-a config k is not written: go.a.2 already sets the entry otherwise"}},
+		{"the trial rule alone holds a second target",
+			[]model.Rule{rule("go.a.1", model.Trial, onError, at(model.TargetConfig, model.SeverityError)), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Binding: onError},
+				{Rules: []model.RuleID{"go.a.1"}, Trial: true, Binding: at(model.TargetConfig, model.SeverityError)}}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got, notes := link.Shippable(model.Book{Rules: c.rules}, model.Chain{},
+				func(string) bool { return true },
+				func(string) ([]model.TargetType, bool) {
+					return []model.TargetType{model.TargetSource, model.TargetConfig}, true
+				})
+			if !reflect.DeepEqual(got["lint-a"], c.want) {
+				t.Errorf("entries = %+v, want %+v", got["lint-a"], c.want)
+			}
+			if !reflect.DeepEqual(notes, c.notes) {
+				t.Errorf("notes = %q, want %q", notes, c.notes)
+			}
+		})
+	}
+}

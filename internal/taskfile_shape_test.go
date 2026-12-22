@@ -46,7 +46,8 @@ func shapeExceptions() map[string]map[string]string {
 		"release-undraft": {
 			"gh": "the release recipe publishes with the GitHub CLI of the machine that releases (not Windows)",
 		},
-		// secrets-scan needs none: the pass is gragas-dev secrets.
+		"leak": {"sh": "gate/home-paths.sh reads each pushed commit for a home path with an account name, which hatch leak does not"},
+		// secrets-scan needs none: the pass is the pinned hatch secrets.
 		// hooks and armed spell the folder out: a template is a place a command line could
 		// steer which program arms the clone.
 		"hooks": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
@@ -55,6 +56,7 @@ func shapeExceptions() map[string]map[string]string {
 		// old workflow did in steps: gate/ci-release.sh does it, run by the target alone, never by a member of a tier.
 		"ci-release":        {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-tests":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"ci-release-heavy":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-checks": {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"vuln-system":       {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
 		"vet-system":        {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},

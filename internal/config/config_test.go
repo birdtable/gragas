@@ -200,9 +200,6 @@ func TestEveryKeyHasADefaultAReaderADocRowAndARefusal(t *testing.T) {
 		"programs":      "programs: {git: usr/bin/git}",
 		"sandbox":       "sandbox: docker",
 		"netblock":      "netblock: yes",
-		"container":     "container: x",
-		"userns":        "userns: yes",
-		"macos":         "macos: []",
 		"tools":         "tools: " + filepath.Join(dir, "etc") + "/../tools.yaml",
 		"tool-paths":    fmt.Sprintf("tool-paths: {%q: {golangci: %q}}", filepath.Join(dir, "src"), filepath.Join(dir, "bin", "golangci")),
 		"mirrors":       "mirrors: {\"https://example.com/rules\": \"https://alex:hunter2@example.com/rules\"}",
@@ -248,13 +245,10 @@ colour: never
 shell: PowerShell
 programs:
   git: %s
-  container: %s
-  userns: %s
-  macos: %s
   ssh: %s
   credential: %s
-sandbox: userns
-userns: {}
+sandbox: netblock
+netblock: {}
 tools: %s
 tool-paths:
   %s:
@@ -269,7 +263,6 @@ base-ref: origin/main
 mounts: [%s]
 `
 	data = fmt.Sprintf(data, filepath.Join(dir, "opt", "git", "bin", "git"),
-		filepath.Join(dir, "usr", "bin", "podman"), filepath.Join(dir, "usr", "bin", "bwrap"), filepath.Join(dir, "usr", "bin", "sandbox-exec"),
 		filepath.Join(dir, "usr", "bin", "ssh"), filepath.Join(dir, "usr", "libexec", "git-core", "git-credential-store"),
 		filepath.Join(dir, "home", "alex", "tools.yaml"),
 		filepath.Join(dir, "src", "app"), filepath.Join(dir, "opt", "golangci", "bin", "golangci-lint"),
@@ -280,9 +273,9 @@ mounts: [%s]
 	}
 	// The shell key is held as the kit's String writes the name, whatever its case.
 	want := config.Settings{Version: 1, Language: "en", Colour: "never", Shell: "powershell",
-		Programs: config.Programs{Git: filepath.Join(dir, "opt", "git", "bin", "git"), Container: filepath.Join(dir, "usr", "bin", "podman"), Userns: filepath.Join(dir, "usr", "bin", "bwrap"), Macos: filepath.Join(dir, "usr", "bin", "sandbox-exec"),
+		Programs: config.Programs{Git: filepath.Join(dir, "opt", "git", "bin", "git"),
 			SSH: filepath.Join(dir, "usr", "bin", "ssh"), Credential: filepath.Join(dir, "usr", "libexec", "git-core", "git-credential-store")},
-		Sandbox: "userns", Tools: filepath.Join(dir, "home", "alex", "tools.yaml"),
+		Sandbox: "netblock", Tools: filepath.Join(dir, "home", "alex", "tools.yaml"),
 		// A tool's root and path are held in the slash form.
 		ToolPaths: map[string]map[string]string{filepath.ToSlash(filepath.Join(dir, "src", "app")): {"golangci-lint@2.1.6": filepath.ToSlash(filepath.Join(dir, "opt", "golangci", "bin", "golangci-lint"))}},
 		Mirrors:   map[string]string{"https://example.com/rulebook": filepath.Join(dir, "srv", "mirror", "rulebook"), "ssh://git@example.com/rulebook": "file:///srv/mirror/rulebook"},
@@ -302,6 +295,34 @@ mounts: [%s]
 
 func equal(a, b config.Settings) bool { return reflect.DeepEqual(a, b) }
 
+// TestTheSandboxHasNoValueButNoneAndNetblock (docs/reasons/one-sandbox-adapter.md):
+// container, userns and macos are refused at their file and line as any other
+// value is, naming the two there are, as an options table and as a program too.
+// Risk: a settings file that asks for a container and is read as holding one.
+func TestTheSandboxHasNoValueButNoneAndNetblock(t *testing.T) {
+	dir := t.TempDir()
+	t.Parallel()
+	file := filepath.Join(dir, "c", "s.yaml")
+	for _, name := range []string{"container", "userns", "macos"} {
+		for _, tc := range []struct{ kind, data, says string }{
+			{"value", "version: 1\nsandbox: " + name + "\n", file + ":2: sandbox must be none or netblock, and it is '" + name + "'"},
+			{"options table", "version: 1\nsandbox: netblock\n" + name + ": {}\n", file + `:3: unknown key "` + name + `": the keys are version, language, colour, shell, programs, sandbox, netblock, tools,`},
+			{"program", fmt.Sprintf("version: 1\nprograms:\n  %s: %s\n", name, filepath.Join(dir, "bin", name)), file + `:3: unknown key "programs.` + name + `": the keys are git, ssh, credential`},
+		} {
+			t.Run(name+" as a "+tc.kind, func(t *testing.T) {
+				t.Parallel()
+				s, err := config.Parse(file, []byte(tc.data))
+				if p, ok := errors.AsType[*config.Problem](err); !ok || p.Kind != config.Refused || !strings.HasPrefix(p.What, tc.says) {
+					t.Errorf("%v, want refused starting %q", err, tc.says)
+				}
+				if !equal(s, config.Defaults()) {
+					t.Errorf("refused and still answered %+v", s)
+				}
+			})
+		}
+	}
+}
+
 // TestAnUnknownKeyIsRefusedNamingItAndItsLine (cli.config.2): at the top,
 // in a table, and in another case, which is told its spelling.
 func TestAnUnknownKeyIsRefusedNamingItAndItsLine(t *testing.T) {
@@ -311,12 +332,12 @@ func TestAnUnknownKeyIsRefusedNamingItAndItsLine(t *testing.T) {
 	tests := []struct{ name, data, says string }{
 		{"a misspelled key", "version: 1\n\ncolr: never\n", filepath.Join(dir, "c", "s.yaml") + `:3: unknown key "colr": the keys are version, language, colour,`},
 		{"a key in another case", "version: 1\nColour: never\n", filepath.Join(dir, "c", "s.yaml") + `:2: unknown key "Colour": keys are lower case, so write colour`},
-		{"an unknown program", fmt.Sprintf("version: 1\nprograms:\n  git: %s\n  gti: %s\n", gitBin, gitBin), filepath.Join(dir, "c", "s.yaml") + `:4: unknown key "programs.gti": the keys are git, container, userns, macos, ssh, credential`},
+		{"an unknown program", fmt.Sprintf("version: 1\nprograms:\n  git: %s\n  gti: %s\n", gitBin, gitBin), filepath.Join(dir, "c", "s.yaml") + `:4: unknown key "programs.gti": the keys are git, ssh, credential`},
 		{"the signing key, which is gone", fmt.Sprintf("version: 1\nsigning-key: %s\n", filepath.Join(dir, "home", "alex", ".ssh", "release")), filepath.Join(dir, "c", "s.yaml") + `:2: signing-key is gone: gragas signs no release and reads no key, since a release is pinned by its content hash (docs/reasons/release-pin-by-hash.md); remove it`},
 		{"the signing key in another case", fmt.Sprintf("version: 1\nSigning-Key: %s\n", filepath.Join(dir, "k")), filepath.Join(dir, "c", "s.yaml") + `:2: Signing-Key is gone: gragas signs no release`},
 		{"the signing program, which is gone", fmt.Sprintf("version: 1\nprograms:\n  git: %s\n  signer: %s\n", gitBin, filepath.Join(dir, "usr", "bin", "ssh-keygen")), filepath.Join(dir, "c", "s.yaml") + `:4: programs.signer is gone: gragas runs no signing program, since a release is pinned by its content hash (docs/reasons/`},
 		{"a program in another case", fmt.Sprintf("version: 1\nprograms:\n  Git: %s\n", gitBin), filepath.Join(dir, "c", "s.yaml") + `:3: unknown key "programs.Git": keys are lower case, so write git`},
-		{"an option no sandbox has", "version: 1\nsandbox: container\ncontainer:\n  image: x\n", filepath.Join(dir, "c", "s.yaml") + `:4: unknown key "image" in container`},
+		{"an option no sandbox has", "version: 1\nsandbox: netblock\nnetblock:\n  image: x\n", filepath.Join(dir, "c", "s.yaml") + `:4: unknown key "image" in netblock`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -374,9 +395,9 @@ func TestAValueIsHeldToItsShape(t *testing.T) {
 	// also a YAML double-quoted scalar's.
 	src, root, climb := filepath.Join(dir, "a"), filepath.Join(dir, "src"), filepath.Join(dir, "usr")+"/../git"
 	tests := []struct{ name, data, says string }{
-		{"a table for a sandbox not named", "version: 1\nsandbox: userns\ncontainer: {}\n", filepath.Join(dir, "c", "s.yaml") + ":3: container is the options of sandbox: container, and sandbox is userns"},
-		{"a table with the default sandbox", "version: 1\nmacos: {}\n", filepath.Join(dir, "c", "s.yaml") + ":2: macos is the options of sandbox: macos, and sandbox is none"},
-		{"an unknown sandbox names the ones there are", "version: 1\nsandbox: docker\n", `sandbox must be none, netblock, container, userns or macos, and it is 'docker'`},
+		{"a table for a sandbox not named", "version: 1\nsandbox: none\nnetblock: {}\n", filepath.Join(dir, "c", "s.yaml") + ":3: netblock is the options of sandbox: netblock, and sandbox is none"},
+		{"a table with the default sandbox", "version: 1\nnetblock: {}\n", filepath.Join(dir, "c", "s.yaml") + ":2: netblock is the options of sandbox: netblock, and sandbox is none"},
+		{"an unknown sandbox names the ones there are", "version: 1\nsandbox: docker\n", `sandbox must be none or netblock, and it is 'docker'`},
 		{"a relative program", "version: 1\nprograms: {git: git}\n", `programs.git must be an absolute path, and it is "git"`},
 		{"a program that climbs", fmt.Sprintf("version: 1\nprograms: {git: %q}\n", climb), fmt.Sprintf("programs.git must be a clean path: write %q", filepath.Clean(climb))},
 		{"a path with a newline", fmt.Sprintf("version: 1\nnames-file: %q\n", filepath.Join(dir, "n\nx")), "names-file holds a control character"},
@@ -415,7 +436,7 @@ func TestAValueIsHeldToItsShape(t *testing.T) {
 			}
 		})
 	}
-	for _, ok := range []string{"keep: 1h", "keep: 9999d", "sandbox: container\ncontainer: {}", "sandbox: none",
+	for _, ok := range []string{"keep: 1h", "keep: 9999d", "sandbox: netblock\nnetblock: {}", "sandbox: none",
 		fmt.Sprintf("mirrors: {%q: %q}", src, "ssh://git@example.com/r"), fmt.Sprintf("mirrors: {%q: %q}", src, "https://example.com/r"), fmt.Sprintf("mirrors: {%q: %q}", src, "file:///srv/r"), fmt.Sprintf("tool-paths: {%q: {a.b_c-d@1.2.3+x: %q}}", root, filepath.Join(dir, "a")),
 		fmt.Sprintf("programs: {ssh: %q, credential: %q}", filepath.Join(dir, "opt", "a b$c`d;e", "ssh"), filepath.Join(dir, "opt", "a b$c`d;e", "helper")), fmt.Sprintf("programs: {git: %q}", filepath.Join(dir, "opt", "it's", "git"))} {
 		if _, err := config.Parse(filepath.Join(dir, "c", "s.yaml"), []byte("version: 1\n"+ok+"\n")); err != nil {
@@ -448,7 +469,7 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	file := filepath.Join(folders(t, home).Config, "settings.yaml")
 	tools := filepath.Join(folders(t, home).Config, "tools.yaml")
-	unsafe := refusing{"can be written by its group", "chmod go-w '" + file + "'"}
+	unsafe := refusing{"can be written by its group", []string{"chmod go-w '" + file + "'"}}
 	tests := []struct {
 		name  string
 		env   map[string]string
@@ -463,11 +484,11 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 			config.Refused, "the settings file " + file + " can be written by its group, and it names the programs gragas runs, so it is not read. Fix it with `chmod go-w '" + file + "'`"},
 		{"a file this system cannot check is not ready", home, nil, map[string]error{file: fmt.Errorf("%s: no owner here: %w", file, errors.ErrUnsupported)},
 			config.NotReady, "the settings file " + file + " exists, and its owner and mode cannot be checked"},
-		{"an unsafe tools file is refused", home, map[string]string{file: "version: 1\n"}, map[string]error{tools: refusing{"is not a regular file", ""}},
+		{"an unsafe tools file is refused", home, map[string]string{file: "version: 1\n"}, map[string]error{tools: refusing{"is not a regular file", nil}},
 			config.Refused, "the tools file " + tools + " is not a regular file"},
-		{"the tools key moves the file checked", home, map[string]string{file: fmt.Sprintf("version: 1\ntools: %q\n", filepath.Join(dir, "t", "tools.yaml"))}, map[string]error{filepath.Join(dir, "t", "tools.yaml"): refusing{"is owned by account 7", ""}},
+		{"the tools key moves the file checked", home, map[string]string{file: fmt.Sprintf("version: 1\ntools: %q\n", filepath.Join(dir, "t", "tools.yaml"))}, map[string]error{filepath.Join(dir, "t", "tools.yaml"): refusing{"is owned by account 7", nil}},
 			config.Refused, "the tools file " + filepath.Join(dir, "t", "tools.yaml") + " is owned by account 7"},
-		{"an unsafe tools file with no settings file is refused", home, nil, map[string]error{tools: refusing{"can be written by others", ""}},
+		{"an unsafe tools file with no settings file is refused", home, nil, map[string]error{tools: refusing{"can be written by others", nil}},
 			config.Refused, "the tools file " + tools + " can be written by others"},
 		{"a GRAGAS_CONFIG that climbs is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ConfigVar: filepath.Join(dir, "x") + "/../s.yaml"}, nil, nil,
 			config.Refused, fmt.Sprintf("GRAGAS_CONFIG must be a clean path: write %q", filepath.Join(dir, "s.yaml"))},
@@ -781,10 +802,13 @@ func TestTheTableHoldsWhatItLists(t *testing.T) {
 }
 
 // refusing is a reader's refusal, as host/fs's Unsafe gives one.
-type refusing struct{ why, fix string }
+type refusing struct {
+	why string
+	fix []string
+}
 
-func (r refusing) Error() string              { return r.why }
-func (r refusing) Refusal() (why, fix string) { return r.why, r.fix }
+func (r refusing) Error() string                       { return r.why }
+func (r refusing) Refusal() (why string, fix []string) { return r.why, r.fix }
 
 // TestAKeyWrittenTwiceIsRefusedAtItsSecondLine: a file that says two things
 // is ambiguous, so neither is taken, at the top and in a table (cli.config.2).
@@ -817,7 +841,7 @@ func TestAKeyWrittenTwiceIsRefusedAtItsSecondLine(t *testing.T) {
 	})
 	t.Run("the clean control: each key once, the same key in two tables", func(t *testing.T) {
 		t.Parallel()
-		data := fmt.Sprintf("version: 1\nsandbox: container\nprograms:\n  container: %s\ncontainer: {}\n", filepath.Join(dir, "usr", "bin", "podman"))
+		data := fmt.Sprintf("version: 1\nprograms:\n  git: %s\ntool-paths:\n  %s: {git@1: %[1]s}\n", filepath.Join(dir, "usr", "bin", "git"), filepath.Join(dir, "src"))
 		if _, err := config.Parse(filepath.Join(dir, "c", "s.yaml"), []byte(data)); err != nil {
 			t.Errorf("refused: %v", err)
 		}
@@ -1021,4 +1045,29 @@ func systemRowNames(t testing.TB) map[string]bool {
 		names[name] = true
 	}
 	return names
+}
+
+// TestAFixOfTwoStepsIsNotInTheSentence: a settings file or a tools file refused
+// with a fix of two steps gives them as the problem's steps and leaves them out
+// of its sentence; one of one step is in the sentence alone. Risk: two commands
+// run together inside one pair of backticks. Planted: the steps joined into the
+// sentence.
+func TestAFixOfTwoStepsIsNotInTheSentence(t *testing.T) {
+	t.Parallel()
+	home := map[string]string{appdirs.HomeVar: filepath.Join(t.TempDir(), "h")}
+	at := folders(t, home).Config
+	for _, name := range []string{"settings.yaml", "tools.yaml"} {
+		file := filepath.Join(at, name)
+		for _, fix := range [][]string{{"chmod o-w a"}, {"chmod o-w a", "chmod o-w b"}} {
+			_, err := config.Load(env(home), "", reader(nil, map[string]error{file: refusing{"can be written by others", fix}}))
+			p, ok := errors.AsType[*config.Problem](err)
+			if !ok || p.Kind != config.Refused {
+				t.Fatalf("%s: %v, want it refused", name, err)
+			}
+			said := strings.HasSuffix(p.What, "so it is not read. Fix it with `chmod o-w a`")
+			if one := len(fix) == 1; said != one || one && p.Steps != nil || !one && !slices.Equal(p.Steps, fix) || strings.Contains(p.What, "\n") {
+				t.Errorf("%s, a fix of %d: what %q, steps %q", name, len(fix), p.What, p.Steps)
+			}
+		}
+	}
 }

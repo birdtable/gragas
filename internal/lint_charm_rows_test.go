@@ -61,6 +61,7 @@ func charmRowPlants(config string) map[string]string {
 // prefixes, or the no-signal-in-cmd row, or widens its files line to all of
 // the tree.
 func TestTheLintShowsACharmImportAndASignalUnderCmdRed(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	dir := writeModule(t, charmRowPlants(lintConfig(t)))
 	out, ok := lint(t, bin, dir, exec.CommandContext(t.Context(), "golangci-lint", "run",

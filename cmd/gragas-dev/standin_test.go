@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -41,7 +42,7 @@ func standInChild() (code int, ok bool) {
 // byte: the tools-check tests plant node's Windows line, a carriage return before its newline.
 const standinNodeFile = "node.out"
 
-// standinNode is the stand-in node of the tools-check tests (X106): it answers
+// standinNode is the stand-in node of the tools-check tests: it answers
 // --version with the bytes of standinNodeFile beside it, and anything else with exit 9.
 func standinNode() int {
 	// tools-check starts node by its path with the bare word as Args[0], so the file is found
@@ -51,6 +52,14 @@ func standinNode() int {
 		return 9
 	}
 	b, err := os.ReadFile(filepath.Join(filepath.Dir(self), standinNodeFile))
+	// host-override says what the browsers install would be given (browsers_install_test.go).
+	if len(os.Args) == 2 && os.Args[1] == "host-override" {
+		v, set := os.LookupEnv("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE")
+		if _, err := fmt.Printf("%v %s", set, v); err != nil {
+			return 9
+		}
+		return 0
+	}
 	if err != nil || len(os.Args) != 2 || os.Args[1] != "--version" {
 		return 9
 	}

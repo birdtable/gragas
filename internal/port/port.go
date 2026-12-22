@@ -263,7 +263,8 @@ type Owned interface {
 	// A missing file matches fs.ErrNotExist. A file another account owns or
 	// can write, or one below a folder another account can change, there or
 	// not, is refused: the error matches ErrNotOwned and says why and
-	// the line that fixes it through Refusal() (why, fix string), and it
+	// how to fix it through Refusal() (why string, fix []string): fix is the
+	// lines to type, one a step, empty when there is none. The error also
 	// matches the ErrOwned error of its reason, where it has one. A relative
 	// or empty path is refused, and an empty file is an empty slice.
 	ReadOwned(path string) ([]byte, error)
@@ -555,7 +556,7 @@ type Remote interface {
 	// as it is, never with the cache's.
 	TipFile(ctx context.Context, from, path string) (model.TipFile, error)
 	// Sum answers go-files' treesum digest of the tree at root, a folder
-	// Medium.Release or Medium.Held answered, as treesum gives it ("t2:" and 64 lowercase
+	// Medium.Release or Medium.Held answered, or a Sandbox.Prepare's Root, as treesum gives it ("t2:" and 64 lowercase
 	// hex digits): every folder, file and link but .git, by path, in path
 	// order, a file by the sha256 of its bytes. An empty tree has a sum of its
 	// own. A tree treesum refuses, or one past the adapter's caps, is an error.

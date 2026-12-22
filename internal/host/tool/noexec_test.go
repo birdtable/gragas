@@ -34,7 +34,7 @@ import (
 func TestAToolOnADiskTheWalkCannotJudgeIsRefusedWithTheMountFix(t *testing.T) {
 	t.Parallel()
 	const observed = "the tool at /work/disk/lint-a is on a disk mounted noexec, whose owners go-files does not judge"
-	answer := &hosttrust.Unsafe{Observed: observed, Fix: hosttrust.MountFix, Unjudged: true}
+	answer := &hosttrust.Unsafe{Observed: observed, Fix: []string{hosttrust.MountFix}, Unjudged: true}
 
 	err := tool.WalkRefusal(fmt.Errorf("walk: %w", answer))
 	r, ok := errors.AsType[*tool.Refused](err)

@@ -174,7 +174,8 @@ func releases(ctx context.Context, p port.Ports, root model.Root, hist string) (
 // AsRefusal is err as a refusal when an adapter made it one: git's not
 // ready (no git, one too old, a shallow clone) or refused (git at a path it
 // will not run). Core never imports the adapter, so it is known by its
-// methods.
+// methods. One that carries its fix as Steps, as every model.Refusal does,
+// keeps them as they are; one with a Hint alone has the one step.
 func AsRefusal(err error) (*model.Refusal, bool) {
 	r, ok := errors.AsType[interface {
 		error
@@ -185,7 +186,11 @@ func AsRefusal(err error) (*model.Refusal, bool) {
 	if !ok {
 		return nil, false
 	}
-	out, nerr := model.NewRefusal(r.Word(), r.Observed(), nil, r.Hint())
+	steps := []string{r.Hint()}
+	if s, ok := r.(interface{ Steps() []string }); ok {
+		steps = s.Steps()
+	}
+	out, nerr := model.NewRefusal(r.Word(), r.Observed(), nil, steps...)
 	return &out, nerr == nil
 }
 

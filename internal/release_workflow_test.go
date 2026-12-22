@@ -3,11 +3,15 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -16,8 +20,8 @@ const (
 	releaseBuildScript  = ".github/scripts/release-build.sh"
 	installLegScript    = ".github/scripts/install-leg.sh"
 	installRunFile      = ".github/workflows/install-run.yml"
-	// goRelease is birdtable/ci's release workflow at the commit release.yml pins.
-	goRelease = "birdtable/ci/.github/workflows/go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865"
+	// goRelease is birdtable/ci's release workflow as release.yml calls it.
+	goRelease = "birdtable/ci/.github/workflows/go-release.yml@main"
 )
 
 // engineTargets are the engine rows every caller of go-release gives: the cgo build of each target of the
@@ -123,7 +127,7 @@ func releaseTokenProblems(w releaseWorkflow) []string {
 	return out
 }
 
-// releaseCallProblems: the release job calls go-release at the pinned commit, waiting for nothing,
+// releaseCallProblems: the release job calls go-release at main, waiting for nothing,
 // with the tag, the tree proof of test.yml's runs and the drains', the nightly's vuln job of
 // long-runs.yml, the build of release-build.sh in its three parts, the archives alone as assets, and
 // install-leg.sh run on Linux and macOS over the tag's own archives, the two held to one digest.
@@ -182,20 +186,10 @@ func releaseBuildProblems(script string, cross []string) []string {
 	if !strings.Contains(build, `if [ "${GITHUB_JOB:-}" = rebuild ]; then`+"\n      GOCACHE=\"$RUNNER_TEMP/cache-rebuild\"\n") {
 		out = append(out, "release-build.sh's rebuild does not build with a cache of its own")
 	}
-	if strings.Contains(script, "-Wl,-no_uuid") {
-		out = append(out, "release-build.sh links the darwin binary with -no_uuid, and macOS refuses to start a binary without an LC_UUID")
-	}
 	_, engine, _ := strings.Cut(script, "\n  engine)\n")
 	engine, _, _ = strings.Cut(engine, "\n  prebuild)\n")
-	for _, want := range []string{
-		"\n        unset CGO_LDFLAGS\n",
-		"\n        uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"\n",
-		`-ldflags "-buildid= $uuid -X main.version=`,
-		"\n    \"$out\" version\n",
-	} {
-		if !strings.Contains(engine, want) {
-			out = append(out, "release-build.sh's engine lacks "+strings.TrimSpace(want)+": macOS starts no binary without an LC_UUID")
-		}
+	if !strings.Contains(engine, "\n    \"$out\" version\n") {
+		out = append(out, "release-build.sh's engine lacks \"$out\" version: the binary it built is not started")
 	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
@@ -210,14 +204,8 @@ func releaseBuildProblems(script string, cross []string) []string {
 	return out
 }
 
-// pinnedGoRelease: uses names birdtable/ci's go-release at a full commit sha.
-func pinnedGoRelease(uses string) bool {
-	sha, ok := strings.CutPrefix(uses, "birdtable/ci/.github/workflows/go-release.yml@")
-	return ok && len(sha) == 40 && strings.Trim(sha, "0123456789abcdef") == ""
-}
-
 // installCallProblems: install-run.yml is dispatched by hand with a required tag, and is one call of
-// go-release at a pinned commit, refused at a tag's own ref so its publish never runs, that runs
+// go-release at main, refused at a tag's own ref so its publish never runs, that runs
 // install-leg.sh on Linux and macOS and holds the two legs to one approved digest.
 func installCallProblems(text string) []string {
 	var w struct {
@@ -242,8 +230,8 @@ func installCallProblems(text string) []string {
 		out = append(out, "install-run.yml is not dispatched by hand alone, with a required tag")
 	}
 	call, ok := w.Jobs["install-run"]
-	if len(w.Jobs) != 1 || !ok || len(call.Steps) > 0 || !pinnedGoRelease(call.Uses) {
-		out = append(out, "install-run.yml is not one call of go-release at a pinned commit")
+	if len(w.Jobs) != 1 || !ok || len(call.Steps) > 0 || call.Uses != goRelease {
+		out = append(out, "install-run.yml is not one call of go-release at main")
 	}
 	if call.If != "github.ref_type != 'tag'" {
 		out = append(out, "install-run.yml may run at a tag's own ref, where go-release publishes")
@@ -325,18 +313,18 @@ func testTagProblems(test string) []string {
 
 // TestTheReleaseWorkflowProvesATagAndPublishesItLast: release.yml runs on a v* tag's push alone and
 // runs no test, and test.yml runs on no tag, so go-release's verdict is the one verdict on a tag. Its
-// one job, release, calls go-release at the pinned commit with the nightly's vuln job of
+// one job, release, calls go-release at main with the nightly's vuln job of
 // long-runs.yml, release-build.sh's build, and install-leg.sh on Linux and macOS held to one digest.
 // Its token reads contents, and release's writes contents and reads the Actions runs; it reads no
 // secret. release-build.sh builds for the Taskfile's systems, publishing nothing, with a cold cache in
-// the rebuild, and checks then verifies. install-run.yml, dispatched by hand with a tag, is one pinned
+// the rebuild, and checks then verifies. install-run.yml, dispatched by hand with a tag, is one
 // call of go-release that never runs at the tag itself, with install-leg.sh on Linux and macOS and one
 // digest for both; install-leg.sh installs the tag's own archive and writes the digest it approved.
 // Planted failures, each named: a token that writes, a job of steps beside the call, go-release
-// unpinned, the call behind an if, a build-command of its own, no install on macOS, an input of its
+// called at another ref, the call behind an if, a build-command of its own, no install on macOS, an input of its
 // own, the release reading no runs, the nightly's read dropped, the digests not held, a secret read, a
 // snapshot build, the proxy on, a system dropped, a warm rebuild, verify ahead of the check, no
-// verify, test.yml run on a tag again, install-run.yml run on a push, go-release unpinned there, run
+// verify, test.yml run on a tag again, install-run.yml run on a push, go-release at a tag there, run
 // at the tag itself, its leg not install-leg.sh or its digests not held, and install-leg.sh naming the
 // snapshot's archive on a tag, taking any runner, leaving its sum unchecked or writing no digest.
 func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
@@ -375,7 +363,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	}{
 		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: write\n\njobs:"), "token is not contents: read alone"},
 		"a job of steps beside the call": {release + stepsJob, "not release alone"},
-		"go-release unpinned":            {plant(release, "go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865", "go-release.yml@main"), "does not call birdtable/ci"},
+		"go-release at another ref":      {plant(release, "go-release.yml@main", "go-release.yml@v1"), "does not call birdtable/ci"},
 		"the call behind an if":          {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
 		"no install on macOS":            {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
@@ -393,18 +381,14 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		script, says string
 	}{
-		"a snapshot build":           {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
-		"the proxy on":               {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
-		"a system dropped":           {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
-		"a warm rebuild":             {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
-		"verify ahead of check":      {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
-		"a darwin link with no uuid": {plant(script, "        ext=\"\"\n        unset", "        ext=\"-Wl,-no_uuid\"\n        unset"), "without an LC_UUID"},
-		"go-release's flags kept":    {plant(script, "        unset CGO_LDFLAGS\n", ""), "lacks unset CGO_LDFLAGS"},
-		"no uuid of the commit's":    {plant(script, "uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"", `uuid=""`), "lacks uuid="},
-		"the uuid not linked in":     {plant(script, "-buildid= $uuid ", "-buildid= "), "lacks -ldflags"},
-		"the engine never started":   {plant(script, "    \"$out\" version\n", ""), "lacks \"$out\" version"},
-		"no engine held":             {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
-		"no verify":                  {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
+		"a snapshot build":         {plant(script, "--clean --skip=publish", "--clean --snapshot"), "goreleaser is not the tag's build"},
+		"the proxy on":             {plant(script, "GOPROXY=off GORELEASER", "GORELEASER"), "goreleaser is not the tag's build"},
+		"a system dropped":         {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
+		"a warm rebuild":           {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
+		"verify ahead of check":    {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
+		"the engine never started": {plant(script, "    \"$out\" version\n", ""), "lacks \"$out\" version"},
+		"no engine held":           {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
+		"no verify":                {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
 	} {
 		got := strings.Join(releaseBuildProblems(c.script, cross), "\n")
 		if !strings.Contains(got, c.says) {
@@ -443,7 +427,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		install, says string
 	}{
 		"run on a push":        {plant(install, "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"), "is not dispatched by hand alone"},
-		"go-release unpinned":  {plant(install, "go-release.yml@", "go-release.yml@main #"), "not one call of go-release at a pinned commit"},
+		"go-release at a tag":  {plant(install, "go-release.yml@main", "go-release.yml@v1"), "not one call of go-release at main"},
 		"run at the tag":       {plant(install, "    if: github.ref_type != 'tag'\n", ""), "may run at a tag's own ref"},
 		"a leg of its own":     {plant(install, "bash "+installLegScript+"\n", "gragas check\n"), "lacks install-command"},
 		"the digests not held": {plant(install, "      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "lacks install-digest"},
@@ -496,5 +480,90 @@ func TestAJobsWithReadsABooleanAndANumberAsText(t *testing.T) {
 	bad := "jobs:\n  call:\n    with:\n      list: [a]\n"
 	if err := decodeWorkflow(bad, &w); err == nil {
 		t.Error("a job's with holding a list decodes, want it refused as not a scalar")
+	}
+}
+
+// TestTheEngineBuildNeedsNoTag runs release-build.sh up to the engine's target check, which a target no runner is
+// ends it at: go-release's container is given VERSION and no TAG, so engine passes without one, and refuses a
+// TAG that VERSION does not name. The other parts still ask for TAG.
+func TestTheEngineBuildNeedsNoTag(t *testing.T) {
+	t.Parallel()
+	// The script is read here so Go's test cache keys on it.
+	read(t, releaseBuildScript)
+	const passed = "the engine of none runs on a runner of none"
+	for name, tc := range map[string]struct {
+		part, tag, says string
+	}{
+		"no tag":             {"engine", "", passed},
+		"the tag of VERSION": {"engine", "v1.2.3", passed},
+		"another tag":        {"engine", "v9.9.9", "TAG is v9.9.9 and VERSION names v1.2.3"},
+		"prebuild, no tag":   {"prebuild", "", "TAG names no tag"},
+	} {
+		// Each part is a literal, so no argument of the command is a variable.
+		cmd := exec.CommandContext(t.Context(), "bash", releaseBuildScript, "engine")
+		if tc.part == "prebuild" {
+			cmd = exec.CommandContext(t.Context(), "bash", releaseBuildScript, "prebuild")
+		}
+		cmd.Dir = ".."
+		cmd.Env = append(configtest.Inherited(), "DRY_RUN=", "TAG="+tc.tag, "VERSION=1.2.3", "TARGET=none")
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), tc.says) {
+			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
+		}
+	}
+}
+
+// noUUIDProblems: no script of ours and no linker input given to go-release holds -no_uuid. macOS starts
+// no binary without an LC_UUID.
+func noUUIDProblems(scripts map[string]string, calls map[string]string) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(scripts)) {
+		if strings.Contains(scripts[name], "-no_uuid") {
+			out = append(out, name+" holds -no_uuid")
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(calls)) {
+		var w releaseWorkflow
+		if err := decodeWorkflow(calls[name], &w); err != nil {
+			return append(out, name+" does not parse: "+err.Error())
+		}
+		for _, job := range slices.Sorted(maps.Keys(w.Jobs)) {
+			for _, input := range []string{"cgo-ldflags", "cgo-ldflags-darwin"} {
+				if strings.Contains(w.Jobs[job].With[input], "-no_uuid") {
+					out = append(out, name+" gives go-release "+input+" with -no_uuid")
+				}
+			}
+		}
+	}
+	return out
+}
+
+// TestNoLinkOfOursDropsTheUUID holds the scripts under .github/scripts and the two calls of go-release to
+// noUUIDProblems. Plants: the flag in a script, and in an input.
+func TestNoLinkOfOursDropsTheUUID(t *testing.T) {
+	t.Parallel()
+	entries, err := os.ReadDir(filepath.Join(root, ".github", "scripts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scripts, calls := map[string]string{}, map[string]string{}
+	for _, e := range entries {
+		scripts[e.Name()] = read(t, ".github/scripts/"+e.Name())
+	}
+	for _, f := range []string{releaseWorkflowFile, installRunFile} {
+		calls[f] = read(t, f)
+	}
+	if p := noUUIDProblems(scripts, calls); len(p) > 0 {
+		t.Error(strings.Join(p, "\n"))
+	}
+	planted := maps.Clone(scripts)
+	planted["release-build.sh"] += "ext=-Wl,-no_uuid\n"
+	if len(noUUIDProblems(planted, calls)) == 0 {
+		t.Error("the flag in a script: judged sound")
+	}
+	input := maps.Clone(calls)
+	input[releaseWorkflowFile] = strings.Replace(input[releaseWorkflowFile], "\n    with:\n", "\n    with:\n      cgo-ldflags-darwin: -Wl,-no_uuid\n", 1)
+	if len(noUUIDProblems(scripts, input)) == 0 {
+		t.Error("the flag in an input: judged sound")
 	}
 }

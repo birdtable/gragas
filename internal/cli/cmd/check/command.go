@@ -110,7 +110,7 @@ func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) in
 	case err != nil:
 		return notReady(s, err)
 	case ref != nil:
-		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Next: ref.Hint()})
+		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
 	if s.JSON() {
 		s.Document(coreapi.CheckDoc(r, Limit))
@@ -119,7 +119,7 @@ func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) in
 	if s.SARIF() {
 		doc, err := coreapi.CheckSARIF(r, s.Build().Version)
 		if err != nil {
-			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error()})
+			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		s.Encoded(doc)
 		return s.End(kit.Ending{Word: r.Word(), What: said(r)}) // on standard error under --sarif
@@ -157,7 +157,7 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 
 // failed ends the run on a working folder that could not be asked.
 func failed(s kit.Session, err error) int {
-	return s.End(kit.Ending{Word: model.Failed, What: "the working folder could not be checked: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the working folder could not be checked: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // notReady ends the run on a rulebook that cannot be read, as validate's, or
@@ -175,7 +175,7 @@ func notReady(s kit.Session, err error) int {
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check"), "gragas version")})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be checked: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be checked: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // said is the sentence beside the closing word.

@@ -42,7 +42,7 @@ func kindsProject(t *testing.T, goFile string, files map[string]string, kinds ..
 	})
 	root := w.Seed("proj", files)
 	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json",
-		Pin: model.Pin{Rulebook: "example", Source: "book", Parts: []string{"go"}, Kinds: kinds, Format: 1}}
+		Pin: model.Pin{Rulebook: "example", Source: "book", Tags: model.DeclaredTags([]string{"go"}, kinds), Format: 1}}
 }
 
 // packages asks with the manifest named, so each folder holding one is a unit.

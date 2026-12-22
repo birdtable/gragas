@@ -13,7 +13,7 @@
 # red instead of holding the run. No member is backgrounded with &.
 #
 # In full, test runs -race, unshuffled and from Go's test cache;
-# secrets runs gitleaks over origin/main..HEAD (secrets-scan); journeys-smoke runs the list in
+# secrets runs gitleaks over origin/main..HEAD and the stage (secrets-scan); journeys-smoke runs the list in
 # internal/journeys/smoke.txt. -count=1 belongs to the release tier
 # (test-uncached, gate-tests, test-heavy and secrets-full),
 # and in the push and full to two members alone, whose tests read what Go's test cache cannot
@@ -153,7 +153,7 @@ vars:
   # The repository the secret scan reads; a plant names its clone on the command line (internal/secrets_test.go).
   SECRETS_DIR: "{{.ROOT_DIR}}"
   # The heavy packages, by import path: hatch tests packages drops an exact import path, and go test takes one as it takes ./x.
-  HEAVY: github.com/birdtable/gragas/cmd/gragas-dev github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/internal/journeys
+  HEAVY: github.com/birdtable/gragas/internal/journeys github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/cmd/gragas-dev
   # The groups of the repository's own checks that the push's test runs without -race: only those whose
   # measured -race time in gate/race-push.txt is over the line a test holds. They read the tree and start no
   # goroutine of their own to race; the other groups keep -race at push. test-uncached keeps -race on every group.
@@ -207,7 +207,7 @@ vars:
   # list's own change, which is in the tree, always does. TestTheToolListsDifferByTheLeftOut holds the names file to
   # source.tools of layers.yaml here too: a tool added to one list alone is red
   # at push, not at landing.
-  LISTS_RUN: ^(TestTheSmokeListHoldsTheCommandsOfTheTree|TestTheSerialPackagesAreTheLintsExclusion|TestAListedPackageStillHasASerialTest|TestEveryClassLeftHasItsCatch|TestTheGoldensListNamesEveryTestThatReadsAGolden|TestGateListsRunsAtPushAndRunsRealTests|TestNoToolIsNamedInGragasGo|TestAToolNameIsRedInEachPlace|TestTheToolListsDifferByTheLeftOut|TestTheTreesSuppressionsAreTheListsOwn|TestHooksHoldToTheAllowlist|TestAChangedHookIsRedAgainstTheAllowlist)$
+  LISTS_RUN: ^(TestTheSmokeListHoldsTheCommandsOfTheTree|TestTheSerialPackagesAreTheLintsExclusion|TestAListedPackageStillHasASerialTest|TestEveryClassLeftHasItsCatch|TestTheGoldensListNamesEveryTestThatReadsAGolden|TestGateListsRunsAtPushAndRunsRealTests|TestNoToolIsNamedInGragasGo|TestAToolNameIsRedInEachPlace|TestTheToolListsDifferByTheLeftOut|TestTheTreesSuppressionsAreTheListsOwn|TestHooksHoldToTheAllowlist|TestAChangedHookIsRedAgainstTheAllowlist|TestEveryCapIsHeldAtItsBoundary|TestTheOwedCapsAreCountedInTheBaselines|TestTheGateListsOnlyShrink|TestAGrownGateListIsRed)$
   # t.TempDir reads TMPDIR, and Go's test cache keys a package on the value of every variable its tests
   # read: a run with a fresh temp folder misses for every package that makes a temp file. The cached
   # members export one folder in the commands (a task's env: does not override the caller's TMPDIR).
@@ -220,9 +220,11 @@ vars:
   # A caller's go environment reaches every go command of a member (GOFLAGS -run, -skip or -short empties a run; GOWORK,
   # GOTOOLCHAIN and GOPROXY change what is built and from where), and go-task 3.54.0 lets the caller's value win over env:. So
   # the env: below sets the four, and the first step of each tier refuses a caller's value that is not the Taskfile's (GOPROXY
-  # may also be off, as pre-commit sets it), before any member runs. GOTOOLCHAIN is the toolchain go.mod asks for, named (a test holds the two
-  # together): auto is no pin, and local would run the machine's older go (govulncheck found go1.27.3's net/http fault where
-  # go1.27.4 is clean). A variable the caller sets empty is refused too: it beats env:.
+  # may also be off, as pre-commit sets it), before any member runs. The proxy is named without direct, the value
+  # birdtable/ci's go-lib sets for every job; GOPRIVATE still sends a private module past it. GOTOOLCHAIN is the
+  # toolchain go.mod asks for, named (a test holds the two together): auto is no pin, and local would run the machine's
+  # older go (govulncheck found go1.27.3's net/http fault where go1.27.4 is clean). A variable the caller sets empty is
+  # refused too: it beats env:.
   # GOFLAGS may also be a lone -p=<n>, n a positive integer (skein's build and lint jobs set ' -p=2' to cap the load on the
   # shared machine), alone or after -mod=readonly: -p changes how many builds run at once, never what is built or run, so
   # it is the one flag a caller may bring. Every other flag, and -p=0 or -p=two, is refused as before.
@@ -232,7 +234,7 @@ vars:
     goflags_p || guard GOFLAGS "${GOFLAGS:-}" -mod=readonly
     guard GOTOOLCHAIN "${GOTOOLCHAIN:-}" go1.27.5
     guard GOWORK "${GOWORK:-}" off
-    guard GOPROXY "${GOPROXY:-}" "https://proxy.golang.org,direct" off
+    guard GOPROXY "${GOPROXY:-}" "https://proxy.golang.org" off
   # A test member writes no file: hatch tests holds the run's stream in memory. None may go under .tools/bin:
   # Go's test cache keys a test that stats or opens a directory on its modification time, and a file made and removed in
   # .tools/bin on every run moved it, so every run missed for the packages that read .tools/bin
@@ -251,7 +253,7 @@ env:
   GOFLAGS: -mod=readonly
   GOTOOLCHAIN: go1.27.5
   GOWORK: "off"
-  GOPROXY: '{{if eq .NO_NETWORK "1"}}off{{else}}https://proxy.golang.org,direct{{end}}'
+  GOPROXY: '{{if eq .NO_NETWORK "1"}}off{{else}}https://proxy.golang.org{{end}}'
 
 # tests.selection.1, declared: push runs the whole suite through Go's test cache, so a
 # package whose inputs did not change is replayed, not re-run. The setting and the
@@ -371,9 +373,9 @@ tasks:
   # The push members, run together as go-task deps. Without --failfast a red dep does not stop the
   # others, so one run reports every red member; the tier ends red when any is. The push is the leak tier: hatch
   # leak, gofmt, the lint of the diff and the secrets scan. Nothing that builds or tests the tree is in it; full
-  # holds those, which landing and release run. secrets-staged reads the stage, which a push leaves empty, and
-  # secrets scans the pushed commits. tools-check is before them and the budget line after. task tools is no member
-  # of a push: it needs the network and installs pnpm packages, so a person runs it when tools-check names it.
+  # holds those, which landing and release run. secrets scans the pushed commits and what the stage holds beside them.
+  # tools-check is before them and the budget line after. task tools is no member of a push: it needs the network and
+  # installs pnpm packages, so a person runs it when tools-check names it.
   pre-push-members:
     internal: true
     deps:
@@ -622,12 +624,12 @@ tasks:
       - task: secrets-full
       - task: pty
 
-  # The tier in two halves for the night's Windows and macOS rows, which together are longer than one job may run (the Linux row
-  # runs `release` whole): the tests, and the checks with the guard and the self-check. Together they are the members of release-body, none
-  # twice and none left out; the budget line of the tier (hatch budget --tier release) wraps neither, since it judges the sum of the two
-  # rows of a system as one tier, which hatch does not yet.
+  # The tier in three parts for the night's Windows and macOS rows, which together are longer than one job may run (the Linux row
+  # runs `release` whole): the tests, the heavy packages' tests, and the checks with the guard and the self-check. Together they are the
+  # members of release-body, none twice and none left out; the budget line of the tier (hatch budget --tier release) wraps none, since it
+  # judges the sum of the rows of a system as one tier, which hatch does not yet.
   release-tests-part:
-    desc: "Half the release tier: warm, then the tests (test-uncached, gate-tests, test-heavy, pty); the night's ci-release-tests runs it"
+    desc: "A part of the release tier: warm, then the tests (test-uncached, gate-tests, pty); the night's ci-release-tests runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -640,11 +642,19 @@ tasks:
     deps:
       - task: test-uncached
       - task: gate-tests
-      - task: test-heavy
       - task: pty
 
+  release-heavy-part:
+    desc: "A part of the release tier: warm, then test-heavy; the night's ci-release-heavy runs it"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: warm
+        timeout: 17m
+      - task: test-heavy
+
   release-checks-part:
-    desc: "The other half of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
+    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -742,7 +752,8 @@ tasks:
       # that browser loads, after the install or at a first launch. The pinned tree holds the markers, so a fresh
       # install places them whatever the host holds: a missing library then fails at the launch, and no launch adds a
       # file to a checked tree.
-      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || (cd explorer && PLAYWRIGHT_BROWSERS_PATH=\"{{.ROOT_DIR}}/.tools/playwright\" \"{{.TOOLS}}/node{{exeExt}}\" node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
+      # A pin row with a host names the platform its tree was measured as; the install passes it on.
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || ({{.GATE}} pnpm -C explorer --tools \"{{.TOOLS}}\" --program node --env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright\" --browsers-row {{OS}}/{{ARCH}} -- node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
         timeout: 20m
       # A system whose row says unmeasured places no browser and ends here green with one line; the members
       # that run a browser call browsers without the flag and refuse it by name.
@@ -1116,35 +1127,58 @@ tasks:
 
   # The one secret scan. secrets-staged, secrets and secrets-full run it, and so do the plants of
   # internal/secrets_test.go: no member and no test holds a copy of the command line. SCAN is staged (what the
-  # stage adds or changes), tree (every tracked file as it is, staged or not) or a revision range of git log.
+  # stage adds or changes), tree (every tracked file as it is, staged or not), a range base..head, all (every
+  # ref's history), or a ref, read with its whole history.
   #
-  # The pass is gragas-dev secrets, whose doc holds the reasons that were here: it reads only
-  # what git tracks, names its revisions so no runner's own ref is read, refuses a .gitleaksignore, a path
-  # holding gitleaks.toml other than the root .gitleaks.toml, a shallow clone and a grafts file, runs git with no system or global config and no replace objects, and is red on a
-  # line git wrote to gitleaks's stderr and on a count of commits scanned that is not git's own log's.
+  # The pass is the pinned hatch secrets, whose usage holds the reasons: it reads only what git tracks, names its
+  # revisions so no runner's own ref is read, refuses a .gitleaksignore, a path holding gitleaks.toml other than the
+  # root .gitleaks.toml, a shallow clone and a grafts file, and is red on an error gitleaks logs and on a count of
+  # commits scanned that is not git's own log's. For a range and the stage it reads each config from the base, never
+  # the scanned copy, so a branch that loosens .gitleaks.toml is scanned under main's rules. --max-target-megabytes 0:
+  # at its default of 10, gitleaks skips a file over it and the pass stays green. It needs git 2.42 or later.
   #
   # Two passes. useDefault brings gitleaks' default rules and the default config's global allow-list (go.sum,
   # go.mod, .svg, .png, .pdf, .bin, the lock files, any gitleaks.toml), which 8.30.1 appends to every config that
   # extends it and has no key to drop (config/config.go:487). So a second pass reads the private-key config file:
   # the private-key rule alone, with no allow-list. Both configs are named by absolute path, because gitleaks skips
   # the file that is its --config path (detect/detect.go:296), and a path of the scanned tree is never absolute.
-  # The pass runs GATE, the binary gate-build made, and reads SECRETS_DIR by -C.
+  # The pass reads SECRETS_DIR by --dir.
   secrets-scan:
-    desc: "One pass of the secret scan: SCAN=staged, tree or a revision range"
+    desc: "One pass of the secret scan: SCAN=staged, tree, all, a range base..head or a ref"
     requires:
       vars: [SCAN]
     cmds:
-      - cmd: '{{.GATE}} secrets --scan "{{.SCAN}}" --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" -C "{{.SECRETS_DIR}}"'
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} secrets {{if or (eq .SCAN "staged") (eq .SCAN "tree") (eq .SCAN "all")}}--{{.SCAN}}{{else if contains ".." .SCAN}}--range "{{.SCAN}}"{{else}}--ref "{{.SCAN}}"{{end}} --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'
         # The longest limit a caller gives it (secrets-full's); each caller's own limit, where it is shorter,
         # fires first. An inner limit under a caller's is the one that fires, as the old one did under
         # secrets-full: the nightly scan of the history was killed by it, and the history grows with every
         # landing. The measured times are in the run record.
         timeout: 40m
 
+  # A squash's subject and body are in no commit until the merge writes them on main, so no scan of a branch reads
+  # them: the lander gives the file that holds them. The scan is secrets-scan's, over a commit made here that holds
+  # the file alone and that no ref names (an object left for git gc; no ref, index or work tree moves). An empty file
+  # would be a scan of nothing, so it is red.
+  secrets-text:
+    desc: "The secret scan over one text file that no commit holds, a squash's subject and body: TEXT=<absolute path>"
+    requires:
+      vars: [TEXT]
+    cmds:
+      - cmd: |
+          set -eu
+          text={{shellQuote .TEXT}}
+          [ -s "$text" ] || { echo "secrets-text: there is no text to scan: $text is missing or empty" >&2; exit 1; }
+          export GIT_AUTHOR_NAME=gate GIT_AUTHOR_EMAIL=gate@localhost GIT_COMMITTER_NAME=gate GIT_COMMITTER_EMAIL=gate@localhost
+          blob=$(git -C "{{.SECRETS_DIR}}" hash-object -w --stdin < "$text")
+          tree=$(printf '100644 blob %s\tsquash.txt\n' "$blob" | git -C "{{.SECRETS_DIR}}" mktree)
+          commit=$(git -C "{{.SECRETS_DIR}}" commit-tree -m "the text to scan" "$tree")
+          "{{.TOOLS}}/task{{exeExt}}" secrets-scan SCAN="$commit" SECRETS_DIR="{{.SECRETS_DIR}}"
+        timeout: 3m
+
   # ---- pre-push members ----
 
   build:
-    desc: Build ./bin/gragas, stamped, cgo off
+    desc: Build ./bin/gragas, stamped, cgo on, since the store links DuckDB through cgo
     vars:
       INPUTS: "{{.GO_INPUTS}}"
     status:
@@ -1164,7 +1198,7 @@ tasks:
       - cmd: |
           gragas_tmp=$(go run -trimpath ./cmd/gragas-tmp) || exit 1
           out="$gragas_tmp/gragas-build-$$"
-          CGO_ENABLED=0 go build -trimpath \
+          CGO_ENABLED=1 go build -trimpath \
             -ldflags="-X main.version=$(git describe --tags --match 'v*' --abbrev=7 2>/dev/null || echo v0.0.0-dev) -X main.commit=$(git rev-parse --short=7 HEAD)" \
             -o "$out" ./cmd/gragas || exit 1
           {{.GATE}} place "$out" bin/gragas
@@ -1195,10 +1229,10 @@ tasks:
         timeout: 5m
 
   # gate/public-text holds byte copies of birdtable/ci's public-text/patterns.json and check.mjs at the commit
-  # public-text.yml calls, and the pin that names that commit and each copy's digest. This refreshes all three from
-  # the workflow's commit, so a ci bump is one command and no copy is edited by hand (a test holds them to the workflow).
+  # gate/public-text-commit.txt names, and the pin that names that commit and each copy's digest. This refreshes all
+  # three at that commit, so a bump is one line and one command and no copy is edited by hand (a test holds them to it).
   public-text-patterns:
-    desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit public-text.yml calls
+    desc: Refresh gate/public-text (patterns.json, check.mjs and the pin) from the birdtable/ci commit gate/public-text-commit.txt names
     deps: [gate-build]
     cmds:
       - cmd: '{{.GATE}} public-text-patterns --apply'
@@ -1206,7 +1240,7 @@ tasks:
         timeout: 2m
 
   leak:
-    desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets"
+    desc: "hatch leak over what is pushed: hooks diff, public text, names (the list GRAGAS_NAMES_FILE names) and secrets; then no commit of it adds a home path with an account name"
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
@@ -1214,11 +1248,18 @@ tasks:
       - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
-      - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE'
+      # no size cap on the secret scan: at its default of 10 a file over it is named, left unread and green
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} leak --names-list-env GRAGAS_NAMES_FILE --max-target-megabytes 0'
+        timeout: 5m
+      # hatch reads what the push changes as a whole; this reads each commit of it, for a home path with an account name.
+      - cmd: sh gate/home-paths.sh . gate/home-paths.allow
         timeout: 5m
 
+  # The stage is read beside the commits: a squash staged on its base (git merge --squash on a detached
+  # origin/main) is a merged tree that no commit holds, and the range alone is green there over 0 commits. With
+  # nothing staged the second scan has nothing to read and is green.
   secrets:
-    desc: gitleaks over the commits past origin/main
+    desc: gitleaks over the commits past origin/main, and over what the stage adds or changes
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
@@ -1229,6 +1270,9 @@ tasks:
       - task: secrets-scan
         vars: {SCAN: origin/main..HEAD}
         timeout: 30m
+      - task: secrets-scan
+        vars: {SCAN: staged}
+        timeout: 3m
 
   workflows:
     desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github, the workflows and the composite actions (supply.workflows.2)
@@ -1598,7 +1642,9 @@ tasks:
   test-heavy:
     desc: The heavy packages' tests, -count=1, shuffled
     cmds:
-      - cmd: go test -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.HEAVY}}
+      # One package a command, one after another: side by side on a hosted Windows runner, all three went over their time.
+      - for: {var: HEAVY}
+        cmd: go test -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}
         timeout: 30m
 
   release-guard:
@@ -1734,6 +1780,14 @@ tasks:
     cmds:
       - task: standin
 
+  # The commits of the pull request past origin/main, base..head, wherever test.yml's call runs: a drain, the merge
+  # queue and a pull request labelled ci:full. A push whose hook was skipped is scanned here before it lands. A drain
+  # that squashes a pull request holds the squash, so the commits squashed away are read by the push hook alone.
+  ci-secrets:
+    desc: secrets, as the caller's extra check
+    cmds:
+      - task: secrets
+
   ci-gate-registry:
     desc: gate-registry, as the caller's extra check
     cmds:
@@ -1772,7 +1826,7 @@ tasks:
         vars: {CALL_LIMIT: 4m0s}
 
   # The night's release-tier rows (long-runs.yml's go-nightly extra-checks): each sets the runner up (gate/ci-release.sh) and runs the tier
-  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Ubuntu runs it whole; Windows and macOS each run its two halves side by side.
+  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Ubuntu runs it whole; Windows and macOS each run its three parts side by side.
   ci-release:
     desc: the release tier whole, as the night's extra check on Linux
     vars: {CALL_LIMIT: 4m0s}
@@ -1781,22 +1835,22 @@ tasks:
         timeout: 59m
 
   ci-release-tests:
-    desc: half the release tier, the tests, as the night's extra check on Windows and macOS
+    desc: a part of the release tier, the tests, as the night's extra check on Windows and macOS
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
 
+  ci-release-heavy:
+    desc: a part of the release tier, the heavy packages' tests, as the night's extra check on Windows and macOS
+    vars: {CALL_LIMIT: 4m0s}
+    cmds:
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} heavy CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
+
   ci-release-checks:
-    desc: the other half of the release tier, the checks, as the night's extra check on Windows and macOS
+    desc: a part of the release tier, the checks, as the night's extra check on Windows and macOS
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
-
-  ci-release-dry-run:
-    desc: the release's fetch and goreleaser builds as a snapshot, as the night's extra check; it publishes nothing
-    cmds:
-      - task: release-fetch
-      - task: release-build
-        vars: {SNAPSHOT: "1"}

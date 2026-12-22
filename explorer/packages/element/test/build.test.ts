@@ -2,7 +2,9 @@
 // the vite library build writes one ES module and no stylesheet, inlines no
 // CommonJS that requires a library left to the host (it throws in an ES
 // module), and no module of the here view is in it. The build runs in memory from the package's own
-// vite.config.ts. A plant adds a here module to the entry and is named.
+// vite.config.ts. A plant adds a here module to the entry and is named. The two
+// plugins' builds are held to the same, each from its own vite.config.ts.
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin, type Rolldown } from "vite";
 import { describe, expect, it } from "vitest";
@@ -14,10 +16,13 @@ const herePath = /(^|[/\\])here([/\\]|\.[a-z]+$)/;
 
 type Output = Rolldown.OutputChunk | Rolldown.OutputAsset;
 
-async function built(plugins: Plugin[] = []): Promise<Output[]> {
+async function built(
+  plugins: Plugin[] = [],
+  from: string = root,
+): Promise<Output[]> {
   const result = await build({
-    root,
-    configFile: fileURLToPath(new URL("../vite.config.ts", import.meta.url)),
+    root: from,
+    configFile: join(from, "vite.config.ts"),
     logLevel: "silent",
     plugins,
     build: { write: false },
@@ -73,6 +78,23 @@ describe("the element's build", () => {
   it("names a planted here module (the plant for the case above)", async () => {
     const output = await built([plantHere()]);
     expect(hereModules(output)).toEqual([
+      expect.stringMatching(/core[/\\]views[/\\]here[/\\]plant\.ts$/),
+    ]);
+  });
+});
+
+describe.each(["plugin-docs", "plugin-portal"])("the %s build", (name) => {
+  const from = fileURLToPath(new URL(`../../${name}/`, import.meta.url));
+
+  it("holds no here module", async () => {
+    const output = await built([], from);
+    const ids = output.flatMap((o) => (o.type === "chunk" ? o.moduleIds : []));
+    expect(ids.some((id) => /[/\\]src[/\\]index\.ts$/.test(id))).toBe(true);
+    expect(hereModules(output)).toEqual([]);
+  });
+
+  it("names a planted here module (the plant for the case above)", async () => {
+    expect(hereModules(await built([plantHere()], from))).toEqual([
       expect.stringMatching(/core[/\\]views[/\\]here[/\\]plant\.ts$/),
     ]);
   });

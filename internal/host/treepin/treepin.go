@@ -149,3 +149,51 @@ func Check(dir, pinned string) error {
 	}
 	return nil
 }
+
+// Package is the sha256, in hex, of the listing of the installed package folder
+// dir: a line for each file, its sha256 and its path, in the walk's lexical
+// order, with node_modules and what is beneath it left out, since pnpm writes
+// links and commands there that are no part of the package. It is not treesum's
+// digest: pnpm hard links a package's files from its store, and treesum refuses
+// a file with a second name. A link or another special file is refused.
+func Package(dir string) (pin string, err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", fmt.Errorf("treepin: open %s: %w", dir, err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	var lines strings.Builder
+	entries, left := 0, int64(MaxBytes)
+	err = fs.WalkDir(root.FS(), ".", func(path string, e fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case e.IsDir() && path == "node_modules":
+			return fs.SkipDir
+		case strings.ContainsFunc(path, unicode.IsControl):
+			return fmt.Errorf("%q holds a control character", path)
+		}
+		if entries++; entries > MaxEntries {
+			return fmt.Errorf("more than %d entries", MaxEntries)
+		}
+		if e.IsDir() {
+			return nil
+		}
+		if !e.Type().IsRegular() {
+			return fmt.Errorf("%q is no regular file", path)
+		}
+		b, err := root.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read %s: %w", path, err)
+		}
+		if left -= int64(len(b)); left < 0 {
+			return fmt.Errorf("more than %d bytes", int64(MaxBytes))
+		}
+		lines.WriteString(digest.Hex(b) + " " + path + "\n")
+		return nil
+	})
+	if err != nil {
+		return "", fmt.Errorf("treepin: %s: %w", dir, err)
+	}
+	return digest.Hex([]byte(lines.String())), nil
+}

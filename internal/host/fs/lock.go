@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -400,11 +401,14 @@ func stateSubject() hosttrust.Subject {
 }
 
 // stateRefusal words err, a refusal of the walk of the state folder dir, by
-// its name and with its fix line, keeping the walk's *Unsafe; any other err
-// is its own.
+// its name and with its fix when that is one line, keeping the walk's *Unsafe,
+// which carries a fix of more (model.StepsOf); any other err is its own.
 func stateRefusal(dir string, err error) error {
 	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-		return fmt.Errorf("the state folder %s is not trusted, so nothing is made or taken in it: %w: %s", dir, err, u.Fix)
+		if len(u.Fix) > 1 {
+			return fmt.Errorf("the state folder %s is not trusted, so nothing is made or taken in it: %w", dir, err)
+		}
+		return fmt.Errorf("the state folder %s is not trusted, so nothing is made or taken in it: %w: %s", dir, err, strings.Join(u.Fix, ""))
 	}
 	return err
 }

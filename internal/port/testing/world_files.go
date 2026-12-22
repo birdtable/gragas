@@ -52,6 +52,7 @@ func (x treePort) Open(dir string) (model.Root, error) {
 		return "", err
 	}
 	delete(x.w.unopened, r)
+	x.w.held[r] = true
 	return r, nil
 }
 
@@ -213,7 +214,12 @@ func (e *refusal) Is(target error) bool {
 }
 
 // Refusal is why and the fix, as trust.Owned answers them.
-func (e *refusal) Refusal() (why, fix string) { return e.r.Why, e.r.Fix }
+func (e *refusal) Refusal() (why string, fix []string) {
+	if e.r.Fix == "" {
+		return e.r.Why, nil
+	}
+	return e.r.Why, []string{e.r.Fix}
+}
 
 type writerPort struct{ w *World }
 

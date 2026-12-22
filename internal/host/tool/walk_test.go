@@ -32,7 +32,7 @@ func TestATrustWalkAnswerIsTheAdaptersOwnWithItsFix(t *testing.T) {
 		err       error
 		says, fix string
 	}{
-		"a name it does not trust, with its fix": {&hosttrust.Unsafe{Observed: "the tool at /p/lint-a can be written by its group", Fix: "chmod go-w /p/lint-a"},
+		"a name it does not trust, with its fix": {&hosttrust.Unsafe{Observed: "the tool at /p/lint-a can be written by its group", Fix: []string{"chmod go-w /p/lint-a"}},
 			"the tool at /p/lint-a can be written by its group", "chmod go-w /p/lint-a"},
 		"a name it does not trust, with none": {&hosttrust.Unsafe{Observed: "the tool at /work/lint-a is right in /work"},
 			"the tool at /work/lint-a is right in /work", "point the setting at the program itself"},
@@ -79,7 +79,7 @@ func TestAFolderTheWalkCannotCompareSaysWhy(t *testing.T) {
 			"as a folder on its way is not trusted: /s can be written by its group", "use folders that root or this account alone can write, with no link on their way"},
 		"a name it cannot judge": {hosttrust.Unsafe{Observed: "/s is on a file system of type 0x1021997", Unjudged: true},
 			"as the walk cannot judge who may write a folder on its way: /s is on a file system of type 0x1021997", "use folders on a disk whose owners this system keeps and reads"},
-		"one with the walk's fix": {hosttrust.Unsafe{Observed: "/s can be written by its group", Fix: "chmod g-w /s"},
+		"one with the walk's fix": {hosttrust.Unsafe{Observed: "/s can be written by its group", Fix: []string{"chmod g-w /s"}},
 			"as a folder on its way is not trusted", "chmod g-w /s"},
 	} {
 		err := tool.WayRefused(what, root, &c.u)

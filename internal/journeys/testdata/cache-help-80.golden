@@ -11,9 +11,7 @@ $ gragas cache --help
 
   USAGE
 
-
     gragas cache [command] [--flags]
-
 
   COMMANDS
 

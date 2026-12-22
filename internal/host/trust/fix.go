@@ -1,19 +1,18 @@
 package trust
 
 import (
-	"strings"
-
-	shell "github.com/birdtable/go-console/shell"
 	gotrust "github.com/birdtable/go-files/trust"
+	shell "github.com/birdtable/go-shell/shell"
 )
 
-// fixLine is go-files's fix (gotrust.Fix.Commands) as the lines a
+// fixSteps is go-files's fix (gotrust.Fix.Commands) as the lines a
 // person types to make it: each step's argv quoted for the shell the step is
-// written for, one step a line, never joined with " && " (which Windows
-// PowerShell 5.1 reads as an error). go-files writes the words, so a refusal
+// written for, one step an element, never joined with " && " (which Windows
+// PowerShell 5.1 reads as an error) and never into one text to split again: a
+// screen draws each element on its own line. go-files writes the words, so a refusal
 // reads as it does there, /L on every icacls step and the owner set by icacls. A
 // fix no run of commands makes, the zero Fix among them, gives ok false, and
-// fixLine is "": the caller says what it would with none, a mode beyond the nine
+// fixSteps is nil: the caller says what it would with none, a mode beyond the nine
 // bits, an owner not in the form of an account (go-files' Account), and a revoke from a macOS or
 // NFSv4 list whose entries take more than a name to remove.
 //
@@ -29,10 +28,10 @@ import (
 // go-files adds no privilege word, so an administrator's step takes a sudo word
 // on a POSIX shell; on Windows it is run from an elevated prompt, which takes
 // none. What the fix is decides the shell, not the system this runs on.
-func fixLine(f gotrust.Fix) string {
+func fixSteps(f gotrust.Fix) []string {
 	steps, ok := f.Commands()
 	if !ok {
-		return ""
+		return nil
 	}
 	lines := make([]string, 0, len(steps))
 	for _, s := range steps {
@@ -42,12 +41,12 @@ func fixLine(f gotrust.Fix) string {
 		}
 		line, err := shell.Quote(d, s.Argv)
 		if err != nil {
-			return ""
+			return nil
 		}
 		if s.Admin && d == shell.POSIX {
 			line = "sudo " + line
 		}
 		lines = append(lines, line)
 	}
-	return strings.Join(lines, "\n")
+	return lines
 }
