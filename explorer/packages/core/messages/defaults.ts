@@ -571,6 +571,7 @@ export const defaultMessages = {
   "here.entries.none":
     "The report names no entry that differs from the rulebook.",
   "here.rules": "Rules in section {section}",
+  "here.rule.as-set": "as-set",
   "here.rule.held": "held",
   "here.rule.not-held": "not held",
   "here.rule.not-observed": "not observed",
