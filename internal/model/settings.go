@@ -1,6 +1,6 @@
 package model
 
-// The settings gragas reads, by the names a rulebook's settings rows and a
+// The settings gragas reads, by the names a rulebook row's columns and a
 // project's settings file give them.
 const (
 	// SettingSizeGuard is the size guard of an answer, in tokens.

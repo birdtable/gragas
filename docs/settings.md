@@ -233,7 +233,7 @@ in-memory ports and fails on a written path the table does not hold.
 ## A rulebook's and a project's settings
 
 Two settings decide what an answer about rules holds, and a rulebook and a project may set them.
-Each source is over the ones before it: gragas's own value, the rulebook's `settings` row, the
+Each source is over the ones before it: gragas's own value, the rulebook's `rulebook` row, the
 project's `.gragas/settings.json`, then the flag of the call. The one in force is kept with the
 source it came from.
 
