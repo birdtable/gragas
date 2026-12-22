@@ -99,3 +99,9 @@ func ReplaceRefusal(word string) (error, bool) {
 // StateRefusal is stateRefusal, for a walk's refusal a test cannot plant on
 // this system: a fix of two steps.
 func StateRefusal(dir string, err error) error { return stateRefusal(dir, err) }
+
+// OnList makes t call reached as each walk of List starts, with entry "", and
+// before it reads each entry, so a test changes the folder there.
+func OnList(t *Tree, reached func(walk int, entry string)) {
+	t.listing = reached
+}
