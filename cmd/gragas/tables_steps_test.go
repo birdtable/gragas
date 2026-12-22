@@ -32,6 +32,7 @@ func TestARuleLivesItsLifeInTables(t *testing.T) {
 	writeIn(t, dir, "rule_sources.jsonl", `{"rule_id":"base.general.1","n":1,"source_id":"house","backs":"statement"}`+"\n")
 	writeIn(t, dir, "example_pairs.jsonl", `{"rule_id":"base.general.1","number":1,"target":"source"}`+"\n")
 	writeIn(t, dir, "decisions.jsonl", `{"decision_id":"why","title":"Why","text":"Reasons are kept.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"a","decided_on":"2026-11-01"}`+"\n")
+	must("", "validate", "--apply") // the hand's rows, in their canonical form
 	green()
 	must("", "rule", "promote", id, "--decision", "why", "--apply")
 	green()
@@ -43,6 +44,7 @@ func TestARuleLivesItsLifeInTables(t *testing.T) {
 	green()
 	writeIn(t, dir, "tools.jsonl", `{"tool_id":"review","description":"A reader.","hand_written_presets":false}`+"\n")
 	writeIn(t, dir, "bindings.jsonl", `{"rule_id":"base.general.1","n":1,"tool_id":"review","target":"source","entry":"Does it say why?","severity":"warning","rung":6,"run_point":"review","pair":1}`+"\n")
+	must("", "validate", "--apply")
 	green()
 	writeIn(t, dir, "bindings.jsonl", "")
 	green()
