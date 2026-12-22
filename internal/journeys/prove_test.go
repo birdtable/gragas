@@ -86,11 +86,13 @@ func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) r
 }
 
 // proofBy is what serveProofWith proves by: the pair's two sides, more members
-// of the manifest, each ending in ", ", the program built as the standin, and
-// what writes beside it what it reads, nil for nothing.
+// of the manifest, each ending in ", ", the program built as the standin,
+// what writes beside it what it reads, nil for nothing, and whether the
+// manifest leaves code_configs out, where it else has an empty list.
 type proofBy struct {
 	good, bad, members, prog string
 	beside                   func(tools string)
+	unlisted                 bool
 }
 
 // serveProofWith is serveProof by by.
@@ -100,7 +102,11 @@ func serveProofWith(t *testing.T, dir, config string, by proofBy, do func(args .
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "preset"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], ` + by.members +
+	configs := `"code_configs": [], `
+	if by.unlisted {
+		configs = ""
+	}
+	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "preset"], "delivery": "none", "extends": false, "warning": false, ` + configs + by.members +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "standin.conf", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
 	pair := provePair(by.bad)
@@ -188,6 +194,36 @@ func TestProveShowsItsCasesWritesTheGridWithApplyAndShowsItAgain(t *testing.T) {
 	proveGolden(t, dir, env, "show-done", 0, "prove", "--show")
 	if gridAt(t, dir) != grid {
 		t.Error("a dry run or --show changed proof/grid.json")
+	}
+}
+
+// TestProveRunsAPluginThatNamesNoConfigFilesOnlyAtALevelGiven: with a manifest
+// that has no code_configs, --apply with no level runs nothing, says why and
+// both ways on, writes no passing cell and ends findings (1); the same line
+// with --level isolated proves the pair and ends done (0); a line with no
+// level after it leaves that cell as it is, says that it stands and ends
+// findings. Risk: a rulebook whose plugins have no list yet is run with no
+// level chosen, or cannot be proven at all.
+func TestProveRunsAPluginThatNamesNoConfigFilesOnlyAtALevelGiven(t *testing.T) {
+	t.Parallel()
+	dir, env := promoteRepo(t), ruleEnv(t)
+	env["COLUMNS"] = "80"
+	by := proofBy{good: "fine\n", bad: "BAD\n", prog: "./internal/host/tool/testdata/standin/prog", unlisted: true}
+	serveProofWith(t, dir, env["GRAGAS_CONFIG"], by, func(args ...string) result { return run(t, dir, env, args...) })
+	ends(t, "prove --apply", run(t, dir, env, "prove", "--apply"), 1, "findings",
+		"standin: not run: its plugin does not name the config files", "--level sandboxed", "--level isolated")
+	if grid := gridAt(t, dir); strings.Contains(grid, `"pass"`) {
+		t.Errorf("a run with no level wrote a passing cell:\n%s", grid)
+	}
+	ends(t, "prove --apply --level isolated", run(t, dir, env, "prove", "--apply", "--level", "isolated"), 0, "done",
+		"no example was weighed by its name")
+	grid := gridAt(t, dir)
+	if !strings.Contains(grid, `"pass"`) {
+		t.Fatalf("proof/grid.json holds no passing cell:\n%s", grid)
+	}
+	ends(t, "prove --apply again", run(t, dir, env, "prove", "--apply"), 1, "findings", "Its results are from an earlier run")
+	if gridAt(t, dir) != grid {
+		t.Errorf("a run with no level changed proof/grid.json:\n%s", gridAt(t, dir))
 	}
 }
 

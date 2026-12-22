@@ -133,7 +133,7 @@
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9._-]*[A-Za-z0-9_-]$"
           },
-          "description": "the names of the config files the tool looks for and runs as code, each a file's name alone, such as lint.config.js. A fixture of plugin record with one of these names, in whatever folder it lies, is recorded at the sandboxed level, as a config that loads code is read. It only tightens. An empty list says that the tool runs no config file as code; absent, the record's plan says that the fixtures were not weighed"
+          "description": "the names of the config files the tool looks for and runs as code, each a file's name alone, such as lint.config.js. A fixture of plugin record with one of these names, in whatever folder it lies, is recorded at the sandboxed level, as a config that loads code is read, and an example of prove placed at one of these names is run at the sandboxed level only. It only tightens. An empty list says that the tool runs no config file as code; absent, the record's plan says that the fixtures were not weighed, and prove runs the tool's examples only at a level given with --level"
         },
         "preset": {
           "type": "object",

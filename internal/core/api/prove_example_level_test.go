@@ -271,3 +271,35 @@ func TestAPluginThatNamesNoConfigFilesIsRunAtTheLevelGiven(t *testing.T) {
 		}
 	}
 }
+
+// TestAListedExampleOfALinkedToolIsRunSandboxed: a tool that loads from a
+// folder of the project and lists a config name has its example at that name
+// run in a sandboxed folder and in no other with the isolated level given, and
+// in none with no level given. Risk: the level given for the folder takes the
+// example below its own.
+func TestAListedExampleOfALinkedToolIsRunSandboxed(t *testing.T) {
+	t.Parallel()
+	for _, given := range []bool{true, false} {
+		pw := linkedWorld(t, map[string]string{"lint-a": "2.5.0", "typescript": "6.0.3"}, true)
+		pw.standin.Facts.CodeConfigs = []string{"errors.go"}
+		ask := proveAsk(pw.root, true)
+		ask.LevelNamed = given
+		var want []model.Level
+		if given {
+			want = []model.Level{model.Sandboxed, model.Sandboxed}
+		}
+		got, err := coreapi.Prove(t.Context(), pw.ports, ask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var held []model.Level // of the folders with the link, which lint-b's have not
+		for _, pr := range pw.w.Prepared {
+			if pr.Resolve != (model.Link{}) {
+				held = append(held, pr.Level)
+			}
+		}
+		if _, ran := cellOf(got.Cells, "go.errors.1"); !slices.Equal(held, want) || ran != given {
+			t.Errorf("level given %v: placed at %v with a cell %v, want %v and %v", given, held, ran, want, given)
+		}
+	}
+}
