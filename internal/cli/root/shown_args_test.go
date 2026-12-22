@@ -1,0 +1,99 @@
+package root
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// TestARunsRecordJudgesTheFromAddress: the run log's line, each ending that says
+// to run the same command again, and a crash hold a --from address only when
+// the pin's rule for it finds no fault, in both spellings of the flag and in
+// both forms of init, and an ending says that it is left out. Planted failure:
+// the arguments not judged.
+func TestARunsRecordJudgesTheFromAddress(t *testing.T) {
+	t.Parallel()
+	const one, two, good = "kumquat", "parsnip", "ssh://git@host.example/r"
+	project := []string{"--kind", "project", "--rulebook", "demo", "--parts", "core", "--version", "1.0.0"}
+	rulebook := []string{"--kind", "rulebook", "--name", "demo", "--owner", "team-a"}
+	lock := func(err error) func(p *Process) {
+		return func(p *Process) { p.World.Lock = refusingRunLock{err: fmt.Errorf("no: %w", err)} }
+	}
+	for name, c := range map[string]struct {
+		form    []string
+		set     func(p *Process)
+		code    int
+		again   bool // the run ends before its record, on the line to run again
+		stopped bool // the run is stopped before it begins
+	}{
+		"a project, refused":     {project, func(*Process) {}, exit.Usage, false, false},
+		"a rulebook, applied":    {rulebook, func(*Process) {}, exit.Done, false, false},
+		"a held lock":            {project, lock(port.ErrHeld), exit.Busy, true, false},
+		"a carried state folder": {rulebook, lock(port.ErrCarried), exit.Refused, true, false},
+		"another account's lock": {project, lock(port.ErrNotOwner), exit.Refused, true, false},
+		"a stop before the lock": {rulebook, lock(context.Canceled), exit.Failed, true, true},
+		"a crash": {rulebook, func(p *Process) {
+			p.History = func(string) (port.History, error) { panic(boom) }
+		}, exit.Failed, false, false},
+	} {
+		for spelt, from := range map[string]string{
+			"no slash in it": "https://someone:" + one + "-" + two + "@host.example/r",
+			"a slash in it":  "https://someone:" + one + "/" + two + "@host.example/r",
+			"a good one":     good,
+		} {
+			for how, flag := range map[string][]string{"two words": {"--from", from}, "one word": {"--from=" + from}} {
+				for _, json := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s/%s/%s/json %v", name, spelt, how, json), func(t *testing.T) {
+						t.Parallel()
+						args := slices.Concat(c.form, flag, []string{"--apply"})
+						if json {
+							args = append(args, "--json")
+						}
+						j := initProcess(t, nil, args...)
+						var log porttest.Fake
+						var out strings.Builder
+						j.p.Runs, j.p.Stdout = log.RunLog(), &out
+						c.set(&j.p)
+						ctx, stop := context.WithCancel(t.Context())
+						defer stop()
+						if c.stopped {
+							stop()
+						}
+						code := Execute(ctx, j.p)
+						all := j.told() + sayOf(j) + out.String()
+						kept := all
+						if !c.again {
+							if len(log.Runs) != 1 {
+								t.Fatalf("%d runs in the log, want one\n%s", len(log.Runs), all)
+							}
+							kept = fmt.Sprintf("%+v", *log.Runs[0])
+							all += kept
+						}
+						if from == good {
+							if !strings.Contains(kept, good) {
+								t.Errorf("a good address is not kept as typed:\n%s", kept)
+							}
+							return
+						}
+						says := "(not shown)"
+						if c.again {
+							says = addressLeftOut
+						}
+						if code != c.code || !strings.Contains(kept, says) {
+							t.Errorf("exit %d, want %d, and the address said to be left out:\n%s", code, c.code, kept)
+						}
+						if strings.Contains(all, one) || strings.Contains(all, two) {
+							t.Errorf("the run keeps or says a part of it:\n%s", all)
+						}
+					})
+				}
+			}
+		}
+	}
+}

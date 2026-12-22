@@ -462,8 +462,20 @@ func TestPinRefusesAReleaseFromWhereNoneIsFetched(t *testing.T) {
 // secret, with a version or without one, nor a source that is no string.
 func TestPinNeverShowsASecret(t *testing.T) {
 	t.Parallel()
-	const marker = "planted-word"
+	const (
+		marker = "planted-word"
+		at     = "holds an @, which a release's address has only after the user of an ssh:// URL"
+	)
 	for source, why := range map[string]string{
+		"https://u:pw/" + marker + "@example.com/r.git":     at,
+		"ssh://git:pw/" + marker + "@example.com/r.git":     at,
+		"ssh://git@example.com/" + marker + "@example.com":  at,
+		"http://" + marker + "@example.com/r.git":           at,
+		"https:/u:" + marker + "@example.com/r.git":         at,
+		`https:\\u:` + marker + `@example.com\r.git`:        at,
+		"u:" + marker + "@example.com/r.git":                at,
+		"cd:/" + marker + "@example.com/r.git":              at,
+		"https:/example.com/r.git?private_token=" + marker:  "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
 		"https://u:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
 		"ssh://git:" + marker + "@example.com/r.git":        "holds a password in its URL's user part",
 		"http://u:" + marker + "@example.com/r.git":         "holds a password in its URL's user part",
@@ -481,6 +493,9 @@ func TestPinNeverShowsASecret(t *testing.T) {
 			}
 			if err != nil && strings.Contains(err.Error(), marker) {
 				t.Errorf("the refusal of %q shows the secret: %v", doc, err)
+			}
+			if _, err := project.ParsePin(driveNames{pinNames(t)}, pinFile, []byte(doc)); err == nil || err.Error() != want {
+				t.Errorf("ParsePin of %q where paths have drives = %v; want %s", doc, err, want)
 			}
 		}
 	}
@@ -592,19 +607,23 @@ func (driveNames) Absolute(p string) bool {
 // pinSource is one row of testdata/pin-sources.json: a release's source,
 // whether ParsePin takes it where paths start at a slash and where they start
 // at a drive, whether the pin schema's pattern takes it, and the path a refusal
-// says to write instead, "" for a source it says nothing of.
+// says to write instead, "" for a source it says nothing of. Hidden is a word of
+// a source that is not shown, which no refusal repeats.
 type pinSource struct {
 	Source string `json:"source"`
 	Slash  bool   `json:"slash"`
 	Drive  bool   `json:"drive"`
 	Schema bool   `json:"schema"`
 	Write  string `json:"write"`
+	Hidden string `json:"hidden"`
 }
 
 // TestPinSchemaAndParsePinReadTheSameSources: the schema's pattern takes every
 // source ParsePin takes on either kind of system, since it cannot know which
 // one reads the pin; and a path from a drive written with backslashes is
-// refused, where the system takes a drive, with what to write instead.
+// refused, where the system takes a drive, with what to write instead. An @ and
+// a percent sign are a file name's own in such a path, and a URL's after any
+// other colon, where the source is not shown.
 func TestPinSchemaAndParsePinReadTheSameSources(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("testdata", "pin-sources.json"))
@@ -631,6 +650,9 @@ func TestPinSchemaAndParsePinReadTheSameSources(t *testing.T) {
 			if (err == nil) != at.takes {
 				t.Errorf("ParsePin of the source %q with %T: %v; want taken %t", row.Source, at.names, err, at.takes)
 				continue
+			}
+			if row.Hidden != "" && (err == nil || strings.Contains(err.Error(), row.Hidden) || !strings.Contains(err.Error(), "so source is not shown")) {
+				t.Errorf("ParsePin of a source with %q in it, with %T, answers %v; want it refused and not shown", row.Hidden, at.names, err)
 			}
 			want := fmt.Sprintf("write it with forward slashes, as %q", at.write)
 			said := err != nil && strings.Contains(err.Error(), "forward slashes")
