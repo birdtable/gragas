@@ -2,7 +2,9 @@
 // their addresses, in both themes, at 1440 and 390 px, each through the
 // accessibility engine with the whole page's rules on. What it finds is held
 // against explorer/accessibility-known.yaml, which only shrinks. The stories
-// cover each view's other states (core/views/stories.test.tsx).
+// cover each view's other states (core/views/stories.test.tsx). The same
+// pages are then drawn with their text spacing raised, where nothing may cut
+// its text off (web.accessibility.6; zoom is page.test.ts's).
 import {
   createExplorerClient,
   documentBlocks,
@@ -177,6 +179,93 @@ describe("the sweep", () => {
       }
     }
   }
+});
+
+/** WCAG 1.4.12's raised spacing, forced over every rule of the page. */
+const spacing = `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
+  word-spacing: 0.16em !important }
+p { margin-block-end: 2em !important }`;
+
+/** Shortened to nothing on purpose: drawn for a screen reader, which reads it
+ * whole. The graph's labels are shortened by their own code, not cut by a box,
+ * and are in full in the table under it. */
+const unseen = ".gr-hidden, [data-part='list-table'] thead";
+
+const cuts = (overflow: string): boolean =>
+  overflow === "hidden" || overflow === "clip";
+
+/** A drawing's text that reaches past the drawing, which cuts it there. */
+function outside(el: Element): boolean {
+  if (!(el instanceof SVGTextElement)) return false;
+  const drawing = el.ownerSVGElement;
+  if (drawing === null || !cuts(getComputedStyle(drawing).overflowX)) {
+    return false;
+  }
+  const box = drawing.getBoundingClientRect();
+  const text = el.getBoundingClientRect();
+  return (
+    text.left < box.left - 1 ||
+    text.right > box.right + 1 ||
+    text.top < box.top - 1 ||
+    text.bottom > box.bottom + 1
+  );
+}
+
+/** The elements whose own box cuts their text off, by tag and words. */
+function clipped(): string[] {
+  return [...document.body.querySelectorAll("*")]
+    .filter((el) => {
+      if (el.closest(unseen) !== null) return false;
+      if (el.textContent.trim() === "") return false;
+      const style = getComputedStyle(el);
+      return (
+        (cuts(style.overflowY) && el.scrollHeight > el.clientHeight + 1) ||
+        (cuts(style.overflowX) && el.scrollWidth > el.clientWidth + 1) ||
+        outside(el)
+      );
+    })
+    .map((el) => `${el.localName}: ${el.textContent.trim().slice(0, 40)}`);
+}
+
+describe("raised text spacing", () => {
+  let sheet: HTMLStyleElement | undefined;
+  afterEach(() => {
+    sheet?.remove();
+    sheet = undefined;
+  });
+  function raise(): void {
+    sheet = document.createElement("style");
+    sheet.textContent = spacing;
+    document.head.append(sheet);
+  }
+
+  for (const view of views) {
+    for (const width of widths) {
+      test(`${view} at ${String(width)} cuts no text off`, async () => {
+        await page.viewport(width, 900);
+        await open(view);
+        raise();
+        expect(clipped()).toEqual([]);
+      });
+    }
+  }
+
+  test("a box too low for its raised lines is found", async () => {
+    await page.viewport(390, 900);
+    await open("rules");
+    const box = document.createElement("div");
+    const low = document.createElement("style");
+    low.textContent =
+      ".plant-low { overflow: hidden; block-size: 2.6em; line-height: 1.2 }";
+    box.className = "plant-low";
+    box.append("first line", document.createElement("br"), "second line");
+    document.querySelector("main")?.append(low, box);
+    expect(clipped()).toEqual([]);
+    raise();
+    expect(clipped()).toEqual(["div: first linesecond line"]);
+    low.remove();
+    box.remove();
+  });
 });
 
 describe("plants", () => {
