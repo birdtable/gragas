@@ -713,8 +713,7 @@ The pin is `.gragas/pin.json`: one JSON object on one line, in canonical form (n
 | rulebook | the short name, resolved through the index, or a full location |
 | version | the release this project follows |
 | source | where releases come from: a git host, a path or a mirror |
-| kinds | the kinds this project declares, any trait the rulebook defines as a kind, those that switch rules off included (S73); status and the agent files filter by them |
-| parts | the parts in play for this project; a monorepo's manifests narrow them per package |
+| tags | a list of `dimension:name`, none twice: `part` (at least one) for the parts in play and `kind` for the kinds declared, any trait the rulebook defines as a kind, those that switch rules off included (S73); status and the agent files filter by the kinds; a monorepo's manifests narrow the tags per package |
 | content hash | the hash of the release the project pinned for this rulebook; a release whose content hashes to another value is a mismatch |
 | key | optional, with a version: the SHA256 fingerprint of the key the project trusts for this rulebook's releases, in the form ssh-keygen prints |
 
