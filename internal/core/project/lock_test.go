@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ func lockSum(s string) string { return digest.Prefixed([]byte(s)) }
 
 func aLock() model.LockRecord {
 	return model.LockRecord{
-		Format: project.LockFormat, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
+		Format: 1, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
 		Files:   []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
 		Tools:   []model.LockFile{{Path: ".gragas/tools/lint.json", Digest: lockSum("t")}},
 		Plugins: []model.LockPlugin{{Name: "docs", Version: "0.3.1", Digest: lockSum("p")}},
@@ -109,7 +110,7 @@ func TestAListGivenOutOfOrderIsWrittenInOrder(t *testing.T) {
 // refused, at the top and in each row of each list.
 func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
 	t.Parallel()
-	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin]()} {
+	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.WrittenFile]()} {
 		for f := range typ.Fields() {
 			if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != strings.ToLower(f.Name) {
 				t.Errorf("%s.%s has the json name %q: name it %q", typ.Name(), f.Name, name, strings.ToLower(f.Name))
@@ -276,7 +277,81 @@ func TestTheLockRefusesAFormatItDoesNotRead(t *testing.T) {
 	for name, c := range map[string]struct{ in, says string }{
 		"missing": {strings.Replace(string(good), `"format":1,`, "", 1), "format is missing"},
 		"zero":    {strings.Replace(string(good), `"format":1`, `"format":0`, 1), "format is missing"},
-		"newer":   {strings.Replace(string(good), `"format":1`, `"format":2`, 1), "install a gragas that reads format 2"},
+		"newer":   {strings.Replace(string(good), `"format":1`, `"format":3`, 1), "install a gragas that reads format 3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if fe := lockRefused(t, []byte(c.in)); !strings.Contains(fe.Msg, c.says) {
+				t.Errorf("refused as %q, want it to say %q", fe.Msg, c.says)
+			}
+		})
+	}
+}
+
+// writtenLock is aLock with two files written through its plugin.
+func writtenLock() model.LockRecord {
+	l := aLock()
+	l.Format = 2
+	l.Written = []model.WrittenFile{
+		{Path: ".claude/rules/a.md", Digest: model.Digest(lockSum("a")), Plugin: "docs"},
+		{Path: "AGENTS.md", Digest: model.Digest(lockSum("g")), Plugin: "docs"},
+	}
+	return l
+}
+
+// TestTheLockOfFormTwoListsTheFilesWritten: a record with files written is of
+// form 2, in path order whatever order it was given in, and reads back the
+// same; with the list emptied it is written as form 1 with no such member.
+func TestTheLockOfFormTwoListsTheFilesWritten(t *testing.T) {
+	t.Parallel()
+	given := writtenLock()
+	given.Format = 0
+	slices.Reverse(given.Written)
+	out, err := project.WriteLockRecord(given)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := project.ReadLockRecord(project.LockPath, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, writtenLock()) {
+		t.Errorf("read %+v, want %+v", got, writtenLock())
+	}
+	got.Written = []model.WrittenFile{}
+	out, err = project.WriteLockRecord(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), `"format":1,`) || strings.Contains(string(out), "written") {
+		t.Errorf("with no file written: %s", out)
+	}
+}
+
+// TestTheLockRefusesAWrongListOfFilesWritten: the list is refused when it is
+// in a lock of form 1, when a lock of form 2 has none, and for each entry
+// that is not a file inside the project, held by digest, through a plugin the
+// lock names, once and in order. Risk: gragas refreshes or removes a file it
+// does not own.
+func TestTheLockRefusesAWrongListOfFilesWritten(t *testing.T) {
+	t.Parallel()
+	good, err := project.WriteLockRecord(writtenLock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, err := project.WriteLockRecord(aLock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := func(old, new string) string { return strings.Replace(string(good), old, new, 1) }
+	for name, c := range map[string]struct{ in, says string }{
+		"a list in form 1":   {change(`"format":2`, `"format":1`), "a member of format 2 alone"},
+		"an empty list in 1": {strings.Replace(string(one), `"version":"1.4.0"`, `"version":"1.4.0","written":[]`, 1), "a member of format 2 alone"},
+		"form 2 with none":   {strings.Replace(string(one), `"format":1`, `"format":2`, 1), "name at least one"},
+		"an escaping path":   {change(".claude/rules/a.md", "../a.md"), "not a slash path"},
+		"a short digest":     {change(lockSum("g"), "sha256:ab"), "not sha256:"},
+		"an unnamed plugin":  {change(`"plugin":"docs"`, `"plugin":"other"`), "none of plugins"},
+		"a repeated path":    {change(`"AGENTS.md"`, `".claude/rules/a.md"`), "once, in byte order"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
