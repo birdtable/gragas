@@ -86,11 +86,10 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 
 // readsStanding says whether q reads a rule's standing, which a proof decides:
 // it does not when it runs in a store that has every other table and view,
-// with no row in any. Asked as readsTags asks.
+// with no row in any. The other standing tables hold nothing a proof decides. Asked as readsTags asks.
 func readsStanding(ctx context.Context, s port.Store, q model.QueryAsk, files []string) (bool, error) {
-	standing := contract.StandingTables()
-	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.HistoryTables(), contract.CopyTables()), func(t contract.Table) bool {
-		return slices.ContainsFunc(standing, func(x contract.Table) bool { return x.Name == t.Name })
+	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), func(t contract.Table) bool {
+		return t.Name == "binding_proofs"
 	})
 	views := slices.DeleteFunc(link.Definitions(), func(d port.Definition) bool { return d.Name == "rule_standing" })
 	rb, err := s.Load(ctx, tables, nil, views, nil)

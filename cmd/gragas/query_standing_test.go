@@ -92,6 +92,7 @@ func TestAQuerysStandingIsWhatStatusAndExplainSay(t *testing.T) {
 		{"book", "SELECT standing FROM rule_standing", true},
 		{"book", "SELECT rule_id FROM binding_proofs", true},
 		{"book", "SELECT rule_id FROM rules_in_force", false},
+		{"book", "SELECT rule_id FROM entry_conflicts", false},
 		{".", "SELECT standing FROM rule_standing", false},
 	} {
 		var doc struct {

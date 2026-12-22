@@ -31,7 +31,12 @@ func bookStandingFiles(ctx context.Context, p port.Ports, root model.Root, contr
 		return nil, false, err
 	}
 	files, err = standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), chain)
-	return files, slices.ContainsFunc(g.Cells, hasResult), err
+	if err != nil {
+		return nil, false, err
+	}
+	// Only here: a project's query reads no chain, and holds no conflict.
+	conflicts, err := conflictFiles(chain)
+	return append(files, conflicts...), slices.ContainsFunc(g.Cells, hasResult), err
 }
 
 // NotCheckedQueryProofAge is what a query of a rule's standing says beside its
