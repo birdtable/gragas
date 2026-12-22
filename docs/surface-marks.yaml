@@ -565,3 +565,5 @@ changes:
     reason: "model gains Vocabulary, Dimension and VocabularyTag, and Book carries the vocabulary its tables hold, which the bundle's structure is built from. Experimental."
   - step: "7f9e9a56d73dd72e65b876510314f01115fe5828e0856d6c64a331a4ec88d636"
     reason: "model gains BrokenCheck and BrokenChecks: the refusal of Store.Load carries every check that found a row, with the rows. Experimental."
+  - step: "32863c6e5f4ec43f6c022d4b2c85ee1d8e9c8760ff26a3abb657b32268a3e632"
+    reason: "model.Validation gains Refused, the mark that the store refused the tables, hidden from the JSON, so no caller knows a refusal by the words of a finding; experimental"

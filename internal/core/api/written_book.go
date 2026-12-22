@@ -49,10 +49,8 @@ func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *form
 	if err != nil {
 		return writtenBook{}, fmt.Errorf("load the book: %w", err)
 	}
-	for _, f := range r.Findings {
-		if f.Entity == TablesEntity {
-			return writtenBook{}, fmt.Errorf("load the book: %s", f.Msg)
-		}
+	if r.Refused {
+		return writtenBook{}, fmt.Errorf("load the book: %s", r.Findings[0].Msg)
 	}
 	return writtenBook{format.Loaded{Dir: dir, Book: r.Book}, true}, nil
 }

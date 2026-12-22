@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -66,10 +65,10 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 		return got, fmt.Errorf("validate: %w", err)
 	}
 	// A rulebook read from its tables has had the store's refusal said already.
-	if slices.ContainsFunc(got.Findings, func(f model.Finding) bool { return f.Entity == coreapi.TablesEntity }) {
+	if got.Refused {
 		return got, nil
 	}
-	tables, err := coreapi.ValidateTables(ctx, world, root)
+	tables, err := coreapi.ValidateTables(ctx, world, root, k.s.p.Config.NamesFile)
 	if err != nil {
 		return got, fmt.Errorf("validate: %w", err)
 	}

@@ -70,23 +70,29 @@ func tableFiles(tree port.Tree, root model.Root) (string, []model.StoreFile, err
 // empty tables. A rulebook the store refuses (port.ErrRulebookRefused) is one finding that carries
 // the store's words, after the folder's name where the files are not at the root; a file that cannot be read, a context that is over, a
 // failure of the engine during the load are errors, so no run passes for want of a check.
-func ValidateTables(ctx context.Context, p port.Ports, root model.Root) ([]model.Finding, error) {
+// The store's words quote rows' ids, so the finding and the errors are said with
+// each name of the list at namesFile hidden.
+func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFile string) ([]model.Finding, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("validate: %w", err)
 	}
+	names, _, err := readBookNames(p.Owned, namesFile)
+	if err != nil {
+		return nil, err
+	}
 	dir, files, err := tableFiles(p.Tree, root)
 	if err != nil {
-		return nil, fmt.Errorf("validate: %w", err)
+		return nil, maskErr(names, fmt.Errorf("validate: %w", err))
 	}
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
 		if !errors.Is(err, port.ErrRulebookRefused) {
-			return nil, err
+			return nil, maskErr(names, err)
 		}
 		msg := err.Error()
 		if dir != "" {
 			msg = dir + ": " + msg
 		}
-		return []model.Finding{{Entity: TablesEntity, Msg: msg}}, nil
+		return []model.Finding{{Entity: TablesEntity, Msg: names.Mask(msg)}}, nil
 	}
 	return nil, nil
 }

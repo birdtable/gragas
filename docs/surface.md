@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a027cb846eecf633de1e754e22ec75728c3bb1ce07444130da901d847c8fe32f`
+Listing digest: `sha256:bc6b4b1402f75f09937e636b8d95a5ca43f2d5e67a15687ab96263afaf3b0903`
 
-Listing sum: `817e3e56e263f66a1f827069374e443c18ecdce94f3a063979c374c61abd854d`
+Listing sum: `b4047ac541b2baa98b849db463d43259a789644a4e60a9e5301b27e883616b7f`
 
 ## internal/port
 
@@ -890,7 +890,7 @@ Listing sum: `817e3e56e263f66a1f827069374e443c18ecdce94f3a063979c374c61abd854d`
 - `UpstreamSet` (type) **experimental**: `` struct{Preset string `json:"preset"`; Entries []string `json:"entries"`} `` - UpstreamSet is one upstream preset of a tool and the entries it held at the pin, as the flattened set names them.
 - `Usage` (const) **experimental**: `Word = "usage"` - The eight closing words.
 - `ValidateCheck` (const) **experimental**: `= EnginePart + ".validate.1"` - ValidateCheck is the id every result of validate carries in SARIF, listed once in the tool's rules.
-- `Validation` (type) **experimental**: `struct{Dir string; Rules int; Findings []Finding; Notices []Notice; Held int}` - A Validation is what validate found in a rulebook: where its files are, how many rules it holds, what is wrong with it and what is only worth saying.
+- `Validation` (type) **experimental**: `` struct{Dir string; Rules int; Findings []Finding; Notices []Notice; Held int; Refused bool `json:"-"`} `` - A Validation is what validate found in a rulebook: where its files are, how many rules it holds, what is wrong with it and what is only worth saying.
 - `Validation.Word` (method) **experimental**: `func() Word` - Word is how validate ends on v: findings when there is one, otherwise done.
 - `ValueScale` (type) **experimental**: `` struct{Off []any `json:"off_values,omitempty"`; Order []any `json:"order,omitempty"`; Keys []KeyScale `json:"keys,omitempty"`} `` - ValueScale is how a tool's entry values stand against one another: each a scalar as the adapter writes it (a bool, a number or a text), none twice, and none both off and in the order.
 - `Version` (type) **experimental**: `` struct{Name string `json:"name"`; Version string `json:"version"`} `` - Version is one named thing at one version.
@@ -1948,3 +1948,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
 - step `1fac0a4a59fef3ba307d2b4aa3b1b1df7415c34ec96d99609494d318604370a8` model gains Vocabulary, Dimension and VocabularyTag, and Book carries the vocabulary its tables hold, which the bundle's structure is built from. Experimental.
 - step `7f9e9a56d73dd72e65b876510314f01115fe5828e0856d6c64a331a4ec88d636` model gains BrokenCheck and BrokenChecks: the refusal of Store.Load carries every check that found a row, with the rows. Experimental.
+- step `32863c6e5f4ec43f6c022d4b2c85ee1d8e9c8760ff26a3abb657b32268a3e632` model.Validation gains Refused, the mark that the store refused the tables, hidden from the JSON, so no caller knows a refusal by the words of a finding; experimental

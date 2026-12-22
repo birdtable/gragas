@@ -45,6 +45,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		}
 		r.Findings = []model.Finding{{Entity: TablesEntity, Msg: msg}}
 		r.Resolve = format.NewTable(nil).Resolve
+		r.Refused = true
 		masked(names, &r)
 		return r, nil
 	case err != nil:

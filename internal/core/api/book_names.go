@@ -97,6 +97,23 @@ func maskErr(names *format.Names, err error) error {
 	return &maskedError{err: err, text: names.Mask(err.Error())}
 }
 
+// MaskRefusal is a rule command's error as it may be said: a store's refusal
+// quotes rows' ids, so each name of the list at namesFile is hidden. A list
+// that cannot be read is the error instead, so nothing is said unmasked.
+func MaskRefusal(owned port.Owned, namesFile string, err error) error {
+	if err == nil {
+		return nil
+	}
+	names, _, unread := readBookNames(owned, namesFile)
+	if unread != nil {
+		return unread
+	}
+	if refused, ok := errors.AsType[*model.RuleRefused](err); ok && names != nil {
+		return &model.RuleRefused{Msg: names.Mask(refused.Msg), Hint: names.Mask(refused.Hint)}
+	}
+	return maskErr(names, err)
+}
+
 // The three ways the names check is off, told apart by readBookNames's
 // answer: no list named is no notice and no list (format says it); a list
 // that is not there is namesMissing; a list with no name in it is

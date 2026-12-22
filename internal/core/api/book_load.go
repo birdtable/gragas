@@ -59,6 +59,9 @@ type BookReport struct {
 	// Held is how many migrated rules the prose lint holds, each statement
 	// still with the digest its conversion recorded.
 	Held int
+	// Refused is whether the store refused the rulebook's tables. Book is
+	// then empty and one finding says why, so nothing is planned from it.
+	Refused bool
 	// prose says, beside the finding of the same index, whether the prose
 	// lint made it: the one finding migrate's read-back counts, not refuses.
 	prose []bool
