@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -53,8 +54,8 @@ const (
 type StoreLoad func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error)
 
 // LoadTables builds the format context's view of the rulebook at root from its
-// tables. It lists the files under root through the Tree, reads each once,
-// judged, and hands their bytes to the Store by load. The book holds its
+// tables. root is the rulebook's folder. It lists the folder through the Tree,
+// reads each table file once, judged, and hands their bytes to the Store by load. The book holds its
 // identity, its vocabulary, terms, sources and decisions, and each rule with its tag rows
 // and its standing. It holds no layer, part or concern, and
 // reads nothing from a path or from the spelling of an id.
@@ -99,14 +100,19 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, load Store
 	return out, nil
 }
 
-// tableFiles is every file under root, in path order, each read once and
-// judged by the Tree: one name, no link, and no bigger than MaxTableFile.
+// tableFiles is each table file of the folder at root, in name order, each read
+// once and judged by the Tree: one name, no link, and no bigger than
+// MaxTableFile. A table file is a .jsonl file at the folder's top that is not
+// the history: the store refuses one no table names, and the folder's other
+// files (checker code, presets, guides) are not tables.
 func tableFiles(tree port.Tree, root model.Root, maxBytes int64) ([]model.StoreFile, error) {
 	entries, err := tree.List(root, "", model.Every)
 	if err != nil {
 		return nil, fmt.Errorf("listing the rulebook's tables: %w", err)
 	}
-	entries = slices.DeleteFunc(entries, func(e model.Entry) bool { return e.Dir })
+	entries = slices.DeleteFunc(entries, func(e model.Entry) bool {
+		return e.Dir || strings.Contains(e.Path, "/") || path.Ext(e.Path) != ".jsonl" || e.Path == HistoryFile
+	})
 	if len(entries) > MaxTableFiles {
 		return nil, fmt.Errorf("the rulebook's tables are in %d files, over the %d they may be in", len(entries), MaxTableFiles)
 	}

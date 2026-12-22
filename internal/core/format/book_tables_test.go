@@ -167,11 +167,15 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 	}
 }
 
-// TestLoadTablesHandsEveryFileOnceInPathOrder: each file under the root is
-// read once and handed to the store in path order; a folder is not a file.
-func TestLoadTablesHandsEveryFileOnceInPathOrder(t *testing.T) {
+// TestLoadTablesHandsTheTableFilesOnceInNameOrder: each .jsonl file at the
+// folder's top is read once and handed to the store in name order, so a file
+// no table names reaches the store, which refuses it. The history, the files
+// of a folder below and other files are not tables.
+// Risk: a rulebook is refused for the files it keeps beside its tables, or a
+// misspelt table file is never read.
+func TestLoadTablesHandsTheTableFilesOnceInNameOrder(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"vocabulary/tags.jsonl": "t\n", "go/errors.jsonl": "e\n", "arch.jsonl": "a\n"}
+	files := map[string]string{"tags.jsonl": "t\n", "arch.jsonl": "a\n", "history.jsonl": "h\n", "README.md": "r\n", "go/errors.jsonl": "e\n"}
 	_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
 	if err != nil {
 		t.Fatal(err)
@@ -187,8 +191,8 @@ func TestLoadTablesHandsEveryFileOnceInPathOrder(t *testing.T) {
 			t.Errorf("%s was handed as %q, want %q", f.Name, f.Data, files[f.Name])
 		}
 	}
-	if want := []string{"arch.jsonl", "go/errors.jsonl", "vocabulary/tags.jsonl"}; !slices.Equal(names, want) {
-		t.Errorf("files handed %v, want each once in path order %v", names, want)
+	if want := []string{"arch.jsonl", "tags.jsonl"}; !slices.Equal(names, want) {
+		t.Errorf("files handed %v, want each once in name order %v", names, want)
 	}
 }
 
@@ -309,7 +313,7 @@ func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
 	}{{"at the cap", MaxTableFiles, true}, {"one over", MaxTableFiles + 1, false}} {
 		files := make(map[string]string, c.count)
 		for i := range c.count {
-			files[fmt.Sprintf("t/%05d.jsonl", i)] = "x"
+			files[fmt.Sprintf("%05d.jsonl", i)] = "x"
 		}
 		_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
 		loads := w.StoreLoaded()
