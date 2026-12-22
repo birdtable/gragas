@@ -51,7 +51,7 @@ func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *form
 		return writtenBook{}, fmt.Errorf("load the book: %w", err)
 	}
 	if r.Refused {
-		return writtenBook{}, fmt.Errorf("load the book: %s", r.Findings[0].Msg)
+		return writtenBook{}, fmt.Errorf("load the book: %s", refusalText(r.Findings))
 	}
 	return writtenBook{format.Loaded{Dir: dir, Book: r.Book}, true}, nil
 }

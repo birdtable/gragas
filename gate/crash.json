@@ -74,6 +74,13 @@
       "points": 6
     },
     {
+      "command": "validate",
+      "covers": ["validate"],
+      "seed": "tables",
+      "args": ["validate", "--apply"],
+      "points": 6
+    },
+    {
       "command": "waive",
       "covers": ["waive"],
       "seed": "project",

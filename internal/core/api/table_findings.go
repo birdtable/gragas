@@ -26,6 +26,10 @@ func checkRows(query string) (string, []string) {
 	if !ok || !found {
 		return "", nil
 	}
+	// A query over a list reads it from a subquery of the list's own table.
+	if strings.HasPrefix(after, "(") {
+		_, after, _ = strings.Cut(after, " FROM ")
+	}
 	table := strings.TrimPrefix(after, `"`)
 	if end := strings.IndexFunc(table, func(r rune) bool { return r != '_' && (r < 'a' || r > 'z') }); end >= 0 {
 		table = table[:end]
@@ -67,26 +71,58 @@ func cellText(cells map[string]any, column string) string {
 	return ""
 }
 
+// nullUnwritten are the columns of a table that hold NULL where a line does
+// not write them: those with no default.
+func nullUnwritten(table string) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range contract.Tables() {
+		if t.Name != table {
+			continue
+		}
+		for _, c := range t.Columns {
+			out[c.Name] = c.Default == nil
+		}
+	}
+	return out
+}
+
 // lineOfRow is the number of the first line of data that holds row, whose cells
-// are the columns given, 0 for none. A column a line does not write is not
-// compared, and a row with no column of the line's is on no line.
-func lineOfRow(data []byte, columns, row []string) int {
+// are the columns given, 0 for none. A column of null that a line does not
+// write is NULL there, any other the line does not write is not compared, and a
+// row with no column the line writes is on no line.
+func lineOfRow(data []byte, null map[string]bool, columns, row []string) int {
 	for i, line := range fileLines(data) {
 		cells, seen, holds := lineCells(line), 0, true
 		for n, column := range columns {
 			value, ok := cells[column]
-			if !ok || n >= len(row) {
-				continue
+			switch {
+			case n >= len(row):
+			case ok && value != nil:
+				seen++
+				// The store quotes each cell it holds.
+				holds = holds && strconv.Quote(fmt.Sprint(value)) == row[n]
+			case ok || null[column]:
+				holds = holds && row[n] == "NULL"
 			}
-			seen++
-			// The store quotes each cell it holds.
-			holds = holds && strconv.Quote(fmt.Sprint(value)) == row[n]
 		}
 		if seen > 0 && holds {
 			return i + 1
 		}
 	}
 	return 0
+}
+
+// refusalText is each finding of a refused load with its file and line, for an
+// error that must say them all.
+func refusalText(findings []model.Finding) string {
+	each := make([]string, len(findings))
+	for i, f := range findings {
+		each[i] = f.Msg
+		if f.File != "" {
+			each[i] = f.Entity + ": " + f.Msg
+		}
+	}
+	return strings.Join(each, "; ")
 }
 
 // tableFinding is a finding on a line of the table file name in dir, line 0 for
@@ -126,7 +162,7 @@ func refusedTables(dir string, files []model.StoreFile, checks []port.TableCheck
 		table, columns := checkRows(queries[b.Check])
 		name := contract.TableFiles()[table]
 		for _, row := range b.Rows {
-			line := lineOfRow(data[name], columns, row)
+			line := lineOfRow(data[name], nullUnwritten(table), columns, row)
 			if line == 0 {
 				return whole
 			}

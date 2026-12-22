@@ -85,7 +85,7 @@ func (k kitSession) TableRewrite(ctx context.Context) (model.TableRewrite, error
 	}
 	plan, err := coreapi.PlanTableRewrite(ctx, k.s.p.World, root)
 	if err != nil {
-		return plan, fmt.Errorf("validate: %w", err)
+		return plan, fmt.Errorf("validate: %w", coreapi.MaskRefusal(k.s.p.World.Owned, k.s.p.Config.NamesFile, err))
 	}
 	return plan, nil
 }
@@ -96,7 +96,7 @@ func (k kitSession) RewriteTables(ctx context.Context, plan model.TableRewrite) 
 	if err != nil {
 		return fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	if err := coreapi.ApplyTableRewrite(ctx, k.s.p.World, root, plan); err != nil {
+	if err := coreapi.MaskRefusal(k.s.p.World.Owned, k.s.p.Config.NamesFile, coreapi.ApplyTableRewrite(ctx, k.s.p.World, root, plan)); err != nil {
 		return fmt.Errorf("validate: %w", err)
 	}
 	k.s.applied = true

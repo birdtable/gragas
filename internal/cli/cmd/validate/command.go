@@ -75,9 +75,13 @@ func run(c *cobra.Command, s kit.Session) int {
 	if err != nil {
 		return notReady(s, err)
 	}
-	v, rewrite, err := rewritten(c.Context(), s, v)
+	v, files, err := rewritten(c.Context(), s, v)
 	if err != nil {
 		return s.End(kit.Ending{Word: model.Failed, What: "the table files could not be rewritten: " + err.Error(), Steps: model.StepsOf(err)})
+	}
+	var rewrite []string
+	for _, f := range files {
+		rewrite = append(rewrite, s.Change("rewrite", f))
 	}
 	next := ""
 	switch {
@@ -87,7 +91,9 @@ func run(c *cobra.Command, s kit.Session) int {
 		next = "gragas rule new"
 	}
 	if s.JSON() {
-		s.Document(coreapi.ValidationDoc(v, Limit, next))
+		doc := coreapi.ValidationDoc(v, Limit, next)
+		doc.Rewrite = files
+		s.Document(doc)
 		return s.End(kit.Ending{Word: v.Word(), What: said(v)}) // draws nothing under --json
 	}
 	if s.SARIF() {
@@ -111,7 +117,7 @@ func run(c *cobra.Command, s kit.Session) int {
 // applyLine is the line that writes what a run without --apply planned.
 const applyLine = "gragas validate --apply"
 
-// rewritten is the rewrite of the table files, a line for each file, written
+// rewritten is the rewrite of the table files, the path of each, written
 // when the run was given --apply, and the validation of what is there then.
 func rewritten(ctx context.Context, s kit.Session, v model.Validation) (model.Validation, []string, error) {
 	plan, err := s.TableRewrite(ctx)
@@ -129,11 +135,11 @@ func rewritten(ctx context.Context, s kit.Session, v model.Validation) (model.Va
 			return v, nil, fmt.Errorf("read again: %w", err)
 		}
 	}
-	var lines []string
-	for _, w := range plan.Writes {
-		lines = append(lines, s.Change("rewrite", w.Path))
+	files := make([]string, len(plan.Writes))
+	for i, w := range plan.Writes {
+		files[i] = w.Path
 	}
-	return v, lines, nil
+	return v, files, nil
 }
 
 // notReady ends the run on a rulebook that cannot be read: an open run, a

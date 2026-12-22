@@ -150,6 +150,8 @@ type Validation struct {
 	Findings []model.Finding `json:"findings"`
 	Notices  []model.Notice  `json:"notices"`
 	Next     string          `json:"next,omitempty"`
+	// Rewrite are the table files --apply rewrites, or rewrote.
+	Rewrite []string `json:"rewrite,omitempty"`
 }
 
 // ValidationDoc is v as the document, listing at most limit findings.
