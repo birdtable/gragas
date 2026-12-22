@@ -71,7 +71,13 @@ func (s upgradeSource) newest() string {
 type installedBuild struct{ at, version string }
 
 func refusedUpgrade(hint, format string, args ...any) error {
-	return &upgradeStop{word: model.Refused, hint: hint, msg: fmt.Sprintf(format, args...)}
+	return refusedOver(nil, hint, format, args...)
+}
+
+// refusedOver is refusedUpgrade with cause as what errors.AsType finds in the
+// stop: the release refused that it is over.
+func refusedOver(cause error, hint, format string, args ...any) error {
+	return &upgradeStop{word: model.Refused, hint: hint, msg: fmt.Sprintf(format, args...), cause: cause}
 }
 
 func notReadyUpgrade(hint, format string, args ...any) error {
@@ -102,7 +108,7 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 			// the tag states no hash, so a person who has it gives it
 			hint += "; if release " + pin.version + " is one, ask for its content hash and give it with " + contentHashFlag
 		}
-		return pinnedRelease{}, refusedUpgrade(hint, "%s: %s", what, why)
+		return pinnedRelease{}, refusedOver(err, hint, "%s: %s", what, why)
 	}
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {
 		return pinnedRelease{}, notReadyUpgrade("install a gragas that reads this release "+againLine, "%s: %s", what, why)
@@ -187,7 +193,7 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 		return upgradeSource{}, ctx.Err()
 	}
 	if refused, ok := errors.AsType[*release.Refused](err); ok {
-		return upgradeSource{}, refusedUpgrade(r.maintainer("to mend "+release.WithdrawnPath), "the withdrawn list of %s is refused: %s", r.l.Pin.Rulebook, refused.Msg)
+		return upgradeSource{}, refusedOver(refused, r.maintainer("to mend "+release.WithdrawnPath), "the withdrawn list of %s is refused: %s", r.l.Pin.Rulebook, refused.Msg)
 	}
 	if newer, ok := errors.AsType[*release.NotReady](err); ok {
 		return upgradeSource{}, notReadyUpgrade("install a gragas that reads this list "+againLine, "the withdrawn list of %s: %s", r.l.Pin.Rulebook, newer.Msg)
@@ -222,7 +228,7 @@ func (r upgradeRead) kept(ctx context.Context) (machineState, error) {
 // installs none. Every build is at one version, or the project has not settled
 // which release it is moving to.
 func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]installedBuild, error) {
-	locates, err := installLocates(ctx, r.p.Tree, old.held.Root, r.ask.Plugins, bundleBook(old.doc).Identity.Tested)
+	locates, err := installLocates(ctx, atRelease(r.p.Tree, old.held.Root, &old), r.ask.Plugins, bundleBook(old.doc).Identity.Tested)
 	if err != nil {
 		if _, byPlugin := PluginNext(err); byPlugin || ctx.Err() != nil {
 			return nil, err

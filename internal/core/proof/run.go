@@ -79,11 +79,11 @@ type Job struct {
 	Config     []model.File
 	ConfigPath string
 	Cases      []Case
-	// Engine is the engine that judges the job, as its cells are keyed: its
-	// release and commit, not the toolchain it was built with. Level is the
-	// proof level it is run at, isolated or sandboxed. Both are of the run,
-	// not of the tool: Inputs holds them, so a cell is stale under another
-	// engine or another level. The caller plans and runs with one Engine. A job
+	// Engine is how the job is judged, as its cells are keyed: prove gives
+	// Judging. Level is the proof level it is run at, isolated or sandboxed.
+	// Both are of the run, not of the tool: Inputs holds them, so a cell is
+	// stale under another way of judging or another level. The caller plans and
+	// runs with one Engine. A job
 	// at Sandboxed is run there under a Request of a lower level; any other is
 	// run at the Request's, so no cell is keyed by a level it was not run at.
 	Engine string

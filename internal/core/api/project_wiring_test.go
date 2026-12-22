@@ -188,7 +188,7 @@ func TestAWordNoLineCanCarryEndsTheWiringNamingTheLine(t *testing.T) {
 // form carries one wiring row for them, and the files it writes are the same.
 func TestTheDryRunPlanNamesTheToolsWithNoAdapterInOneRow(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, standIn(t))
+	w, root, f := projectInitWorld(t, followed(t))
 	f.Wiring = model.ProjectWiring{Without: []string{"nosuch", "other"}}
 	pl, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
 	if !ok {

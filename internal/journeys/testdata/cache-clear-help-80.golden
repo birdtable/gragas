@@ -9,8 +9,10 @@ $ gragas cache clear --help
   stopped run left, when no run holds them, and every folder a
   tool keeps its caches in from one step to the next, of every
   project of this account, which the next step fills again; a
-  step that runs meanwhile, in any project, may fail. Other
-  folders' journals are cleared when you run it there.
+  step that runs meanwhile, in any project, may fail. It also
+  removes every copy of a large rulebook's tables, whatever
+  its age; the next read of that rulebook makes one again.
+  Other folders' journals are cleared when you run it there.
   Without --apply it lists what it would remove and writes
   nothing. A second run removes nothing.
 

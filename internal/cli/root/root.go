@@ -50,6 +50,11 @@ type Process struct {
 	// standard output, where a person's answer goes. The old commands do not
 	// read the others; they arrive with their adapters, Schema with the assets.
 	World port.Ports
+	// ReadStore is the Store of the commands that only read the rulebook
+	// (validate, explain, coverage, tools), which may load a speed copy. A
+	// gate (check, release, prove) and every write load World's Store, which
+	// loads the files, and in CI every command does. nil leaves World's.
+	ReadStore port.Store
 	// Contract is the Schema port over the contract's schemas, which a
 	// document from outside is read by: a parent's bundle (A50). World's
 	// Schema holds the format's. nil in a build that reads no such document.
@@ -207,6 +212,9 @@ func Execute(ctx context.Context, p Process) (code int) {
 	s := &session{p: p, build: version.Read().With(version.Stamp{Version: p.Stamped, Commit: p.Commit}), json: wantsJSON(args), sarif: wantsSARIF(args)}
 	// Every command's store says a refusal under the names mask.
 	s.p.World.Store = coreapi.MaskedStore(s.p.World.Store, s.p.World.Owned, s.p.Config.NamesFile)
+	if s.p.ReadStore != nil {
+		s.p.ReadStore = coreapi.MaskedStore(s.p.ReadStore, s.p.World.Owned, s.p.Config.NamesFile)
+	}
 	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String(), again: s.again}
 	// The commands hold ctx, and the kit's Execute cancels the context it
 	// hands the tree on Ctrl+C and SIGTERM: the tree's first
@@ -234,7 +242,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 	s.narrowRootHelp(ctx, tree, args)
 	s.arrive(tree, args)
 	if s.json && wantsHelp(tree, args) {
-		code = s.helpAsJSON(tree, args)
+		code = s.helpAsJSON(ctx, tree, args)
 		s.finish(ctx, code)
 		return code
 	}

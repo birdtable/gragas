@@ -167,7 +167,9 @@ func allPlanted(tool string) link.Facts {
 		UnservedTargets: []link.UnservedTarget{{Rule: "x.a.2", Tool: tool, Target: "code"}},
 		Coverage: model.Coverage{Rules: []model.CoverRule{fdPlanned("x.a.3", "2025-01-01")},
 			Unmapped: []model.CoverUnmapped{{Tool: tool, Entry: "e1"}}},
-		Conflicts: []model.Conflict{c}}
+		Conflicts: []model.Conflict{c},
+		Refused: []link.PluginRefusal{{Tool: tool, Entry: link.Entry{Rules: []model.RuleID{"x.a.1"},
+			Binding: model.Binding{Tool: tool, Target: "code", Key: "e1"}}, Path: "/entries/0", Says: "no"}}}
 }
 
 // TestTheLinkListingNamesNoToolOfItsOwn (arch.ports.2): every kind planted
@@ -203,6 +205,7 @@ func TestTheLinkFindingTextsAreStable(t *testing.T) {
 		"x.a.1 binds zq-tool, and the tested set names zq-tool 9.0.0, outside the tool versions >=1 <2 its plugin serves",
 		"x.a.2 binds zq-tool, and the tested set names zq-tool 9.0.0, outside the tool versions >=1 <2 its plugin serves",
 		"presets/zq-tool/a.conf is not what the book generates for zq-tool: line 1 differs",
+		"the plugin of zq-tool refused e1 of x.a.1 at /entries/0: no (its first refusal: a call gives one, and others may follow once this one is mended)",
 	}
 	got := link.Findings(allPlanted(fdTool))
 	var msgs []string
