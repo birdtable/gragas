@@ -33,7 +33,7 @@ func Row() kit.Command {
 			{Line: "gragas cache list", Does: "list it"},
 			{Line: "gragas cache clear --apply", Does: "clear it"},
 		},
-		Writes:   []string{"the closed runs of the journal, the scratch folders a stopped run left and the tools' cache folders (clear)"},
+		Writes:   []string{"the closed runs of the journal, the scratch folders a stopped run left, the tools' cache folders and the copies of a large rulebook's tables (clear)"},
 		Exits:    []model.Word{model.Done, model.Refused},
 		JSONKind: "cache",
 	}
@@ -83,8 +83,10 @@ roll-back may need it. It also removes the scratch folders a
 stopped run left, when no run holds them, and every folder a
 tool keeps its caches in from one step to the next, of every
 project of this account, which the next step fills again; a
-step that runs meanwhile, in any project, may fail. Other
-folders' journals are cleared when you run it there.
+step that runs meanwhile, in any project, may fail. It also
+removes every copy of a large rulebook's tables, whatever
+its age; the next read of that rulebook makes one again.
+Other folders' journals are cleared when you run it there.
 Without --apply it lists what it would remove and writes
 nothing. A second run removes nothing.
 
@@ -176,14 +178,14 @@ func runClear(c *cobra.Command, s kit.Session) int {
 	kept := fmt.Sprintf("%s kept, %s open and never cleared", model.Plural(plan.Keep, "closed run"), model.Plural(plan.Open, "run"))
 	if !s.Applying() {
 		s.Data(plan)
-		if plan.Remove == 0 && plan.Scratch == 0 && plan.Tools == 0 && plan.Index == 0 {
+		if plan.Remove == 0 && plan.Scratch == 0 && plan.Tools == 0 && plan.Index == 0 && plan.Copies == 0 {
 			return s.End(kit.Ending{Word: model.Done, What: "nothing to clear: " + kept})
 		}
 		items := make([]string, 0, plan.Remove+2)
 		for _, r := range plan.Runs {
 			items = append(items, s.Change("remove", "run "+r))
 		}
-		items = append(items, folderItems(s, plan.Scratch, plan.Tools, plan.Index)...)
+		items = append(items, folderItems(s, plan.Scratch, plan.Tools, plan.Index, plan.Copies)...)
 		return s.End(kit.Ending{Word: model.Done, What: "nothing was removed yet, the lines above are the plan: " + kept, Next: clearLine,
 			Lead: []model.Block{model.List{Items: items}, model.DryRunFooter{Flag: "--apply"}}})
 	}
@@ -203,7 +205,7 @@ func runClear(c *cobra.Command, s kit.Session) int {
 	for _, r := range plan.Runs[:min(got.Removed, len(plan.Runs))] {
 		items = append(items, s.Change("remove", "run "+r))
 	}
-	items = append(items, folderItems(s, got.Scratch, got.Tools, got.Index)...)
+	items = append(items, folderItems(s, got.Scratch, got.Tools, got.Index, got.Copies)...)
 	for _, dir := range got.InUse {
 		items = append(items, "kept "+dir+": in use by a running check")
 	}
@@ -216,8 +218,9 @@ func runClear(c *cobra.Command, s kit.Session) int {
 
 // folderItems are the plan's lines of the folders a clear removes besides the
 // runs: the scratch folders, the tools' cache folders and the files of the
-// explain index and the config cache, each when there are any.
-func folderItems(s kit.Session, scratch, tools, index int) []string {
+// explain index and the config cache and of the speed copies, each when there
+// are any.
+func folderItems(s kit.Session, scratch, tools, index, copies int) []string {
 	var items []string
 	if scratch > 0 {
 		items = append(items, s.Change("remove", model.Plural(scratch, "scratch folder")+" a stopped run left"))
@@ -227,6 +230,9 @@ func folderItems(s kit.Session, scratch, tools, index int) []string {
 	}
 	if index > 0 {
 		items = append(items, s.Change("remove", model.Plural(index, "explain index and config cache file")+" past keep, not whole or not trusted"))
+	}
+	if copies > 0 {
+		items = append(items, s.Change("remove", model.Plural(copies, "speed copy file")+" of rulebook tables"))
 	}
 	return items
 }
@@ -244,6 +250,9 @@ func removedText(got model.Cleared) string {
 	}
 	if got.Index > 0 {
 		also = append(also, model.Plural(got.Index, "explain index and config cache file"))
+	}
+	if got.Copies > 0 {
+		also = append(also, model.Plural(got.Copies, "speed copy file"))
 	}
 	if len(also) > 0 {
 		text += " and " + strings.Join(also, " and ") + " removed"

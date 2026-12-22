@@ -118,6 +118,9 @@ type ClearPlan struct {
 	// a project root, were written longer ago than the keep age or cannot be
 	// read whole, which a clear removes with them.
 	Index int `json:"index"`
+	// Copies is how many files of the speed copies a clear removes with
+	// them, whatever their age.
+	Copies int `json:"copies"`
 }
 
 // Cleared is how a clear ended.
@@ -135,6 +138,8 @@ type Cleared struct {
 	// Index is how many files of the explain index and the config cache it
 	// removed.
 	Index int `json:"index"`
+	// Copies is how many files of the speed copies it removed.
+	Copies int `json:"copies"`
 	// Observed says why a clear ended busy.
 	Observed string `json:"observed,omitempty"`
 }

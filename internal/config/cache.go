@@ -44,6 +44,10 @@ func CacheKinds() []CacheKind {
 		{Name: "config", Holds: "the tools' effective config of each config set, one file for each project root", Place: InCache, Names: []string{ConfigFolder + "/*"}, Built: true},
 		{Name: "releases", Holds: "the rulebook releases fetched", Place: InCache, Names: []string{ReleasesFolder + "/*"}},
 		{Name: "scratch", Holds: "the folders a proof run prepares and removes, and any a stopped run left", Place: InCache, Names: []string{"scratch/*"}, Built: true, Nested: true},
+		// A clear removes every file of the copy kind, whatever its age: a
+		// copy holds a whole rulebook, a private one among them. The last
+		// pattern is the file a write that was killed left aside.
+		{Name: "copy", Holds: "the copies of a large rulebook's tables that read commands load", Place: InCache, Names: []string{CopyFolder + "/*/*.duckdb", CopyFolder + "/*/*.duckdb.sha256", CopyFolder + "/*/.*.tmp"}, Built: true},
 		// A clear removes every folder of the tools kind, whatever its age,
 		// through the step runner: a module cache a tool keeps in it holds
 		// read-only folders, which go-files' removal of this account's own
