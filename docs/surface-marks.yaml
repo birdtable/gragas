@@ -563,3 +563,5 @@ changes:
     reason: "the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental"
   - step: "14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700"
     reason: "a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental."
+  - step: "f2b269e830c6fc0888f72a50943adae177b03645240fbfc77643be0b3f6fcb35"
+    reason: "a rule plan says its command word by word and the rows it shows: model.RuleStorePlan gains Argv, Shown and Notice, so a front end quotes the command for its own shell and shows no more than the rows that change. Experimental."

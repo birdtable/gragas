@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -37,42 +38,56 @@ func isRuleSlug(s string) bool {
 	return s != ""
 }
 
-// ruleSigned is what stamps a plan: the ports that check it, who made it and when.
-type ruleSigned struct {
-	p   port.Ports
-	who string
-	at  time.Time
+// RuleAsk is what a rule plan needs beside its request.
+type RuleAsk struct {
+	// Root is the rulebook's folder.
+	Root model.Root
+	// Who makes the change, and At is when.
+	Who string
+	At  time.Time
+	// Record makes the line the plan, its journal and its history entry keep
+	// of the command's words. Words it gives no line for make no plan.
+	Record Liner
+	// NamesFile is the names list whose names the plan hides, "" for none.
+	NamesFile string
 }
 
-// ruleTarget is the rule a plan changes, the kind of its entry and its command's words.
+// ruleTarget is the rule a plan changes, the kind of its entry and its
+// command's words.
 type ruleTarget struct {
-	id        model.RuleID
-	kind, cmd string
+	id   model.RuleID
+	kind string
+	argv []string
 }
 
-// ruleChange is a plan before it is numbered: its command and summary, the
-// rule's row, the entry that records it and the file write that makes it.
+// ruleChange is a plan before it is numbered: its command's words and its
+// summary, the rule's row, the entry that records it, the file write that
+// makes it, and the rule's line before, nil for a new rule, and after.
 type ruleChange struct {
-	command, summary string
-	rule             model.StoredRule
-	entry            model.HistoryEntry
-	w                model.RuleWrite
+	argv    []string
+	summary string
+	rule    model.StoredRule
+	entry   model.HistoryEntry
+	w       model.RuleWrite
+	was, is []byte
 }
 
 // ruleStoreBook is the rulebook as a rule command reads it: the bytes of the
-// two files it may change, and the store loaded over every file of the book.
+// two files it may change, the store loaded over every file of the book, and
+// the names list its plan is shown through, nil for none.
 type ruleStoreBook struct {
-	root    model.Root
 	files   map[string][]byte
 	rules   []byte
 	history []byte
+	names   *format.Names
+	notice  string
 }
 
 // PlanRuleNew plans a draft rule, the next of its concern: one line for
 // rules.jsonl and one entry for history.jsonl. The rulebook with the line is
 // loaded through the store before the plan is answered, so a plan that would
 // break the rulebook is refused here and never shown.
-func PlanRuleNew(ctx context.Context, p port.Ports, root model.Root, who string, at time.Time, req model.NewStoredRule) (*model.RuleStorePlan, error) {
+func PlanRuleNew(ctx context.Context, p port.Ports, ask RuleAsk, req model.NewStoredRule) (*model.RuleStorePlan, error) {
 	for _, s := range []string{req.Part, req.Concern} {
 		if !isRuleSlug(s) {
 			return nil, &model.RuleRefused{Msg: fmt.Sprintf("%q is not a slug", s), Hint: "give the part and the concern as lower-case words joined by hyphens, as --part and --concern"}
@@ -84,7 +99,7 @@ func PlanRuleNew(ctx context.Context, p port.Ports, root model.Root, who string,
 	if !validStrength(req.Strength) {
 		return nil, &model.RuleRefused{Msg: fmt.Sprintf("the strength %q is not must, should or may", req.Strength), Hint: "give --strength must, should or may"}
 	}
-	b, err := readRuleBook(p, root)
+	b, err := readRuleBook(p, ask)
 	if err != nil {
 		return nil, err
 	}
@@ -108,53 +123,58 @@ func PlanRuleNew(ctx context.Context, p port.Ports, root model.Root, who string,
 	}
 	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.RuleID), After: model.Lifecycle{Status: rule.Status}}
 	w := model.RuleWrite{Path: ruleStoreRules, Data: line, Append: true, Before: digestOrNone(b.rules)}
-	return b.plan(ctx, ruleSigned{p, who, at}, ruleChange{command: "rule new --part " + req.Part + " --concern " + req.Concern + " --strength " + string(req.Strength) + " --statement " + strconv.Quote(req.Statement), summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, w: w})
+	argv := []string{"gragas", "rule", "new", "--concern", req.Part + "." + req.Concern, "--statement", req.Statement, "--strength", string(req.Strength)}
+	return b.plan(ctx, p, ask, ruleChange{argv: argv, summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, w: w, is: line})
 }
 
 // PlanRuleEdit plans a change of a rule's statement or strength: the rule's
 // line in rules.jsonl is rewritten where it is, every other line stays byte for
 // byte, and one entry records it.
-func PlanRuleEdit(ctx context.Context, p port.Ports, root model.Root, who string, at time.Time, req model.EditStoredRule) (*model.RuleStorePlan, error) {
+func PlanRuleEdit(ctx context.Context, p port.Ports, ask RuleAsk, req model.EditStoredRule) (*model.RuleStorePlan, error) {
 	if req.Statement == nil && req.Strength == nil {
 		return nil, &model.RuleRefused{Msg: "nothing to change", Hint: "give --statement or --strength"}
 	}
-	b, err := readRuleBook(p, root)
+	b, err := readRuleBook(p, ask)
 	if err != nil {
 		return nil, err
 	}
-	cmd := "rule edit " + string(req.ID)
-	return b.rewrite(ctx, ruleSigned{p, who, at}, ruleTarget{req.ID, "edit", cmd}, func(r *model.StoredRule) error {
+	argv := []string{"gragas", "rule", "edit", string(req.ID)}
+	if req.Statement != nil {
+		argv = append(argv, "--statement", *req.Statement)
+	}
+	if req.Strength != nil {
+		argv = append(argv, "--strength", string(*req.Strength))
+	}
+	return b.rewrite(ctx, p, ask, ruleTarget{req.ID, "edit", argv}, func(r *model.StoredRule) error {
 		if req.Statement != nil {
 			if strings.TrimSpace(*req.Statement) == "" || strings.ContainsAny(*req.Statement, "\r\n") {
 				return &model.RuleRefused{Msg: "the statement is one sentence on one line", Hint: "give it as --statement"}
 			}
 			r.Statement = *req.Statement
-			cmd += " --statement " + strconv.Quote(*req.Statement)
 		}
 		if req.Strength != nil {
 			if !validStrength(*req.Strength) {
 				return &model.RuleRefused{Msg: fmt.Sprintf("the strength %q is not must, should or may", *req.Strength), Hint: "give --strength must, should or may"}
 			}
 			r.Strength = *req.Strength
-			cmd += " --strength " + string(*req.Strength)
 		}
 		return nil
-	}, func() string { return cmd })
+	})
 }
 
 // PlanRuleRetire plans the retirement of a rule: its status becomes retired,
 // its line and its id stay, and one entry records the step from the status it
 // had.
-func PlanRuleRetire(ctx context.Context, p port.Ports, root model.Root, who string, at time.Time, req model.RetireStoredRule) (*model.RuleStorePlan, error) {
-	b, err := readRuleBook(p, root)
+func PlanRuleRetire(ctx context.Context, p port.Ports, ask RuleAsk, req model.RetireStoredRule) (*model.RuleStorePlan, error) {
+	b, err := readRuleBook(p, ask)
 	if err != nil {
 		return nil, err
 	}
-	cmd := "rule retire " + string(req.ID)
+	argv := []string{"gragas", "rule", "retire", string(req.ID)}
 	if req.ReplacedBy != "" {
-		cmd += " --replaced-by " + string(req.ReplacedBy)
+		argv = append(argv, "--replaced-by", string(req.ReplacedBy))
 	}
-	return b.rewrite(ctx, ruleSigned{p, who, at}, ruleTarget{req.ID, "retire", cmd}, func(r *model.StoredRule) error {
+	return b.rewrite(ctx, p, ask, ruleTarget{req.ID, "retire", argv}, func(r *model.StoredRule) error {
 		if r.Status == model.Retired {
 			return &model.RuleRefused{Msg: fmt.Sprintf("%s is retired already", r.RuleID), Hint: "nothing to do"}
 		}
@@ -163,7 +183,7 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, root model.Root, who stri
 			r.ReplacedBy = &req.ReplacedBy
 		}
 		return nil
-	}, func() string { return cmd })
+	})
 }
 
 // ApplyRuleStore writes a plan: rules.jsonl first, then the entry, both in one
