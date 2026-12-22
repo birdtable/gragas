@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
@@ -21,7 +22,9 @@ func (s builtSource) initArgs(r builtRelease) []string {
 // with it places the release's bytes and holds them in the lock. preset
 // --check is done, a file that is gone is written again, one a person changed
 // is a finding of --check and refused by --apply, and one behind a link is
-// refused with what it leads to left as it was.
+// refused with what it leads to left as it was. Other line ends are no change,
+// a file the release dropped is named and taken away, and each apply that wrote
+// is a line of the history.
 // Risk: a project whose linter runs without the rulebook's settings, or a
 // person's lines overwritten.
 func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
@@ -62,6 +65,29 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 		t.Errorf("preset wrote\n%s\nwant the release's\n%s", got, want)
 	}
 	ends(t, "a second apply", run(t, dir, env, "preset", "--apply"), 0, "nothing to do")
+
+	write(t, dir, placedPreset, strings.ReplaceAll(want, "\n", "\r\n"))
+	ends(t, "preset --check of other line ends", run(t, dir, env, "preset", "--check"), 0, "none differs")
+	ends(t, "preset --apply over other line ends", run(t, dir, env, "preset", "--apply"), 0, "nothing to do")
+
+	const dropped = ".gragas/presets/another/old.conf"
+	if err := os.MkdirAll(filepath.Join(dir, ".gragas", "presets", "another"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, dropped, "old\n")
+	lock := read(t, dir, ".gragas/lock.json")
+	write(t, dir, ".gragas/lock.json", strings.Replace(lock, `"tools":[`, `"tools":[{"digest":"`+sha256Of([]byte("old\n"))+`","path":"`+dropped+`"},`, 1))
+	ends(t, "preset --check of a file the release dropped", run(t, dir, env, "preset", "--check"), 1, dropped, "places it no more, so gragas preset --apply takes it away")
+	ends(t, "preset --apply of a file the release dropped", run(t, dir, env, "preset", "--apply"), 0, "1 removed")
+	if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(dropped))); err == nil {
+		t.Error("the file the release dropped is still there")
+	}
+	if got := read(t, dir, ".gragas/lock.json"); got != lock {
+		t.Errorf("the lock is\n%s\nwant it as before the file was held\n%s", got, lock)
+	}
+	if got := read(t, dir, ".gragas/history.jsonl"); strings.Count(got, "\n") != 3 || strings.Count(got, `"kind":"preset"`) != 2 {
+		t.Errorf("the history holds\n%s\nwant init's line and one for each preset that wrote", got)
+	}
 
 	write(t, dir, placedPreset, want+"a line of the team's own\n")
 	before := filesBelow(t, dir)

@@ -7,5 +7,7 @@ declare module "vitest/browser" {
   interface BrowserCommands {
     /** Builds the element as it is published and returns the path the test server serves it at. */
     builtElement: () => Promise<string>;
+    /** Sets the system's colour scheme, or with null gives back the engine's own. */
+    systemScheme: (scheme: "dark" | null) => Promise<void>;
   }
 }

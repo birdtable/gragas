@@ -380,15 +380,6 @@ func TestAReleaseListsEachPresetAPluginWrites(t *testing.T) {
 	if given <= 0 || !reflect.DeepEqual(b.Presets, want) {
 		t.Fatalf("the bundle's presets are %+v; want %+v, the file gragas preset writes and the %d entries the plugin was given", b.Presets, want, given)
 	}
-	// this world's book has no review date or history for the health numbers
-	// that read them, and the writer refuses a number with no value; this
-	// test is of the presets, so each such number is given one here
-	one := 1.0
-	for i := range b.Health {
-		if b.Health[i].Value == nil {
-			b.Health[i].Value, b.Health[i].Reason = &one, ""
-		}
-	}
 	doc, err := contract.BundleDoc(b)
 	if err != nil {
 		t.Fatal(err)

@@ -2,10 +2,12 @@ package contract_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -45,22 +47,124 @@ func TestTheBundleWriterRefusesARuleWithNoStanding(t *testing.T) {
 	}
 }
 
-// TestTheBundleWriterRefusesAHealthNumberWithNoValue: a number with no value is
-// refused, naming it and why, and is never written as 0. Control: the same
-// bundle with its value is written.
-func TestTheBundleWriterRefusesAHealthNumberWithNoValue(t *testing.T) {
+// TestAReleaseWhoseHealthNumbersAreAbsentIsWritten: a young rulebook has no
+// review-by on a live rule and no rule that went from proposed to active, and
+// one with no rule has no number at all. Each absent number is written with its
+// reason and no value, never as 0, in the bundle, its release and health.json.
+// Control: the numbers that have a value keep it and carry no reason.
+func TestAReleaseWhoseHealthNumbersAreAbsentIsWritten(t *testing.T) {
 	t.Parallel()
-	b := termBundle(false)
-	b.Health[2] = model.BundleNumber{Name: "proof-pass-rate", Reason: "no proof has run"}
-	_, err := contract.BundleDoc(b)
-	r, ok := errors.AsType[*contract.Refused](err)
-	if !ok || !strings.Contains(r.Why, "the health number proof-pass-rate, which has no value (no proof has run)") {
-		t.Errorf("BundleDoc: %v; want a refusal naming proof-pass-rate and why", err)
+	for name, absent := range map[string]map[string]string{
+		"none":              {},
+		"a young rulebook":  {"review-currency": "no live rule has a review-by", "days-to-active-median": "no rule went from proposed to active in the history"},
+		"a book of no rule": {"rules-held": "no rules", "entries-explained": "no rules", "proof-pass-rate": "no rules", "completeness": "no rules", "review-currency": "no rules", "attention-size": "no rules", "days-to-active-median": "no rules"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := termBundle(false)
+			for i, n := range b.Health {
+				if why := absent[n.Name]; why != "" {
+					b.Health[i] = model.BundleNumber{Name: n.Name, Reason: why}
+				}
+			}
+			doc, err := contract.BundleDoc(b)
+			if err != nil || doc.Release.Health == nil {
+				t.Fatalf("BundleDoc: %v; want the bundle and its release with their health", err)
+			}
+			file, err := contract.EncodeHealth(b.Health)
+			if err != nil {
+				t.Fatalf("EncodeHealth: %v", err)
+			}
+			for at, h := range map[string][]byte{"health": encoded(t, doc.Health.ToCanon()), "release.health": encoded(t, doc.Release.Health.ToCanon()), "health.json": file} {
+				numbers := decoded(t, h).(canon.Object)["numbers"].(canon.Array)
+				if len(numbers) != 7 {
+					t.Errorf("%s holds %d numbers, want 7", at, len(numbers))
+				}
+				for i, v := range numbers {
+					want := canon.Object{"name": canon.String(b.Health[i].Name), "value": canon.Int(1)}
+					if why := absent[b.Health[i].Name]; why != "" {
+						want = canon.Object{"name": canon.String(b.Health[i].Name), "reason": canon.String(why)}
+					}
+					if !reflect.DeepEqual(v, canon.Value(want)) {
+						t.Errorf("%s holds %v, want %v", at, v, want)
+					}
+				}
+			}
+		})
 	}
-	doc, err := contract.BundleDoc(termBundle(false))
-	if err != nil || len(doc.Health.Numbers) != 7 || doc.Release.Health == nil {
-		t.Errorf("control: the bundle with every value: %d numbers, %v", len(doc.Health.Numbers), err)
+}
+
+// TestTheBundleWriterRefusesHealthNumbersThatAreNotTheSeven: the seven names
+// stand once each, and each has a value or a reason of its own, exactly one of
+// them. Any other set is refused naming the number, by the bundle and by
+// health.json alike.
+func TestTheBundleWriterRefusesHealthNumbersThatAreNotTheSeven(t *testing.T) {
+	t.Parallel()
+	one := 1.0
+	for _, c := range []struct {
+		name, want string
+		plant      func([]model.BundleNumber) []model.BundleNumber
+	}{
+		{"both", "the health number proof-pass-rate, which has both a value and a reason", func(ns []model.BundleNumber) []model.BundleNumber {
+			ns[2] = model.BundleNumber{Name: "proof-pass-rate", Value: &one, Reason: "no proof ran"}
+			return ns
+		}},
+		{"neither", "the health number proof-pass-rate, which has no value and no reason", func(ns []model.BundleNumber) []model.BundleNumber {
+			ns[2] = model.BundleNumber{Name: "proof-pass-rate"}
+			return ns
+		}},
+		{"a missing name", "health numbers without days-to-active-median", func(ns []model.BundleNumber) []model.BundleNumber {
+			return ns[:6]
+		}},
+		{"none at all", "health numbers without rules-held", func([]model.BundleNumber) []model.BundleNumber { return nil }},
+		{"an unknown name", `the health number "coverage", which is none of the seven`, func(ns []model.BundleNumber) []model.BundleNumber {
+			return append(ns, model.BundleNumber{Name: "coverage", Value: &one})
+		}},
+		{"a name twice", "the health number rules-held a second time", func(ns []model.BundleNumber) []model.BundleNumber {
+			return append(ns, ns[0])
+		}},
+		{"a reason nothing gives", `the health number proof-pass-rate, whose reason "no proof has run" is none it has`, func(ns []model.BundleNumber) []model.BundleNumber {
+			ns[2] = model.BundleNumber{Name: "proof-pass-rate", Reason: "no proof has run"}
+			return ns
+		}},
+		{"another number's reason", `the health number proof-pass-rate, whose reason "no rule is active" is none it has`, func(ns []model.BundleNumber) []model.BundleNumber {
+			ns[2] = model.BundleNumber{Name: "proof-pass-rate", Reason: "no rule is active"}
+			return ns
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			b := termBundle(false)
+			b.Health = c.plant(b.Health)
+			_, err := contract.BundleDoc(b)
+			if r, ok := errors.AsType[*contract.Refused](err); !ok || !strings.Contains(r.Why, c.want) {
+				t.Errorf("BundleDoc: %v; want a refusal with %q", err, c.want)
+			}
+			if out, err := contract.EncodeHealth(b.Health); err == nil || out != nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("EncodeHealth: %d bytes, %v; want an error with %q", len(out), err, c.want)
+			}
+		})
 	}
+}
+
+// encoded is a value as a document's bytes.
+func encoded(t *testing.T, v canon.Value) []byte {
+	t.Helper()
+	out, err := canon.Encode(v, canon.Document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// decoded is the value of a document's bytes.
+func decoded(t *testing.T, data []byte) canon.Value {
+	t.Helper()
+	v, err := canon.Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
 }
 
 // TestABundleWithAGapWritesNothing: EncodeBundle refuses while a gap is open,

@@ -76,6 +76,15 @@ const reducedMotion: BrowserCommand<[on: boolean]> = async ({ page }, on) => {
   await page.emulateMedia({ reducedMotion: on ? "reduce" : "no-preference" });
 };
 
+// The system's colour scheme, which only the node side can set; null gives the
+// page back the engine's own.
+const systemScheme: BrowserCommand<[scheme: "dark" | null]> = async (
+  { page },
+  scheme,
+) => {
+  await page.emulateMedia({ colorScheme: scheme });
+};
+
 // The browser pre-bundles each library the first time a test imports it, and a
 // run that finds one late reloads the page with two copies of React. Naming the
 // parts' tests as entries has Vite's scanner find every library they import
@@ -137,7 +146,12 @@ function browserProject(
           browser,
           name: project(name, browser),
         })),
-        commands: { freePort, builtElement, reducedMotion },
+        commands: {
+          freePort,
+          builtElement,
+          reducedMotion,
+          systemScheme,
+        },
         screenshotDirectory: attachmentsDir,
       },
     },

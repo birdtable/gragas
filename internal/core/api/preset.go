@@ -203,6 +203,9 @@ const (
 	PresetSame PresetState = "same"
 	// PresetDiffers is a file that is not what the book makes, or is not there.
 	PresetDiffers PresetState = "differs"
+	// PresetDropped is a placed file the lock holds and its release places no
+	// more. First says what --apply does to it.
+	PresetDropped PresetState = "dropped"
 )
 
 // A PresetFileState is one file of the answer. First says, of a file that

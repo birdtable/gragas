@@ -47,6 +47,11 @@ func TestAPlacedFileIsHeldToTheLock(t *testing.T) {
 		{name: "nobody placed it, the same bytes", files: placedAs("new"), have: theFile("new"), says: "already there with the same bytes, so it is taken over", locked: "new"},
 		{name: "changed to the bytes the release places", files: placedAs("new"), held: lockedAs(placedAt, "old"), have: theFile("new"), says: "already there with the same bytes, so it is taken over", locked: "new"},
 		{name: "no longer placed, as placed", held: lockedAs(placedAt, "old"), have: theFile("old"), gone: placedAt, says: "taken away: the release places it no more"},
+		{name: "as placed but for its line ends, and the release says the same", files: placedAs("a\nb\n"), held: lockedAs(placedAt, "a\nb\n"), have: theFile("a\r\nb\r\n"), locked: "a\nb\n"},
+		{name: "as placed but for its line ends, and the release says another", files: placedAs("new\n"), held: lockedAs(placedAt, "a\nb\n"), have: theFile("a\r\nb\r\n"), writes: "new\n", says: "replaced", locked: "new\n"},
+		{name: "placed with \\r\\n and checked out with \\n", files: placedAs("new\n"), held: lockedAs(placedAt, "a\r\nb\r\n"), have: theFile("a\nb\n"), writes: "new\n", says: "replaced", locked: "new\n"},
+		{name: "nobody placed it, the same lines", files: placedAs("a\nb\n"), have: theFile("a\r\nb\r\n"), says: "already there with the same lines, so it is taken over", locked: "a\nb\n"},
+		{name: "no longer placed, as placed but for its line ends", held: lockedAs(placedAt, "a\nb\n"), have: theFile("a\r\nb\r\n"), gone: placedAt, says: "taken away: the release places it no more"},
 		{name: "no longer placed, and missing", held: lockedAs(placedAt, "old"), says: "gone, and the release places it no more"},
 	}
 	for _, c := range cases {
@@ -125,6 +130,21 @@ func TestAPlacedFileSomeoneChangedIsRefusedByName(t *testing.T) {
 	}
 	if len(got.Targets) != 0 || len(got.Tools) != 0 {
 		t.Errorf("a refusal plans %+v", got)
+	}
+}
+
+// TestOnlyALineEndIsNoChangeOfAPlacedFile: with \r\n for each \n, any other
+// byte that differs is still a person's: a word, a \r with no \n after it, a
+// blank and a last line end. Risk: a compare that drops more than line ends.
+func TestOnlyALineEndIsNoChangeOfAPlacedFile(t *testing.T) {
+	t.Parallel()
+	for _, have := range []string{"a\r\nc\r\n", "a\rb\n", "a\r\r\nb\r\n", "a \r\nb\r\n", "a\r\nb"} {
+		for _, files := range [][]project.PlaceFile{placedAs("a\nb\n"), placedAs("new\n"), nil} {
+			_, err := project.PlaceFiles("", files, lockedAs(placedAt, "a\nb\n"), theFile(have))
+			if _, ok := errors.AsType[*project.PlaceRefused](err); !ok {
+				t.Errorf("%q over %+v = %v, want it refused", have, files, err)
+			}
+		}
 	}
 }
 

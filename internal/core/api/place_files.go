@@ -95,34 +95,37 @@ func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*p
 // placing is what placing files does to the project in folder, whose lock
 // holds the tool files held, and the inputs it was decided from: each path a
 // file is or was placed at, with what is there. A file that was changed, that
-// nobody placed, or that is no plain file is refused by name, which again is
-// the line to type after, and with the lines that would go.
+// nobody placed, or that is no plain file is refused by name, all of them in
+// one refusal, with the lines that would go; again is the line to type after.
 func placing(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile, again string) (project.Placing, []model.Input, error) {
-	var out project.Placing
-	have, inputs, err := placedNow(tree, root, folder, files, held)
-	if err == nil {
-		out, err = project.PlaceFiles(folder, files, held, have)
+	have, inputs, inWay, err := placedNow(tree, root, folder, files, held)
+	if err != nil {
+		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
-	if err == nil {
+	out, err := project.PlaceFiles(folder, files, held, have)
+	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
+		inWay = append(inWay, refused.Files...)
+	} else if err != nil {
+		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
+	}
+	if len(inWay) == 0 {
 		return out, inputs, nil
 	}
-	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
-		var why, paths []string
-		for _, f := range refused.Files {
-			why, paths = append(why, f.Path+" "+f.Why+wouldGo(f)), append(paths, f.Path)
-		}
-		return project.Placing{}, nil, &apply.RefusedError{Reason: strings.Join(why, "; "),
-			Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + again}
+	slices.SortFunc(inWay, func(a, b project.PlaceRefusal) int { return strings.Compare(a.Path, b.Path) })
+	var why, paths []string
+	for _, f := range inWay {
+		why, paths = append(why, f.Path+" "+f.Why+wouldGo(f)), append(paths, f.Path)
 	}
-	return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
+	return project.Placing{}, nil, &apply.RefusedError{Reason: strings.Join(why, "; "),
+		Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + again}
 }
 
 // mostGone is how many of a refused file's lines a refusal shows.
 const mostGone = 10
 
 // wouldGo says which lines of a refused file the release's file does not have,
-// which placing it would lose: the first mostGone, and how many more. It says
-// nothing of what is no plain file.
+// which placing it would lose: the first mostGone, and how many more. A line
+// that ends otherwise is not lost. It says nothing of what is no plain file.
 func wouldGo(f project.PlaceRefusal) string {
 	if f.Have == nil {
 		return ""
@@ -131,7 +134,7 @@ func wouldGo(f project.PlaceRefusal) string {
 		return link.Generated{Files: []link.PresetFile{{File: model.File{Path: f.Path, Data: data}}}}
 	}
 	var gone []string
-	for _, c := range link.DiffPresets(as(f.Have), as(f.Want)) {
+	for _, c := range link.DiffPresets(as(project.OneLineEnd(f.Have)), as(project.OneLineEnd(f.Want))) {
 		gone = c.Removed
 	}
 	if len(gone) == 0 {
@@ -150,9 +153,9 @@ func wouldGo(f project.PlaceRefusal) string {
 
 // placedNow reads what is at each path a file is or was placed at. A link, a
 // file with a second name, a folder and a file over a release file's bound are
-// refused by name, all of them at once: a write would go through them, or lose
+// answered as refused, each with why: a write would go through them, or lose
 // what they hold.
-func placedNow(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile) (map[string][]byte, []model.Input, error) {
+func placedNow(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile) (map[string][]byte, []model.Input, []project.PlaceRefusal, error) {
 	var paths []string
 	for _, f := range files {
 		paths = append(paths, f.Path())
@@ -165,15 +168,15 @@ func placedNow(tree port.Tree, root model.Root, folder string, files []project.P
 	slices.Sort(paths)
 	have := map[string][]byte{}
 	var inputs []model.Input
-	refused := &project.PlaceRefused{}
+	var refused []project.PlaceRefusal
 	for _, at := range slices.Compact(paths) {
 		shown := path.Join(folder, at)
 		data, there, why, err := readPlaced(tree, root, shown)
 		switch {
 		case err != nil:
-			return nil, nil, err
+			return nil, nil, nil, err
 		case why != "":
-			refused.Files = append(refused.Files, project.PlaceRefusal{Path: shown, Why: why})
+			refused = append(refused, project.PlaceRefusal{Path: shown, Why: why})
 		case !there:
 			inputs = append(inputs, model.Input{Path: shown})
 		default:
@@ -181,10 +184,7 @@ func placedNow(tree port.Tree, root model.Root, folder string, files []project.P
 			inputs = append(inputs, model.Input{Path: shown, Digest: apply.DigestBytes(data)})
 		}
 	}
-	if len(refused.Files) > 0 {
-		return nil, nil, refused
-	}
-	return have, inputs, nil
+	return have, inputs, refused, nil
 }
 
 // readPlaced is what is at a placed path, and whether anything is. why is not

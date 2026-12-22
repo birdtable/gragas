@@ -208,6 +208,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `encoding/json` | the Go standard library | a package the npm adapter reads a package.json with (4) |
 | `golang.org/x/mod/modfile` | a Go library | a package the gomod adapter reads a go.mod with (4) |
 | `internal/host/assets/contract/schema/vN/` | this repository | a pattern: one folder per contract major version |
+| `plugins/lock.json` | a rulebook or a project | the plugin lock of the rulebook or project the engine works on |
 | `adapters/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `profiles/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `rulebook/` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
@@ -253,7 +254,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `.gragas/history.jsonl` | a project | a file of the project the engine works on |
 | `.gragas/waivers.yaml` | a project | a file of the project the engine works on |
 | `.gragas/baselines.yaml` | a project | a file of the project the engine works on |
-| `.gragas/pin.yaml` | a project | retired: the pin is pin.json, and gragas refuses a YAML pin by its name where no pin.json lies |
+| `.gragas/pin.yaml` | a project | retired: the pin is pin.json, and where no pin.json lies gragas refuses a YAML pin by its name, with the init line filled from it |
 | `pin.json` | a project | a file of the project the engine works on |
 | `waivers.yaml` | a project | a file of the project the engine works on |
 | `baselines.yaml` | a project | a file of the project the engine works on |
@@ -409,7 +410,7 @@ A run carries in its extra the same fixed fields whoever did the work (the comma
 | `.gragas/history.jsonl` | every project plan that ends in a yes, as the run's last step; the lock holds no yes | no, and it lives in the owner's git repository | append, one line, flushed [store.state-files.5] |
 | `.gragas/pin.json`, `waivers.yaml`, `baselines.yaml` | the project plans | no, and they live in the owner's git repository | replaced whole, flushed [store.state-files.2] |
 | `.gragas/lock.json` | the project plans | no, and it lives in the owner's git repository | replaced whole as one canonical line (RFC 8785), flushed [store.state-files.2]; it holds the release, its version, the commit its tag names, the release's fingerprint, one digest for each rule file and each installed tool file, and the plugin entries. It holds no yes: a project's yes is a line of `.gragas/history.jsonl`. It holds no digest of the bundle as a whole |
-| `.gragas/presets/<tool>/` | the project plans that place a preset: init and preset | no, and they live in the owner's git repository; the lock holds each file as placed, so an edit shows and is never overwritten | replaced whole, flushed |
+| `.gragas/presets/<tool>/` | the project plans that place a preset: init and preset | no, and they live in the owner's git repository; the lock holds each file as placed, so an edit shows and is never overwritten, and other line ends are no edit | replaced whole, flushed |
 | `<package>/.gragas/manifest.yaml` | the project plans, or a person | no, and they live in the owner's git repository | replaced whole, flushed |
 | `.gragas/state.yaml` | status, check, prove, upgrade | yes, by the next fetch | replaced whole |
 | the file journal's runs and the old bytes they keep | `apply` | no, but it is transient: ended runs are kept for the age in the settings file | go-files' journal: each step journalled and flushed before the file changes [store.seams.6] |
@@ -472,7 +473,7 @@ The engine reads the current and previous major format version [store.schemas.2]
 
 ### 7.2 A project's files
 
-The pin, `.gragas/pin.json`, is one JSON object on one line in the canonical form go-files' `jsonl` writes and reads: no space outside its strings, its members in byte order and a newline at its end. Its keys are `format` (the whole number 1, as the lock's), `rulebook`, `source`, `tags`, `version`, `content_hash` and `key`. `tags` is one list of `dimension:name`, none twice, of the dimensions `part` (at least one) and `kind`; anything else is refused by name. A line in any other form is refused at line 1, a newer format ends "not ready", and a `.gragas/pin.yaml` where no pin.json lies is refused by its name, since this gragas reads no YAML pin.
+The pin, `.gragas/pin.json`, is one JSON object on one line in the canonical form go-files' `jsonl` writes and reads: no space outside its strings, its members in byte order and a newline at its end. Its keys are `format` (the whole number 1, as the lock's), `rulebook`, `source`, `tags`, `version`, `content_hash` and `key`. `tags` is one list of `dimension:name`, none twice, of the dimensions `part` (at least one) and `kind`; anything else is refused by name. A line in any other form is refused at line 1, a newer format ends "not ready", and a `.gragas/pin.yaml` where no pin.json lies is refused by its name, since this gragas follows no YAML pin: it reads it only to fill the `gragas init --kind project` line that sets the project up again.
 
 `.gragas/pin.json` (16.2), `.gragas/lock.json` (16.3), `.gragas/history.jsonl` (one line for each yes, S43), `.gragas/waivers.yaml` (16.6), `.gragas/baselines.yaml` (16.7, only for tools with no file of their own), `.gragas/report.json` (16.8), `.gragas/presets/<tool>/` (copied presets, owned by the project after the copy), and `<package>/.gragas/manifest.yaml` (16.5) in a monorepo. Nothing else is written in a project except the opted-in agent folders and the review file (domain 8's invariant). The review file is named by its reviewer format: the plain Markdown format (`review-md`) writes REVIEW.md at the project root, the format chosen in the lock is the opt-in for that path, and an existing REVIEW.md the lock's sums do not list is named in the plan and replaced only on a yes (S17), and `.gragas/state.yaml` (16.4), which init's printed ignore line keeps out of version control (A17).
 

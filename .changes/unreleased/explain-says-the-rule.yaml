@@ -1,0 +1,8 @@
+kind: Changed
+body: >-
+  **In a project, `gragas explain` says what a rule asks, and which rules a file is under.** `explain <id>`
+  gives the rule's statement, its reasoning and one example pair, also when no tool enforces the rule.
+  `explain <path>` names every rule that applies to the file, with the tools that hold it, and the file need
+  not exist yet. Consumer action: with `--json`, the project's document is `schema` 3, where it was 1. A path's
+  rules are in `rules`, and a rule's text is in `says`.
+time: 2026-12-22T07:07:00.00000Z

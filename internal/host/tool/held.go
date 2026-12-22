@@ -113,7 +113,7 @@ func (t *Tool) freshFolder(apart []string, prefix string) (string, func() error,
 	if t.fresh != nil && testing.Testing() {
 		return t.fresh(apart, prefix)
 	}
-	dir, remove, err := hosttrust.FreshFolder(apart, prefix)
+	dir, remove, err := hosttrust.FreshFolder(apart, t.cfg.Mounts, prefix)
 	if err != nil {
 		return "", nil, fmt.Errorf("trust fresh folder: %w", err)
 	}
@@ -349,7 +349,7 @@ func (t *Tool) StartCheck(ctx context.Context, dir string) (err error) {
 	}
 	defer func() { err = errors.Join(err, closed("its listener", ln.close())) }()
 	hold := &holding{rw: []string{filepath.Clean(filepath.FromSlash(dir))}, ro: []string{filepath.Dir(real)}}
-	file, remove, err := outsideFile(slices.Concat(hold.rw, hold.ro))
+	file, remove, err := outsideFile(t.cfg.Mounts, slices.Concat(hold.rw, hold.ro))
 	if err != nil {
 		return notPassed("its file outside every granted folder could not be made", err)
 	}
