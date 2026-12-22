@@ -41,6 +41,10 @@ func TestHatchReleaseCheckHoldsTheReleaseFolder(t *testing.T) {
 	}{
 		"the control":                       {map[string]string{name: string(good), "checksums.txt": line(good, name)}, false},
 		"a changed byte":                    {map[string]string{name: string(good) + "x", "checksums.txt": line(good, name)}, true},
+		"a line that pins another digest":   {map[string]string{name: string(good), "checksums.txt": line([]byte("x"), name)}, true},
+		"a line that is no digest":          {map[string]string{name: string(good), "checksums.txt": "abc  " + name + "\n"}, true},
+		"an archive listed twice":           {map[string]string{name: string(good), "checksums.txt": line(good, name) + line(good, name)}, true},
+		"an empty checksum file":            {map[string]string{name: string(good), "checksums.txt": ""}, true},
 		"a missing line":                    {map[string]string{name: string(good), "checksums.txt": line(good, other)}, true},
 		"an archive the file does not list": {map[string]string{name: string(good), other: "x", "checksums.txt": line(good, name)}, true},
 		"a line for an archive not named":   {map[string]string{name: string(good), "checksums.txt": line(good, name) + line(good, other)}, true},
@@ -74,8 +78,8 @@ func TestHatchReleaseCheckHoldsTheReleaseFolder(t *testing.T) {
 			if c.red {
 				want = 1
 			}
-			if res.Code != want || c.red && !strings.Contains(said, "gragas_1.2.3_") {
-				t.Errorf("exit %d, want %d, naming an archive:\n%s", res.Code, want, said)
+			if res.Code != want || c.red && !strings.Contains(said, "gragas_1.2.3_") && !strings.Contains(said, "red: the checksum file checksums.txt: ") {
+				t.Errorf("exit %d, want %d, naming an archive or the checksum file:\n%s", res.Code, want, said)
 			}
 		})
 	}

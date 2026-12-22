@@ -13,9 +13,7 @@ $ gragas journal --help
 
   USAGE
 
-
     gragas journal [command] [--flags]
-
 
   COMMANDS
 

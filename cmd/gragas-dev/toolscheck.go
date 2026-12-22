@@ -105,13 +105,28 @@ func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problem
 			problems = append(problems, "tools-check: "+p)
 		}
 	}
-	for _, tree := range j.pnpmTrees {
-		if p := pnpmTreeProblem(under(j.dir, tree), tree); p != "" {
+	problems = append(problems, pnpmProblems(j, files)...)
+	if j.nodeVersion != "" {
+		if p := nodeVersionProblem(ctx, j); p != "" {
 			problems = append(problems, "tools-check: "+p)
 		}
 	}
-	if j.nodeVersion != "" {
-		if p := nodeVersionProblem(ctx, j); p != "" {
+	return problems
+}
+
+// pnpmProblems is what is wrong with j's pnpm trees: each against its lockfile,
+// and the node tools' tree against tools.yaml's pins too.
+func pnpmProblems(j toolsCheckJob, f goToolFiles) (problems []string) {
+	for _, tree := range j.pnpmTrees {
+		if tree == nodeToolsTree {
+			if f.pinsErr != nil {
+				problems = append(problems, "tools-check: "+j.pins+" cannot be read, so no node tool is held to its sha256: "+f.pinsErr.Error())
+			}
+			for _, p := range nodeToolProblems(f.pins, under(j.dir, tree), j.platform) {
+				problems = append(problems, "tools-check: "+p)
+			}
+		}
+		if p := pnpmTreeProblem(under(j.dir, tree), tree); p != "" {
 			problems = append(problems, "tools-check: "+p)
 		}
 	}

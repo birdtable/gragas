@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -51,6 +52,14 @@ func standinNode() int {
 		return 9
 	}
 	b, err := os.ReadFile(filepath.Join(filepath.Dir(self), standinNodeFile))
+	// host-override says what the browsers install would be given (browsers_install_test.go).
+	if len(os.Args) == 2 && os.Args[1] == "host-override" {
+		v, set := os.LookupEnv("PLAYWRIGHT_HOST_PLATFORM_OVERRIDE")
+		if _, err := fmt.Printf("%v %s", set, v); err != nil {
+			return 9
+		}
+		return 0
+	}
 	if err != nil || len(os.Args) != 2 || os.Args[1] != "--version" {
 		return 9
 	}

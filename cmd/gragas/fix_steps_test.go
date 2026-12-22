@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	shell "github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust/trusttest"
+	shell "github.com/birdtable/go-shell/shell"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/term"

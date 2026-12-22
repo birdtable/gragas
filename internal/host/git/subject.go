@@ -52,7 +52,7 @@ func fetchGitDir() subject {
 func gitProgram() subject {
 	return subject{
 		setting: Setting, name: "git", file: "git", last: hosttrust.Program, cannot: "git cannot be run",
-		setTo:     "the absolute path of git, as `command -v git` prints it",
+		setTo:     "the absolute path of git",
 		installed: "the path of git as installed by the system",
 	}
 }
@@ -62,7 +62,7 @@ func gitProgram() subject {
 func sshProgram() subject {
 	return subject{
 		setting: SSHSetting, name: "ssh", file: "ssh", last: hosttrust.Program, cannot: "nothing is fetched from an ssh:// host",
-		setTo:     "the absolute path of ssh, as `command -v ssh` prints it",
+		setTo:     "the absolute path of ssh",
 		installed: "the path of ssh as installed by the system",
 	}
 }

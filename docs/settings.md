@@ -28,8 +28,8 @@ version: 1
 colour: never
 programs:
   git: /usr/bin/git
-sandbox: container
-container: {}
+sandbox: netblock
+netblock: {}
 keep: 14d
 ```
 
@@ -64,12 +64,15 @@ keep: 14d
   cli.config.12). It is read only when this account or root owns it and neither its group nor
   others can write it, and it is a regular file. On Windows, the Administrators group, which
   owns a file made from an elevated shell, counts as root. Otherwise the run is refused with the line
-  that fixes it, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`. The check is
+  that fixes it on the reader's system, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`
+  on Unix, or on Windows an `icacls` line such as
+  `icacls C:\Users\someone\gragas\settings.yaml /remove:g "*S-1-1-0" /L`, after the line that turns
+  inheritance off where the entry is inherited. The check is
   made on the open file, on every read. Every folder on the way to the file is judged first, as
   the programs gragas runs are, links on the way included. An account that can
   write a folder above the file could put another file at its name, so a file in a folder another
   account can write is refused, there or not, with the line that fixes that folder, such as
-  `chmod go-w '/home/someone/.config/gragas'`. Where an account's umask leaves a folder it makes
+  `chmod go-w '/home/someone/.config/gragas'` on Unix and an `icacls` line on Windows. Where an account's umask leaves a folder it makes
   writable by its group (a umask of 002 and a group of its own make every `mkdir` 0775), each
   folder above the file is refused for a group of any size, because gragas cannot tell a group
   that holds only its owner from one that holds others. The walk goes from the top and a
@@ -84,9 +87,10 @@ keep: 14d
   unelevated. On a system that gives no owner to read, a settings file that exists ends the
   run not ready, so the check fails closed.
 - **A setting with several implementations names one, and takes its options in a table named
-  after it** (cli.config.11): `sandbox: container` with a `container:` table. A table for an
-  implementation that is not the one named is refused. This build has no options for any of
-  them, so a key in one is refused as unknown.
+  after it** (cli.config.11): `sandbox: netblock` with a `netblock:` table. A table for an
+  implementation that is not the one named is refused. This build has one sandbox and no options
+  for it, so a key in its table is refused as unknown
+  ([one-sandbox-adapter](reasons/one-sandbox-adapter.md)).
 
 ## Keys
 
@@ -96,12 +100,9 @@ keep: 14d
 | `language` | en | the language gragas speaks | not en, the one this build has |  |
 | `colour` | auto | colour: auto, always or never. NO_COLOR, CLICOLOR_FORCE, CI and --no-color decide over it | not auto, always or never |  |
 | `shell` | auto | the shell the lines to paste are written for: auto, posix, powershell, cmd or msys, in any case. auto is the shell gragas was started from on Windows, else posix | a value that is not auto or a name of the shells this build has, naming them | `GRAGAS_SHELL` |
-| `programs` | none named | a table: the absolute path of git, container, userns, macos, ssh and credential | not a table, a key that is not one of the six, a path that is not absolute and clean, or an ssh or credential path that holds a single quote |  |
-| `sandbox` | none | the sandboxed level's adapter: none, netblock, container, userns or macos, with its options in a table named after it | another value, naming the ones this build has |  |
+| `programs` | none named | a table: the absolute path of git, ssh and credential | not a table, a key that is not one of the three, a path that is not absolute and clean, or an ssh or credential path that holds a single quote |  |
+| `sandbox` | none | the sandboxed level's adapter: none or netblock, with its options in a table named after it | another value, naming the ones this build has |  |
 | `netblock` | no options | the options of sandbox: netblock; this build has none | not a table, any key in it, or sandbox is not netblock |  |
-| `container` | no options | the options of sandbox: container; this build has none | not a table, any key in it, or sandbox is not container |  |
-| `userns` | no options | the options of sandbox: userns; this build has none | not a table, any key in it, or sandbox is not userns |  |
-| `macos` | no options | the options of sandbox: macos; this build has none | not a table, any key in it, or sandbox is not macos |  |
 | `tools` | the config folder's tools.yaml | the per-machine tools file, held to the same owner and mode as this file | a path that is not absolute and clean |  |
 | `tool-paths` | none | a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path | a root or path that is not absolute and clean, or a name that is not tool@version |  |
 | `mirrors` | none | a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL | a value that is neither, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash |  |
@@ -123,7 +124,7 @@ gives the reason, so it is not read as a misspelling; remove the line.
 
 ## The tools file
 
-The tools file says where each tool version and sandbox runtime lives on this machine (A8). It is
+The tools file says where each tool version lives on this machine (A8). It is
 `<config>/gragas/tools.yaml`, or the file the `tools` key names. A person writes it, the way the
 rulebook's gate shows; gragas never writes it and never installs a tool.
 
@@ -132,12 +133,6 @@ version: 1
 tools:
   golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint
   eslint@9.12.0: /home/me/tools/node_modules/.bin/eslint
-container:
-  runtime: /usr/bin/podman
-  image: registry.example/gragas/proof@sha256:<64 hex digits>
-sandbox:
-  userns: /usr/bin/bwrap
-  macos: /usr/bin/sandbox-exec
 ```
 
 - **It is read like the settings file.** Its owner and mode are checked on the open file, on every
@@ -155,19 +150,11 @@ sandbox:
   held to the same owner and mode check before it is asked anything, whichever step named it.
   So a settings path whose program answers another version does not end the search: a grant's
   path below the project, which a commit can put there, is tried next, under the same check.
-- **An image is named by its digest.** A tag can name other bytes tomorrow, so `image` is refused
-  unless it ends `@sha256:` and 64 lower-case hex digits. The name before it starts with a letter
-  or a digit, since the image is an argument of the container runtime and a leading `-` is an
-  option, and holds no space, control character or second `@`.
 
 | Key | Default | Holds | Refused when |
 |---|---|---|---|
 | `version` | none | the tools file's version, 1 | missing, not a whole number, or below 1; a newer one is not ready, naming both versions |
 | `tools` | none | a table: tool@version to the absolute path of that tool's program on this machine | not a table, a name that is not tool@version, or a path that is not absolute and clean |
-| `container` | none | a table: runtime, the container runtime's absolute path, and image, the image it runs as name@sha256: and its 64 hex digits | not a table, a key that is not one of the two, a path that is not absolute and clean, or an image not named by its digest |
-| `sandbox` | none | a table: the absolute path of the userns and the macos sandbox programs | not a table, a key that is not one of the two, or a path that is not absolute and clean |
-
-No command uses the `container` and `sandbox` tables: they are read and checked.
 
 ## Environment
 
