@@ -188,14 +188,11 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 	}
 }
 
-// TestAReleaseRefusedAtTheFirstReadIsRefused: waive, baseline, preset and its
-// check end refused over a release gragas refuses, before there is a plan,
-// with the way on that mends it. A release that is not there, or that the
-// disk does not give, is no refusal: it stays not ready. Planted failure: a
-// release refused taken for one that cannot be read, or the other way round.
-func TestAReleaseRefusedAtTheFirstReadIsRefused(t *testing.T) {
-	t.Parallel()
-	for name, ends := range map[string]func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error){
+// firstReads is how each command that reads its release before it plans ends,
+// as a refusal or an error, through the ports p: waive, baseline, preset and
+// preset --check.
+func firstReads() map[string]func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error) {
+	return map[string]func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error){
 		"waive": func(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*model.Refusal, error) {
 			t.Helper()
 			_, r, err := waiving(t, p, ask)
@@ -224,7 +221,17 @@ func TestAReleaseRefusedAtTheFirstReadIsRefused(t *testing.T) {
 			}
 			return &r, nil
 		},
-	} {
+	}
+}
+
+// TestAReleaseRefusedAtTheFirstReadIsRefused: waive, baseline, preset and its
+// check end refused over a release gragas refuses, before there is a plan,
+// with the way on that mends it. A release that is not there, or that the
+// disk does not give, is no refusal: it stays not ready. Planted failure: a
+// release refused taken for one that cannot be read, or the other way round.
+func TestAReleaseRefusedAtTheFirstReadIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, ends := range firstReads() {
 		t.Run(name+"/changed", func(t *testing.T) {
 			t.Parallel()
 			u, sum := parted(t)

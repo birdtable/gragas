@@ -13,12 +13,13 @@ import (
 
 // TestACommandOverAReleaseRefusedEndsRefused: waive, baseline, preset and
 // preset --check in a project whose release has a tag that states another
-// fingerprint end refused with exit code 5, in words and in the document, with the
-// next step that mends it. Over a release that is not in the cache they end not
+// fingerprint, or a cached copy that changed, end refused with exit code 5, in
+// words and in the document, with the next step that mends it. Over a release that is not in the cache they end not
 // ready with exit code 4. None writes a file.
 func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 	t.Parallel()
 	const lock = ".gragas/lock.json"
+	const hold = "hold .gragas/pin.json: content_hash to the content hash the maintainer of demo gives for release 1.0.0"
 	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}
 	zeros := "t2:" + strings.Repeat("0", 64)
 	for name, args := range map[string][]string{
@@ -29,14 +30,23 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 		"preset --check": {"preset", "--check"},
 	} {
 		for how, c := range map[string]struct {
-			fetched    bool
+			state      func(t *testing.T, w *porttest.World) // nil for a release not fetched
 			word       model.Word
 			code       int
 			says, next string
 		}{
-			"another hash stated": {true, model.Refused, exit.Refused, "hash-mismatch",
-				"hold .gragas/pin.json: content_hash to the content hash the maintainer of demo gives for release 1.0.0"},
-			"not fetched": {false, model.NotReady, exit.NotReady, "is not in the releases cache", ""},
+			"another hash stated": {func(_ *testing.T, w *porttest.World) {
+				w.SeedTag(lineFrom, "v1.0.0", strings.Repeat("ab", 20), porttest.TagMessage("demo", "1.0.0", zeros))
+			}, model.Refused, exit.Refused, "hash-mismatch", hold},
+			"a copy that changed": {func(t *testing.T, w *porttest.World) {
+				t.Helper()
+				held, err := w.Ports().Medium.Held(t.Context(), lineFrom, "1.0.0")
+				if err != nil {
+					t.Fatal(err)
+				}
+				w.Seed(string(held.Root), map[string]string{"planted.yaml": "x: 1\n"})
+			}, model.Refused, exit.Refused, "the copy changed after it was fetched", "run gragas fetch --apply, or " + hold},
+			"not fetched": {nil, model.NotReady, exit.NotReady, "is not in the releases cache", ""},
 		} {
 			for _, asJSON := range []bool{false, true} {
 				title := name + "/" + how
@@ -50,10 +60,10 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 						t.Fatalf("init ends %d\n%s", code, j.told())
 					}
 					pin, held := j.file(pinPath), j.file(lock)
-					if !c.fetched {
+					if c.state == nil {
 						j, _ = releasedInit(t, nil)
 					} else {
-						j.sc.out.SeedTag(lineFrom, "v1.0.0", strings.Repeat("ab", 20), porttest.TagMessage("demo", "1.0.0", zeros))
+						c.state(t, j.sc.out)
 					}
 					j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: pin, lock: held})
 					j.p.Args = args

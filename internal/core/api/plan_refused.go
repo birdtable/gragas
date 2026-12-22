@@ -18,7 +18,8 @@ func OverARefusedRelease(out Outcome) (next string, ok bool) {
 	if !planned && !out.RolledBack {
 		return "", false
 	}
-	if _, refused := errors.AsType[*release.Refused](out.Cause); !refused {
+	_, refused := errors.AsType[*release.Refused](out.Cause)
+	if _, changed := errors.AsType[*project.CopyRefused](out.Cause); !refused && !changed {
 		return "", false
 	}
 	return refusedNext(out.Cause), true
@@ -47,6 +48,22 @@ func refusedNext(err error) string {
 // release.
 func lockedHint(err error, l project.Loaded) string {
 	return wayOut(err, l.Pin.Rulebook, holdHint(sourceOf(l.Pin, l.PinPath)))
+}
+
+// copyHint is the way on from err, a project not loaded since the cached copy
+// of its release is not the one its pin or its lock names, and whether err is
+// one. fetch puts the pin's release in the place of a copy that changed, and
+// refuses one whose source has another hash too. The lock's release, where the
+// pin was bumped past it, is fetched again by upgrade alone.
+func copyHint(err error) (hint string, ok bool) {
+	c, ok := errors.AsType[*project.CopyRefused](err)
+	switch {
+	case !ok:
+		return "", false
+	case c.Locked:
+		return "run gragas upgrade", true
+	}
+	return "run " + project.FetchLine + ", or " + holdHint(sourceOf(c.Pin, c.Path)), true
 }
 
 // ledgerStop is a ledger command over a release gragas refuses: it ends

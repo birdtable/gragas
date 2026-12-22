@@ -54,7 +54,11 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 		}
 		out.inputs = append(out.inputs, in)
 	}
-	if out.l, err = loadAtLock(ctx, p, start, pinFile, ask); err != nil {
+	out.l, err = loadAtLock(ctx, p, start, pinFile, ask)
+	if hint, refused := copyHint(err); refused {
+		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: hint, Cause: err}
+	}
+	if err != nil {
 		return projectPlaces{}, err
 	}
 	held, err := heldPlaces(out.l.Records.Lock, out.lock)

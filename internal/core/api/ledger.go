@@ -133,6 +133,9 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 		return none, fmt.Errorf("%s: %w", at.label, err)
 	}
 	l, err := loadAtLock(ctx, p, at.start, at.pinFile, at.pask)
+	if hint, refused := copyHint(err); refused {
+		return none, &ledgerStop{msg: Reason(err), hint: hint, cause: err}
+	}
 	if err != nil {
 		return none, err
 	}
