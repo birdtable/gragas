@@ -1,7 +1,9 @@
 package coreapi
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -62,8 +64,43 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return "", nil, err
 	}
+	if err := placeBindings(book.Rules, files); err != nil {
+		return "", nil, err
+	}
 	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
 	return "", append(files, facts...), err
+}
+
+// placeBindings gives each binding of rules, read from a release's bundle, the
+// n of its row in the release's tables (Binding.Place). A bundle holds no n and
+// lists a rule's bindings in its order, so the i-th binding of a rule is its
+// i-th row by n.
+func placeBindings(rules []model.Rule, files []model.StoreFile) error {
+	name := contract.TableFiles()["bindings"]
+	places := map[model.RuleID][]int{}
+	for _, f := range files {
+		if f.Name != name {
+			continue
+		}
+		for line := range bytes.Lines(f.Data) {
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			var row model.BindingPlace
+			if err := json.Unmarshal(line, &row); err != nil {
+				return &queryNotReady{msg: fmt.Sprintf("%s of the release has a line that is no row: %v", name, err)}
+			}
+			places[row.Rule] = append(places[row.Rule], row.N)
+		}
+	}
+	for _, r := range rules {
+		at := places[r.ID]
+		slices.Sort(at)
+		for i := range min(len(at), len(r.Bindings)) {
+			r.Bindings[i].Place = at[i]
+		}
+	}
+	return nil
 }
 
 // releaseTables are the table files the held release lists at its root, each
