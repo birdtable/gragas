@@ -105,7 +105,7 @@ func Generate(in Input) (map[string][]byte, error) {
 const ContractPackage = "explorer/packages/contract"
 
 // ExportsFile lists the names the contract package exports, for the surface
-// listing (M0a-25). The code that writes the package is the one that knows
+// listing. The code that writes the package is the one that knows
 // them, so the listing cannot differ from the package; gragas-dev surface
 // reads this file and links no generator.
 const ExportsFile = ContractPackage + "/exports.gen.json"

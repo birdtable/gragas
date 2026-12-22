@@ -93,10 +93,11 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            HEAD, one a line with a tab and why it is chosen, or the one line ./...
            for the whole module, which a change that is not Go code selects; the
            tests that reach the tree's root or build a program are read from the source
-  browsers hold the folder Playwright's own install placed (.tools/playwright) to the
+  browsers hold the folder Playwright's own install placed (.tools/playwright-<version>) to the
            tree digest tools.yaml pins for --platform, refused on any difference
            and before a test starts a browser from it; with --print, print the
-           folder's digest and check nothing
+           folder's digest and check nothing; with --stale, name the folders of older
+           pins and check nothing
   preset-plugins hold root's plugins/lock.json to the pins of tools.yaml's plugins:
            block, approve each pinned plugin by its digest in a state folder made for
            the run alone (never the account's), and run gragas preset --check over root

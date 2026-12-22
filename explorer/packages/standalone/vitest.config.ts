@@ -8,7 +8,7 @@ export default defineConfig({
     environment: "node",
     // The type-check tests build a whole program.
     testTimeout: 60_000,
-    // The count reporter appends the run's test count for make explorer-test.
+    // The count reporter appends the run's test count for task explorer-test.
     reporters: ["default", "../../count-reporter.ts"],
   },
 });
