@@ -151,15 +151,16 @@ func TestAFileReadIsRefusedAndReadsNothing(t *testing.T) {
 	unchanged(t, rb, before)
 }
 
-func TestANetworkReadIsRefusedAndReachesNoServer(t *testing.T) {
-	t.Parallel()
-	// A listener that counts every connection made to it, whatever it says.
+// visits is a listener on this machine that counts every connection made to
+// it, whatever it says: its address and the count.
+func visits(t *testing.T) (string, *atomic.Int64) {
+	t.Helper()
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
 	t.Cleanup(func() { _ = ln.Close() })
-	var hits atomic.Int64
+	hits := &atomic.Int64{}
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -170,8 +171,29 @@ func TestANetworkReadIsRefusedAndReachesNoServer(t *testing.T) {
 			_ = c.Close()
 		}
 	}()
-	url := "http://" + ln.Addr().String()
+	return "http://" + ln.Addr().String(), hits
+}
+
+// guardsHold ends the test unless rb refuses to install an extension from the
+// listener at url, and has external access, autoload and autoinstall off. It
+// comes before every query that names another server or none: with a guard
+// broken, DuckDB would fetch an extension for one from its own server.
+func guardsHold(t *testing.T, rb *rulebook, url string, hits *atomic.Int64) {
+	t.Helper()
+	if got, err := rb.Select(t.Context(), "INSTALL nosuch FROM "+sqlText(url)); !errors.Is(err, port.ErrNotSelect) || hits.Load() != 0 {
+		t.Fatalf("an extension from the listener = %v, %v, reached %d times; want it refused, and nothing further is asked", got, err, hits.Load())
+	}
+	got, err := rb.Select(t.Context(), "SELECT current_setting('enable_external_access'), current_setting('autoload_known_extensions'), current_setting('autoinstall_known_extensions')")
+	if err != nil || !reflect.DeepEqual(got.Rows, [][]any{{false, false, false}}) {
+		t.Fatalf("external access, autoload and autoinstall = %v, %v; want all off, and nothing further is asked", got.Rows, err)
+	}
+}
+
+func TestANetworkReadIsRefusedAndReachesNoServer(t *testing.T) {
+	t.Parallel()
+	url, hits := visits(t)
 	rb, before := guarded(t)
+	guardsHold(t, rb, url, hits)
 	for _, q := range []string{
 		"SELECT * FROM read_csv(" + sqlText(url+"/x.csv") + ")",
 		"SELECT * FROM read_text(" + sqlText(url+"/x") + ")",
@@ -188,7 +210,9 @@ func TestANetworkReadIsRefusedAndReachesNoServer(t *testing.T) {
 
 func TestAnExtensionLoadIsRefused(t *testing.T) {
 	t.Parallel()
+	url, hits := visits(t)
 	rb, before := guarded(t)
+	guardsHold(t, rb, url, hits)
 	for _, q := range []string{"LOAD httpfs", "INSTALL httpfs", "FORCE INSTALL spatial"} {
 		refused(t, rb, q, port.ErrNotSelect)
 	}
@@ -236,6 +260,30 @@ func TestAHostileNameIsOnlyEverABoundValue(t *testing.T) {
 	got, err := rb.Select(t.Context(), q, hostile)
 	if err != nil || !reflect.DeepEqual(got.Rows, [][]any{{"b"}}) {
 		t.Errorf("Select with the hostile name itself = %v, %v; want the one row that holds it", got.Rows, err)
+	}
+	unchanged(t, rb, before)
+}
+
+// TestANamedParamIsBoundToItsPlaceholder: a text and a list reach the
+// placeholders of their names whatever order they are given in, and a hostile
+// one is only ever a value. A name the query asks and nobody gave is refused.
+// Risk: a file name from outside read as part of the query, or bound to
+// another placeholder than its own. Planted: Named handed to the driver as it is.
+func TestANamedParamIsBoundToItsPlaceholder(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	hostile := "x'); DROP TABLE children; --"
+	q := `SELECT $who AS who, len($files) AS n, list_contains($files, $who) AS held`
+	got, err := rb.Select(t.Context(), q, port.Named{Name: "files", Value: []string{"a.go", hostile}}, port.Named{Name: "who", Value: hostile})
+	if want := [][]any{{hostile, int64(2), true}}; err != nil || !reflect.DeepEqual(got.Rows, want) {
+		t.Errorf("Select(%q) = %v, %v; want %v", q, got.Rows, err, want)
+	}
+	got, err = rb.Select(t.Context(), `SELECT p.parent_id FROM parents p WHERE list_contains($files, p.parent_id)`, port.Named{Name: "files", Value: []string{}})
+	if err != nil || len(got.Rows) != 0 {
+		t.Errorf("a list of none = %v, %v; want no row", got.Rows, err)
+	}
+	if got, err := rb.Select(t.Context(), `SELECT $other`, port.Named{Name: "who", Value: "x"}); err == nil {
+		t.Errorf("a name nobody gave = %v, <nil>; want a refusal", got)
 	}
 	unchanged(t, rb, before)
 }

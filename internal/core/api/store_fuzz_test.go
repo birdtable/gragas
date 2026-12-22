@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -57,5 +58,17 @@ func FuzzTableCell(f *testing.F) {
 			}
 		}
 		walk(v)
+	})
+}
+
+// FuzzPlaceBindings (tests.generated.1): whatever a release's bindings table
+// holds, placing its rows' n on the bundle's rules does not panic.
+func FuzzPlaceBindings(f *testing.F) {
+	for _, s := range []string{"", "\n\n", `{"rule_id":"a.b.1","n":2}` + "\n" + `{"rule_id":"a.b.1","n":1}` + "\n", `{"rule_id":7}`, "{", "null"} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		rules := []model.Rule{{ID: "a.b.1", Bindings: []model.Binding{{}}}}
+		_ = placeBindings(rules, []model.StoreFile{{Name: contract.TableFiles()["bindings"], Data: data}})
 	})
 }

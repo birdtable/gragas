@@ -93,6 +93,8 @@ const (
 	ProjectHistory
 	ProjectWaivers
 	ProjectBaselines
+	// ProjectSettings is the project's own settings, over the rulebook's.
+	ProjectSettings
 	ProjectReport
 	// ProjectPresets is a folder: the preset files of one tool that gragas
 	// places, each as its release ships it.
@@ -107,7 +109,7 @@ const (
 // ProjectFiles is every file a project keeps, in the order architecture 7.2
 // names them.
 func ProjectFiles() []ProjectFile {
-	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectChecks, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
+	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectSettings, ProjectChecks, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
 }
 
 // ProjectPath is where f is, relative to the project root and
@@ -142,6 +144,8 @@ func ProjectPath(f ProjectFile, of string) string {
 		return path.Join(ProjectDir, "baselines.json")
 	case ProjectChecks:
 		return path.Join(ProjectDir, "checks.json")
+	case ProjectSettings:
+		return path.Join(ProjectDir, "settings.json")
 	case ProjectReport:
 		return path.Join(ProjectDir, "report.json")
 	case ProjectPresets:
@@ -207,6 +211,8 @@ func Persisted() []Kept {
 			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as placed, so an edit shows and is never overwritten", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectManifest, ""), ProjectPath(ProjectManifest, "**")}, Place: InProject,
 			WrittenBy: "the project plans, or a person", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
+		{Names: []string{ProjectPath(ProjectSettings, "")}, Place: InProject, WrittenBy: "nothing: a person writes it",
+			Rebuilt: "no, and it lives in the owner's git repository", Durability: "not written by gragas"},
 		{Names: []string{ProjectPath(ProjectReport, "")}, Place: InProject, WrittenBy: "report",
 			Rebuilt: "yes, by the next report", Durability: "replaced whole: a reader sees the old file or the new one"},
 		{Names: []string{StateFile}, Place: InProject, WrittenBy: "status, check, prove, upgrade",

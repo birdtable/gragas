@@ -672,6 +672,7 @@ func TestProjectPathMakesEachFile(t *testing.T) {
 		config.ProjectBaselines: ".gragas/baselines.json",
 		config.ProjectReport:    ".gragas/report.json",
 		config.ProjectPresets:   ".gragas/presets/golangci/",
+		config.ProjectSettings:  ".gragas/settings.json",
 		config.ProjectState:     ".gragas/state.json",
 		config.ProjectChecks:    ".gragas/checks.json",
 		config.ProjectManifest:  "svc/api/.gragas/manifest.json",

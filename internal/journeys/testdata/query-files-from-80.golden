@@ -1,0 +1,11 @@
+$ gragas query SELECT unnest($files) AS path --files-from -
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+path
+a.go
+b.go
+
+  done       2 rows
+--- stderr

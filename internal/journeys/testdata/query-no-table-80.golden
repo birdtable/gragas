@@ -1,0 +1,9 @@
+$ gragas query SELECT rule_id FROM ruls
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    Catalog Error: Table with name ruls does not exist! Did you mean
+  "rules"?
+    gragas query --help
+--- stderr

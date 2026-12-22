@@ -1289,6 +1289,79 @@
       "json_kind": "report"
     },
     {
+      "path": "gragas query",
+      "state": "built",
+      "positionals": "[select or name]",
+      "context": "both",
+      "flags": [
+        {
+          "name": "all",
+          "type": "bool",
+          "default": "false",
+          "usage": "With no SELECT, the proposed rules too"
+        },
+        {
+          "name": "file",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A path the query reads in $files (repeatable)"
+        },
+        {
+          "name": "files-from",
+          "type": "string",
+          "default": "",
+          "usage": "Read more paths for $files from standard input, one to a line: -"
+        },
+        {
+          "name": "hook",
+          "type": "bool",
+          "default": "false",
+          "usage": "In a hook: print the same, and exit 0 when the question could be read but not answered in full"
+        },
+        {
+          "name": "offset",
+          "type": "int",
+          "default": "0",
+          "usage": "Leave out this many rows of the answer, from the top"
+        },
+        {
+          "name": "param",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A value the query reads by name, as name=value (repeatable)"
+        },
+        {
+          "name": "size-guard",
+          "type": "int",
+          "default": "0",
+          "usage": "The size guard of this answer, in tokens"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        }
+      ],
+      "json_kind": "query"
+    },
+    {
       "path": "gragas release",
       "state": "built",
       "positionals": "",
@@ -1704,6 +1777,32 @@
         }
       ],
       "json_kind": "plan"
+    },
+    {
+      "path": "gragas schema",
+      "state": "built",
+      "positionals": "[table]",
+      "context": "anywhere",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        }
+      ],
+      "json_kind": "schema"
     },
     {
       "path": "gragas status",

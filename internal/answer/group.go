@@ -19,6 +19,10 @@ type FileRule struct {
 	Level       Level    // per file or per package, derived from the scope's matchers by the caller
 	Description string   // the scope's reason in plain words
 	Tags        []string // the scope's required tags
+	// Proposed marks a rule that is not in force: it is grouped apart from the
+	// scope's other rules, in a group that says so.
+	Proposed bool
+	Except   []Exemption // the rule's exemptions by path, which leave it in force elsewhere
 }
 
 // Grouped is the answer to "the rules for these files": one group per scope
@@ -32,6 +36,9 @@ type Grouped struct {
 	// No scope could be judged for them, so the answer says neither that a
 	// rule applies to them nor that none does.
 	Unknown []string
+	// Hidden is how many proposed rules apply to the paths and are not among
+	// the rows, because the ask did not include them.
+	Hidden int
 }
 
 // ErrBadAsk is the refusal of an ask that names no path, an empty path, or a
@@ -93,26 +100,30 @@ type grouper struct {
 // add puts a checked row's rule in its scope's group, refusing a row that
 // contradicts an earlier one on the rule or on the scope.
 func (gr grouper) add(r FileRule) error {
-	row := Row{ID: r.Rule, Text: r.Text, Extra: slices.Clone(r.Extra)}
+	row := Row{ID: r.Rule, Text: r.Text, Extra: slices.Clone(r.Extra), Except: slices.Clone(r.Except)}
 	if err := checkColumns(row); err != nil {
 		return err
 	}
-	if seen, ok := gr.rules[r.Rule]; ok && (seen.Text != row.Text || !slices.Equal(seen.Extra, row.Extra)) {
-		return fmt.Errorf("the rule %q has a second text or a second value of a column", r.Rule)
+	if seen, ok := gr.rules[r.Rule]; ok && (seen.Text != row.Text || !slices.Equal(seen.Extra, row.Extra) || !slices.Equal(seen.Except, row.Except)) {
+		return fmt.Errorf("the rule %q has a second text, value of a column or exemption", r.Rule)
 	}
 	gr.rules[r.Rule] = row
 	tags := slices.Clone(r.Tags)
 	slices.Sort(tags)
-	g, ok := gr.groups[r.Scope]
+	id, description := r.Scope, r.Description
+	if r.Proposed {
+		id, description = "proposed:"+r.Scope, "proposed, not in force: "+r.Description
+	}
+	g, ok := gr.groups[id]
 	if !ok {
-		g = &Group{ID: r.Scope, Description: r.Description, Level: r.Level, Tags: tags}
-		gr.groups[r.Scope] = g
-		gr.inGroup[r.Scope] = map[string]bool{}
-	} else if g.Description != r.Description || g.Level != r.Level || !slices.Equal(g.Tags, tags) {
+		g = &Group{ID: id, Description: description, Level: r.Level, Tags: tags}
+		gr.groups[id] = g
+		gr.inGroup[id] = map[string]bool{}
+	} else if g.Description != description || g.Level != r.Level || !slices.Equal(g.Tags, tags) {
 		return fmt.Errorf("the scope %q has a second description, level or tags", r.Scope)
 	}
-	if !gr.inGroup[r.Scope][r.Rule] {
-		gr.inGroup[r.Scope][r.Rule] = true
+	if !gr.inGroup[id][r.Rule] {
+		gr.inGroup[id][r.Rule] = true
 		g.Rows = append(g.Rows, row)
 	}
 	return nil
@@ -162,7 +173,7 @@ func checkRow(r FileRule, asked, known map[string]bool) error {
 }
 
 // Text is the grouped answer as text: the groups as Text gives them, then a
-// line when no rule applies to the paths understood, and a line naming the
+// line when no rule applies to the paths understood and a line naming the
 // paths not understood. Those lines count against the guard.
 func (g Grouped) Text(o Options) (string, error) {
 	tail := g.textTail()
@@ -199,11 +210,20 @@ func (g Grouped) nothingApplies() bool {
 
 func (g Grouped) textTail() string {
 	var b strings.Builder
-	if g.nothingApplies() {
-		fmt.Fprintf(&b, "nothing applies: no scope held for the %d paths understood\n", g.Asked-len(g.Unknown))
+	if n := g.Asked - len(g.Unknown); g.nothingApplies() && g.Hidden > 0 {
+		fmt.Fprintf(&b, "no rule in force applies to the %d paths understood\n", n)
+	} else if g.nothingApplies() {
+		fmt.Fprintf(&b, "nothing applies: no scope held for the %d paths understood\n", n)
 	}
 	if len(g.Unknown) > 0 {
 		fmt.Fprintf(&b, "not understood, so not judged (not in the project's tree): %s\n", strings.Join(g.Unknown, ", "))
+	}
+	if g.Hidden > 0 {
+		noun := "rules"
+		if g.Hidden == 1 {
+			noun = "rule"
+		}
+		fmt.Fprintf(&b, "%d proposed %s not shown: ask with --all\n", g.Hidden, noun)
 	}
 	return b.String()
 }
@@ -216,6 +236,9 @@ func (g Grouped) jsonTail() string {
 	if len(g.Unknown) > 0 {
 		b.WriteString(`,"not_understood":`)
 		b.Write(enc(g.Unknown))
+	}
+	if g.Hidden > 0 {
+		fmt.Fprintf(&b, `,"proposed_not_shown":%d`, g.Hidden)
 	}
 	return b.String()
 }

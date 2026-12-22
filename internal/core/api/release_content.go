@@ -22,11 +22,13 @@ type releaseContent struct {
 	book model.Book
 	code []mc.CheckerCode
 	maps []model.BundleRuleMap
+	// history is the bundle's; a release read from its table files holds none.
+	history []mc.HistoryEntry
 }
 
 // bundleContent is the content a release's bundle says.
 func bundleContent(doc mc.BundleDocument) releaseContent {
-	return releaseContent{book: bundleBook(doc), code: doc.CheckerCode, maps: contract.RuleMapsOf(doc)}
+	return releaseContent{book: bundleBook(doc), code: doc.CheckerCode, maps: contract.RuleMapsOf(doc), history: doc.History}
 }
 
 // heldToList refuses the table files read unless they are the ones list

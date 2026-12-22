@@ -2,6 +2,7 @@ package root
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -69,6 +70,24 @@ func TestTheAnswerHoldsTheStepsOfAFixAsOneString(t *testing.T) {
 				t.Errorf("%s: the document is %s, want %s in it", c.name, doc, want)
 			}
 		}
+	}
+}
+
+// TestAHooksAnswerIsTheOneAScriptGets: a run that ends not ready and exits 0,
+// as a hook's does, gives the document that the same end gives with its own
+// code, its error in it.
+// Risk: a hook that reads --json is told that all is done. Planted: the error
+// left out whenever the code is 0.
+func TestAHooksAnswerIsTheOneAScriptGets(t *testing.T) {
+	t.Parallel()
+	tree := (&session{rec: &recorder{}}).newRoot(t.Context())
+	s := &session{rec: &recorder{}, ended: &ending{word: model.NotReady, what: "the release is not fetched", next: "gragas fetch --apply"}}
+	own, hooked := result(s, tree, nil, nil, exit.NotReady), result(s, tree, nil, nil, exit.Done)
+	if own.Error == nil || !reflect.DeepEqual(hooked, own) {
+		t.Errorf("a hook is answered %+v with the error %+v, want %+v with %+v", hooked, hooked.Error, own, own.Error)
+	}
+	if r := result(&session{rec: &recorder{}, ended: &ending{word: model.Done, what: "all"}}, tree, nil, nil, exit.Done); r.Error != nil {
+		t.Errorf("a run that is done has the error %+v", r.Error)
 	}
 }
 

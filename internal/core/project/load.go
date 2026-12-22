@@ -62,6 +62,12 @@ func (e *NotReady) Unwrap() error { return e.Err }
 // Word is the closing word a project not ready ends on.
 func (e *NotReady) Word() model.Word { return model.NotReady }
 
+// NoSource is a pin whose source is no folder of the repository: the pin is to
+// be mended, and nothing is waited for. It is a NotReady too.
+type NoSource struct{ NotReady }
+
+func (e *NoSource) Unwrap() error { return &e.NotReady }
+
 // Load finds the project the working folder start, an absolute path, is in,
 // and opens its rulebook. The repository's root is the nearest
 // folder at or above start that holds .git, opened once by Tree.Locate; the
@@ -290,10 +296,10 @@ func openSource(tree port.Tree, root model.Root, pinPath, dir string) (model.Roo
 	case errors.Is(err, port.ErrOutside):
 		return "", fmt.Errorf("%s: the rulebook's source %s leaves the repository, and only a folder in it is read: %w", pinPath, dir, err)
 	case errors.Is(err, fs.ErrNotExist):
-		return "", &NotReady{Why: fmt.Sprintf("%s: the rulebook's source %s is not there", pinPath, dir), Err: err}
+		return "", &NoSource{NotReady{Why: fmt.Sprintf("%s: the rulebook's source %s is not there", pinPath, dir), Err: err}}
 	}
 	if e, serr := tree.Stat(root, dir); serr == nil && !e.Dir {
-		return "", &NotReady{Why: fmt.Sprintf("%s: the rulebook's source %s is a file, not a folder", pinPath, dir), Err: err}
+		return "", &NoSource{NotReady{Why: fmt.Sprintf("%s: the rulebook's source %s is a file, not a folder", pinPath, dir), Err: err}}
 	}
 	return "", fmt.Errorf("%s: open the rulebook's source %s: %w", pinPath, dir, err)
 }
