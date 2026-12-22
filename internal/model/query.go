@@ -7,6 +7,7 @@ const QueryFiles = "files"
 // QueryAsk is one query as it was typed: the SELECT, and the values bound to
 // the names in it. No value is ever put into the SELECT's text.
 type QueryAsk struct {
+	// SQL is the SELECT, or the name of a saved query, as it was typed.
 	SQL string
 	// Files are the paths asked about, as they were typed, bound as one list
 	// to $files. nil is none given, which is not the same as an empty list.

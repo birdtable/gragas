@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -50,16 +53,36 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	q, name, err := namedQuery(p.Assets, tables, q)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
 	facts, err := bookStandingFiles(ctx, p, root, contracts)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	rb, err := loadTables(ctx, p.Store, append(tables, facts...))
+	tables = append(tables, facts...)
+	rb, err := loadTables(ctx, p.Store, tables)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
-	rows, err := selected(ctx, rb, q, files)
+	rows, err := selected(ctx, rb, q, name, files)
+	if _, refused := errors.AsType[*QueryRefused](err); refused && name != "" && readsAProject(ctx, p.Store, tables, q, name, files) {
+		err = &queryNotReady{msg: "the query reads what applies to a project, and this folder holds a rulebook and no project"}
+	}
 	return model.QueryAnswer{Dir: dir, Rows: rows}, err
+}
+
+// readsAProject reports whether q, which the rulebook's tables alone did not
+// answer, is answered once a project's tables and views are there too, with no
+// row of a project in them.
+func readsAProject(ctx context.Context, s port.Store, book []model.StoreFile, q model.QueryAsk, name string, files []string) bool {
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.CopyTables()), contract.TableChecks(), link.Definitions(), book)
+	if err != nil {
+		return false
+	}
+	_, err = selected(ctx, rb, q, name, files)
+	return err == nil
 }
 
 // QueryProject answers q from the rulebook the pin of the project at start
@@ -96,6 +119,10 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	q, name, err := namedQuery(p.Assets, tables, q)
+	if err != nil {
+		return model.QueryAnswer{}, err
+	}
 	named, err := onDisk(ctx, p.History, l, files)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -107,7 +134,7 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err := wholeBook(ctx, rb); err != nil {
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
 	}
-	rows, err := selected(ctx, rb, q, files)
+	rows, err := selected(ctx, rb, q, name, files)
 	return model.QueryAnswer{Dir: dir, Release: l.Pin.Version, Rows: rows, Missing: missing}, err
 }
 
@@ -135,6 +162,9 @@ func onDisk(ctx context.Context, h port.History, l project.Loaded, files []strin
 // maskQueryErr is err with each name of the list hidden, also in the words of a
 // refusal, which a command prints by themselves: the engine's can quote a row.
 func maskQueryErr(names *format.Names, err error) error {
+	if usage, ok := errors.AsType[*QueryUsage](err); ok && names != nil {
+		return &QueryUsage{Msg: names.Mask(usage.Msg)}
+	}
 	if refused, ok := errors.AsType[*QueryRefused](err); ok && names != nil {
 		return &QueryRefused{Msg: names.Mask(refused.Msg), Err: maskErr(names, refused.Err)}
 	}
@@ -174,8 +204,9 @@ func QueryNext(err error, pinned bool, line func([]string) (string, error)) stri
 	return "gragas version"
 }
 
-// selected runs q on rb, every value bound, and closes rb.
-func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []string) (model.StoreRows, error) {
+// selected runs q on rb, every value bound, and closes rb. name is the saved
+// query q is, "" for a SELECT that was typed.
+func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, name string, files []string) (model.StoreRows, error) {
 	var params []any
 	if files != nil {
 		params = append(params, port.Named{Name: model.QueryFiles, Value: files})
@@ -190,7 +221,7 @@ func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, files []s
 	if err := rb.Close(); err != nil {
 		return model.StoreRows{}, fmt.Errorf("close the store: %w", err)
 	}
-	return rows, nil
+	return ranked(name, rows)
 }
 
 // notAnswered is err, which the store answered a query with, as the query's

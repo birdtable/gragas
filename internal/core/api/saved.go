@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/answer"
 	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -32,6 +33,7 @@ func SavedQueries(assets port.Assets, book []model.StoreFile) ([]asking.Query, [
 }
 
 // RunSaved runs the saved query name on rb, which LoadFacts loaded from book.
+// The rows of the shipped query find are answered ranked (link.Ranked).
 func RunSaved(ctx context.Context, assets port.Assets, rb port.Rulebook, book []model.StoreFile, name string, params ...any) (model.StoreRows, error) {
 	set, _, err := SavedQueries(assets, book)
 	if err != nil {
@@ -41,7 +43,20 @@ func RunSaved(ctx context.Context, assets port.Assets, rb port.Rulebook, book []
 	if err != nil {
 		return model.StoreRows{}, fmt.Errorf("saved query: %w", err)
 	}
-	return got, nil
+	return ranked(name, got)
+}
+
+// ranked is what the saved query name answers: the rows of the shipped query
+// find ranked (link.Ranked), and any other's as they are.
+func ranked(name string, got model.StoreRows) (model.StoreRows, error) {
+	if name != asking.Find {
+		return got, nil
+	}
+	found, err := link.Ranked(got)
+	if err != nil {
+		return model.StoreRows{}, fmt.Errorf("saved query %s: %w", name, err)
+	}
+	return found, nil
 }
 
 // RulesForFiles answers the rules in force for paths, grouped by the scope that

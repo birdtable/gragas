@@ -144,7 +144,7 @@ $ gragas --help --all
                                           pairs through its
                                           tool and write the
                                           proof grid
-    query <select> [--flags]              Answer one
+    query <select or name> [--flags]      Answer one
                                           question about the
                                           rules, asked in
                                           SQL
