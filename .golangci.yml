@@ -1373,12 +1373,15 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+              desc: "supply.intake.2, arch.layers.13: a built release holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/project$
             - github.com/birdtable/gragas/internal/dev/pinned$
+            - github.com/birdtable/gragas/internal/host/assets$
             - github.com/birdtable/gragas/internal/host/fs$
+            - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port/contracttest$
@@ -1547,12 +1550,13 @@ linters:
           files: ["**/cmd/gragas-names/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file, and a Plugins and a History port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins and its committed_generated against the tracked files, and each port is filled, never nil: arch.ports.5), and nothing else"
+              desc: "supply.secrets.4, arch.layers.13: a gate that reads the private list wires the format 3 loader, the Tree, the embedded schemas, the owned read of the settings file, the store that reads a rulebook's tables, and a Plugins and a History port whose every method answers ErrUnavailable (the load weighs a book's hand_written_presets against the installed plugins and its committed_generated against the tracked files, and each port is filled, never nil: arch.ports.5), and nothing else"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-names$
             - github.com/birdtable/gragas/internal/config$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/core/contract$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/dev/say$
             - github.com/birdtable/gragas/internal/digest$
@@ -1560,6 +1564,7 @@ linters:
             - github.com/birdtable/gragas/internal/host/assets$
             - github.com/birdtable/gragas/internal/host/fs$
             - github.com/birdtable/gragas/internal/host/jsonschema$
+            - github.com/birdtable/gragas/internal/host/store$
             - github.com/birdtable/gragas/internal/host/term$
             - github.com/birdtable/gragas/internal/host/trust$
             - github.com/birdtable/gragas/internal/model$
@@ -2941,6 +2946,7 @@ linters:
             - bufio$
             - bytes$
             - cmp$
+            - container/heap$
             - context$
             - encoding/base64$
             - encoding/hex$
@@ -2953,6 +2959,7 @@ linters:
             - go/token$
             - io$
             - io/fs$
+            - math$
             - path$
             - regexp$
             - slices$
@@ -2983,6 +2990,7 @@ linters:
             - bufio$
             - bytes$
             - cmp$
+            - container/heap$
             - context$
             - encoding/base64$
             - encoding/hex$
@@ -2995,6 +3003,7 @@ linters:
             - go/token$
             - io$
             - io/fs$
+            - math$
             - path$
             - regexp$
             - slices$
@@ -3026,6 +3035,7 @@ linters:
             - bufio$
             - bytes$
             - cmp$
+            - container/heap$
             - context$
             - encoding/base64$
             - encoding/hex$
@@ -3038,6 +3048,7 @@ linters:
             - go/token$
             - io$
             - io/fs$
+            - math$
             - path$
             - regexp$
             - slices$
@@ -3068,6 +3079,7 @@ linters:
             - bufio$
             - bytes$
             - cmp$
+            - container/heap$
             - context$
             - encoding/base64$
             - encoding/hex$
@@ -3080,6 +3092,7 @@ linters:
             - go/token$
             - io$
             - io/fs$
+            - math$
             - path$
             - regexp$
             - slices$
@@ -3112,6 +3125,7 @@ linters:
             - bufio$
             - bytes$
             - cmp$
+            - container/heap$
             - context$
             - encoding/base64$
             - encoding/hex$
@@ -3124,6 +3138,7 @@ linters:
             - go/token$
             - io$
             - io/fs$
+            - math$
             - path$
             - regexp$
             - slices$
@@ -3154,6 +3169,7 @@ linters:
             - bufio$
             - bytes$
             - cmp$
+            - container/heap$
             - context$
             - encoding/base64$
             - encoding/hex$
@@ -3166,6 +3182,7 @@ linters:
             - go/token$
             - io$
             - io/fs$
+            - math$
             - path$
             - regexp$
             - slices$

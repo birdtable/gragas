@@ -58,7 +58,7 @@ func TestInitOfARulebookOffATerminalPrintsThePlanAndDeclines(t *testing.T) {
 		t.Fatal("the dry run wrote a file")
 	}
 	said := strings.Join(j.sc.out.Said, "\n") + sayOf(j)
-	for _, want := range []string{".gragas/state.yaml", "--apply"} {
+	for _, want := range []string{".gragas/state.json", "--apply"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("the transcript lacks %q:\n%s", want, said)
 		}
@@ -192,7 +192,7 @@ func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testi
 	if fetches.Load() != 1 {
 		t.Errorf("a run without --apply tried %d fetches, want the one for the plan", fetches.Load())
 	}
-	for _, p := range []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.yaml"} {
+	for _, p := range []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json"} {
 		if j.has(p) {
 			t.Errorf("the dry run wrote %s", p)
 		}

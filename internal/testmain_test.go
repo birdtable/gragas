@@ -640,7 +640,7 @@ func TestAnInitCallIsPureByWhatItsNameMeansHere(t *testing.T) {
 	}
 }
 
-// TestAnInitCallIsNotPureWhenAScopeTheCallsFileDoesNotShowHidesItsName (the self-review of PR 1417):
+// TestAnInitCallIsNotPureWhenAScopeTheCallsFileDoesNotShowHidesItsName:
 // each guard of pureCall and pureArg is held by a plant that no other guard can catch alone. A builtin or a
 // package name declared in another file of the package (the check that the package declares nothing of the
 // name); a local that shadows a builtin, or an import, in the init function itself (the check that the name

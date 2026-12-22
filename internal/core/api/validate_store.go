@@ -11,7 +11,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -27,11 +26,7 @@ const TablesEntity = "rulebook tables"
 // closes it. The error is the store's, wrapped, and matches whatever the
 // store's refusal matches.
 func ValidateRulebook(ctx context.Context, s port.Store, files []model.StoreFile) error {
-	checks, err := loadChecks()
-	if err != nil {
-		return fmt.Errorf("validate: %w", err)
-	}
-	rb, err := s.Load(ctx, contract.Tables(), checks, link.StandingDefinitions(), files)
+	rb, err := loadTables(ctx, s, files)
 	if err != nil {
 		return fmt.Errorf("validate: the rulebook does not load: %w", err)
 	}
