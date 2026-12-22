@@ -124,7 +124,11 @@ describe.each(engines)("the page from a file in %s", (name, type) => {
     close = () => browser.close();
     launch = () => browser.newPage();
   });
-  afterAll(() => close());
+  // Chromium can take about 10 s to exit while the release checks run beside
+  // it on macOS (10.2 and 10.5 s measured, then a clean exit). Seen only there,
+  // and the wait inside Chromium isn't identified. Playwright kills a browser
+  // that hasn't left after 30 s, so a close that hangs still fails here.
+  afterAll(() => close(), 30_000);
 
   test("the console allow list is empty", () => {
     expect(baselines).toMatch(/^console_allow: \[\]$/m);

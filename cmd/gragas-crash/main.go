@@ -1,5 +1,5 @@
 // Command gragas-crash is the child the crash-injection journey kills
-// (store.recovery.2, A37, architecture 5.2 and 13). It runs one scripted plan
+// (store.recovery.2, architecture 5.2 and 13). It runs one scripted plan
 // through internal/apply over the real host/fs (apply, recover), or one
 // writing command of the tree as cmd/gragas wires it (run), with
 // the file journal counted; it numbers every boundary between two
@@ -68,7 +68,9 @@ func main() {
 	// given, on every system.
 	os.Exit(term.Main(context.Background(), "gragas-crash", os.Stderr, func(ctx context.Context, args []string) int {
 		if len(args) > 0 && args[0] == "plant" {
-			return plant(args[1:], os.Stdin, &say{w: os.Stderr})
+			// The process ends here, so what the plant holds is not released.
+			_, code := plant(args[1:], os.Stdin, &say{w: os.Stderr})
+			return code
 		}
 		if len(args) > 0 && args[0] == "run" {
 			return runTree(ctx, args[1:], os.Getenv, os.Stdout, os.Stderr)
@@ -277,7 +279,7 @@ func (c child) records(ctx context.Context) int {
 }
 
 // recoverRoot runs a write whose plan changes nothing: the write path rolls
-// back every open record of the root before it plans (A37), and ends done,
+// back every open record of the root before it plans, and ends done,
 // nothing to do. It says the word, each run it settled, and the kind of a
 // failure, one line each, and the cause of a failure on stderr.
 func (c child) recoverRoot(ctx context.Context) int {

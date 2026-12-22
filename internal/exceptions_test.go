@@ -77,7 +77,7 @@ func suppressions(all []source) (lines, bad []string) {
 				}
 				for _, l := range linters {
 					if slices.Contains(banLinters(), l) {
-						bad = append(bad, s.path+": "+c.Text+": a suppression of "+l+" silences a ban; fix the call, or change the ban in the lint source (gragas#1750)")
+						bad = append(bad, s.path+": "+c.Text+": a suppression of "+l+" silences a ban; fix the call, or change the ban in the lint source")
 					}
 				}
 				if serialLinter(names) && !strings.HasPrefix(reason, serialReason) {

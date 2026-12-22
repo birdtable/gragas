@@ -52,7 +52,7 @@ func fetchGitDir() subject {
 func gitProgram() subject {
 	return subject{
 		setting: Setting, name: "git", file: "git", last: hosttrust.Program, cannot: "git cannot be run",
-		setTo:     "the absolute path of git, as `command -v git` prints it",
+		setTo:     "the absolute path of git",
 		installed: "the path of git as installed by the system",
 	}
 }
@@ -62,7 +62,7 @@ func gitProgram() subject {
 func sshProgram() subject {
 	return subject{
 		setting: SSHSetting, name: "ssh", file: "ssh", last: hosttrust.Program, cannot: "nothing is fetched from an ssh:// host",
-		setTo:     "the absolute path of ssh, as `command -v ssh` prints it",
+		setTo:     "the absolute path of ssh",
 		installed: "the path of ssh as installed by the system",
 	}
 }
@@ -109,20 +109,20 @@ func (s subject) missing(why string) error {
 	return &NotReady{r}
 }
 
-// refused is the refusal of a path the check does not pass, with the line
-// that fixes it, or the setting to change when no line does.
-func (s subject) refused(observed, fix string) error {
+// refused is the refusal of a path the check does not pass, with the lines
+// that fix it, one a step, or the setting to change when no line does.
+func (s subject) refused(observed string, fix ...string) error {
 	switch {
-	case fix == "" && s.fix != "":
-		fix = s.fix
-	case fix == "":
-		fix = "set " + s.setting + " in the settings file to " + s.installed
+	case len(fix) == 0 && s.fix != "":
+		fix = []string{s.fix}
+	case len(fix) == 0:
+		fix = []string{"set " + s.setting + " in the settings file to " + s.installed}
 	}
 	not := ", so it is not run"
 	if s.not != "" {
 		not = s.not
 	}
-	r, err := model.NewRefusal(model.Refused, observed+not, nil, fix)
+	r, err := model.NewRefusal(model.Refused, observed+not, nil, fix...)
 	if err != nil {
 		return fmt.Errorf("model new refusal: %w", err)
 	}

@@ -389,7 +389,7 @@ func TestTheEnvAndTheHeldVarsOfTheTaskfile(t *testing.T) {
 		{"a row the file does not set", strings.Replace(real, goflags, "\n", 1), "the table's row env GOFLAGS is not set by the file"},
 		{"a row of a task the file lacks", strings.Replace(real, crash, "\n  crashes:\n", 1), "the table's row tasks.crash.env CRASH_POINTS names a place the file does not have"},
 		{"the browsers path at another folder", strings.Replace(real, vuln, vuln+"    env: {PLAYWRIGHT_BROWSERS_PATH: other/browsers}\n", 1),
-			`tasks.vuln.env.PLAYWRIGHT_BROWSERS_PATH is "other/browsers", not the table's "{{.ROOT_DIR}}/.tools/playwright"`},
+			`tasks.vuln.env.PLAYWRIGHT_BROWSERS_PATH is "other/browsers", not the table's "{{.ROOT_DIR}}/.tools/playwright-1.65.0"`},
 		{"a dotenv in a task", strings.Replace(real, vuln, vuln+"    dotenv: [.env]\n", 1), "tasks.vuln has dotenv"},
 		{"a dotenv at the file", strings.Replace(real, "\nenv:\n", "\ndotenv: [.env]\nenv:\n", 1), "the file has dotenv"},
 	} {

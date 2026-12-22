@@ -936,7 +936,7 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 			t.Errorf("GOFLAGS=%q must be refused before any member: err %v, output %q", flags, err, out)
 		}
 	}
-	for _, plant := range []string{"GOWORK=/work/other.work", "GOWORK=", "GOTOOLCHAIN=local", "GOTOOLCHAIN=", "GOTOOLCHAIN=auto", "GOPROXY=https://example.org", "GOPROXY="} {
+	for _, plant := range []string{"GOWORK=/work/other.work", "GOWORK=", "GOTOOLCHAIN=local", "GOTOOLCHAIN=", "GOTOOLCHAIN=auto", "GOPROXY=https://example.org", "GOPROXY=https://proxy.golang.org,direct", "GOPROXY="} {
 		name, _, _ := strings.Cut(plant, "=")
 		if out, err := run("-mod=readonly", plant); err == nil || !strings.Contains(out, name+" is '") {
 			t.Errorf("%s must be refused before any member: err %v, output %q", plant, err, out)
@@ -1431,7 +1431,7 @@ func TestThePushAndFullTogetherAreThePushBeforeTheCut(t *testing.T) {
 }
 
 // TestFullHoldsTheVulnScanThatLandingRuns: govulncheck left the push for full, and
-// landing runs full before main (supply.scans.7, which rulebook#55 put in the contract's full tier).
+// landing runs full before main (supply.scans.7 puts it in the contract's full tier).
 // landingProblems holds that landing calls full; this holds that vuln is among full's members,
 // and that vuln gone, or moved back to the push, is red.
 func TestFullHoldsTheVulnScanThatLandingRuns(t *testing.T) {
@@ -2193,6 +2193,7 @@ func vetHalvesProblem(cross, a, b []string) string {
 // go test's from the test binary's start, so at one value hatch ends a hung run before go test prints its
 // stacks.
 func timeoutProblems(taskfile string) []string {
+	scanTimeout := regexp.MustCompile(`--timeout [0-9]+m\b`)
 	var bad []string
 	minutes := map[string]int{}
 	for _, name := range []string{"TEST_TIMEOUT", "HATCH_TIMEOUT"} {
@@ -2211,8 +2212,12 @@ func timeoutProblems(taskfile string) []string {
 		if strings.HasPrefix(l, "#") {
 			continue
 		}
-		// hatch's own --timeout is the one other, held above.
+		// hatch tests' own --timeout is held above, and the one of hatch secrets
+		// bounds a scan, which runs no test.
 		l = strings.ReplaceAll(l, "--timeout {{.HATCH_TIMEOUT}}", "")
+		if strings.Contains(l, "hatch{{exeExt}} secrets ") {
+			l = scanTimeout.ReplaceAllString(l, "")
+		}
 		// The package list a run takes is no run.
 		runs := strings.Contains(l, "go test ") || (strings.Contains(l, "hatch{{exeExt}} tests ") && !strings.Contains(l, "hatch{{exeExt}} tests packages "))
 		if runs && !strings.Contains(l, "-timeout {{.TEST_TIMEOUT}}") {
@@ -2326,6 +2331,9 @@ func TestEveryGoTestOfTheGateCarriesTheOneTimeout(t *testing.T) {
 	if len(timeoutProblems(text+"\n      - go test -timeout 5m ./internal\n")) == 0 {
 		t.Error("a go test line with a -timeout of its own is not red")
 	}
+	if len(timeoutProblems(text+"\n      - hatch{{exeExt}} budget --timeout 40m\n")) == 0 {
+		t.Error("a --timeout of a command that is no hatch secrets is not red")
+	}
 	if len(timeoutProblems(strings.Replace(text, "  TEST_TIMEOUT: ", "  TEST_TIMEOUT_X: ", 1))) == 0 {
 		t.Error("a Taskfile with no TEST_TIMEOUT is not red")
 	}
@@ -2435,7 +2443,7 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	}
 	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools"
 	if got := varLine(read(t, "Taskfile.yml"), "NO_RACE_PUSH"); got != noRace {
-		t.Errorf("NO_RACE_PUSH is %q, not the groups over #1194's line, %s", got, noRace)
+		t.Errorf("NO_RACE_PUSH is %q, not the groups over gate/race-push.txt's line, %s", got, noRace)
 	}
 	for name, plant := range map[string][2]string{
 		"the heavy list left out of the race run":   {"tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}", "tests packages {{.NO_RACE_PUSH}} {{.HEAVY}}"},
@@ -2564,7 +2572,7 @@ func noRacePushProblems(times string, groups, list []string) []string {
 		measured[f[0]] = v
 	}
 	if line != 15 {
-		problems = append(problems, fmt.Sprintf("gate/race-push.txt: the line is %v, not #1194's 15 seconds", line))
+		problems = append(problems, fmt.Sprintf("gate/race-push.txt: the line is %v, not the 15 seconds a group may take under -race at push", line))
 	}
 	var want []string
 	for _, g := range groups {

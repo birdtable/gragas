@@ -40,6 +40,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -159,7 +160,7 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 	}
 	s.keep(name, held)
 	return model.Scratch{
-		Dir: filepath.ToSlash(dir), Level: p.Level,
+		Dir: filepath.ToSlash(dir), Root: model.Root(filepath.ToSlash(dir)), Level: p.Level,
 		Seconds: or(p.Seconds, Seconds), MemoryMiB: p.MemoryMiB,
 		Linked: p.Resolve.Dir,
 	}, nil
@@ -517,10 +518,10 @@ func untrusted(dir string, err error) error {
 	if !ok {
 		return err
 	}
-	if u.Fix == hosttrust.MountFix {
+	if slices.Equal(u.Fix, []string{hosttrust.MountFix}) {
 		err = errors.Join(err, trust.ErrMount)
 	}
-	return refusedBy(fmt.Sprintf("%s, the cache folder scratch folders are made in, is not trusted: %s: %s", dir, u.Observed, u.Fix), err)
+	return refusedBy(u.Said(fmt.Sprintf("%s, the cache folder scratch folders are made in, is not trusted: %s", dir, u.Observed)), err)
 }
 
 // make makes base, and each folder above it that is missing, once every
@@ -597,7 +598,7 @@ func owned(path string, fi fs.FileInfo, mounts []string) (err error) {
 	}
 	if err := hosttrust.Held(f, trust.Folder, mounts); err != nil {
 		if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-			return refusedBy(fmt.Sprintf("%s, where scratch folders are made, is judged with a mount gragas cannot trust: %s: %s", path, u.Observed, u.Fix), err)
+			return refusedBy(u.Said(fmt.Sprintf("%s, where scratch folders are made, is judged with a mount gragas cannot trust: %s", path, u.Observed)), err)
 		}
 		return unheld(path, err)
 	}

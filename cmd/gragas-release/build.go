@@ -5,8 +5,10 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -133,6 +135,24 @@ func publishNotes(tc toolchain, req buildRequest) (string, error) {
 	return notes, nil
 }
 
+// removeFolder removes dir and everything beneath it through go-files'
+// confine. A folder that is not there, or whose parent is not, is no error.
+func removeFolder(dir string) (err error) {
+	dir = filepath.Clean(dir)
+	root, err := os.OpenRoot(filepath.Dir(dir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open the folder of %s: %w", dir, err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	if err := confine.RemoveAll(root, filepath.Base(dir)); err != nil {
+		return fmt.Errorf("remove %s: %w", dir, err)
+	}
+	return nil
+}
+
 // cleanClones empties dir and makes in it a and b, two clones of repo's
 // common git folder with no hard links into it, each with repo's HEAD checked
 // out detached and its sources held to plain files (sourcesStep).
@@ -145,7 +165,7 @@ func cleanClones(ctx context.Context, tc toolchain, repo, dir string, out *say.S
 	if err != nil {
 		return err
 	}
-	if err := os.RemoveAll(dir); err != nil {
+	if err := removeFolder(dir); err != nil {
 		return fmt.Errorf("empty clone folder: %w", err)
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {

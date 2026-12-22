@@ -11,6 +11,8 @@ type Dependency struct {
 	Name      string
 	Version   string
 	Ecosystem string
+	// Manifest is the path of the file that names it.
+	Manifest string
 }
 
 // Facts are what a project shows, read once: the paths of its files, slash
@@ -119,4 +121,74 @@ func (m Matchers) evidence(i int, f Facts) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// Rows are the rows of the project's tables (contract.ProjectTables). They are
+// made again from the project's files and are never written as truth.
+type Rows struct {
+	Packages    []PackageRow
+	Files       []FileRow
+	FileTags    []FileTagRow
+	PackageTags []PackageTagRow
+}
+
+// A PackageRow is a row of packages. Its number is the database's, which
+// numbers the rows in their order, so no line holds it.
+type PackageRow struct {
+	ID   int64  `json:"-"`
+	Path string `json:"path"`
+}
+
+// A FileRow is a row of files.
+type FileRow struct {
+	Path    string `json:"path"`
+	Package int64  `json:"package_id"`
+}
+
+// A FileTagRow is a row of file_tags.
+type FileTagRow struct {
+	Path     string `json:"path"`
+	Tag      string `json:"tag_id"`
+	Matcher  int64  `json:"matcher_id"`
+	Evidence string `json:"evidence"`
+}
+
+// A PackageTagRow is a row of package_tags.
+type PackageTagRow struct {
+	Package  int64  `json:"package_id"`
+	Tag      string `json:"tag_id"`
+	Matcher  int64  `json:"matcher_id"`
+	Evidence string `json:"evidence"`
+}
+
+// Rows are the facts of a project of pkgs as rows: each file in its nearest
+// package with the tags the path matchers give it, and each package's tags
+// from its own files, its own manifests' dependencies and what it declares.
+// The paths of f are from the project's root, as the matchers' patterns are.
+func (m Matchers) Rows(pkgs []Package, f Facts) Rows {
+	var out Rows
+	for _, t := range m.Tag(Facts{Paths: f.Paths}).Files {
+		out.FileTags = append(out.FileTags, FileTagRow(t))
+	}
+	for _, p := range f.Paths {
+		out.Files = append(out.Files, FileRow{Path: p, Package: packageOf(pkgs, p)})
+	}
+	for _, pkg := range pkgs {
+		out.Packages = append(out.Packages, PackageRow{ID: pkg.ID, Path: pkg.Path})
+		own := Facts{Declared: pkg.Tags}
+		for _, p := range f.Paths {
+			if packageOf(pkgs, p) == pkg.ID {
+				own.Paths = append(own.Paths, p)
+			}
+		}
+		for _, d := range f.Dependencies {
+			if packageOf(pkgs, d.Manifest) == pkg.ID {
+				own.Dependencies = append(own.Dependencies, d)
+			}
+		}
+		for _, t := range m.Tag(own).Packages {
+			out.PackageTags = append(out.PackageTags, PackageTagRow{Package: pkg.ID, Tag: t.Tag, Matcher: t.Matcher, Evidence: t.Evidence})
+		}
+	}
+	return out
 }

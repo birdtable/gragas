@@ -846,9 +846,9 @@ func treePlacing(t *testing.T, open opener, name string, place func(port.Tree, m
 	})
 }
 
-// refuser is the refusal of an owned read: why it is refused and the line
-// that fixes it.
+// refuser is the refusal of an owned read: why it is refused and the lines
+// that fix it, one a step.
 type refuser interface {
 	error
-	Refusal() (why, fix string)
+	Refusal() (why string, fix []string)
 }

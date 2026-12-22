@@ -37,7 +37,7 @@ func (noTOML) Read([]byte) (map[string]any, error) { return nil, nil }
 
 const (
 	pinFile = ".gragas/pin.json"
-	pinBody = `{"format":1,"parts":["go"],"rulebook":"example","source":"book"}` + "\n"
+	pinBody = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
 	gitFile = "gitdir: x\n"
 )
 

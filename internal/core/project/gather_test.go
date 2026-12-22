@@ -25,7 +25,10 @@ func TestGatherGivesTheFilesAndTheDependenciesOfEachManifest(t *testing.T) {
 	if want := []string{"go.mod", "main.go", "web/package.json"}; !slices.Equal(got.Paths, want) {
 		t.Errorf("paths = %v, want %v", got.Paths, want)
 	}
-	want := []project.Dependency{{Name: "github.com/a/b", Version: "v1.2.3", Ecosystem: "go"}, {Name: "react", Version: "^18", Ecosystem: "node"}}
+	want := []project.Dependency{
+		{Name: "github.com/a/b", Version: "v1.2.3", Ecosystem: "go", Manifest: "go.mod"},
+		{Name: "react", Version: "^18", Ecosystem: "node", Manifest: "web/package.json"},
+	}
 	if !slices.Equal(got.Dependencies, want) {
 		t.Errorf("dependencies = %v, want %v", got.Dependencies, want)
 	}

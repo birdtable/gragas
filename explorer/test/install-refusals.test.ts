@@ -141,7 +141,7 @@ interface Run {
 
 // install runs pnpm install in a fresh project against a registry that serves the
 // fixture package at ageDays. With a lock the project starts from it and pnpm is
-// held to it (--frozen-lockfile), as make explorer-deps does. Both the store and
+// held to it (--frozen-lockfile), as task tools-pnpm does. Both the store and
 // pnpm's metadata cache live in the project, so no run reads another's; a port
 // may be named to serve on, which a run on a reused address then shares, and a
 // cache to share between runs of one lock's lineage.

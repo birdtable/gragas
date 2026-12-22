@@ -28,12 +28,12 @@ type longRuns struct {
 	} `json:"jobs"`
 }
 
-// releaseRowSystems is where the nightly runs each release row, by task: the tier whole on Linux alone, its two halves on Windows
-// and the Apple-silicon macOS pool (never the Intel pool), and the release build as a dry run on Linux. An entry with no systems
+// releaseRowSystems is where the nightly runs each release row, by task: the tier whole on Linux alone, its three parts on Windows
+// and the Apple-silicon macOS pool (never the Intel pool). An entry with no systems
 // runs on ubuntu-latest alone, so a row that loses its systems silently drops the tier from Windows and macOS.
 func releaseRowSystems() map[string][]string {
 	apple := []string{"windows-latest", "macos-latest"}
-	return map[string][]string{"ci-release": nil, "ci-release-tests": apple, "ci-release-checks": apple, "ci-release-dry-run": nil}
+	return map[string][]string{"ci-release": nil, "ci-release-tests": apple, "ci-release-heavy": apple, "ci-release-checks": apple}
 }
 
 // nightlyEntries are the extra-checks entries of the nightly call of a long-runs.yml.
@@ -90,7 +90,7 @@ type releaseTfTask struct {
 	Deps []json.RawMessage `json:"deps"`
 }
 
-// releaseLeaves are the tasks release-body, or one half of the tier, runs: the lists named in lists are expanded into their members.
+// releaseLeaves are the tasks release-body, or one part of the tier, runs: the lists named in lists are expanded into their members.
 func releaseLeaves(tasks map[string]releaseTfTask, name string, lists map[string]bool) map[string]int {
 	out := map[string]int{}
 	var walk func(n string)
@@ -113,36 +113,38 @@ func releaseLeaves(tasks map[string]releaseTfTask, name string, lists map[string
 	return out
 }
 
-// releaseHalvesProblems is what is wrong with the two halves of the release tier against release-body, which the Linux row runs whole:
-// a task of release-body that neither half runs, one a half runs that release-body does not (gate-build, which a half builds the
-// gate with, aside), and a member of release-members that both halves run or one runs twice. Without it a member added to release-members
-// and to no half drops out of the Windows and macOS runs, red nowhere.
-func releaseHalvesProblems(tasks map[string]releaseTfTask) []string {
+// releasePartsProblems is what is wrong with the three parts of the release tier against release-body, which the Linux row runs whole:
+// a task of release-body that no part runs, one a part runs that release-body does not (gate-build, which a part builds the
+// gate with, aside), and a member of release-members that the parts do not run exactly once. Without it a member added to release-members
+// and to no part drops out of the Windows and macOS runs, red nowhere.
+func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 	var out []string
 	lists := map[string]bool{"release-members": true, "release-tests-members": true, "release-checks-members": true}
 	body := releaseLeaves(tasks, "release-body", lists)
-	tests := releaseLeaves(tasks, "release-tests-part", lists)
-	checks := releaseLeaves(tasks, "release-checks-part", lists)
-	delete(tests, "gate-build")
-	delete(checks, "gate-build")
-	for task := range body {
-		if tests[task] == 0 && checks[task] == 0 {
-			out = append(out, task+" is run by release-body but by neither half of the tier")
-		}
-	}
-	for _, half := range []struct {
-		name string
-		got  map[string]int
-	}{{"release-tests-part", tests}, {"release-checks-part", checks}} {
-		for task := range half.got {
+	parts := map[string]map[string]int{}
+	for _, name := range []string{"release-tests-part", "release-heavy-part", "release-checks-part"} {
+		parts[name] = releaseLeaves(tasks, name, lists)
+		delete(parts[name], "gate-build")
+		for task := range parts[name] {
 			if body[task] == 0 {
-				out = append(out, task+" is run by "+half.name+" but not by release-body")
+				out = append(out, task+" is run by "+name+" but not by release-body")
 			}
 		}
 	}
+	runs := func(task string) (n int) {
+		for _, got := range parts {
+			n += got[task]
+		}
+		return n
+	}
+	for task := range body {
+		if runs(task) == 0 {
+			out = append(out, task+" is run by release-body but by no part of the tier")
+		}
+	}
 	for task := range releaseLeaves(tasks, "release-members", lists) {
-		if n := tests[task] + checks[task]; n != 1 {
-			out = append(out, "member "+task+" of release-members is run "+strconv.Itoa(n)+" times by the two halves, not once")
+		if n := runs(task); n != 1 {
+			out = append(out, "member "+task+" of release-members is run "+strconv.Itoa(n)+" times by the parts, not once")
 		}
 	}
 	slices.Sort(out)
@@ -151,11 +153,11 @@ func releaseHalvesProblems(tasks map[string]releaseTfTask) []string {
 
 // releaseCallLimitProblems is what is wrong with how the ci-release* tasks hold CI's call limit: each sets CALL_LIMIT on the task and
 // hands it to gate/ci-release.sh as its third argument, and the script runs the tier with that argument, not a limit of its own.
-// callLimitTaskfileProblems reads only the whole tier's call (`{{.TASK_EXE}} release`); the halves name no task it knows.
+// callLimitTaskfileProblems reads only the whole tier's call (`{{.TASK_EXE}} release`); the parts name no task it knows.
 func releaseCallLimitProblems(taskfile, script string) []string {
 	var out []string
 	tasks := callLimitTasks(taskfile)
-	for _, name := range []string{"ci-release", "ci-release-tests", "ci-release-checks"} {
+	for _, name := range []string{"ci-release", "ci-release-tests", "ci-release-heavy", "ci-release-checks"} {
 		lines := tasks[name]
 		if !slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, "CALL_LIMIT: "+ciCallLimit) }) {
 			out = append(out, "task "+name+" does not set CALL_LIMIT: "+ciCallLimit)
@@ -172,10 +174,10 @@ func releaseCallLimitProblems(taskfile, script string) []string {
 	return out
 }
 
-var fullShaCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@[0-9a-f]{40}$`)
+var nightlyCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@main$`)
 
 // longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
-// not go-nightly at a full commit or whose job is not named nightly (the name the release's vulnerability read
+// not go-nightly at main or whose job is not named nightly (the name the release's vulnerability read
 // takes, "nightly / deps"), a job the report does not read, or a token with more than its job needs.
 func longRunsProblems(w longRuns) []string {
 	var out []string
@@ -189,8 +191,8 @@ func longRunsProblems(w longRuns) []string {
 	}
 	if nightly, ok := w.Jobs["nightly"]; !ok {
 		out = append(out, "it has no job named nightly, so the release's vulnerability read finds no job \"nightly / deps\"")
-	} else if !fullShaCall.MatchString(nightly.Uses) {
-		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at a full commit: "+nightly.Uses)
+	} else if !nightlyCall.MatchString(nightly.Uses) {
+		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at main: "+nightly.Uses)
 	}
 	report, ok := w.Jobs["report"]
 	if !ok {
@@ -221,9 +223,9 @@ func longRunsProblems(w longRuns) []string {
 }
 
 // TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it runs off
-// the hour, its call is go-nightly at a full commit in a job named nightly, every job's result reaches the
+// the hour, its call is go-nightly at main in a job named nightly, every job's result reaches the
 // report, and only the report may write issues and actions (its keeper enables the workflow each night).
-// Plants: a schedule on the hour, a call at main, the job renamed, a job the report leaves out, a write token
+// Plants: a schedule on the hour, a call at a tag, the job renamed, a job the report leaves out, a write token
 // on the call, and a report that runs on a dispatch.
 func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	t.Parallel()
@@ -238,10 +240,10 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	}
 	for _, plant := range []struct{ name, from, to string }{
 		{"a release row gone", `{"task": "ci-release-tests"`, `{"task": "ci-release-tests-gone"`},
-		{"the tests half without its systems", `"ci-release-tests", "systems": ["windows-latest", "macos-latest"], `, `"ci-release-tests", `},
-		{"the checks half on the Intel pool", `"ci-release-checks", "systems": ["windows-latest", "macos-latest"]`, `"ci-release-checks", "systems": ["windows-latest", "macos-latest", "macos-26-intel"]`},
+		{"the tests part without its systems", `"ci-release-tests", "systems": ["windows-latest", "macos-latest"], `, `"ci-release-tests", `},
+		{"the checks part on the Intel pool", `"ci-release-checks", "systems": ["windows-latest", "macos-latest"]`, `"ci-release-checks", "systems": ["windows-latest", "macos-latest", "macos-26-intel"]`},
 		{"the whole tier on Windows too", `{"task": "ci-release", "timeout": 60}`, `{"task": "ci-release", "systems": ["ubuntu-latest", "windows-latest"], "timeout": 60}`},
-		{"a row given twice", `{"task": "ci-release-dry-run", "timeout": 12}`, `{"task": "ci-release-dry-run", "timeout": 12}, {"task": "ci-release-dry-run", "timeout": 12}`},
+		{"a row given twice", `{"task": "ci-release", "timeout": 60}`, `{"task": "ci-release", "timeout": 60}, {"task": "ci-release", "timeout": 60}`},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
 		if planted == text {
@@ -254,7 +256,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	}
 	for _, plant := range []struct{ name, from, to string }{
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
-		{"a call at main", "go-nightly.yml@c02d902165131e1cb1ce12402c23ffdb8204e865", "go-nightly.yml@main"},
+		{"a call at a tag", "go-nightly.yml@main", "go-nightly.yml@v1"},
 		{"the job renamed", "  nightly:\n", "  night:\n"},
 		{"a job the report leaves out", "needs: [nightly, release-dry-run]", "needs: [nightly]"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
@@ -399,11 +401,11 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 	}
 }
 
-// TestTheReleaseTierHalvesAreTheReleaseBody holds the two halves the night's Windows and macOS rows run to the whole tier the
-// Linux row runs: every task of release-body is run by a half, a half runs nothing release-body does not, and each member of
-// release-members is run by exactly one half. Plants: a member left out of each half, a member in both, a task only a half runs
-// and the self-check left out. Risk: a member added to release-members and to no half, which Windows and macOS then never run.
-func TestTheReleaseTierHalvesAreTheReleaseBody(t *testing.T) {
+// TestTheReleaseTierPartsAreTheReleaseBody holds the three parts the night's Windows and macOS rows run to the whole tier the
+// Linux row runs: every task of release-body is run by a part, a part runs nothing release-body does not, and each member of
+// release-members is run by exactly one part. Plants: a member left out of each part, a member in two, a task only a part runs
+// and the self-check left out. Risk: a member added to release-members and to no part, which Windows and macOS then never run.
+func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	t.Parallel()
 	taskfile := read(t, "Taskfile.yml")
 	parse := func(text string) map[string]releaseTfTask {
@@ -413,24 +415,25 @@ func TestTheReleaseTierHalvesAreTheReleaseBody(t *testing.T) {
 		ciDocInto(t, text, &tf)
 		return tf.Tasks
 	}
-	for _, p := range releaseHalvesProblems(parse(taskfile)) {
+	for _, p := range releasePartsProblems(parse(taskfile)) {
 		t.Error(p)
 	}
-	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached\n      - task: gate-tests\n      - task: test-heavy\n      - task: pty\n"
+	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached\n      - task: gate-tests\n      - task: pty\n"
 	const checksMembers = "  release-checks-members:\n    internal: true\n    deps:\n      - task: push-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: full-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: names\n      - task: secrets-full\n"
 	for _, plant := range []struct{ name, from, to string }{
-		{"a member left out of the tests half", testsMembers, strings.Replace(testsMembers, "      - task: pty\n", "", 1)},
-		{"a member left out of the checks half", checksMembers, strings.Replace(checksMembers, "      - task: secrets-full\n", "", 1)},
-		{"a member in both halves", testsMembers, testsMembers + "      - task: names\n"},
-		{"a task only the checks half runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
-		{"the self-check left out of the checks half", "      - task: release-checks-members\n      - task: self-check\n", "      - task: release-checks-members\n"},
+		{"a member left out of the tests part", testsMembers, strings.Replace(testsMembers, "      - task: pty\n", "", 1)},
+		{"a member left out of the checks part", checksMembers, strings.Replace(checksMembers, "      - task: secrets-full\n", "", 1)},
+		{"the heavy part left out", "      - task: test-heavy\n\n  release-checks-part:", "\n  release-checks-part:"},
+		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
+		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
+		{"the self-check left out of the checks part", "      - task: release-checks-members\n      - task: self-check\n", "      - task: release-checks-members\n"},
 	} {
 		planted := strings.Replace(taskfile, plant.from, plant.to, 1)
 		if planted == taskfile {
 			t.Errorf("plant %q changes nothing: its text is gone from Taskfile.yml", plant.name)
 			continue
 		}
-		if len(releaseHalvesProblems(parse(planted))) == 0 {
+		if len(releasePartsProblems(parse(planted))) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
 		}
 	}
@@ -438,7 +441,7 @@ func TestTheReleaseTierHalvesAreTheReleaseBody(t *testing.T) {
 
 // TestTheReleaseRowsHoldCILimitOfACall holds the night's release targets to the call limit CI sets: each ci-release* task sets
 // CALL_LIMIT and hands it to gate/ci-release.sh, which runs the tier with it. callLimitTaskfileProblems sees the whole tier's call
-// alone, so the halves are read here. Plants: a task without the limit, one that does not hand it down, a script with a limit of its own.
+// alone, so the parts are read here. Plants: a task without the limit, one that does not hand it down, a script with a limit of its own.
 func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 	t.Parallel()
 	taskfile, script := read(t, "Taskfile.yml"), read(t, "gate/ci-release.sh")
@@ -446,8 +449,9 @@ func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 		t.Error(p)
 	}
 	for _, plant := range []struct{ name, tf, sh string }{
-		{"the tests half sets no limit", strings.Replace(taskfile, "    desc: half the release tier, the tests, as the night's extra check on Windows and macOS\n    vars: {CALL_LIMIT: 4m0s}\n", "    desc: half the release tier, the tests, as the night's extra check on Windows and macOS\n", 1), script},
-		{"the checks half hands none down", strings.Replace(taskfile, "checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "checks", 1), script},
+		{"the tests part sets no limit", strings.Replace(taskfile, "    desc: a part of the release tier, the tests, as the night's extra check on Windows and macOS\n    vars: {CALL_LIMIT: 4m0s}\n", "    desc: a part of the release tier, the tests, as the night's extra check on Windows and macOS\n", 1), script},
+		{"the heavy part hands none down", strings.Replace(taskfile, "heavy CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "heavy", 1), script},
+		{"the checks part hands none down", strings.Replace(taskfile, "checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "checks", 1), script},
 		{"the whole tier hands none down", strings.Replace(taskfile, "release CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "release", 1), script},
 		{"a script with a limit of its own", taskfile, strings.Replace(script, `NAMES_NOT_ASKED=1 "$limit"`, "NAMES_NOT_ASKED=1 CALL_LIMIT=4m0s", 1)},
 	} {

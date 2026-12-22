@@ -43,3 +43,26 @@ func TestLintAndLintDiffReadEveryPackageWithCgoOn(t *testing.T) {
 		}
 	}
 }
+
+// cgoBuildProblems is what is wrong with the build task: cmd/gragas imports
+// DuckDB, which has no build without cgo.
+func cgoBuildProblems(section string) []string {
+	if !strings.Contains(section, "CGO_ENABLED=1 go build") || strings.Contains(section, "CGO_ENABLED=0") {
+		return []string{"the build does not run with cgo on"}
+	}
+	return nil
+}
+
+// TestTheBuildTaskBuildsWithCgoOn holds build, a member of the release tier, to
+// cgo on. Planted failure: the build turned back to cgo off.
+func TestTheBuildTaskBuildsWithCgoOn(t *testing.T) {
+	t.Parallel()
+	section := taskSection(t, "build")
+	if got := cgoBuildProblems(section); len(got) != 0 {
+		t.Errorf("build: %q", got)
+	}
+	plant := strings.Replace(section, "CGO_ENABLED=1 go build", "CGO_ENABLED=0 go build", 1)
+	if got := cgoBuildProblems(plant); len(got) != 1 {
+		t.Errorf("the plant of cgo off is read as %q, want one problem", got)
+	}
+}

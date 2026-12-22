@@ -50,9 +50,11 @@
 # install, not a digest: tools-check reads the lockfile pnpm wrote when it
 # installed, tools/.node/node_modules/.pnpm/lock.yaml, and refuses the tree
 # when that is not tools/.node/pnpm-lock.yaml, or is missing (gragas-dev
-# tools-check --pnpm). The sha256 each node tool still carries below is read
-# by no check of the tree: tests want every tool pinned on Windows or saying
-# why not, and the prettier preset's test reads prettier's, so the pins stay.
+# tools-check --pnpm). The sha256 of a node tool below is of its installed
+# package folder (a line for each file, its sha256 and path, node_modules left
+# out), the same on every system since the files are the package's own, and
+# tools-check --pnpm holds the folder to it; a version bump measures it again,
+# from the refusal, which names both.
 # task tools installs from pnpm's
 # store when it holds every package, with no network.
 #
@@ -227,13 +229,13 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.26.1), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.19.7 requires; v0.19.7's go.mod
-  # is v0.19.6's, v0.19.6's was v0.19.5's, v0.19.5's was v0.19.4's, and v0.19.4's was v0.19.3's. It prints no version through a flag, so the build info is the read-back.
+  # carries the go-proc (v0.33.0), go-files (v0.22.0) and go-gitrun (v0.3.9) that hatch v0.21.0 requires. It prints no
+  # version through a flag, so the build info is the read-back.
   # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.19.7's four sums were built on darwin/arm64 with the stated build, twice for each platform (the second with -a), the
-  # two alike: darwin/arm64 is built here, and linux/amd64, linux/arm64 and darwin/amd64 are built across from it; no run on
-  # those systems measured its own. Since v0.19.3 hatch leak
+  # v0.21.0's four sums were built on linux/amd64 with the stated build, twice for each platform (the second with -a), the
+  # two alike: linux/amd64 is built here, and linux/arm64, darwin/arm64 and darwin/amd64 are built across from it; no run on
+  # those systems measured its own. The same build of v0.19.7 gave the linux/amd64 sum this row held. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
   # so a plugin bundle past the 4 MiB cap of the diff read is read whole and needs no .hatch-exempt entry; a binary past
   # 60 MiB is refused. Since v0.19.4 hatch leak reads .hatch-exempt-email from the base ref: an entry is the sha256 of one
@@ -247,20 +249,23 @@ tools:
   # and refuses only a finding that touches an added line, so the file's own key lines no longer read as a secret, and
   # hatch leak takes --secrets-config.
   # Since v0.19.7 the secrets scan's report handling is hardened.
+  # Since v0.20.0 the patch the scan counts commits from has no bound on its size.
+  # Since v0.21.0 hatch secrets and hatch leak give gitleaks the size past which it skips a file (--max-target-megabytes, 0 for
+  # none), and --tree reads each tracked file as it is on disk, whatever the repository's settings or attributes say.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.19.7
+    version: v0.21.0
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: ada42d7bcced8b79e2042e44425be0fd8caa57af0bc0562d17a5076e1b3263fd}
-      darwin/amd64: {sha256: 135e946927bd80490825f1c6cdd15cbb3494ba87cd6674a756ad7a8921bc5575}
-      linux/amd64: {sha256: 7342c46630b6694ae83522f6bf4265c73d9bf9c866d43b474d19d93a72879052}
-      linux/arm64: {sha256: 9a44a312d9f43ade8520a4927a41f9fb1bad687abf0349cb4f8d6bcffc3deaa5}
+      darwin/arm64: {sha256: 0da110262dad84a06fa54a547a5fd19ad32dfdabe7839c6058a814c519e45ce2}
+      darwin/amd64: {sha256: bbcbfeb5cad0c0505e3ebd4c1c3173fa74eee39cc593d67dc57c5473e8257024}
+      linux/amd64: {sha256: 7d21ae32764f52663fd64e26bec72a101c9a671a0db48a4e0d66102cd87226dd}
+      linux/arm64: {sha256: ffa055277042de51031c563ee1062f3491721dbcc716652fe3aade604191843e}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
@@ -518,11 +523,11 @@ tools:
     run: [--version]
     says: "v10.13.0"
     platforms:
-      darwin/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      darwin/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      windows/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
+      darwin/amd64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      darwin/arm64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      linux/amd64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      linux/arm64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
+      windows/amd64: {sha256: a1663af3f80b36b6c03cbfad7acc62f99107d91de6e6a41a7cdb84e57ece272b}
 
   - id: tsc
     why: the TypeScript compiler whose adapter reads its shown config and its diagnostics, at the version the explorer's lockfile holds
@@ -534,11 +539,11 @@ tools:
     run: [--version]
     says: "Version 6.0.3"
     platforms:
-      darwin/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      darwin/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      windows/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
+      darwin/amd64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      darwin/arm64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      linux/amd64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      linux/arm64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
+      windows/amd64: {sha256: 000d09d6705f24e9892918173d4ca1430dbcc6b6e7e4df29f3b76983ca7d9126}
 
   - id: prettier
     why: the format check of the explorer and the boards generators, run with its default options and read-only
@@ -550,11 +555,11 @@ tools:
     run: [--version]
     says: "3.9.10"
     platforms:
-      darwin/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      darwin/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      linux/arm64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
-      windows/amd64: {sha256: cce95fa610972510b8eed0493ac9978c1709a15f1b57189dde438c3aa6a82bd2}
+      darwin/amd64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      darwin/arm64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      linux/amd64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      linux/arm64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
+      windows/amd64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
 
 expected:
   - {id: git, setting: programs.git, why: "History and Remote: every read of a repository and the two writes release makes"}
@@ -562,7 +567,7 @@ expected:
 # The browsers Vitest's browser mode starts, Chromium's headless shell, its
 # ffmpeg and WebKit. Playwright's own `playwright install`, run by
 # the pinned node at the version explorer/pnpm-lock.yaml holds, places them in
-# .tools/playwright, and there is no unpacker of our own. Neither the CDN nor
+# .tools/playwright-<version>, and there is no unpacker of our own. Neither the CDN nor
 # the npm package publishes a checksum, so the pin is the tree digest
 # (go-files treesum, a link kept only when its target stays inside the folder)
 # of the folder as first fetched over https and measured here: a first-fetch
@@ -586,7 +591,9 @@ browsers:
     # Measured off its system, by one session: two fresh fetches on darwin/arm64 of the
     # ubuntu26.04-x64 builds (PLAYWRIGHT_HOST_PLATFORM_OVERRIDE), each into an empty folder,
     # printed this digest. CI's landing job refuses any other tree on Linux.
-    linux/amd64: {tree: browsers2:942a55120ea2913e2b6607d095a5b81b997dc14cf2aad33f1cb373a69f1559a6}
+    # host names those builds: the install passes it to Playwright, so another Linux (Debian 13,
+    # which Playwright hands its own WebKit) fetches the pinned tree.
+    linux/amd64: {tree: browsers2:942a55120ea2913e2b6607d095a5b81b997dc14cf2aad33f1cb373a69f1559a6, host: ubuntu26.04-x64}
     linux/arm64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
     windows/amd64: {unmeasured: "no session of that system has run the install, so no tree was measured"}
 

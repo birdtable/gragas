@@ -179,7 +179,7 @@ func TestAFetchSourceIsHeldToAGitDirGitOpensAsItIs(t *testing.T) {
 					as = fetchGitDir()
 				}
 				u := walked(t, as, filepath.Join(s.book, c.gitDir))
-				says, hint = u.Observed, u.Fix
+				says, hint = u.Observed, strings.Join(u.Fix, "\n")
 				fixed = r != nil && r.Hint() == hint
 			} else {
 				says = c.says(s)
@@ -208,7 +208,7 @@ func TestEachAnswerOfTheWalkIsTheAdaptersOwn(t *testing.T) {
 	t.Parallel()
 	g := &Git{cfg: Config{Run: "run-1"}}
 	const chown = "sudo chown -h root '/repo/book'"
-	owned := &hosttrust.Unsafe{Observed: "the source at /repo/book: /repo/book is owned by uid:4242, which is not trusted here", Fix: chown, Owned: true}
+	owned := &hosttrust.Unsafe{Observed: "the source at /repo/book: /repo/book is owned by uid:4242, which is not trusted here", Fix: []string{chown}, Owned: true}
 	for _, c := range []struct {
 		name string
 		s    subject
@@ -217,7 +217,7 @@ func TestEachAnswerOfTheWalkIsTheAdaptersOwn(t *testing.T) {
 	}{
 		{"another account's source", fetchSource(), owned, "fetch from a mirror this account or root owns"},
 		{"another account's git", gitProgram(), owned, chown},
-		{"a source others can write", fetchSource(), &hosttrust.Unsafe{Observed: "x", Fix: "chmod go-w '/repo/book'"}, "chmod go-w '/repo/book'"},
+		{"a source others can write", fetchSource(), &hosttrust.Unsafe{Observed: "x", Fix: []string{"chmod go-w '/repo/book'"}}, "chmod go-w '/repo/book'"},
 		{"a git the walk has no fix for", gitProgram(), &hosttrust.Unsafe{Observed: "x"}, "set programs.git in the settings file to the path of git as installed"},
 	} {
 		_, err := g.answered(c.s, "/repo/book", "", c.err)
@@ -239,6 +239,26 @@ func TestEachAnswerOfTheWalkIsTheAdaptersOwn(t *testing.T) {
 	}
 	if got, err := g.answered(gitProgram(), "/x/git", "/y/git", nil); err != nil || got != "/y/git" {
 		t.Errorf("a pass: %q, %v, want /y/git", got, err)
+	}
+}
+
+// TestAMissingProgramsFixIsWordsEverySystemReads: a program no setting names
+// is not ready with the setting to set, and the fix gives no shell command to
+// find the path with: `command -v` is no command of Windows. Planted
+// failure: the command put back.
+func TestAMissingProgramsFixIsWordsEverySystemReads(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		s    subject
+		want string
+	}{
+		{gitProgram(), "set programs.git in the settings file to the absolute path of git"},
+		{sshProgram(), "set programs.ssh in the settings file to the absolute path of ssh"},
+	} {
+		err := c.s.missing("is not set")
+		if nr, ok := errors.AsType[*NotReady](err); !ok || nr.Hint() != c.want {
+			t.Errorf("%s: %v, want not ready with the fix %q", c.s.name, err, c.want)
+		}
 	}
 }
 
@@ -281,7 +301,7 @@ func walked(t testing.TB, s subject, at string) *hosttrust.Unsafe {
 	t.Helper()
 	_, err := hosttrust.Walk(s.trust(), at, hosttrust.Who{})
 	u, ok := errors.AsType[*hosttrust.Unsafe](err)
-	if !ok || u.Observed == "" || u.Fix == "" {
+	if !ok || u.Observed == "" || len(u.Fix) == 0 {
 		t.Fatalf("the trust walk of %s = %v: want a refusal with its words and its fix", at, err)
 	}
 	return u

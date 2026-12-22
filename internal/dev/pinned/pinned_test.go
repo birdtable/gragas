@@ -17,7 +17,7 @@ import (
 // pinText is a pin of release 1.0.0 at the content hash hash, with no
 // content_hash when hash is "".
 func pinText(hash string) string {
-	const rest = `"format":1,"parts":["go"],"rulebook":"book","source":"https://example.com/book.git","version":"1.0.0"}` + "\n"
+	const rest = `"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}` + "\n"
 	if hash == "" {
 		return "{" + rest
 	}

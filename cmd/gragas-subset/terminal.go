@@ -11,7 +11,7 @@ import (
 // noTerminal is the Terminal port of a build that links no embedded file:
 // host/term embeds the look's palette, so the subset does not import it. It
 // draws nothing and every method that would answers port.ErrUnavailable
-// (arch.ports.5, arch.ports.17, A61, A62).
+// (arch.ports.5, arch.ports.17).
 type noTerminal struct{}
 
 var _ port.Terminal = noTerminal{}

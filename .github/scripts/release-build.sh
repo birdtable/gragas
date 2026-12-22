@@ -18,7 +18,8 @@
 #             host's started behind the network block (supply.release.6).
 # hatch is run by go tool at the version tools/go.mod pins, as the hooks run it, and it fetches
 # goreleaser held to the sha256 tools.yaml pins. No cache is restored.
-# Run from the root of the tag's checkout, with TAG (the v* tag) set, as go-release sets it.
+# Run from the root of the tag's checkout, with TAG (the v* tag) set, as go-release sets it; engine needs
+# no TAG, and refuses one that VERSION does not name.
 # internal/release_workflow_test.go holds this file.
 set -euo pipefail
 
@@ -33,6 +34,11 @@ export SYSTEMS GOFLAGS GOWORK GOTOOLCHAIN
 # version goreleaser's snapshot names its archives with (.goreleaser.yaml's snapshot.version_template).
 if [ -n "${DRY_RUN:-}" ]; then
   TAG="v${VERSION:?a dry run names no VERSION}"
+elif [ "${1:-}" = engine ]; then
+  # go-release may run engine in a container that is not given TAG, so engine takes the tag from VERSION.
+  want="v${VERSION:?VERSION is not set}"
+  [ "${TAG:-$want}" = "$want" ] || { echo "release-build.sh: TAG is $TAG and VERSION names $want"; exit 1; }
+  TAG=$want
 else
   : "${TAG:?TAG names no tag}"
 fi
@@ -52,23 +58,14 @@ case "${1:-}" in
     CGO_CFLAGS="-O2 -ffile-prefix-map=$root=."
     CGO_CXXFLAGS="-O2 -ffile-prefix-map=$root=."
     export SOURCE_DATE_EPOCH ZERO_AR_DATE CGO_ENABLED CGO_CFLAGS CGO_CXXFLAGS
-    uuid=""
     case "$here" in
-      linux_*) ext="-Wl,--build-id=none"; ldd --version | head -1 ;;
-      # macOS refuses to start a binary without an LC_UUID (dyld: missing LC_UUID load command).
-      # go-release's cgo-ldflags-darwin asks the system linker for none, so that CGO_LDFLAGS is
-      # dropped here. The system linker's own UUID may differ between two builds, so -B gives the Go
-      # linker the bytes to write instead: the commit's, the same in the build and the rebuild.
-      darwin_*)
-        ext=""
-        unset CGO_LDFLAGS
-        uuid="-B 0x$(git rev-parse HEAD | cut -c1-32)"
-        ;;
+      linux_*) ext="-Wl,--build-id=none"; ldd --version | sed -n 1p ;; # sed reads it all: head leaves early, and pipefail reds ldd's SIGPIPE
+      darwin_*) ext="" ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;
     esac
     out=".tools/engine/$here/gragas$(go env GOEXE)"
     go build -trimpath -buildvcs=false \
-      -ldflags "-buildid= $uuid -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
+      -ldflags "-buildid= -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
       -o "$out" ./cmd/gragas
     # Started once, on its own system: a binary the system will not load is red here, on a dry run as on
     # a tag, before anything is archived or published.

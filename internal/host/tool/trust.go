@@ -69,10 +69,10 @@ func walkRefusal(err error) error {
 // that fixes it, or the one that points the setting elsewhere.
 func judged(u *hosttrust.Unsafe) error {
 	fix := u.Fix
-	if fix == "" {
-		fix = "point the setting at the program itself"
+	if len(fix) == 0 {
+		fix = []string{"point the setting at the program itself"}
 	}
-	return refused(u.Observed, fix)
+	return refused(u.Observed, fix...)
 }
 
 // maxShebang is the most bytes of a program's first line that are read.

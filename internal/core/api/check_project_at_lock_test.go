@@ -107,7 +107,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			if c.otherBundle {
 				bundle = digest.Prefixed([]byte("{}\n"))
 			}
-			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"parts":["go"],"rulebook":"example","source":"` + bookFrom + `","version":"1.1.0"}` + "\n"
+			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
 			files[".gragas/lock.json"] = lockOfRelease(c.lock, bundle, fingerprint)
 			if c.otherBook {
 				files[".gragas/lock.json"] = lockJSON("other", c.lock, bundle, "", fingerprint)
@@ -212,7 +212,7 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			}
 			bundle := digest.Prefixed([]byte(bundleJSON))
 			w.SeedTag(bookFrom, "v1.1.0", c.at, "release example 1.1.0\n\nfingerprint: "+sum+"\n")
-			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"parts":["go"],"rulebook":"example","source":"` + bookFrom + `","version":"1.1.0"}` + "\n"
+			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
 			files[".gragas/lock.json"] = lockJSON("example", "1.1.0", bundle, locked, sum)
 			w.Seed(string(l.Root), files)
 			w.Seed(releasesCache, nil)
