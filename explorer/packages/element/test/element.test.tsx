@@ -5,7 +5,7 @@
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
-import { page } from "vitest/browser";
+import { commands, page } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
@@ -75,6 +75,15 @@ function hostStyle(css: string): void {
   added.push(style);
 }
 
+// A host page that sets no colour scheme, so it stays light on a dark system.
+// It has to be said here: the test server puts the views' own CSS in the page,
+// whose tokens and body rule would turn the page dark along with the system.
+function plainHost(): void {
+  hostStyle(
+    ":root { color-scheme: normal !important } body { background: none !important }",
+  );
+}
+
 function shadow(element: Element): ShadowRoot {
   const root = element.shadowRoot;
   if (root === null) throw new Error("the element has no open shadow root");
@@ -133,11 +142,7 @@ describe("the accessibility sweep in a plain host page", () => {
       for (const width of [1440, 390]) {
         test(`${id} in ${theme} at ${String(width)}`, async () => {
           await page.viewport(width, 900);
-          // The element paints no ground: a host that asks for a theme draws
-          // its page in it.
-          hostStyle(
-            `:root { color-scheme: ${theme} } body { background: Canvas; color: CanvasText }`,
-          );
+          plainHost();
           const element = mount({
             src,
             view: id,
@@ -150,6 +155,33 @@ describe("the accessibility sweep in a plain host page", () => {
       }
     }
   }
+});
+
+describe("a light host page on a dark system", () => {
+  afterAll(async () => {
+    await commands.systemScheme(null);
+  });
+
+  test.each(viewIds)("%s is readable", async (id) => {
+    await commands.systemScheme("dark");
+    plainHost();
+    expect(matchMedia("(prefers-color-scheme: dark)").matches).toBe(true);
+    expect(getComputedStyle(document.documentElement).colorScheme).toBe(
+      "normal",
+    );
+    const element = mount({ src, view: id, rule: ruleId });
+    await ready(element, id);
+    expect(await findings("view", measured)).toEqual([]);
+  });
+
+  test("paints the ground a host sets on the element", async () => {
+    hostStyle(`gragas-explorer { --gr-ground-page: ${hostColour(4, 5, 6)}; }`);
+    const element = mount({ src, view: "terms" });
+    await ready(element, "terms");
+    const root = find(element, "[data-explorer]");
+    if (root === null) throw new Error("no root");
+    expect(getComputedStyle(root).backgroundColor).toBe(hostColour(4, 5, 6));
+  });
 });
 
 describe("the view attribute", () => {

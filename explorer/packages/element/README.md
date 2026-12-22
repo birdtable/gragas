@@ -48,8 +48,11 @@ boundary and can be cancelled. Its `detail.location` is the new place.
 
 The element draws in an open shadow root with its own stylesheet. The host
 page's styles do not reach inside, and the element's styles do not reach out.
-Colours, sizes and fonts are the `--gr-*` tokens. A host themes the element by
-setting them on the element:
+Colours, sizes and fonts are the `--gr-*` tokens. The element follows the
+system's colour scheme and paints its own ground (`--gr-ground-page`); a host
+that wants it light on a dark system sets `data-theme="light"` on it. A host
+themes the element by setting the tokens on the element; one that sets the ink
+(`--gr-text-ink`) sets the ground with it:
 
 ```css
 gragas-explorer {
