@@ -225,12 +225,6 @@ func rowsHeldToCheck(t *testing.T, tables map[string][]any, rules []appliesRule,
 		got[fmt.Sprint(row[0], " ", row[1])] = true
 	}
 	for _, r := range rules {
-		// An exemption by path of a rule scoped by package is not the view's
-		// to say: the view of packages reads package scopes alone.
-		byPath := slices.ContainsFunc(r.rule.Exemptions, func(e model.Exemption) bool { return len(e.Paths) > 0 })
-		if byPath && r.rule.Scope != nil && len(r.rule.Scope.Paths) == 0 {
-			continue
-		}
 		for _, f := range files {
 			p := packages[packageFor(packages, f)]
 			want := appliesTo(r.rule, p, f)
@@ -294,15 +288,18 @@ func TestAnExemptionByPathLiftsByThePackagesFolder(t *testing.T) {
 	gen := appliesPackage{"gen", []string{"go"}, nil}
 	for _, c := range []struct {
 		name, glob string
+		scope      *model.RuleScope
 		packages   []appliesPackage
 	}{
-		{"a glob of files lifts in neither", "**/*.gen.ts", []appliesPackage{root, gen}},
-		{"a folder that is a package lifts in both", "gen/**", []appliesPackage{root, gen}},
-		{"a folder that is no package lifts in neither", "gen/**", []appliesPackage{root}},
+		{"a glob of files lifts in neither", "**/*.gen.ts", nil, []appliesPackage{root, gen}},
+		{"a folder that is a package lifts in both", "gen/**", nil, []appliesPackage{root, gen}},
+		{"a folder that is no package lifts in neither", "gen/**", nil, []appliesPackage{root}},
+		{"a rule scoped by kind, a folder that is a package", "gen/**", &model.RuleScope{Kinds: []string{"tool"}},
+			[]appliesPackage{{".", []string{"go"}, []string{"tool"}}, {"gen", []string{"go"}, []string{"tool"}}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			r := appliesRule{name: c.name, rule: model.Rule{ID: "go.a.1", Exemptions: []model.Exemption{{Paths: []string{c.glob}}}}}
+			r := appliesRule{name: c.name, rule: model.Rule{ID: "go.a.1", Scope: c.scope, Exemptions: []model.Exemption{{Paths: []string{c.glob}}}}}
 			heldToCheck(t, []appliesRule{r}, c.packages, []string{"main.go", "gen/a.gen.ts"})
 		})
 	}

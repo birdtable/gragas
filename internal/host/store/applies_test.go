@@ -61,8 +61,8 @@ func TestTheRulesOfAFileAreThoseOfThePlainQuery(t *testing.T) {
 	if !reflect.DeepEqual(view.Rows, want) {
 		t.Errorf("the rules of each file are\n%v\nwant\n%v", view.Rows, want)
 	}
-	// A rule of a package is not exempt by a scope of files, though a file of
-	// the package is in it: the view of packages reads package scopes alone.
+	// A rule of a package is not exempt by a glob of files either, though a
+	// file of the package matches it.
 	packages, err := scaletest.EveryPackageRule(t.Context(), rb)
 	if want := [][]any{{int64(1), "ts.judged-by-package", "app"}}; err != nil || !reflect.DeepEqual(packages.Rows, want) {
 		t.Errorf("the rules of each package are %v, %v; want %v", packages.Rows, err, want)

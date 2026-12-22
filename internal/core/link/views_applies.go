@@ -81,6 +81,6 @@ JOIN files f ON f.path = w.path JOIN rule_packages o ON o.package_id = f.package
 WHERE NOT w.is_exempt`},
 		{Name: "package_rules", Query: `SELECT ps.package_id, rs.rule_id, ps.scope_id
 FROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id
-WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN package_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id AND x.is_declared)`},
+WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)`},
 	}
 }
