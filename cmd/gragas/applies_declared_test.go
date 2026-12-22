@@ -37,13 +37,22 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 		disk[f] = "x\n"
 	}
 	writeFiles(t, dir, disk)
+	// The facts are of the files HEAD holds: here, every file written above.
+	var head []string
+	for path := range disk {
+		if path != ".git/HEAD" {
+			head = append(head, path)
+		}
+	}
+	ports := shutWorld(t)
+	ports.History = headHolds{paths: &head}
 
 	tables := tablesFor(&tablesOf{bare: true}, rules, nil, nil)
 	book, err := scaletest.Of(tables)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rb, _, err := coreapi.LoadFacts(t.Context(), shutWorld(t), dir,
+	rb, _, err := coreapi.LoadFacts(t.Context(), ports, dir,
 		coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, book.Files(), nil)
 	if err != nil {
 		t.Fatalf("LoadFacts: %v", err)
