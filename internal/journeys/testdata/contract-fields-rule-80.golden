@@ -11,7 +11,7 @@ bindings             array        1.0    []
 cons                 array        1.3    []
 exemptions           array        1.0    []
 exemptions[].kind                 1.0    null
-exemptions[].path    textOrEmpty  1.0    ""
+exemptions[].path    pathOrEmpty  1.0    ""
 exemptions[].reason  reason       1.0    required
 id                   id           1.0    required
 marks                array        1.0    []

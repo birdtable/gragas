@@ -536,6 +536,47 @@ func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.
 	}
 }
 
+// TestProveOfASetThatNamesNoToolRunsTheVersionFound: a tested set of
+// min_engine alone names no version to run, so each tool is run at the version
+// found, as with no tested set.
+// Risk: prove runs nothing and ends done.
+func TestProveOfASetThatNamesNoToolRunsTheVersionFound(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity + "tested:\n  min_engine: 0.1.0\n"})
+	// The dry run first and the clock moved on, as sidedSteps reads the sides.
+	if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false)); err != nil {
+		t.Fatal(err)
+	}
+	pw.w.Instant(time.Unix(now+60, 0))
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || len(got.Cells) != 1 || got.Cells[0].ToolVersion != "2.5.0" {
+		t.Errorf("got %s with the findings %+v, want one cell of lint-a 2.5.0, the version found", got.Word, got.Findings)
+	}
+}
+
+// A tool that is not ready is named with why, in the words of the find: it
+// says where it looked and what to do.
+// Risk: "not ready" with a tool installed and nothing that says why it was
+// not taken.
+func TestProveOfAToolNotFoundSaysWhy(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity})
+	pw.standin.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=9.0.0", VersionArgv: []string{"--version"}}}}
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.NotReady || !slices.Equal(got.Unserved, []string{"lint-a"}) {
+		t.Fatalf("got %+v, want not ready for lint-a", got)
+	}
+	if why := got.Missing["lint-a"]; !strings.Contains(why, "lint-a") || !strings.Contains(why, ">=9.0.0") {
+		t.Errorf("why is %q, want the find's own words, with the range", why)
+	}
+}
+
 // TestProveOfAToolThatCannotRunSaysSoAndIsNotDone: the tool exits with a
 // failure and reads no finding, so its cell is not run, the grid is written,
 // and the run ends on a finding that says what was said.

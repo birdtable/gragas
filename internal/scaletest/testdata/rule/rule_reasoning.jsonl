@@ -1,0 +1,1 @@
+{"rule_id":"area-{area}.rule-{rule}","definition":"An error caught in a catch clause is unknown until a check names its type, so a read of a field on it may find nothing there.","pros":["A thrown string no longer reads as an error.","The compiler holds each field that is read."],"cons":["One more check stands in each catch clause."]}

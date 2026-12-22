@@ -230,7 +230,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed)"
+          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed, unread-record)"
         },
         {
           "name": "sarif",
@@ -519,7 +519,7 @@
           "name": "content-hash",
           "type": "string",
           "default": "",
-          "usage": "A project: the hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none (init shows the one it computes)"
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none"
         },
         {
           "name": "docs-url",
@@ -1663,6 +1663,12 @@
       "positionals": "",
       "context": "both",
       "flags": [
+        {
+          "name": "content-hash",
+          "type": "string",
+          "default": "",
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none"
+        },
         {
           "name": "to",
           "type": "string",

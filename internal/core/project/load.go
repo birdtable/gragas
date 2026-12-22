@@ -203,7 +203,7 @@ func readPin(tree port.Tree, start, pinFile string, r pinReader) (model.Root, st
 	if err != nil {
 		return "", "", "", model.Pin{}, r, err
 	}
-	pinPath, folder, err := findPin(tree, root, here, pinFile)
+	pinPath, folder, err := findPin(tree, r.names, root, here, pinFile)
 	if err != nil {
 		return "", "", "", model.Pin{}, r, err
 	}
@@ -237,8 +237,8 @@ func place(tree port.Tree, root model.Root, start string) (string, error) {
 // root, nearest first, and answers the pin's path and the folder that holds
 // it. Only a pin that is not there is passed over, and a folder that holds
 // the pin as YAML, the form before JSON, in its place is refused by that
-// file's name, unread: gragas reads no YAML pin.
-func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, folder string, err error) {
+// file's name (oldPin): gragas follows no YAML pin.
+func findPin(tree port.Tree, names port.FileNames, root model.Root, here, pinFile string) (pinPath, folder string, err error) {
 	// The YAML pin's name is pinFile's with .yaml for its extension.
 	yamlPin := strings.TrimSuffix(pinFile, path.Ext(pinFile)) + ".yaml"
 	for dir := here; ; dir = up(dir) {
@@ -248,7 +248,7 @@ func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, fo
 		case errors.Is(err, fs.ErrNotExist):
 			old := path.Join(dir, yamlPin)
 			if _, err := tree.Stat(root, old); err == nil {
-				return "", "", &PinError{Finding{Path: old, Msg: fmt.Sprintf("is the pin in YAML, which this gragas does not read: write it as %s, one JSON line, as gragas init writes it, and take this file out", p)}}
+				return "", "", oldPin(tree, names, root, old, dir)
 			}
 		case err != nil:
 			return "", "", &PinError{Finding{Path: p, Msg: fmt.Sprintf("cannot be read: %v", err)}}

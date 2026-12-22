@@ -93,7 +93,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | pin.version | semver | 1.0 | required | to be written |
 | release | entity-release | 1.0 | required | to be written |
 | renderings | array | 1.0 | `[]` | to be written |
-| renderings[].path | text | 1.0 | required | to be written |
+| renderings[].path | path | 1.0 | required | to be written |
 | renderings[].state | enum | 1.0 | required | to be written |
 | run_time | timestamp | 1.0 | required | to be written |
 | sections | array | 1.0 | required | to be written |
@@ -131,7 +131,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | runs[].results[].locations | array | 1.0 | `[]` | to be written |
 | runs[].results[].locations[].physicalLocation | object | 1.0 | required | to be written |
 | runs[].results[].locations[].physicalLocation.artifactLocation | object | 1.0 | required | to be written |
-| runs[].results[].locations[].physicalLocation.artifactLocation.uri | text | 1.0 | required | to be written |
+| runs[].results[].locations[].physicalLocation.artifactLocation.uri | path | 1.0 | required | to be written |
 | runs[].results[].locations[].physicalLocation.region | object | 1.0 | `{}` | to be written |
 | runs[].results[].locations[].physicalLocation.region.startLine |  | 1.0 | `null` | to be written |
 | runs[].results[].message | object | 1.0 | required | to be written |
@@ -171,7 +171,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | key | text | 1.0 | required | to be written |
 | options | object | 1.0 | `{}` | to be written |
 | pair |  | 1.0 | `null` | to be written |
-| pair_path | textOrEmpty | 1.0 | `""` | to be written |
+| pair_path | pathOrEmpty | 1.0 | `""` | to be written |
 | proof |  | 1.0 | `null` | to be written |
 | reason |  | 1.0 | `null` | to be written |
 | remedy | textOrEmpty | 1.0 | `""` | to be written |
@@ -300,10 +300,10 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | rekeyed[].slug | slug | 1.0 | required | to be written |
 | rekeyed[].state | enum | 1.0 | required | to be written |
 | renderings | array | 1.0 | `[]` | to be written |
-| renderings[].path | text | 1.0 | required | to be written |
+| renderings[].path | path | 1.0 | required | to be written |
 | renderings[].what | enum | 1.0 | required | to be written |
 | writes | array | 1.0 | required | to be written |
-| writes[].path | text | 1.0 | required | to be written |
+| writes[].path | path | 1.0 | required | to be written |
 | writes[].what | text | 1.0 | required | to be written |
 
 ## entity-preset
@@ -359,7 +359,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 |---|---|---|---|---|
 | assets | array | 1.0 | `[]` | to be written |
 | assets[].digest | digest | 1.0 | required | to be written |
-| assets[].path | text | 1.0 | required | to be written |
+| assets[].path | path | 1.0 | required | to be written |
 | bump | enum | 1.0 | required | to be written |
 | checker_code | array | 1.0 | `[]` | to be written |
 | checker_code[].digest | digest | 1.0 | required | to be written |
@@ -386,7 +386,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | renderings[].omissions[].what | text | 1.0 | required | to be written |
 | renderings[].omissions[].when | timestamp | 1.0 | required | to be written |
 | renderings[].omissions[].who | text | 1.0 | required | to be written |
-| renderings[].path | text | 1.0 | required | to be written |
+| renderings[].path | path | 1.0 | required | to be written |
 | renderings[].rules | array | 1.1 | `[]` | to be written |
 | renderings[].rules[].rule | id | 1.1 | required | to be written |
 | renderings[].rules[].standing | standing | 1.1 | required | to be written |
@@ -414,7 +414,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | cons | array | 1.3 | `[]` | to be written |
 | exemptions | array | 1.0 | `[]` | to be written |
 | exemptions[].kind |  | 1.0 | `null` | to be written |
-| exemptions[].path | textOrEmpty | 1.0 | `""` | to be written |
+| exemptions[].path | pathOrEmpty | 1.0 | `""` | to be written |
 | exemptions[].reason | reason | 1.0 | required | to be written |
 | id | id | 1.0 | required | to be written |
 | marks | array | 1.0 | `[]` | to be written |
@@ -459,6 +459,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | governance.decision_required | boolean | 1.0 | required | to be written |
 | governance.review_days | integer | 1.0 | required | to be written |
 | governance.trial_releases | integer | 1.0 | required | to be written |
+| hand_written_presets | array | 2.0 | `[]` | to be written |
 | imports | array | 1.0 | `[]` | to be written |
 | imports[].content_hash | contentHashOrEmpty | 1.0 | `""` | to be written |
 | imports[].parts | array | 1.0 | required | to be written |
@@ -517,6 +518,7 @@ A skeleton written from the schemas under `internal/host/assets/contract/schema/
 | definition | text | 1.0 | required | to be written |
 | literal | textOrEmpty | 1.0 | `""` | to be written |
 | slug | slug | 1.0 | required | to be written |
+| status | enum | 2.0 | `"active"` | to be written |
 | translations | array | 1.0 | `[]` | to be written |
 
 ## entity-tested-set

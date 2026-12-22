@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas baseline <id> --count <n>", Does: "show the plan"},
 			{Line: "gragas baseline <id> --count <n> --apply", Does: "lower the count"},
 		},
-		Writes:   []string{".gragas/baselines.yaml"},
+		Writes:   []string{".gragas/baselines.json"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -36,7 +36,7 @@ func New(s kit.Session) *cobra.Command {
 		Use:   "baseline <id>",
 		Short: "Record today's findings so only new ones fail",
 		Long: `Record one baseline in the project's baselines file,
-.gragas/baselines.yaml, or change the one of that id: a rule's
+.gragas/baselines.json, or change the one of that id: a rule's
 findings of one tool, counted, with who answers for them and the
 day the count must reach zero. The count is yours: gragas runs no
 tool to count it.

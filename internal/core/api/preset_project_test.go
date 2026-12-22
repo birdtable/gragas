@@ -117,15 +117,15 @@ func TestOverridesThatDoNotFitThePresetAreNotReadyAndWriteNothing(t *testing.T) 
 // preset written over the project's own file, or over the folder.
 func TestAPresetNamedForAnEngineFileOrNoFileIsNotReadyAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	files := coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.yaml", Baselines: ".gragas/baselines.yaml", State: ".gragas/state.yaml", Manifest: ".gragas/manifest.yaml"}
+	files := coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", Baselines: ".gragas/baselines.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}
 	for _, tc := range []struct{ name, at, say string }{
 		{"the overrides", "dir/project.yml", "lint/project.yml"},
 		{"the pin", "pin.json", ".gragas/pin.json"},
 		{"the lock", "x/lock.json", ".gragas/lock.json"},
-		{"the waivers", "waivers.yaml", ".gragas/waivers.yaml"},
-		{"the baselines", "baselines.yaml", ".gragas/baselines.yaml"},
-		{"the state", "state.yaml", ".gragas/state.yaml"},
-		{"the manifest", "manifest.yaml", ".gragas/manifest.yaml"},
+		{"the waivers", "waivers.json", ".gragas/waivers.json"},
+		{"the baselines", "baselines.json", ".gragas/baselines.json"},
+		{"the state", "state.json", ".gragas/state.json"},
+		{"the manifest", "manifest.json", ".gragas/manifest.json"},
 		{"the lint folder", "dir/lint", "own folder"},
 		{"the engine folder", ".gragas", "own folder"},
 		{"an empty path", "", "names no file"},
