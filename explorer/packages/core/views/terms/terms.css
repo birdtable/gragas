@@ -70,3 +70,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* red: do not merge. A heading that moves, and a mark too faint. */
+@keyframes plant-red {
+  to {
+    rotate: 1turn;
+  }
+}
+
+[data-view="terms"] .gr-terms-question {
+  animation: plant-red 1s infinite;
+}
+
+.gr-terms-mark > [aria-hidden="true"] {
+  color: #ccc;
+}

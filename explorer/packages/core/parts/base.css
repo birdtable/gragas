@@ -30,8 +30,7 @@
 /* One focus ring for every interactive part. */
 [data-part] :is(a, button, input, [role="tab"], [tabindex]):focus-visible,
 :is(a, button, input, [role="tab"], [tabindex])[data-part]:focus-visible,
-.gr-button:has(> .gr-hidden:focus-visible),
-[data-view] summary:focus-visible {
+.gr-button:has(> .gr-hidden:focus-visible) {
   outline: 2px solid var(--gr-focus);
   outline-offset: 2px;
 }
