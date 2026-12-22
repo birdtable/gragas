@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
@@ -49,13 +50,7 @@ func (k kitSession) CacheList(ctx context.Context) (model.CacheListing, error) {
 	if root, ferr := k.folder(); ferr == nil {
 		ask.Root = root
 	}
-	for _, kind := range config.CacheKinds() {
-		dir := k.s.p.Config.StateDir
-		if kind.Place == config.InCache {
-			dir = k.s.p.Config.CacheDir
-		}
-		ask.Kinds = append(ask.Kinds, coreapi.CacheKind{Name: kind.Name, Holds: kind.Holds, Dir: dir, Names: kind.Names, Journal: kind.Journal, Built: kind.Built, Nested: kind.Nested})
-	}
+	ask.Kinds = k.cacheKinds()
 	got, err := coreapi.CacheList(ctx, k.s.p.World, ask)
 	if errors.Is(err, port.ErrCarried) {
 		// A state folder a clone carries ends the listing refused, as the
@@ -66,6 +61,25 @@ func (k kitSession) CacheList(ctx context.Context) (model.CacheListing, error) {
 		return got, fmt.Errorf("list cache: %w", err)
 	}
 	return got, nil
+}
+
+// cacheKinds are the registry's kinds, each with its folder on this machine.
+func (k kitSession) cacheKinds() []coreapi.CacheKind {
+	var kinds []coreapi.CacheKind
+	for _, kind := range config.CacheKinds() {
+		dir := k.s.p.Config.StateDir
+		if kind.Place == config.InCache {
+			dir = k.s.p.Config.CacheDir
+		}
+		kinds = append(kinds, coreapi.CacheKind{Name: kind.Name, Holds: kind.Holds, Dir: dir, Names: kind.Names, Journal: kind.Journal, Built: kind.Built, Nested: kind.Nested})
+	}
+	return kinds
+}
+
+// copies is the speed copies' kind.
+func (k kitSession) copies() coreapi.CacheKind {
+	kinds := k.cacheKinds()
+	return kinds[slices.IndexFunc(kinds, func(c coreapi.CacheKind) bool { return c.Name == config.CopyFolder })]
 }
 
 // CacheClearPlan counts what a clear would remove.
@@ -84,6 +98,9 @@ func (k kitSession) CacheClearPlan(ctx context.Context) (model.ClearPlan, error)
 	}
 	if plan.Index, err = coreapi.KeptStale(k.s.p.World, k.kept(), secs); err != nil {
 		return model.ClearPlan{}, fmt.Errorf("the explain index and the config cache could not be read: %w", err)
+	}
+	if plan.Copies, err = coreapi.CopiesLeft(k.s.p.World, k.copies(), config.CopyFolder); err != nil {
+		return model.ClearPlan{}, fmt.Errorf("the speed copies could not be read: %w", err)
 	}
 	return plan, nil
 }
@@ -115,6 +132,11 @@ func (k kitSession) CacheClear(ctx context.Context) (model.Cleared, error) {
 		got.Word = model.Failed
 		return got, fmt.Errorf("%s removed, and then the explain index and the config cache could not be swept: %w",
 			model.Plural(got.Index, "cache file"), err)
+	}
+	if got.Copies, err = coreapi.CopiesSweep(k.s.p.World, k.copies(), config.CopyFolder); err != nil {
+		got.Word = model.Failed
+		return got, fmt.Errorf("%s removed, and then the speed copies could not all be removed: %w",
+			model.Plural(got.Copies, "speed copy file"), err)
 	}
 	return got, nil
 }
