@@ -500,6 +500,15 @@ func accountHome(h string) string {
 	return ""
 }
 
+// accountAgent is the ssh agent's socket to hand git: itself when git.HomeOK,
+// else none, so a value git.New would refuse stops no fetch that needs no agent.
+func accountAgent(socket string) string {
+	if git.HomeOK(socket) {
+		return socket
+	}
+	return ""
+}
+
 // historyFor makes the History port for a run from the git the settings name,
 // and only from there: a program found on PATH skips the trust walk (A48,
 // cli.config.12). Home is the account's, so git reads its own config.
@@ -513,12 +522,19 @@ func remoteFor(cfg config.Config, tree *hostfs.Tree) func(run string) (port.Remo
 
 // gitFor is the git adapter of a run, root.ErrNoGit when the settings name none.
 // tree reads the releases the adapter places, so it lets go of one the adapter
-// removes.
+// removes. The ssh and the agent are the ones a fetch from an ssh:// source
+// uses. programs.credential is not handed on: a helper needs the account's
+// home, and git would read the logins kept there too, for a host the project
+// names.
 func gitFor(cfg config.Config, tree *hostfs.Tree, run string) (*git.Git, error) {
 	if cfg.Settings.Programs.Git == "" {
 		return nil, root.ErrNoGit
 	}
-	g, err := git.New(git.Config{Git: cfg.Settings.Programs.Git, Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, LetGo: tree.LetGo})
+	programs := cfg.Settings.Programs
+	g, err := git.New(git.Config{
+		Git: programs.Git, SSH: programs.SSH, Agent: accountAgent(cfg.Agent),
+		Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, LetGo: tree.LetGo,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("make the git adapter: %w", err)
 	}

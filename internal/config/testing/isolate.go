@@ -37,6 +37,14 @@ func MainVacuous(m interface{ Run() int }) int {
 	return mainKeeping(m, nil, VacuousCheckVar)
 }
 
+// MainActions is Main for internal/repo/tools alone: it keeps the two
+// variables that say the run is GitHub Actions' or CI besides the shared list,
+// for the generated-presets member's test, which holds what the member does
+// on each side of that line.
+func MainActions(m interface{ Run() int }) int {
+	return mainKeeping(m, nil, "GITHUB_ACTIONS", "CI")
+}
+
 // MainContained is Main with go-testkit's contain: the test binary is run
 // again in a user and PID namespace that maps this account to itself and not
 // root, so a / shows as the overflow account's and a signal a test sends

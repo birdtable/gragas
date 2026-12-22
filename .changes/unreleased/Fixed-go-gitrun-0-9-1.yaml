@@ -1,0 +1,3 @@
+kind: Fixed
+body: "**go-gitrun v0.9.1.** Where git would ask for a login during a fetch, it starts no program to ask, and Windows no longer prints `cannot spawn NUL`; the fetch fails there as before. A credential helper that reads `GIT_ASKPASS` itself sees it empty. The text for a folder where git read no repository now names a repository of a format git does not know as a cause."
+time: 2026-12-22T13:55:00Z

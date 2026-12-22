@@ -162,3 +162,23 @@ func TestPluginTestTranscript(t *testing.T) {
 		t.Errorf("an unreadable bundle: ending %+v, want failed", bad.ending)
 	}
 }
+
+// Line marks each word of argv, so a test sees what was one word.
+func (s *session) Line(argv []string) (string, error) {
+	return "<" + strings.Join(argv, "><") + ">", nil
+}
+
+// TestPluginTestsNextLineKeepsTheFolderOneWord: the line that asks for the
+// whole answer hands the folder to the line maker as one word, a space or a ;
+// in its name included. Risk: a printed line that pastes as other words.
+func TestPluginTestsNextLineKeepsTheFolderOneWord(t *testing.T) {
+	t.Parallel()
+	for _, dir := range []string{"a b/2.0.0", "a;b/2.0.0"} {
+		s := &session{answer: answer(model.CheckPassed, model.CheckNotRun)}
+		run(t, s, "test", dir)
+		want := "<gragas><plugin><test><" + dir + "><--json>"
+		if s.ending == nil || s.ending.Next != want {
+			t.Errorf("ending %+v, want the next line %q", s.ending, want)
+		}
+	}
+}

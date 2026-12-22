@@ -120,6 +120,23 @@ func (r upgradeRead) reach() string {
 	return "make " + release.Shown(r.l.Pin.Source) + " readable from here " + againLine
 }
 
+// unlisted is the pin's source whose versions could not be listed, as err says.
+// The mend the adapter gave comes first. An upgrade always lists, so a version
+// given is no way round a key that only the agent holds: for an ssh:// source
+// that is a clone.
+func (r upgradeRead) unlisted(err error) error {
+	const what = "the releases of %s could not be listed: %v"
+	if why := UnlistedSSH(r.l.Pin.Source); why != "" {
+		mend := ListingMend(err)
+		if mend == "" {
+			mend = "make " + release.Shown(r.l.Pin.Source) + " readable from here"
+		}
+		return notReadyUpgrade(mend+", or, if only your ssh agent holds the key, clone the rulebook's repository and name the clone's folder as source in "+r.l.PinPath+", "+againLine,
+			what+"; %s", r.l.Pin.Rulebook, err, why)
+	}
+	return notReadyUpgrade(r.reach(), what, r.l.Pin.Rulebook, err)
+}
+
 // maintainer is the way out of a fault only the rulebook's maintainer mends.
 func (r upgradeRead) maintainer(what string) string {
 	return "ask the maintainer of " + r.l.Pin.Rulebook + " " + what
@@ -169,7 +186,7 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 		return upgradeSource{}, ctx.Err()
 	}
 	if err != nil {
-		return upgradeSource{}, notReadyUpgrade(r.reach(), "the releases of %s could not be listed: %v", r.l.Pin.Rulebook, err)
+		return upgradeSource{}, r.unlisted(err)
 	}
 	read, err := release.ReadWithdrawn(ctx, r.p.Medium, from, list)
 	if ctx.Err() != nil {

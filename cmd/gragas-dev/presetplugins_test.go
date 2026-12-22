@@ -727,8 +727,39 @@ func TestThePresetStepStaysRedWithNoLockAndWithALockJSONThatFails(t *testing.T) 
 				t.Fatalf("%s: the step would skip, want it to run and fail", c.name)
 			}
 			var out, errw strings.Builder
-			if got := runPresetPlugins(t.Context(), nil, []string{"-C", root}, &out, &errw); got != exitFailed {
+			if got := runPresetPlugins(t.Context(), []string{"GITHUB_ACTIONS=true"}, []string{"-C", root}, &out, &errw); got != exitFailed {
 				t.Errorf("exit %d, want %d; stderr %q", got, exitFailed, errw.String())
+			}
+		})
+	}
+}
+
+// The preset step approves plugins, so it runs on GitHub Actions alone. The
+// root holds a lock.json that does not decode: a step that runs is red over it,
+// and nothing is built or approved. Risk: task gen on a developer's machine
+// approves every locked plugin, or CI leaves the step out and stays green.
+func TestThePresetStepRunsOnGitHubAlone(t *testing.T) {
+	root := t.TempDir()
+	writeRoot(t, root, map[string]string{"plugins/lock.json": "{not json", "tools.yaml": "go: 1\n"})
+	for _, c := range []struct {
+		name    string
+		environ []string
+		want    int
+		says    string
+	}{
+		{"on GitHub it runs", []string{"CI=true", "GITHUB_ACTIONS=true"}, exitFailed, "pins no plugin"},
+		{"off GitHub it is left out", nil, exitDone, "left out"},
+		{"off GitHub with -write it is left out", []string{"GITHUB_ACTIONS=false"}, exitDone, "left out"},
+		{"CI that is not GitHub is red", []string{"CI=true"}, exitFailed, "nothing held the presets"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			args := []string{"-C", root}
+			if strings.Contains(c.name, "-write") {
+				args = append(args, "-write")
+			}
+			var out, errw strings.Builder
+			if got := runPresetPlugins(t.Context(), c.environ, args, &out, &errw); got != c.want || !strings.Contains(errw.String(), c.says) {
+				t.Errorf("exit %d, stderr %q; want exit %d and %q", got, errw.String(), c.want, c.says)
 			}
 		})
 	}

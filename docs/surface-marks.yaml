@@ -651,6 +651,8 @@ changes:
     reason: "the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental."
   - step: "9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef"
     reason: "the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental."
+  - step: "f8a52e415d57431f3b761dd96a3a310cc1376164c34f2d2d4a6e0ec0bff95068"
+    reason: "model.Fetch gains HeldTo, what a first pin's hash was compared with before it was printed, as FetchHeldTo: the fingerprint the release's tag states, or nothing. Experimental."
   - step: "854074e66bdb043d1522bd964a59336008a6f8a53381a850135a0491b1fe4f42"
     reason: "model.GateRefused, a link finding kind added at the end of LinkKinds: an entry the plugin of its tool refused to write. Experimental."
   - step: "0a0179d00ec6290c5c1d93d6c5497c39483b9fbd8ea4fc72e9605e9f33c4f347"

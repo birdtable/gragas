@@ -33,7 +33,7 @@ func readForRule(ctx context.Context, p port.Ports, start, pinFile string, asked
 	if !errors.Is(err, port.ErrNotFetched) || len(asked) != 1 || !ruleIDForm(asked[0]) {
 		return r, err
 	}
-	_, failed := project.Fetch(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	_, failed := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p), start, pinFile)
 	if stopped := ctx.Err(); stopped != nil {
 		return nil, stopped
 	}

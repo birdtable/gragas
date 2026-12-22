@@ -264,6 +264,8 @@ func gateKept() []kept {
 		{"HTTP_PROXY", fetch + "as HTTPS_PROXY, for plain http"},
 		{"NO_PROXY", fetch + "the hosts it reaches without the proxy"},
 		{"TERM", "the terminal, which says whether a tool's output may carry colour"},
+		{"GITHUB_ACTIONS", "the word that the run is GitHub Actions', on which alone the preset step runs; dropped, the step is left out with exit 0 on GitHub too"},
+		{"CI", "the word that the run is CI, where a preset step left out is red"},
 		{"NO_COLOR", "the person's word that no tool's output carries colour"},
 		{"GATE_WEIGHT", "the concurrency the Taskfile's explorer-lint gives eslint, auto when it is unset"},
 		{pinned.ReleasesVar, "the folder gate/ci-prepare.sh placed the pinned rulebook release in, which the explorer's tests read; unset, they read .tools/releases"},

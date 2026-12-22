@@ -10,13 +10,13 @@ import (
 // TestEachFetchVerbPinsItsOptionsAndReadsOnlyWhatItNames: each fetch verb
 // holds its own -c pairs, one subtest per verb and pair, so taking any one
 // away fails its own subtest; each takes its one transport, reads no
-// account's config, has the run's empty home where it is the https fetch
-// with no helper and nowhere else, and is handed the account's agent where
+// account's config, has the run's empty home where it is the ssh fetch or the
+// https fetch with no helper and nowhere else, and is handed the account's agent where
 // its transport is ssh and nowhere else. The pins gitrun puts on every run
 // (protocol.allow=never, the reset credential helpers, gc.auto=0) are
 // gitrun's to hold. Planted failures: http.sslVerify=true left off
-// httpPairs; NoAccount off a fetch; NoHome off the https fetch; the agent
-// handed to every fetch, not only ssh's.
+// httpPairs; NoAccount off a fetch; NoHome off the https or the ssh fetch;
+// the agent handed to every fetch, not only ssh's.
 func TestEachFetchVerbPinsItsOptionsAndReadsOnlyWhatItNames(t *testing.T) {
 	t.Parallel()
 	g := &Git{cfg: Config{Agent: "/work/scratch/agent.sock"}}
@@ -47,7 +47,7 @@ func TestEachFetchVerbPinsItsOptionsAndReadsOnlyWhatItNames(t *testing.T) {
 		{"fetch-tag-https-helper", helper, "https", slices.Concat(every, https),
 			[]gitrun.Arg{gitrun.Joined("credential.helper=", setting(helper))}, false, false},
 		{"fetch-tag-ssh", ssh, "ssh", slices.Concat(every, []string{"ssh.variant=ssh"}),
-			[]gitrun.Arg{gitrun.Joined("core.sshCommand=", setting(ssh))}, false, true},
+			[]gitrun.Arg{gitrun.Joined("core.sshCommand=", setting(ssh))}, true, true},
 	} {
 		args := c.v.v.Args
 		if c.v.v.Name != c.name {

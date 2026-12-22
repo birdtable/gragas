@@ -3,6 +3,7 @@ package trust
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -190,6 +191,43 @@ func entriesOf(root *os.Root) ([]os.DirEntry, error) {
 	return entries, nil
 }
 
+// removeTries is how often a sweep removes one Home before it says the Home
+// stays.
+const removeTries = 5
+
+// sweepHome removes the Home name of root by remove, and takes it for gone only
+// when look answers that the name is not there: a removal that meets another in
+// the same Home can answer nil with the folder still there, its modification
+// time new, so no sweep would take it again before it is old once more. A name
+// that is there, or a look that cannot tell, is removed again, removeTries times
+// in all. Then it is an error that names the Home, with what the last look or
+// removal answered. The first removal's error is given back as it is; a later
+// one may be the other sweep's doing, so the look decides.
+func sweepHome(root *os.Root, name string, remove, look func(*os.Root, string) error) error {
+	var last error
+	for try := range removeTries {
+		removed := remove(root, name)
+		if removed != nil && try == 0 {
+			return removed
+		}
+		looked := look(root, name)
+		if errors.Is(looked, fs.ErrNotExist) {
+			return nil
+		}
+		last = errors.Join(removed, looked)
+	}
+	stays := fmt.Errorf("it is still there after %d removals", removeTries)
+	return &fs.PathError{Op: "remove", Path: filepath.Join(root.Name(), name), Err: errors.Join(stays, last)}
+}
+
+// lookAt is nil when name is there in root.
+func lookAt(root *os.Root, name string) error {
+	if _, err := root.Lstat(name); err != nil {
+		return fmt.Errorf("root lstat: %w", err)
+	}
+	return nil
+}
+
 // SweepHomes removes every Home of RunHome that no live run can hold: each
 // run-* folder in the account's temp folder not written in for older, the longest a step lives. A younger one is
 // held, and left; so is any name RunHome could not have made. Every removal is
@@ -215,7 +253,7 @@ func SweepHomes(apart, mounts []string, older time.Duration) (err error) {
 		if info, ierr := e.Info(); ierr != nil || time.Since(info.ModTime()) < older {
 			continue
 		}
-		err = errors.Join(err, confine.RemoveAllOwned(root, name))
+		err = errors.Join(err, sweepHome(root, name, confine.RemoveAllOwned, lookAt))
 	}
 	return err
 }

@@ -53,7 +53,12 @@ func runTest(c *cobra.Command, s kit.Session, dir string) int {
 	next := ""
 	if word == model.NotReady {
 		// What did not run is told in full in the document.
-		next = "gragas plugin test " + dir + " --json"
+		line, err := s.Line([]string{"gragas", "plugin", "test", dir, "--json"})
+		if err != nil {
+			// no line can carry the folder's name, so the line names none
+			line = "gragas plugin test --help"
+		}
+		next = line
 	}
 	if s.JSON() {
 		s.Document(got)

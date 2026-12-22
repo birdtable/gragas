@@ -855,7 +855,7 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 		t.Fatal(err)
 	}
 	noMark(t, mark)
-	pins := []string{"protocol.allow=never", "credential.helper=", "transfer.fsckObjects=true", "gc.auto=0"}
+	pins := []string{"protocol.allow=never", "credential.helper=", "core.askPass=", "transfer.fsckObjects=true", "gc.auto=0"}
 	for _, r := range g.Ran() {
 		if r.Verb != "fetch-tag" {
 			continue
@@ -867,6 +867,9 @@ func TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror(t *testing.T) {
 		}
 		if !slices.Contains(r.Env, "GIT_ALLOW_PROTOCOL=file") {
 			t.Errorf("a fetch ran %q without GIT_ALLOW_PROTOCOL=file in its environment", r.Argv)
+		}
+		if !slices.Contains(r.Env, "GIT_ASKPASS=") {
+			t.Errorf("a fetch ran %q without an empty GIT_ASKPASS in its environment", r.Argv)
 		}
 		if !slices.ContainsFunc(r.Argv, func(a string) bool {
 			p, ok := strings.CutPrefix(a, "core.hooksPath=")

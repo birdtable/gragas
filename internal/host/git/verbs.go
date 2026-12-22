@@ -209,11 +209,16 @@ func (g *Git) verbFetchHelper() verb {
 
 // verbFetchSSH fetches a tag from an ssh URL through the ssh line the
 // settings name (programs.ssh), as plain OpenSSH, with no -G probe of what
-// it is.
+// it is. Its home is the run's empty folder: the ssh line names the account's
+// known_hosts by its path, and the agent and the default identity files may
+// authenticate (sshOptions), which ssh finds by the account and not by the
+// home it is handed.
 func verbFetchSSH() verb {
 	ssh := slotSSH()
 	pairs := []gitrun.Arg{gitrun.Word("-c"), gitrun.Word("ssh.variant=ssh"), gitrun.Word("-c"), gitrun.Joined("core.sshCommand=", ssh)}
-	return fetchVerb("fetch-tag-ssh", "ssh", pairs, nil, slotURL(), []gitrun.Kind{ssh})
+	v := fetchVerb("fetch-tag-ssh", "ssh", pairs, nil, slotURL(), []gitrun.Kind{ssh})
+	v.v.NoHome = true
+	return v
 }
 
 // The writes of a commit and a tag. Each is a Writes verb, so gitrun puts

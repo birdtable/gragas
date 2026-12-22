@@ -658,7 +658,7 @@ points from go-git v5.19.3's internal/pathutil:
   Licensed under the Apache License, Version 2.0.
 
 ========================================================================
-github.com/birdtable/go-gitrun v0.8.0
+github.com/birdtable/go-gitrun v0.9.1
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 

@@ -357,7 +357,7 @@ func TestAnHTTPSFetchAsksTheNamedHelperAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.Contains(rs[0].Env, account[0]) {
-		t.Errorf("the fetch with the helper ran without the account's home: %q", rs[0].Env)
+		t.Errorf("the fetch with the helper ran without the account's home: %s", git.Shown(rs))
 	}
 	clear, named := slices.Index(rs[0].Argv, "credential.helper="), slices.Index(rs[0].Argv, "credential.helper=!'"+helper+"'")
 	if clear < 0 || named < clear {
@@ -514,6 +514,60 @@ func TestAnSSHFetchRunsTheNamedSSHWithItsOptions(t *testing.T) {
 				t.Errorf("ssh ran without SSH_AUTH_SOCK, want the agent's socket")
 			}
 		})
+	}
+}
+
+// TestTheAgentGoesToTheFetchOfAnSSHSourceAlone: an adapter that is given the
+// account's agent hands it to git's fetch from an ssh:// source, a tag's and
+// the tip's, and to no other run: not the cache's init, a fetch from a path or
+// an https:// host, nor a listing. gitrun reads the cache's own hook settings
+// (config-hooks) in the same call as the fetch, just before it, with what the
+// fetch is given; that read starts no other program. The runs that have the
+// agent have a home that is not the account's. Planted failures: the agent handed to every fetch;
+// NoHome off the ssh fetch.
+func TestTheAgentGoesToTheFetchOfAnSSHSourceAlone(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	writeFile(t, filepath.Join(w.home, ".ssh", "known_hosts"), "")
+	ssh := standinSSH(t, w.base, filepath.Join(w.base, "args"), filepath.Join(w.base, "env"), "no connection")
+	agent := filepath.Join(w.base, "agent.sock")
+	g := w.hostAdapter(t, func(cfg *git.Config) { cfg.SSH, cfg.Agent = ssh, agent })
+	const host, web = "ssh://git@127.0.0.1:2222/src.git", "https://127.0.0.1:1/src"
+	for _, from := range []string{host, web} {
+		if _, err := g.Fetch(t.Context(), from, "v1"); err == nil {
+			t.Errorf("Fetch(%s) reached a host, want none there", from)
+		}
+		if _, _, err := g.Versions(t.Context(), from); err == nil {
+			t.Errorf("Versions(%s) reached a host, want none there", from)
+		}
+	}
+	if _, err := g.TipFile(t.Context(), host, "withdrawn.yaml"); err == nil {
+		t.Errorf("TipFile(%s) reached a host, want none there", host)
+	}
+	if _, err := g.Fetch(t.Context(), w.src, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	ran := map[string]bool{}
+	overSSH := func(verb string) bool { return verb == "fetch-tag-ssh" || verb == "fetch-tip-ssh" }
+	runs := g.Ran()
+	for i, r := range runs {
+		ran[r.Verb] = true
+		has := slices.Contains(r.Env, "SSH_AUTH_SOCK="+agent)
+		before := r.Verb == "config-hooks" && i+1 < len(runs) && overSSH(runs[i+1].Verb)
+		if want := overSSH(r.Verb) || before; has != want {
+			t.Errorf("run %d, %s, has the account's agent: %v, want %v", i, r.Verb, has, want)
+		}
+		if has && slices.ContainsFunc(r.Env, func(kv string) bool { return strings.HasSuffix(kv, "="+w.home) }) {
+			t.Errorf("%s has the agent and the account's home", r.Verb)
+		}
+	}
+	for _, verb := range []string{"fetch-tag-ssh", "fetch-tip-ssh", "fetch-tag-https", "fetch-tag"} {
+		if !ran[verb] {
+			t.Errorf("no %s ran, so nothing is shown of it", verb)
+		}
+	}
+	if n := len(listRuns(g)); n != 2 {
+		t.Errorf("%d listings ran, want the two hosts'", n)
 	}
 }
 

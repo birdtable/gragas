@@ -1,0 +1,3 @@
+kind: Fixed
+body: '**The approve line `plugin record` prints quotes the plugin.** A folder whose name holds a space or a shell sign no longer makes the line paste as other words.'
+time: 2026-12-22T16:10:00.000000+01:00

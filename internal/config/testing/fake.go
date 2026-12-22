@@ -97,3 +97,9 @@ func AppendFirst(path string) fake.Step { return writeArgs(path, "first", true) 
 // RunPath is a step that runs the program found on PATH by argv's first word,
 // with the other words, its output dropped.
 func RunPath(argv ...string) fake.Step { return custom("run-path", argv) }
+
+// ExecInstead is a step that runs the program at argv's first word with the
+// other words, on the stand-in's standard streams and without the stand-in's
+// own arguments, which fake.Exec would add. A code other than 0 ends the
+// stand-in with it.
+func ExecInstead(argv ...string) fake.Step { return custom("exec-instead", argv) }

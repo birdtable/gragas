@@ -34,6 +34,19 @@ const (
 	FetchNone FetchState = "none"
 )
 
+// FetchHeldTo is what fetch compared a first pin's Sum with before it
+// answered it.
+type FetchHeldTo string
+
+// What a first pin's Sum is held to.
+const (
+	// FetchHeldToTag is a Sum that is the fingerprint the release's tag states.
+	FetchHeldToTag FetchHeldTo = "tag"
+	// FetchHeldToNothing is a Sum compared with nothing: no tag states the
+	// release's fingerprint.
+	FetchHeldToNothing FetchHeldTo = "nothing"
+)
+
 // Fetch is what fetch found or did for the release a project's pin names,
 // or, in a rulebook, the parent its rulebook.yaml pins.
 type Fetch struct {
@@ -51,6 +64,9 @@ type Fetch struct {
 	ContentHash string `json:"content_hash,omitempty"`
 	// Sum is the hash of the copy's tree, when one was summed.
 	Sum string `json:"sum,omitempty"`
+	// HeldTo is what a first pin's Sum was compared with, "" for any other
+	// state and for a dry run, which sums nothing.
+	HeldTo FetchHeldTo `json:"held_to,omitempty"`
 	// Why is what the release's own check saw of a cached copy it refused,
 	// when no tree was summed: a dry run in a rulebook would remove the copy
 	// and fetch the release again.
