@@ -12,7 +12,7 @@ import (
 func TestTheStandingViewSaysWhatTheDeriveDoes(t *testing.T) {
 	t.Parallel()
 	rules, grid, chain := scaletest.StandingRules()
-	view, derived, err := scaletest.Standings(t.Context(), New(scaletest.TableFiles()), rules, grid, chain)
+	view, derived, err := scaletest.Standings(t.Context(), New(scaletest.TableFiles(), nil), rules, grid, chain)
 	if err != nil {
 		t.Fatal(err)
 	}

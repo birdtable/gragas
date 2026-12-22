@@ -86,6 +86,7 @@ func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]
 	p.Facts.Version = version
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Extends = true
+	p.Facts.CodeConfigs = []string{} // the tool runs no config file as code
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=2.0.0 <3.0.0", VersionArgv: []string{"--version"}}}}
 	plan := p.OnPlan
@@ -127,11 +128,12 @@ func seedGridAssets(t *testing.T, w *porttest.World) {
 // sidedSteps is the world's Steps with the run's output by side: proof.Run
 // prepares the good side of a batch first and the bad side second, so an odd
 // runner bound is a good side, answered with nothing, and an even one a bad
-// side, answered with bad.
+// side, answered with bad. scopes is what each runner was bound with.
 type sidedSteps struct {
 	port.Steps
-	bad   string
-	bound int
+	bad    string
+	bound  int
+	scopes []plugin.Scope
 }
 
 func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner, error) {
@@ -140,6 +142,7 @@ func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner
 		return nil, err
 	}
 	s.bound++
+	s.scopes = append(s.scopes, sc)
 	out := ""
 	if s.bound%2 == 0 {
 		out = s.bad
@@ -533,6 +536,27 @@ func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.
 	set := got.Proposal.Set
 	if len(set.Tools) != 1 || set.Tools[0].Name != "lint-a" || set.Tools[0].Version != "2.5.0" {
 		t.Errorf("the proposed tested set is %+v, want lint-a 2.5.0", set)
+	}
+}
+
+// TestProveOfASetThatNamesNoToolRunsTheVersionFound: a tested set of
+// min_engine alone names no version to run, so each tool is run at the version
+// found, as with no tested set.
+// Risk: prove runs nothing and ends done.
+func TestProveOfASetThatNamesNoToolRunsTheVersionFound(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity + "tested:\n  min_engine: 0.1.0\n"})
+	// The dry run first and the clock moved on, as sidedSteps reads the sides.
+	if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false)); err != nil {
+		t.Fatal(err)
+	}
+	pw.w.Instant(time.Unix(now+60, 0))
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || len(got.Cells) != 1 || got.Cells[0].ToolVersion != "2.5.0" {
+		t.Errorf("got %s with the findings %+v, want one cell of lint-a 2.5.0, the version found", got.Word, got.Findings)
 	}
 }
 

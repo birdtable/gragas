@@ -159,6 +159,23 @@ describe("the accessibility sweep in a plain host page", () => {
   }
 });
 
+describe("Retry on a failed load", () => {
+  test("asks for rows.json again and draws the terms view", async () => {
+    const element = mount({ src, view: "terms" });
+    // Before the element's first read, which starts after this task.
+    worker.use(
+      http.get(`${base}rows.json`, () => HttpResponse.error(), { once: true }),
+    );
+    const retry = (): HTMLButtonElement | undefined =>
+      [...(element.shadowRoot?.querySelectorAll("button") ?? [])].find(
+        (b) => b.textContent === "Retry",
+      );
+    await expect.poll(retry, { timeout: 10_000 }).toBeDefined();
+    retry()?.click();
+    await ready(element, "terms");
+  });
+});
+
 // The two frames the element draws in place of a view.
 describe("the accessibility sweep of the frames with no view", () => {
   afterAll(async () => {

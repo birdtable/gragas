@@ -26,7 +26,7 @@ func Row() kit.Command {
 			{Line: "gragas release --releases <path>", Does: "show the plan"},
 			{Line: "gragas release --releases <path> --apply", Does: "write the folder"},
 		},
-		Writes:   []string{"<releases>/<version>/", "the tag v<version> and its commit (release tag)"},
+		Writes:   []string{"<releases>/<version>/", "the version and the tested set in the rulebook, and a line of history.jsonl (release)", "the tag v<version> and its commit (release tag)"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady, model.Busy},
 		JSONKind: "plan",
 	}
@@ -46,7 +46,7 @@ folder to <releases>/<version>/; a version written already is refused.
 
 The version is computed from the previous release, read from the
 folder it was written to (--previous), never from the repository's
-history. A first release takes the version rulebook.yaml declares.
+history. A first release takes the version the rulebook declares.
 
 The folder holds bundle.json, changelog.json (every release so far),
 health.json, proof.json, the rule maps, the presets, the plugins'

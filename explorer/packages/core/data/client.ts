@@ -25,47 +25,64 @@ export function createExplorerClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: freshness } });
 }
 
-export function bundleQuery(source: DataSource): DocumentQuery<BundleValue> {
-  return {
-    queryKey: keys.bundle(),
-    queryFn: () => loadBundle(source),
-    ...freshness,
-  };
-}
+const nameOf: Record<DocumentFile, keyof typeof keys> = {
+  "bundle.json": "bundle",
+  "report.json": "report",
+  "proof.json": "proof",
+  "rows.json": "rows",
+};
 
-export function reportQuery(source: DataSource): DocumentQuery<ReportValue> {
-  return {
-    queryKey: keys.report(),
-    queryFn: () => loadReport(source),
-    ...freshness,
-  };
-}
-
-/** Never part of the root load: a view that wants the grid asks for it. */
-export function proofQuery(source: DataSource): DocumentQuery<ProofGridValue> {
-  return {
-    queryKey: keys.proof(),
-    queryFn: () => loadProofGrid(source),
-    ...freshness,
-  };
-}
-
-export function rowsQuery(
-  source: DataSource,
-): DocumentQuery<RowsDocumentValue> {
-  return {
-    queryKey: keys.rows(),
-    queryFn: () => loadRows(source),
-    ...freshness,
-  };
-}
-
-// A load that failed is read from the cache, so the loader itself never throws.
+// A load that failed is read from the cache, so nothing that asks ever throws.
 async function settled(load: Promise<unknown>): Promise<void> {
   await load.then(
     () => undefined,
     () => undefined,
   );
+}
+
+// How each client last asked for each file, kept for Retry. The cache cannot
+// say: a view reads it with skipToken, which takes the place of the query
+// function, and a query with only such readers is one a refetch leaves out.
+const askedFor = new WeakMap<
+  QueryClient,
+  Map<DocumentFile, () => Promise<void>>
+>();
+
+function documentQuery<T>(
+  file: DocumentFile,
+  load: () => Promise<Loaded<T>>,
+): DocumentQuery<T> {
+  const query: DocumentQuery<T> = {
+    queryKey: keys[nameOf[file]](),
+    queryFn: ({ client }) => {
+      const asked =
+        askedFor.get(client) ?? new Map<DocumentFile, () => Promise<void>>();
+      askedFor.set(client, asked);
+      asked.set(file, () => settled(client.query({ ...query, staleTime: 0 })));
+      return load();
+    },
+    ...freshness,
+  };
+  return query;
+}
+
+export function bundleQuery(source: DataSource): DocumentQuery<BundleValue> {
+  return documentQuery("bundle.json", () => loadBundle(source));
+}
+
+export function reportQuery(source: DataSource): DocumentQuery<ReportValue> {
+  return documentQuery("report.json", () => loadReport(source));
+}
+
+/** Never part of the root load: a view that wants the grid asks for it. */
+export function proofQuery(source: DataSource): DocumentQuery<ProofGridValue> {
+  return documentQuery("proof.json", () => loadProofGrid(source));
+}
+
+export function rowsQuery(
+  source: DataSource,
+): DocumentQuery<RowsDocumentValue> {
+  return documentQuery("rows.json", () => loadRows(source));
 }
 
 /**
@@ -92,17 +109,15 @@ export async function startRows(
   await settled(client.query(rowsQuery(source)));
 }
 
-const nameOf: Record<DocumentFile, keyof typeof keys> = {
-  "bundle.json": "bundle",
-  "report.json": "report",
-  "proof.json": "proof",
-  "rows.json": "rows",
-};
-
 /** Retry, offered on every failed load: asks again whatever the freshness says. */
 export async function retryLoad(
   client: QueryClient,
   file: DocumentFile,
 ): Promise<void> {
-  await client.refetchQueries({ queryKey: keys[nameOf[file]](), exact: true });
+  const again = askedFor.get(client)?.get(file);
+  if (again === undefined) {
+    // Retry is offered on a load that ran, so this is a fault in the page.
+    throw new Error(`Retry of ${file}, which this page never asked for`);
+  }
+  await again();
 }

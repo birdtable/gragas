@@ -57,10 +57,11 @@ func reservedHas(name string) bool {
 // TestReservedHoldsEveryNameTheEnvironmentSets: every name a
 // run with a Home, a PATH and a LANG is given is on the one list the plugin
 // host refuses a grant's cache_vars by, and each kind of name is there by
-// itself: env's own (PATH, LANG and the three of the go command), go-proc's
+// itself: env's own (PATH, LANG and the three of the go command), the one a run
+// behind the block is given (openSSLConf), go-proc's
 // Needed, its HomeEnv (homeCacheName, the one name a cache_vars pattern
 // lets through, among them) and its SystemEnv, empty off Windows. Planted
-// failure: Reserved without HomeEnv's names. Risk: a plugin names a variable
+// failure: Reserved without HomeEnv's names; without the held run's. Risk: a plugin names a variable
 // gragas points below the Home, and its step reads the cache another's wrote.
 func TestReservedHoldsEveryNameTheEnvironmentSets(t *testing.T) {
 	t.Parallel()
@@ -73,6 +74,7 @@ func TestReservedHoldsEveryNameTheEnvironmentSets(t *testing.T) {
 	}
 	kinds := map[string][]string{
 		"env's own":         {"PATH", "LANG", "GOENV", "GOTOOLCHAIN", "GOFLAGS"},
+		"a held run's":      {openSSLConf},
 		"go-proc's Needed":  proc.Needed(),
 		"go-proc's HomeEnv": append(namesOf(proc.HomeEnv(filepath.FromSlash(home))), homeCacheName(t)),
 		// Empty off Windows: the row logs what it holds.

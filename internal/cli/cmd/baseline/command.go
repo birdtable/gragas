@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas baseline <id> --count <n>", Does: "show the plan"},
 			{Line: "gragas baseline <id> --count <n> --apply", Does: "lower the count"},
 		},
-		Writes:   []string{".gragas/baselines.yaml"},
+		Writes:   []string{".gragas/baselines.json"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -36,7 +36,7 @@ func New(s kit.Session) *cobra.Command {
 		Use:   "baseline <id>",
 		Short: "Record today's findings so only new ones fail",
 		Long: `Record one baseline in the project's baselines file,
-.gragas/baselines.yaml, or change the one of that id: a rule's
+.gragas/baselines.json, or change the one of that id: a rule's
 findings of one tool, counted, with who answers for them and the
 day the count must reach zero. The count is yours: gragas runs no
 tool to count it.
@@ -66,7 +66,7 @@ baseline writes the file whole.
 	f.StringVar(&req.Tool, "tool", "", "The tool's slug, as gragas tools shows")
 	f.IntVar(&req.Count, "count", 0, "The count of the rule's findings now; no more than the recorded one")
 	f.StringVar(&req.Owner, "baseline-owner", "", "The person or team who answers for the debt")
-	f.StringVar(&req.ZeroBy, "zero-by", "", "The date its findings must reach zero, YYYY-MM-DD")
+	f.StringVar(&req.ZeroBy, "zero-by", "", "The zero-by date, YYYY-MM-DD")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

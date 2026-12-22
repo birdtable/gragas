@@ -45,9 +45,9 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
 | `strength` | yes | `must`, `should` or `may` |
 | `status` | yes | `proposed`, `trial`, `active` or `retired`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a field |
-| `scope` | no | Where the rule applies. A field given must hold, and an absent field holds |
+| `scope` | no | Where the rule applies. It applies only in its own part, the first word of its id. With no scope it applies wherever that part is. Within a scope, a field given holds for one of its values (one of its parts, one of its kinds, one of its paths), every field given must hold, and an absent field holds |
 | `scope.parts` | no | The part slugs the rule applies to |
-| `scope.paths` | no | Slash-separated globs from the project root |
+| `scope.paths` | no | Slash-separated globs from the project root. `check` matches them against the path of a package, the deepest one that holds a file, so a glob that matches files only, such as `**/*_test.go`, never holds there, and `gen/**` holds for a file directly in `gen` only where `gen` is a package of the project. The query views judge the paths of a scope for each file, so there such a scope holds; the paths of an exemption go by the package in both, so an exemption by a glob of files only lifts nothing |
 | `scope.kinds` | no | Kind slugs of the rulebook's structure |
 | `exemptions` | no | Exceptions to the scope, each by path or kind, each with a reason |
 | `exemptions[].paths` | no | Slash-separated globs from the project root |
@@ -108,7 +108,7 @@ A pair that proves a secret scanner needs a bad example holding a token the scan
 
 ## What a rule needs to leave proposed (S24)
 
-The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. Promoting a rule refuses a rule that lacks a field, names every one that is missing, and the list says what it asks for:
+The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. No command promotes a rule yet. A promotion is to refuse a rule that lacks a field and to name every one that is missing, and the list says what it asks for:
 
 - Every rule needs at least one source before it leaves proposed. The owner's own recorded decision counts as a source of kind `own-decision`.
 - A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the promotion is refused and the rule stays where it was.

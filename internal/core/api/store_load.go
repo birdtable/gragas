@@ -15,19 +15,28 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// storeLoad binds format.StoreLoad to the Store port p holds: the tables and
-// checks the contract context declares and the views the link context keeps,
-// which only core/api may bring together (arch.ports.6).
+// loadTables loads a rulebook's files into s: the tables and checks the contract
+// context declares, the derived tables among them, and the views the link
+// context keeps, which only core/api may bring together (arch.ports.6).
+func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
+	checks, err := loadChecks()
+	if err != nil {
+		return nil, err
+	}
+	return s.Load(ctx, slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), checks, link.StandingDefinitions(), files)
+}
+
+// storeLoad binds format.StoreLoad to the Store port p holds.
 func storeLoad(p port.Ports) format.StoreLoad {
-	definitions := link.StandingDefinitions()
 	return func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
-		checks, err := loadChecks()
-		if err != nil {
-			return nil, err
-		}
-		return p.Store.Load(ctx, append(contract.Tables(), contract.StandingTables()...), checks, definitions, files)
+		return loadTables(ctx, p.Store, files)
 	}
 }
+
+// StoreFill is what fills the derived tables on every load: the statements the
+// wiring makes the store with. The contract context declares the word table
+// and the link context says what text its words are read from.
+func StoreFill() []string { return []string{link.FillWords()} }
 
 // loadChecks are the checks every load of a rulebook runs: every rule of the
 // tables, and those the reader of the YAML form made that rows can hold.

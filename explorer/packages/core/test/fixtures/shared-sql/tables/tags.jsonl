@@ -1,2 +1,4 @@
 {"tag_id":"lang-ts","dimension_id":"language","description":"TypeScript."}
 {"tag_id":"web","dimension_id":"surface","description":"A page in a browser."}
+{"tag_id":"ts","dimension_id":"part","description":"TypeScript rules."}
+{"tag_id":"ui","dimension_id":"part","description":"Page rules."}

@@ -6,7 +6,7 @@ import {
   documentBlocks,
   type DataSource,
 } from "@gragas/core";
-import { RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
 import { expect } from "vitest";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
@@ -66,7 +66,10 @@ export async function open(
     .toBe("ready");
 }
 
-/** The app drawn at any address, one that draws no view too: close() ends it. */
+/** The app drawn at any address, one that draws no view too: close() ends it.
+ * The address is kept in memory, so a sweep writes none of the page's history
+ * (core/test/history-limit.ts); embed mode reads the page's own address, as its
+ * entry does. */
 export function draw(
   address: string,
   { embed = false }: Readonly<{ embed?: boolean }> = {},
@@ -74,7 +77,7 @@ export function draw(
   for (const { file, text } of fixtureDocuments()) inline(file, text);
   inline("report.json", reportText);
   const joined = address.includes("?") ? "&" : "?";
-  window.location.hash = embed ? `${address}${joined}embed=1` : address;
+  if (embed) window.location.hash = `${address}${joined}embed=1`;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",
     inline: documentBlocks(document),
@@ -82,7 +85,10 @@ export function draw(
   router = createAppRouter({
     client: createExplorerClient(),
     source,
-    ...(embed ? { history: createPageHistory(["embed"]), embed } : {}),
+    history: embed
+      ? createPageHistory(["embed"])
+      : createMemoryHistory({ initialEntries: [address.slice(1)] }),
+    embed,
   });
   host = document.createElement("div");
   document.body.append(host);

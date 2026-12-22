@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`explain` and `tools` in a project end \"not ready\" with what to run when the release or its parent cannot be read, not on an internal error."
+time: 2026-12-22T09:45:00.000000000+01:00

@@ -3,7 +3,7 @@ $ gragas init --kind rulebook --name demo --owner team-a --apply
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 Add these to the rulebook:
-  git ignore        .gragas/state.yaml
+  git ignore        .gragas/state.json
 
   done       7 files written, run <id>
 --- stderr

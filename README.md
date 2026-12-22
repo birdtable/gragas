@@ -35,7 +35,7 @@ It is not a linter, a hook manager, a CI system or a tool installer. Projects ke
 
 ## Plugins
 
-Gragas knows no tool. A tool is a plugin: code that implements gragas's plugin interface (five operations, plan, entries, findings, rank and preset) and says how to read and run that one tool. A person installs a plugin with `gragas plugin add`, approves it once on a machine, by its digest and its grants, and may write their own for any tool, in any language that builds to WebAssembly. The plugins for golangci-lint, ESLint, the TypeScript compiler and ast-grep, and the SDK, live in a repository of their own, birdtable/gragas-plugins; the engine, the contract and one fake plugin, `standin`, live here. A plugin proves itself with `gragas plugin test`. The design is in [the architecture](docs/architecture.md), section 4.1.
+Gragas knows no tool. A tool is a plugin: code that implements gragas's plugin interface (five operations, plan, entries, findings, rank and preset) and says how to read and run that one tool. A person installs a plugin with `gragas plugin add`, approves it once on a machine, by its digest and its grants, and may write their own for any tool, in any language that builds to WebAssembly. The plugins for golangci-lint, ESLint, the TypeScript compiler and ast-grep, and the SDK, live in a repository of their own, birdtable/gragas-plugins; the engine, the contract and one fake plugin, `standin`, live here. Of those four, `gragas check` today compares a project's config with the rules for golangci-lint, for ESLint and the TypeScript compiler when the settings file's `sandbox` key names an adapter, and not yet for ast-grep. A plugin proves itself with `gragas plugin test`. The design is in [the architecture](docs/architecture.md), section 4.1.
 
 ## Commands
 
@@ -46,7 +46,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
-| `gragas rule` | Add or change a rule, with its history. Takes new, edit, retire |
+| `gragas rule` | Add or change a rule, with its history. Takes new, edit, promote, demote, retire |
 | `gragas coverage` | List the rules tools hold and those none hold |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
@@ -60,7 +60,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas check` | Check a project against its rules, or a rulebook against its gate |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date |
 | `gragas baseline` | Record today's findings so only new ones fail |
-| `gragas upgrade` | Show the plan of moving a project to a newer release of its rulebook |
+| `gragas upgrade` | Move a project to a newer release of its rulebook |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |
 | `gragas help` | Show the help of a command |

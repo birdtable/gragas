@@ -128,7 +128,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: birdtable/ci/actions/verdict@1ae000cbcb9f71585c62da8082fc7f1be0779be7 # main, 2026-12-22
+      - uses: birdtable/ci/actions/verdict@ec9ac08bdc23c9d88b211c0e217d1a7ad1c921bf # main, 2026-12-22
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}

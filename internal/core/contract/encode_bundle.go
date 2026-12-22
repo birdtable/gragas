@@ -248,11 +248,16 @@ func (w *bundleWriter) health() *mc.Health {
 func (w *bundleWriter) terms() []mc.Term {
 	var out []mc.Term
 	for _, t := range w.b.Book.Terms {
-		out = append(out, mc.Term{
+		term := mc.Term{
 			Slug:       mc.Slug(t.Slug),
 			Definition: mc.Text(t.Definition),
 			Literal:    mc.TextOrEmpty(t.Literal),
-		})
+		}
+		if t.Status == model.Retired {
+			s := mc.TermStatusRetired
+			term.Status = &s
+		}
+		out = append(out, term)
 	}
 	return out
 }
@@ -502,6 +507,7 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 		},
 		Format: id.Format,
 	}
+	out.HandWrittenPresets = mapped(id.HandWrittenPresets, func(v string) mc.Slug { return mc.Slug(v) })
 	if id.DocsURL != "" {
 		u := mc.URL(id.DocsURL)
 		out.DocsURL = &u
@@ -512,6 +518,9 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 	}
 	if e := id.Extends; e != nil {
 		out.Extends = &mc.RulebookExtends{Rulebook: mc.Text(e.Rulebook), Version: mc.Semver(e.Version), ContentHash: mc.ContentHashOrEmpty(e.ContentHash)}
+		if model.PortableSource(e.Source) {
+			out.Extends.Source = mc.TextOrEmpty(e.Source)
+		}
 	}
 	out.Imports = mapped(id.Imports, func(i model.Import) mc.RulebookImports {
 		return mc.RulebookImports{

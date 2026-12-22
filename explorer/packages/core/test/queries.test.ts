@@ -74,6 +74,8 @@ describe("the shared SQL on 1.4.3", () => {
     ).toEqual([
       { matcher_id: 1, tag_id: "lang-ts" },
       { matcher_id: 2, tag_id: "web" },
+      { matcher_id: 3, tag_id: "ts" },
+      { matcher_id: 4, tag_id: "ui" },
     ]);
     expect(
       db.rows("select package_id, path from packages order by package_id"),

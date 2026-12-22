@@ -57,7 +57,7 @@ func pageRulebookWith(t *testing.T, proven, blocked []model.BindingPlace, litera
 	}
 	names := contract.TableFiles()
 	maps.Copy(names, contract.StandingTableFiles())
-	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names), files, proven, blocked)
+	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil), files, proven, blocked)
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}

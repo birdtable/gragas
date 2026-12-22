@@ -233,9 +233,10 @@ CREATE TABLE IF NOT EXISTS rules (
   statement TEXT NOT NULL CHECK (statement <> ''),
   strength TEXT NOT NULL CHECK (strength IN ('must', 'should', 'may')),
   status TEXT NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
-  origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
+  origin TEXT NOT NULL CHECK (origin IN ('authored', 'imported', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
+  zero_by TEXT CHECK (zero_by <> ''),
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
@@ -305,6 +306,11 @@ CREATE TABLE IF NOT EXISTS terms (
   literal TEXT CHECK (literal <> ''),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
   PRIMARY KEY (term_id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS tested_adapters (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS tested_plugins (
   name TEXT NOT NULL CHECK (name <> ''),

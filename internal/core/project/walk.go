@@ -25,17 +25,13 @@ func Walk(t port.Tree, root model.Root, scope model.Scope) ([]string, error) {
 	return paths, nil
 }
 
-// Gather is the facts of root in scope: the paths of its files (Walk), and the
+// Gather is the facts of the files at paths in root: the paths, and the
 // dependencies each path's manifest names, read through deps. An adapter
 // answers no rows for a path that is not its manifest, so every path is asked
 // and each ecosystem's reader takes its own. A nil deps is a host with no
 // reader, and the project has no dependencies to match. declared is the names
 // the project declares of itself.
-func Gather(t port.Tree, deps port.Dependencies, root model.Root, scope model.Scope, declared []string) (Facts, error) {
-	paths, err := Walk(t, root, scope)
-	if err != nil {
-		return Facts{}, err
-	}
+func Gather(deps port.Dependencies, root model.Root, paths, declared []string) (Facts, error) {
 	f := Facts{Paths: paths, Declared: declared}
 	if deps == nil {
 		return f, nil

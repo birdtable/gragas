@@ -56,7 +56,7 @@ func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile, pr
 			all = append(all, model.StoreFile{Name: contract.StandingTableFiles()[table], Data: data})
 		}
 	}
-	tables := append(contract.Tables(), contract.StandingTables()...)
+	tables := slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables())
 	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.StandingDefinitions(), all)
 	if err != nil {
 		return nil, fmt.Errorf("the page's rulebook: %w", err)

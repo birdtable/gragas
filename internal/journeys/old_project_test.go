@@ -4,79 +4,81 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/go-files/filestest"
 )
 
 // TestAProjectWithAYAMLPinIsSetUpAgainByTheLineItIsGiven: a project left as
 // gragas 0.1 wrote it, its pin, lock and state in YAML and a placed preset a
 // person has since changed. check refuses the pin and prints the whole init
-// line; with the three files taken out, that line sets the project up again
-// and check reads it, and the preset is left as the person left it until
-// preset is applied. Risk: a project moved on by a line that does not run, or
-// that writes over a person's change unasked.
+// line; with the three files taken out, that line is refused, for no lock
+// holds the preset, and names it with the person's line, and nothing is
+// written. With the preset moved away the same line sets the project up, its
+// preset is the release's, check reads the project, and the person's line is
+// in the file they moved. Risk: a project moved on by a line that does not
+// run, or that writes over a person's change unasked.
 func TestAProjectWithAYAMLPinIsSetUpAgainByTheLineItIsGiven(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	env["COLUMNS"] = "200"
-	// a release with its rule files, which check reads, and with the bundle and
-	// the plugins a preset is made from
-	release := lintBook(t, env)
-	maps.Copy(release, projectBook())
-	source := releaseRepoOf(t, env, release)
-	dir := projectRepoOf(t, map[string]string{}, pinLine("", `"format":1,"rulebook":"example","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":"1.0.0"`), "gate")
-	first := run(t, dir, env, "fetch", "--apply")
-	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
-	if m == nil {
-		t.Fatalf("fetch of a first pin names no content_hash line\n%s%s", first.stdout, first.stderr)
+	book := newPlacingSource(t, env)
+	built := book.release(t, "")
+	placed := built.files[releasedPreset]
+	if placed == "" {
+		t.Fatalf("release %s ships no %s", built.version, releasedPreset)
 	}
-	hash := m[1]
-	releasePin(t, dir, source, hash)
-	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
-	ends(t, "preset --apply", run(t, dir, env, "preset", "--apply"), 0, "written")
+	source, hash := book.bare, built.fingerprint
 
 	// the three files as the old form kept them, and a change of the person's
 	old := map[string]string{
-		"pin.yaml":   "rulebook: example\nsource: " + source + "\nversion: 1.0.0\ncontent_hash: " + hash + "\nparts: [go]\nformat: 3\n",
-		"lock.yaml":  "rulebook: example\n",
+		"pin.yaml":   "rulebook: " + built.name + "\nsource: " + source + "\nversion: " + built.version + "\ncontent_hash: " + hash + "\nparts: [go]\nformat: 3\n",
+		"lock.yaml":  "rulebook: " + built.name + "\n",
 		"state.yaml": "{}\n",
 	}
+	dir := projectRepoOf(t, map[string]string{}, "", "gate")
 	if err := os.Remove(filepath.Join(dir, ".gragas", "pin.json")); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, filepath.FromSlash(placedPreset))
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range old {
 		write(t, dir, filepath.Join(".gragas", name), body)
 	}
-	file := filepath.Join(dir, presetFile)
-	made, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	changed := string(made) + "# mine\n"
-	filestest.WriteFile(t, file, []byte(changed))
+	changed := placed + "# mine\n"
+	write(t, dir, placedPreset, changed)
 
-	line := []string{"init", "--kind", "project", "--rulebook", "example", "--from", source, "--version", "1.0.0", "--content-hash", hash, "--parts", "go"}
+	line := []string{"init", "--kind", "project", "--rulebook", built.name, "--from", source, "--version", built.version, "--content-hash", hash, "--parts", "go"}
 	refused := run(t, dir, env, "check")
 	ends(t, "check over a YAML pin", refused, 4, "take it out, and lock.yaml and state.yaml beside it")
 	if said := strings.ReplaceAll(flat(refused.stdout+refused.stderr), "'", ""); !strings.Contains(said, "gragas "+strings.Join(line, " ")) {
 		t.Fatalf("check printed no init line %q\n%s%s", line, refused.stdout, refused.stderr)
 	}
-
 	for name := range old {
 		if err := os.Remove(filepath.Join(dir, ".gragas", name)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	ends(t, "the printed line", run(t, dir, env, append(line, "--apply")...), 0, "4 files written")
-	// init writes its own files alone: the placed preset is as the person left
-	// it, check passes, and preset --check says which line is the person's
+
+	before := filesBelow(t, dir)
+	ends(t, "the printed line over the person's file", run(t, dir, env, append(line, "--apply")...), 5, "refused", placedPreset, "gragas did not place it", "# mine")
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Error("a refused init changed the project's files")
+	}
+
+	const moved = "mine.conf"
+	if err := os.Rename(file, filepath.Join(dir, moved)); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "the printed line", run(t, dir, env, append(line, "--apply")...), 0, "done")
+	if got := read(t, dir, placedPreset); got != placed {
+		t.Errorf("init placed\n%s\nwant the release's\n%s", got, placed)
+	}
 	ends(t, "check", run(t, dir, env, "check"), 0, "done")
-	ends(t, "preset --check", run(t, dir, env, "preset", "--check"), 1, presetFile, "# mine")
-	if got, err := os.ReadFile(file); err != nil || string(got) != changed {
-		t.Errorf("the placed preset is %q, %v; want it as the person left it, %q", got, err, changed)
+	ends(t, "preset --check", run(t, dir, env, "preset", "--check"), 0, "none differs")
+	if got := read(t, dir, moved); got != changed {
+		t.Errorf("the moved file is\n%s\nwant it as the person left it\n%s", got, changed)
 	}
 }

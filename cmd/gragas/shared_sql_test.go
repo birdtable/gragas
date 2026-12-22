@@ -120,8 +120,9 @@ func TestTheSharedQueriesGiveTheExplorersRowsOnTheEnginesStore(t *testing.T) {
 	}
 	named := contract.TableFiles()
 	maps.Copy(named, contract.ProjectTableFiles())
+	maps.Copy(named, contract.StandingTableFiles())
 	files := sharedTableFiles(t)
-	rb, err := hoststore.New(named).Load(t.Context(), append(contract.Tables(), contract.ProjectTables()...),
+	rb, err := hoststore.New(named, nil).Load(t.Context(), slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables()),
 		contract.TableChecks(), sharedViews(t), files)
 	if err != nil {
 		t.Fatalf("load the table files: %v", err)
