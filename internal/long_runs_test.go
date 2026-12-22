@@ -172,10 +172,10 @@ func releaseCallLimitProblems(taskfile, script string) []string {
 	return out
 }
 
-var nightlyCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@(main|[0-9a-f]{40})$`)
+var nightlyCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@main$`)
 
 // longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
-// not go-nightly at main or a full commit or whose job is not named nightly (the name the release's vulnerability read
+// not go-nightly at main or whose job is not named nightly (the name the release's vulnerability read
 // takes, "nightly / deps"), a job the report does not read, or a token with more than its job needs.
 func longRunsProblems(w longRuns) []string {
 	var out []string
@@ -190,7 +190,7 @@ func longRunsProblems(w longRuns) []string {
 	if nightly, ok := w.Jobs["nightly"]; !ok {
 		out = append(out, "it has no job named nightly, so the release's vulnerability read finds no job \"nightly / deps\"")
 	} else if !nightlyCall.MatchString(nightly.Uses) {
-		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at main or a full commit: "+nightly.Uses)
+		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at main: "+nightly.Uses)
 	}
 	report, ok := w.Jobs["report"]
 	if !ok {
@@ -221,9 +221,9 @@ func longRunsProblems(w longRuns) []string {
 }
 
 // TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it runs off
-// the hour, its call is go-nightly at a full commit in a job named nightly, every job's result reaches the
+// the hour, its call is go-nightly at main in a job named nightly, every job's result reaches the
 // report, and only the report may write issues and actions (its keeper enables the workflow each night).
-// Plants: a schedule on the hour, a call at main, the job renamed, a job the report leaves out, a write token
+// Plants: a schedule on the hour, a call at a tag, the job renamed, a job the report leaves out, a write token
 // on the call, and a report that runs on a dispatch.
 func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	t.Parallel()

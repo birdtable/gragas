@@ -1,5 +1,5 @@
 # The release path of a tag: what a pushed v* tag must hold before it is published, and its publishing,
-# by birdtable/ci's go-release, pinned by commit, with GITHUB_TOKEN and no secret. Its token reads the
+# by birdtable/ci's go-release at main, with GITHUB_TOKEN and no secret. Its token reads the
 # repository's contents; the release job's, which go-release's jobs take no more than, also reads the
 # Actions runs and writes contents, which go-release's publish job alone uses. It runs no test again:
 # the tree was proved before it was tagged. go-release's jobs, in order:
@@ -52,11 +52,11 @@ permissions:
   contents: read
 
 jobs:
-  # The release: birdtable/ci's go-release at a commit of its main. A called workflow's jobs get no
+  # The release: birdtable/ci's go-release at main. A called workflow's jobs get no
   # more than this job holds: contents: write for its publish, actions: read for its verdict and the
   # nightly's read.
   release:
-    uses: birdtable/ci/.github/workflows/go-release.yml@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb # main, 2026-12-16
+    uses: birdtable/ci/.github/workflows/go-release.yml@main
     permissions:
       contents: write
       actions: read
