@@ -635,7 +635,7 @@ func TestPinSchemaAndParsePinReadTheSameSources(t *testing.T) {
 		t.Fatalf("read the sources: %d rows, %v", len(rows), err)
 	}
 	pattern := pinSourcePattern(t)
-	slash := pinNames(t)
+	slash := rootedAt{pinNames(t), "/"} // pinNames alone takes the host's own paths too
 	for _, row := range rows {
 		if got := pattern.MatchString(row.Source); got != row.Schema {
 			t.Errorf("the pin schema's pattern of the source %q: taken %t, want %t", row.Source, got, row.Schema)
