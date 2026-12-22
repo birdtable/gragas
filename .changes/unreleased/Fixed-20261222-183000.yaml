@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas check` no longer prints the line in a directive finding, only its file, line and kind, since a line may hold a secret; makes no finding for a kind whose rule is not bound; and, where a file is past 8 MiB or cannot be read, leaves it out of the counts on both sides and names it as not counted, instead of checking no count at all or counting one side only.'
+time: 2026-12-22T18:30:00.000000000+01:00

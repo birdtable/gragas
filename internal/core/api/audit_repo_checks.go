@@ -3,7 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -132,12 +132,16 @@ func (a RepoAudit) counted(p string) bool {
 // minutes; the ids leave the reads to the files that changed. gragas makes
 // no object id of its own.
 //
+// A counted file that cannot be read, in the work tree (lost) or at the merge
+// base, or that is past maxRead there, is left out of both sides and named in
+// a row of its own: its lines on one side alone would hide or make a rise.
+//
 // The take's read and git's hash are two reads of the work tree, made one
 // after the other. A file edited between them that is back at its base
 // bytes when git hashes it is taken as unchanged, with the lines the take
 // read: a gap only a tree edited during the run opens, and a landing tree
 // nobody edits closes it.
-func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base string, baseErr error) {
+func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost map[string]string, base string, baseErr error) {
 	if rules := audit.RepoRules(a.Rules); !rules.Has(audit.KeyDebt) && !rules.Has(audit.KeyDirective) {
 		r.row(audit.KeyCounts, noCountRule)
 		return
@@ -163,22 +167,46 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, base st
 			head = append(head, t.Counted...)
 		}
 	}
+	for _, p := range slices.Sorted(maps.Keys(lost)) {
+		if a.counted(p) {
+			delete(object, p)
+			r.part(audit.KeyCounts, p+" "+lost[p]+" and was not counted")
+		}
+	}
 	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
 	was := unchanged(ctx, a, takes, object)
-	count := audit.NewCounter(countings(a.Counting))
-	for p := range object {
-		b, err := a.History.Blob(ctx, a.Root, base, p)
-		if err != nil {
-			r.cannot(audit.KeyCounts, model.CauseHistory, p+" could not be read at the merge base: "+err.Error())
-			return
-		}
-		if len(b) > maxRead {
-			r.cannot(audit.KeyCounts, model.CauseHistory, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB at the merge base and was not read")
-			return
-		}
-		was = append(was, count(audit.Doc{Path: p, Text: string(b)})...)
+	counted, left, ok := r.baseCounts(ctx, a, base, object)
+	if !ok {
+		return
 	}
+	was = append(was, counted...)
+	head = slices.DeleteFunc(head, func(c audit.Counted) bool { return left[c.File] })
 	r.Findings = append(r.Findings, a.compare(was, head, adopting)...)
+}
+
+// baseCounts is the counted lines of each file of object at the merge base,
+// and the paths it left out: one that could not be read or is past maxRead,
+// each named in a row. ok is false where the run is over.
+func (r *repoRun) baseCounts(ctx context.Context, a RepoAudit, base string, object map[string]string) (was []audit.Counted, left map[string]bool, ok bool) {
+	count := audit.NewCounter(countings(a.Counting))
+	left = map[string]bool{}
+	for _, p := range slices.Sorted(maps.Keys(object)) {
+		b, err := a.History.Blob(ctx, a.Root, base, p)
+		switch {
+		case ctx.Err() != nil:
+			r.cannot(audit.KeyCounts, model.CauseHistory, "the files at the merge base could not be read: "+ctx.Err().Error())
+			return nil, nil, false
+		case err != nil:
+			left[p] = true
+			r.part(audit.KeyCounts, p+" could not be read at the merge base and was not counted: "+err.Error())
+		case len(b) > maxRead:
+			left[p] = true
+			r.part(audit.KeyCounts, p+" "+pastCap()+" at the merge base and was not counted")
+		default:
+			was = append(was, count(audit.Doc{Path: p, Text: string(b)})...)
+		}
+	}
+	return was, left, true
 }
 
 // noBase is the counts' answer to a merge base that was not found: a history
