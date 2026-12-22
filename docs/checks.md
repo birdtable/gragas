@@ -220,7 +220,7 @@ The full tier's `self-check` member runs the engine's own `gragas check` over gr
 `gragas check` over a plugin-bound rule passes only where each plugin the lock pins is approved, and approval is kept in the state folder, outside every repository (`docs/settings.md`, `docs/architecture.md`: Trust is per machine), so a clone carries none. No setting approves for a machine, and no committed file does: a digest that approved by being committed would be a clone carrying trust, and gragas cannot tell a CI runner from a person's machine, since `CI` and every such marker is a variable anyone sets.
 
 - **A person's new machine.** The person runs `gragas plugin approve <name>@<version>`, reads the digest, the tool and every grant it shows, and types the line it ends on. Nothing else approves there.
-- **A project's CI.** The job approves, in a state folder made for its run, each digest that `plugins/lock.yaml` pins at the commit it checked out, and then runs `gragas check`. The person's yes, on CI, is the review of the lock line before it lands. `gragas plugin approve` holds the bundle to the lock: a bundle that changed since it was locked is never shown for a yes, and a `--digest` that is not the bundle's records nothing. This is the shape gragas's own `.github/workflows/install-run.yml`, `generated-presets` and `self-check` run, and so does `task gen`'s preset step, which writes the presets with `gragas-dev preset-plugins -write` through the pinned plugins approved in a state folder of its run, so regenerating them asks no one to approve by hand.
+- **A project's CI.** The job approves, in a state folder made for its run, what `plugins/lock.json` pins at the commit it checked out, with `gragas plugin approve --from-lock --apply`, and then runs `gragas check`. The person's yes, on CI, is the review of the lock line before it lands. `gragas plugin approve --from-lock` holds each bundle to the lock: where one differs from its lock entry, nothing of the lock is approved. gragas's own `.github/workflows/install-run.yml`, `generated-presets` and `self-check` approve in a state folder of their run too, digest by digest, and so does `task gen`'s preset step, which writes the presets with `gragas-dev preset-plugins -write` through the pinned plugins approved in a state folder of its run, so regenerating them asks no one to approve by hand.
 
 Four things hold for that job, and the snippet below states each:
 
@@ -249,11 +249,8 @@ jobs:
         run: |
           approved=$(gragas plugin list --json | jq '[.rows[] | select(.approved)] | length')
           [ "$approved" -eq 0 ] || { echo "a plugin is approved before this run approved one"; exit 1; }
-          awk '/^    name: /{n=$2} /^    version: /{v=$2} /^    digest: /{gsub(/"/, "", $2); print n "@" v, $2}' plugins/lock.yaml |
-            while read -r ref digest; do
-              gragas plugin approve "$ref"
-              gragas plugin approve "$ref" --digest "$digest" --apply
-            done
+          gragas plugin approve --from-lock
+          gragas plugin approve --from-lock --apply
       - run: gragas check
 ```
 

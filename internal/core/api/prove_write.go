@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -59,6 +60,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 	}
 	w.old = old
 	w.planned = proof.Plan(held, grid.Cells, w.ask.Force)
+	w.planned.Jobs = w.links(w.planned.Jobs, out)
 	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.rep.Book, jobs, grid.Cells)...)
 	w.planned.Kept = append(w.planned.Kept, cellsAt(grid.Cells, outside)...)
 	for _, j := range w.planned.Jobs {
@@ -88,10 +90,13 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 // the book it was made from, the plugins that serve its tools, and the bytes
 // of the grid the plan read.
 type proveWriting struct {
-	p       port.Ports
-	ask     ProveAsk
-	rep     BookReport
-	served  map[string]port.Plugin
+	p      port.Ports
+	ask    ProveAsk
+	rep    BookReport
+	served map[string]port.Plugin
+	// stuck is why each tool cannot be run beside the folder it loads from,
+	// by the tool's name.
+	stuck   map[string]string
 	planned proof.Planned
 	old     []byte
 }
@@ -253,4 +258,25 @@ func testedProposal(pr proof.Proposal) TestedProposal {
 		out.Findings = append(out.Findings, TestedNote{Says: string(f.Kind), Of: f.Of, Name: f.Name, Version: f.Version})
 	}
 	return out
+}
+
+// proveGridAt is the grid at file below root, proof.Path in a rulebook's
+// folder, as proof.Read reads it for explain too, and the bytes it was decoded
+// from: nil when there is no file. The bytes are taken as the read hands them
+// to the decoder, not read a second time, so the write keeps and compares the
+// very bytes whose cells it planned against. It is read by the root and the
+// path the write replaces, so the bytes a second run compares are the bytes
+// the first one wrote.
+func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.ProofGrid, error) {
+	var data []byte
+	decode := gridDecoder(p, p.Schema)
+	dir := strings.TrimSuffix(strings.TrimSuffix(file, proof.Path), "/")
+	grid, err := proof.Read(p.Tree, root, dir, func(b []byte) (model.ProofGrid, error) {
+		data = b
+		return decode(b)
+	})
+	if err != nil {
+		return nil, model.ProofGrid{}, fmt.Errorf("read the proof grid: %w", err)
+	}
+	return data, grid, nil
 }
