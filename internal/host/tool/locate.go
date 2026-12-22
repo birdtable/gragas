@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-shell/shell"
 
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
@@ -234,22 +233,13 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	if script != "" {
 		argv = append([]string{script}, argv...)
 	}
-	// the folder is made fresh and private by go-files' confine.MkdirFresh in
-	// the system's temp folder held as a root, and removed through it
-	top, err := os.OpenRoot(os.TempDir())
+	// the folder is one of the account's own temp folder, apart from the root,
+	// which a later run takes away if this one is killed (hosttrust.FreshFolder)
+	dir, remove, err := hosttrust.FreshFolder([]string{filepath.FromSlash(string(root))}, "gragas-version-")
 	if err != nil {
-		return "", fmt.Errorf("open root: %w", err)
+		return "", fmt.Errorf("trust fresh folder: %w", err)
 	}
-	defer func() { err = errors.Join(err, top.Close()) }()
-	made, fresh, err := confine.MkdirFresh(top, "gragas-version-")
-	if err != nil {
-		return "", fmt.Errorf("confine mkdir fresh: %w", err)
-	}
-	defer func() { err = errors.Join(err, confine.RemoveAll(top, fresh)) }()
-	if err := made.Close(); err != nil {
-		return "", fmt.Errorf("root close: %w", err)
-	}
-	dir := filepath.Join(top.Name(), fresh)
+	defer func() { err = errors.Join(err, remove()) }()
 	if err := t.versionFolder(dir, root); err != nil {
 		return "", err
 	}

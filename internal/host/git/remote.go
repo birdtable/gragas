@@ -737,22 +737,24 @@ func (g *Git) fetchInput(w work, fetch verb) (in input, ssh bool) {
 type work struct {
 	dir                string
 	hooks, home, index value
+	remove             func() error
 }
 
-// newWork makes a work folder in parent, "" being the system's, fresh and
-// private by go-files' confine.MkdirFresh, and its two empty folders in it
-// private by confine.MkdirPrivate.
+// newWork makes a work folder in parent, fresh and private by go-files'
+// confine.MkdirFresh, and its two empty folders in it private by
+// confine.MkdirPrivate. With parent "" the folder is one of the account's own
+// temp folder (hosttrust.FreshFolder), which a later run takes away if this
+// one is killed. With a parent the folder stays there, beside what is moved
+// out of it.
 func newWork(parent string) (_ work, err error) {
-	top, err := os.OpenRoot(cmp.Or(parent, os.TempDir()))
-	if err != nil {
-		return work{}, fmt.Errorf("open the work folder's parent: %w", err)
-	}
-	defer func() { err = errors.Join(err, top.Close()) }()
-	root, name, err := confine.MkdirFresh(top, ".gragas-")
+	dir, remove, err := workFolder(parent)
 	if err != nil {
 		return work{}, fmt.Errorf("make the work folder: %w", err)
 	}
-	dir := filepath.Join(top.Name(), name)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return work{}, errors.Join(fmt.Errorf("open the work folder: %w", err), remove())
+	}
 	hooks, herr := parsePath(filepath.Join(dir, "hooks"))
 	home, merr := parsePath(filepath.Join(dir, "home"))
 	index, ierr := parsePath(filepath.Join(dir, "index"))
@@ -761,9 +763,29 @@ func newWork(parent string) (_ work, err error) {
 		err = errors.Join(private(root, "hooks"), private(root, "home"))
 	}
 	if err = errors.Join(err, root.Close()); err != nil {
-		return work{}, errors.Join(err, confine.RemoveAll(top, name))
+		return work{}, errors.Join(err, remove())
 	}
-	return work{dir: dir, hooks: hooks, home: home, index: index}, nil
+	return work{dir: dir, hooks: hooks, home: home, index: index, remove: remove}, nil
+}
+
+// workFolder makes the folder of newWork and answers the call that removes it.
+func workFolder(parent string) (dir string, remove func() error, err error) {
+	if parent == "" {
+		return hosttrust.FreshFolder(nil, ".gragas-")
+	}
+	top, err := os.OpenRoot(parent)
+	if err != nil {
+		return "", nil, fmt.Errorf("open the work folder's parent: %w", err)
+	}
+	root, name, err := confine.MkdirFresh(top, ".gragas-")
+	if err == nil {
+		err = root.Close()
+	}
+	if err = errors.Join(err, top.Close()); err != nil {
+		return "", nil, err
+	}
+	dir = filepath.Join(parent, name)
+	return dir, func() error { return removeAll(dir) }, nil
 }
 
 // removeAll removes dir and everything beneath it by go-files'
@@ -785,7 +807,7 @@ func removeAll(dir string) error {
 // of the run's own left behind is a fault to say, though the write it
 // served was made.
 func (g *Git) done(w work, err *error) {
-	if rerr := removeAll(w.dir); rerr != nil {
+	if rerr := w.remove(); rerr != nil {
 		*err = errors.Join(*err, g.failed("the work folder "+w.dir+" could not be removed", rerr))
 	}
 }
