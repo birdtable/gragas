@@ -2,6 +2,8 @@
 // drawn: the text of the relations graph, which lies in a drawing whose ground
 // the engine does not find, and the terms page's mark, a symbol with no letter.
 // Both are text, so both owe 4.5 to 1 against the ground under them.
+// The graph's text is measured against that ground, not against an edge's line
+// that crosses it.
 
 const symbol = ".gr-terms-mark > [aria-hidden='true']";
 const drawn = ".gr-relations-svg text";
@@ -38,12 +40,22 @@ function ground(el: Element): readonly number[] {
   throw new Error(`no one ground under ${el.localName}`);
 }
 
+/** Whether any of the ground shows through the ink. */
+function thin(el: Element, ink: string): boolean {
+  for (let at: Element | null = el; at !== null; at = at.parentElement) {
+    if (getComputedStyle(at).opacity !== "1") return true;
+  }
+  return painted(ink)[3] !== 255 || getComputedStyle(el).fillOpacity !== "1";
+}
+
 export function ratio(el: Element): number {
   const style = getComputedStyle(el);
   const ink =
     el instanceof SVGElement && style.fill !== "currentcolor"
       ? style.fill
       : style.color;
+  // A translucent ink is fainter than its colour says, so nothing settles it.
+  if (thin(el, ink)) return 1;
   const [a = 0, b = 0] = [luminance(painted(ink)), luminance(ground(el))].sort(
     (x, y) => y - x,
   );

@@ -259,6 +259,14 @@ describe("plants", () => {
   test.each([
     { view: "relations", pair: ".gr-relations-svg text { fill: #bbb }" },
     { view: "terms", pair: ".gr-terms-mark > [aria-hidden] { color: #ccc }" },
+    {
+      view: "relations",
+      pair: ".gr-relations-svg text { fill-opacity: 0.1 }",
+    },
+    {
+      view: "terms",
+      pair: ".gr-terms-mark > [aria-hidden] { color: rgb(0 0 0 / 0.1) }",
+    },
   ] as const)(
     "a faint pair the engine cannot measure on $view is found",
     async ({ view, pair }) => {
