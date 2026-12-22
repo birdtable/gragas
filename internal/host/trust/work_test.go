@@ -461,6 +461,61 @@ func TestARunThatWinsALockAsItIsLetGoKeepsItsLockFile(t *testing.T) {
 	}
 }
 
+// TestALockFileThatCannotBeRemovedIsNoErrorOnceItsFolderIsGone: a system
+// refuses both removals of the lock file, the one under the lock and the one
+// after it, as Windows does while another run's sweep is taking the same file.
+// The folder is gone and the lock let go, so the removal ends with no error,
+// and the next sweep takes the lock file. A lock that cannot be let go is
+// still the caller's error.
+//
+// Risk: a command whose work succeeded ends in an error about a lock file in
+// the temp folder.
+func TestALockFileThatCannotBeRemovedIsNoErrorOnceItsFolderIsGone(t *testing.T) {
+	t.Parallel()
+	refuse := func(string) error { return fs.ErrPermission }
+	for _, tt := range []struct {
+		name string
+		said error // what the removal after the lock is let go answers
+	}{
+		{name: "denied", said: fs.ErrPermission},
+		{name: "already gone", said: fs.ErrNotExist},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			root := rootOf(t, filestest.Private(t))
+			name, held, err := makeHeld(root, "store-", hold)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := dropBy(root, name, held.Release, refuse, func(string) error { return tt.said }); err != nil {
+				t.Errorf("the removal with its lock file refused = %v, want no error", err)
+			}
+			if got, want := namesIn(t, root), []string{name + lockSuffix}; !slices.Equal(got, want) {
+				t.Errorf("after it the folder holds %q, want %q", got, want)
+			}
+			if err := sweepLeft(root); err != nil {
+				t.Fatalf("sweepLeft = %v", err)
+			}
+			if got := namesIn(t, root); len(got) != 0 {
+				t.Errorf("the next sweep left %q", got)
+			}
+		})
+	}
+	t.Run("a lock not let go is an error", func(t *testing.T) {
+		t.Parallel()
+		root := rootOf(t, filestest.Private(t))
+		name, held, err := makeHeld(root, "store-", hold)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept := errors.New("the lock stays")
+		err = dropBy(root, name, func() error { return errors.Join(held.Release(), kept) }, refuse, refuse)
+		if !errors.Is(err, kept) {
+			t.Errorf("the removal whose lock is not let go = %v, want %v", err, kept)
+		}
+	})
+}
+
 // TestAFolderThatCannotBeRemovedKeepsItsLockFileForALaterSweep: the removal
 // says why and leaves the lock file, let go of; a sweep says so too and still
 // takes the folder beside it; and once the folder can be removed a sweep
