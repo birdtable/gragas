@@ -261,7 +261,7 @@
           "id": "archived",
           "says": "Archived successors",
           "spec": "rulebooks (chain, imports, rule maps, archived successors)",
-          "waits": "no row names a successor: the identity rows have no successor column"
+          "waits": "the successor stands in the withdrawal list, which no page reads"
         }
       ],
       "cannot": [],
