@@ -743,7 +743,7 @@ tasks:
       # install places them whatever the host holds: a missing library then fails at the launch, and no launch adds a
       # file to a checked tree.
       # A pin row with a host names the platform its tree was measured as; the install passes it on.
-      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || (host=$({{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok --host) && if [ -n \"$host\" ]; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=\"$host\"; fi && cd explorer && PLAYWRIGHT_BROWSERS_PATH=\"{{.ROOT_DIR}}/.tools/playwright\" \"{{.TOOLS}}/node{{exeExt}}\" node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
+      - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright || ({{.GATE}} pnpm -C explorer --tools \"{{.TOOLS}}\" --program node --env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright\" --browsers-row {{OS}}/{{ARCH}} -- node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
         timeout: 20m
       # A system whose row says unmeasured places no browser and ends here green with one line; the members
       # that run a browser call browsers without the flag and refuse it by name.

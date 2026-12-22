@@ -29,7 +29,6 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 	dir := fl.String("C", ".", "the repository holding tools.yaml and .tools/")
 	platform := fl.String("platform", "", "the platform whose pin is read, as GOOS/GOARCH")
 	print := fl.Bool("print", false, "print the folder's digest and check nothing")
-	host := fl.Bool("host", false, "print the platform the pin was measured as, nothing for a row that names none")
 	unmeasuredOK := fl.Bool("unmeasured-ok", false, "end green, saying so, on a system whose row says unmeasured (task tools places no browser there)")
 	rest, err := parseInterspersed(fl, args)
 	if err != nil || len(rest) != 0 || *platform == "" {
@@ -50,17 +49,6 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		talk.Text("gragas-dev browsers: " + err.Error() + "\n")
 		return exitFailed
-	}
-	if *host {
-		_, as, err := readBrowsersRow(yaml, *platform)
-		if un := (*unmeasuredError)(nil); err != nil && (!*unmeasuredOK || !errors.As(err, &un)) {
-			talk.Text("gragas-dev browsers: " + err.Error() + "\n")
-			return exitFailed
-		}
-		if as != "" {
-			(&say.Speaker{W: stdout}).Text(as + "\n")
-		}
-		return exitDone
 	}
 	pin, err := readBrowsersPin(yaml, *platform)
 	if err == nil {

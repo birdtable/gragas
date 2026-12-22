@@ -57,7 +57,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev tools-cross --platforms goos/goarch,... id=package... [--bin dir] [-C dir]
-       gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
+       gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... [--browsers-row GOOS/GOARCH] -- args
        gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
        gragas-dev public-text-patterns [--apply] [-C dir]
        gragas-dev shapes (--out file | --check [--tools dir]) [--base ref] [--branch name]... [-C dir]
