@@ -20,15 +20,15 @@ var releaseSum = regexp.MustCompile(`(t2|sha256):[0-9a-f]{64}`)
 // releaseDay is a date of the run.
 var releaseDay = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
 
-// releasePath is a path under the test's folder as a system that joins with
-// backslashes shows it; the goldens hold every path with slashes.
-var releasePath = regexp.MustCompile(`<repo>(?:\\[\w.-]+)+`)
-
 // releaseShown is a release run as its golden holds it: the folder, the
-// sums and the day masked.
+// sums and the day masked. The run may name the folder as it was given or
+// with its links followed, which on some systems is another name.
 func releaseShown(args []string, r result, dir string) string {
-	s := scrub(transcript(args, r), dir)
-	s = releasePath.ReplaceAllStringFunc(s, func(p string) string { return strings.ReplaceAll(p, `\`, "/") })
+	dirs := []string{dir}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dirs = append(dirs, real)
+	}
+	s := scrub(shownPaths(transcript(args, r), dirs...), "")
 	s = releaseSum.ReplaceAllString(s, "$1:<sum>")
 	return releaseDay.ReplaceAllString(s, "<day>")
 }
