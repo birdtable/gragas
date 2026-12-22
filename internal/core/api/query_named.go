@@ -9,6 +9,11 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// allParam is the value of the shipped rules-for-files that asks for the
+// proposed rules too. Asked by name without it, the answer is the rules in
+// force.
+const allParam = "all"
+
 // namedQuery is q with the SELECT of the saved query it names in place of the
 // name, and that name; a q that holds a SELECT is as it was, with no name. book
 // is the rulebook's table files. A name no query has, and a value the query
@@ -37,6 +42,10 @@ func namedQuery(assets port.Assets, book []model.StoreFile, q model.QueryAsk) (m
 				return q, "", &QueryUsage{Msg: fmt.Sprintf("the saved query %s needs paths: give each as --file", name)}
 			}
 		} else if !slices.ContainsFunc(q.Params, func(p model.QueryParam) bool { return p.Name == want }) {
+			if name == asking.RulesForFiles && want == allParam {
+				q.Params = append(slices.Clip(q.Params), model.QueryParam{Name: allParam, Value: "false"})
+				continue
+			}
 			return q, "", &QueryUsage{Msg: fmt.Sprintf("the saved query %s needs --param %s=", name, want)}
 		}
 	}

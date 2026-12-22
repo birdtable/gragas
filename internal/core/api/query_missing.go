@@ -28,6 +28,23 @@ func judged(ctx context.Context, s port.Store, f loadedFacts, q model.QueryAsk, 
 	if err != nil || !reads {
 		return out, err
 	}
+	return leftOpen(ctx, f, files, out)
+}
+
+// judgedFiles is judged for the rules of some files, which always read the
+// tags: it asks about the packages that hold those files alone.
+func judgedFiles(ctx context.Context, f loadedFacts, files []string, out model.QueryAnswer) (model.QueryAnswer, error) {
+	holding := project.Holding(f.pkgs, files)
+	f.missing = slices.DeleteFunc(slices.Clone(f.missing), func(m model.MissingTag) bool { return !slices.Contains(holding, m.Package) })
+	if len(f.missing) == 0 {
+		return out, nil
+	}
+	return leftOpen(ctx, f, files, out)
+}
+
+// leftOpen is out with what the dimensions of f.missing leave open.
+func leftOpen(ctx context.Context, f loadedFacts, files []string, out model.QueryAnswer) (model.QueryAnswer, error) {
+	var err error
 	if out.Undeclared, err = undeclared(ctx, f); err != nil {
 		return out, err
 	}

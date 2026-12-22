@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"encoding/json"
 	"strconv"
 
 	"github.com/birdtable/gragas/internal/core/format"
@@ -73,6 +74,8 @@ type QueryDoc struct {
 	Findings []queryFinding `json:"findings"`
 	// Cut is there where the size guard left rows out. A refused answer has none.
 	Cut *queryCut `json:"cut,omitempty"`
+	// Rules is the grouped answer to a question of files.
+	Rules json.RawMessage `json:"rules,omitempty"`
 }
 
 // queryFinding is one finding of the project's settings file.
@@ -138,6 +141,9 @@ func QueryDocument(a model.QueryAnswer) QueryDoc {
 	}
 	for _, f := range a.Findings {
 		doc.Findings = append(doc.Findings, queryFinding{File: f.File, Line: f.Line, Message: f.Msg})
+	}
+	if a.Rules != nil {
+		doc.Rules = a.Rules.Text
 	}
 	if c := a.Cut; c != nil {
 		doc.Cut = &queryCut{From: c.From, Total: c.Total, LeftOut: c.Total - c.From - len(a.Rows.Rows), Tokens: c.Tokens, Limit: c.Limit}

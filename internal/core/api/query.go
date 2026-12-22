@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -67,7 +68,10 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, errors.Join(err, rb.Close())
 	}
-	a, err := guarded(ctx, rb, repo, q, name, files, nil)
+	if q.Rules {
+		return model.QueryAnswer{}, errors.Join(&QueryRefused{Msg: "the rules for a file are asked in a project, which says what its packages are; this folder holds a rulebook"}, rb.Close())
+	}
+	a, err := guarded(ctx, rb, repo, namedAsk{q: q, name: name, files: files}, nil)
 	_, refused := errors.AsType[*QueryRefused](err)
 	_, setting := errors.AsType[*settingRefused](err)
 	if refused && !setting && name != "" && readsAProject(ctx, p.Store, tables, q, name, files) {
@@ -117,12 +121,16 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	out, err := queryProject(ctx, p, start, pinFile, q, ask)
+	out, err := queryProject(ctx, p, projectAt{start: start, pinFile: pinFile}, q, ask, names)
 	holdNext(names, q, out.Cut)
 	return maskAnswer(names, out), maskQueryErr(names, err)
 }
 
-func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q model.QueryAsk, ask ProjectAsk) (model.QueryAnswer, error) {
+// projectAt is where a project's query starts and the pin file it reads.
+type projectAt struct{ start, pinFile string }
+
+func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.QueryAsk, ask ProjectAsk, names *format.Names) (model.QueryAnswer, error) {
+	start, pinFile := at.start, at.pinFile
 	l, err := loadAtLock(ctx, p, start, pinFile, ask)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -158,9 +166,13 @@ func queryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	}
 	if err == nil {
 		// A query that cannot be run says so first, whatever a package declares.
-		a, err = guarded(ctx, facts.rb, own, q, name, files, func(a model.QueryAnswer) (model.QueryAnswer, error) {
-			return judged(ctx, p.Store, facts, q, files, a)
-		})
+		if q.Rules {
+			a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names})
+		} else {
+			a, err = guarded(ctx, facts.rb, own, namedAsk{q: q, name: name, files: files}, func(a model.QueryAnswer) (model.QueryAnswer, error) {
+				return judged(ctx, p.Store, facts, q, files, a)
+			})
+		}
 	}
 	a.Dir, a.Release = dir, l.Pin.Version
 	return closed(facts.rb, a, err)
@@ -198,68 +210,6 @@ func onDisk(ctx context.Context, h port.History, l project.Loaded, files []strin
 		}
 	}
 	return out, nil
-}
-
-// storeNotReady is a load's error: a rulebook the store refuses is one to mend
-// first, and any other is the engine's own.
-func storeNotReady(err error) error {
-	if errors.Is(err, port.ErrRulebookRefused) {
-		return &queryNotReady{msg: "the store refuses the rulebook: " + err.Error(), err: err}
-	}
-	return err
-}
-
-// queryNotReady is why a query found no rules ready to read. It matches
-// ErrNotReady, whose words the closing word already says.
-type queryNotReady struct {
-	msg string
-	err error // nil when nothing beneath failed
-}
-
-func (e *queryNotReady) Error() string        { return e.msg }
-func (e *queryNotReady) Is(target error) bool { return target == ErrNotReady }
-func (e *queryNotReady) Unwrap() error        { return e.err }
-
-// QueryInforms says whether err, of Query or QueryProject, says only that the
-// question has no answer yet: no project or rulebook, a release not fetched, a
-// rulebook not all there as tables, or a manifest that names what its pin does
-// not. A hook goes on after such an end. All else is a mistake in the line or a
-// fault, a pin or a store that is broken and a pin whose source is no folder
-// among them, and so is an error not known here.
-func QueryInforms(err error) bool {
-	if errors.Is(err, errNotClosed) || errors.Is(err, port.ErrUnavailable) {
-		return false
-	}
-	if nr, ok := errors.AsType[*queryNotReady](err); ok {
-		return nr.err == nil
-	}
-	if _, ok := errors.AsType[*project.NoSource](err); ok {
-		return false
-	}
-	if _, ok := errors.AsType[*project.NotReady](err); ok {
-		return true
-	}
-	if _, ok := errors.AsType[*project.Widened](err); ok {
-		return true
-	}
-	return errors.Is(err, port.ErrNotFetched) || errors.Is(err, ErrNoBook)
-}
-
-// QueryNext is the line to type after a query that found no rules ready to
-// read; pinned says a project's were asked, and line is the caller's line
-// maker, as ProjectNext takes it.
-func QueryNext(err error, pinned bool, line func([]string) (string, error)) string {
-	if !pinned && errors.Is(err, port.ErrRulebookRefused) {
-		return "gragas validate"
-	}
-	if next := ProjectNext(err, "gragas query", line); next != "" {
-		return next
-	}
-	// The refusal names the manifest, with a listed name in its path hidden.
-	if _, ok := errors.AsType[*project.Widened](err); ok {
-		return "edit the manifest, then run gragas query"
-	}
-	return "gragas version"
 }
 
 // selected runs q on rb, every value bound. name is the saved query q is, ""

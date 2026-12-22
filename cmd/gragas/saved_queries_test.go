@@ -85,7 +85,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		}
 	})
 
-	got, err := coreapi.RulesForFiles(t.Context(), p.Assets, rb, []string{"main.go", "gone.go"})
+	got, err := coreapi.RulesForFiles(t.Context(), p.Assets, rb, []string{"main.go", "gone.go"}, false)
 	if err != nil {
 		t.Fatalf("RulesForFiles: %v", err)
 	}
@@ -140,7 +140,7 @@ func TestARulebooksQueryWithAShippedNameIsAFinding(t *testing.T) {
 			t.Error("the rulebook's row replaced the shipped query")
 		}
 	}
-	if !slices.Equal(names, []string{"find", "mine", "rules-for-files"}) {
+	if !slices.Equal(names, []string{"document", "find", "mine", "rules-for-files", "section", "sections"}) {
 		t.Errorf("queries = %q", names)
 	}
 }

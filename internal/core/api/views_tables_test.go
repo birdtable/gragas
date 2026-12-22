@@ -67,8 +67,8 @@ func TestTheDefinitionsAreOneSelectEachAndNamedOnce(t *testing.T) {
 			t.Errorf("definition %s holds more than one statement", d.Name)
 		}
 	}
-	if len(link.Definitions()) != 13 {
-		t.Errorf("the link context hands over %d definitions, want the 11 evaluation views and 2 of standing", len(link.Definitions()))
+	if len(link.Definitions()) != 16 {
+		t.Errorf("the link context hands over %d definitions, want the 14 evaluation views and 2 of standing", len(link.Definitions()))
 	}
 }
 

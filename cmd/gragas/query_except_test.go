@@ -12,7 +12,8 @@ import (
 
 // TestTheRulesForAFileSayWhereTheyAreExcept: a rule with exemptions by a glob
 // of files keeps one row, which gives the paths and the reason of each; an
-// exemption of the package's folder lifts the rule there.
+// exemption of the package's folder lifts the rule there. The grouped answer
+// says each on the rule's own line, and as fields in its document.
 // Risk: a rule is told as applying and the exemption written for some of its
 // files is not, or a rule with two exemptions is told twice.
 func TestTheRulesForAFileSayWhereTheyAreExcept(t *testing.T) {
@@ -48,7 +49,7 @@ func TestTheRulesForAFileSayWhereTheyAreExcept(t *testing.T) {
 	got := []string{}
 	for _, r := range doc.Rows {
 		if r[1] == "go.a.1" || r[1] == "go.a.2" {
-			got = append(got, strings.Join([]string{r[0], r[1], r[7], r[8]}, "|"))
+			got = append(got, strings.Join([]string{r[0], r[1], r[8], r[9]}, "|"))
 		}
 	}
 	slices.Sort(got)
@@ -57,5 +58,44 @@ func TestTheRulesForAFileSayWhereTheyAreExcept(t *testing.T) {
 	if len(got) != 3 || got[0] != "a/main.go|go.a.1|"+both || got[1] != "a/main.go|go.a.2|b/**|The folder b is old." ||
 		got[2] != "b/lib.go|go.a.1|"+both {
 		t.Errorf("the exceptions are %q\n%s", got, said)
+	}
+
+	asked := []string{"query", "--file", "a/main.go", "--file", "b/lib.go"}
+	code, said = run(".", asked...)
+	flat := strings.Join(strings.Fields(said), " ")
+	for _, want := range []string{
+		"Say why.; except in **/*.gen.go, because A generator wrote it.; except in **/*_test.go, because A test says it by its name.",
+		"Say how.; except in b/**, because The folder b is old.",
+	} {
+		if code != 0 || !strings.Contains(flat, want) {
+			t.Errorf("the grouped answer: exit %d, want 0 and %q\n%s", code, want, said)
+		}
+	}
+	code, said = run(".", append(asked, "--json")...)
+	var grouped struct {
+		Rules struct {
+			Groups map[string]struct {
+				Rules []struct {
+					ID     string
+					Except []struct{ Paths, Reason string }
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(said), &grouped); code != 0 || err != nil {
+		t.Fatalf("the document: exit %d, %v\n%s", code, err, said)
+	}
+	excepted := []string{}
+	for _, g := range grouped.Rules.Groups {
+		for _, r := range g.Rules {
+			for _, e := range r.Except {
+				excepted = append(excepted, r.ID+"|"+e.Paths+"|"+e.Reason)
+			}
+		}
+	}
+	slices.Sort(excepted)
+	want := []string{"go.a.1|**/*.gen.go|A generator wrote it.", "go.a.1|**/*_test.go|A test says it by its name.", "go.a.2|b/**|The folder b is old."}
+	if !slices.Equal(slices.Compact(excepted), want) {
+		t.Errorf("the document's exemptions are %q, want %q\n%s", excepted, want, said)
 	}
 }
