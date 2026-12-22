@@ -79,7 +79,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch '"+plan+"-other' into main")
 	out := filepath.Join(t.TempDir(), "texts.json")
 	var stdout, stderr strings.Builder
-	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
+	if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	if stdout.String() != "" || stderr.String() != "" {
@@ -116,9 +116,16 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	git(t, empty, "commit", "-q", "--allow-empty", "-m", "Base")
 	git(t, empty, "update-ref", "refs/remotes/origin/main", "HEAD")
 	git(t, empty, "switch", "-q", "--detach", "refs/remotes/origin/main")
-	if code := runShapes(t.Context(), nil, []string{"-C", empty, "--base", "refs/remotes/origin/main", "--out", out}, &stdout, &stderr); code == 0 {
+	if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", empty, "--base", "refs/remotes/origin/main", "--out", out}, &stdout, &stderr); code == 0 {
 		t.Errorf("nothing pushed is green")
 	}
+}
+
+// shapesEnv is the environment a test gives runShapes: its own entries and the PATH they run under, which the command's own caller
+// always passes. git and node are given this and no more, and without a PATH node finds no git on every system that has no built-in
+// place to look for one.
+func shapesEnv(env []string) []string {
+	return append([]string{"PATH=" + os.Getenv("PATH")}, env...)
 }
 
 // shapesCheckRepo is a throwaway repository on a branch named branch, with a base on origin/main and one commit
@@ -179,7 +186,7 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 				t.Parallel()
 				dir, tools := shapesCheckRepo(t, c.branch, c.msg)
 				var stdout, stderr strings.Builder
-				code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+				code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 				if code == 0 {
 					t.Fatalf("a %s in a %s is green", class, c.name)
 				}
@@ -197,7 +204,7 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		t.Parallel()
 		dir, tools := shapesCheckRepo(t, "fine-branch", "Silence gosec G"+"204 on the call")
 		var stdout, stderr strings.Builder
-		if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 			t.Errorf("a clean push is red (%d): %s%s", code, stdout.String(), stderr.String())
 		}
 	})
@@ -208,7 +215,7 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 			ref := hex.EncodeToString([]byte("refs/heads/" + id + "-the-thing"))
 			env := []string{"HATCH_HOOK_REFS=" + strings.Repeat("a", 40) + ":" + strings.Repeat("0", 40) + ":" + ref}
 			var stdout, stderr strings.Builder
-			code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+			code := runShapes(t.Context(), shapesEnv(env), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 			out := stdout.String() + stderr.String()
 			if code == 0 || !strings.Contains(out, "pushed ref name") || !strings.Contains(out, class) || strings.Contains(out, id) {
 				t.Errorf("a %s in a remote ref name, local branch clean: exit %d, %q", class, code, out)
@@ -217,12 +224,12 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		clean := hex.EncodeToString([]byte("refs/heads/fine-branch"))
 		dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
 		var stdout, stderr strings.Builder
-		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + strings.Repeat("a", 40) + ":" + strings.Repeat("0", 40) + ":" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		if code := runShapes(t.Context(), shapesEnv([]string{"HATCH_HOOK_REFS=" + strings.Repeat("a", 40) + ":" + strings.Repeat("0", 40) + ":" + clean}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 			t.Errorf("a clean remote ref is red (%d): %s%s", code, stdout.String(), stderr.String())
 		}
 		a, z := strings.Repeat("a", 40), strings.Repeat("0", 40)
 		bad64 := strings.Repeat("b", 64)
-		if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad64 + ":" + z + ":" + clean + "," + a + ":" + strings.Repeat("0", 64) + ":" + clean}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		if code := runShapes(t.Context(), shapesEnv([]string{"HATCH_HOOK_REFS=" + bad64 + ":" + z + ":" + clean + "," + a + ":" + strings.Repeat("0", 64) + ":" + clean}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 			t.Errorf("a 64-digit sha or an all-zero remote sha is red (%d): %s%s", code, stdout.String(), stderr.String())
 		}
 		for _, bad := range []string{
@@ -235,7 +242,7 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 			a + ":" + z + ":" + hex.EncodeToString([]byte("a\x00b")),   // a NUL in the name
 			a + ":" + z + ":" + hex.EncodeToString([]byte{0xff, 0xfe}), // no UTF-8
 		} {
-			if code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+			if code := runShapes(t.Context(), shapesEnv([]string{"HATCH_HOOK_REFS=" + bad}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
 				t.Errorf("an unreadable entry %q is green", bad)
 			}
 		}
@@ -244,7 +251,7 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		t.Parallel()
 		dir, _ := shapesCheckRepo(t, "fine-branch", "Fine")
 		var stdout, stderr strings.Builder
-		if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", t.TempDir(), "--check"}, &stdout, &stderr); code == 0 {
+		if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", t.TempDir(), "--check"}, &stdout, &stderr); code == 0 {
 			t.Errorf("a missing node is green")
 		}
 	})
@@ -264,7 +271,7 @@ func TestShapesCheckReadsTheLinesEachCommitAdds(t *testing.T) {
 	git(t, dir, "add", "note.txt")
 	git(t, dir, "commit", "-q", "-m", "Add the note")
 	var stdout, stderr strings.Builder
-	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+	if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
 		t.Fatalf("a plan id in an added line is green")
 	} else if out := stdout.String() + stderr.String(); !strings.Contains(out, "note.txt") || !strings.Contains(out, "plan") || strings.Contains(out, id) {
 		t.Errorf("the report does not name the file and class, or prints the text (%d): %q", code, out)
@@ -273,7 +280,7 @@ func TestShapesCheckReadsTheLinesEachCommitAdds(t *testing.T) {
 	git(t, dir, "commit", "-q", "-m", "Drop the note")
 	stdout.Reset()
 	stderr.Reset()
-	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
+	if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code == 0 {
 		t.Errorf("a plan id a later commit removes is green: the earlier commit's patch is public")
 	}
 	clean, ctools := shapesCheckRepo(t, "fine-branch", "Add a note")
@@ -284,7 +291,7 @@ func TestShapesCheckReadsTheLinesEachCommitAdds(t *testing.T) {
 	git(t, clean, "commit", "-q", "-m", "Add the note")
 	stdout.Reset()
 	stderr.Reset()
-	if code := runShapes(t.Context(), nil, []string{"-C", clean, "--tools", ctools, "--check"}, &stdout, &stderr); code != 0 {
+	if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", clean, "--tools", ctools, "--check"}, &stdout, &stderr); code != 0 {
 		t.Errorf("a clean added line is red (%d): %s%s", code, stdout.String(), stderr.String())
 	}
 }
@@ -313,7 +320,7 @@ func TestShapesReadsOnlyWhatAPushNewlyPublishes(t *testing.T) {
 	}
 	run := func(env []string) (int, string) {
 		var stdout, stderr strings.Builder
-		code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		code := runShapes(t.Context(), shapesEnv(env), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 		return code, stdout.String() + stderr.String()
 	}
 	if code, out := run(refs(clean, old)); code != 0 {
@@ -345,7 +352,7 @@ func TestShapesReaderIgnoresActionsVariables(t *testing.T) {
 	}
 	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule", "GITHUB_EVENT_PATH=" + empty, "GITHUB_TOKEN=placeholder", "PR_BRANCH=other", "BASE_SHA=x", "HEAD_SHA=y"}
 	var stdout, stderr strings.Builder
-	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+	if code := runShapes(t.Context(), shapesEnv(env), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 		t.Errorf("a clean push is red under Actions' variables (%d): %s%s", code, stdout.String(), stderr.String())
 	}
 }
@@ -370,7 +377,7 @@ func TestShapesDoesNotReadTheBaseBranchMergedIn(t *testing.T) {
 	run := func() (int, string) {
 		head := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
 		var stdout, stderr strings.Builder
-		code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + head + ":" + pushed + ":" + ref}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		code := runShapes(t.Context(), shapesEnv([]string{"HATCH_HOOK_REFS=" + head + ":" + pushed + ":" + ref}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 		return code, stdout.String() + stderr.String()
 	}
 	if code, out := run(); code != 0 {
@@ -406,7 +413,7 @@ func TestShapesDoesNotReadAnOriginBranchMergedIn(t *testing.T) {
 	git(t, dir, "merge", "-q", "--no-ff", "-m", "Merge other", "other")
 	run := func() (int, string) {
 		var stdout, stderr strings.Builder
-		code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 		return code, stdout.String() + stderr.String()
 	}
 	if code, out := run(); code != 0 {
@@ -452,7 +459,7 @@ func TestShapesDoesNotTrustAStaleTrackingRef(t *testing.T) {
 	git(t, dir, "switch", "-q", "fine-branch")
 	git(t, dir, "merge", "-q", "--no-ff", "-m", "Merge gone", "gone")
 	var stdout, stderr strings.Builder
-	code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 	out := stdout.String() + stderr.String()
 	if code == 0 || !strings.Contains(out, "gone.txt") || strings.Contains(out, id) {
 		t.Errorf("a commit only a stale tracking ref holds is not red, or prints the text (%d): %q", code, out)
@@ -472,7 +479,7 @@ func TestShapesFallsBackToTheBaseWhenTheRemoteCannotBeListed(t *testing.T) {
 	git(t, dir, "add", "old.txt")
 	git(t, dir, "commit", "-q", "-m", "Old note")
 	var stdout, stderr strings.Builder
-	code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 	out := stdout.String() + stderr.String()
 	if code == 0 || !strings.Contains(out, "old.txt") || strings.Contains(out, id) || !strings.Contains(out, "were not read") {
 		t.Errorf("a remote that cannot be listed is not read from the base, red and said (%d): %q", code, out)
@@ -502,7 +509,7 @@ func TestShapesReadsWhatAMergeOfAnOriginBranchAdds(t *testing.T) {
 	git(t, dir, "add", "resolved.txt")
 	git(t, dir, "commit", "-q", "-m", "Merge other")
 	var stdout, stderr strings.Builder
-	code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 	out := stdout.String() + stderr.String()
 	if code == 0 || !strings.Contains(out, "resolved.txt") || strings.Contains(out, "other.txt") || strings.Contains(out, id) {
 		t.Errorf("a merge's own added line is not red, or the merged branch's is read, or the text is printed (%d): %q", code, out)
@@ -522,7 +529,7 @@ func TestShapesReadsTheMessageOfAPushedCommitThatIsNotHead(t *testing.T) {
 	git(t, dir, "switch", "-q", "fine-branch")
 	ref := hex.EncodeToString([]byte("refs/heads/other"))
 	var stdout, stderr strings.Builder
-	code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + bad + ":" + strings.Repeat("0", 40) + ":" + ref}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	code := runShapes(t.Context(), shapesEnv([]string{"HATCH_HOOK_REFS=" + bad + ":" + strings.Repeat("0", 40) + ":" + ref}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 	out := stdout.String() + stderr.String()
 	if code == 0 || !strings.Contains(out, "message") || strings.Contains(out, "g"+"12.3") {
 		t.Errorf("the message of a pushed commit that is not HEAD is not red, or the text is printed (%d): %q", code, out)
@@ -537,11 +544,11 @@ func TestShapesPassesOnADetachedHeadAtTheBase(t *testing.T) {
 	git(t, dir, "switch", "-q", "--detach", "origin/main")
 	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule"}
 	var stdout, stderr strings.Builder
-	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+	if code := runShapes(t.Context(), shapesEnv(env), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 		t.Errorf("a detached head at the base is red (%d): %s%s", code, stdout.String(), stderr.String())
 	}
 	git(t, dir, "switch", "-q", "--detach", "fine-branch")
-	if code := runShapes(t.Context(), nil, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+	if code := runShapes(t.Context(), shapesEnv(nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 		t.Errorf("a detached head past the base, its message clean, is red (%d): %s%s", code, stdout.String(), stderr.String())
 	}
 }
@@ -558,7 +565,7 @@ func TestShapesPassesOnADetachedHeadBehindTheBase(t *testing.T) {
 	git(t, dir, "switch", "-q", "--detach", old)
 	env := []string{"GITHUB_ACTIONS=true", "GITHUB_EVENT_NAME=schedule"}
 	var stdout, stderr strings.Builder
-	if code := runShapes(t.Context(), env, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+	if code := runShapes(t.Context(), shapesEnv(env), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 		t.Errorf("a detached head behind the base is red (%d): %s%s", code, stdout.String(), stderr.String())
 	}
 }
@@ -572,7 +579,7 @@ func TestShapesReadsTheMessageOfAPushedAnnotatedTag(t *testing.T) {
 	tag := strings.TrimSpace(gitIn(t, dir, "rev-parse", "v1"))
 	ref := hex.EncodeToString([]byte("refs/tags/v1"))
 	var stdout, stderr strings.Builder
-	code := runShapes(t.Context(), []string{"HATCH_HOOK_REFS=" + tag + ":" + strings.Repeat("0", 40) + ":" + ref}, []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+	code := runShapes(t.Context(), shapesEnv([]string{"HATCH_HOOK_REFS=" + tag + ":" + strings.Repeat("0", 40) + ":" + ref}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
 	out := stdout.String() + stderr.String()
 	if code == 0 || !strings.Contains(out, "tag") || strings.Contains(out, "g"+"12.3") {
 		t.Errorf("the message of a pushed annotated tag is not red, or the text is printed (%d): %q", code, out)

@@ -3,11 +3,13 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -17,7 +19,7 @@ const (
 	installLegScript    = ".github/scripts/install-leg.sh"
 	installRunFile      = ".github/workflows/install-run.yml"
 	// goRelease is birdtable/ci's release workflow at the commit release.yml pins.
-	goRelease = "birdtable/ci/.github/workflows/go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865"
+	goRelease = "birdtable/ci/.github/workflows/go-release.yml@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb"
 )
 
 // engineTargets are the engine rows every caller of go-release gives: the cgo build of each target of the
@@ -184,6 +186,18 @@ func releaseBuildProblems(script string, cross []string) []string {
 	}
 	if strings.Contains(script, "-Wl,-no_uuid") {
 		out = append(out, "release-build.sh links the darwin binary with -no_uuid, and macOS refuses to start a binary without an LC_UUID")
+	}
+	_, engine, _ := strings.Cut(script, "\n  engine)\n")
+	engine, _, _ = strings.Cut(engine, "\n  prebuild)\n")
+	for _, want := range []string{
+		"\n        unset CGO_LDFLAGS\n",
+		"\n        uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"\n",
+		`-ldflags "-buildid= $uuid -X main.version=`,
+		"\n    \"$out\" version\n",
+	} {
+		if !strings.Contains(engine, want) {
+			out = append(out, "release-build.sh's engine lacks "+strings.TrimSpace(want)+": macOS starts no binary without an LC_UUID")
+		}
 	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
 	check, _, _ = strings.Cut(check, "\n    ;;\n")
@@ -363,7 +377,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	}{
 		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: write\n\njobs:"), "token is not contents: read alone"},
 		"a job of steps beside the call": {release + stepsJob, "not release alone"},
-		"go-release unpinned":            {plant(release, "go-release.yml@c02d902165131e1cb1ce12402c23ffdb8204e865", "go-release.yml@main"), "does not call birdtable/ci"},
+		"go-release unpinned":            {plant(release, "go-release.yml@3cd7d4de6010d354fd7f66ea5e2df14bec7444fb", "go-release.yml@main"), "does not call birdtable/ci"},
 		"the call behind an if":          {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
 		"no install on macOS":            {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
@@ -386,7 +400,11 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a system dropped":           {plant(script, ",windows/amd64\n", "\n"), "not the Taskfile's CROSS"},
 		"a warm rebuild":             {plant(script, `      GOCACHE="$RUNNER_TEMP/cache-rebuild"`, `      GOCACHE="$(go env GOCACHE)"`), "does not build with a cache of its own"},
 		"verify ahead of check":      {plant(script, "    go tool -modfile=tools/go.mod hatch release check", "    go run -trimpath ./cmd/gragas-release verify -C . -dist dist -tag x\n    go tool -modfile=tools/go.mod hatch release check"), "runs it before the step ahead of it"},
-		"a darwin link with no uuid": {plant(script, `darwin_*) ext=""`, `darwin_*) ext="-Wl,-no_uuid"`), "without an LC_UUID"},
+		"a darwin link with no uuid": {plant(script, "        ext=\"\"\n        unset", "        ext=\"-Wl,-no_uuid\"\n        unset"), "without an LC_UUID"},
+		"go-release's flags kept":    {plant(script, "        unset CGO_LDFLAGS\n", ""), "lacks unset CGO_LDFLAGS"},
+		"no uuid of the commit's":    {plant(script, "uuid=\"-B 0x$(git rev-parse HEAD | cut -c1-32)\"", `uuid=""`), "lacks uuid="},
+		"the uuid not linked in":     {plant(script, "-buildid= $uuid ", "-buildid= "), "lacks -ldflags"},
+		"the engine never started":   {plant(script, "    \"$out\" version\n", ""), "lacks \"$out\" version"},
 		"no engine held":             {plant(script, " -engine .tools/engine", ""), "lacks -systems \"$SYSTEMS\" -engine .tools/engine"},
 		"no verify":                  {plant(script, "gragas-release verify -C . -dist dist -tag", "gragas-release sources -C ."), "lacks gragas-release verify"},
 	} {
@@ -480,5 +498,35 @@ func TestAJobsWithReadsABooleanAndANumberAsText(t *testing.T) {
 	bad := "jobs:\n  call:\n    with:\n      list: [a]\n"
 	if err := decodeWorkflow(bad, &w); err == nil {
 		t.Error("a job's with holding a list decodes, want it refused as not a scalar")
+	}
+}
+
+// TestTheEngineBuildNeedsNoTag runs release-build.sh up to the engine's target check, which a target no runner is
+// ends it at: go-release's container is given VERSION and no TAG, so engine passes without one, and refuses a
+// TAG that VERSION does not name. The other parts still ask for TAG.
+func TestTheEngineBuildNeedsNoTag(t *testing.T) {
+	t.Parallel()
+	// The script is read here so Go's test cache keys on it.
+	read(t, releaseBuildScript)
+	const passed = "the engine of none runs on a runner of none"
+	for name, tc := range map[string]struct {
+		part, tag, says string
+	}{
+		"no tag":             {"engine", "", passed},
+		"the tag of VERSION": {"engine", "v1.2.3", passed},
+		"another tag":        {"engine", "v9.9.9", "TAG is v9.9.9 and VERSION names v1.2.3"},
+		"prebuild, no tag":   {"prebuild", "", "TAG names no tag"},
+	} {
+		// Each part is a literal, so no argument of the command is a variable.
+		cmd := exec.CommandContext(t.Context(), "bash", releaseBuildScript, "engine")
+		if tc.part == "prebuild" {
+			cmd = exec.CommandContext(t.Context(), "bash", releaseBuildScript, "prebuild")
+		}
+		cmd.Dir = ".."
+		cmd.Env = append(configtest.Inherited(), "DRY_RUN=", "TAG="+tc.tag, "VERSION=1.2.3", "TARGET=none")
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), tc.says) {
+			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
+		}
 	}
 }
