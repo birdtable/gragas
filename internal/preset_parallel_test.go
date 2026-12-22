@@ -69,9 +69,8 @@ func TestThePresetShowsASerialTestRedAndOneWithItsReasonGreen(t *testing.T) {
 	}
 }
 
-// TestTheSerialPackagesAreTheLintsExclusion: gate/serial-packages.txt, which
-// the serial-packages baseline counts, lists each package once, sorted, with
-// a test file in it, and the exclusion of paralleltest and tparallel in
+// TestTheSerialPackagesAreTheLintsExclusion: gate/serial-packages.txt lists
+// each package once, sorted, with a test file in it, and the exclusion of paralleltest and tparallel in
 // .golangci.yml spares those packages and no other.
 // Planted failure: a package in the exclusion and not the list, or in the
 // list and not the exclusion, or listed twice.
@@ -184,7 +183,7 @@ func staleSerial(list []string, out string) (stale, unlisted []string) {
 // TestAListedPackageStillHasASerialTest runs the pinned golangci-lint with
 // paralleltest and tparallel alone over the listed packages, the exclusion
 // dropped: a listed package it finds nothing in has become parallel and leaves
-// gate/serial-packages.txt with the count lowered. It lints those packages
+// gate/serial-packages.txt. It lints those packages
 // alone, not the whole tree: a serial test in a package not listed is the
 // ordinary lint's finding, since the exclusion spares the listed packages
 // only, and TestTheSerialPackagesAreTheLintsExclusion holds the two together.
@@ -227,7 +226,7 @@ func TestAListedPackageStillHasASerialTest(t *testing.T) {
 	out = strings.ReplaceAll(out, filepath.ToSlash(real)+"/", "")
 	stale, unlisted := staleSerial(list, out)
 	for _, pkg := range stale {
-		t.Errorf("%s is listed as serial and has no serial test: take it off gate/serial-packages.txt and its exclusion, and lower the serial-packages count", pkg)
+		t.Errorf("%s is listed as serial and has no serial test: take it off gate/serial-packages.txt and its exclusion", pkg)
 	}
 	for _, pkg := range unlisted {
 		t.Errorf("%s has serial tests and is not listed: make them parallel, or give each a serial: reason", pkg)

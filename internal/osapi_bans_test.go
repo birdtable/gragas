@@ -18,7 +18,8 @@ import (
 	"testing"
 )
 
-// The opening words of each ban's message, as lint/project.yml writes them.
+// The opening words of each ban's message, as lint/project.yml writes them;
+// banOwner's are the shared preset's (presets/golangci-lint/golangci.yml).
 const (
 	banProc   = "arch.ports.24: a process is started, stopped and waited on through go-proc"
 	banLink   = "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system"
@@ -33,6 +34,7 @@ const (
 	banRPC    = "arch.ports.24: no remote call of the standard library's"
 	banUser   = "arch.ports.24: an account and its folders differ by system"
 	banUnsafe = "arch.ports.24: unsafe reads memory"
+	banOwner  = "arch.ports.24: the meaning of an account's id and of a file's owner differs by system"
 )
 
 // osBanPlant is one planted use: the name gate/os-api.txt bans, the imports
@@ -44,7 +46,8 @@ type osBanPlant struct {
 }
 
 // osBanPlants is a plant of each ban that turned on, and of the forms a
-// method, a field and a composite literal's key take.
+// method, a field and a composite literal's key take. The account and owner
+// calls are the shared preset's row, which the repository's config carries.
 func osBanPlants() []osBanPlant {
 	return []osBanPlant{
 		{"os.Process.Pid", `"os"`, "p *os.Process", "_ = p.Pid", banProc, "forbidigo"},
@@ -121,6 +124,16 @@ func osBanPlants() []osBanPlant {
 		{"net/http/fcgi.Serve", `"net/http/fcgi"`, "", "_ = fcgi.Serve", banSocket, "forbidigo"},
 		{"go/importer.Default", `"go/importer"`, "", "_ = importer.Default", banExport, "forbidigo"},
 		{"go/importer.For", `"go/importer"`, "", "_ = importer.For", banExport, "forbidigo"},
+		{"os.Getuid", `"os"`, "", "_ = os.Getuid()", banOwner, "forbidigo"},
+		{"os.Geteuid", `"os"`, "", "_ = os.Geteuid()", banOwner, "forbidigo"},
+		{"os.Getgid", `"os"`, "", "_ = os.Getgid()", banOwner, "forbidigo"},
+		{"os.Getegid", `"os"`, "", "_ = os.Getegid()", banOwner, "forbidigo"},
+		{"os.Getgroups", `"os"`, "", "_, _ = os.Getgroups()", banOwner, "forbidigo"},
+		{"os.Chown", `"os"`, "", "_ = os.Chown(\"a\", 0, 0)", banOwner, "forbidigo"},
+		{"os.Lchown", `"os"`, "", "_ = os.Lchown(\"a\", 0, 0)", banOwner, "forbidigo"},
+		{"os.Root.Chown", `"os"`, "r *os.Root", "_ = r.Chown(\"a\", 0, 0)", banOwner, "forbidigo"},
+		{"os.Root.Lchown", `"os"`, "r *os.Root", "_ = r.Lchown(\"a\", 0, 0)", banOwner, "forbidigo"},
+		{"os.Chown", `"os"`, "", "_ = os.Chown // a use that is no call", banOwner, "forbidigo"},
 		{"go/build.*", `_ "go/build"`, "", "", banBuild, "depguard"},
 		{"log/syslog.*", `_ "log/syslog"`, "", "", banSyslog, "depguard"},
 		{"net/rpc.*", `_ "net/rpc"`, "", "", banRPC, "depguard"},
@@ -248,7 +261,7 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 			t.Errorf("the plant of %s (%q) is not reported at %s with %q by %s", p.name, p.line+p.imports, at, p.says, p.linter)
 		}
 	}
-	all := []string{banProc, banLink, banRun, banTemp, banPath, banWrite, banSocket, banExport, banBuild, banSyslog, banRPC, banUser, banUnsafe}
+	all := []string{banProc, banLink, banRun, banTemp, banPath, banWrite, banSocket, banExport, banBuild, banSyslog, banRPC, banUser, banUnsafe, banOwner}
 	for _, l := range report {
 		if !strings.HasPrefix(l, "control/") {
 			continue
@@ -261,5 +274,42 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 	}
 	if t.Failed() {
 		t.Logf("the lint said:\n%s", out)
+	}
+}
+
+// TestTheAccountBanSparesTheAdminGroupTestAlone holds the one exclusion of the
+// account and owner ban: os.Chown in internal/host/trust/trust_test.go is
+// not reported, and the same call is in a second test beside it, in the
+// package's own code, in another folder of the host layer and in the core.
+// Planted failure: the four files are the failure; an exclusion widened to the
+// folder, to the host layer or to every test leaves one of them unreported.
+func TestTheAccountBanSparesTheAdminGroupTestAlone(t *testing.T) {
+	const call = "\n\nimport \"os\"\n\n// Own gives a file to an account.\nfunc Own() error { return os.Chown(\"a\", 0, 0) }\n"
+	const spared = "internal/host/trust/trust_test.go"
+	refused := []string{"internal/host/trust/second_test.go", "internal/host/trust/trust.go", "internal/host/fs/fs.go", "internal/core/proof/proof.go"}
+	files, _ := osBanModule(t, nil)
+	files[spared] = "package trust" + strings.Replace(call, "Own", "own", 2)
+	files[refused[0]] = "package trust" + strings.ReplaceAll(call, "Own", "ownSecond")
+	files[refused[1]] = "package trust" + call
+	files[refused[2]] = "package fs" + call
+	files[refused[3]] = "package proof" + call
+	bin := pinnedLint(t)
+	out, ok := lint(t, bin, writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",
+		"--enable-only=forbidigo", "--max-issues-per-linter=0", "--max-same-issues=0", "--allow-parallel-runners", "./..."))
+	if ok {
+		t.Fatalf("no plant is reported:\n%s", out)
+	}
+	reported := func(file string) bool {
+		return slices.ContainsFunc(strings.Split(out, "\n"), func(l string) bool {
+			return strings.HasPrefix(l, file+":") && strings.Contains(l, banOwner)
+		})
+	}
+	for _, file := range refused {
+		if !reported(file) {
+			t.Errorf("os.Chown in %s is not reported:\n%s", file, out)
+		}
+	}
+	if reported(spared) {
+		t.Errorf("os.Chown in %s is reported, and that file is spared by name:\n%s", spared, out)
 	}
 }
