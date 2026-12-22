@@ -29,7 +29,7 @@ type upgradeTarget struct {
 
 // upgradable is nil when the project l, with lock in file, can be upgraded as
 // far as its own files say: upToDate when the pin names a folder, and a stop
-// when there is no lock, the lock names another rulebook or no release's
+// when there is no lock (errNoLock), the lock names another rulebook or no release's
 // version, the version given is none, or, with none given, the pin was put
 // back behind the lock.
 func upgradable(l project.Loaded, lock *model.LockRecord, file, given string) error {
@@ -37,7 +37,8 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string) er
 	case l.Pin.Version == "":
 		return &upToDate{msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: there is no release to upgrade"}
 	case lock == nil:
-		return notReadyUpgrade(project.InitLine, "no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)
+		return &upgradeStop{word: model.NotReady, hint: project.InitLine, cause: errNoLock,
+			msg: fmt.Sprintf("no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)}
 	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
 		return refusedUpgrade(statusLine, "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)
 	case !versionText(lock.ReleaseVersion()):
