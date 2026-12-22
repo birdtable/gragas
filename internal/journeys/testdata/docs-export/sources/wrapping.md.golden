@@ -1,0 +1,13 @@
+---
+title: "Working with errors"
+---
+
+*Unreleased: made from the rulebook's working files.*
+
+- Kind: guide
+- Where: `https://go.dev/blog/go1.13-errors`
+- Attribution: The Go Authors
+
+## Rules that cite it
+
+- [go.errors.1](../rules/go.errors.1.md)

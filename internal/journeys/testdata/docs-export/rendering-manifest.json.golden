@@ -1,0 +1,377 @@
+{
+  "accepted": [],
+  "contract": "2.2",
+  "profile": "docusaurus",
+  "renderings": [
+    {
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "The Go Authors"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "blocks/go.errors.1.md",
+      "rules": [
+        {
+          "rule": "go.errors.1",
+          "standing": "planned"
+        }
+      ],
+      "source_hash": "sha256:23c8ccc98fd274a1a287f97399be90068df5079791a361c50b64f84b466d2f6b",
+      "written_hash": "sha256:525d517d37a29c66a72197be05e3e3967c0c3e34a33aa435c4be31256c42a4e0"
+    },
+    {
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "fixture-base"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "guides.md",
+      "rules": [],
+      "source_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "written_hash": "sha256:cd5d35c47c652cac2e668348405c298d485cd5008b9f9f55d68833cc988fe947"
+    },
+    {
+      "anchors": [
+        "wrapping"
+      ],
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "The Go Authors"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "guides/errors.md",
+      "rules": [
+        {
+          "rule": "go.errors.1",
+          "standing": "planned"
+        }
+      ],
+      "source_hash": "sha256:0d4e617e7d7f1d98a9356b3fb2281398df7abd6dc4ae1eb14a62987f3b7e803f",
+      "written_hash": "sha256:3d28c9bcc666e0b96c93888c6383fe21e559556d52979257b3f5fa3391fe6cae"
+    },
+    {
+      "anchors": [
+        "adding-a-plugin-and-a-tool",
+        "add-the-plugin-to-the-rulebook",
+        "approve-it-on-each-machine",
+        "say-where-the-tool-is",
+        "write-or-check-a-plugin",
+        "what-can-stop-you"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/adding-a-plugin-and-a-tool.md",
+      "rules": [],
+      "source_hash": "sha256:7f936d191c8640ce35c86ff7e1cf344405761e81ace100e934937474326097f6",
+      "written_hash": "sha256:7f936d191c8640ce35c86ff7e1cf344405761e81ace100e934937474326097f6"
+    },
+    {
+      "anchors": [
+        "asking-for-rules",
+        "search-and-count",
+        "where-a-pinned-release-is-fetched"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/asking-for-rules.md",
+      "rules": [],
+      "source_hash": "sha256:c866a1c994c69739626c69a58145130528a2ff2cb32baf1085d7795d906c365f",
+      "written_hash": "sha256:c866a1c994c69739626c69a58145130528a2ff2cb32baf1085d7795d906c365f"
+    },
+    {
+      "anchors": [
+        "changing-a-rule",
+        "write-the-tool-presets-again"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/changing-a-rule.md",
+      "rules": [],
+      "source_hash": "sha256:0a5251e138da20dd09dbfee0061c11a775646c7f0278dc6a985d2471476c5e31",
+      "written_hash": "sha256:0a5251e138da20dd09dbfee0061c11a775646c7f0278dc6a985d2471476c5e31"
+    },
+    {
+      "anchors": [
+        "closing-words-and-exit-codes"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/closing-words-and-exit-codes.md",
+      "rules": [],
+      "source_hash": "sha256:0418f4257bf21c4f460c078289dad5b141c418cb4ce9388e1b7f1b77118d4f0f",
+      "written_hash": "sha256:0418f4257bf21c4f460c078289dad5b141c418cb4ce9388e1b7f1b77118d4f0f"
+    },
+    {
+      "anchors": [
+        "keeping-a-project-current",
+        "move-to-a-newer-release",
+        "write-the-placed-files-again",
+        "record-an-exception",
+        "count-a-debt-down"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/keeping-a-project-current.md",
+      "rules": [],
+      "source_hash": "sha256:ca69431424895c992b7deb73202b6e3f2ae7c53da0959a96089cf36a13a69c4c",
+      "written_hash": "sha256:ca69431424895c992b7deb73202b6e3f2ae7c53da0959a96089cf36a13a69c4c"
+    },
+    {
+      "anchors": [
+        "the-lines-init-prints"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/lines-init-prints.md",
+      "rules": [],
+      "source_hash": "sha256:2902dd6153334ca0ebc53d67d79b8b33dc738f8d010147358a4d07544ce2a10e",
+      "written_hash": "sha256:2902dd6153334ca0ebc53d67d79b8b33dc738f8d010147358a4d07544ce2a10e"
+    },
+    {
+      "anchors": [
+        "pinning-a-rulebook-release-by-its-content-hash",
+        "the-first-pin",
+        "an-upgrade",
+        "the-withdrawn-list",
+        "for-the-rulebooks-owner"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/pinning-a-release.md",
+      "rules": [],
+      "source_hash": "sha256:c62393ff2d565a9be6e2271ff4f7a5d5dd319aa9578a17b9f2a3a374cd317ad8",
+      "written_hash": "sha256:c62393ff2d565a9be6e2271ff4f7a5d5dd319aa9578a17b9f2a3a374cd317ad8"
+    },
+    {
+      "anchors": [
+        "plans-and-the-yes",
+        "what-a-plan-shows",
+        "what-the-yes-records",
+        "without-a-yes"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/plans-and-the-yes.md",
+      "rules": [],
+      "source_hash": "sha256:d14fc7fdaca7d20ce6daff39c25218e9d53c3996ab9a9a41f43751072f9135a0",
+      "written_hash": "sha256:d14fc7fdaca7d20ce6daff39c25218e9d53c3996ab9a9a41f43751072f9135a0"
+    },
+    {
+      "anchors": [
+        "proving-a-rulebooks-rules",
+        "the-commands",
+        "the-levels",
+        "what-you-see",
+        "not-run",
+        "what-can-stop-you"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/proving-a-rulebook.md",
+      "rules": [],
+      "source_hash": "sha256:9a0e489ee5b53412bdb7ae7d73f04ff9e6c28d05ec5ba339c0d8cb24793111ca",
+      "written_hash": "sha256:9a0e489ee5b53412bdb7ae7d73f04ff9e6c28d05ec5ba339c0d8cb24793111ca"
+    },
+    {
+      "anchors": [
+        "publishing-pages-and-reading-the-documents",
+        "write-pages-for-a-docs-site",
+        "read-what-gragas-writes"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/publishing-and-reading.md",
+      "rules": [],
+      "source_hash": "sha256:2c8a4854e483df523b6e230d5b5f87901f585a71a96c1aad3d05287b4a54759c",
+      "written_hash": "sha256:2c8a4854e483df523b6e230d5b5f87901f585a71a96c1aad3d05287b4a54759c"
+    },
+    {
+      "anchors": [
+        "making-and-releasing-a-rulebook",
+        "before-you-start",
+        "the-commands",
+        "what-you-see",
+        "what-can-stop-you",
+        "opening-the-explorer"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/releasing-a-rulebook.md",
+      "rules": [],
+      "source_hash": "sha256:a758229b82c1111da989c2c8b39f311b629aaf015e15d4e98860a330fff0a55e",
+      "written_hash": "sha256:a758229b82c1111da989c2c8b39f311b629aaf015e15d4e98860a330fff0a55e"
+    },
+    {
+      "anchors": [
+        "standings",
+        "marks"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/standings.md",
+      "rules": [],
+      "source_hash": "sha256:33f845e037e47e5a38d31ddd8864b534b61140a142a3aa1ceeb0f944457f86bd",
+      "written_hash": "sha256:33f845e037e47e5a38d31ddd8864b534b61140a142a3aa1ceeb0f944457f86bd"
+    },
+    {
+      "anchors": [
+        "when-a-run-goes-wrong",
+        "undo-a-run",
+        "free-the-space",
+        "report-a-fault"
+      ],
+      "attribution": [],
+      "language": "en",
+      "omitted": [],
+      "path": "handbook/when-a-run-goes-wrong.md",
+      "rules": [],
+      "source_hash": "sha256:8d46586d7f7a2e1392575429f2919d2db1a0bbceef19aedccc5e5215c2c06599",
+      "written_hash": "sha256:8d46586d7f7a2e1392575429f2919d2db1a0bbceef19aedccc5e5215c2c06599"
+    },
+    {
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "The Go Authors"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "rows.json",
+      "rules": [
+        {
+          "rule": "go.errors.1",
+          "standing": "planned"
+        },
+        {
+          "rule": "go.errors.2",
+          "standing": "retired"
+        }
+      ],
+      "source_hash": "sha256:24835d311607822d943d15cbb99205656f829937bf0a340076e574f7e6cd7f6b",
+      "written_hash": "sha256:24835d311607822d943d15cbb99205656f829937bf0a340076e574f7e6cd7f6b"
+    },
+    {
+      "anchors": [
+        "reasoning",
+        "examples"
+      ],
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "The Go Authors"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "rules/go.errors.1.md",
+      "rules": [
+        {
+          "rule": "go.errors.1",
+          "standing": "planned"
+        }
+      ],
+      "source_hash": "sha256:e10034c98d0cfc602df0c2327d6ef68aa7485760c0bd3d167bf54357128a3757",
+      "written_hash": "sha256:755395788f867103b4bcb3b0ea86b38c34c758467f77dc8d9732e563f58f2a94"
+    },
+    {
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "fixture-base"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "rules/go.errors.2.md",
+      "rules": [
+        {
+          "rule": "go.errors.2",
+          "standing": "retired"
+        }
+      ],
+      "source_hash": "sha256:9f193866af1f9fb6ad0b89990f2d88900a96f560db9b2efd18b9da714184c71f",
+      "written_hash": "sha256:54148bcd4044bc6eb4a83a25b098cbaf63f1d3509c4a04e095b39f716f668425"
+    },
+    {
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "fixture-base"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "sidebar.json",
+      "rules": [],
+      "source_hash": "sha256:c0c7e8726dbc6fd031391187a180d94b8e840261b9f73ffd176023d619aa0553",
+      "written_hash": "sha256:c0c7e8726dbc6fd031391187a180d94b8e840261b9f73ffd176023d619aa0553"
+    },
+    {
+      "anchors": [
+        "rules-that-cite-it"
+      ],
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "fixture-base"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "sources/wrapping.md",
+      "rules": [],
+      "source_hash": "sha256:c4694365da834d3cc4645c5bef2612a13facfca372aeaeb812843a2431f30ef5",
+      "written_hash": "sha256:9acfcc0091a1644c5b16fbcad412fc98c2075b23c660751258c6449746a729c9"
+    },
+    {
+      "attribution": [
+        {
+          "kind": "rules",
+          "licence": "CC-BY-4.0",
+          "text": "The Go Authors"
+        }
+      ],
+      "language": "en",
+      "omitted": [],
+      "path": "tags/owner~platform.md",
+      "rules": [
+        {
+          "rule": "go.errors.1",
+          "standing": "planned"
+        }
+      ],
+      "source_hash": "sha256:75a841e7cc7fc41458b77e54c94ebf1aa36848053a3c89a1a0fd3939149ef77e",
+      "written_hash": "sha256:777e7c728706eaa97f82f6ffe397c1f9932ff16f995fc15aaa0d411f994b8fb2"
+    }
+  ]
+}

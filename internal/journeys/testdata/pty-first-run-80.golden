@@ -8,8 +8,9 @@ $ gragas
 ┃ /
 ┃ What would you like to do?
 ┃ Or answer with --gragas <command>
-┃ > help     Show the help of a command
-┃   version  Say which build this is
+┃ > handbook  Read gragas's handbook
+┃   help      Show the help of a command
+┃   version   Say which build this is
 ┃
 ┃
 --- screen at the end
@@ -20,8 +21,9 @@ $ gragas
 ┃ /
 ┃ What would you like to do?
 ┃ Or answer with --gragas <command>
-┃ > help     Show the help of a command
-┃   version  Say which build this is
+┃ > handbook  Read gragas's handbook
+┃   help      Show the help of a command
+┃   version   Say which build this is
 ┃
 ┃
 --- exit 0
