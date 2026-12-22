@@ -82,12 +82,13 @@ func TestTheLeakChecksScannerEndsAsTheInstalledOneDoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct {
-		installed, word, want string
-		code                  int
+		installed, want string
+		code            int
+		run             *exec.Cmd
 	}{
-		"it ends with 0":  {stand, "version", "go version", 0},
-		"it is red":       {stand, "no-such-word", "unknown command", 2},
-		"it cannot start": {filepath.Join(t.TempDir(), "none"), "version", "the installed gitleaks: ", 126},
+		"it ends with 0":  {stand, "go version", 0, exec.CommandContext(t.Context(), "gitleaks", "version")},
+		"it is red":       {stand, "unknown command", 2, exec.CommandContext(t.Context(), "gitleaks", "no-such-word")},
+		"it cannot start": {filepath.Join(t.TempDir(), "none"), "the installed gitleaks: ", 126, exec.CommandContext(t.Context(), "gitleaks", "version")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -100,15 +101,13 @@ func TestTheLeakChecksScannerEndsAsTheInstalledOneDoes(t *testing.T) {
 			if out, err := build.CombinedOutput(); err != nil {
 				t.Fatalf("the scanner does not build: %v\n%s", err, out)
 			}
-			run := exec.CommandContext(t.Context(), "gitleaks")
-			run.Args = append(run.Args, c.word)
-			run.Path, run.Err = exec.LookPath(filepath.Join(at, "built", "gitleaks")) // the build above, set after the call: the constant is what the rule reads
-			out, err := run.CombinedOutput()
+			c.run.Path, c.run.Err = exec.LookPath(filepath.Join(at, "built", "gitleaks")) // the build above
+			out, err := c.run.CombinedOutput()
 			var ended *exec.ExitError
 			if err != nil && !errors.As(err, &ended) {
 				t.Fatal(err)
 			}
-			if code := run.ProcessState.ExitCode(); code != c.code || !strings.Contains(string(out), c.want) {
+			if code := c.run.ProcessState.ExitCode(); code != c.code || !strings.Contains(string(out), c.want) {
 				t.Errorf("exit %d, want %d and %q:\n%s", code, c.code, c.want, out)
 			}
 		})

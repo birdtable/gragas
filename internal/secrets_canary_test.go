@@ -438,17 +438,24 @@ func textToolsHeld(t *testing.T, tools, list string) {
 	// The program the member built, on a machine whose module cache is empty and whose module lookup is off: the
 	// readings need nothing but the installed tools, so the clean text is green here too.
 	t.Run("a clean text with no module to be had", func(t *testing.T) {
-		path, tmp := filepath.Join(t.TempDir(), "squash.txt"), t.TempDir()
-		if err := errors.Join(os.WriteFile(path, []byte("Land the change\n\nIt was tried by hand.\n"), 0o600), os.Chmod(tmp, 0o700)); err != nil {
+		tmp := t.TempDir()
+		// The rules and the text go beside the tools, so every word of the command line is a constant.
+		for _, rules := range []string{".gitleaks.toml", ".gitleaks-key.toml"} {
+			b, err := os.ReadFile(filepath.Join(root, rules))
+			if err := errors.Join(err, os.WriteFile(filepath.Join(tools, rules), b, 0o600)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := errors.Join(os.WriteFile(filepath.Join(tools, "squash.txt"), []byte("Land the change\n\nIt was tried by hand.\n"), 0o600), os.Chmod(tmp, 0o700)); err != nil {
 			t.Fatal(err)
 		}
 		temp, err := proc.TempEnv(tmp)
 		if err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.CommandContext(t.Context(), "gragas-dev", "secrets-text")
-		cmd.Args = append(cmd.Args, "--tools", tools, "-C", root, path)
-		cmd.Path, cmd.Err = filepath.Join(tools, "gragas-dev"+goEXE(t)), nil // the member's build, set after the call: the constant above is what the rule reads
+		cmd := exec.CommandContext(t.Context(), "gragas-dev", "secrets-text", "--tools", ".", "-C", ".", "squash.txt")
+		cmd.Dir = tools
+		cmd.Path, cmd.Err = filepath.Join(tools, "gragas-dev"+goEXE(t)), nil // the member's build
 		cmd.Env = append(append(configtest.Inherited(), temp...), toolchainPin(t), "GRAGAS_NAMES_FILE="+list, "GOPROXY=off", "GOMODCACHE="+t.TempDir())
 		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "both readings ran and found nothing") {
 			t.Errorf("not green with an empty module cache: %v\n%s", err, out)
