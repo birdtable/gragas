@@ -1,15 +1,13 @@
 // The rulebooks view's selectors: the chain this rulebook belongs to, as boxes
 // with pins; its imports by part; governance and licences per kind, all from the
-// page's rows. The rule maps alone are still the bundle's `rule_map`, a release
-// document with no rows yet. Nothing names a project that pins the chain, and
-// the withdrawn list is a separate signed file, so neither is here.
-import type { BundleDocument } from "@gragas/contract";
-import type * as z from "zod";
+// page's rows; the rule maps from the release's documents on the page. Nothing
+// names a project that pins the chain, and the withdrawn list is a separate
+// signed file, so neither is here.
 import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { dashable, type Dashable } from "../../messages/index.ts";
 import { groupById } from "../../selectors/by-id.ts";
 
-type RuleMap = z.output<typeof BundleDocument>["rule_map"];
+type RuleMaps = RowsDocumentValue["documents"]["rule_maps"];
 type Rows = RowsDocumentValue["rows"];
 
 export interface ChainBox {
@@ -62,23 +60,23 @@ export interface RulebooksView {
   readonly licences: readonly LicenceRow[];
 }
 
-function ruleMapRow(map: RuleMap[number]): RuleMapRow {
+function ruleMapRow(map: RuleMaps[number]): RuleMapRow {
   const count = (test: (row: (typeof map.rows)[number]) => boolean): number =>
     map.rows.filter(test).length;
   return {
-    rulebook: map.rulebook,
+    rulebook: map.toward,
     kept: count((r) => r.mark === "same"),
     tighter: count((r) => r.mark === "tighter"),
     weaker: count((r) => r.mark === "weaker"),
-    gone: count((r) => r.left !== null && r.arrived === null),
-    new: count((r) => r.left === null && r.arrived !== null),
-    arrived: count((r) => r.arrived !== null),
-    left: count((r) => r.left !== null),
+    gone: count((r) => r.left !== "" && r.arrived === ""),
+    new: count((r) => r.left === "" && r.arrived !== ""),
+    arrived: count((r) => r.arrived !== ""),
+    left: count((r) => r.left !== ""),
   };
 }
 
-export function ruleMapRows(ruleMap: RuleMap): readonly RuleMapRow[] {
-  return ruleMap.map(ruleMapRow);
+export function ruleMapRows(maps: RuleMaps): readonly RuleMapRow[] {
+  return maps.map(ruleMapRow);
 }
 
 const licence = (value: string): Dashable<string> =>

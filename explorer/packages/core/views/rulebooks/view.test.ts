@@ -2,15 +2,12 @@
 // with its pins, the imports by part, the counts of the rule map, governance and
 // licences per kind; and, by absence, no list of projects that pin the chain and
 // no withdrawn list.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { FieldListSchema, recordReads, unlisted } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { bundleOf, rowsOf } from "../../test/rows.ts";
 import { ruleMapRows, rulebooksView } from "./selectors.ts";
 
 const bundle = bundleOf();
-const rows = rowsOf(bundle).rows;
+const { rows, documents } = rowsOf(bundle);
 const view = rulebooksView(rows);
 
 describe("the fixture overlay", () => {
@@ -48,7 +45,7 @@ describe("the fixture overlay", () => {
   });
 
   it("counts the rule map as kept, tighter, weaker, gone and new", () => {
-    expect(ruleMapRows(bundle.rule_map)).toEqual([
+    expect(ruleMapRows(documents.rule_maps)).toEqual([
       {
         rulebook: "fixture-other",
         kept: 1,
@@ -126,23 +123,5 @@ describe("what the view does not show", () => {
       "name",
       "version",
     ]);
-  });
-
-  it("takes only the rule map from the bundle, and only fields the list names", () => {
-    const recorder = recordReads(bundle);
-    ruleMapRows(recorder.value.rule_map);
-    const reads = recorder.reads();
-    expect(reads.length).toBeGreaterThan(3);
-    const list = FieldListSchema.parse(
-      JSON.parse(
-        readFileSync(
-          fileURLToPath(
-            new URL("../../../../contract/fields.json", import.meta.url),
-          ),
-          "utf8",
-        ),
-      ),
-    );
-    expect(unlisted(list, "rulebooks", "bundle", reads)).toEqual([]);
   });
 });

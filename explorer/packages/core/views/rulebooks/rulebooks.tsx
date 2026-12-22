@@ -1,12 +1,10 @@
 // The rulebooks view: the chain this rulebook belongs to as boxes with their
 // pins, its imports by part, the rule maps in and out per mapped rulebook, its
-// governance and its licences. It reads the page's rows, and the bundle's
-// `rule_map` for the rule maps alone: gragas never knows which projects pin the
-// chain, and the withdrawn list is a separate signed file, so neither is drawn
-// here. `RulebooksRegion` is plain props: it imports no data layer
+// governance and its licences. It reads the page's rows and documents: gragas
+// never knows which projects pin the chain, and the withdrawn list is a
+// separate signed file, so neither is drawn here. `RulebooksRegion` is plain props: it imports no data layer
 // (react.components.1). `RulebooksPage` is the one orchestrator that asks the
 // cache. Every word is the message module's.
-import { type BundleDocument } from "@gragas/contract";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactElement } from "react";
 import * as z from "zod";
@@ -26,6 +24,7 @@ import {
   noRowsFrame,
   staleBanner,
 } from "../../messages/index.ts";
+import { hasRelease } from "../../selectors/release.ts";
 import { Banner, Dash, EmptyFrame, ErrorFrame } from "../../parts/index.ts";
 import {
   ruleMapRows,
@@ -37,9 +36,7 @@ import {
 import "../../parts/base.css";
 import "./rulebooks.css";
 
-type Bundle = z.output<typeof BundleDocument>;
-type Rows = RowsDocumentValue["rows"];
-type RuleMaps = Bundle["rule_map"];
+type Documents = RowsDocumentValue["documents"];
 
 const partsLine = (parts: readonly string[]): string =>
   parts.length === 0
@@ -135,37 +132,18 @@ function RuleMap({ row }: Readonly<{ row: RuleMapRow }>): ReactElement {
   );
 }
 
-function Maps({
-  region,
-  onRetry,
-}: Readonly<{
-  region: DataState<RuleMaps>;
-  onRetry: () => void;
-}>): ReactElement {
-  const held =
-    region.state === "ready" || region.state === "stale" ? region.value : null;
-  const rows = held === null ? [] : ruleMapRows(held);
+function Maps({ documents }: Readonly<{ documents: Documents }>): ReactElement {
+  const rows = ruleMapRows(documents.rule_maps);
   return (
     <section data-part="rulebooks-maps" aria-labelledby="rulebooks-maps">
       <h2 id="rulebooks-maps">{say("rulebooks.maps")}</h2>
-      {region.state === "loading" ? (
-        <p role="status">{say("shell.loading")}</p>
-      ) : null}
-      {region.state === "empty" ||
-      region.state === "error" ||
-      region.state === "disconnected" ? (
-        <ErrorFrame
-          message={say("shell.data.failed", { file: region.file })}
-          onRetry={onRetry}
-        />
-      ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
-      {held !== null && rows.length === 0 ? (
-        <p>{say("rulebooks.maps.none")}</p>
-      ) : null}
-      {rows.length === 0 ? null : (
+      {rows.length === 0 ? (
+        <p>
+          {say(
+            hasRelease(documents) ? "rulebooks.maps.none" : "absent.no-release",
+          )}
+        </p>
+      ) : (
         <ul className="gr-rulebooks-list">
           {rows.map((row) => (
             <RuleMap key={row.rulebook} row={row} />
@@ -232,19 +210,14 @@ function Licences({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
 }
 
 type Props = Readonly<{
-  region: DataState<Rows>;
-  maps: DataState<RuleMaps>;
+  region: DataState<RowsDocumentValue>;
   onRetry: () => void;
-  onRetryMaps: () => void;
 }>;
 
 function Content({
-  rows,
-  maps,
-  onRetryMaps,
-}: Readonly<{ rows: Rows }> &
-  Pick<Props, "maps" | "onRetryMaps">): ReactElement {
-  const view = rulebooksView(rows);
+  page,
+}: Readonly<{ page: RowsDocumentValue }>): ReactElement {
+  const view = rulebooksView(page.rows);
   if (view === null) {
     return <EmptyFrame title={say("rulebooks.no-rulebook")} />;
   }
@@ -252,7 +225,7 @@ function Content({
     <>
       <Chain chain={view.chain} />
       <Imports view={view} />
-      <Maps region={maps} onRetry={onRetryMaps} />
+      <Maps documents={page.documents} />
       <Governance view={view} />
       <Licences view={view} />
     </>
@@ -263,9 +236,7 @@ export type RulebooksRegionProps = Props;
 
 export function RulebooksRegion({
   region,
-  maps,
   onRetry,
-  onRetryMaps,
 }: RulebooksRegionProps): ReactElement {
   return (
     <section data-view="rulebooks" data-state={region.state}>
@@ -300,13 +271,13 @@ export function RulebooksRegion({
         <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
       ) : null}
       {region.state === "ready" || region.state === "stale" ? (
-        <Content rows={region.value} maps={maps} onRetryMaps={onRetryMaps} />
+        <Content page={region.value} />
       ) : null}
     </section>
   );
 }
 
-/** The page: reads the cached rows and, for the rule maps alone, the bundle. */
+/** The page: reads the cached rows. */
 export function RulebooksPage(): ReactElement {
   const client = useQueryClient();
   // The route has asked for the rows before it draws the page; this only reads.
@@ -314,10 +285,6 @@ export function RulebooksPage(): ReactElement {
     queryKey: keys.rows(),
     queryFn: skipToken,
     ...freshness,
-  });
-  const bundle = useQuery<Loaded<Bundle>>({
-    queryKey: keys.bundle(),
-    queryFn: skipToken,
   });
   // The clock is state, not a render-time read, so a stale banner's age moves.
   const [now, setNow] = useState(() => Date.now());
@@ -335,25 +302,11 @@ export function RulebooksPage(): ReactElement {
     now,
     (d) => d.rows.identity.length === 0,
   );
-  // No emptiness of its own: a bundle with no rule may still hold rule maps.
-  const maps = dataRegion("bundle.json", bundle, now);
   return (
     <RulebooksRegion
-      region={
-        loaded.state === "ready" || loaded.state === "stale"
-          ? { ...loaded, value: loaded.value.rows }
-          : loaded
-      }
-      maps={
-        maps.state === "ready" || maps.state === "stale"
-          ? { ...maps, value: maps.value.rule_map }
-          : maps
-      }
+      region={loaded}
       onRetry={() => {
         void retryLoad(client, "rows.json");
-      }}
-      onRetryMaps={() => {
-        void retryLoad(client, "bundle.json");
       }}
     />
   );

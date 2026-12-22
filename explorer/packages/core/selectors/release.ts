@@ -1,6 +1,7 @@
 // The marks every view carries: an unreleased bundle and a report from another release than the bundle.
 import type { BundleDocument, ReportDocument } from "@gragas/contract";
 import type * as z from "zod";
+import type { RowsDocumentValue } from "../data/rows.gen.ts";
 
 type Bundle = z.output<typeof BundleDocument>;
 type Report = z.output<typeof ReportDocument>;
@@ -29,4 +30,12 @@ export function otherRelease(
     reportRelease: report.release.version,
     bundleRelease: bundle.release.version,
   };
+}
+
+/**
+ * Whether the page was made with a release: without one every list of its
+ * documents is empty, and a view says so rather than that a list is empty.
+ */
+export function hasRelease(documents: RowsDocumentValue["documents"]): boolean {
+  return Object.values(documents).some((list) => list.length > 0);
 }

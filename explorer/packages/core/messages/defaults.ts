@@ -50,6 +50,7 @@ export const defaultMessages = {
 
   "absent.not-in-bundle": "not in the bundle",
   "absent.none-recorded": "none recorded",
+  "absent.no-release": "There is no release yet.",
   "absent.not-on-page": "not on this page yet",
   "absent.not-proven": "no pass recorded",
   "absent.not-run": "not run",

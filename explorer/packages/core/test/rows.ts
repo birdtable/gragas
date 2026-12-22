@@ -21,7 +21,14 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
       changelog: [],
       health: [],
       proof: [],
-      rule_maps: [],
+      rule_maps: bundle.rule_map.map((map) => ({
+        toward: map.rulebook,
+        rows: map.rows.map((r) => ({
+          left: r.left ?? "",
+          arrived: r.arrived ?? "",
+          mark: r.mark,
+        })),
+      })),
       presets: [],
       checkers: [],
     },

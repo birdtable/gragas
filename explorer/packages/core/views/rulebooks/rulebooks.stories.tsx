@@ -1,5 +1,5 @@
 import type { Meta, Story } from "../../parts/stories.ts";
-import { fixtureMaps, fixtureRows, snapshot } from "./fixture.ts";
+import { fixturePage, snapshot } from "./fixture.ts";
 import {
   RulebooksRegion,
   states,
@@ -20,13 +20,9 @@ const retry = (): void => undefined;
 const ready = {
   state: "ready",
   file: "rows.json",
-  value: fixtureRows,
+  value: fixturePage,
 } as const;
-const rest = {
-  maps: { state: "ready", file: "bundle.json", value: fixtureMaps },
-  onRetry: retry,
-  onRetryMaps: retry,
-} as const;
+const rest = { onRetry: retry } as const;
 
 export const Default: S = { args: { region: ready, ...rest } };
 export const Loading: S = {
@@ -55,7 +51,7 @@ export const Stale: S = {
     region: {
       state: "stale",
       file: "rows.json",
-      value: fixtureRows,
+      value: fixturePage,
       ageMs: 120_000,
       cause: snapshot(),
       retry: true,

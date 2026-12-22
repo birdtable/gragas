@@ -80,20 +80,6 @@
       ]
     },
     {
-      "view": "rulebooks",
-      "reads": [
-        {
-          "document": "bundle",
-          "fields": [
-            "rule_map[].rows[].arrived",
-            "rule_map[].rows[].left",
-            "rule_map[].rows[].mark",
-            "rule_map[].rulebook"
-          ]
-        }
-      ]
-    },
-    {
       "view": "tools",
       "reads": [
         {

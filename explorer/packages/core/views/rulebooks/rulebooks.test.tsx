@@ -8,7 +8,7 @@ import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { fixtureRows } from "./fixture.ts";
+import { fixturePage } from "./fixture.ts";
 import * as stories from "./rulebooks.stories.tsx";
 import { RulebooksRegion, type RulebooksRegionProps } from "./rulebooks.tsx";
 
@@ -29,11 +29,11 @@ const table = {
 const names = Object.keys(table);
 const args = (name: string): RulebooksRegionProps => {
   const found = Object.entries(table).find(([n]) => n === name)?.[1].args;
-  const { region, maps, onRetry, onRetryMaps } = found ?? {};
-  if (!region || !maps || !onRetry || !onRetryMaps) {
+  const { region, onRetry } = found ?? {};
+  if (!region || !onRetry) {
     throw new Error(`${name} has no args`);
   }
-  return { region, maps, onRetry, onRetryMaps };
+  return { region, onRetry };
 };
 const draw = (props: RulebooksRegionProps): ReactElement =>
   createElement(RulebooksRegion, props);
@@ -96,7 +96,7 @@ describe("the default story", () => {
 
   test("draws each import's fingerprint", () => {
     shown = render(draw(args("Default")));
-    const hash = fixtureRows.imports[0]?.content_hash ?? "";
+    const hash = fixturePage.rows.imports[0]?.content_hash ?? "";
     expect(hash).toMatch(/^t2:[0-9a-f]{64}$/);
     expect(
       shown.container.querySelector('[data-part="rulebooks-hash"]')
@@ -104,16 +104,17 @@ describe("the default story", () => {
     ).toBe(`fingerprint: ${hash}`);
   });
 
-  const withRows = (
-    rows: Partial<typeof fixtureRows>,
-  ): RulebooksRegionProps => ({
+  const withPage = (page: typeof fixturePage): RulebooksRegionProps => ({
     ...args("Default"),
-    region: {
-      state: "ready",
-      file: "rows.json",
-      value: { ...fixtureRows, ...rows },
-    },
+    region: { state: "ready", file: "rows.json", value: page },
   });
+  const withRows = (
+    rows: Partial<typeof fixturePage.rows>,
+  ): RulebooksRegionProps =>
+    withPage({ ...fixturePage, rows: { ...fixturePage.rows, ...rows } });
+  const maps = (): string =>
+    shown?.container.querySelector('[data-part="rulebooks-maps"]')
+      ?.textContent ?? "";
 
   test("says an import with no part written takes every part", () => {
     shown = render(draw(withRows({ "import-parts": [] })));
@@ -130,26 +131,41 @@ describe("the default story", () => {
     expect(boxes()).toHaveLength(0);
   });
 
-  test("keeps the chain when the rule maps fail to load, and retries them alone", () => {
-    const retried: string[] = [];
+  test("says there is no release yet, and draws no error", () => {
     shown = render(
-      draw({
-        ...args("Default"),
-        maps: {
-          state: "error",
-          file: "bundle.json",
-          cause: { kind: "http", file: "bundle.json", status: 500 },
-          retry: true,
-        },
-        onRetry: () => retried.push("rows"),
-        onRetryMaps: () => retried.push("maps"),
-      }),
+      draw(
+        withPage({
+          ...fixturePage,
+          documents: {
+            changelog: [],
+            health: [],
+            proof: [],
+            rule_maps: [],
+            presets: [],
+            checkers: [],
+          },
+        }),
+      ),
     );
     expect(boxes()).toHaveLength(3);
-    const maps = shown.container.querySelector('[data-part="rulebooks-maps"]');
-    expect(maps?.textContent).toContain("bundle.json");
-    maps?.querySelector("button")?.click();
-    expect(retried).toEqual(["maps"]);
+    expect(maps()).toContain("no release yet");
+    expect(shown.container.querySelector("button")).toBeNull();
+  });
+
+  test("says a release with no rule map has none", () => {
+    shown = render(
+      draw(
+        withPage({
+          ...fixturePage,
+          documents: {
+            ...fixturePage.documents,
+            rule_maps: [],
+            health: [{ name: "completeness", value: 1, reason: "" }],
+          },
+        }),
+      ),
+    );
+    expect(maps()).toContain("No rulebook maps its rules onto this one.");
   });
 
   test("the rule map shows kept, tighter, weaker, gone and new", () => {
