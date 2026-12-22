@@ -14,6 +14,21 @@ import (
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
 
+// homeNames is the names of the entries gitenv.Home hands git for home.
+func homeNames(t *testing.T, home string) []string {
+	t.Helper()
+	entries, err := gitenv.Home(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		name, _, _ := strings.Cut(e, "=")
+		names = append(names, name)
+	}
+	return names
+}
+
 // accountRelease is a remoteWorld whose source's tag attr holds TheRelease and
 // a .gitattributes that names attrs for every file of presets.
 func accountRelease(t *testing.T, attrs string) (remoteWorld, map[string]string) {
@@ -26,11 +41,12 @@ func accountRelease(t *testing.T, attrs string) (remoteWorld, map[string]string)
 	return w, want
 }
 
-// readsNoSettings fails t when a run of Archive was handed a home or a
-// global config of the account's or did not turn the system's off, or when
-// none ran.
-func readsNoSettings(t *testing.T, g *git.Git) {
+// readsNoSettings fails t when a run of Archive was handed anything of the
+// account's home at home or a global config of the account's, or did not turn
+// the system's off, or when none ran.
+func readsNoSettings(t *testing.T, g *git.Git, home string) {
 	t.Helper()
+	handed := homeNames(t, home)
 	system := func(e string) bool { return e == "GIT_CONFIG_NOSYSTEM=1" }
 	n := 0
 	for _, r := range g.Ran() {
@@ -39,11 +55,11 @@ func readsNoSettings(t *testing.T, g *git.Git) {
 		}
 		n++
 		account := func(e string) bool {
-			name, _, _ := strings.Cut(e, "=")
-			return name == "HOME" || name == "USERPROFILE" || name == "XDG_CONFIG_HOME" || name == "GIT_CONFIG_GLOBAL" && e != git.WantGlobal(t)
+			name, value, _ := strings.Cut(e, "=")
+			return strings.Contains(value, home) || slices.Contains(handed, name) || name == "GIT_CONFIG_GLOBAL" && e != git.WantGlobal(t)
 		}
 		if slices.ContainsFunc(r.Env, account) || !slices.ContainsFunc(r.Env, system) {
-			t.Errorf("%s ran with %q, so it reads the account's or the system's git config", r.Verb, r.Env)
+			t.Errorf("%s reads the account's or the system's git config: %s", r.Verb, git.Shown([]git.Ran{r}))
 		}
 	}
 	if n == 0 {
@@ -90,12 +106,12 @@ func TestAFetchRunsNoFilterOfTheAccounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rs := g.Ran(); !slices.Contains(rs[len(rs)-1].Env, account[0]) {
-		t.Errorf("Who ran without the account's home: %q", rs[len(rs)-1].Env)
+		t.Errorf("Who ran without the account's home: %s", git.Shown(rs[len(rs)-1:]))
 	}
 	if b, err := os.ReadFile(mark); err == nil {
 		t.Errorf("the account's filter ran: %q", b)
 	}
-	readsNoSettings(t, g)
+	readsNoSettings(t, g, w.home)
 }
 
 // TestAFetchConvertsNoLineEnd: with the account's git config converting line
@@ -122,5 +138,5 @@ func TestAFetchConvertsNoLineEnd(t *testing.T) {
 	if got := fileSet(t, string(root)); !mapsEqual(got, want) {
 		t.Errorf("the fetch holds %q, want %q", got, want)
 	}
-	readsNoSettings(t, g)
+	readsNoSettings(t, g, w.home)
 }
