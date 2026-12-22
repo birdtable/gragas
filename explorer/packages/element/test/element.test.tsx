@@ -202,9 +202,10 @@ describe("the WebKit on macOS let-through", () => {
       expect(faintPair({ ...mac, ...over })).toBe("color-contrast");
   });
 
-  test("the list holds 13 tests and has not run out", () => {
+  // No test reads today's date against the end date: past it, the 13 tests and
+  // the plant go red by themselves on macOS WebKit, and nothing elsewhere may.
+  test("the list holds 13 tests", () => {
     expect(new Set(letThroughTests).size).toBe(13);
-    expect(new Date().toISOString().slice(0, 10) <= letThroughEnds).toBe(true);
   });
 });
 
