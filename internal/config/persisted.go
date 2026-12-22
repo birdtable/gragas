@@ -70,7 +70,7 @@ const (
 // StateFile is the project's state file, relative to the project root: the one
 // place its path is written, for the table and for the line init prints to keep
 // it out of git (store.state-files.1).
-const StateFile = ".gragas/state.yaml"
+const StateFile = ".gragas/state.json"
 
 // PinFile is the project's pin, relative to the project root: the file in
 // which a repository names its rulebook. internal/core/project
@@ -137,9 +137,9 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectHistory:
 		return path.Join(ProjectDir, "history.jsonl")
 	case ProjectWaivers:
-		return path.Join(ProjectDir, "waivers.yaml")
+		return path.Join(ProjectDir, "waivers.json")
 	case ProjectBaselines:
-		return path.Join(ProjectDir, "baselines.yaml")
+		return path.Join(ProjectDir, "baselines.json")
 	case ProjectSettings:
 		return path.Join(ProjectDir, "settings.json")
 	case ProjectReport:
@@ -149,7 +149,7 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectState:
 		return StateFile
 	case ProjectManifest:
-		return path.Join(of, ProjectDir, "manifest.yaml")
+		return path.Join(of, ProjectDir, "manifest.json")
 	}
 	return ""
 }

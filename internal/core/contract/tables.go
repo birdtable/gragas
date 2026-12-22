@@ -9,7 +9,7 @@ import (
 // The published tables, as go-sql ddl.Table values: the one place a table, a
 // column, a key or a CHECK of the rulebook's store is written. The store
 // adapter is handed Tables at start and renders them; nothing here builds SQL
-// from data (D30), and no table or column is named for a dimension (D31).
+// from data, and no table or column is named for a dimension.
 //
 // A comment per table and per column is written once, as the Go comment on
 // its value. go-sql v0.3.0's ddl has a Comment field on a table and on a
@@ -32,8 +32,9 @@ func Tables() []ddl.Table {
 		locks(), lockFiles(), lockTools(), lockPlugins(),
 		tools(), exampleTargets(), bindings(), bindingOptions(),
 		documentTags(), documentScopes(),
-		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(),
-		reports(), savedQueries(), settings(),
+		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(), testedAdapters(),
+		reports(),
+		savedQueries(), settings(),
 	}
 }
 
@@ -65,7 +66,7 @@ func refer(ref string, columns ...string) ddl.ForeignKey {
 }
 
 // dimensions are the ways a tag can say what a package or a file is. A name is
-// a row value, never a table or a column (D30).
+// a row value, never a table or a column.
 func dimensions() ddl.Table {
 	zero := "'nothing'"
 	return ddl.Table{
@@ -200,9 +201,10 @@ func rules() ddl.Table {
 			required("statement", "what the rule says"),
 			oneOf("strength", "how binding the rule is", "must", "should", "may"),
 			oneOf("status", "where it is in its life", "active", "proposed", "trial", "retired"),
-			oneOf("origin", "written for this rulebook, or carried from an older one", "authored", "migrated"),
+			oneOf("origin", "written for this rulebook, carried from an older one, or borrowed from an import", "authored", "imported", "migrated"),
 			optional("replaced_by_rule_id", "the rule that replaces this one, when it is retired"),
 			optional("review_by", "the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding"),
+			optional("zero_by", "the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding"),
 		},
 		PrimaryKey:  []string{"rule_id"},
 		ForeignKeys: []ddl.ForeignKey{{Columns: []string{"replaced_by_rule_id"}, Ref: "rules", RefColumns: []string{"rule_id"}}},

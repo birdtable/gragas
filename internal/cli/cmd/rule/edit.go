@@ -9,14 +9,17 @@ import (
 
 // editCmd is gragas rule edit.
 func editCmd(s kit.Session) *cobra.Command {
-	var statement, strength string
+	var statement, strength, owner, reviewBy, zeroBy string
 	c := &cobra.Command{
 		Use:   "edit <id>",
-		Short: "Change a rule's statement or strength",
-		Long: `Change the words of a rule or how firmly it binds. Its line in
-rules.jsonl is rewritten where it is and every other line stays as it
-is; one entry of history.jsonl records the change. The status has
-commands of its own.
+		Short: "Change a rule's statement, strength, owner or dates",
+		Long: `Change the words of a rule, how firmly it binds, who answers for it,
+or the day it is to be reviewed by or held by. Its line in rules.jsonl,
+or for the owner its line in rule_tags.jsonl, is rewritten where it is
+and every other line stays as it is; one entry of history.jsonl records
+the change. An empty --rule-owner, --review-by or --zero-by takes it away.
+The owner is a tag owner.<name> that tags.jsonl already holds. The
+status has commands of its own.
 
   gragas rule edit <rule-id> --strength should
   gragas rule edit <rule-id> --statement "Wrap every error." --apply`,
@@ -32,11 +35,22 @@ commands of its own.
 			v := model.Strength(strength)
 			req.Strength = &v
 		}
+		for flag, to := range map[string]struct {
+			value string
+			field **string
+		}{"rule-owner": {owner, &req.Owner}, "review-by": {reviewBy, &req.ReviewBy}, "zero-by": {zeroBy, &req.ZeroBy}} {
+			if cmd.Flags().Changed(flag) {
+				*to.field = &to.value
+			}
+		}
 		return s.Exit(s.RuleEdit(cmd.Context(), cmd, req))
 	}
 	f := c.Flags()
 	f.StringVar(&statement, "statement", "", "The rule in one sentence")
 	f.StringVar(&strength, "strength", "", "How firmly it binds: must, should or may")
+	f.StringVar(&owner, "rule-owner", "", "Who answers for it: the name in an owner tag")
+	f.StringVar(&reviewBy, "review-by", "", "The day it is to be reviewed by, YYYY-MM-DD")
+	f.StringVar(&zeroBy, "zero-by", "", "The zero-by date, YYYY-MM-DD")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

@@ -17,6 +17,11 @@ package model
 // versions (store.schemas.2).
 const FormatVersion = 3
 
+// FormatEngine is the oldest gragas that reads the tables a rulebook of
+// FormatVersion is kept in, which a new rulebook names as the oldest engine of
+// its releases. It moves only with the format, never with the running version.
+const FormatEngine = "0.2.0"
+
 // ContractVersion is the version of the contract, the documents gragas emits
 // under --json: the one place it is written. Every document names it in one
 // top-level field (cli.output.1), and the schemas under

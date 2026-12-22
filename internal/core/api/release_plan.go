@@ -59,6 +59,9 @@ type ReleasePlan struct {
 	// Version is the release's: the bump's, or identity's for a first
 	// release. It names the folder, <out>/<version>/.
 	Version string
+	// Identity is the name of the file the release writes the version into,
+	// in the form the rulebook is kept in.
+	Identity string
 	// Level is the size of the bump, "" for a first release.
 	Level string
 	// Bundle is the bundle that would be written.
@@ -108,6 +111,9 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
+		return ReleasePlan{}, err
+	}
+	if plan.Identity, err = identityName(p.Tree, ask.Root); err != nil {
 		return ReleasePlan{}, err
 	}
 	version := rep.Book.Identity.Version
@@ -242,6 +248,9 @@ func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 // told is what a release is listed with and not refused over.
 func told(b model.Bundle, bumped release.Bumped, expected *release.Level) []string {
 	var out []string
+	if e := b.Book.Identity.Extends; e != nil && !model.PortableSource(e.Source) {
+		out = append(out, fmt.Sprintf("the release names no source for its parent %s: a release carries an https:// or ssh:// address, and rulebook.yaml gives none", e.Rulebook))
+	}
 	for _, r := range b.Book.Rules {
 		for _, x := range r.Bindings {
 			if _, ok := b.Proofs[x.Ref(r.ID)]; !ok && x.Rung < model.MaxRung {

@@ -73,15 +73,16 @@ func fileTags() ddl.Table {
 
 // packageTags are the tags of a package, one row a tag: the first matcher of a
 // file present, a dependency or a declaration that held it, and what it read:
-// the file's path, the dependency's name and version, or the declared name.
+// the file's path, the dependency's name and version, or the declared name. A
+// part or a kind the project declares has its row with no matcher.
 func packageTags() ddl.Table {
 	return ddl.Table{
 		Name:    "package_tags",
-		Comment: "package_tags are the tags of a package, one row a tag: the first matcher of a file present, a dependency or a declaration that held it, and what it read.",
+		Comment: "package_tags are the tags of a package, one row a tag: the first matcher of a file present, a dependency or a declaration that held it, and what it read; a declared part or kind needs no matcher.",
 		Columns: []ddl.Column{
 			{Name: "package_id", Type: ddl.Integer, Comment: "the package the tag is of"},
 			required("tag_id", "the tag the package has"),
-			{Name: "matcher_id", Type: ddl.Integer, Comment: "the tag_matchers row that gave the tag"},
+			{Name: "matcher_id", Type: ddl.Integer, Nullable: true, Comment: "the tag_matchers row that gave the tag, null for a declared part or kind no matcher gave"},
 			required("evidence", "what it read: the file's path, the dependency's name and version, or the declared name"),
 		},
 		PrimaryKey:  []string{"package_id", "tag_id"},

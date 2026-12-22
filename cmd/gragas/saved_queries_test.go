@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -21,7 +22,20 @@ func rowsFile(table string, rows ...string) model.StoreFile {
 // scopedBook is factsBook with rules: a scope of a file's language and one of a
 // package's kind, a rule in both, a proposed rule, and a saved query of its own.
 func scopedBook() []model.StoreFile {
-	return append(factsBook(),
+	// A rule applies only where its own part, the first word of its id, is a
+	// tag of the package, so the book names the part.
+	book := factsBook()
+	for i := range book {
+		switch book[i].Name {
+		case "dimensions.jsonl":
+			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","when_missing":"nothing"}`+"\n"...)
+		case "tag_matchers.jsonl":
+			book[i].Data = append(book[i].Data, `{"matcher_kind":"declared","name":"part:go","pattern":null,"tag_id":"go"}`+"\n"...)
+		case "tags.jsonl":
+			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","tag_id":"go"}`+"\n"...)
+		}
+	}
+	return append(book,
 		rowsFile("scopes",
 			`{"scope_id":"go-files","description":"Go source"}`,
 			`{"scope_id":"cli","description":"a command line program"}`),
@@ -30,12 +44,12 @@ func scopedBook() []model.StoreFile {
 			`{"scope_id":"cli","tag_id":"kind:cli","is_excluded":false}`),
 		rowsFile("rules",
 			`{"rule_id":"go.errors.1","statement":"wrap an error","strength":"must","status":"active","origin":"authored"}`,
-			`{"rule_id":"cli.exit.1","statement":"exit with a code","strength":"must","status":"trial","origin":"authored"}`,
+			`{"rule_id":"go.exit.1","statement":"exit with a code","strength":"must","status":"trial","origin":"authored"}`,
 			`{"rule_id":"go.errors.2","statement":"not yet a rule","strength":"may","status":"proposed","origin":"authored"}`),
 		rowsFile("rule_scopes",
 			`{"rule_id":"go.errors.1","scope_id":"go-files"}`,
 			`{"rule_id":"go.errors.1","scope_id":"cli"}`,
-			`{"rule_id":"cli.exit.1","scope_id":"cli"}`,
+			`{"rule_id":"go.exit.1","scope_id":"cli"}`,
 			`{"rule_id":"go.errors.2","scope_id":"go-files"}`),
 		rowsFile("saved_queries",
 			`{"name":"rule-count","description":"how many rules the rulebook holds","sql":"SELECT count(*) AS rules FROM rules"}`))
@@ -52,13 +66,20 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		".git/HEAD":             "ref: refs/heads/main\n",
 		".gragas/pin.json":      `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
 		"book/README.md":        "a rulebook\n",
-		".gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
+		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
 		"main.go":               "package main\n",
 	})
 	p := world(nil, config.Config{})
+	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
+	// main's store keeps the last rulebook until it is closed itself.
+	t.Cleanup(func() {
+		if err := p.Store.(io.Closer).Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	book := scopedBook()
-	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, book)
+	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
 	if err != nil {
 		t.Fatalf("LoadFacts: %v", err)
 	}
@@ -81,7 +102,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		groups = append(groups, strings.Join([]string{g.ID, g.Level.String(), g.Description, strings.Join(g.Tags, ","), strings.Join(ids, ",")}, "|"))
 	}
 	want := []string{
-		"cli|package|a command line program|kind:cli|cli.exit.1,go.errors.1",
+		"cli|package|a command line program|kind:cli|go.errors.1,go.exit.1",
 		"go-files|file|Go source|language:go|go.errors.1",
 	}
 	if !slices.Equal(groups, want) {
