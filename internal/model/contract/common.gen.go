@@ -666,6 +666,46 @@ func (v *Result) fromAt(c canon.Value, at string) error {
 	return err
 }
 
+// Path is a path of the repository, relative to it, with slashes; never absolute and with no .. segment.
+// Constraints: matches ^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\.(?:[^/.][^/]*)?|\.\.[^/]+)(?:/(?:[^/.][^/]*|\.(?:[^/.][^/]*)?|\.\.[^/]+)?)*)?$, at least 1 characters.
+type Path string
+
+// ToCanon is v as canon's value tree, as encoding/json wrote Path.
+func (v Path) ToCanon() canon.Value {
+	return canon.String(v)
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member Path has no
+// field for, under its exact name, is refused.
+func (v *Path) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *Path) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = Path(x)
+	return err
+}
+
+// PathOrEmpty is a path whose absence means empty: none is given.
+// Constraints: matches ^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\.(?:[^/.][^/]*)?|\.\.[^/]+)(?:/(?:[^/.][^/]*|\.(?:[^/.][^/]*)?|\.\.[^/]+)?)*)?$.
+type PathOrEmpty string
+
+// ToCanon is v as canon's value tree, as encoding/json wrote PathOrEmpty.
+func (v PathOrEmpty) ToCanon() canon.Value {
+	return canon.String(v)
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member PathOrEmpty has no
+// field for, under its exact name, is refused.
+func (v *PathOrEmpty) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *PathOrEmpty) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = PathOrEmpty(x)
+	return err
+}
+
 // TextOrEmpty is text whose absence means empty: the one text shape that takes the empty string.
 type TextOrEmpty string
 

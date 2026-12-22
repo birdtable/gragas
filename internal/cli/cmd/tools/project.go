@@ -45,7 +45,7 @@ func projectRefused(s kit.Session, err error) int {
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.ProjectNext(err, "gragas version")})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.ProjectNext(err, "gragas version", s.Line)})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the tools could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
 }
