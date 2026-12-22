@@ -11,51 +11,78 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
 // askProject fills in, by asking, the answers of form that no flag gave. It
 // asks nothing when nobody can answer. A question that is not answered is
-// left empty, and the form's check names its flag.
-func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFlags, read readChoices) (versionAsked bool) {
+// left empty, and the form's check names its flag. The answers come back by
+// flag, as commandArgv fills them in, so the plan's lines say what was
+// answered; an answer a flag or a replaced pin gave is not among them.
+func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFlags, read readChoices) map[string][]string {
+	answered := map[string][]string{}
 	if !s.canAsk() {
-		return false
+		return answered
 	}
 	ask := func(to *string, flag, question string) {
-		if *to != "" {
-			return
-		}
-		if got, ok := s.askFor(ctx, cmd, question, flag); ok {
-			*to = got
+		if got, ok := s.askFor(ctx, cmd, question, "--"+flag); ok {
+			*to, answered[flag] = got, []string{got}
 		}
 	}
-	ask(&f.rulebook, "--rulebook", "The short name of the rulebook this project follows")
-	ask(&f.source, "--from", "Where the release is fetched from")
+	if f.rulebook == "" {
+		ask(&f.rulebook, "rulebook", "The short name of the rulebook this project follows")
+	}
+	if f.source == "" {
+		ask(&f.source, "from", "Where the release is fetched from")
+	}
 	if !cmd.Flags().Changed("version") {
-		got, ok := s.askFor(ctx, cmd, "The release's version, as 1.0.0", "--version")
-		if ok {
-			f.version, versionAsked = got, true
-		}
+		ask(&f.version, "version", "The release's version, as 1.0.0")
 	}
-	ask(&f.contentHash, "--content-hash", "The hash the release's tree must have, t2: and 64 hex digits; leave it empty when the tag's message states it, or to be shown the one a versions folder computes")
+	if f.contentHash == "" {
+		ask(&f.contentHash, "content-hash", "The hash the release's tree must have, t2: and 64 hex digits; leave it empty when the tag's message states it, or to be shown the one a versions folder computes")
+	}
 	if len(f.parts) == 0 {
-		f.parts = s.askParts(ctx, cmd, *f, read)
+		if f.parts = s.askParts(ctx, cmd, *f, read); len(f.parts) > 0 {
+			answered["parts"] = f.parts
+		}
 	}
 	if len(f.kinds) == 0 {
-		f.kinds = s.askKinds(ctx, cmd)
+		if f.kinds = s.askKinds(ctx, cmd, *f, read); len(f.kinds) > 0 {
+			answered["kinds"] = f.kinds
+		}
 	}
-	return versionAsked
+	return answered
 }
 
 // askKinds asks for the kinds of the project's files, offering none ticked: the
 // kinds a project's files show are the tags the rulebook's tag matchers give,
 // and they are read once the project's contexts hold tags, where a
 // pre-tick of this question attaches.
-func (s *session) askKinds(ctx context.Context, cmd *cobra.Command) []string {
-	got, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")
-	if !ok {
-		return nil
+//
+// An answer with a kind the release does not have is said, as the plan would
+// say it, and the question asked again; an empty one gives none. A release that
+// cannot be read judges no answer here, and ends the plan.
+func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, f initFlags, read readChoices) []string {
+	for {
+		answer, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")
+		if !ok {
+			return nil
+		}
+		kinds := splitList(answer)
+		if read == nil {
+			return kinds
+		}
+		got, err := read(f, nil)
+		if err != nil {
+			return kinds
+		}
+		unknown := got.UnknownKinds(coreapi.ProjectInit{Rulebook: f.rulebook, Version: f.version, Kinds: kinds})
+		if unknown == "" {
+			return kinds
+		}
+		s.say(unknown)
 	}
-	return splitList(got)
 }
 
 // splitList is a comma-separated answer as its words, none empty.

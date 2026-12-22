@@ -1,0 +1,10 @@
+$ gragas query SELECT rule_id FROM rules ORDER BY rule_id --offset 1
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rule_id
+go.errors.2
+
+  done       rows 2 to 2 of 2 rows
+--- stderr

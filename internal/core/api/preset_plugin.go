@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -70,14 +72,14 @@ func closePresetPlugins(by map[string]port.Plugin) error {
 // of the entries the plugins were not given (link.Shippable).
 func generatePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) (link.Generated, error) {
 	files, notes, err := pluginPresetFiles(ctx, p, root, book, chain, served)
-	if err != nil {
+	if _, refused := errors.AsType[*presetsRefused](err); err != nil && !refused {
 		return link.Generated{}, err
 	}
 	slices.SortFunc(files, func(a, b link.PresetFile) int {
 		return canon.Compare(path.Join(a.Tool, a.File.Path), path.Join(b.Tool, b.File.Path))
 	})
 	slices.Sort(notes)
-	return link.Generated{Files: files, Notes: notes}, nil
+	return link.Generated{Files: files, Notes: notes}, err
 }
 
 // targetsOf answers the targets each manifest of served names, and whether the
@@ -129,6 +131,7 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
 	shipped, notes := shippableBy(book, chain, served)
 	var out []link.PresetFile
+	var refused presetsRefused
 	for _, tool := range canon.SortedKeys(shipped) {
 		pl, m := served[tool], served[tool].Manifest()
 		req, err := presetRequest(p, root, tool, m, shipped[tool])
@@ -137,7 +140,11 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		}
 		got, err := pl.Preset(ctx, req)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s could not write its preset: %w", tool, err)
+			failed := fmt.Errorf("%s could not write its preset: %w", tool, err)
+			if !refused.add(tool, shipped[tool], err, failed) {
+				return nil, nil, failed
+			}
+			continue
 		}
 		if err := plugins.JudgePreset(m, got); err != nil {
 			return nil, nil, fmt.Errorf("%s answered a preset that is refused: %w", tool, err)
@@ -152,6 +159,9 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 			pf.Mark = link.Mark()
 		}
 		out = append(out, pf)
+	}
+	if len(refused.Refused) > 0 {
+		return out, notes, &refused
 	}
 	return out, notes, nil
 }
@@ -234,4 +244,38 @@ func presetEntry(tool string, e link.Entry) (pe plugin.PresetEntry, err error) {
 		}
 	}
 	return pe, nil
+}
+
+// presetsRefused is every plugin that refused an entry of its preset, where no
+// plugin failed any other way: the files of the other tools are made with it,
+// for check to compare. Every other caller ends on it (fail closed).
+type presetsRefused struct {
+	Refused []link.PluginRefusal
+	errs    []error
+}
+
+func (e *presetsRefused) Error() string { return errors.Join(e.errs...).Error() }
+
+// Unwrap is each plugin's own error.
+func (e *presetsRefused) Unwrap() []error { return e.errs }
+
+// add keeps err, which failed wraps, where it is a refusal of one of the
+// entries asked, named by its path into the request, and says whether it is.
+func (e *presetsRefused) add(tool string, asked []link.Entry, err, failed error) bool {
+	ce, ok := errors.AsType[*plugin.CallError](err)
+	if !ok || ce.Code != plugin.CodeRefused {
+		return false
+	}
+	rest, ok := strings.CutPrefix(ce.Path, "/entries/")
+	if !ok {
+		return false
+	}
+	n, _, _ := strings.Cut(rest, "/")
+	i, cerr := strconv.Atoi(n)
+	if cerr != nil || i < 0 || i >= len(asked) {
+		return false
+	}
+	e.Refused = append(e.Refused, link.PluginRefusal{Tool: tool, Entry: asked[i], Path: plugin.Shown(ce.Path), Says: plugin.Shown(ce.Message)})
+	e.errs = append(e.errs, failed)
+	return true
 }

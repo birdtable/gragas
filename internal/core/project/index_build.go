@@ -16,8 +16,9 @@ import (
 // Manifests lists the package manifests of l's repository, name being a
 // manifest's path relative to its package's folder, with the digest of each:
 // what a kept index is held to on a warm read. It lists the whole repository
-// once, so it is the cold path's alone.
-func Manifests(tree port.Tree, l Loaded, name string) ([]ManifestDigest, error) {
+// once, so it is the cold path's alone. A nested project's manifests are not
+// the outer project's.
+func Manifests(tree port.Tree, names port.FileNames, l Loaded, name string) ([]ManifestDigest, error) {
 	if name == "" {
 		return nil, nil
 	}
@@ -25,9 +26,17 @@ func Manifests(tree port.Tree, l Loaded, name string) ([]ManifestDigest, error) 
 	if err != nil {
 		return nil, fmt.Errorf("the repository could not be listed for its manifests: %w", err)
 	}
+	paths := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if !e.Dir {
+			paths = append(paths, e.Path)
+		}
+	}
+	nested := NestedOf(tree, names, l, paths)
 	var out []ManifestDigest
 	for _, e := range entries {
-		if e.Dir || e.Path != name && !strings.HasSuffix(e.Path, "/"+name) {
+		dir, below := strings.CutSuffix(e.Path, "/"+name)
+		if e.Dir || !below && e.Path != name || below && nested.Holds(dir) {
 			continue
 		}
 		data, err := tree.Read(l.Root, e.Path)

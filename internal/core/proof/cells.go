@@ -27,7 +27,7 @@ import (
 // output its own way. The version alone would keep the first bundle's cells.
 //
 // The engine and the level are in the key because each changes what a result
-// says: another engine reads the tool's output by its own adapter code, and a
+// says: another way of judging (Judging) reads the same output otherwise, and a
 // pass at isolated is not a pass at sandboxed. Without them a cell proven
 // isolated would be kept when sandboxed is asked, and the grid would claim a
 // level no run reached. The checker code is in it for the same reason

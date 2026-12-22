@@ -1,0 +1,9 @@
+$ gragas query SELECT rule_id FROM rules WHERE strength = $s --param s=may
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+no row answers the query
+
+  done       0 rows
+--- stderr

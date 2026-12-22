@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+  **`gragas prove --apply` says its count from the start.** At a terminal the
+  first line is `proving: 0 of 12 cases judged`, before the first case runs.
+  Off a terminal nothing changes.
+time: 2026-12-22T15:20:00Z

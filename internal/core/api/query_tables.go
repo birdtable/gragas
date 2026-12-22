@@ -1,0 +1,157 @@
+package coreapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/proof"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// bookTables are the table files of the rulebook at root and their folder.
+// whose is what the refusal of another form calls it.
+func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.StoreFile, error) {
+	at, err := findBook(tree, root)
+	if err != nil {
+		return "", nil, err
+	}
+	if !at.tables {
+		return "", nil, &queryNotReady{msg: fmt.Sprintf("%s is kept as YAML (%s), and a query reads a rulebook kept as tables", whose, at.identity())}
+	}
+	return tableFiles(tree, root)
+}
+
+// pinnedTables are the table files of the rulebook l's pin names, once it can
+// judge the project: a folder's own, or those a release lists at its root,
+// each with the digest the list gives it. A release that lists none holds its
+// rules in its bundle alone.
+func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (string, []model.StoreFile, error) {
+	if l.Pin.Version == "" {
+		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
+		if err != nil {
+			return "", nil, err
+		}
+		dir, files, err := bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
+		if err != nil {
+			return "", nil, err
+		}
+		g, err := proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Releases.Contracts))
+		if err != nil {
+			return "", nil, fmt.Errorf("read the proof grid: %w", err)
+		}
+		// status reads no chain in a project, so nothing is blocked here.
+		facts, err := standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), model.Chain{})
+		if err != nil {
+			return "", nil, err
+		}
+		history, err := bookHistoryFiles(p.Tree, l.Rulebook, dir)
+		return dir, append(append(files, facts...), history...), err
+	}
+	got, book, err := releaseAtLock(ctx, p, l, ask)
+	if err != nil {
+		return "", nil, err
+	}
+	files, err := releaseTables(p.Tree, got.held, l.Pin)
+	if err != nil {
+		return "", nil, err
+	}
+	g, _, err := releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Releases.Contracts))
+	if err != nil {
+		return "", nil, err
+	}
+	if err := placeBindings(book.Rules, files); err != nil {
+		return "", nil, err
+	}
+	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
+	if err != nil {
+		return "", nil, err
+	}
+	// A release lists no history.jsonl: a bundle holds the history.
+	history, err := historyFiles(bundleHistory(got.history))
+	return "", append(append(files, facts...), history...), err
+}
+
+// placeBindings gives each binding of rules, read from a release's bundle, the
+// n of its row in the release's tables (Binding.Place). A bundle holds no n and
+// lists a rule's bindings in its order, so the i-th binding of a rule is its
+// i-th row by n.
+func placeBindings(rules []model.Rule, files []model.StoreFile) error {
+	name := contract.TableFiles()["bindings"]
+	places := map[model.RuleID][]int{}
+	for _, f := range files {
+		if f.Name != name {
+			continue
+		}
+		for line := range bytes.Lines(f.Data) {
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			var row model.BindingPlace
+			if err := json.Unmarshal(line, &row); err != nil {
+				return &queryNotReady{msg: fmt.Sprintf("%s of the release has a line that is no row: %v", name, err)}
+			}
+			places[row.Rule] = append(places[row.Rule], row.N)
+		}
+	}
+	for _, r := range rules {
+		at := places[r.ID]
+		slices.Sort(at)
+		for i := range min(len(at), len(r.Bindings)) {
+			r.Bindings[i].Place = at[i]
+		}
+	}
+	return nil
+}
+
+// releaseTables are the table files the held release lists at its root, each
+// read again and held to the digest the list gives it.
+func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model.StoreFile, error) {
+	listed := map[string]string{}
+	for _, e := range held.List.Files {
+		listed[e.Path] = e.Digest
+	}
+	names := contract.TableFiles()
+	if listed[names["rulebook"]] == "" {
+		return nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds its rules as a built bundle, and a query reads a rulebook kept as tables", pin.Version, pin.Rulebook)}
+	}
+	var files []model.StoreFile
+	for _, name := range names {
+		want, ok := listed[name]
+		if !ok {
+			continue
+		}
+		data, err := tree.ReadWithin(held.Root, name, release.MaxFile, port.AnyName)
+		if err != nil {
+			return nil, fmt.Errorf("read %s of the release: %w", name, err)
+		}
+		if digest.Hex(data) != want {
+			return nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, pin.Version, pin.Rulebook),
+				Err: &release.Refused{Cause: release.FileChanged, Msg: name + " changed"}}
+		}
+		files = append(files, model.StoreFile{Name: name, Data: data})
+	}
+	slices.SortFunc(files, func(a, b model.StoreFile) int { return strings.Compare(a.Name, b.Name) })
+	return files, nil
+}
+
+// wholeBook refuses a rulebook that takes rules from another: its tables hold
+// its own rules alone, so an answer for a project would be from a part.
+func wholeBook(ctx context.Context, rb port.Rulebook) error {
+	got, err := rb.Select(ctx, "SELECT other_rulebook FROM rulebook_extends UNION ALL SELECT other_rulebook FROM rulebook_imports ORDER BY 1")
+	if err != nil {
+		return fmt.Errorf("read what the rulebook takes from others: %w", err)
+	}
+	if len(got.Rows) == 0 {
+		return nil
+	}
+	return &queryNotReady{msg: fmt.Sprintf("the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", cell[string](got.Rows[0][0]))}
+}

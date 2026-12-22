@@ -252,6 +252,9 @@ func TestLoadRefusesASourceThatIsNotThere(t *testing.T) {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}
 	notReady(t, err, "rulebook", "is not there")
+	if _, ok := errors.AsType[*project.NoSource](err); !ok {
+		t.Errorf("Load's error = %v, want a *NoSource", err)
+	}
 }
 
 // TestLoadRefusesASourceThatIsAFile: a source that is a file is not ready,
@@ -265,6 +268,9 @@ func TestLoadRefusesASourceThatIsAFile(t *testing.T) {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}
 	notReady(t, err, "rulebook", "is a file")
+	if _, ok := errors.AsType[*project.NoSource](err); !ok {
+		t.Errorf("Load's error = %v, want a *NoSource", err)
+	}
 }
 
 // releaseFrom is where the release a pin names is fetched from, and

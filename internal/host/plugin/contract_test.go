@@ -165,14 +165,16 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 	}
 	t.Cleanup(func() { _ = h.Close(context.WithoutCancel(t.Context())) })
 	return contracttest.PluginsFixture{
-		Plugins:   h,
-		Root:      at,
-		Empty:     empty,
-		Installed: installed,
-		Missing:   ref("standin", "9.9.9"),
-		Refused:   refused,
-		Call:      plan,
-		Failures:  failures,
-		Ran:       func(model.PluginRef) int { return int(codec.written.Load()) },
+		// A cache_vars name the step's environment sets itself.
+		Unopenable: plugin.Tool{Programs: []plugin.Program{{Found: &plugin.ProgramFound{CacheVars: []string{"PATH"}}}}},
+		Plugins:    h,
+		Root:       at,
+		Empty:      empty,
+		Installed:  installed,
+		Missing:    ref("standin", "9.9.9"),
+		Refused:    refused,
+		Call:       plan,
+		Failures:   failures,
+		Ran:        func(model.PluginRef) int { return int(codec.written.Load()) },
 	}
 }

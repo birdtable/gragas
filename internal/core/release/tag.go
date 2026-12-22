@@ -40,11 +40,16 @@ func PlanTag(tree port.Tree, book model.Root, fingerprint string) (TagPlan, erro
 	if err != nil {
 		return TagPlan{}, err
 	}
-	data, err := tree.ReadWithin(book, BundlePath, MaxFile, port.AnyName)
+	at := Form(list)
+	data, err := tree.ReadWithin(book, at, MaxFile, port.AnyName)
 	if err != nil {
-		return TagPlan{}, readFault(BundlePath, err, FileNotPlain)
+		return TagPlan{}, readFault(at, err, FileNotPlain)
 	}
-	name, version, err := bundleNames(data)
+	names := bundleNames
+	if at == RulebookTable {
+		names = tableNames
+	}
+	name, version, err := names(data)
 	if err != nil {
 		return TagPlan{}, err
 	}
@@ -54,6 +59,19 @@ func PlanTag(tree port.Tree, book model.Root, fingerprint string) (TagPlan, erro
 		return TagPlan{}, err
 	}
 	return TagPlan{Tag: "v" + version, Stated: stated, Message: msg, Files: len(list.Files)}, nil
+}
+
+// tableNames is the rulebook's name and the release's version, as the
+// rulebook table states them.
+func tableNames(table []byte) (name, version string, err error) {
+	line, err := rulebookOf(table)
+	if err != nil {
+		return "", "", err
+	}
+	if line.name == "" || line.version == "" {
+		return "", "", refuse(FileNotPlain, "%s states no name or no version, so the release it is cannot be named", RulebookTable)
+	}
+	return line.name, line.version, nil
 }
 
 // bundleNames is the rulebook's name, the bundle's identity.name, and the

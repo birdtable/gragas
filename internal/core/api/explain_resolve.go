@@ -47,7 +47,7 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 		if err := pastTwoLayers(rel); err != nil {
 			return model.ResolveReport{}, err
 		}
-		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, &rel.doc))
+		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, rel.book.Rules))
 	}
 	r, err := link.Resolve(book, parents)
 	if err != nil {
@@ -64,7 +64,7 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 // there, which ends the run, so it can only narrow what resolves. The
 // grandparent is named for the person, as its bundle gives it.
 func pastTwoLayers(rel *pinnedRelease) *ParentError {
-	gp := rel.doc.Identity.Extends
+	gp := rel.book.Identity.Extends
 	if gp == nil {
 		return nil
 	}

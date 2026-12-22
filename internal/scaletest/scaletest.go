@@ -105,6 +105,8 @@ func EveryRuleOfAFile(ctx context.Context, rb port.Rulebook) (model.StoreRows, e
 func TableFiles() map[string]string {
 	out := contract.TableFiles()
 	maps.Copy(out, contract.ProjectTableFiles())
+	maps.Copy(out, contract.StandingTableFiles())
+	maps.Copy(out, contract.HistoryTableFiles())
 	return out
 }
 
@@ -114,7 +116,7 @@ func Fill() []string { return []string{link.FillWords()} }
 
 // Load loads the book into s with every table, check and view of the product.
 func (b Book) Load(ctx context.Context, s port.Store) (port.Rulebook, error) {
-	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables())
+	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables())
 	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.Definitions(), b.files)
 	if err != nil {
 		return nil, fmt.Errorf("scaletest: load %d rules: %w", b.rules, err)

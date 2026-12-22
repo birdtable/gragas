@@ -126,7 +126,7 @@ func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 		return model.Resolved{}, err
 	}
 	if rel != nil {
-		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, &rel.doc))
+		parents = append(parents, parentLayer(book.Identity.Extends.Rulebook, rel.book.Rules))
 	}
 	r, err := link.Resolve(book, parents)
 	if err != nil {
@@ -145,7 +145,7 @@ func notThere(err error) bool {
 // builtIndex is the cold build of l's explain index: the manifests by one
 // listing, then the book's rows and its resolved preset.
 func builtIndex(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) (project.Index, error) {
-	ms, err := project.Manifests(p.Tree, l, project.Names(ask.Files).Manifest)
+	ms, err := project.Manifests(p.Tree, p.FileNames, l, project.Names(ask.Files).Manifest)
 	if err != nil {
 		return project.Index{}, fmt.Errorf("read the manifests: %w", err)
 	}

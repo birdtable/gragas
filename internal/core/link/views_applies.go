@@ -1,10 +1,16 @@
 package link
 
-import "github.com/birdtable/gragas/internal/port"
+import (
+	"slices"
+
+	"github.com/birdtable/gragas/internal/port"
+)
 
 // The views that answer which rules apply, as check says it of a folder
-// (project.Scope.Applies). A rule applies only where its own part, the first
-// word of its id, is a tag of the package. A scope holds when one required tag
+// (project.Scope.Applies). A rule is in them only when rules_in_force holds
+// it; the proposed_ views give the proposed rules in the same way, apart. A
+// rule applies only where its own part, the first word of its id, is a tag of
+// the package. A scope holds when one required tag
 // of each of its fields is in the context and no excluded tag is: the tags a
 // path matcher gives are one field, whatever their dimension, and any other
 // tag's field is its dimension. A rule with no scope applies wherever its own
@@ -36,7 +42,7 @@ import "github.com/birdtable/gragas/internal/port"
 // a path and a rule: DuckDB hands a query's path into a window's partition and
 // not into a NOT EXISTS, which would work out the scopes of every file.
 func AppliesDefinitions() []port.Definition {
-	return []port.Definition{
+	return slices.Concat([]port.Definition{
 		{Name: "tag_levels", Query: `SELECT t.tag_id, coalesce(bool_or(m.matcher_kind = 'path'), false) AS is_file,
   CASE WHEN bool_or(m.matcher_kind = 'path') THEN 'path' ELSE t.dimension_id END AS field
 FROM tags t LEFT JOIN tag_matchers m USING (tag_id) GROUP BY t.tag_id, t.dimension_id`},
@@ -69,18 +75,27 @@ FROM scope_tags st JOIN package_context p USING (tag_id) JOIN tag_levels l USING
 WHERE p.is_declared AND (l.field <> 'path' OR p.is_folder)
 GROUP BY p.package_id, st.scope_id, n.required_count
 HAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0`},
-		{Name: "rule_packages", Query: `SELECT p.package_id, r.rule_id
-FROM rules r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'`},
-		{Name: "file_rules", Query: `SELECT w.path, w.rule_id, w.scope_id
+	}, ruleViews("", "rules_in_force"),
+		ruleViews("proposed_", "(SELECT rule_id FROM rules WHERE status = 'proposed')"))
+}
+
+// ruleViews are the views of where the rules that from gives apply, each name
+// begun with prefix. What is in force and what is only proposed are read by one
+// logic, and no view of one holds a rule of the other.
+func ruleViews(prefix, from string) []port.Definition {
+	return []port.Definition{
+		{Name: prefix + "rule_packages", Query: `SELECT p.package_id, r.rule_id
+FROM ` + from + ` r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'`},
+		{Name: prefix + "file_rules", Query: `SELECT w.path, w.rule_id, w.scope_id
 FROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (
   SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)
-  UNION ALL SELECT f.path, o.rule_id, CAST(NULL AS VARCHAR), false FROM files f JOIN rule_packages o USING (package_id)
+  UNION ALL SELECT f.path, o.rule_id, CAST(NULL AS VARCHAR), false FROM files f JOIN ` + prefix + `rule_packages o USING (package_id)
     WHERE o.rule_id NOT IN (SELECT rule_id FROM rule_scopes)
   UNION ALL SELECT f.path, e.rule_id, x.scope_id, true FROM exemption_scopes x JOIN exemptions e USING (scope_id) JOIN files f USING (package_id))) w
-JOIN files f ON f.path = w.path JOIN rule_packages o ON o.package_id = f.package_id AND o.rule_id = w.rule_id
+JOIN files f ON f.path = w.path JOIN ` + prefix + `rule_packages o ON o.package_id = f.package_id AND o.rule_id = w.rule_id
 WHERE NOT w.is_exempt`},
-		{Name: "package_rules", Query: `SELECT ps.package_id, rs.rule_id, ps.scope_id
-FROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id
+		{Name: prefix + "package_rules", Query: `SELECT ps.package_id, rs.rule_id, ps.scope_id
+FROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN ` + prefix + `rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id
 WHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)`},
 	}
 }

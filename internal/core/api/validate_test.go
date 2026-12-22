@@ -52,6 +52,35 @@ func TestValidateListsAFindingWithItsFileAndLineAndEndsFindings(t *testing.T) {
 	}
 }
 
+// TestValidateListsAProjectSettingThereIsNot: a rulebook that is a project
+// too has its settings file held to the settings there are.
+func TestValidateListsAProjectSettingThereIsNot(t *testing.T) {
+	t.Parallel()
+	files := goodBook()
+	files[".gragas/settings.json"] = `{"size_gaurd_tokens":1}` + "\n"
+	w, root := validateWorld(t, files)
+	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
+	if err != nil || len(v.Findings) != 1 || v.Findings[0].File != ".gragas/settings.json" || !strings.Contains(v.Findings[0].Msg, `"size_gaurd_tokens"`) || v.Word() != model.Findings {
+		t.Fatalf("Validate = %+v, %v", v, err)
+	}
+}
+
+// TestValidateHidesAListedNameInASettingsFinding: the finding quotes a name of
+// the project's settings file, which may be one of the list. Planted: the
+// settings findings appended as they were read.
+// Risk: validate prints what every other command hides.
+func TestValidateHidesAListedNameInASettingsFinding(t *testing.T) {
+	t.Parallel()
+	files := goodBook()
+	files[".gragas/settings.json"] = `{"alex":1}` + "\n"
+	w, root := validateWorld(t, files)
+	w.SeedOutside("/work/scratch/names.txt", "# stand-in list\n\\balex\\b\n")
+	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "/work/scratch/names.txt")
+	if err != nil || len(v.Findings) != 1 || strings.Contains(v.Findings[0].Msg+v.Findings[0].Entity, "alex") {
+		t.Fatalf("Validate = %+v, %v", v, err)
+	}
+}
+
 // TestValidateEndsNotReadyOnAnOpenRunNamingJournalRecover: a run that never
 // closed is refused before any file is read. Planted failure: Validate not
 // asking the journal.
