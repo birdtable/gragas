@@ -299,6 +299,57 @@ func TestEachOsBanThatTurnedOnFiresOnItsPlant(t *testing.T) {
 	}
 }
 
+// TestASeparatorInAPathFires runs the pinned golangci-lint with the
+// repository's .golangci.yml over a separator written inside a filepath.Join
+// argument and one joined on by hand, beside a control that joins the parts.
+// Planted failure: the two files are the failure; a check taken out of
+// gocritic's enabled-checks leaves its plant unreported.
+func TestASeparatorInAPathFires(t *testing.T) {
+	t.Parallel()
+	const head = "package p\n\nimport (\n\t\"os\"\n\t\"path/filepath\"\n)\n\n"
+	files, _ := osBanModule(t, nil)
+	files["join/join.go"] = head + "// Join writes a separator.\nfunc Join(a string) string { return filepath.Join(a, \"b/c\") }\n\nvar _ = os.Args\n"
+	files["hand/hand.go"] = head + "// Hand joins by hand.\nfunc Hand(a, b string) string { return a + string(os.PathSeparator) + b }\n\nvar _ = filepath.Base\n"
+	files["parts/parts.go"] = head + "// Parts joins the parts.\nfunc Parts(a string) string { return filepath.Join(a, \"b\", \"c\") }\n\nvar _ = os.Args\n"
+	bin := pinnedLint(t)
+	out, ok := lint(t, bin, writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",
+		"--enable-only=gocritic", "--max-issues-per-linter=0", "--max-same-issues=0", "--allow-parallel-runners", "./..."))
+	if ok {
+		t.Fatalf("no plant is reported:\n%s", out)
+	}
+	report := strings.Split(out, "\n")
+	reported := func(file, check string) bool {
+		return slices.ContainsFunc(report, func(l string) bool {
+			return strings.HasPrefix(l, file+":") && strings.Contains(l, check+": ")
+		})
+	}
+	if !reported("join/join.go", "filepathJoin") {
+		t.Errorf("a separator inside a filepath.Join argument is not reported:\n%s", out)
+	}
+	if !reported("hand/hand.go", "preferFilepathJoin") {
+		t.Errorf("a separator joined on by hand is not reported:\n%s", out)
+	}
+	if reported("parts/parts.go", "filepathJoin") || reported("parts/parts.go", "preferFilepathJoin") {
+		t.Errorf("the control is reported:\n%s", out)
+	}
+}
+
+// TestAnExclusionThatSparesNothingIsNamed runs the pinned golangci-lint with
+// the repository's .golangci.yml over a module no rule of its exclusions
+// matches: warn-unused names a rule that skipped no issue, so a rule left
+// behind shows in a lint run's output.
+// Planted failure: the module is the failure, every rule unused in it; the
+// setting taken out leaves no rule named.
+func TestAnExclusionThatSparesNothingIsNamed(t *testing.T) {
+	t.Parallel()
+	files, _ := osBanModule(t, nil)
+	out, _ := lint(t, pinnedLint(t), writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",
+		"--enable-only=forbidigo", "--allow-parallel-runners", "./..."))
+	if !strings.Contains(out, "Skipped 0 issues by rules") || !strings.Contains(out, "internal/ordered/encode") {
+		t.Errorf("an exclusion rule that spares nothing is not named:\n%s", out)
+	}
+}
+
 // TestTheAccountBanSparesNoFile holds that the account and owner ban has no
 // exclusion: os.Chown is reported in two tests of internal/host/trust, in the
 // package's own code, in another folder of the host layer and in the core.

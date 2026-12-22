@@ -28,7 +28,7 @@ func TestTheBoardsDiffListsWhatIsInOneTreeAloneAndWhatDiffers(t *testing.T) {
 	}
 	wantLines := []string{
 		"Only in " + have + ": sub/deep/have.html",
-		"Files " + filepath.Join(have, "sub/differs.json") + " and " + filepath.Join(want, "sub/differs.json") + " differ",
+		"Files " + filepath.Join(have, "sub", "differs.json") + " and " + filepath.Join(want, "sub", "differs.json") + " differ",
 		"Only in " + want + ": want.html",
 	}
 	if !slices.Equal(got, wantLines) {

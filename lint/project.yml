@@ -13,41 +13,11 @@ cli-flags: |
   files: ["$all", "!**/cmd/**", "!**/internal/cli/**", "!**/internal/host/term/execute.go", "!**/internal/host/term/main.go"]
 
 owner-exec: |
-  # gragas starts its programs, each from its one adapter (arch.ports.6, the
-  # generated block below): an enforcer from the one run file of
-  # internal/host/tool. git is started by go-gitrun's gitrun, which
-  # internal/host/git hands the checked path, so host/git starts nothing and
-  # is spared nothing. A test calls exec with std, as the base
-  # says. The files that are not tests and run others: go, and the built
-  # binary in the journeys (internal/journeys, internal/config/testing). The
-  # dev tools start go and git (cmd/gragas-dev); the release command starts go,
-  # git ls-tree of the clone it checks and the binary it
-  # unpacked, from its one file, cmd/gragas-release/toolchain.go. The docs
-  # checks (internal/repo/docs) run git ls-files to list the
-  # tracked files; the generator's copy of the tree lists them the same way,
-  # from cmd/gragas-new/check.go.
-  - path: ^internal/(journeys|config/testing)/
-    linters: [forbidigo]
-    text: "cli\\.process\\.1: a program starts through the runner"
-  # internal/repo/repotest is test support, imported from _test.go files only
-  # (layers.yaml's gate-tests row, its depguard rule and a plant), whose
-  # helpers run go and task and read and write the temp trees the tests build:
-  # it is spared what a _test.go file is spared there, and nothing more.
-  - path: ^internal/repo/repotest/[^/]+\.go$
-    linters: [forbidigo]
-    text: "cli\\.process\\.1: a program starts through the runner"
+  # internal/repo/repotest is test support, imported from _test.go files only:
+  # its helpers read and write the temp trees the tests build.
   - path: ^internal/repo/repotest/[^/]+\.go$
     linters: [gosec]
     text: "G(122|304|703):"
-  - path: ^cmd/gragas-dev/
-    linters: [forbidigo]
-    text: "cli\\.process\\.1: a program starts through the runner"
-  - path: ^cmd/gragas-new/check\.go$
-    linters: [forbidigo]
-    text: "cli\\.process\\.1: a program starts through the runner"
-  - path: ^cmd/gragas-release/toolchain\.go$
-    linters: [forbidigo]
-    text: "cli\\.process\\.1: a program starts through the runner"
 
 owner-ui: |
   # gragas: the shared UI package is go-console/ui, outside this repository,
@@ -315,26 +285,6 @@ overrides: |
         - path: ^internal/oscode_test\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The three files that still name syscall or x/sys, each spared by its
-        # own path; a fourth file is not spared.
-        # remote_deadline_unix_test: go-proc proc.Start, Stop and Usage.
-        - path: ^internal/host/git/remote_deadline_unix_test\.go$
-          linters: [depguard]
-          text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-        # owned_unix_test: go-files trust and go-proc's ownership checks.
-        - path: ^internal/host/trust/owned_unix_test\.go$
-          linters: [depguard]
-          text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-        # blocked_test: std ErrPermission and go-proc's permission checks.
-        - path: ^internal/journeys/blocked_test\.go$
-          linters: [depguard]
-          text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-        # go.layout.3: no replace lines, but seven: go.mod replaces go-files, go-run, go-testkit,
-        # go-socket, go-console and go-proc each at its pin. The text names the paths; internal/closure_test.go
-        # holds each target.
-        - path: ^go\.mod$
-          linters: [gomoddirectives]
-          text: "replacement are not allowed: github\\.com/birdtable/(go-files|go-run|go-testkit|go-testkit/contain|go-socket|go-console|go-proc)$"
         # cli.output.2: answer.go is the root command's renderer, the one place
         # that writes a JSON document.
         - path: ^internal/cli/root/answer\.go$
@@ -358,19 +308,6 @@ overrides: |
         - path: ^internal/host/git/standin_test\.go$
           linters: [forbidigo]
           text: "(cli\\.(config\\.3|errors\\.3)|tests\\.isolation\\.6):"
-        # cli.errors.3: host/sandbox's test binary is started as the held
-        # child of a sandboxed run, a child and no test, and the child's one
-        # stream is its own stderr, as cmd/gragas's main hands it.
-        - path: ^internal/host/sandbox/sandbox_test\.go$
-          linters: [forbidigo]
-          text: "cli\\.errors\\.3:"
-        # cli.errors.3: host/tool's stand-in for gragas's held child and its
-        # start check's program is the test binary rerun as gragas, a child and
-        # no test: its answer is the nonce on its own stdout, the code file,
-        # and the tool run with its own streams, as the exec hands them.
-        - path: ^internal/host/tool/held_test\.go$
-          linters: [forbidigo]
-          text: "cli\\.errors\\.3:"
         # cli.config.3: gragas-dev's stand-in for the clone's task is the test
         # binary rerun as task, a child and no test:
         # its answer is its exit code and the line it logs, which holds the
@@ -383,14 +320,8 @@ overrides: |
         - path: ^cmd/gragas-dev/standin_test\.go$
           linters: [forbidigo]
           text: "(cli\\.(config\\.3|errors\\.3)|tests\\.isolation\\.6):"
-        # cli.errors.3: the planted-fault suites of the port fakes run a suite
-        # as a nested test, whose own "--- FAIL" lines go to os.Stdout and were
-        # counted as failures of a passing package; that file
-        # holds os.Stdout to a file of its own for the nested run, and the
-        # mutex that serialises the swap, the one global of the tests there.
-        - path: ^internal/port/testing/contract_planted_test\.go$
-          linters: [forbidigo]
-          text: "cli\\.errors\\.3:"
+        # arch.ports.12: the mutex that serialises the nested run's swap of
+        # os.Stdout, the one global of the tests there.
         - path: ^internal/port/testing/contract_planted_test\.go$
           linters: [gochecknoglobals]
           text: "quietMu is a global variable"
@@ -425,13 +356,6 @@ overrides: |
         # which every linter still reads.
         - path: ^internal/model/plugin/[^/]+\.gen\.go$
           linters: [dupl, gocognit, gocyclo]
-        # supply.scans.3: the file system adapter is the one package that opens a
-        # path: the core hands it paths that Tree confines to a root, or that the
-        # settings name outside every root, checked absolute and clean; the legacy
-        # writer makes the generated files' folders 0755, as git checks them out.
-        - path: ^internal/host/fs/[^/]+\.go$
-          linters: [gosec]
-          text: "G(301|304):"
         # go.cycle.2, tests.runners.4: the packages whose tests still run one at a
         # time, as gate/serial-packages.txt lists them; the list only shrinks, and
         # TestTheSerialPackagesAreTheLintsExclusion holds the two together.
