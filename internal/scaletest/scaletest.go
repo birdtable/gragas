@@ -87,6 +87,9 @@ func Of(rows map[string][]any) (Book, error) {
 	return b, nil
 }
 
+// Files are the book's files, one a table, as a load reads them.
+func (b Book) Files() []model.StoreFile { return slices.Clone(b.files) }
+
 // EveryRuleOfAFile answers, one "path rule" a row, which rules apply to each
 // file: the views of files and of packages together.
 func EveryRuleOfAFile(ctx context.Context, rb port.Rulebook) (model.StoreRows, error) {
@@ -141,8 +144,8 @@ func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, e
 // Written is a file a person writes in the first area.
 func (b Book) Written() string { return "src/area-1/view.ts" }
 
-// Generated is a file a tool writes there, exempt from the first rule of
-// every area.
+// Generated is a file a tool writes there, which the first rule of every
+// area names in an exemption by its name.
 func (b Book) Generated() string { return "src/area-1/client.gen.ts" }
 
 // Applying is the number of rows that answer which rules apply to Written: the

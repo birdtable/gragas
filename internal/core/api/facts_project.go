@@ -41,7 +41,7 @@ func LoadFacts(ctx context.Context, p port.Ports, start, pinFile string, names P
 	if err != nil {
 		return nil, nil, fmt.Errorf("facts: %w", err)
 	}
-	files, err := factFiles(matchers.Rows(pkgs, facts))
+	files, err := factFiles(matchers.InFolders(l.Folder, pkgs, matchers.Rows(pkgs, facts)))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -92,6 +92,11 @@ func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m p
 	if m, err = project.NewMatchers(rows); err != nil {
 		return m, nil, fmt.Errorf("facts: %w", err)
 	}
+	declares, err := declarable(ctx, rb)
+	if err != nil {
+		return m, nil, err
+	}
+	m = m.Declaring(declares)
 	got, err = rb.Select(ctx, "SELECT dimension_id, when_missing FROM dimensions ORDER BY dimension_id")
 	if err != nil {
 		return m, nil, fmt.Errorf("facts: the dimensions: %w", err)
@@ -100,6 +105,22 @@ func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m p
 		dims = append(dims, project.Dimension{ID: cell[string](r[0]), WhenMissing: cell[string](r[1])})
 	}
 	return m, dims, nil
+}
+
+// declarable is the tag of each part and kind of the rulebook by the name a
+// project declares it with: a part's tag is its slug, a kind's "kind." and its
+// slug.
+func declarable(ctx context.Context, rb port.Rulebook) (map[string]string, error) {
+	got, err := rb.Select(ctx, "SELECT dimension_id, tag_id FROM tags WHERE dimension_id IN ('part', 'kind') ORDER BY tag_id")
+	if err != nil {
+		return nil, fmt.Errorf("facts: the parts and kinds: %w", err)
+	}
+	out := map[string]string{}
+	for _, r := range got.Rows {
+		dimension, tag := cell[string](r[0]), cell[string](r[1])
+		out[dimension+":"+strings.TrimPrefix(tag, model.KindDimension+".")] = tag
+	}
+	return out, nil
 }
 
 // cell is a store's cell as a T, the zero T for a null.

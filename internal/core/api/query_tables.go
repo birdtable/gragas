@@ -42,13 +42,20 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return "", nil, err
 	}
+	files, err := releaseTables(p.Tree, got.held, l.Pin)
+	return "", files, err
+}
+
+// releaseTables are the table files the held release lists at its root, each
+// read again and held to the digest the list gives it.
+func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model.StoreFile, error) {
 	listed := map[string]string{}
-	for _, e := range got.held.List.Files {
+	for _, e := range held.List.Files {
 		listed[e.Path] = e.Digest
 	}
 	names := contract.TableFiles()
 	if listed[names["rulebook"]] == "" {
-		return "", nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds its rules as a built bundle, and a query reads a rulebook kept as tables", l.Pin.Version, l.Pin.Rulebook)}
+		return nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds its rules as a built bundle, and a query reads a rulebook kept as tables", pin.Version, pin.Rulebook)}
 	}
 	var files []model.StoreFile
 	for _, name := range names {
@@ -56,18 +63,18 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		if !ok {
 			continue
 		}
-		data, err := p.Tree.ReadWithin(got.held.Root, name, release.MaxFile, port.AnyName)
+		data, err := tree.ReadWithin(held.Root, name, release.MaxFile, port.AnyName)
 		if err != nil {
-			return "", nil, fmt.Errorf("read %s of the release: %w", name, err)
+			return nil, fmt.Errorf("read %s of the release: %w", name, err)
 		}
 		if digest.Hex(data) != want {
-			return "", nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, l.Pin.Version, l.Pin.Rulebook),
+			return nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, pin.Version, pin.Rulebook),
 				Err: &release.Refused{Cause: release.FileChanged, Msg: name + " changed"}}
 		}
 		files = append(files, model.StoreFile{Name: name, Data: data})
 	}
 	slices.SortFunc(files, func(a, b model.StoreFile) int { return strings.Compare(a.Name, b.Name) })
-	return "", files, nil
+	return files, nil
 }
 
 // wholeBook refuses a rulebook that takes rules from another: its tables hold
