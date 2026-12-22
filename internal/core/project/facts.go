@@ -2,6 +2,7 @@ package project
 
 import (
 	"cmp"
+	"path"
 	"slices"
 )
 
@@ -89,8 +90,20 @@ func (m Matchers) Tag(f Facts) Tagged {
 			out.Packages = append(out.Packages, PackageTag{Tag: r.Tag, Matcher: r.ID, Evidence: ev})
 		}
 	}
+	out.Packages = m.declared(out.Packages, f.Declared, seenTag)
 	slices.SortStableFunc(out.Packages, func(x, y PackageTag) int { return cmp.Compare(x.Tag, y.Tag) })
 	return out
+}
+
+// declared is tags with the tag of each declared name that no matcher gave.
+func (m Matchers) declared(tags []PackageTag, names []string, seen map[string]bool) []PackageTag {
+	for _, name := range names {
+		if tag, ok := m.declares[name]; ok && !seen[tag] {
+			seen[tag] = true
+			tags = append(tags, PackageTag{Tag: tag, Evidence: name})
+		}
+	}
+	return tags
 }
 
 // evidence is what the matcher at row i reads in the facts, and whether it is
@@ -157,8 +170,33 @@ type FileTagRow struct {
 type PackageTagRow struct {
 	Package  int64  `json:"package_id"`
 	Tag      string `json:"tag_id"`
-	Matcher  int64  `json:"matcher_id"`
+	Matcher  int64  `json:"matcher_id,omitempty"` // none for a declaration no matcher gave
 	Evidence string `json:"evidence"`
+}
+
+// InFolders is rows with, for each package, the tags the path matchers give
+// its folder, which is what check matches an exemption's globs against: the
+// folder from the repository's root, folder being the project's, and the root
+// itself empty. A tag the package already has keeps its row.
+func (m Matchers) InFolders(folder string, pkgs []Package, rows Rows) Rows {
+	has := map[PackageTagRow]bool{}
+	for _, t := range rows.PackageTags {
+		has[PackageTagRow{Package: t.Package, Tag: t.Tag}] = true
+	}
+	for _, pkg := range pkgs {
+		dir := path.Join(folder, pkg.Path)
+		if dir == "." {
+			dir = ""
+		}
+		for i, r := range m.rows {
+			key := PackageTagRow{Package: pkg.ID, Tag: r.Tag}
+			if r.Evidence == EvidencePath && !has[key] && m.globs[i].Match(dir) {
+				has[key] = true
+				rows.PackageTags = append(rows.PackageTags, PackageTagRow{Package: pkg.ID, Tag: r.Tag, Matcher: r.ID, Evidence: path.Join(".", dir)})
+			}
+		}
+	}
+	return rows
 }
 
 // Rows are the facts of a project of pkgs as rows: each file in its nearest

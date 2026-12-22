@@ -3,3 +3,4 @@
 {"package_id":1,"tag_id":"ts","matcher_id":5,"evidence":"part:ts"}
 {"package_id":2,"tag_id":"ts","matcher_id":5,"evidence":"part:ts"}
 {"package_id":3,"tag_id":"ts","matcher_id":5,"evidence":"part:ts"}
+{"package_id":2,"tag_id":"in-library","matcher_id":6,"evidence":"library"}
