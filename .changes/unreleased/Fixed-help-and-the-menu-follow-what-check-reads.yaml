@@ -1,0 +1,10 @@
+kind: Fixed
+body: >-
+  **Help and the menu take a folder for what `gragas check` takes it for.** In a subfolder of a project
+  help listed every command and the menu left the project's out; now a pin above the folder, up to the repository's
+  root, counts. A `rulebook/` folder with a `rulebook.yaml` counts as a rulebook, and one with only the `parts.yaml` of the
+  old layout, format 2, no longer does, as no command reads it. There `gragas init` said "already a rulebook" and named
+  `gragas validate`, which named `gragas init`. Now `gragas init --kind rulebook` ends with exit code 4, says that no
+  command brings that rulebook over, and writes nothing beside it. `gragas init --kind project` works there as before.
+  Consumer action: none.
+time: 2026-12-22T15:10:00.000000000+01:00

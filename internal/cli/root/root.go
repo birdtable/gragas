@@ -242,7 +242,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 	s.narrowRootHelp(ctx, tree, args)
 	s.arrive(tree, args)
 	if s.json && wantsHelp(tree, args) {
-		code = s.helpAsJSON(tree, args)
+		code = s.helpAsJSON(ctx, tree, args)
 		s.finish(ctx, code)
 		return code
 	}

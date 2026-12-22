@@ -42,7 +42,7 @@ func shipsPlugin(t *testing.T, tree map[string]string, tool, wiring string, repl
 // extends an installed build, each with its preset file.
 func placingRelease(t *testing.T) map[string]string {
 	t.Helper()
-	tree, _ := parentRelease(standIn(t))
+	tree, _ := parentRelease(followed(t))
 	shipsPlugin(t, tree, "standin", places)
 	shipsPlugin(t, tree, "other", extending)
 	tree["presets/standin/standin.conf"], tree["presets/other/other.conf"] = placedText, "other lines\n"

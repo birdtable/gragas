@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
 // askProject fills in, by asking, the answers of form that no flag gave. It
@@ -46,7 +48,7 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 		}
 	}
 	if len(f.kinds) == 0 {
-		if f.kinds = s.askKinds(ctx, cmd); len(f.kinds) > 0 {
+		if f.kinds = s.askKinds(ctx, cmd, *f, read); len(f.kinds) > 0 {
 			answered["kinds"] = f.kinds
 		}
 	}
@@ -57,12 +59,30 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 // kinds a project's files show are the tags the rulebook's tag matchers give,
 // and they are read once the project's contexts hold tags, where a
 // pre-tick of this question attaches.
-func (s *session) askKinds(ctx context.Context, cmd *cobra.Command) []string {
-	got, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")
-	if !ok {
-		return nil
+//
+// An answer with a kind the release does not have is said, as the plan would
+// say it, and the question asked again; an empty one gives none. A release that
+// cannot be read judges no answer here, and ends the plan.
+func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, f initFlags, read readChoices) []string {
+	for {
+		answer, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")
+		if !ok {
+			return nil
+		}
+		kinds := splitList(answer)
+		if read == nil {
+			return kinds
+		}
+		got, err := read(f, nil)
+		if err != nil {
+			return kinds
+		}
+		unknown := got.UnknownKinds(coreapi.ProjectInit{Rulebook: f.rulebook, Version: f.version, Kinds: kinds})
+		if unknown == "" {
+			return kinds
+		}
+		s.say(unknown)
 	}
-	return splitList(got)
 }
 
 // splitList is a comma-separated answer as its words, none empty.

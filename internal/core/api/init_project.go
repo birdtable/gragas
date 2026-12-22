@@ -35,6 +35,9 @@ type ProjectInit struct {
 	Wiring model.ProjectWiring
 	// replaced is the pin the plan replaces, nil when there is none.
 	replaced *model.Pin
+	// kept says the project has the pin this form says, of a built release and
+	// with no lock: it stays as it is, and the files beside it are made.
+	kept bool
 	// unread is why AtItsHash could not read the release, nil when it could.
 	unread error
 }
@@ -149,9 +152,10 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 // places for a tool that cannot extend an installed build, each with its
 // digest in the lock. Its yes is one line appended to the project's history,
 // the run's last step. It writes nothing else, and a project that already has
-// any of the three is not this command's to change, but for a pin written by
-// hand to the rulebook's source (SourcePin), which the plan names and
-// replaces, leaving a state file that is there. A
+// any of the three is not this command's to change, but for a pin with no lock
+// (UnlockedPin): one written by hand to the rulebook's source, which the plan
+// names and replaces, and one of a built release, which stays as it is and gets
+// the lock it lacks. A state file that is there stays too. A
 // release the cache does not hold is fetched only when rs.Fetch says so,
 // which the command sets for a dry run too, the fetch going to the releases
 // cache and not into the project; the refusal of
@@ -172,7 +176,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
-		f, err := f.replacing(ctx, p, root)
+		f, err := f.overPin(ctx, p, root)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
