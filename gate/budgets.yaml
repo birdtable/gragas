@@ -313,6 +313,34 @@ budgets:
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
 
+  # What the store costs at 20,000 rules, in rows of kind measure, in milliseconds, which TestTheStoreAnswersAtScaleWithinItsFloors
+  # (cmd/gragas/scale_test.go) holds: to open the speed copy and ask it one question, ten times each. The best of the ten is
+  # held to floor times factor, on the row's machine alone. The best and not the worst, since other work on the machine only
+  # adds time. A floor is the lowest best of five runs of 2026-12-22 on an i5-14500 with 20 threads and 32 GB, shared with
+  # other work: at 04:50Z, 04:52Z, 04:54Z, 05:04Z and 05:06Z, under a load of 14.2, 26.6, 29.1, 32.5 and 23.0. Best and worst of
+  # each ten, in that order: store-file-rules 212/234, 241/745, 221/309, 214/375 and 216/458; store-search-word 222/281,
+  # 240/1392, 221/357, 221/390 and 219/483; store-search-sentence 303/331, 330/3637, 299/394, 303/527 and 304/610. The files
+  # loaded without the copy, once in each run and so not ten times, took 84.0, 87.3, 126.5, 141.7 and 109.2 seconds, and no row
+  # holds that.
+  - id: store-file-rules
+    kind: measure
+    machine: i5-14500
+    unit: milliseconds
+    floor: 212
+    factor: 1.5
+  - id: store-search-word
+    kind: measure
+    machine: i5-14500
+    unit: milliseconds
+    floor: 219
+    factor: 1.5
+  - id: store-search-sentence
+    kind: measure
+    machine: i5-14500
+    unit: milliseconds
+    floor: 299
+    factor: 1.5
+
   # The timeout of each task the caller's extra-checks names (kind: task), in seconds, which internal/ci_callers_test.go holds
   # every entry's timeout to. Each row is the measured time of the job that ran it, times 1.5, rounded up to a whole
   # minute, and never over ten minutes. The times are from the push run to main 48434631120 (the cross-tools

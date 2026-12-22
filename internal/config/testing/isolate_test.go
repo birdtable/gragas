@@ -112,6 +112,33 @@ func TestATestsGoIsOfflineAndKeepsNoCredential(t *testing.T) {
 	}
 }
 
+// measureProbe starts the line TestTheMeasuresMachineIsReadHere logs.
+const measureProbe = "the measure's machine here: "
+
+// TestTheMeasuresMachineIsReadHere logs what this package's isolated tests
+// read, for the child TestTheMeasuresMachineReachesTheIsolatedTests starts.
+func TestTheMeasuresMachineIsReadHere(t *testing.T) {
+	t.Parallel()
+	t.Log(measureProbe + os.Getenv(MeasureMachineVar) + ".")
+}
+
+// TestTheMeasuresMachineReachesTheIsolatedTests runs this package's tests
+// again with MeasureMachineVar set and reads what they saw behind Main. Risk:
+// an isolation that drops it, so the measure of the store runs nowhere and
+// each run of it passes.
+func TestTheMeasuresMachineReachesTheIsolatedTests(t *testing.T) {
+	t.Parallel()
+	cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-run=^TestTheMeasuresMachineIsReadHere$", ".")
+	cmd.Env = append(Inherited(), MeasureMachineVar+"=planted")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("the child failed: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), measureProbe+"planted.") {
+		t.Errorf("the child's tests read another machine than planted:\n%s", out)
+	}
+}
+
 // TestAColdModuleCacheIsRedAndNamesTaskTools: a go a test starts
 // that needs a module the cache lacks stops, since it never fetches, and
 // GoSaid names task tools as the fix. A go that stopped on anything else is

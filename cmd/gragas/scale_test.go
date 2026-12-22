@@ -1,0 +1,211 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/gragas/internal/config"
+	"github.com/birdtable/gragas/internal/host/clock"
+	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/scaletest"
+)
+
+const (
+	scaleRules = 20_000
+	// scaleRuns is how often each question is asked, each time of a store opened
+	// for it. The best is judged: other work on a machine only ever adds time.
+	scaleRuns = 10
+)
+
+// scaleAsks is each question the measure asks, by the id of its row of kind
+// measure in gate/budgets.yaml. It answers how many rows it found.
+func scaleAsks() map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
+	search := func(text string) func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
+		return func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
+			found, err := scaletest.Search(ctx, rb, text)
+			return len(found), err
+		}
+	}
+	return map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error){
+		"store-file-rules": func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
+			rows, err := scaletest.FileRules(ctx, rb, b.Written())
+			return len(rows.Rows), err
+		},
+		"store-search-word":     search("library"),
+		"store-search-sentence": search("the caught error in area 12 is narrowed to its own type before rule 340 reads it tsx"),
+	}
+}
+
+// scaleFloor is a row of kind measure: the best time measured on machine, and
+// how many times that the best of a run there may take.
+type scaleFloor struct {
+	id, machine string
+	floor       time.Duration
+	factor      float64
+}
+
+// scaleFloorRow reads one row of kind measure, its fields in this order.
+var scaleFloorRow = regexp.MustCompile(`(?m)^  - id: (\S+)\n    kind: measure\n    machine: (\S+)\n    unit: milliseconds\n    floor: ([1-9][0-9]*)\n    factor: ([1-9][0-9]*(?:\.[0-9]+)?)\n`)
+
+// scaleFloors are the rows of kind measure in data, the text of
+// gate/budgets.yaml. A row written another way is an error, never left out.
+func scaleFloors(data []byte) ([]scaleFloor, error) {
+	rows := scaleFloorRow.FindAllSubmatch(data, -1)
+	if want := bytes.Count(data, []byte("kind: measure")); len(rows) != want {
+		return nil, fmt.Errorf("%d rows are of kind measure and %d of them read as id, kind, machine, unit: milliseconds, floor and factor, in that order", want, len(rows))
+	}
+	out := make([]scaleFloor, 0, len(rows))
+	for _, m := range rows {
+		ms, err := strconv.Atoi(string(m[3]))
+		if err != nil {
+			return nil, fmt.Errorf("the floor of %s: %w", m[1], err)
+		}
+		factor, err := strconv.ParseFloat(string(m[4]), 64)
+		if err != nil {
+			return nil, fmt.Errorf("the factor of %s: %w", m[1], err)
+		}
+		out = append(out, scaleFloor{id: string(m[1]), machine: string(m[2]), floor: time.Duration(ms) * time.Millisecond, factor: factor})
+	}
+	return out, nil
+}
+
+// over says how best breaks the floor on machine, and "" when it holds or when
+// the floor is another machine's, which judges nothing.
+func (f scaleFloor) over(machine string, best time.Duration) string {
+	most := time.Duration(float64(f.floor) * f.factor)
+	if machine != f.machine || best <= most {
+		return ""
+	}
+	return fmt.Sprintf("%s took %d ms at best, over the %d ms of its row in gate/budgets.yaml: %d ms times %v", f.id, best.Milliseconds(), most.Milliseconds(), f.floor.Milliseconds(), f.factor)
+}
+
+// readScaleFloors are the rows of the repository's own gate/budgets.yaml.
+func readScaleFloors(t *testing.T) []scaleFloor {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "gate", "budgets.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	floors, err := scaleFloors(data)
+	if err != nil {
+		t.Fatalf("gate/budgets.yaml: %v", err)
+	}
+	return floors
+}
+
+// TestEachQuestionOfTheScaleMeasureHasItsFloor: the measure itself runs where
+// a run asks for it, so this holds its rows on every run.
+// Risk: a question with no floor, or a floor nothing is held to.
+func TestEachQuestionOfTheScaleMeasureHasItsFloor(t *testing.T) {
+	t.Parallel()
+	asks, rows := []string{}, []string{}
+	for id := range scaleAsks() {
+		asks = append(asks, id)
+	}
+	for _, f := range readScaleFloors(t) {
+		rows = append(rows, f.id)
+	}
+	slices.Sort(asks)
+	slices.Sort(rows)
+	if !slices.Equal(asks, rows) {
+		t.Errorf("the measure asks %v, and the rows of kind measure in gate/budgets.yaml are %v", asks, rows)
+	}
+}
+
+// TestAFloorJudgesItsOwnMachineAlone: a best over the floor times the factor
+// is said on the machine of the row and nowhere else.
+func TestAFloorJudgesItsOwnMachineAlone(t *testing.T) {
+	t.Parallel()
+	const row = "  - id: a\n    kind: measure\n    machine: m1\n    unit: milliseconds\n    floor: 200\n    factor: 1.5\n"
+	floors, err := scaleFloors([]byte("budgets:\n" + row))
+	if err != nil || len(floors) != 1 {
+		t.Fatalf("one row reads as %v, %v", floors, err)
+	}
+	for _, c := range []struct {
+		machine string
+		best    time.Duration
+		over    bool
+	}{{"m1", 300 * time.Millisecond, false}, {"m1", 301 * time.Millisecond, true}, {"m2", time.Hour, false}} {
+		if said := floors[0].over(c.machine, c.best); (said != "") != c.over {
+			t.Errorf("%v on %s: %q, want it over: %t", c.best, c.machine, said, c.over)
+		}
+	}
+	for _, bad := range []string{
+		strings.Replace(row, "floor: 200", "floor: 0", 1), strings.Replace(row, "    factor: 1.5\n", "", 1),
+		strings.Replace(row, "milliseconds", "seconds", 1), "  - {id: a, kind: measure, floor: 200}\n",
+	} {
+		if floors, err := scaleFloors([]byte(row + bad)); err == nil {
+			t.Errorf("a row that does not read is passed over: %q reads as %v", bad, floors)
+		}
+	}
+}
+
+// TestTheStoreAnswersAtScaleWithinItsFloors opens the speed copy of a rulebook
+// of 20,000 rules and asks it, ten times for each question, and holds the best
+// of the ten to the question's row in gate/budgets.yaml. The time is the open
+// and the question together, as a command pays it.
+func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) { //nolint:paralleltest // serial: it measures time, which a test beside it adds to
+	machine := config.MeasureMachine(os.Getenv)
+	if machine == "" {
+		t.Logf("not run here: %s is not set, the measure takes minutes, and a time is judged on the machine its floor was measured on (docs/checks.md)", config.MeasureMachineVar)
+		return
+	}
+	floors := readScaleFloors(t)
+	b, err := scaletest.Rules(scaleRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := copyingStore(t)
+	// The first open loads the files and keeps the copy: once, not ten times.
+	built := scaleTime(t, b, s, scaleAsks()["store-file-rules"])
+	if t.Failed() {
+		t.Fatal("no copy is kept, so every open would load the files: nothing is measured")
+	}
+	asks, times := scaleAsks(), map[string][]time.Duration{}
+	for range scaleRuns {
+		for _, f := range floors {
+			times[f.id] = append(times[f.id], scaleTime(t, b, s, asks[f.id]))
+		}
+	}
+	load, _, err := clock.Busy()
+	t.Logf("the files loaded in %d ms, once", built.Milliseconds())
+	t.Logf("%d rules on %s, load %.1f (%v), %s", scaleRules, machine, load, err, clock.Clock{}.Now().Format(time.RFC3339))
+	for _, f := range floors {
+		best, worst := slices.Min(times[f.id]), slices.Max(times[f.id])
+		t.Logf("%s: best %d ms, worst %d ms of %v", f.id, best.Milliseconds(), worst.Milliseconds(), times[f.id])
+		if machine != f.machine {
+			t.Logf("%s: not judged, its floor is of %s", f.id, f.machine)
+		}
+		if said := f.over(machine, best); said != "" {
+			t.Error(said)
+		}
+	}
+}
+
+// scaleTime is how long it takes to open b in s and ask it once.
+func scaleTime(t *testing.T, b scaletest.Book, s port.Store, ask func(context.Context, scaletest.Book, port.Rulebook) (int, error)) time.Duration {
+	t.Helper()
+	start := clock.Clock{}.Now()
+	rb, err := b.Load(t.Context(), s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, err := ask(t.Context(), b, rb)
+	took := clock.Clock{}.Now().Sub(start)
+	if err != nil || found == 0 {
+		t.Errorf("a question found %d rows, %v", found, err)
+	}
+	if err := rb.Close(); err != nil {
+		t.Error(err)
+	}
+	return took
+}

@@ -1028,6 +1028,16 @@ func TestAHomeThatIsNotAnAbsoluteCleanPathIsNotReady(t *testing.T) {
 	}
 }
 
+// TestTheTestsKeepTheMeasuresMachine: the variable the tests keep from the run
+// that started them is the one MeasureMachine reads. Risk: a run marked as the
+// reference machine measures nothing, and says it is not marked.
+func TestTheTestsKeepTheMeasuresMachine(t *testing.T) {
+	t.Parallel()
+	if got := config.MeasureMachine(env(map[string]string{configtest.MeasureMachineVar: "m1"})); got != "m1" {
+		t.Errorf("the tests keep %s, and MeasureMachine reads %q of it", configtest.MeasureMachineVar, got)
+	}
+}
+
 // systemRowNames are the names of the help table's rows that differ by system,
 // read from the data file that holds them.
 func systemRowNames(t testing.TB) map[string]bool {

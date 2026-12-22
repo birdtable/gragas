@@ -147,6 +147,15 @@ const HomeVar = appdirs.HomeVar
 // home git is handed is the home gragas's folders lie under.
 func AccountHome(getenv func(string) string) string { return getenv(HomeVar) }
 
+// MeasureMachineVar names the machine a run measures the store on, as a row of
+// kind measure in gate/budgets.yaml names it. It is a setting of gragas's own
+// tests and none of the program's, so FromEnv and the help leave it out.
+const MeasureMachineVar = "GRAGAS_MEASURE_MACHINE"
+
+// MeasureMachine is the machine getenv names for a measure, "" for a run that
+// measures nothing.
+func MeasureMachine(getenv func(string) string) string { return getenv(MeasureMachineVar) }
+
 // folders sets gragas's three folders from go-files' appdirs.HereWith, in its
 // XDG layout on macOS as on Linux: the system, and so the layout, come from
 // appdirs' build constraints, and the home from getenv alone. A home that is
