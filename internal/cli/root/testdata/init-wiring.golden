@@ -4,11 +4,11 @@ Add these to the project, which init prints and does not write:
   install stylist  npm install --save-dev stylist@latest
     goes in a shell, run once, to get stylist
   hook pre-commit  gragas check
-    goes in the pre-commit hook
+    goes in the pre-commit hook, where check lists the findings and ends 0: name with --fail-on the kinds to stop on
   hook pre-push    gragas check
-    goes in the pre-push hook
-  ci               gragas check
-    goes in one step of your CI
+    goes in the pre-push hook, where check lists the findings and ends 0: name with --fail-on the kinds to stop on
+  ci               gragas check --fail-on upgrade-owed --fail-on installed-file-differs
+    goes in one step of your CI, after the install
   pointer          This project's rules are held by gragas: `gragas --help` lists its commands, `gragas status` says where the project stands, `gragas explain <path>` gives the rules a file is held to, and `gragas explain <id>` explains one rule.
     goes in AGENTS.md, as the line that points the agent at the rules
   ignore           .gragas/state.json
