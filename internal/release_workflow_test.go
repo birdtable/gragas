@@ -585,6 +585,7 @@ case "$1 $2" in
   "env GOOS") echo linux ;;
   "env GOARCH") echo amd64 ;;
   "env GOEXE") echo ;;
+  "mod verify") [ -z "$CHANGED_MODULE" ] || { echo "a module has been modified"; exit 1; } ;;
   "build -C") mkdir -p .tools/bin && cp "$STUBS/task" .tools/bin/task ;;
   "build -trimpath")
     while [ "$1" != -o ]; do shift; done
@@ -597,6 +598,7 @@ esac
 [ "$1" = explorer-copy ] && [ "$GOPROXY" = off ] || exit 1
 mkdir -p internal/host/assets/explorer-copy
 printf '{\n  "version": "%s",\n  "digest": "x"\n}\n' "${COPY_VERSION:-${2#*=}}" > internal/host/assets/explorer-copy/manifest.json
+[ -z "$LEAVES" ] || echo x > "$LEAVES"
 `,
 		"binary": `#!/usr/bin/env bash
 if [ "${2:-}" = --json ]; then printf '{\n  "explorer": "%s"\n}\n' "$SAYS"; fi
@@ -609,21 +611,27 @@ if [ "${2:-}" = --json ]; then printf '{\n  "explorer": "%s"\n}\n' "$SAYS"; fi
 		}
 	}
 	for name, tc := range map[string]struct {
-		copyVersion, says, refused string
-		built                      bool
+		copyVersion, says, leaves, changed, refused string
+		built                                       bool
 	}{
-		"the tag's copy, marked": {"", "marked", "", true},
-		"a placeholder binary":   {"", "placeholder", "does not say it holds a marked explorer", true},
-		"a copy of another tag":  {"v1.2.2", "marked", "the explorer's copy is not of v1.2.3", false},
+		"the tag's copy, marked": {says: "marked", built: true},
+		"a placeholder binary":   {says: "placeholder", refused: "does not say it holds a marked explorer", built: true},
+		"a copy of another tag":  {copyVersion: "v1.2.2", says: "marked", refused: "the explorer's copy is not of v1.2.3"},
+		"a file a step left":     {says: "marked", leaves: "left.txt", refused: "the tree is not its commit's before go build"},
+		"a module changed":       {says: "marked", changed: "yes", refused: "a module has been modified"},
 	} {
 		dir := t.TempDir()
 		gitOut(t, dir, "init", "-q")
-		gitOut(t, dir, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "one")
+		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/.tools/\n/internal/host/assets/explorer-copy/\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gitOut(t, dir, "add", ".gitignore")
+		gitOut(t, dir, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "-m", "one")
 		// The script is given on stdin, so no argument of the command is a variable.
 		cmd := exec.CommandContext(t.Context(), "bash", "-s", "engine")
 		cmd.Dir, cmd.Stdin = dir, strings.NewReader(script)
 		cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
-			"STUBS="+filepath.ToSlash(bin), "COPY_VERSION="+tc.copyVersion, "SAYS="+tc.says,
+			"STUBS="+filepath.ToSlash(bin), "COPY_VERSION="+tc.copyVersion, "SAYS="+tc.says, "LEAVES="+tc.leaves, "CHANGED_MODULE="+tc.changed,
 			"DRY_RUN=", "TAG=v1.2.3", "VERSION=v1.2.3", "TARGET=linux_amd64")
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != (tc.refused == "") || !strings.Contains(string(out), tc.refused) {
