@@ -79,6 +79,22 @@ func shapeCases() []brokenRows {
 // begin with.
 // positionCases are two parts of one layer, and two layers, at one position.
 func positionCases() []brokenRows {
+	return append(tagPositionCases(), decisionPositionCase())
+}
+
+// decisionPositionCase is two decisions of one day at one position.
+func decisionPositionCase() brokenRows {
+	decision := func(id, position string) string {
+		return `{"decision_id":"` + id + `","title":"t","text":"x","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"w","decided_on":"2026-01-02","position":` + position + `}`
+	}
+	return brokenRows{
+		check:  "two decisions of one day stand at different positions",
+		held:   storeRows{"decisions": {decision("a", "1"), decision("b", "2")}},
+		broken: storeRows{"decisions": {decision("a", "1"), decision("b", "1")}},
+	}
+}
+
+func tagPositionCases() []brokenRows {
 	const check = "sibling tags stand at different positions"
 	tag := func(id, dimension, position string) string {
 		return `{"tag_id":"` + id + `","dimension_id":"` + dimension + `","description":"x","position":` + position + `}`

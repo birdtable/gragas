@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   decided_on TEXT NOT NULL CHECK (decided_on <> ''),
   supersedes TEXT CHECK (supersedes <> ''),
   superseded_by TEXT CHECK (superseded_by <> ''),
+  position INTEGER CHECK (position >= 1),
   PRIMARY KEY (decision_id),
   FOREIGN KEY (supersedes) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (superseded_by) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED
@@ -283,6 +284,7 @@ CREATE TABLE IF NOT EXISTS tags (
   dimension_id TEXT NOT NULL CHECK (dimension_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
   position INTEGER CHECK (position >= 1),
+  name TEXT CHECK (name <> ''),
   PRIMARY KEY (tag_id),
   FOREIGN KEY (dimension_id) REFERENCES dimensions (dimension_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;

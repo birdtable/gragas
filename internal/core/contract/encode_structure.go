@@ -26,7 +26,7 @@ func (w *bundleWriter) structureFromTags(v model.Vocabulary, guides map[string]s
 
 	placed := map[string]bool{}
 	for i, l := range layers {
-		out.Layers = append(out.Layers, mc.StructureLayers{Slug: mc.Slug(l.ID), Name: mc.Text(l.Description), Order: i + 1})
+		out.Layers = append(out.Layers, mc.StructureLayers{Slug: mc.Slug(l.ID), Name: mc.Text(l.Title()), Order: i + 1})
 		order := 0
 		for _, p := range parts {
 			if !slices.Contains(p.Implies, l.ID) {
@@ -39,7 +39,7 @@ func (w *bundleWriter) structureFromTags(v model.Vocabulary, guides map[string]s
 			placed[p.ID] = true
 			order++
 			part := mc.StructureParts{
-				Slug: mc.Slug(p.ID), Name: mc.Text(p.Description), Layer: mc.Slug(l.ID), Order: order,
+				Slug: mc.Slug(p.ID), Name: mc.Text(p.Title()), Layer: mc.Slug(l.ID), Order: order,
 				Guide: mc.TextOrEmpty(guides[p.ID]), Owners: []mc.Text{}, Aliases: []mc.Slug{},
 			}
 			part.Concerns = concernsOf(p.ID, concerns, placed)
@@ -67,7 +67,7 @@ func concernsOf(part string, concerns []model.VocabularyTag, placed map[string]b
 	for _, c := range concerns {
 		if slug, ok := strings.CutPrefix(c.ID, part+"."); ok && slices.Equal(c.Implies, []string{part}) {
 			placed[c.ID] = true
-			out = append(out, mc.StructurePartsConcerns{Slug: mc.Slug(slug), Name: mc.Text(c.Description), Order: len(out) + 1})
+			out = append(out, mc.StructurePartsConcerns{Slug: mc.Slug(slug), Name: mc.Text(c.Title()), Order: len(out) + 1})
 		}
 	}
 	return out
@@ -81,7 +81,7 @@ func (w *bundleWriter) kindsFromTags(kinds []model.VocabularyTag) []mc.Structure
 			w.refuse("the kind %s: its id does not begin with \"kind.\"", k.ID)
 			continue
 		}
-		out = append(out, mc.StructureKinds{Slug: mc.Slug(slug), Name: mc.Text(k.Description), Description: mc.TextOrEmpty(k.Description)})
+		out = append(out, mc.StructureKinds{Slug: mc.Slug(slug), Name: mc.Text(k.Title()), Description: mc.TextOrEmpty(k.Description)})
 	}
 	return out
 }

@@ -57,6 +57,10 @@ func TestABundleOfTablesDoesNotHangOnTheirRowOrder(t *testing.T) {
 	add("tag_matchers.jsonl",
 		`{"tag_id":"path.s1","matcher_kind":"path","pattern":"b/**"}`,
 		`{"tag_id":"path.s1","matcher_kind":"path","pattern":"a/**"}`)
+	day := func(id, position string) string {
+		return `{"decision_id":"` + id + `","title":"t","text":"x","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"w","decided_on":"2026-01-02"` + position + `}`
+	}
+	add("decisions.jsonl", day("aaa", ""), day("mmm", `,"position":2`), day("zzz", `,"position":1`))
 	add("scopes.jsonl", `{"scope_id":"s-kinds","description":"kinds"}`, `{"scope_id":"s-paths","description":"paths"}`)
 	add("scope_tags.jsonl",
 		`{"scope_id":"s-kinds","tag_id":"kind.tool","is_excluded":false}`,
@@ -97,10 +101,17 @@ func TestABundleOfTablesDoesNotHangOnTheirRowOrder(t *testing.T) {
 	if len(layers) != 4 || !slices.Equal(layers[1:], []string{"zed", "mid", "abc"}) {
 		t.Errorf("the layers are %q, want the one init made, then zed, mid and abc: by position, one without it last", layers)
 	}
+	var decided []string
+	for _, d := range first.Book.Decisions {
+		decided = append(decided, d.Slug)
+	}
+	if !slices.Equal(decided, []string{"zzz", "mmm", "aaa"}) {
+		t.Errorf("the decisions of one day are %q, want zzz, mmm and aaa: by position, one without it last", decided)
+	}
 	if again := written(); !reflect.DeepEqual(first, again) {
 		t.Errorf("two loads of one rulebook give two bundles\n%+v\n%+v", first, again)
 	}
-	for _, name := range []string{"rule_relations.jsonl", "tags.jsonl", "scope_tags.jsonl", "exemptions.jsonl"} {
+	for _, name := range []string{"rule_relations.jsonl", "tags.jsonl", "decisions.jsonl", "scope_tags.jsonl", "exemptions.jsonl"} {
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)

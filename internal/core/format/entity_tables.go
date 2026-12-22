@@ -14,7 +14,7 @@ import (
 const (
 	termsQuery     = `SELECT term_id, definition, literal, status FROM terms ORDER BY term_id`
 	citedQuery     = `SELECT source_id, kind, title, locator, attribution, verified FROM sources ORDER BY source_id`
-	decisionsQuery = `SELECT decision_id, title, text, who, decided_on, supersedes, superseded_by FROM decisions ORDER BY decision_id`
+	decisionsQuery = `SELECT decision_id, title, text, who, decided_on, supersedes, superseded_by FROM decisions ORDER BY decided_on, position NULLS LAST, decision_id`
 	// decisionListsQuery is every item of each decision's lists, one row an
 	// item, in the list's order; the n column only orders the rows.
 	decisionListsQuery = `SELECT decision_id, list, n, item FROM (SELECT decision_id, 'rejected' AS list, generate_subscripts(rejected, 1) AS n, unnest(rejected) AS item FROM decisions UNION ALL SELECT decision_id, 'sources', generate_subscripts(cited_sources, 1), unnest(cited_sources) FROM decisions UNION ALL SELECT decision_id, 'rules', generate_subscripts(cited_rules, 1), unnest(cited_rules) FROM decisions UNION ALL SELECT decision_id, 'bindings', generate_subscripts(cited_bindings, 1), unnest(cited_bindings) FROM decisions) ORDER BY decision_id, list, n`

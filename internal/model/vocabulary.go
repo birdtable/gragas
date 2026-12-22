@@ -26,6 +26,17 @@ type VocabularyTag struct {
 	ID          string
 	Dimension   string
 	Description string
+	// Name is what the tag is called; empty when its description names it.
+	Name string
 	// Implies are the tags a thing that holds this one holds too, in id order.
 	Implies []string
+}
+
+// Title is what the tag is called: its name, or its description when it has
+// none.
+func (t VocabularyTag) Title() string {
+	if t.Name != "" {
+		return t.Name
+	}
+	return t.Description
 }

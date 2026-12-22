@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   decided_on VARCHAR NOT NULL CHECK (decided_on <> ''),
   supersedes VARCHAR CHECK (supersedes <> ''),
   superseded_by VARCHAR CHECK (superseded_by <> ''),
+  position BIGINT CHECK (position >= 1),
   PRIMARY KEY (decision_id)
 );
 COMMENT ON TABLE decisions IS 'decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.';
@@ -79,6 +80,7 @@ COMMENT ON COLUMN decisions.who IS 'who decided it';
 COMMENT ON COLUMN decisions.decided_on IS 'the day, YYYY-MM-DD';
 COMMENT ON COLUMN decisions.supersedes IS 'the decision this one replaces';
 COMMENT ON COLUMN decisions.superseded_by IS 'the decision that replaced this one';
+COMMENT ON COLUMN decisions.position IS 'where the decision stands among those of its day, from 1; none comes last';
 CREATE TABLE IF NOT EXISTS dimensions (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
@@ -433,6 +435,7 @@ CREATE TABLE IF NOT EXISTS tags (
   dimension_id VARCHAR NOT NULL CHECK (dimension_id <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),
   position BIGINT CHECK (position >= 1),
+  name VARCHAR CHECK (name <> ''),
   PRIMARY KEY (tag_id)
 );
 COMMENT ON TABLE tags IS 'tags are the values of a dimension a package or a file can hold.';
@@ -440,6 +443,7 @@ COMMENT ON COLUMN tags.tag_id IS 'the tag''s own name';
 COMMENT ON COLUMN tags.dimension_id IS 'the dimension the tag is a value of';
 COMMENT ON COLUMN tags.description IS 'what holding the tag says';
 COMMENT ON COLUMN tags.position IS 'where the tag stands among its siblings, from 1; none comes last';
+COMMENT ON COLUMN tags.name IS 'what the tag is called, when not by its description';
 CREATE TABLE IF NOT EXISTS terms (
   term_id VARCHAR NOT NULL CHECK (term_id <> ''),
   definition VARCHAR NOT NULL CHECK (definition <> ''),

@@ -38,6 +38,7 @@ func decisions() ddl.Table {
 			required("decided_on", "the day, YYYY-MM-DD"),
 			optional("supersedes", "the decision this one replaces"),
 			optional("superseded_by", "the decision that replaced this one"),
+			position("where the decision stands among those of its day, from 1; none comes last"),
 		},
 		PrimaryKey: []string{"decision_id"},
 		ForeignKeys: []ddl.ForeignKey{

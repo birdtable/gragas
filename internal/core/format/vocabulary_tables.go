@@ -14,7 +14,7 @@ import (
 // read.
 const (
 	dimensionsQuery = `SELECT dimension_id, description, when_missing FROM dimensions ORDER BY dimension_id`
-	valuesQuery     = `SELECT tag_id, dimension_id, description FROM tags ORDER BY position NULLS LAST, tag_id`
+	valuesQuery     = `SELECT tag_id, dimension_id, description, name FROM tags ORDER BY position NULLS LAST, tag_id`
 	impliesQuery    = `SELECT tag_id, related_tag_id FROM tag_relations ORDER BY tag_id, related_tag_id`
 	ruleFileQuery   = `SELECT generate_subscripts(rule_file_dimensions, 1) AS n, unnest(rule_file_dimensions) AS dimension_id FROM rulebook ORDER BY n`
 )
@@ -31,17 +31,17 @@ func structureOfTags(v model.Vocabulary) model.Structure {
 		of[t.Dimension] = append(of[t.Dimension], t)
 	}
 	for _, l := range of["layer"] {
-		layer := model.Layer{Slug: l.ID, Name: l.Description}
+		layer := model.Layer{Slug: l.ID, Name: l.Title()}
 		for _, p := range of["part"] {
 			if slices.Contains(p.Implies, l.ID) {
-				layer.Parts = append(layer.Parts, model.Part{Slug: p.ID, Name: p.Description, Concerns: concernsOfTags(p.ID, of["concern"])})
+				layer.Parts = append(layer.Parts, model.Part{Slug: p.ID, Name: p.Title(), Concerns: concernsOfTags(p.ID, of["concern"])})
 			}
 		}
 		s.Layers = append(s.Layers, layer)
 	}
 	for _, k := range of["kind"] {
 		if slug, ok := strings.CutPrefix(k.ID, "kind."); ok {
-			s.Kinds = append(s.Kinds, model.ProgramKind{Slug: slug, Name: k.Description, Description: k.Description})
+			s.Kinds = append(s.Kinds, model.ProgramKind{Slug: slug, Name: k.Title(), Description: k.Description})
 		}
 	}
 	return s
@@ -51,7 +51,7 @@ func concernsOfTags(part string, concerns []model.VocabularyTag) []model.Concern
 	var out []model.Concern
 	for _, c := range concerns {
 		if slug, ok := strings.CutPrefix(c.ID, part+"."); ok && slices.Equal(c.Implies, []string{part}) {
-			out = append(out, model.Concern{Slug: slug, Name: c.Description})
+			out = append(out, model.Concern{Slug: slug, Name: c.Title()})
 		}
 	}
 	return out
@@ -68,14 +68,14 @@ func readVocabulary(ctx context.Context, rb port.Rulebook) (model.Vocabulary, er
 	for _, r := range rows {
 		v.Dimensions = append(v.Dimensions, model.Dimension{ID: r[0], Description: r[1], WhenMissing: r[2]})
 	}
-	rows, err = ask(ctx, rb, "tags", valuesQuery, "tag_id", "dimension_id", "description")
+	rows, err = ask(ctx, rb, "tags", valuesQuery, "tag_id", "dimension_id", "description", "name")
 	if err != nil {
 		return v, err
 	}
 	at := map[string]int{}
 	for _, r := range rows {
 		at[r[0]] = len(v.Tags)
-		v.Tags = append(v.Tags, model.VocabularyTag{ID: r[0], Dimension: r[1], Description: r[2]})
+		v.Tags = append(v.Tags, model.VocabularyTag{ID: r[0], Dimension: r[1], Description: r[2], Name: r[3]})
 	}
 	rows, err = ask(ctx, rb, "tag_relations", impliesQuery, "tag_id", "related_tag_id")
 	if err != nil {

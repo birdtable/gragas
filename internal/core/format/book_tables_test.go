@@ -649,7 +649,7 @@ func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
 func vocabularyRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
 		dimensionsQuery: {Columns: []string{"dimension_id", "description", "when_missing"}, Rows: [][]any{{"alpha", "a", "refuse"}, {"beta", "b", "nothing"}}},
-		valuesQuery:     {Columns: []string{"tag_id", "dimension_id", "description"}, Rows: [][]any{{"one", "alpha", "first"}, {"two", "beta", "second"}}},
+		valuesQuery:     {Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"one", "alpha", "first", "One"}, {"two", "beta", "second", nil}}},
 		impliesQuery:    {Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"one", "two"}}},
 		ruleFileQuery:   {Columns: []string{"n", "dimension_id"}, Rows: [][]any{{int64(1), "beta"}, {int64(2), "alpha"}}},
 	}
@@ -666,7 +666,7 @@ func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 	}
 	want := model.Vocabulary{
 		Dimensions: []model.Dimension{{ID: "alpha", Description: "a", WhenMissing: "refuse"}, {ID: "beta", Description: "b", WhenMissing: "nothing"}},
-		Tags: []model.VocabularyTag{{ID: "one", Dimension: "alpha", Description: "first", Implies: []string{"two"}},
+		Tags: []model.VocabularyTag{{ID: "one", Dimension: "alpha", Description: "first", Name: "One", Implies: []string{"two"}},
 			{ID: "two", Dimension: "beta", Description: "second"}},
 		RuleFileDimensions: []string{"beta", "alpha"},
 	}
@@ -698,14 +698,14 @@ func TestTheStructureIsTheTagsInTheirOrder(t *testing.T) {
 	}
 	got := structureOfTags(model.Vocabulary{Tags: []model.VocabularyTag{
 		tag("web", "part", "code"), tag("go.errors", "concern", "go"), tag("go", "part", "code"), tag("go.api", "concern", "go"),
-		tag("code", "layer"), tag("kind.cli", "kind"), tag("lost", "part"), tag("bare", "kind"),
+		tag("code", "layer"), {ID: "kind.cli", Dimension: "kind", Description: "d kind.cli", Name: "Command line"}, tag("lost", "part"), tag("bare", "kind"),
 	}})
 	want := model.Structure{Format: model.FormatVersion,
 		Layers: []model.Layer{{Slug: "code", Name: "d code", Parts: []model.Part{
 			{Slug: "web", Name: "d web"},
 			{Slug: "go", Name: "d go", Concerns: []model.Concern{{Slug: "errors", Name: "d go.errors"}, {Slug: "api", Name: "d go.api"}}},
 		}}},
-		Kinds: []model.ProgramKind{{Slug: "cli", Name: "d kind.cli", Description: "d kind.cli"}},
+		Kinds: []model.ProgramKind{{Slug: "cli", Name: "Command line", Description: "d kind.cli"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("structure:\n got %+v\nwant %+v", got, want)

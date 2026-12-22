@@ -57,6 +57,14 @@ func shapeChecks() []port.TableCheck {
 		tagShape("a part's id is lower-case letters", "part", partForm),
 		tagShape("a concern's id is its part, a full stop and a slug", "concern", partForm+`\.`+slugForm),
 		{
+			Name:    "two decisions of one day stand at different positions",
+			Comment: "Decisions of one day are listed by their positions; at one position the order would not be the author's.",
+			Query: `SELECT d.decision_id FROM decisions AS d ` +
+				`WHERE EXISTS (SELECT 1 FROM decisions AS e ` +
+				`WHERE e.decided_on = d.decided_on AND e.position = d.position AND e.decision_id <> d.decision_id) ` +
+				`ORDER BY d.decision_id;`,
+		},
+		{
 			Name:    "sibling tags stand at different positions",
 			Comment: "Two tags of one dimension that imply the same tag, or imply none, are listed by their positions; at one position the order would not be the author's.",
 			Query: `SELECT t.tag_id FROM tags AS t ` +
