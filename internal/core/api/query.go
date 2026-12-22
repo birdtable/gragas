@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -59,7 +62,22 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, q model.Query
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
 	rows, err := selected(ctx, rb, q, name, files)
+	if _, refused := errors.AsType[*QueryRefused](err); refused && name != "" && readsAProject(ctx, p.Store, tables, q, name, files) {
+		err = &queryNotReady{msg: "the query reads what applies to a project, and this folder holds a rulebook and no project"}
+	}
 	return model.QueryAnswer{Dir: dir, Rows: rows}, err
+}
+
+// readsAProject reports whether q, which the rulebook's tables alone did not
+// answer, is answered once a project's tables and views are there too, with no
+// row of a project in them.
+func readsAProject(ctx context.Context, s port.Store, book []model.StoreFile, q model.QueryAsk, name string, files []string) bool {
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.CopyTables()), contract.TableChecks(), link.Definitions(), book)
+	if err != nil {
+		return false
+	}
+	_, err = selected(ctx, rb, q, name, files)
+	return err == nil
 }
 
 // QueryProject answers q from the rulebook the pin of the project at start

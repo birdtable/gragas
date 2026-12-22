@@ -28,7 +28,7 @@ func TestTheParametersOfAQueryAreThoseItReads(t *testing.T) {
 	t.Parallel()
 	const sql = `SELECT $words, '$text', 'it''s $too', "$name" /* $block
 $block2 */ FROM t WHERE a = $s OR b = $words -- $line
-AND c = $files`
+AND c = $files AND d = $$ $no $$ AND e = $t$ $nor $$ $t$ AND a$b = c$$d`
 	if got, want := Params(sql), []string{"words", "s", "files"}; !slices.Equal(got, want) {
 		t.Errorf("Params = %q, want %q", got, want)
 	}

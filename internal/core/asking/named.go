@@ -20,7 +20,8 @@ func IsName(typed string) bool {
 }
 
 // Params are the names sql reads by $name, each once, in the order they first
-// stand. A quoted text, a quoted name and a comment hold none.
+// stand. A quoted text, one between $$ or $tag$ among them, a quoted name and a
+// comment hold none, and neither does a $ inside a name.
 func Params(sql string) []string {
 	var out []string
 	for i := 0; i < len(sql); i++ {
@@ -33,8 +34,15 @@ func Params(sql string) []string {
 			i += past(rest[1:], "\n")
 		case strings.HasPrefix(rest, "/*"):
 			i += 1 + past(rest[2:], "*/")
+		case rest[0] == '$' && i > 0 && strings.IndexByte(word, sql[i-1]) >= 0:
+			i += len(rest) - len(strings.TrimLeft(rest, word+"$")) - 1
 		case rest[0] == '$':
 			name := rest[1 : len(rest)-len(strings.TrimLeft(rest[1:], word))]
+			if strings.HasPrefix(rest[1+len(name):], "$") {
+				quote := rest[:len(name)+2]
+				i += len(quote) - 1 + past(rest[len(quote):], quote)
+				continue
+			}
 			if name != "" && strings.IndexByte(digits, name[0]) < 0 && !slices.Contains(out, name) {
 				out = append(out, name)
 			}

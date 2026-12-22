@@ -43,3 +43,26 @@ func TestASavedQueryIsRunByItsName(t *testing.T) {
 		}
 	}
 }
+
+// TestAQueryOfAProjectIsNotReadyInARulebooksFolder: a saved query that reads a
+// project's tables, shipped or the rulebook's own, ends not ready in the
+// rulebook's own folder and says why; one of the rulebook's tables runs there.
+// Risk: the engine's words about a missing table read as a broken query.
+func TestAQueryOfAProjectIsNotReadyInARulebooksFolder(t *testing.T) {
+	t.Parallel()
+	dir, run := queryProject(t)
+	writeFiles(t, dir, map[string]string{
+		"book/saved_queries.jsonl": `{"description":"d","name":"paths","sql":"SELECT path FROM files"}` + "\n" +
+			`{"description":"d","name":"ids","sql":"SELECT rule_id FROM rules"}` + "\n",
+	})
+	const why = "this folder holds a rulebook and no project"
+	for _, args := range [][]string{{"find", "--param", "words=why"}, {"rules-for-files", "--file", "a/main.go"}, {"paths"}} {
+		code, said := run("book", append([]string{"query"}, args...)...)
+		if line := strings.Join(strings.Fields(said), " "); code != 4 || !strings.Contains(line, why) || strings.Contains(line, "Error") {
+			t.Errorf("%q: exit %d, want 4 with %q\n%s", args, code, why, said)
+		}
+	}
+	if code, said := run("book", "query", "ids"); code != 0 || !strings.Contains(said, "go.a.1") {
+		t.Errorf("ids: exit %d\n%s", code, said)
+	}
+}
