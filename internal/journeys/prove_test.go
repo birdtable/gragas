@@ -82,20 +82,39 @@ func provePair(bad string) map[string]string {
 // short name such as RUNNER~1 is spelled out on Windows; arch.ports.24).
 func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) result) {
 	t.Helper()
+	serveProofWith(t, dir, config, proofBy{good: "fine\n", bad: bad, prog: "./internal/host/tool/testdata/standin/prog"}, do)
+}
+
+// proofBy is what serveProofWith proves by: the pair's two sides, more members
+// of the manifest, each ending in ", ", the program built as the standin, and
+// what writes beside it what it reads, nil for nothing.
+type proofBy struct {
+	good, bad, members, prog string
+	beside                   func(tools string)
+}
+
+// serveProofWith is serveProof by by.
+func serveProofWith(t *testing.T, dir, config string, by proofBy, do func(args ...string) result) {
+	t.Helper()
 	module, err := os.ReadFile(pluginBuild(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "preset"], "delivery": "none", "extends": false, "warning": false, ` +
+	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "preset"], "delivery": "none", "extends": false, "warning": false, ` + by.members +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "standin.conf", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
-	put(t, dir, provePair(bad))
+	pair := provePair(by.bad)
+	pair["pairs/go.errors.1/1/good.txt"] = by.good
+	put(t, dir, pair)
 	physical := rootName(t, dir)
 	tools, err := confine.Resolve(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	program := testenv.Build("./internal/host/tool/testdata/standin/prog").Install(t, tools, "standin")
+	program := testenv.Build(by.prog).Install(t, tools, "standin")
+	if by.beside != nil {
+		by.beside(tools)
+	}
 	settings, err := os.ReadFile(config)
 	if err != nil {
 		t.Fatal(err)
