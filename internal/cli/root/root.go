@@ -17,8 +17,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-console/shell"
 	"github.com/birdtable/go-run/version"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/config"
@@ -203,7 +203,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 		args = []string{"version"}
 	}
 	s := &session{p: p, build: version.Read().With(version.Stamp{Version: p.Stamped, Commit: p.Commit}), json: wantsJSON(args), sarif: wantsSARIF(args)}
-	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String()}
+	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String(), again: s.again}
 	// The commands hold ctx, and the kit's Execute cancels the context it
 	// hands the tree on Ctrl+C and SIGTERM: the tree's first
 	// hook ties the two (newRoot), so a run reads the stop through the ctx
@@ -383,7 +383,7 @@ func (s *session) twoAnswers(tree *cobra.Command, args []string) int {
 	if c, _, err := tree.Find(args); err == nil && c != tree {
 		see = c.CommandPath() + " --help"
 	}
-	s.die("--json and --sarif cannot be given together: each is the run's one document on stdout\nsee `%s`", see)
+	s.dieSaying("", "--json and --sarif cannot be given together: each is the run's one document on stdout", "see `"+see+"`")
 	return exit.Usage
 }
 
@@ -399,14 +399,20 @@ func wantsHelp(tree *cobra.Command, args []string) bool {
 	return slices.ContainsFunc(beforeDashes(args), func(a string) bool { return a == "--help" || a == "-h" })
 }
 
-// wantsBanner is false where the output is for a program (--json, shell
-// completion), for version, which says the build itself, and for a command
+// wantsField is whether the arguments ask for one value alone with --field,
+// before any --.
+func wantsField(args []string) bool {
+	return slices.ContainsFunc(beforeDashes(args), func(a string) bool { return a == "--field" || strings.HasPrefix(a, "--field=") })
+}
+
+// wantsBanner is false where the output is for a program (--json, --field,
+// shell completion), for version, which says the build itself, and for a command
 // line that names no command, whose stdout stays empty.
 func wantsBanner(tree *cobra.Command, args []string) bool {
 	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
 		return false
 	}
-	if wantsJSON(args) || wantsSARIF(args) {
+	if wantsJSON(args) || wantsSARIF(args) || wantsField(args) {
 		return false
 	}
 	if wantsHelp(tree, args) {

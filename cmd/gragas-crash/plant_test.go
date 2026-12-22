@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -46,10 +49,18 @@ func newPlantWorld(t *testing.T) plantWorld {
 	return w
 }
 
-// plantInto runs the plant mode on w with runs on its standard input.
-func plantInto(w plantWorld, runs []byte) (int, string) {
+// plantInto runs the plant mode on w with runs on its standard input, and
+// releases what it holds when the test ends.
+func plantInto(t *testing.T, w plantWorld, runs []byte) (int, string) {
+	t.Helper()
 	var errs bytes.Buffer
-	code := plant([]string{"-root", w.root, "-state", w.state}, bytes.NewReader(runs), &say{w: &errs})
+	held, code := plant([]string{"-root", w.root, "-state", w.state}, bytes.NewReader(runs), &say{w: &errs})
+	// Registered after w's TempDir, so it runs first.
+	t.Cleanup(func() {
+		if err := held.release(); err != nil {
+			t.Error(err)
+		}
+	})
 	return code, errs.String()
 }
 
@@ -61,6 +72,11 @@ func runsOf(t *testing.T, w plantWorld) []model.FileRun {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := tree.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	runs, err := hostfs.FileJournal{Tree: tree, Dir: w.state}.Runs(root)
 	if err != nil {
 		t.Fatalf("the runs of the planted journal: %v", err)
@@ -78,7 +94,7 @@ func FuzzPlant(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, in []byte) {
 		w := newPlantWorld(t)
-		code, said := plantInto(w, in)
+		code, said := plantInto(t, w, in)
 		if code != exit.Done && code != exit.Usage && code != exit.Failed {
 			t.Fatalf("plant ended on %d, none of done, usage or failed: %s", code, said)
 		}
@@ -122,7 +138,7 @@ func TestThePlantSeedsReachTheJournal(t *testing.T) {
 	seeds := plantSeeds()
 
 	w := newPlantWorld(t)
-	if code, said := plantInto(w, []byte(seeds[0].runs)); code != exit.Done {
+	if code, said := plantInto(t, w, []byte(seeds[0].runs)); code != exit.Done {
 		t.Fatalf("%s: exit %d: %s", seeds[0].claim, code, said)
 	}
 	if got := runsOf(t, w); len(got) != 1 || got[0].ID != "r1" || got[0].Outcome != model.RunDone {
@@ -133,7 +149,7 @@ func TestThePlantSeedsReachTheJournal(t *testing.T) {
 	}
 
 	w = newPlantWorld(t)
-	if code, said := plantInto(w, []byte(seeds[1].runs)); code != exit.Done {
+	if code, said := plantInto(t, w, []byte(seeds[1].runs)); code != exit.Done {
 		t.Fatalf("%s: exit %d: %s", seeds[1].claim, code, said)
 	}
 	var ids, outcomes []string
@@ -145,12 +161,50 @@ func TestThePlantSeedsReachTheJournal(t *testing.T) {
 	}
 
 	w = newPlantWorld(t)
-	if code, said := plantInto(w, []byte(seeds[4].runs)); code != exit.Failed {
+	if code, said := plantInto(t, w, []byte(seeds[4].runs)); code != exit.Failed {
 		t.Fatalf("%s: exit %d, want failed: %s", seeds[4].claim, code, said)
 	}
 	for _, r := range runsOf(t, w) {
 		if r.Outcome == model.RunDone {
 			t.Fatalf("%s: run %s ended done", seeds[4].claim, r.ID)
 		}
+	}
+}
+
+// TestAReleasedPlantHoldsNeitherTheRootNorItsRun: after release the plant's
+// Tree reads the root no more, and another writer can begin a run there.
+// Windows removes no folder held open, on every system the same release.
+//
+// Planted failure: release without the Close, or without the Done.
+func TestAReleasedPlantHoldsNeitherTheRootNorItsRun(t *testing.T) {
+	t.Parallel()
+	w := newPlantWorld(t)
+	var errs bytes.Buffer
+	held, code := plant([]string{"-root", w.root, "-state", w.state}, strings.NewReader(plantSeeds()[1].runs), &say{w: &errs})
+	if code != exit.Done {
+		t.Fatalf("exit %d: %s", code, errs.String())
+	}
+	if err := held.release(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := held.tree.Read(held.root, "b.txt"); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Read over the released Tree = %v, want the root not open", err)
+	}
+	tree := &hostfs.Tree{}
+	root, err := tree.Open(w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := tree.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	ch, err := hostfs.FileJournal{Tree: tree, Dir: w.state}.Begin(root, "after", nil)
+	if err != nil {
+		t.Fatalf("Begin after the release = %v, want none", err)
+	}
+	if err := ch.Done(); err != nil {
+		t.Fatal(err)
 	}
 }

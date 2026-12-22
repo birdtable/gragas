@@ -26,6 +26,7 @@ type host struct {
 
 func (h *host) Say(l string)          { h.said = append(h.said, l) }
 func (h *host) Diag(l, m string)      { h.diag = append(h.diag, l+m) }
+func (h *host) Fault(err error)       { h.diag = append(h.diag, "error: "+err.Error()) }
 func (h *host) Die(m string) int      { h.died = m; return 1 }
 func (h *host) SetChanges(l []string) { h.changes = l }
 func (h *host) AddChanges(l []string) { h.changes = append(h.changes, l...) }

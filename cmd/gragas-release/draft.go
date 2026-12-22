@@ -50,7 +50,7 @@ func draftStep(listing, tag, checksums string, out *say.Speaker) error {
 	if err != nil {
 		return fmt.Errorf("read checksums: %w", err)
 	}
-	sums, _, err := readSums(file)
+	sums, err := readSums(file)
 	if err != nil {
 		return fmt.Errorf("%s: %w", checksums, err)
 	}

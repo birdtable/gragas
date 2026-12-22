@@ -1,7 +1,7 @@
 // Command gragas-dev holds the engine's own generators. It is built and run
 // from this repository's Taskfile and is not shipped: the shipped gragas
 // links nothing of it, and a hidden command in gragas would put it in that
-// binary's closure (A30, supply.intake.2, arch.layers.13).
+// binary's closure (supply.intake.2, arch.layers.13).
 //
 // Its first command, layers, renders docs/layers.md, the ESLint boundary
 // golden and .golangci.yml, joined from the generated lint preset, lint/project.yml
@@ -57,8 +57,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
        gragas-dev tools-cross --platforms goos/goarch,... id=package... [--bin dir] [-C dir]
-       gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... -- args
-       gragas-dev secrets --scan staged|tree|revisions --gitleaks file --config file... [-C dir]
+       gragas-dev pnpm [-C dir] [--tools dir] [--program pnpm|node] [--env K=V]... [--browsers-row GOOS/GOARCH] -- args
        gragas-dev public-text-patterns [--apply] [-C dir]
        gragas-dev shapes (--out file | --check [--tools dir]) [--base ref] [--branch name]... [-C dir]
        gragas-dev pin-place [-C dir]
@@ -130,12 +129,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   pnpm     run the pinned pnpm (or node, with --program) in dir with the pinned tools folder first on PATH, joined
            with the system's own list separator, and pnpm kept from managing its own version; after "--" the words
            are the program's own, and its exit code is the command's
-  secrets  one pass of the secret scan: gitleaks over the stage (staged), the tracked
-           files as they are (tree) or a revision range, once a --config, each named by
-           absolute path; red on a finding, a .gitleaksignore, a shallow clone or a
-           grafts file, a line git wrote to gitleaks's stderr, or a count of commits
-           scanned that is not git's own log's
-  public-text-patterns  fetch ci's public-text files at the commit public-text.yml calls and, with
+  public-text-patterns  fetch ci's public-text files at the commit gate/public-text-commit.txt names and, with
            --apply, write the copies and then the pin under gate/public-text, each by
            Writer.Replace; a failed or empty fetch writes nothing and is red
   shapes   write what a diff does not carry as JSON, a list of {place, text}: each commit
@@ -240,8 +234,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runToolsCross(ctx, m.environ, args[1:], stdout, stderr)
 		case "pnpm":
 			return runPnpm(ctx, m.environ, args[1:], stdout, stderr)
-		case "secrets":
-			return runSecrets(ctx, m.environ, args[1:], stdout, stderr)
 		case "public-text-patterns":
 			return runPublicTextPatterns(ctx, m.environ, args[1:], stdout, stderr)
 		case "shapes":
@@ -394,8 +386,8 @@ func staleFiles(root *os.Root) (stale []rendered, compared int, wide []string, e
 // a file beside it, then a rename, so an interrupted run leaves the old file
 // or the new one. Every step walks from root again, so a path that leaves
 // root, or a link or folder that leads out of it at any moment, is refused
-// and nothing is written outside it (amending A71's check before
-// the write). The file keeps the mode of the one it replaces, or is 0644.
+// and nothing is written outside it: a check
+// made once before the write would not hold that. The file keeps the mode of the one it replaces, or is 0644.
 // What it writes is made again from its sources, so neither the file nor the
 // folder is flushed (whole.NoSync).
 func replaceIn(root *os.Root, path string, data []byte) error {

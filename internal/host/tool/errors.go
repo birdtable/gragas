@@ -55,9 +55,9 @@ func (e *Refused) Is(target error) bool {
 	return target == port.ErrRefused || e.notHeld && target == port.ErrNotHeld
 }
 
-// refused is a *Refused with the line that fixes it.
-func refused(observed, fix string) error {
-	r, err := model.NewRefusal(model.Refused, observed+", so it is not run", nil, fix)
+// refused is a *Refused with the lines that fix it, one a step.
+func refused(observed string, fix ...string) error {
+	r, err := model.NewRefusal(model.Refused, observed+", so it is not run", nil, fix...)
 	if err != nil {
 		return errors.Join(port.ErrRefused, err)
 	}

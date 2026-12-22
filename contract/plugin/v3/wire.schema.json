@@ -732,7 +732,7 @@
      "items": {
       "$ref": "#/$defs/file"
      },
-     "description": "the project's own file; absent or empty, the merge uses an empty one"
+     "description": "the project's own file, sent at the path of the manifest's merge.file (the place file it merges into), not at the path of merge.project; absent or empty, the merge uses an empty one"
     }
    }
   },

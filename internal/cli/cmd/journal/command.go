@@ -121,9 +121,9 @@ the runs that changed it since.
 // core's own.
 func failed(s kit.Session, err error) int {
 	if said, ok := errors.AsType[kit.Said](err); ok {
-		return s.End(kit.Ending{Word: model.Failed, What: said.What})
+		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: err.Error(), Steps: model.StepsOf(err)})
 }
 
 // short is the first characters of a digest, for a table.
@@ -250,6 +250,10 @@ func damagedSaid(run string, d model.Damaged) string {
 	return what
 }
 
+// runRecover rolls the open runs back with --apply, and lists them without.
+// Only the word done ends it done: a refusal ends refused, with its reason and
+// the line to type, and a word with no case here ends failed, since the run
+// may still be open.
 func runRecover(c *cobra.Command, s kit.Session) int {
 	if !s.Applying() {
 		return recoverPlan(c.Context(), s)
@@ -257,22 +261,35 @@ func runRecover(c *cobra.Command, s kit.Session) int {
 	got, err := s.JournalRecover(c.Context())
 	if err != nil {
 		if said, ok := errors.AsType[kit.Said](err); ok {
-			return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(said.What)})
+			return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(said.What), Steps: said.Steps})
 		}
-		return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(err.Error())})
+		return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(err.Error()), Steps: model.StepsOf(err)})
 	}
-	if s.JSON() && got.Word == model.Done {
+	switch got.Word {
+	case model.Done:
+		return recovered(s, got)
+	case model.Busy:
+		s.Data(got)
+		return s.End(kit.Ending{Word: model.Busy, What: got.Observed, Next: recoverLine})
+	case model.Refused:
+		s.Data(got)
+		return s.End(kit.Ending{Word: model.Refused, What: got.Observed, Next: got.Hint})
+	case model.Failed:
+	default:
+		got.Word, got.Why = model.Failed, fmt.Sprintf("the recovery ended on %q, a word this command has no ending for", got.Word)
+	}
+	s.Data(got)
+	return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(got.Why)})
+}
+
+// recovered ends a recovery that is done: the runs it rolled back, or that
+// none was open.
+func recovered(s kit.Session, got model.Recovery) int {
+	if s.JSON() {
 		s.Document(got)
 		return exit.Done
 	}
 	s.Data(got)
-	switch got.Word {
-	case model.Busy:
-		return s.End(kit.Ending{Word: model.Busy, What: got.Observed, Next: recoverLine})
-	case model.Failed:
-		return s.End(kit.Ending{Word: model.Failed, What: s.WithRun(got.Why)})
-	default:
-	}
 	if len(got.Recovered) == 0 {
 		return s.End(kit.Ending{Word: model.Done, What: "no run was open, and nothing was changed"})
 	}

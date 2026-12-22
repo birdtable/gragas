@@ -74,9 +74,9 @@ func (g *Git) answered(s subject, set, path string, err error) (string, error) {
 	case errors.As(err, &unsafe):
 		fix := unsafe.Fix
 		if unsafe.Owned && s.owned != "" {
-			fix = s.owned
+			fix = []string{s.owned}
 		}
-		return "", s.refused(unsafe.Observed, fix)
+		return "", s.refused(unsafe.Observed, fix...)
 	case errors.As(err, &failed):
 		what := failed.What
 		if !strings.Contains(what, set) {

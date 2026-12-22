@@ -12,6 +12,7 @@ import (
 // table's reason, and a test file of it that does the same stays green. The control is the module with
 // the test file alone, so the lint is running and reading the row.
 func TestAnAlsoRowThatNamesTestFilesSparesNoProductFile(t *testing.T) {
+	t.Parallel()
 	tb := table(t)
 	const lib = "github.com/birdtable/go-files"
 	e, ok := tb.Owner(lib + "/trust/trusttest")

@@ -127,8 +127,8 @@ exemptions:
     expires: "2027-01-31"
   - id: go-layout-4-store
     rule: go.layout.4
-    path: "Taskfile.yml:lint,lint-diff-system,vet-system,vuln-system,licences-system,cross"
-    reason: "the store (internal/host/store, a package of the root module) links DuckDB through cgo, whose driver has no pure-Go build, so the host's own lint, lint-diff-system, vet-system, vuln-system, licences-system and cross members run over every package with CGO_ENABLED=1; the path names those members and no others, so a root member that sets CGO_ENABLED=1 or builds with cgo on stays red, and no release recipe builds the store; retired when the store's engine has a build go.layout.4 admits, or the cgo release builds reach the store and the rule takes a cgo package; the exit is Taskfile.yml, whose cgo-on lint members go then"
+    path: "Taskfile.yml:lint,lint-diff-system,vet-system,vuln-system,licences-system,cross,build"
+    reason: "the store (internal/host/store, a package of the root module) links DuckDB through cgo, whose driver has no pure-Go build, so the host's own lint, lint-diff-system, vet-system, vuln-system, licences-system and cross members run over every package with CGO_ENABLED=1, and build, which builds cmd/gragas and so the store, does too; the path names those members and no others, so a root member that sets CGO_ENABLED=1 or builds with cgo on stays red; .goreleaser.yaml's cgo is the row go-layout-4-cgo-release's; retired when the store's engine has a build go.layout.4 admits, or the rule takes a cgo package; the exit is Taskfile.yml, whose cgo-on lint members go then"
     exit: Taskfile.yml
     owner: gate
     expires: "2027-03-31"
@@ -149,7 +149,7 @@ exemptions:
   - id: self-check-waits-for-contract-3
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the self-check member (task self-check, in the full tier, the landing, release-body and ci-self-check) skips, with exit 0 and a line on stderr, while plugins/lock.yaml holds the contract 2 bundles and plugins/lock.json is absent, since this gragas refuses a contract 2 bundle before it approves it, so gragas is held to its pinned rulebook by no member in that time; with neither file, or a lock.json that fails to decode, the member stays red; TestTheSelfCheckWaitsForContract3WhenOnlyTheYAMLLockIsHeld holds the skip; retired by the change that brings the bundles to contract 3 and writes plugins/lock.json, which deletes plugins/lock.yaml, selfcheck.go's skip, that test and this row"
+    reason: "the self-check member (task self-check, in the full tier, the landing, release-body and ci-self-check) skips, with exit 0 and a line on stderr, while plugins/lock.yaml holds the contract 2 bundles and plugins/lock.json is absent, since this gragas refuses a contract 2 bundle before it approves it, so gragas is held to its pinned rulebook by no member in that time; with neither file, or a lock.json that fails to decode, the member stays red; TestTheSelfCheckWaitsForContract3WhenOnlyTheYAMLLockIsHeld holds the skip; retired by the change that brings the bundles to contract 3 and writes plugins/lock.json, which deletes plugins/lock.yaml, selfcheck.go's skip, that test and this row; 12 rows rest on the member this one skips: self-gates-command-1-build-linux-amd64, self-gates-command-1-build-linux-arm64, self-gates-command-1-build-darwin-arm64, self-gates-command-1-build-windows-amd64, self-go-cycle-2-vet, self-go-cycle-2-lint-linux-amd64, self-go-cycle-2-lint-linux-arm64, self-go-cycle-2-lint-darwin-arm64, self-go-cycle-2-lint-windows-amd64, self-gates-command-1-land-pre-push, self-gates-command-1-land-full, self-gates-command-1-full-check"
     exit: plugins/lock.yaml
     owner: gate
     expires: "2027-03-31"

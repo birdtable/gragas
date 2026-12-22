@@ -17,22 +17,31 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// holdMode is the rerun helper's one mode: hold a lock in a process of its own.
-const holdMode = "hold"
+// The rerun helper's modes: hold a lock in a process of its own, and approve
+// and be killed at a step of the record's write (approvals_crash_test.go).
+const (
+	holdMode    = "hold"
+	approveMode = "approve-and-be-killed"
+)
 
 // gateRoot is the root of the gate lock, the lock the test holds and the
 // helper waits for before it lets its own lock go.
 const gateRoot model.Root = "gate"
 
-// TestTheHelperRunsOnlyWhenRerun is a second process that holds a lock, run
-// only as a child of configtest.Rerun: hold <state> <root> <which> <gate>
-// <held> takes the lock which of root in the state folder, writes the file
-// held to say so, waits for the gate lock in the folder gate, which the test
-// holds, and then lets both go. In a run of the tests it does nothing.
+// TestTheHelperRunsOnlyWhenRerun is a second process, run only as a child of
+// configtest.Rerun: hold <state> <root> <which> <gate> <held> takes the lock
+// which of root in the state folder, writes the file held to say so, waits for
+// the gate lock in the folder gate, which the test holds, and then lets both
+// go; approve-and-be-killed <state> <step> is approveAndBeKilled. In a run of
+// the tests it does nothing.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel() // in a rerun child this is the only test that runs
 	args, ok := configtest.Helper()
 	if !ok {
+		return
+	}
+	if len(args) == 3 && args[0] == approveMode {
+		approveAndBeKilled(t, args[1], args[2])
 		return
 	}
 	if len(args) != 6 || args[0] != holdMode {

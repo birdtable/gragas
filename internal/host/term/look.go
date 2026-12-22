@@ -297,17 +297,21 @@ func wrap(text string, n int) []string {
 }
 
 // Ending is how a run ends as the look draws it: the word, the sentence
-// beside it, and the line to type when the word has one.
+// beside it, and the lines to type, one a step, when the word has any.
 type Ending struct {
 	Word model.Word
 	What string
-	Next string
+	Next []string
 }
 
 // Closing is e as the last lines of a run: the word in its colour, the
 // sentence beside it, the line to type under it (cli.look.5). It is the kit's
 // own ending (Session.End) over gragas's eight (endKinds), with no help line
-// put under a refusal or a failure that gives none. A word outside the eight
+// put under a refusal or a failure that gives none. The kit takes one line to
+// type, so each step after the first is drawn under it, in the same column and
+// colour. A step is a line because it is an element of e.Next: each is
+// stripped on its own and nothing is split, so a newline a path or a name holds
+// is drawn escaped, inside its step. A word outside the eight
 // is drawn as failed: the closed set stays closed.
 //
 // The accessible form is drawn here, under the waiver of cli.look.5 in
@@ -315,9 +319,18 @@ type Ending struct {
 func (l Look) Closing(e Ending) string {
 	table, err := exit.NewTable()
 	if !l.Accessible && err == nil { // main runs nothing on a table that is not whole
-		end := table.End(string(displayWord(e.Word)), e.What, e.Next)
+		first, rest := "", e.Next
+		if len(rest) > 0 {
+			first, rest = Strip(rest[0]), rest[1:]
+		}
+		end := table.End(string(displayWord(e.Word)), e.What, first)
 		var failed error // the kit's End answers nil
-		said := l.draw(func(s *ui.Session) { failed = s.End(end) }, ui.Endings(table, endKinds()), ui.NoHelpLine())
+		said := l.draw(func(s *ui.Session) {
+			failed = s.End(end)
+			for _, step := range rest {
+				s.Log("    %s", s.Action(Strip(step)))
+			}
+		}, ui.Endings(table, endKinds()), ui.NoHelpLine())
 		if failed == nil {
 			return said
 		}
@@ -333,8 +346,8 @@ func accessibleEnding(s *ui.Session, e Ending) {
 		s.Log("")
 	}
 	s.Info("%s%s", ui.Column(closingSymbol(e.Word)+" "+string(displayWord(e.Word)), 13), Strip(e.What))
-	if e.Next != "" {
-		s.Log("    %s", Strip(e.Next))
+	for _, step := range e.Next {
+		s.Log("    %s", Strip(step))
 	}
 }
 
@@ -346,12 +359,13 @@ func displayWord(w model.Word) model.Word {
 	return model.Failed
 }
 
-// Problem is a message with the line to type in it, as it reaches stderr: the
-// message wrapped to the width, and each line in backticks shown in the action
-// colour.
-func (l Look) Problem(msg string) string {
+// Problem is a message with the line to type in it, as it reaches stderr: each
+// of lines wrapped to the width, and what is in backticks shown in the action
+// colour. No line is split: a newline in one is an outside value's, and Strip
+// escapes it.
+func (l Look) Problem(lines ...string) string {
 	return l.draw(func(s *ui.Session) {
-		for line := range strings.SplitSeq(msg, "\n") {
+		for _, line := range lines {
 			s.Log("%s", Strip(line))
 		}
 	})

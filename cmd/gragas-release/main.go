@@ -19,9 +19,9 @@
 //     to each other: the same archives, each the same bytes
 //     (supply.release.11).
 //   - verify is the unpack step (supply.release.6), run after hatch release
-//     check has held the folder to the checksum file both ways and each
-//     archive's entries to plain files with safe names in one folder: it reads
-//     the checksum file back, holds each archive to its line, unpacks it, holds
+//     check has held the folder to the checksum file both ways, each archive's
+//     bytes to its line, and each archive's entries to plain files with safe
+//     names in one folder: it unpacks each archive, holds
 //     the licence and notices in it to the tree's, holds the binary to the one
 //     goreleaser built (artifacts.json), and runs the host's binary behind
 //     go-proc's block, refused where the system gives none: version, which
@@ -39,7 +39,7 @@
 // Taskfile runs before the tag, in the dry release and at the publish; it was
 // this command's guard step, and before that scripts/release-guard. The
 // command is its own program, apart from gragas-dev, so the landing check's
-// closure does not grow (A60).
+// closure does not grow.
 //
 // main is the only place that exits (go.errors.4).
 package main

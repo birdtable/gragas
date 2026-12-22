@@ -15,8 +15,22 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/birdtable/go-gitrun/gitenv"
+
 	"github.com/birdtable/gragas/internal/dev/say"
 )
+
+// shapesGitEnv is what every git of the check adds to its environment: no system or global config (go-gitrun's
+// gitenv.NoGlobalConfig) and no replace objects, so what it reads is what the push sends.
+func shapesGitEnv() []string {
+	return append(gitenv.NoGlobalConfig(), "GIT_CONFIG_NOSYSTEM=1", "GIT_NO_REPLACE_OBJECTS=1")
+}
+
+// shapesGit runs git with the words in dir under environ with shapesGitEnv, and returns its stdout trimmed.
+func shapesGit(ctx context.Context, environ []string, dir string, words ...string) (string, error) {
+	out, err := output(ctx, environ, dir, shapesGitEnv(), "git", words...)
+	return strings.TrimSpace(string(out)), err
+}
 
 // shapesText is one text the push check reads: where it comes from, and the text. The place names a commit by
 // its short hash, or a branch; it never holds a value read from the text.
@@ -83,7 +97,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text("shapes: --base is empty: the commits of the push cannot be told" + "\n")
 		return exitUsage
 	}
-	baseSha, err := secretsGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", *base+"^{commit}")
+	baseSha, err := shapesGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", *base+"^{commit}")
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
 		return exitFailed
@@ -93,7 +107,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
 		return exitFailed
 	}
-	log, err := secretsGit(ctx, environ, *dir, append([]string{"log", "--format=%H%x00%B%x01", "HEAD"}, not...)...)
+	log, err := shapesGit(ctx, environ, *dir, append([]string{"log", "--format=%H%x00%B%x01", "HEAD"}, not...)...)
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: git log of the push failed, so no message was read: %v\n", err))
 		return exitFailed
@@ -106,7 +120,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitFailed
 	}
 	log += more
-	if head, err := secretsGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
+	if head, err := shapesGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
 		branches = append([]string{head}, branches...)
 	}
 	pushed, err := shapesPushedRefs(environ)
@@ -123,7 +137,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 	// A detached HEAD at the base, or behind it (a nightly run checks out main's head by its sha, and main may have taken a
 	// landing since the job fetched), holds no commit past the base, no branch and no pushed ref: nothing is published, so
 	// nothing is read and the check passes (--check alone). An ancestor test holds both, as a commit is its own ancestor.
-	if _, err := secretsGit(ctx, environ, *dir, "merge-base", "--is-ancestor", "HEAD", strings.TrimSpace(baseSha)); *check && len(texts) == 0 && err == nil {
+	if _, err := shapesGit(ctx, environ, *dir, "merge-base", "--is-ancestor", "HEAD", strings.TrimSpace(baseSha)); *check && len(texts) == 0 && err == nil {
 		return exitDone
 	}
 	if len(texts) == 0 {
@@ -208,7 +222,7 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 		return exitFailed
 	}
 	defer func() {
-		if rerr := os.RemoveAll(tmp); rerr != nil {
+		if rerr := removeTree(tmp); rerr != nil {
 			talk.Text(fmt.Sprintf("shapes: the temp folder was not removed: %v\n", rerr))
 		}
 	}()
@@ -221,7 +235,7 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 	// the pushed range, which reads the lines each commit's patch adds (a line a later commit removes is still
 	// public on the commit that added it) and the head diff. The repository mode is given the range and no branch,
 	// title or body (the texts hold the branch), no names list and no gitleaks (the leak step reads both).
-	headSha, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	headSha, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: HEAD is no commit, so no added line was read: %v\n", err))
 		return exitFailed
@@ -316,16 +330,16 @@ func shapesPushedRefs(environ []string) ([]shapesText, error) {
 func shapesPushedLog(ctx context.Context, environ []string, dir string, not []string) (string, error) {
 	var log strings.Builder
 	for _, local := range shapesPushedLocals(environ) {
-		if _, err := secretsGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err != nil {
+		if _, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err != nil {
 			continue
 		}
-		more, err := secretsGit(ctx, environ, dir, append([]string{"log", "--format=%H%x00%B%x01", local}, not...)...)
+		more, err := shapesGit(ctx, environ, dir, append([]string{"log", "--format=%H%x00%B%x01", local}, not...)...)
 		if err != nil {
 			return "", fmt.Errorf("git log of a pushed commit failed: %w", err)
 		}
 		log.WriteString("\x01" + more)
-		if kind, err := secretsGit(ctx, environ, dir, "cat-file", "-t", local); err == nil && kind == "tag" {
-			obj, err := secretsGit(ctx, environ, dir, "cat-file", "tag", local)
+		if kind, err := shapesGit(ctx, environ, dir, "cat-file", "-t", local); err == nil && kind == "tag" {
+			obj, err := shapesGit(ctx, environ, dir, "cat-file", "tag", local)
 			if err != nil {
 				return "", fmt.Errorf("reading a pushed tag failed: %w", err)
 			}
@@ -402,7 +416,7 @@ func shapesPublished(ctx context.Context, environ []string, stderr io.Writer, di
 	}
 	// --missing=print lists a sha this clone lacks as ?<sha>, and each commit it holds as itself, so the kept ones are
 	// the lines without the mark (a tag is peeled to its commit).
-	held, err := secretsGit(ctx, environ, dir, append([]string{"rev-list", "--no-walk", "--missing=print"}, live...)...)
+	held, err := shapesGit(ctx, environ, dir, append([]string{"rev-list", "--no-walk", "--missing=print"}, live...)...)
 	if err != nil {
 		return nil, fmt.Errorf("git rev-list of the remote's refs failed: %w", err)
 	}
@@ -457,7 +471,7 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 		talk.Text(fmt.Sprintf("shapes: the unpublished commits could not be read: %v\n", err))
 		return exitFailed
 	}
-	list, err := secretsGit(ctx, environ, dir, append([]string{"rev-list", "--reverse", "--topo-order", read.head}, push.not...)...)
+	list, err := shapesGit(ctx, environ, dir, append([]string{"rev-list", "--reverse", "--topo-order", read.head}, push.not...)...)
 	if err != nil {
 		return fail(err)
 	}
@@ -469,11 +483,11 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 		return fail(err)
 	}
 	defer func() {
-		if rerr := os.RemoveAll(tmp); rerr != nil {
+		if rerr := removeTree(tmp); rerr != nil {
 			talk.Text(fmt.Sprintf("shapes: the temp folder was not removed: %v\n", rerr))
 		}
 	}()
-	real, err := secretsGit(ctx, environ, dir, "rev-parse", "--path-format=absolute", "--git-path", "objects")
+	real, err := shapesGit(ctx, environ, dir, "rev-parse", "--path-format=absolute", "--git-path", "objects")
 	if err != nil {
 		return fail(err)
 	}
@@ -501,7 +515,7 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 // shapesPatchPair makes the two commits shapesPatches describes for the commit sha, in the scratch store; empty is an
 // empty file.
 func shapesPatchPair(ctx context.Context, environ, store []string, dir, empty, sha string) (string, string, error) {
-	ids, err := secretsGit(ctx, environ, dir, "log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%T", sha)
+	ids, err := shapesGit(ctx, environ, dir, "log", "-1", "--format=%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%T", sha)
 	if err != nil {
 		return "", "", err
 	}
@@ -512,7 +526,7 @@ func shapesPatchPair(ctx context.Context, environ, store []string, dir, empty, s
 	who := append(slices.Clone(store),
 		"GIT_AUTHOR_NAME="+f[0], "GIT_AUTHOR_EMAIL="+f[1], "GIT_AUTHOR_DATE="+f[2],
 		"GIT_COMMITTER_NAME="+f[3], "GIT_COMMITTER_EMAIL="+f[4], "GIT_COMMITTER_DATE="+f[5])
-	line, err := secretsGit(ctx, environ, dir, "rev-list", "--parents", "-n", "1", sha)
+	line, err := shapesGit(ctx, environ, dir, "rev-list", "--parents", "-n", "1", sha)
 	if err != nil {
 		return "", "", err
 	}
@@ -520,13 +534,13 @@ func shapesPatchPair(ctx context.Context, environ, store []string, dir, empty, s
 	var auto string
 	switch {
 	case len(parents) == 0:
-		auto, err = secretsGit(ctx, environ, dir, "hash-object", "-t", "tree", empty)
+		auto, err = shapesGit(ctx, environ, dir, "hash-object", "-t", "tree", empty)
 	case len(parents) == 1 || len(parents) > 2:
 		// An octopus is read against its first parent, which is stricter.
-		auto, err = secretsGit(ctx, environ, dir, "rev-parse", parents[0]+"^{tree}")
+		auto, err = shapesGit(ctx, environ, dir, "rev-parse", parents[0]+"^{tree}")
 	default:
 		// A conflicted merge ends 1 and still writes the tree it made, with the markers in it: that is the tree read.
-		res, rerr := progRun{name: "git", dir: dir, args: []string{"merge-tree", "--write-tree", "--no-messages", parents[0], parents[1]}, env: overVars(overVars(environ, gitScanEnv()), who), timeout: outputTimeout}.do(ctx)
+		res, rerr := progRun{name: "git", dir: dir, args: []string{"merge-tree", "--write-tree", "--no-messages", parents[0], parents[1]}, env: overVars(overVars(environ, shapesGitEnv()), who), timeout: outputTimeout}.do(ctx)
 		if rerr != nil || res.Code > 1 {
 			return "", "", fmt.Errorf("git merge-tree of a merge failed (%d): %w", res.Code, rerr)
 		}
@@ -540,7 +554,7 @@ func shapesPatchPair(ctx context.Context, environ, store []string, dir, empty, s
 		for _, p := range parent {
 			args = append(args, "-p", p)
 		}
-		out, err := output(ctx, environ, dir, append(gitScanEnv(), who...), "git", args...)
+		out, err := output(ctx, environ, dir, append(shapesGitEnv(), who...), "git", args...)
 		return strings.TrimSpace(string(out)), err
 	}
 	base, err := mk(auto)

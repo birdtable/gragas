@@ -118,7 +118,7 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 		Run: s.rec.id(), Engine: s.build.String(), NamesFile: s.p.Config.NamesFile}
 	ch, err := coreapi.ReleaseRecords(ctx, world, ask, plan)
 	if err != nil {
-		return ending{word: model.Failed, what: "the release's records could not be planned: " + err.Error()}, false
+		return ending{word: model.Failed, what: "the release's records could not be planned: " + err.Error(), steps: model.StepsOf(err)}, false
 	}
 	out := ch.Apply(ctx, "")
 	switch {
@@ -128,12 +128,12 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 		}
 		return ending{}, true
 	case out.Refusal != nil:
-		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), next: out.Refusal.Hint()}, false
+		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), steps: out.Refusal.Steps()}, false
 	}
 	if out.Cause != nil {
-		s.diag("error: ", out.Cause.Error())
+		s.diag("error: ", errorLines(out.Cause)...)
 	}
-	return ending{word: model.Failed, what: "the folder is written and the records are not: run " + out.Run + " failed"}, false
+	return ending{word: model.Failed, what: "the folder is written and the records are not: run " + out.Run + " failed", steps: model.StepsOf(out.Cause)}, false
 }
 
 // releaseBlocks is the plan as a person reads it: the version, the
@@ -219,7 +219,7 @@ func (s *session) releaseApplyLine(c *cobra.Command) string {
 // its hint, a busy folder, or a failure.
 func (s *session) releaseFailed(err error) int {
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
-		return s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint()})
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
 	}
 	if errors.Is(err, coreapi.ErrFolderBusy) {
 		return s.end(ending{word: model.Busy, what: err.Error(), next: "let it finish, then run this again"})

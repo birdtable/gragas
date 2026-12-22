@@ -272,7 +272,7 @@ func TestLoadRefusesASourceThatIsAFile(t *testing.T) {
 const releaseFrom = "https://example.com/rulebook.git"
 
 func pinOfRelease(hash string) string {
-	return `{"content_hash":"` + hash + `","format":1,"parts":["base"],"rulebook":"rulebook","source":"` + releaseFrom + `","version":"1.0.0"}` + "\n"
+	return `{"content_hash":"` + hash + `","format":1,"rulebook":"rulebook","source":"` + releaseFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n"
 }
 
 // fetchedRelease seeds the release v1.0.0 of releaseFrom, fetches it into

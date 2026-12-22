@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/go-console/shell"
+	"github.com/birdtable/go-shell/shell"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -226,6 +226,17 @@ func (s *session) line(argv []string) (string, error) {
 		return "", err
 	}
 	return inWords(argv), nil
+}
+
+// again is argv, this run's own command, as an ending says to run it again:
+// the line to paste (line), or words where no line can carry one of its
+// arguments, naming that argument and why.
+func (s *session) again(argv []string) string {
+	line, err := s.line(argv)
+	if err != nil {
+		return "the same command (" + err.Error() + ")"
+	}
+	return line
 }
 
 // noQuotingWhy is the reason a run whose shell has no safe quoting gives no

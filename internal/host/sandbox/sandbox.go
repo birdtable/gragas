@@ -6,10 +6,10 @@
 // Steps adapter (package tool) runs the tool in the folder, with PATH and LANG alone, held
 // to those limits.
 //
-// The memory limit at this level is per process and best-effort: the
-// Steps adapter judges the largest single process of the run against it,
-// never the sum of the processes that run at once, and on Linux backs it
-// with a cap per process. Only the sandboxed level caps the whole run.
+// The memory limit is held in one way at both levels, by the Steps adapter
+// and not by the block: go-proc caps the run's whole tree where this system
+// holds one, else its peak is judged after the run, and where neither can be
+// done the run is refused before it starts (architecture 4.2).
 //
 // An isolated run cannot deny a network socket or a write through the
 // linked folder: only the sandboxed level does, through go-proc's block
@@ -40,6 +40,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -159,7 +160,7 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 	}
 	s.keep(name, held)
 	return model.Scratch{
-		Dir: filepath.ToSlash(dir), Level: p.Level,
+		Dir: filepath.ToSlash(dir), Root: model.Root(filepath.ToSlash(dir)), Level: p.Level,
 		Seconds: or(p.Seconds, Seconds), MemoryMiB: p.MemoryMiB,
 		Linked: p.Resolve.Dir,
 	}, nil
@@ -517,10 +518,10 @@ func untrusted(dir string, err error) error {
 	if !ok {
 		return err
 	}
-	if u.Fix == hosttrust.MountFix {
+	if slices.Equal(u.Fix, []string{hosttrust.MountFix}) {
 		err = errors.Join(err, trust.ErrMount)
 	}
-	return refusedBy(fmt.Sprintf("%s, the cache folder scratch folders are made in, is not trusted: %s: %s", dir, u.Observed, u.Fix), err)
+	return refusedBy(u.Said(fmt.Sprintf("%s, the cache folder scratch folders are made in, is not trusted: %s", dir, u.Observed)), err)
 }
 
 // make makes base, and each folder above it that is missing, once every
@@ -597,7 +598,7 @@ func owned(path string, fi fs.FileInfo, mounts []string) (err error) {
 	}
 	if err := hosttrust.Held(f, trust.Folder, mounts); err != nil {
 		if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-			return refusedBy(fmt.Sprintf("%s, where scratch folders are made, is judged with a mount gragas cannot trust: %s: %s", path, u.Observed, u.Fix), err)
+			return refusedBy(u.Said(fmt.Sprintf("%s, where scratch folders are made, is judged with a mount gragas cannot trust: %s", path, u.Observed)), err)
 		}
 		return unheld(path, err)
 	}

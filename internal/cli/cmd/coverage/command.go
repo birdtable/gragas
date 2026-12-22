@@ -113,7 +113,7 @@ func notReady(s kit.Session, err error) int {
 	case errors.As(err, &findings):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: "gragas validate"})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the coverage could not be listed: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the coverage could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // said is the sentence beside the closing word.

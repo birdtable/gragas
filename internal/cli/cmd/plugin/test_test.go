@@ -23,6 +23,7 @@ type session struct {
 	kit.Session
 	answer model.PluginTest
 	list   model.PluginsListing
+	raw    []byte
 	shown  model.PluginApproval
 	// lock is what the lock's plugins show; lockApplied counts the runs that approved them.
 	lock        []model.PluginApproval

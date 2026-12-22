@@ -47,7 +47,7 @@ func projectRefused(s kit.Session, err error) int {
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.ProjectNext(err, "gragas version")})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the tools could not be listed: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the tools could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // counts are the entries of a tool's row as the command sets them apart: those
