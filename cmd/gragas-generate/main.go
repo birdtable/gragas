@@ -1,6 +1,7 @@
 // Command gragas-generate writes the models of the contract from its
-// schemas: Go types, TypeScript types, zod schemas, the field reference and
-// the explorer's field list. It is its own program, apart from gragas-dev, so
+// schemas: Go types, TypeScript types, zod schemas, the field reference, the
+// explorer's field list and the engine's SQL for the explorer's tests. It is its
+// own program, apart from gragas-dev, so
 // the program that judges a change links no generator.
 package main
 
@@ -17,6 +18,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/dev/generate"
 	"github.com/birdtable/gragas/internal/dev/generate/pluginwire"
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -30,7 +33,8 @@ import (
 const usage = `usage: gragas-generate [--check] [-C dir]
 
   Writes the Go types, the TypeScript types, the zod schemas, the field
-  reference and the explorer's field list from the contract schemas. With
+  reference and the explorer's field list from the contract schemas, and the
+  explorer's module of the engine's tables, views and saved queries. With
   --check, writes nothing and fails on a generated file that differs, is
   missing or is left over.
 `
@@ -285,8 +289,38 @@ func readGenerateInput(root *os.Root) (generate.Input, error) {
 		}
 	}
 	fixture, err := readTree(root, generate.FixtureDir)
+	if err != nil {
+		return in, err
+	}
 	in.Fixture = fixture
+	in.SharedSQL, err = readSharedSQL(root)
 	return in, err
+}
+
+// readSharedSQL is the engine's tables and views with the shipped saved
+// queries of the repository under root, none where it holds no queries.
+func readSharedSQL(root *os.Root) (generate.SharedSQL, error) {
+	queries, err := root.ReadFile(filepath.FromSlash(generate.SavedQueriesFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return generate.SharedSQL{}, nil
+	}
+	if err != nil {
+		return generate.SharedSQL{}, fmt.Errorf("root read file: %w", err)
+	}
+	s := generate.SharedSQL{SavedQueries: queries}
+	tables := append(contract.Tables(), contract.ProjectTables()...)
+	slices.SortFunc(tables, func(a, b contract.Table) int { return strings.Compare(a.Name, b.Name) })
+	for _, t := range tables {
+		out := generate.SharedTable{Name: t.Name}
+		for _, c := range t.Columns {
+			out.Columns = append(out.Columns, generate.SharedColumn{Name: c.Name, Type: string(c.Type), Identity: c.Identity})
+		}
+		s.Tables = append(s.Tables, out)
+	}
+	for _, v := range link.Definitions() {
+		s.Views = append(s.Views, generate.SharedView{Name: v.Name, SQL: v.Query})
+	}
+	return s, nil
 }
 
 // readTree reads every file below folder, by its path below it.

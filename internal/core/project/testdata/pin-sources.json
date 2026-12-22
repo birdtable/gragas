@@ -1,0 +1,20 @@
+[
+  {"source": "/mirrors/r.git", "slash": true, "drive": false, "schema": true},
+  {"source": "C:/work/book.git", "slash": false, "drive": true, "schema": true},
+  {"source": "c:/book.git", "slash": false, "drive": true, "schema": true},
+  {"source": "C:\\work/book.git", "slash": false, "drive": true, "schema": true},
+  {"source": "C:\\work\\book.git", "slash": false, "drive": false, "schema": false, "write": "C:/work/book.git"},
+  {"source": "D:\\book.git", "slash": false, "drive": false, "schema": false, "write": "D:/book.git"},
+  {"source": "C:\\work\\..\\book.git", "slash": false, "drive": false, "schema": false},
+  {"source": "C:work\\book.git", "slash": false, "drive": false, "schema": false},
+  {"source": "https:\\\\example.com\\book.git", "slash": false, "drive": false, "schema": false},
+  {"source": "C:/", "slash": false, "drive": false, "schema": false},
+  {"source": "C:/work/", "slash": false, "drive": false, "schema": false},
+  {"source": "C:/work/../book.git", "slash": false, "drive": false, "schema": false},
+  {"source": "C:/work/a:b", "slash": false, "drive": false, "schema": false},
+  {"source": "C:work/book.git", "slash": false, "drive": false, "schema": false},
+  {"source": "CD:/work/book.git", "slash": false, "drive": false, "schema": false},
+  {"source": "\\\\server\\share/r.git", "slash": false, "drive": false, "schema": false},
+  {"source": "C:\\work\\..\\x/r.git", "slash": false, "drive": false, "schema": true},
+  {"source": "\\\\?\\C:\\x/r.git", "slash": false, "drive": false, "schema": false}
+]

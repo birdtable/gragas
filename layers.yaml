@@ -561,12 +561,14 @@ layers:
     holds: "main of the contract generator: the flags, the files, the exit"
     template: "`cmd/gragas-generate`: dev only, not shipped, and apart from gragas-dev so the gate links no generator"
     may:
+      - internal/core/contract
+      - internal/core/link
       - internal/dev/generate
       - internal/dev/generate/pluginwire
       - internal/dev/say
       - internal/exit
       - internal/host/term
-    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it"
+    why: "supply.intake.2, arch.layers.13: the generator has its own command, so the program that judges a change does not link it; it hands the generator the published and project tables of internal/core/contract and the views of internal/core/link, which the explorer's module of the engine's SQL is written from"
 
   - layer: names-entry
     kind: edge
@@ -763,6 +765,21 @@ layers:
       - strings
       - unicode
     why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; shared packages of the row: internal/markdown, internal/ordered, internal/rendered, internal/sharedrow and internal/wcag"
+
+  - layer: wording
+    kind: pure
+    packages:
+      - internal/wording
+    holds: "wording: numbers, sizes, durations, times, dates, lists and message words, said as the explorer says them and held to its golden table"
+    template: "a leaf package"
+    product: "gragas's: the table and the words are the explorer's, and no platform home is named in this table"
+    may: []
+    std:
+      - errors
+      - strconv
+      - strings
+      - time
+    why: "arch.layers.7: a leaf imports nothing of gragas's; it takes a time with its zone, so it reads no clock and no zone file"
 
   - layer: pathglob
     kind: pure

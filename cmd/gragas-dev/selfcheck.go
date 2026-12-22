@@ -26,7 +26,8 @@ const selfCheckUsage = `usage: gragas-dev self-check [-C root]
 // gragas fetch --apply into that cache, and runs gragas --json check
 // --fail-on in root, naming every kind of finding (selfCheckArgs). It is red
 // unless the check ends done with no finding. It replaces the self-check of
-// the book gragas held in its tree, which the release now carries.
+// the book gragas held in its tree, which the release now carries. It approves
+// plugins, so it runs on GitHub Actions alone (leftOutOffGitHub).
 func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("self-check", flag.ContinueOnError)
@@ -39,6 +40,9 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 	if lockWaitsForContract3(*root) {
 		talk.Text("gragas-dev self-check: plugins/lock.yaml holds the plugins at contract 2, and this gragas reads plugins/lock.json; the self-check waits for the contract 3 bundles and runs nothing\n")
 		return exitDone
+	}
+	if code, left := leftOutOffGitHub(talk, environ, "self-check", "the project to its pinned rulebook", "the project was not checked"); left {
+		return code
 	}
 	said, err := selfCheck(ctx, environ, ".", *root)
 	if err != nil {
