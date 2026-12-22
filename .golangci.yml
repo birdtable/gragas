@@ -2917,9 +2917,11 @@ linters:
             - io/fs$
             - maps$
             - path$
+            - runtime$
             - slices$
             - strconv$
             - strings$
+            - sync$
             - time$
             - unicode/utf8$
             - github.com/birdtable/gragas

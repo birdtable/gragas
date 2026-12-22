@@ -129,14 +129,28 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
 	shipped, notes := shippableBy(book, chain, served)
 	var out []link.PresetFile
-	for _, tool := range canon.SortedKeys(shipped) {
-		pl, m := served[tool], served[tool].Manifest()
-		req, err := presetRequest(p, root, tool, m, shipped[tool])
+	// every request is made before a plugin is asked, since a request reads the
+	// book's tree; one that cannot be made ends the list at its tool, so a
+	// failure of a tool before it is still the one stated
+	tools := canon.SortedKeys(shipped)
+	reqs := make([]plugin.PresetRequest, 0, len(tools))
+	var unasked error
+	for _, tool := range tools {
+		req, err := presetRequest(p, root, tool, served[tool].Manifest(), shipped[tool])
 		if err != nil {
-			return nil, nil, err
+			unasked = err
+			break
 		}
-		got, err := pl.Preset(ctx, req)
-		if err != nil {
+		reqs = append(reqs, req)
+	}
+	answers := make([]plugin.PresetResponse, len(reqs))
+	failed := make([]error, len(reqs))
+	sideBySide(len(reqs), func(i int) {
+		answers[i], failed[i] = served[tools[i]].Preset(ctx, reqs[i])
+	})
+	for i, got := range answers {
+		tool, m := tools[i], served[tools[i]].Manifest()
+		if err := failed[i]; err != nil {
 			return nil, nil, fmt.Errorf("%s could not write its preset: %w", tool, err)
 		}
 		if err := plugins.JudgePreset(m, got); err != nil {
@@ -152,6 +166,9 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 			pf.Mark = link.Mark()
 		}
 		out = append(out, pf)
+	}
+	if unasked != nil {
+		return nil, nil, unasked
 	}
 	return out, notes, nil
 }

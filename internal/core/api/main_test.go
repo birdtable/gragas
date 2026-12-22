@@ -7,4 +7,4 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
+func TestMain(m *testing.M) { os.Exit(configtest.NoLeaks(configtest.Main(m))) }

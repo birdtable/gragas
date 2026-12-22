@@ -41,17 +41,17 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 	if err != nil {
 		return fail(fmt.Errorf("the plugins installed under %s could not be listed: %w", root, err))
 	}
-	for _, ref := range refs {
-		newest, err := newestOf(refs, ref.Name)
-		if err != nil {
-			return fail(err)
-		}
-		if ref != newest {
-			continue
-		}
-		pl, err := openChosen(ctx, plugins, root, refs, ref)
-		if err != nil {
-			return fail(err)
+	opening, unread := newestRefs(refs)
+	opened, failed := openAll(ctx, plugins, root, refs, opening)
+	// failFrom is fail with the plugins opened past the one being read closed
+	// too, which by does not hold yet
+	failFrom := func(next int, err error) (map[string]port.Plugin, map[string]model.PluginRef, error) {
+		return fail(errors.Join(err, closeOpened(opened[next:])))
+	}
+	for i, ref := range opening {
+		pl := opened[i]
+		if failed[i] != nil {
+			return failFrom(i+1, failed[i])
 		}
 		m := pl.Manifest()
 		kept, taken := by[m.Tool]
@@ -74,10 +74,53 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 			clash = errors.Join(clash, fmt.Errorf("the plugin %s %s could not be closed: %w", d.Name, d.Version, err))
 		}
 		if clash != nil {
-			return fail(clash)
+			return failFrom(i+1, clash)
 		}
 	}
+	if unread != nil {
+		return fail(unread)
+	}
 	return by, refOf, nil
+}
+
+// newestRefs is the newest installed version of each plugin of refs, in the
+// order refs gives. A plugin whose newest cannot be told ends the list before
+// it, with why, so a failure of a plugin before it is still the one stated.
+func newestRefs(refs []model.PluginRef) ([]model.PluginRef, error) {
+	var out []model.PluginRef
+	for _, ref := range refs {
+		newest, err := newestOf(refs, ref.Name)
+		if err != nil {
+			return out, err
+		}
+		if ref == newest {
+			out = append(out, ref)
+		}
+	}
+	return out, nil
+}
+
+// openAll opens each ref of opening side by side, by openChosen: what opened,
+// and why one did not, at the ref's own place.
+func openAll(ctx context.Context, plugins port.Plugins, root model.Root, refs, opening []model.PluginRef) ([]port.Plugin, []error) {
+	opened := make([]port.Plugin, len(opening))
+	failed := make([]error, len(opening))
+	sideBySide(len(opening), func(i int) {
+		opened[i], failed[i] = openChosen(ctx, plugins, root, refs, opening[i])
+	})
+	return opened, failed
+}
+
+// closeOpened closes every plugin of opened that is one, and answers what
+// failed.
+func closeOpened(opened []port.Plugin) error {
+	var errs []error
+	for _, pl := range opened {
+		if pl != nil {
+			errs = append(errs, pl.Close())
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // openChosen opens ref, the newest installed version of its plugin, and says

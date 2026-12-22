@@ -253,6 +253,31 @@ func pluginsCalls(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	pluginsTogether(t, build)
 }
 
+// openedAtOnce opens the installed plugins from several goroutines at once,
+// and calls and closes each.
+func openedAtOnce(t *testing.T, f PluginsFixture) {
+	t.Helper()
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		// measured: openings of the installed plugins at once, 8 overlapping where a serial loop would hide a shared-state fault, under the race detector
+		wg.Go(func() {
+			p, err := f.Plugins.Open(t.Context(), f.Root, f.Installed[i%len(f.Installed)])
+			if err != nil {
+				errs[i] = err
+				return
+			}
+			errs[i] = errors.Join(f.Call(t.Context(), p), p.Close())
+		})
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("open and call %d of 8 at once = %v", i, err)
+		}
+	}
+}
+
 // pluginsTogether holds the cases of calls and plugins at once.
 func pluginsTogether(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	t.Helper()
@@ -271,6 +296,9 @@ func pluginsTogether(t *testing.T, build func(t *testing.T) PluginsFixture) {
 				t.Errorf("call %d of 8 at once = %v", i, err)
 			}
 		}
+	})
+	t.Run("plugins opened at once each open and answer", func(t *testing.T) {
+		openedAtOnce(t, build(t))
 	})
 	t.Run("a plugin opened twice is two plugins", func(t *testing.T) {
 		f := build(t)
