@@ -97,6 +97,14 @@ export type Mark = z.infer<typeof Mark>;
 export const Result = z.enum(["pass", "fail", "not run", "reviewed"]);
 export type Result = z.infer<typeof Result>;
 
+/** a path of the repository, relative to it, with slashes; never absolute and with no .. segment. */
+export const Path = z.string().min(1).regex(new RegExp("^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)?)*)?$"));
+export type Path = z.infer<typeof Path>;
+
+/** a path whose absence means empty: none is given. */
+export const PathOrEmpty = z.string().regex(new RegExp("^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)?)*)?$"));
+export type PathOrEmpty = z.infer<typeof PathOrEmpty>;
+
 /** text whose absence means empty: the one text shape that takes the empty string. */
 export const TextOrEmpty = z.string();
 export type TextOrEmpty = z.infer<typeof TextOrEmpty>;
