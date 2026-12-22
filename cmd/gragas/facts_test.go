@@ -127,7 +127,7 @@ func TestANewFileThatIsNamedIsInTheFacts(t *testing.T) {
 		"b/vendor/v.go":           "package v\n",
 	})
 	p := world(nil, config.Config{})
-	// Main's store keeps the last rulebook it loaded, whatever handle is closed,
+	// Main's store keeps the last two rulebooks it loaded, whatever handle is closed,
 	// until it is closed itself, as runTree does at a command's end.
 	t.Cleanup(func() {
 		if err := p.Store.(io.Closer).Close(); err != nil {
@@ -181,7 +181,7 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		"b/.gragas/manifest.json": `{"format":1,"kinds":["library"],"parts":["web"]}` + "\n",
 	})
 	p := world(nil, config.Config{})
-	// Main's store keeps the last rulebook it loaded, whatever handle is closed,
+	// Main's store keeps the last two rulebooks it loaded, whatever handle is closed,
 	// until it is closed itself, as runTree does at a command's end.
 	t.Cleanup(func() {
 		if err := p.Store.(io.Closer).Close(); err != nil {

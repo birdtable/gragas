@@ -64,10 +64,12 @@ func TestOnceLoadsTheSameBytesOnce(t *testing.T) {
 	if inner.loads != 2 {
 		t.Fatalf("%d loads of two rulebooks, want 2", inner.loads)
 	}
-	if count(second) != 1 || count(third) != 2 {
-		t.Errorf("the held rulebooks answer %d and %d rows, want 1 and 2", count(second), count(third))
+	// A third rulebook lets the first go while second is held on it.
+	fourth := load("{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n")
+	if count(second) != 1 || count(third) != 2 || count(fourth) != 3 {
+		t.Errorf("the held rulebooks answer %d, %d and %d rows, want 1, 2 and 3", count(second), count(third), count(fourth))
 	}
-	for _, rb := range []port.Rulebook{second, second, third} {
+	for _, rb := range []port.Rulebook{second, second, third, fourth} {
 		if err := rb.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -210,6 +212,34 @@ func TestOnceKeepsTheLastTwoLoads(t *testing.T) {
 	inner.shut = errors.New("not removed")
 	if err := s.Close(); !errors.Is(err, inner.shut) || inner.closed != 4 {
 		t.Errorf("Close = %v with %d closed, want the error and 4", err, inner.closed)
+	}
+}
+
+// TestOnceClosesARulebookLetGoWithItsLastHandle: a third load takes the place
+// of a rulebook a caller holds, which is closed when that caller is done.
+// Risk: a rulebook is closed under its reader, or stays on disk.
+func TestOnceClosesARulebookLetGoWithItsLastHandle(t *testing.T) {
+	t.Parallel()
+	inner := &shutStore{}
+	s := store.Once(inner)
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	var held []port.Rulebook
+	for _, name := range []string{"head", "base", "other"} {
+		rb, err := s.Load(t.Context(), nil, nil, nil, []model.StoreFile{{Name: name}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, rb)
+	}
+	if inner.closed != 0 {
+		t.Fatalf("%d closed with every rulebook held, want none", inner.closed)
+	}
+	if err := held[0].Close(); err != nil || inner.closed != 1 {
+		t.Errorf("the last handle's close: %v, %d closed, want 1", err, inner.closed)
 	}
 }
 
