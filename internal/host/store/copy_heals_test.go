@@ -5,10 +5,14 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -126,6 +130,53 @@ func TestACopyThatIsGoneDamagedOrDoesNotOpenIsReplacedAndFailsNoLoad(t *testing.
 			}
 			if got := parentsOf(t, loadWith(t, c, "p2")); !reflect.DeepEqual(got, want) || builds.Load() != 2 {
 				t.Fatalf("the Load after: rows %v after %d builds; want %v from the new copy", got, builds.Load(), want)
+			}
+		})
+	}
+}
+
+// TestALinkAtACopysNameIsNeverRead: the copy's name, or its digest's, is a link
+// to another rulebook's, whole and in the same folder, so no root refuses it.
+// The Load answers from its files, Report is told that no copy is kept, and the link stays: a Writer
+// replaces only a plain file. Risk: a link in the cache answers the rows of a
+// rulebook nobody asked for.
+func TestALinkAtACopysNameIsNeverRead(t *testing.T) {
+	t.Parallel()
+	for name, linked := range map[string]string{"the copy": "", "the digest": besides} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var builds atomic.Int32
+			c := cacheOf(t, 1, &builds)
+			loadWith(t, c, "p2")
+			own := copies(t, c)[0]
+			loadWith(t, c, "p3")
+			other := slices.DeleteFunc(copies(t, c), func(path string) bool { return path == own })[0]
+			for _, end := range []string{"", besides} {
+				if err := os.Remove(own + end); err != nil {
+					t.Fatal(err)
+				}
+				if end == linked {
+					testenv.Link(t, filepath.Base(other+end), own+end)
+					continue
+				}
+				data, err := os.ReadFile(other + end)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(own+end, data, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var told []string
+			c.Report = func(msg string) { told = append(told, msg) }
+			if got, want := parentsOf(t, loadWith(t, c, "p2")), [][]any{{"p1"}, {"p2"}}; !reflect.DeepEqual(got, want) {
+				t.Errorf("rows %v; want the files' %v", got, want)
+			}
+			if len(told) != 1 || !strings.Contains(told[0], "no speed copy is kept") {
+				t.Errorf("Report was told %q; want that no copy is kept", told)
+			}
+			if got, want := parentsOf(t, loadWith(t, c, "p3")), [][]any{{"p1"}, {"p3"}}; !reflect.DeepEqual(got, want) || len(told) != 1 {
+				t.Errorf("the other rulebook's copy: rows %v, Report %q; want %v and nothing more told", got, told, want)
 			}
 		})
 	}
