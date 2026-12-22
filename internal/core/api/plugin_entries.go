@@ -64,10 +64,11 @@ func loadsCode(m plugin.Tool) bool {
 
 // unstated adds to a refusal for a missing sandboxed level why the level was
 // asked, where only the manifest's silence asked it: every config of configs is
-// a data file and the manifest names no dependency folder.
-func unstated(m plugin.Tool, configs []string, err error) error {
+// a data file and the manifest names no dependency folder. A scratch folder that
+// reached it, as reached says, has another reason to report, left as it is.
+func unstated(m plugin.Tool, configs []string, reached model.Level, err error) error {
 	missing := errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrUnavailable) || errors.Is(err, plugins.ErrNotReady)
-	if !missing || m.ConfigLoadsCode != nil || m.ResolveFrom != nil || len(configs) == 0 ||
+	if !missing || reached == model.Sandboxed || m.ConfigLoadsCode != nil || m.ResolveFrom != nil || len(configs) == 0 ||
 		slices.ContainsFunc(configs, func(c string) bool { return !dataConfig(c) }) {
 		return err
 	}
@@ -113,9 +114,10 @@ type pluginRead struct {
 // runner when a step asks to run.
 func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, target plugin.Target, name string, data []byte) (out plugin.EntriesResponse, err error) {
 	floor, level := configFloor(name, loadsCode(p.Manifest()))
+	var reached model.Level // none until a folder is made
 	defer func() {
 		if err != nil && name != "" {
-			err = unstated(p.Manifest(), []string{name}, err)
+			err = unstated(p.Manifest(), []string{name}, reached, err)
 		}
 	}()
 	dir := path.Dir(path.Clean(name))
@@ -142,6 +144,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if err != nil {
 		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, err)
 	}
+	reached = sc.Level
 	defer func() {
 		if rerr := r.sandbox.Release(sc); rerr != nil && err == nil {
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be released: %w", tool, rerr)

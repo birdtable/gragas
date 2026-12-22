@@ -93,7 +93,7 @@ func PluginRecord(ctx context.Context, p port.Ports, ask PluginRecordAsk) (ch *C
 	}()
 	steps, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: root, Scratch: in.scratch, Floor: in.floor, Note: noNote})
 	if err != nil {
-		return nil, refuseOr(unstated(pl.Manifest(), ask.Config, err), ask, place, fmt.Sprintf("the tool of %s could not be started", place.ref.Name)), nil
+		return nil, refuseOr(unstated(pl.Manifest(), ask.Config, in.scratch.Level, err), ask, place, fmt.Sprintf("the tool of %s could not be started", place.ref.Name)), nil
 	}
 	// A tool outside the plugin's tool_versions is not bound: the host's Bind
 	// refuses it as not ready, and a manifest cannot grant a wider range.
@@ -112,7 +112,7 @@ func PluginRecord(ctx context.Context, p port.Ports, ask PluginRecordAsk) (ch *C
 
 	rec, err := plugins.Record(ctx, pl, steps, in.plan, plugin.Op(ask.Op))
 	if err != nil {
-		return nil, refuseOr(unstated(pl.Manifest(), ask.Config, err), ask, place, "the read did not finish"), nil
+		return nil, refuseOr(unstated(pl.Manifest(), ask.Config, in.scratch.Level, err), ask, place, "the read did not finish"), nil
 	}
 	outcome = "done"
 	return recordChange(p, ask, place, tool, rec)
@@ -263,7 +263,7 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", by, err)
 	}
 	if err != nil {
-		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", unstated(m, ask.Config, err))
+		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", unstated(m, ask.Config, "", err))
 	}
 	in.scratch = sc
 	return in, func() error { return p.Sandbox.Release(sc) }, nil
