@@ -942,7 +942,7 @@ func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t 
 			t.Errorf("%s must be refused before any member: err %v, output %q", plant, err, out)
 		}
 	}
-	// A lone -p=<n> is the one flag a caller may bring (skein's jobs set ' -p=2'): it is not refused, alone or after -mod=readonly.
+	// A lone -p=<n> is the one flag a caller may bring (a job runner may set ' -p=2'): it is not refused, alone or after -mod=readonly.
 	for _, flags := range []string{"-mod=readonly", "-p=2", " -p=2", "-p=16", "-mod=readonly -p=2"} {
 		if out, _ := run(flags); strings.Contains(out, "GOFLAGS is") {
 			t.Errorf("GOFLAGS=%q is allowed: %q", flags, out)
@@ -1207,21 +1207,23 @@ func checkMembers() []string {
 // fullMembers are the deps of full-members and full-checks beside push-checks:
 // every member the push ran before the cut but its commit-level ones.
 func fullMembers() []string {
-	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", "explorer-test", "subset-build", "self-check"}
+	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", partsTask, "subset-build", "self-check"}
 }
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists, which runs the list tests that hold the
 // gate's own lists, shapes, which reads the push's commit messages and the names of the refs it publishes, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
-// tier's leak, and self-check, gragas check over gragas's own project and its pinned book.
+// tier's leak, and self-check, gragas check over gragas's own project and its pinned book, and explorer-test-parts,
+// which runs what explorer-test runs, in parts.
 func addedMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "self-check", "shapes"}
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "self-check", "shapes", partsTask}
 }
 
 // retiredMembers are members of the old push that no tier holds any more, each gone with what it ran:
-// rulebook ran the old engine's gragas check over the in-tree book, and that check is deleted.
+// rulebook ran the old engine's gragas check over the in-tree book, and that check is deleted; explorer-test's tests
+// run in full through explorer-test-parts.
 func retiredMembers() []string {
-	return []string{"rulebook"}
+	return []string{"rulebook", "explorer-test"}
 }
 
 // oldPushMembers are the members of pre-push as it stood before the cut
@@ -2770,6 +2772,11 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 	}
 }
 
+// explorerContractMembers is each task that runs a package script beginning with the contract's build.
+func explorerContractMembers() []string {
+	return []string{"explorer-typecheck", "explorer-lint", "explorer-test", partsTask, "explorer-test-own", "explorer-test-chromium", "explorer-test-webkit"}
+}
+
 // contractProblems is what is wrong with how the explorer's members place the contract's dist,
 // given the text of each task's section by name. The typecheck, the lint and the tests run side
 // by side in full, each through a package script that begins with the contract's build; were the
@@ -2779,7 +2786,7 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 // places the dist through ensure-contract.ts, only when it is stale.
 func contractProblems(sections map[string]string) []string {
 	var out []string
-	for _, name := range []string{"explorer-typecheck", "explorer-lint", "explorer-test"} {
+	for _, name := range explorerContractMembers() {
 		if !strings.Contains(sections[name], "deps: [explorer-contract]") {
 			out = append(out, name+" does not depend on explorer-contract: its package script's contract build could write the dist under another member's write-nothing wrapper")
 		}
@@ -2796,7 +2803,7 @@ func contractProblems(sections map[string]string) []string {
 
 func TestTheExplorersMembersPlaceTheContractOnceBeforeTheyRunSideBySide(t *testing.T) {
 	t.Parallel()
-	names := []string{"explorer-typecheck", "explorer-lint", "explorer-test", "explorer-contract"}
+	names := append(explorerContractMembers(), "explorer-contract")
 	sections := map[string]string{}
 	for _, name := range names {
 		sections[name] = taskSection(t, name)
@@ -2818,6 +2825,7 @@ func TestTheExplorersMembersPlaceTheContractOnceBeforeTheyRunSideBySide(t *testi
 		{"explorer-typecheck", "deps: [explorer-contract]", "", "explorer-typecheck does not depend"},
 		{"explorer-lint", "deps: [explorer-contract]", "", "explorer-lint does not depend"},
 		{"explorer-test", "deps: [explorer-contract]", "", "explorer-test does not depend"},
+		{"explorer-test-webkit", "deps: [explorer-contract]", "", "explorer-test-webkit does not depend"},
 		{"explorer-contract", "\n    run: once\n", "\n", "not run: once"},
 		{"explorer-contract", "scripts/ensure-contract.ts", "scripts/other.ts", "ensure-contract.ts"},
 	} {

@@ -329,6 +329,15 @@ func browsersTexts(v any) []string {
 	return out
 }
 
+// browsersInTask is the Taskfile's text with from replaced by to, once, in the text of the task name alone.
+func browsersInTask(taskfile, name, from, to string) string {
+	head, body, ok := strings.Cut(taskfile, "\n  "+name+":\n")
+	if !ok {
+		return taskfile
+	}
+	return head + "\n  " + name + ":\n" + strings.Replace(body, from, to, 1)
+}
+
 // TestTheBrowsersLinesOfTheTaskfile: the tree's Taskfile holds both lines, has a member that runs a browser
 // and a tools step that passes the flag, so neither half reads nothing; and Taskfiles made from it are each red in
 // their own words: a browser member whose pin check carries the flag, one with no pin check, one whose pin check comes
@@ -378,7 +387,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 	const (
 		member     = "\n  explorer-test:\n"
 		memberVars = "    vars:\n      INPUTS: \"{{.EXPLORER_TEST_INPUTS}}\"\n"
-		call       = "      - task: explorer-test\n        vars: {SKIP_UNCHANGED: \"{{.SKIP_UNCHANGED}}\"}\n"
+		call       = "      - task: explorer-test\n        vars: {BROWSER_ENGINES: chromium}\n"
 	)
 	keyOf := func(k string) string {
 		return "task explorer-test runs a browser and carries the key " + k + ", which a browser member may not"
@@ -428,7 +437,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 		{"a key that is no key of go-task's yet", strings.Replace(real, member, member+"    retries: 3\n", 1), keyOf("retries")},
 		{"the member sets GATE in its own vars", strings.Replace(real, memberVars, memberVars+"      GATE: other/gate\n", 1),
 			"task explorer-test runs a browser and sets GATE in its own vars, which the pin check reads"},
-		{"a call of the member passes GATE", strings.Replace(real, call, strings.Replace(call, "}}\"}", "}}\", GATE: other/gate}", 1), 1),
+		{"a call of the member passes GATE", strings.Replace(real, call, strings.Replace(call, "chromium}", "chromium, GATE: other/gate}", 1), 1),
 			"calls the browser member explorer-test with GATE, which the pin check reads"},
 		{"a dotenv at the file", strings.Replace(real, "\nenv:\n", "\ndotenv: [.env]\nenv:\n", 1), "the file has dotenv"},
 		{"an included Taskfile", strings.Replace(real, "\nenv:\n", "\nincludes: {more: ./more.yml}\nenv:\n", 1), "the file has includes"},
@@ -446,6 +455,11 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 		{"the browsers path in the member's env by a sh: value", strings.Replace(real, member, member+"    env: {PLAYWRIGHT_BROWSERS_PATH: {sh: echo .tools/playwright}}\n", 1),
 			"task explorer-test runs a browser and sets PLAYWRIGHT_BROWSERS_PATH in its env to no plain string"},
 		{"the member named with a wildcard", strings.Replace(real, member, "\n  explorer-*:\n", 1), "task explorer-* runs a browser and is named with *"},
+		// each part of explorer-test-parts holds the same two lines, and is held on its own
+		{"the own part with no pin check", browsersInTask(real, "explorer-test-own", check, ""), "task explorer-test-own runs a browser with no browsers pin check before it"},
+		{"the Chromium part with no pin check", browsersInTask(real, "explorer-test-chromium", check, ""), "task explorer-test-chromium runs a browser with no browsers pin check before it"},
+		{"the WebKit part from another folder", browsersInTask(real, "explorer-test-webkit", "{{.ROOT_DIR}}/.tools/playwright-1.65.0", "other/browsers"),
+			"tasks.explorer-test-webkit.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright-1.65.0 0"},
 	} {
 		if plant.text == real {
 			t.Fatalf("%s: the plant changed nothing", plant.name)

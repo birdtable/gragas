@@ -26,7 +26,7 @@ import (
 // gives no sandbox: the run says so, not that no plugin serves them.
 func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.Book, served map[string]port.Plugin) (versions map[string][]string, unversioned []string, missing map[string]string, err error) {
 	versions = map[string][]string{}
-	if t := book.Identity.Tested; t != nil {
+	if t := book.Identity.Tested; t.NamesTools() {
 		for _, v := range t.Tools {
 			versions[v.Name] = append(versions[v.Name], v.Version)
 		}
@@ -95,7 +95,8 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 }
 
 // key sets on each job what its cells are keyed by beside the tool: the
-// engine as the ask judges, the run level, the digest of the checker code the
+// engine as the ask judges, the run level, the ask's for a job that has none
+// of its own (byName), the digest of the checker code the
 // book's bindings name, read below dir, the rulebook's folder, the digest
 // of the bundle of the job's plugin, as the lock of the root names it under
 // the ref the plugin was opened by (refOf), and, for a plugin that names
@@ -121,7 +122,10 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			}
 			d, bundle[j.Tool] = b.Locked, b.Locked
 		}
-		jobs[i].Engine, jobs[i].Level, jobs[i].Checkers, jobs[i].Plugin = ask.Judge, ask.Level, code, d
+		jobs[i].Engine, jobs[i].Checkers, jobs[i].Plugin = ask.Judge, code, d
+		if j.Level == "" {
+			jobs[i].Level = ask.Level
+		}
 		jobs[i].Resolve, jobs[i].Resolved, err = provedFolder(p.Tree, ask.Root, w.served[j.Tool].Manifest())
 		if err != nil {
 			w.stuck[j.Tool] = err.Error()
@@ -155,7 +159,7 @@ func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []mod
 	var out []model.Cell
 	for _, c := range grid {
 		at := c.Tool + "@" + c.ToolVersion
-		if ran[at] || !bindings[c.Binding] || (book.Identity.Tested != nil && !tested[at]) {
+		if ran[at] || !bindings[c.Binding] || (book.Identity.Tested.NamesTools() && !tested[at]) {
 			continue
 		}
 		out = append(out, c)
@@ -209,12 +213,11 @@ func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generat
 
 // proveRead is the read of one side of a proof batch: the job's plugin's
 // findings read over the fixtures, its steps bound to the batch's scratch
-// folder at the run level and journalled under the prove run.
+// folder at the job's level and journalled under the prove run.
 type proveRead struct {
 	p      port.Ports
 	root   model.Root
 	served map[string]port.Plugin
-	level  model.Level
 }
 
 // findings is proof.Findings for r. A tool the step runner cannot find, or
@@ -230,7 +233,7 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 		return proof.Side{}, err
 	}
 	floor := plugin.LevelIsolated
-	if r.level == model.Sandboxed {
+	if j.Level == model.Sandboxed {
 		floor = plugin.LevelSandboxed
 	}
 	steps, err := r.p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: noNote})

@@ -128,6 +128,7 @@ func recordPreview(p port.Ports, ask PluginRecordAsk, place recordPlace, tool st
 			add("cases/" + name + "/request.json")
 			add("cases/" + name + "/response.json")
 			lines = append(lines, "the tool is "+tool+": its version was asked, and nothing else was run")
+			lines = append(lines, place.notes...)
 			return model.Plan{Command: ask.Ask.Command, Delta: delta, Sections: []model.Section{{Title: "Record " + place.ref.Name + "@" + place.ref.Version, Lines: lines}}}, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur, nil },
@@ -196,6 +197,7 @@ func recordChange(p port.Ports, ask PluginRecordAsk, place recordPlace, tool str
 			if len(lines) == 0 {
 				lines = []string{"nothing to write: the files are what the tool printed"}
 			}
+			lines = append(lines, place.notes...)
 			return model.Plan{Command: ask.Ask.Command, Delta: delta, Sections: []model.Section{{Title: "Recorded " + place.ref.Name + "@" + place.ref.Version + " at " + tool, Lines: lines}}, Inputs: inputs}, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur, nil },

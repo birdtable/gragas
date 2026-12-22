@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +23,7 @@ func indexedBook(subject string) []model.StoreFile {
 			book[i] = rowsFile("dimensions",
 				`{"description":"d","dimension_id":"kind","when_missing":"refuse"}`,
 				`{"description":"d","dimension_id":"language","when_missing":"refuse"}`,
+				`{"description":"d","dimension_id":"part","when_missing":"nothing"}`,
 				`{"description":"d","dimension_id":"uses","when_missing":"nothing"}`,
 				`{"description":"d","dimension_id":"concern","when_missing":"nothing"}`)
 		case "tags.jsonl":
@@ -42,7 +44,7 @@ func indexedBook(subject string) []model.StoreFile {
 			`{"rule_id":"go.errors.3","tag_id":"`+subject+`"}`,
 			`{"rule_id":"go.errors.1","tag_id":"concern:held"}`,
 			`{"rule_id":"go.errors.2","tag_id":"`+subject+`"}`,
-			`{"rule_id":"cli.exit.1","tag_id":"concern:exit"}`),
+			`{"rule_id":"go.exit.1","tag_id":"concern:exit"}`),
 		rowsFile("tools", `{"tool_id":"lint","description":"d","hand_written_presets":false}`),
 		rowsFile("bindings",
 			`{"rule_id":"go.errors.1","n":1,"tool_id":"lint","target":"go","entry":"wrap","severity":"error","rung":1,"run_point":"commit"}`),
@@ -66,12 +68,19 @@ func TestTheAgentIndexListsEverySubjectWithWhatNoToolChecks(t *testing.T) {
 				".git/HEAD":             "ref: refs/heads/main\n",
 				".gragas/pin.json":      `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
 				"book/README.md":        "a rulebook\n",
-				".gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
+				".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 				"go.mod":                "module example.com/a\n\ngo 1.27\n",
 				"main.go":               "package main\n",
 			})
 			p := world(nil, config.Config{})
-			rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, indexedBook(subject))
+			p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
+			// the store keeps the last rulebook until it is closed itself.
+			t.Cleanup(func() {
+				if err := p.Store.(io.Closer).Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, indexedBook(subject), nil)
 			if err != nil {
 				t.Fatalf("LoadFacts: %v", err)
 			}
@@ -91,10 +100,10 @@ func TestTheAgentIndexListsEverySubjectWithWhatNoToolChecks(t *testing.T) {
 			_, body, found := strings.Cut(got.Text, "\n## ")
 			want := "Source files\n\n- " + subject + ": 1 not checked by a tool\n  - go.errors.3: name an error\n" +
 				"- concern:held: 0 not checked by a tool\n\n" +
-				"## The repository\n\n- concern:exit: 1 not checked by a tool, has a guide\n  - cli.exit.1: exit with a code\n"
+				"## The repository\n\n- concern:exit: 1 not checked by a tool, has a guide\n  - go.exit.1: exit with a code\n"
 			if subject == "concern:names" {
 				want = "Source files\n\n- concern:held: 0 not checked by a tool\n- " + subject + ": 1 not checked by a tool\n  - go.errors.3: name an error\n\n" +
-					"## The repository\n\n- concern:exit: 1 not checked by a tool, has a guide\n  - cli.exit.1: exit with a code\n"
+					"## The repository\n\n- concern:exit: 1 not checked by a tool, has a guide\n  - go.exit.1: exit with a code\n"
 			}
 			if !found || body != want {
 				t.Errorf("index = %q\nwant after the head %q", got.Text, want)

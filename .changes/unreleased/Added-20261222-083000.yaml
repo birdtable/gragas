@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas validate` names the file and line of a table row that breaks a rule of the tables, of a line written by hand in another form than the canonical one, and of a path pattern that cannot be matched; `--apply` rewrites the hand-written lines in canonical form."
+time: 2026-12-22T08:30:00Z

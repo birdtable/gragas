@@ -70,6 +70,10 @@ type ProveCase struct {
 	Entry   string `json:"entry"`
 	Tool    string `json:"tool"`
 	Version string `json:"tool_version"`
+	// Raised is where the example is placed, for a case run at the sandboxed
+	// level though the run was asked for a lower one: the tool runs a config
+	// file of its name as code. Empty for every other case. Display only.
+	Raised string `json:"-"`
 }
 
 // ProofName is a binding as a person reads it: its rule, and its entry as
