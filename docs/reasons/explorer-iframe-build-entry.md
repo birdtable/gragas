@@ -1,4 +1,5 @@
 ---
+id: explorer-iframe-build-entry
 type: reason
 status: current
 as-of: 2026-11-08

@@ -1,4 +1,5 @@
 ---
+id: release-unpacked-from-git-archive
 type: reason
 status: current
 as-of: 2026-12-22

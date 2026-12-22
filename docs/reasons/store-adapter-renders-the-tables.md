@@ -1,4 +1,5 @@
 ---
+id: store-adapter-renders-the-tables
 type: reason
 status: current
 as-of: 2026-12-14

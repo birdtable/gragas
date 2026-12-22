@@ -1,4 +1,5 @@
 ---
+id: shared-module-licence
 type: reason
 status: current
 as-of: 2026-11-16

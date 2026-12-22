@@ -1,6 +1,8 @@
 ---
+id: walk-fs-ban-allows-by-name
 type: reason
 status: current
+supersedes: walk-splits-by-what-it-walks
 as-of: 2026-12-22
 ---
 

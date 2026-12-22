@@ -1,4 +1,5 @@
 ---
+id: one-sandbox-adapter
 type: reason
 status: current
 as-of: 2026-12-22

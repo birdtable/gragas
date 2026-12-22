@@ -1,6 +1,8 @@
 ---
+id: common-git-dir-waits-on-go-gitrun
 type: reason
-status: current
+status: superseded
+superseded-by: common-git-dir-read-where-used
 as-of: 2026-12-03
 ---
 

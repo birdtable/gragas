@@ -1,4 +1,5 @@
 ---
+id: supply-reasons-stated
 type: reason
 status: current
 as-of: 2026-11-16

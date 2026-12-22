@@ -1,4 +1,5 @@
 ---
+id: embedded-data-folders
 type: reason
 status: current
 as-of: 2026-11-08

@@ -1,4 +1,5 @@
 ---
+id: cognitive-complexity-line
 type: reason
 status: current
 as-of: 2026-11-16

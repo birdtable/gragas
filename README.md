@@ -19,7 +19,16 @@ A rulebook of engineering rules, each with its reason and the tool that checks i
 and presets a project imports into the configs of the tools it already runs.
 </p>
 
-**Status: early.** The latest tag is `v0.1.0-rc.3`; pin a tag. A release candidate is not a release: a name, a flag or a rule's wording can still change between candidates, and a change that breaks a project is named in the commit that makes it.
+**Status: early.** Pin a tag. Before 1.0 a name, a flag or a rule's wording can still change from one release to the next, and a change that breaks a project is named in the commit that makes it.
+
+## Owner, version and where to ask
+
+- **Owner:** `birdtable`. Its maintainers by area are in [the maintainers page](docs/maintainers.md).
+- **Home:** [this repository](https://github.com/birdtable/gragas).
+- **Version:** a release is a tag `vX.Y.Z` of this repository, and `gragas version` says which build you run. The contract has its own version, which `gragas plugin contract` prints.
+- **Where to ask:** [the repository's issues](https://github.com/birdtable/gragas/issues); a vulnerability goes by [the security policy](SECURITY.md). No response time is promised.
+
+A change to the format, the contract or an adapter's shape is proposed under [the proposal template](docs/process/proposal-template.md).
 
 ## What it is
 

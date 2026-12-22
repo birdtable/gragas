@@ -1,4 +1,5 @@
 ---
+id: go-choices
 type: reason
 status: current
 as-of: 2026-11-16

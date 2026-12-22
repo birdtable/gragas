@@ -1,4 +1,5 @@
 ---
+id: transcripts-of-the-old-commands-retire
 type: reason
 status: current
 as-of: 2026-12-04

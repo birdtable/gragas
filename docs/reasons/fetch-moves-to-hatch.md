@@ -1,4 +1,5 @@
 ---
+id: fetch-moves-to-hatch
 type: reason
 status: current
 as-of: 2026-12-14

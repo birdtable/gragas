@@ -1,4 +1,5 @@
 ---
+id: repeat-runs-at-test-admission
 type: reason
 status: current
 as-of: 2026-11-16

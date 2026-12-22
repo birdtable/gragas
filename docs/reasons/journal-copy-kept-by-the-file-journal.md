@@ -1,4 +1,5 @@
 ---
+id: journal-copy-kept-by-the-file-journal
 type: reason
 status: current
 as-of: 2026-12-13
