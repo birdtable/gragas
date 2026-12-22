@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -10,11 +11,11 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// plantedIn adds a file to the cached copy of release version of upFrom in w,
+// plantedIn adds a file to the cached copy of release version of from in w,
 // so the copy has another content hash than the release.
-func plantedIn(t *testing.T, w *porttest.World, version string) {
+func plantedIn(t *testing.T, w *porttest.World, from, version string) {
 	t.Helper()
-	book, err := cachedRoot(t.Context(), w.Ports().Medium, upFrom, "v"+version)
+	book, err := cachedRoot(t.Context(), w.Ports().Medium, from, "v"+version)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestACopyThatChangedIsRefusedAndTheWayOnMendsIt(t *testing.T) {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
 				u, w := c.world(t)
-				plantedIn(t, w, "1.0.0")
+				plantedIn(t, w, upFrom, "1.0.0")
 				r, err := ends(t, w.Ports(), u.asked(w))
 				if err != nil || r == nil {
 					t.Fatalf("got %+v, %v; want a refusal", r, err)
@@ -131,7 +132,7 @@ func TestACopyThatChangesBeforeThePlanIsRefused(t *testing.T) {
 			if r != nil || err != nil {
 				t.Fatalf("got %+v, %v; want a change", r, err)
 			}
-			plantedIn(t, w, "1.0.0")
+			plantedIn(t, w, upFrom, "1.0.0")
 			out := ch.Apply(t.Context(), "")
 			next, refused := coreapi.OverARefusedRelease(out)
 			if want := "run gragas fetch --apply, or " + holdThePin; !refused || !strings.HasPrefix(next, want) || len(out.Changes) != 0 {
@@ -139,4 +140,56 @@ func TestACopyThatChangesBeforeThePlanIsRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestASwitchOverACopyThatChangedIsRefused: a switch ends refused over a
+// cached copy of the pin's release that changed, at its first read and where
+// it changes before the plan, with one way on for both; once that is run, the
+// switch is planned.
+// Planted failure: the first read taken for a project that is not ready.
+func TestASwitchOverACopyThatChangedIsRefused(t *testing.T) {
+	t.Parallel()
+	const next = "run gragas fetch --apply, or " + holdThePin
+	asked := func(t *testing.T) (*porttest.World, func() (*coreapi.Change, *model.Refusal, error)) {
+		t.Helper()
+		w, _, toHash := switchWorld(t, "fixture-parent", "globex", true)
+		w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
+		return w, func() (*coreapi.Change, *model.Refusal, error) {
+			return coreapi.Switch(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas switch", Applies: "gragas switch --apply", Run: "run-1"}, coreapi.SwitchAsk{
+				Start: switchRepo, PinFile: pinFile, Rulebook: "globex", Source: switchTarget, Version: "0.9.0", ContentHash: toHash,
+				Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}})
+		}
+	}
+	t.Run("at the first read", func(t *testing.T) {
+		t.Parallel()
+		w, ask := asked(t)
+		plantedIn(t, w, switchFrom, "0.9.0")
+		_, r, err := ask()
+		if err != nil || r == nil {
+			t.Fatalf("got %+v, %v; want a refusal", r, err)
+		}
+		if r.Word() != model.Refused || !strings.Contains(r.Observed(), "the cached release 0.9.0 of fixture-parent") || !strings.HasPrefix(r.Hint(), next) {
+			t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), next)
+		}
+		if _, err := coreapi.FetchAt(t.Context(), w.Ports(), switchRepo, pinFile, coreapi.FetchAsk{}); err != nil {
+			t.Fatalf("the way on: %v", err)
+		}
+		if ch, r, err := ask(); ch == nil || r != nil || err != nil {
+			t.Errorf("after the way on: %+v, %v; want a change", r, err)
+		}
+	})
+	t.Run("before the plan", func(t *testing.T) {
+		t.Parallel()
+		w, ask := asked(t)
+		ch, r, err := ask()
+		if r != nil || err != nil {
+			t.Fatalf("got %+v, %v; want a change", r, err)
+		}
+		plantedIn(t, w, switchFrom, "0.9.0")
+		ch.Confirm("globex")
+		out := ch.Apply(t.Context(), "")
+		if way, refused := coreapi.OverARefusedRelease(out); !refused || !strings.HasPrefix(way, next) || len(out.Changes) != 0 {
+			t.Errorf("a release refused %v, next %q (%+v); want true, %q", refused, way, out, next)
+		}
+	})
 }

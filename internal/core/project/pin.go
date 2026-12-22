@@ -59,8 +59,9 @@ func (e *PinError) Error() string { return e.String() }
 // one the pin or the lock names: its tree's sum is not the pin's
 // content_hash, or the lock's digest refuses it. The copy changed after it
 // was fetched, or the file names another tree. A command that reads the
-// release says it as a pin refused; upgrade, which moves the lock, and waive,
-// baseline and preset, which write beside it, end refused on it (spec 15.4).
+// release says it as a pin refused; upgrade and switch, which move the lock,
+// and waive, baseline and preset, which write beside it, end refused on it
+// (spec 15.4).
 type CopyRefused struct {
 	PinError
 	// Pin is the pin as its file holds it.
