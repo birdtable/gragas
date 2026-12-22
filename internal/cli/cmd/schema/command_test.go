@@ -51,7 +51,9 @@ func one() model.SchemaTables {
 // TestTheSchemaIsDrawnAsTablesOrAsOneTablesColumns: with no name each table is
 // a row, with where it is from and its words; with a name the table's words
 // stand above a row for each column, its key and null told apart.
-// Risk: a column that may be null reads as one that never is.
+// Under the tables one line names the views, those of a project apart.
+// Risk: a column that may be null reads as one that never is, or a view only a
+// project has is offered for a rulebook.
 func TestTheSchemaIsDrawnAsTablesOrAsOneTablesColumns(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -60,11 +62,14 @@ func TestTheSchemaIsDrawnAsTablesOrAsOneTablesColumns(t *testing.T) {
 		first       []string
 		rows        [][]string
 	}{
-		"every table": {nil, []string{""}, "1 table", nil, [][]string{{"files", "project", "files are files."}}},
+		"every table": {nil, []string{""}, "1 table", []string{"A query can also read what is made from them: words. In a project also: file_rules, file_scopes."}, [][]string{{"files", "project", "files are files."}}},
 		"one table": {[]string{"files"}, []string{"files"}, "files, 2 columns", []string{"files are files."},
 			[][]string{{"path", "text", "yes", "", "where it is"}, {"size", "integer", "", "yes", "how big"}}},
 	} {
 		s := &session{got: one()}
+		if len(c.args) == 0 {
+			s.got.Views = []model.SchemaView{{Name: "file_rules", From: model.SchemaOfProject}, {Name: "file_scopes", From: model.SchemaOfProject}, {Name: "words", From: model.SchemaOfRulebook}}
+		}
 		exec(t, s, c.args...)
 		var notes []string
 		var rows [][]string

@@ -68,6 +68,43 @@ func queryProject(t *testing.T) (string, func(folder string, args ...string) (in
 	return dir, run
 }
 
+// TestTheSchemaNamesWhatTheStoreHolds: the tables and views that schema names
+// are those of the store a query is answered from, in a project all of them,
+// and in a rulebook's folder those it says are from the rulebook.
+// Risk: a view that answers which rules apply is there and schema never names
+// it, or one is offered where no query can read it.
+func TestTheSchemaNamesWhatTheStoreHolds(t *testing.T) {
+	t.Parallel()
+	_, run := queryProject(t)
+	code, said := run(".", "schema", "--json")
+	type named struct{ Name, From string }
+	var doc struct{ Tables, Views []named }
+	if err := json.Unmarshal([]byte(said), &doc); code != 0 || err != nil || len(doc.Views) == 0 {
+		t.Fatalf("schema: exit %d, %v, want one document with views\n%s", code, err, said)
+	}
+	for folder, from := range map[string][]string{".": {"rulebook", "project"}, "book": {"rulebook"}} {
+		var want, got []string
+		for _, n := range slices.Concat(doc.Tables, doc.Views) {
+			if slices.Contains(from, n.From) {
+				want = append(want, n.Name)
+			}
+		}
+		code, said := run(folder, "query", "SELECT table_name FROM information_schema.tables", "--json")
+		var held struct{ Rows [][]string }
+		if err := json.Unmarshal([]byte(said), &held); code != 0 || err != nil {
+			t.Fatalf("%s: the store's names: exit %d, %v\n%s", folder, code, err, said)
+		}
+		for _, r := range held.Rows {
+			got = append(got, r[0])
+		}
+		slices.Sort(want)
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: the store holds %q, and schema names %q", folder, got, want)
+		}
+	}
+}
+
 // TestEveryTableAndColumnOfTheSchemaAnswersAQuery: in a project, a query of
 // each table that schema lists, by each column it lists for it, is answered.
 // Risk: schema lists a table or a column that no query can name.

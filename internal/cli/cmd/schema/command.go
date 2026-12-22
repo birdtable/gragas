@@ -4,6 +4,8 @@
 package schema
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -39,9 +41,10 @@ table's columns, each with its type, whether it is part of the key,
 whether it may be null, and what it holds. --json gives every table with
 its columns.
 
-It lists the tables, not the views made from them. A name no table has
-ends usage and lists the ones there are. It needs no rulebook, and it
-reads and changes nothing.
+Below the tables it names what else a query can read: the views made
+from them, such as file_rules, the rules that apply to a file. A name no
+table has ends usage and lists the ones there are. It needs no rulebook,
+and it reads and changes nothing.
 
   gragas schema
   gragas schema rules
@@ -73,7 +76,18 @@ func run(c *cobra.Command, s kit.Session, name string, one bool) int {
 		t := got.Tables[0]
 		return kit.EndListing(s, got, t.Name+", "+model.Plural(len(t.Columns), "column"), columns(t))
 	}
-	return kit.EndListing(s, got, model.Plural(len(got.Tables), "table"), []model.Block{tables(got.Tables)})
+	return kit.EndListing(s, got, model.Plural(len(got.Tables), "table"), []model.Block{tables(got.Tables), views(got.Views)})
+}
+
+// views is the line that names what a query reads beside the tables, those a
+// project alone has apart.
+func views(all []model.SchemaView) model.Note {
+	names := map[string][]string{}
+	for _, v := range all {
+		names[v.From] = append(names[v.From], v.Name)
+	}
+	return model.Note{Text: "A query can also read what is made from them: " + strings.Join(names[model.SchemaOfRulebook], ", ") +
+		". In a project also: " + strings.Join(names[model.SchemaOfProject], ", ") + "."}
 }
 
 // tables is a row for each table. A short width drops where it is from first.

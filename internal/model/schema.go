@@ -16,9 +16,20 @@ type SchemaTables struct {
 	Contract string        `json:"contract"`
 	Command  string        `json:"command"`
 	Tables   []SchemaTable `json:"tables"`
+	// Views are what else a query can name, by name. They are not told of one
+	// table alone.
+	Views []SchemaView `json:"views,omitempty"`
 	// Usage is set, with Known, for a table there is none of.
 	Usage string   `json:"usage,omitempty"`
 	Known []string `json:"known,omitempty"`
+}
+
+// SchemaView is what a query can name and the store makes from the tables. It
+// has no words of its own.
+type SchemaView struct {
+	Name string `json:"name"`
+	// From is as a table's: SchemaOfProject for one that only a project has.
+	From string `json:"from"`
 }
 
 // SchemaTable is one table: where its rows come from, what it holds, and its

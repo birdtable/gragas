@@ -6,19 +6,21 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 )
 
 // SchemaTables is the tables a query can name, by name: the published ones, and
 // the project's, which are there in a project alone. A name asks for that table
-// alone, and one no table has is a usage that lists those there are. It reads
-// no rulebook: every rulebook kept as tables has these.
+// alone, and one no table has is a usage that lists those there are. With no
+// name it also names the views. It reads no rulebook: every rulebook kept as
+// tables has these.
 func SchemaTables(name string) model.SchemaTables {
 	out := model.SchemaTables{Schema: model.SchemaSchema, Contract: model.ContractVersion, Command: "schema", Tables: []model.SchemaTable{}}
 	all := slices.Concat(schemaOf(model.SchemaOfRulebook, contract.Tables()), schemaOf(model.SchemaOfProject, contract.ProjectTables()))
 	slices.SortFunc(all, compareNames)
 	if name == "" {
-		out.Tables = all
+		out.Tables, out.Views = all, schemaViews()
 		return out
 	}
 	if i := slices.IndexFunc(all, func(t model.SchemaTable) bool { return t.Name == name }); i >= 0 {
@@ -29,6 +31,27 @@ func SchemaTables(name string) model.SchemaTables {
 		out.Known = append(out.Known, t.Name)
 	}
 	out.Usage = fmt.Sprintf("there is no table %q", name)
+	if slices.ContainsFunc(schemaViews(), func(v model.SchemaView) bool { return v.Name == name }) {
+		out.Usage = fmt.Sprintf("a query can read %s, which is made from the tables, and its columns are not listed", name)
+	}
+	return out
+}
+
+// schemaViews are what the store makes from the tables, by name, none left
+// out: the derived tables, and the views it is given for a rulebook and, in a
+// project, for its facts too.
+func schemaViews() []model.SchemaView {
+	var out []model.SchemaView
+	for _, t := range contract.CopyTables() {
+		out = append(out, model.SchemaView{Name: t.Name, From: model.SchemaOfRulebook})
+	}
+	for _, d := range link.StandingDefinitions() {
+		out = append(out, model.SchemaView{Name: d.Name, From: model.SchemaOfRulebook})
+	}
+	for _, d := range link.AppliesDefinitions() {
+		out = append(out, model.SchemaView{Name: d.Name, From: model.SchemaOfProject})
+	}
+	slices.SortFunc(out, func(a, b model.SchemaView) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 

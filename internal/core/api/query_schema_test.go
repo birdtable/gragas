@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -43,17 +44,24 @@ func TestTheSchemaListsEveryTableAQueryCanName(t *testing.T) {
 	}
 }
 
-// TestTheSchemaOfOneTableIsThatTableAlone: a name answers its table, and a name
-// no table has is a usage that lists the names there are.
-// Risk: a name typed wrong reads as a table with no column.
+// TestTheSchemaOfOneTableIsThatTableAlone: a name answers its table, a name no
+// table has is a usage that lists the names there are, and a view's name is a
+// usage that says a query can read it.
+// Risk: a name typed wrong reads as a table with no column, or a view a query
+// answers from is said not to be there.
 func TestTheSchemaOfOneTableIsThatTableAlone(t *testing.T) {
 	t.Parallel()
-	if got := SchemaTables("rules"); got.Usage != "" || got.Known != nil || len(got.Tables) != 1 || got.Tables[0].Name != "rules" {
+	if got := SchemaTables("rules"); got.Usage != "" || got.Known != nil || got.Views != nil || len(got.Tables) != 1 || got.Tables[0].Name != "rules" {
 		t.Errorf("rules = %+v, want the one table and no other's name", got)
 	}
 	for _, name := range []string{"ruls", "RULES", " "} {
 		if got := SchemaTables(name); got.Usage == "" || len(got.Tables) != 0 || !slices.Contains(got.Known, "rules") || !slices.Contains(got.Known, "files") {
 			t.Errorf("%q = %+v, want a usage that lists the tables", name, got)
+		}
+	}
+	for _, name := range []string{"file_rules", "words"} {
+		if got := SchemaTables(name); !strings.Contains(got.Usage, "a query can read "+name) || len(got.Tables) != 0 {
+			t.Errorf("%q = %+v, want a usage that says a query can read it", name, got)
 		}
 	}
 }
