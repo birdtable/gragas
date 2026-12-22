@@ -13,7 +13,8 @@
 #   d. the key is in an agent alone: init without --version says why it can't list the versions and
 #      names the way round, and with --version it goes through
 #   e. a default key file with no passphrase, and no agent: what the fetch does and what the listing
-#      does. Neither is red here, the step reports them
+#      does, and the fetch once more with the image's own git as programs.git. None is red here, the
+#      step reports them
 #   f. an upgrade through a clone and back, as docs/settings.md writes it
 #   g. the agent's variable reaches the fetch from an ssh:// source, and no git that is run for an
 #      https:// one. The https:// source is this public repository itself
@@ -54,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -189,9 +190,19 @@ jobs:
           }
           STEPS
           mkdir -p "$RUNNER_TEMP/ssh-login/served" "$RUNNER_TEMP/ssh-login/projects"
-          printf 'version: 1\nprograms:\n  git: %s\n  ssh: %s\n' "$(command -v git)" "$(command -v ssh)" \
+          # The judged steps name a git of the run's own, a script that runs the image's: gragas looks at
+          # each folder above programs.git, and a package manager's may be one its group can write. The
+          # image's own git, which a person there has, is in own-git.yaml: step e reports what it does.
+          mkdir "$RUNNER_TEMP/ssh-login/git"
+          printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v git)" > "$RUNNER_TEMP/ssh-login/git/git"
+          chmod 755 "$RUNNER_TEMP/ssh-login/git/git"
+          cat "$RUNNER_TEMP/ssh-login/git/git"
+          printf 'version: 1\nprograms:\n  git: %s\n  ssh: %s\n' "$RUNNER_TEMP/ssh-login/git/git" "$(command -v ssh)" \
             > "$RUNNER_TEMP/ssh-login/settings.yaml"
-          cat "$RUNNER_TEMP/ssh-login/settings.yaml"
+          printf 'version: 1\nprograms:\n  git: %s\n  ssh: %s\n' "$(command -v git)" "$(command -v ssh)" \
+            > "$RUNNER_TEMP/ssh-login/own-git.yaml"
+          cat "$RUNNER_TEMP/ssh-login/settings.yaml" "$RUNNER_TEMP/ssh-login/own-git.yaml"
+          ls -ld "$(command -v git)" "$(dirname "$(command -v git)")"
           git --version
           ssh -V
           # gragas reads and writes nothing below a folder that others may write, and some images
@@ -204,7 +215,12 @@ jobs:
         run: |
           . "$RUNNER_TEMP/ssh-login/steps.sh"
           [ -x /usr/sbin/sshd ] || fail "this runner has no /usr/sbin/sshd"
+          # An image may bring a ~/.ssh that others may write, which gragas refuses, and mkdir leaves a
+          # folder that is there as it was.
           mkdir -p -m 700 ~/.ssh
+          ls -la ~/.ssh
+          chmod 700 ~/.ssh
+          ls -ld ~/.ssh
           for k in ~/.ssh/id_*; do
             if [ -e "$k" ]; then fail "$k is there already, so no step could say which key logged in"; fi
           done
@@ -434,7 +450,7 @@ jobs:
           if grep '^agent set' "$W/noted" | grep 'https://'; then fail 'a git that asks an https:// source had the agent'; fi
 
       # Last, since it puts a key where every ssh of the account finds it. The step takes it away.
-      - name: e. A default key file with no passphrase, and no agent (reported, not judged)
+      - name: e. A default key file with no passphrase, no agent, and the image's git (reported, not judged)
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 5
         run: |
@@ -451,7 +467,14 @@ jobs:
           project e-list
           ends any -- gragas init --kind project --rulebook "$NAME" --from "$url" --parts base
           listed=$code
-          line="with a default key file and no agent: the fetch ends $fetched (0 is fetched), init without --version ends $listed (6 is a plan, so the versions were listed; 2 is not listed)"
+          # The same fetch with the image's own git as programs.git.
+          served e-own-git first
+          project e-own-git
+          pinned "$url" "$FIRST_SUM"
+          GRAGAS_CONFIG="$W/own-git.yaml"
+          ends any -- gragas fetch --apply
+          own=$code
+          line="with a default key file and no agent: the fetch ends $fetched (0 is fetched), init without --version ends $listed (6 is a plan, so the versions were listed; 2 is not listed), and the fetch with the image's own git ends $own"
           echo "$line"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
