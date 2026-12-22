@@ -20,7 +20,7 @@ import (
 var capName = regexp.MustCompile(`^(Max|max)[A-Z]\w*$`)
 
 // owed are the caps with no boundary test yet, each with what is missing, read
-// from gate/caps-owed.txt. The file is protected and gate/baselines.yaml
+// from gate/caps-owed.txt. The file is protected and gate/baselines.json
 // counts its lines, so the list only falls; a cap leaves it in the change that
 // proves it, and the list is checked both ways, so a cap on it that has a
 // test fails too.

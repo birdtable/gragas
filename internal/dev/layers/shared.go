@@ -101,7 +101,7 @@ func (p Primitive) String() string {
 }
 
 // An Allowance is a package beside the owner that may reach a row's
-// primitives, and why. The list only shrinks: gate/baselines.yaml counts it
+// primitives, and why. The list only shrinks: gate/baselines.json counts it
 // (shared-allowances).
 type Allowance struct {
 	Package string

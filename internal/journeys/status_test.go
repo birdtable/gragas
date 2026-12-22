@@ -95,7 +95,7 @@ func withdrawnAgeAtItsMost(t *testing.T, env map[string]string) {
 // stateFileOf is a project's state file, written as it is given.
 func stateFileOf(t *testing.T, dir, body string) string {
 	t.Helper()
-	p := filepath.Join(dir, ".gragas", "state.yaml")
+	p := filepath.Join(dir, ".gragas", "state.json")
 	filestest.WriteFile(t, p, []byte(body))
 	return p
 }
@@ -244,7 +244,7 @@ func TestStatusDoesNotTakeTheWordOfAStateFileGitTracks(t *testing.T) {
 	withdrawAtSource(t, env, source)
 	body := stateRead(source, "2026-12-01")
 	state := stateFileOf(t, dir, body)
-	gitIn(t, dir, env, "add", ".gragas/state.yaml")
+	gitIn(t, dir, env, "add", ".gragas/state.json")
 	ends(t, "status", run(t, dir, env, "status"), 0, "warning: release 1.0.0 is withdrawn", "1 warning")
 	if got := filesBelow(t, dir)[state]; got != body {
 		t.Errorf("status wrote a state file git tracks: %q, want %q", got, body)

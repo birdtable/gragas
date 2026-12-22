@@ -27,7 +27,7 @@ func TestTheConfigCacheIsWarmExactlyWhenItsSetDigestIsUnchanged(t *testing.T) {
 		g := gen{s: seed}
 		c := newCacheWorld(t)
 		tool, toolVersion, version := "vet", "1", "1.0.0"
-		path := "a/.gragas/manifest.yaml"
+		path := "a/.gragas/manifest.json"
 		// The file keeps each set its last writer's gragas version wrote; a
 		// read by another version finds none, and its write starts the file over.
 		fileVersion, kept := "", map[string]bool{}

@@ -2,7 +2,7 @@
 # boundary yet (tests.generated.7), one a line: the package path and the
 # constant, then two spaces, a # and what is missing. internal/caps_test.go
 # fails a cap that has no boundary test and is not listed, and a listed cap
-# that has one, so a line leaves when its test lands. gate/baselines.yaml
+# that has one, so a line leaves when its test lands. gate/baselines.json
 # counts the lines (owed-caps), so the list only falls: a cap added with no
 # test cannot be added here to stay green.
 internal/host/jsonschema.maxSchemaErrors  # has no test at its cap

@@ -1,7 +1,7 @@
-finding expired-waiver	waiver w-old-b	.gragas/waivers.yaml:0	waiver w-old-b for go.errors.1 is written as expired
-finding baseline-past-zero-by	baseline b-wrap	.gragas/baselines.yaml:0	baseline b-wrap for go.errors.1 (golangci-lint) still counts 9 past its zero-by of 2026-10-01
-finding baseline-grown	baseline b-wrap	.gragas/baselines.yaml:0	baseline b-wrap for go.errors.1 (golangci-lint) grew from 4 at the merge base to 9; a count may only shrink
-finding withdrawn	release 1.2.0	.gragas/state.yaml:0	warning: release 1.2.0 is withdrawn, as the list read on 2026-11-05 says
+finding expired-waiver	waiver w-old-b	.gragas/waivers.json:0	waiver w-old-b for go.errors.1 is written as expired
+finding baseline-past-zero-by	baseline b-wrap	.gragas/baselines.json:0	baseline b-wrap for go.errors.1 (golangci-lint) still counts 9 past its zero-by of 2026-10-01
+finding baseline-grown	baseline b-wrap	.gragas/baselines.json:0	baseline b-wrap for go.errors.1 (golangci-lint) grew from 4 at the merge base to 9; a count may only shrink
+finding withdrawn	release 1.2.0	.gragas/state.json:0	warning: release 1.2.0 is withdrawn, as the list read on 2026-11-05 says
 not checked	golangci-lint	golangci-lint: the tool configs were not checked: the conformance suite holds no plugin
 not checked		the tier contract was not checked: no tier table is held
 not checked		the count in .golangci-baseline.json, the golangci-lint baseline file that baseline b-wrap points at, was not checked: no plugin is installed for golangci-lint, so its baseline file cannot be counted; install one with `gragas plugin add <folder>`

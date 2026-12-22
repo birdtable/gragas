@@ -41,7 +41,7 @@ type ProjectInit struct {
 const (
 	projectPinPath   = ".gragas/pin.json"
 	projectLockPath  = ".gragas/lock.json"
-	projectStatePath = ".gragas/state.yaml"
+	projectStatePath = ".gragas/state.json"
 )
 
 // pin is the pin this form writes.

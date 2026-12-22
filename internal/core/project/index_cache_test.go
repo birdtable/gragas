@@ -114,8 +114,8 @@ func newCacheWorld(t testing.TB) *cacheWorld {
 	w := porttest.NewWorld(t)
 	files := map[string]string{
 		".gragas/lock.json":       "lock: 1\n",
-		"a/.gragas/manifest.yaml": "a: 1\n",
-		"b/.gragas/manifest.yaml": "b: 1\n",
+		"a/.gragas/manifest.json": "a: 1\n",
+		"b/.gragas/manifest.json": "b: 1\n",
 		"rulebook/rules.yaml":     "rules: []\n",
 	}
 	root := w.Seed(repoDir, files)
@@ -151,7 +151,7 @@ func (c *cacheWorld) build(n *int) func() (project.Index, error) {
 		// index is built for: a copy kept under another book would name a stale one.
 		idx.Preset = []project.IndexBinding{{Rule: "go.errors.1", Tool: "vet", Target: "config", Key: "k", Value: true, Excluded: true,
 			Overlay: "overlay-" + c.l.Pin.ContentHash, Dropped: "decision-" + c.l.Pin.ContentHash}}
-		for _, m := range []string{"a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"} {
+		for _, m := range []string{"a/.gragas/manifest.json", "b/.gragas/manifest.json"} {
 			data, err := c.tree.Read(c.l.Root, m)
 			if err != nil {
 				return project.Index{}, err
@@ -209,7 +209,7 @@ func TestAWarmExplainReadsOnlyTheLockAndManifests(t *testing.T) {
 	if !warm || builds != 1 {
 		t.Fatalf("second explain: warm %v, builds %d, want the kept index", warm, builds)
 	}
-	want := []string{".gragas/lock.json", "a/.gragas/manifest.yaml", "b/.gragas/manifest.yaml"}
+	want := []string{".gragas/lock.json", "a/.gragas/manifest.json", "b/.gragas/manifest.json"}
 	if !slices.Equal(c.tree.read, want) {
 		t.Errorf("a warm explain read %q, want only %q", c.tree.read, want)
 	}
@@ -236,7 +236,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 			case 0:
 				c.change(".gragas/lock.json", fmt.Sprintf("lock: %d-%d\n", seed, step))
 			case 1:
-				m := []string{"a", "b"}[g.next()%2] + "/.gragas/manifest.yaml"
+				m := []string{"a", "b"}[g.next()%2] + "/.gragas/manifest.json"
 				c.change(m, fmt.Sprintf("m: %d-%d\n", seed, step))
 			case 2:
 				version = fmt.Sprintf("1.0.%d", step+1)
@@ -330,7 +330,7 @@ func TestTheConfigCacheKeepsEachSet(t *testing.T) {
 			return []plugin.Entry{{Key: name, On: true, Value: canon.String(name)}}, nil
 		}
 	}
-	files := []project.ConfigFile{{Tool: "vet", Path: "a/.gragas/manifest.yaml"}}
+	files := []project.ConfigFile{{Tool: "vet", Path: "a/.gragas/manifest.json"}}
 	one, err := project.ConfigSetDigest(c.tree, c.l, "vet", "1", files)
 	if err != nil {
 		t.Fatal(err)

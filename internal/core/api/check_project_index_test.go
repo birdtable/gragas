@@ -18,13 +18,13 @@ import (
 func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 	t.Parallel()
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{
-		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.yaml": "format: 1\nparts: [go]\n",
+		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.json": "format: 1\nparts: [go]\n",
 	}, "go")
 	l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
 	home := w.Seed("/kept", map[string]string{})
 	w.Instant(time.Unix(1_800_000_000, 0))
 	a := asked()
-	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.yaml"}
+	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.json"}
 	a.Kept = coreapi.Kept{Parent: "/kept", Name: "cache", Version: "1.0.0", Rel: func(kind, d string) string { return kind + "/" + d },
 		Abs: func(rel string) string { return path.Join("/kept/cache", rel) }}
 	file := "cache/" + path.Join("explain", digest.Hex([]byte(l.Root)))
@@ -42,7 +42,7 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 		return got
 	}
 	first := check()
-	if !strings.Contains(first, "go.errors.1") || !strings.Contains(first, "task:lint") || !strings.Contains(first, "pkg/.gragas/manifest.yaml") {
+	if !strings.Contains(first, "go.errors.1") || !strings.Contains(first, "task:lint") || !strings.Contains(first, "pkg/.gragas/manifest.json") {
 		t.Fatalf("the index = %q, want the rule, its entry and the manifest", first)
 	}
 	w.Instant(time.Unix(1_800_000_100, 0))
@@ -50,7 +50,7 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 		t.Errorf("a check over the same lock and manifests wrote the index again:\n%s\nwas\n%s", again, first)
 	}
 	w.Seed(string(l.Root), map[string]string{
-		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.yaml": "format: 1\nparts:\n  - go\n",
+		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.json": "format: 1\nparts:\n  - go\n",
 	})
 	if after := check(); after == first {
 		t.Errorf("a changed manifest left the index as it was")
@@ -63,7 +63,7 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 func keptWorld(t *testing.T, release bool) (projWorld, project.Loaded, coreapi.ProjectAsk, func() (string, bool)) {
 	t.Helper()
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{
-		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.yaml": "format: 1\nparts: [go]\n",
+		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.json": "format: 1\nparts: [go]\n",
 	}, "go")
 	if release {
 		l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
@@ -71,7 +71,7 @@ func keptWorld(t *testing.T, release bool) (projWorld, project.Loaded, coreapi.P
 	home := w.Seed("/kept", map[string]string{})
 	w.Instant(time.Unix(1_800_000_000, 0))
 	a := asked()
-	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.yaml"}
+	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.json"}
 	a.Kept = coreapi.Kept{Parent: "/kept", Name: "cache", Version: coreapi.CacheVersion("v0.1.0 (81254d2) go1.27.4"),
 		Rel: func(kind, d string) string { return kind + "/" + d }, Abs: func(rel string) string { return path.Join("/kept/cache", rel) }}
 	file := "cache/" + path.Join("explain", digest.Hex([]byte(l.Root)))

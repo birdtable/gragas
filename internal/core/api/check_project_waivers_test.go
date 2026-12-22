@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-const waiversFile = ".gragas/waivers.yaml"
+const waiversFile = ".gragas/waivers.json"
 
 // waiverPath is the path each fixture waiver covers; no finding may say it.
 const waiverPath = "internal/secret/plan.go"

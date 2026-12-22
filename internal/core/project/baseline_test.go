@@ -54,7 +54,7 @@ func refusedAs(t *testing.T, err error, field bool, says ...string) {
 
 // TestANewBaselineIsRecordedWithTheCommandAsItsCounter: a new baseline takes
 // every field as given, is made and counted by the command today, and the
-// file it makes is one baselines.yaml reads back. Risk: a baseline recorded
+// file it makes is one baselines.json reads back. Risk: a baseline recorded
 // as counted by a person read from somewhere, or a file the check cannot read.
 func TestANewBaselineIsRecordedWithTheCommandAsItsCounter(t *testing.T) {
 	t.Parallel()
@@ -66,7 +66,7 @@ func TestANewBaselineIsRecordedWithTheCommandAsItsCounter(t *testing.T) {
 	if got.Already || got.Recorded || got.Closed() || b.Count != 12 || b.Tool != "linter" || b.Created != stamp || b.Counted != stamp {
 		t.Fatalf("got %+v, want a new baseline of 12, made and counted by the command today", got)
 	}
-	back, err := project.ParseBaselines(".gragas/baselines.yaml", project.RenderBaselines(got.Next))
+	back, err := project.ParseBaselines(".gragas/baselines.json", project.RenderBaselines(got.Next))
 	if err != nil || len(back.Baselines) != 1 || back.Baselines[0] != b {
 		t.Fatalf("read back %+v, %v; want the one baseline", back, err)
 	}
@@ -208,11 +208,11 @@ func TestABaselinesFileLaidOutByHandIsRefused(t *testing.T) {
 	t.Parallel()
 	have := recordedBaseline()
 	data := project.RenderBaselines(have)
-	if err := project.BaselinesInForm(".gragas/baselines.yaml", data, have); err != nil {
+	if err := project.BaselinesInForm(".gragas/baselines.json", data, have); err != nil {
 		t.Fatalf("gragas's own form: %v", err)
 	}
 	hand := append([]byte("# kept by hand\n"), data...)
-	err := project.BaselinesInForm(".gragas/baselines.yaml", hand, have)
+	err := project.BaselinesInForm(".gragas/baselines.json", hand, have)
 	refusedAs(t, err, false, "not in gragas's own form from line 1")
 }
 

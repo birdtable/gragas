@@ -79,9 +79,9 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
 	files := map[string]string{
-		".gragas/pin.json": "pin", ".gragas/lock.json": "lock", ".gragas/state.yaml": "state",
-		".gragas/waivers.yaml": "waivers", ".gragas/baselines.yaml": "baselines",
-		"packages/api/.gragas/manifest.yaml": "manifest", "packages/web/.gragas/manifest.yaml": "manifest",
+		".gragas/pin.json": "pin", ".gragas/lock.json": "lock", ".gragas/state.json": "state",
+		".gragas/waivers.json": "waivers", ".gragas/baselines.json": "baselines",
+		"packages/api/.gragas/manifest.json": "manifest", "packages/web/.gragas/manifest.json": "manifest",
 	}
 	for _, p := range []string{"clean", "weakened"} {
 		for file, kind := range files {

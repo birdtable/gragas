@@ -93,16 +93,16 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 		".git/HEAD":               "ref: refs/heads/main\n",
 		".gragas/pin.json":        `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","part:web","kind:cli","kind:library"]}` + "\n",
 		"book/README.md":          "a rulebook\n",
-		"a/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
+		"a/.gragas/manifest.json": "format: 1\nparts: [go]\nkinds: [cli]\n",
 		"a/go.mod":                "module example.com/a\n\ngo 1.27\n\nrequire example.com/web v1.0.0\n",
 		"a/main.go":               "package main\n",
-		"b/.gragas/manifest.yaml": "format: 1\nparts: [web]\nkinds: [library]\n",
+		"b/.gragas/manifest.json": "format: 1\nparts: [web]\nkinds: [library]\n",
 	})
 	p := world(nil, config.Config{})
 	load := func() (port.Rulebook, []coreapi.MissingTag) {
 		t.Helper()
 		before := projectPaths(t, dir)
-		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.yaml"}, factsBook())
+		rb, missing, err := coreapi.LoadFacts(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, factsBook())
 		if err != nil {
 			t.Fatalf("LoadFacts: %v", err)
 		}

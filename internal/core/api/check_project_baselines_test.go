@@ -13,7 +13,7 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-const baselinesFile = ".gragas/baselines.yaml"
+const baselinesFile = ".gragas/baselines.json"
 
 // baselineRow is one baseline of the fixture file, with its id, count and
 // zero-by.

@@ -13,6 +13,6 @@
   ],
   "data": {
     "schema": 1,
-    "ignore": ".gragas/state.yaml"
+    "ignore": ".gragas/state.json"
   }
 }

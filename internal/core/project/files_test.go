@@ -38,7 +38,7 @@ func (k kind) head() string { return fmt.Sprintf("format: %d\n", k.n()) }
 func kinds() []kind {
 	return []kind{
 		{
-			name: "state", file: "proj/.gragas/state.yaml",
+			name: "state", file: "proj/.gragas/state.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseState(f, d) },
 			render: func(v any) []byte { return project.RenderState(v.(model.ProjectState)) },
 			full: model.ProjectState{
@@ -53,20 +53,20 @@ func kinds() []kind {
 			zero: model.ProjectState{}, reads: 2,
 		},
 		{
-			name: "manifest", file: "proj/web/.gragas/manifest.yaml",
+			name: "manifest", file: "proj/web/.gragas/manifest.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseManifest(f, d) },
 			render: func(v any) []byte { return project.RenderManifest(v.(model.PackageManifest)) },
 			full:   model.PackageManifest{Format: 1, Parts: []string{"base", "web"}, Kinds: []string{"service"}, Name: "storefront"},
 			zero:   model.PackageManifest{},
 		},
 		{
-			name: "waivers", file: "proj/.gragas/waivers.yaml",
+			name: "waivers", file: "proj/.gragas/waivers.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseWaivers(f, d) },
 			render: func(v any) []byte { return project.RenderWaivers(v.(model.Waivers)) },
 			full:   fullWaivers(), zero: model.Waivers{},
 		},
 		{
-			name: "baselines", file: "proj/.gragas/baselines.yaml",
+			name: "baselines", file: "proj/.gragas/baselines.json",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseBaselines(f, d) },
 			render: func(v any) []byte { return project.RenderBaselines(v.(model.Baselines)) },
 			full:   fullBaselines(), zero: model.Baselines{},
@@ -447,10 +447,10 @@ func TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource(t *testing.T) 
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("parse of a format 1 file = %+v, %v; want %+v with no list and no fetch", got, err, want)
 	}
-	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a, read: \"2026-12-01\"}\n  - {source: a, read: \"2026-12-02\"}\n"); err != "proj/.gragas/state.yaml:2: withdrawn: the source a is listed twice: keep one list for it" {
+	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a, read: \"2026-12-01\"}\n  - {source: a, read: \"2026-12-02\"}\n"); err != "proj/.gragas/state.json:2: withdrawn: the source a is listed twice: keep one list for it" {
 		t.Errorf("a source listed twice = %q", err)
 	}
-	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a}\n"); err != "proj/.gragas/state.yaml:3: withdrawn list a: has no read: write it" {
+	if err := stateRefusal(k, "format: 2\nwithdrawn:\n  - {source: a}\n"); err != "proj/.gragas/state.json:3: withdrawn list a: has no read: write it" {
 		t.Errorf("a list with no day = %q", err)
 	}
 }
@@ -491,7 +491,7 @@ func TestFormatTwoStateKeepsTheArchivePerSource(t *testing.T) {
 		"{successor: s}":                               "has no date: write it",
 	} {
 		err := stateRefusal(k, "format: 2\nwithdrawn:\n  - source: a\n    read: \"2026-12-01\"\n    archived: "+archived+"\n")
-		if want = "proj/.gragas/state.yaml:5: the archive: " + want; err != want {
+		if want = "proj/.gragas/state.json:5: the archive: " + want; err != want {
 			t.Errorf("archived: %s = %q; want %q", archived, err, want)
 		}
 	}

@@ -1,5 +1,5 @@
 # The exported types of internal/core/api, one a line, sorted. A type added
-# to the operations surface is added here and counted in gate/baselines.yaml
+# to the operations surface is added here and counted in gate/baselines.json
 # (api_types); the count only falls as types are deleted.
 AuditPlugins
 BookReport

@@ -54,7 +54,7 @@
           },
           "allow": {
             "type": "array",
-            "description": "packages beside the owner that may reach the primitives, each with its why; shrink-only (gate/baselines.yaml, shared-allowances)",
+            "description": "packages beside the owner that may reach the primitives, each with its why; shrink-only (gate/baselines.json, shared-allowances)",
             "items": {
               "type": "object",
               "additionalProperties": false,

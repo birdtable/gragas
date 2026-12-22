@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-const stateFile = ".gragas/state.yaml"
+const stateFile = ".gragas/state.json"
 
 // stateOf is a state file whose list for the pin's source, "book", was read on
 // day and withdraws releases.
@@ -142,7 +142,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			rows: []string{"withdrawn: not checked on this machine: the source could not be reached and whether git tracks "}},
 		// a list with no day it was read on is not kept, so nothing is written
 		{name: "kept tip, no file", tip: []string{"0.9.0"}, offline: true,
-			rows: []string{"withdrawn: not checked on this machine: .gragas/state.yaml is not there"}},
+			rows: []string{"withdrawn: not checked on this machine: .gragas/state.json is not there"}},
 		{name: "a list that takes a withdrawal back", state: stateOf("2026-11-01", "1.0.0"), tip: []string{"0.9.0"},
 			rows: []string{"withdrawn: not checked on this machine: the withdrawn list was refused: "}},
 	} {
