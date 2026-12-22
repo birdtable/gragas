@@ -9,6 +9,7 @@ import { say } from "./say.ts";
 export function HereUnavailablePage(): ReactElement {
   return (
     <section data-view="here" data-absent="packaging">
+      <input type="text" />
       <h1>{say("shell.view.here")}</h1>
       <EmptyFrame title={say("shell.here.unavailable")} />
     </section>

@@ -60,7 +60,10 @@ export function FilterSheet({
             <Dialog.Title className="gr-sheet-title">
               {say("part.filters")}
             </Dialog.Title>
-            <div className="gr-sheet-body">{children}</div>
+            <div className="gr-sheet-body">
+              <input type="text" />
+              {children}
+            </div>
             <Dialog.Close className="gr-button gr-target">
               {say("part.close")}
             </Dialog.Close>

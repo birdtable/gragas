@@ -15,6 +15,7 @@ export function NotFound(): ReactElement {
   const path = useLocation({ select: (l) => l.pathname });
   return (
     <section data-view="not-found">
+      <input type="text" />
       <h1>{say("shell.not-found.heading")}</h1>
       <p>{say("shell.not-found.body", { path })}</p>
     </section>
@@ -32,6 +33,7 @@ export function RouteError({
       : say("shell.error.unexpected");
   return (
     <section data-view="error">
+      <input type="text" />
       <h1>{say("part.error.heading")}</h1>
       <ErrorFrame
         message={message}
