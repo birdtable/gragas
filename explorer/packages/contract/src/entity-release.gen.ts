@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-release.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Contract, Date, Digest, Reason, Semver, Slug, Text, TextOrEmpty } from "./common.gen.js";
+import { Contract, Date, Digest, Path, Reason, Semver, Slug, Text, TextOrEmpty } from "./common.gen.js";
 import { Health } from "./entity-health.gen.js";
 import { TestedSet } from "./entity-tested-set.gen.js";
 
@@ -9,7 +9,7 @@ export const ReleaseBump = z.enum(["major", "minor", "patch"]);
 export type ReleaseBump = z.infer<typeof ReleaseBump>;
 
 export const ReleaseAssets = z.strictObject({
-  path: Text,
+  path: Path,
   digest: Digest,
 });
 export type ReleaseAssets = z.infer<typeof ReleaseAssets>;

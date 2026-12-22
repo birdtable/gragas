@@ -206,7 +206,7 @@ func ended(s kit.Session, err error) int {
 		if s.Applying() {
 			again = applyLine
 		}
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again), coreapi.NextOf(err, ""), "gragas version")})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again, s.Line), coreapi.NextOf(err, ""), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the release could not be fetched: " + err.Error(), Steps: model.StepsOf(err)})
 }
