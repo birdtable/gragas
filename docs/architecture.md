@@ -243,7 +243,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `withdrawn.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `bindings/` | a rulebook | a folder of the rulebook the engine works on |
 | `proof/grid.json` | a rulebook | a file of the rulebook the engine works on |
-| `release/` | a rulebook | the folder of the rulebook a release writes |
+| `release/` | a rulebook | retired: the layout of older releases; a release that has the folder is refused |
 | `bundle.json` | a rulebook | a file of the rulebook's release folder |
 | `changelog.json` | a rulebook | a file of the rulebook's release folder |
 | `health.json` | a rulebook | a file of the rulebook's release folder |
