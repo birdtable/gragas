@@ -128,6 +128,8 @@ function browserProject(
       name,
       include,
       testTimeout: 30_000,
+      // WebKit's limit on history writes, held in every engine.
+      setupFiles: ["./packages/core/test/history-limit.ts"],
       // Each test file runs in an iframe of one page per engine; files side
       // by side, and beside the node projects' own load, lose that iframe
       // under load ("Frame was detached", "Cannot find vitest-iframe").

@@ -1759,7 +1759,7 @@ type Tool struct {
 	Extends bool `json:"extends"`
 	// Warning is false: the tool has no warning level.
 	Warning bool `json:"warning"`
-	// ConfigLoadsCode is true: the tool's config can load code, a plugins key of a data config among them, so the engine reads every config of the tool at the sandboxed level, whatever its extension. It only tightens. Absent is false: a .json, .yml or .yaml config is read isolated, any other sandboxed.
+	// ConfigLoadsCode is true: a config this plugin hands to its tool can load code. false: it can't, since the tool loads none from its config or the plugin refuses every config that would. Left out: read as true.
 	ConfigLoadsCode *bool `json:"config_loads_code"`
 	// CodeConfigs is the names of the config files the tool looks for and runs as code, each a file's name alone, such as lint.config.js. A fixture of plugin record with one of these names, in whatever folder it lies, is recorded at the sandboxed level, as a config that loads code is read, and an example of prove placed at one of these names is run at the sandboxed level only. It only tightens. An empty list says that the tool runs no config file as code; absent, the record's plan says that the fixtures were not weighed, and prove runs the tool's examples only at a level given with --level.
 	CodeConfigs []string        `json:"code_configs"`

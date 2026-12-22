@@ -321,13 +321,20 @@ budgets:
   # each ten, in that order: store-file-rules 212/234, 241/745, 221/309, 214/375 and 216/458; store-search-word 222/281,
   # 240/1392, 221/357, 221/390 and 219/483; store-search-sentence 303/331, 330/3637, 299/394, 303/527 and 304/610. The files
   # loaded without the copy are timed too, once in each run and so not ten times, and no row holds that figure.
-  # To be measured again under a load of 20, the machine's threads: a floor taken while other work runs is too high, so until
-  # then the limit is looser than it should be.
+  # Measured again the same day under a load of 20, the machine's threads. At 506be2b3, 09:53Z, load 14.2 before and 18.0
+  # after: file-rules 224/311, search-word 226/559, search-sentence 307/1015. None is below its floor, so nothing
+  # shows that the other work had raised them, and those of the two searches stay.
+  # The floor of store-file-rules went from 212 to 286 on purpose: the view now answers as check does, and the made-up
+  # rulebook has more rows. It is the lowest best of three runs at 0eb5537f, at 09:50:02Z, 09:50:34Z and 09:54Z, under a load
+  # of 17.5, 13.7 and 18.0: store-file-rules 292/368, 312/419 and 286/570; store-search-word 245/283, 265/363 and 246/387;
+  # store-search-sentence 320/399, 353/543 and 329/521. The run at 506be2b3 ended just before the third, so the machine is a
+  # small part of the rise at most. A fourth run at 0eb5537f, at 09:51Z, went to a load of 25.3 and does not count.
+  # store-file-rules is to be measured again: after those runs the view changed how an exemption by path lifts a rule.
   - id: store-file-rules
     kind: measure
     machine: i5-14500
     unit: milliseconds
-    floor: 212
+    floor: 286
     factor: 1.5
   - id: store-search-word
     kind: measure

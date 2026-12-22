@@ -4,7 +4,8 @@ $ gragas plugin list
 gragas  v1.2.3 (abc1234) go<version>
 
 plugin        tool    approved  note
-lint-a@1.0.0  lint-a  yes
+lint-a@1.0.0  lint-a  yes       not used: lint-a 1.1.0 is installed, and the newest version is
+                                the one every command uses
 lint-a@1.1.0  lint-a  no
 lint-b@1.0.0          no        the plugin's digest is not the manifest's: lint-b 1.0.0 reads as
                                 sha256:1738493de5be5adcbe06ea33e6cf98fa91b6bb58b951462f1d5ada224

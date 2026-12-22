@@ -32,7 +32,8 @@
         "properties": {
           "version": {
             "$ref": "common.schema.json#/$defs/semver",
-            "x-introduced": "1.0"
+            "x-introduced": "1.0",
+            "x-decides": "which releases' entries an upgrade's plan shows: those after the release the lock holds"
           },
           "date": {
             "$ref": "common.schema.json#/$defs/date",

@@ -50,8 +50,7 @@ func (e *UnapprovedPlugin) Unwrap() error { return e.Err }
 // the rulebook form; the project form comes later. A folder with no rulebook
 // is ErrNoBook, a rulebook with findings is FindingsError, and an open run and
 // a newer format are as for the other listings. It reads no adapter: the
-// plugin of a tool is the first installed one, in the order List gives, whose
-// manifest names it, and a plugin that is refused or fails to open ends the
+// plugin of a tool is the one chosenPlugins chooses, and a plugin that is refused or fails to open ends the
 // listing, as it ends every read of the plugins (fail closed).
 func ListTools(ctx context.Context, p port.Ports, root model.Root) (model.ToolsListing, error) {
 	if err := ctx.Err(); err != nil {

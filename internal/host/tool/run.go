@@ -25,7 +25,9 @@ import (
 type launch struct {
 	name, shape, path string
 	argv              []string
-	dir, root         string
+	// script is whether path is the interpreter of a script, argv's first.
+	script    bool
+	dir, root string
 	// env is the PATH the run is given: the config's, or a pinned find's
 	// with the project's folders left out (pinnedPath).
 	env  string
@@ -76,6 +78,9 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	env, err := t.env(l.env, h, l.cache, l.homeCache)
 	if err != nil {
 		return model.Output{}, err
+	}
+	if l.hold != nil {
+		env = append(env, heldEnv(h)...)
 	}
 	// gosec's G204 sees no exec here; proc.Run starts the path the
 	// grant's find checked, with the words of the plan's step.
@@ -414,7 +419,7 @@ func (t *Tool) record(r Ran) {
 // which names the variable, so gragas names none); a homeCache that is the
 // Home, lies beneath it or holds it is refused, and nothing starts.
 // It is never nil, since proc.Run gives a nil Env this process's PATH and
-// HOME.
+// HOME. A run behind the block is given heldEnv's name after these.
 func (t *Tool) env(pathEnv, home string, cache []string, homeCache string) ([]string, error) {
 	env := make([]string, 0, 2+len(cache))
 	env = append(env, cache...)

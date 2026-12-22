@@ -29,6 +29,9 @@ func CheckTables(tree port.Tree, root model.Root, l *Loaded, sites map[string]Si
 	if err := r.lockedIDs(); err != nil {
 		return err
 	}
+	if err := r.unlistedIDs(l.Book.Rules); err != nil {
+		return err
+	}
 	r.lint()
 	return nil
 }

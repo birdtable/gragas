@@ -15,7 +15,7 @@ func TestTheStoresRowsAreSaidUnderTheNamesMask(t *testing.T) {
 	t.Parallel()
 	const listed = "zorbquux"
 	dir := newFolder(t)
-	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
+	if r := initRun(t, dir, "80", append(initFlags(), "--part", "go", "--apply")...); r.code != 0 {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	// the check refuses a source cited twice with no place, and names the rule
