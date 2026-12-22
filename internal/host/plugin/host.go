@@ -71,7 +71,7 @@ type Config struct {
 }
 
 // Host is the adapter of port.Plugins: one runtime, made at the first Open,
-// that every plugin it opens is compiled in.
+// that every plugin it opens is compiled in, once for each bundle.
 type Host struct {
 	cfg Config
 
@@ -79,6 +79,17 @@ type Host struct {
 	rt   wazero.Runtime
 	wasi map[string]api.FunctionDefinition
 	err  error
+
+	mu sync.Mutex
+	// kept is the modules Open compiled, by the lock's digest, until Close:
+	// compiled code alone, since each call is a fresh instance of its own.
+	kept map[model.Digest]keptModule
+}
+
+// keptModule is one compiled module and the memory its instances start with.
+type keptModule struct {
+	cm    wazero.CompiledModule
+	least int
 }
 
 var _ port.Plugins = (*Host)(nil)
@@ -132,10 +143,32 @@ func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port
 	if err := h.approved(ctx, b.Locked); err != nil {
 		return nil, err
 	}
-	o, err := h.compiled(ctx, m, b.Module)
+	o, err := h.keptOpen(ctx, b.Locked, m, b.Module)
 	if err != nil {
 		return nil, err
 	}
+	return o, nil
+}
+
+// keptOpen is compiled for a bundle Open has judged and found approved, its
+// module compiled at the first such Open of d alone: the lock's digest is over
+// the bundle's files, the module among them. A module that failed to compile
+// is not kept, and Close of the plugin leaves a kept one in place.
+func (h *Host) keptOpen(ctx context.Context, d model.Digest, m plugin.Tool, wasm []byte) (*opened, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if k, ok := h.kept[d]; ok {
+		return &opened{host: h, rt: h.rt, cm: k.cm, least: k.least, kept: true, opened: context.WithoutCancel(ctx), manifest: m}, nil
+	}
+	o, err := h.compiled(ctx, m, wasm)
+	if err != nil {
+		return nil, err
+	}
+	if h.kept == nil {
+		h.kept = map[model.Digest]keptModule{}
+	}
+	h.kept[d] = keptModule{cm: o.cm, least: o.least}
+	o.kept = true
 	return o, nil
 }
 
@@ -215,6 +248,9 @@ func (h *Host) Close(ctx context.Context) error {
 	if h.rt == nil {
 		return nil
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.kept = nil
 	if err := h.rt.Close(ctx); err != nil {
 		return fmt.Errorf("close runtime: %w", err)
 	}
