@@ -547,15 +547,19 @@ func (r *approvedRun) done() error {
 }
 
 // pinnedRoot is the folder preset --check runs in: dir, made from root's
-// tools.yaml, plugins/ and presets/, and the rulebook/ of the release root's
-// pin names, as task tools placed it in the clone's releases folder
-// (pinned.Book). The tree holds no book of its own; the presets are what the
+// tools.yaml, plugins/ and presets/, and the rulebook/ of the source of the
+// release root's pin names, as task tools placed it in the clone's releases
+// folder (pinned.Book, Release.Source). The tree holds no book of its own; the presets are what the
 // pinned book binds. A pin that names no placed release is red, naming the
 // line that places it.
 func pinnedRoot(root, dir string, environ []string) (string, error) {
 	rel, err := pinned.Book(root, environ)
 	if err != nil {
 		return "", fmt.Errorf("read the pinned release: %w", err)
+	}
+	source, err := rel.Source()
+	if err != nil {
+		return "", fmt.Errorf("read the pinned release's source: %w", err)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("make the folder %s: %w", dir, err)
@@ -572,7 +576,7 @@ func pinnedRoot(root, dir string, environ []string) (string, error) {
 			return "", fmt.Errorf("%s/ could not be copied into the run's folder: %w", d, err)
 		}
 	}
-	if err := os.CopyFS(filepath.Join(dir, "rulebook"), os.DirFS(filepath.Join(rel.Dir, "rulebook"))); err != nil {
+	if err := os.CopyFS(filepath.Join(dir, "rulebook"), os.DirFS(filepath.Join(source, "rulebook"))); err != nil {
 		return "", fmt.Errorf("the pinned release's rulebook/ could not be copied into the run's folder: %w", err)
 	}
 	return dir, nil

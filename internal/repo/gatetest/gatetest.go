@@ -52,7 +52,11 @@ func Of(t testing.TB, root string, environ []string) Book {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Book{Dir: rel.Dir, Rulebook: os.DirFS(filepath.Join(rel.Dir, "rulebook")), Root: root, Stated: stated, Bundled: bundled}
+	source, err := rel.Source()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Book{Dir: rel.Dir, Rulebook: os.DirFS(filepath.Join(source, "rulebook")), Root: root, Stated: stated, Bundled: bundled}
 }
 
 // Shipped is the set of rules the repository's committed, generated presets ship: every rule id named on a line
