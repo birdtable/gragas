@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
-// publicTextRoot is a throwaway root whose public-text.yml calls a ci commit and whose gate/public-text holds old
+// publicTextRoot is a throwaway root whose gate/public-text-commit.txt names a ci commit and whose gate/public-text holds old
 // copies and an old pin.
 func publicTextRoot(t *testing.T) (root, sha string) {
 	t.Helper()
@@ -26,7 +26,7 @@ func publicTextRoot(t *testing.T) (root, sha string) {
 			t.Fatal(err)
 		}
 	}
-	put(".github/workflows/public-text.yml", "uses: birdtable/ci/.github/workflows/public-text.yml@"+sha+"\n")
+	put("gate/public-text-commit.txt", "# the commit\n"+sha+"\n")
 	put("gate/public-text/patterns.json", "old patterns")
 	put("gate/public-text/check.mjs", "old reader")
 	put("gate/public-text/pin", "old pin")
