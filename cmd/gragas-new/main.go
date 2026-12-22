@@ -144,8 +144,6 @@ func makeCommand(dir string, args []string, apply bool, out *say.Speaker) error 
 	return nil
 }
 
-// write lays the plan down: new files that must not exist. A file already made
-// is removed when a later step fails.
 // unmake removes from dir the files write made, through go-files' confine.
 func unmake(dir string, made []string) (err error) {
 	root, err := os.OpenRoot(dir)
@@ -159,6 +157,8 @@ func unmake(dir string, made []string) (err error) {
 	return err
 }
 
+// write lays the plan down: new files that must not exist. A file already made
+// is removed when a later step fails.
 func write(dir string, plan newcommand.Plan) (err error) {
 	var made []string
 	defer func() {
