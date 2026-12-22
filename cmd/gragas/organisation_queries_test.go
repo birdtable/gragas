@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -116,6 +117,21 @@ func TestEachOrganisationQueryReturnsItsDocumentedRowsOverTwoReports(t *testing.
 				{"weakened", "advisory", int64(1)}, {"weakened", "enforced", int64(2)}, {"weakened", "planned", int64(9)},
 				{"weakened", "proposed", int64(1)}, {"weakened", "retired", int64(1)}, {"weakened", "reviewed", int64(1)},
 			}}},
+	}
+	var asked []string
+	for _, c := range cases {
+		asked = append(asked, c.file)
+	}
+	slices.Sort(asked)
+	kept, err := filepath.Glob(filepath.Join("..", "..", "docs", "organisation", "*.sql"))
+	if err != nil {
+		t.Fatalf("list the queries: %v", err)
+	}
+	for i := range kept {
+		kept[i] = filepath.Base(kept[i])
+	}
+	if !slices.Equal(asked, kept) {
+		t.Fatalf("docs/organisation holds %v, the cases here ask %v: each query has its rows", kept, asked)
 	}
 	views := standingViews(t)
 	for _, c := range cases {
