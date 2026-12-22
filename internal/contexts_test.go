@@ -80,23 +80,30 @@ func pinnedLintPath(t *testing.T) string {
 
 func pinnedLint(t *testing.T) string {
 	t.Helper()
-	says, sums, err := lintPin(lintDoc(t, "tools.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	bin := pinnedLintPath(t)
-	dir := filepath.Dir(bin)
-	if err := sumPinned(bin, sums); err != nil {
-		t.Fatal(err)
-	}
-	path := dir
+	bin := pinnedLintAt(t)
+	path := filepath.Dir(bin)
 	for _, kv := range configtest.Inherited() {
 		if rest, ok := strings.CutPrefix(kv, "PATH="); ok && rest != "" {
 			path += string(filepath.ListSeparator) + rest
 		}
 	}
 	t.Setenv("PATH", path)
-	out, ok := lint(t, bin, "", exec.CommandContext(t.Context(), "golangci-lint", "version"))
+	return bin
+}
+
+// pinnedLintAt is the pinned linter, checked as pinnedLint checks it, for a test
+// that runs it by this path: PATH is left alone, so the test can be parallel.
+func pinnedLintAt(t *testing.T) string {
+	t.Helper()
+	says, sums, err := lintPin(lintDoc(t, "tools.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := pinnedLintPath(t)
+	if err := sumPinned(bin, sums); err != nil {
+		t.Fatal(err)
+	}
+	out, ok := lint(t, bin, "", exec.CommandContext(t.Context(), bin, "version"))
 	if !ok {
 		t.Fatalf("%s does not run, so the lint cannot be run:\n%s", bin, out)
 	}

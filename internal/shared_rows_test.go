@@ -55,6 +55,7 @@ func mainFile(imp string, withMain bool) string {
 // the rows. Risk: a family whose ban renders and stops nothing, or one that
 // stops its owner.
 func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
+	t.Parallel()
 	s, tb := sharedRegistry(t)
 	var rows []layers.Capability
 	for _, c := range s.Rows {
@@ -68,9 +69,9 @@ func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
 	if len(rows) == 0 {
 		t.Fatal("no banned row of gate/shared.yaml denies an import, so nothing is planted")
 	}
-	bin := pinnedLint(t)
+	bin := pinnedLintAt(t)
 	depguard := func() *exec.Cmd {
-		return exec.CommandContext(t.Context(), "golangci-lint", "run", "--allow-parallel-runners", "--default=none", "--enable=depguard", "./...")
+		return exec.CommandContext(t.Context(), bin, "run", "--allow-parallel-runners", "--default=none", "--enable=depguard", "./...")
 	}
 	const outside = "cmd/gragas-docs"
 	for _, c := range rows {
@@ -192,6 +193,7 @@ func callFile(path, name string, isType, withMain bool) string {
 // Risk: a call whose ban renders and stops nothing, a row whose render loses
 // a call, or one that stops its owner.
 func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
+	t.Parallel()
 	s, tb := sharedRegistry(t)
 	var rows []layers.Capability
 	for _, c := range s.Rows {
@@ -213,9 +215,9 @@ func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bin := pinnedLint(t)
+	bin := pinnedLintAt(t)
 	forbidigo := func() *exec.Cmd {
-		cmd := exec.CommandContext(t.Context(), "golangci-lint", "run", "--enable-only=forbidigo",
+		cmd := exec.CommandContext(t.Context(), bin, "run", "--enable-only=forbidigo",
 			"--max-issues-per-linter=0", "--max-same-issues=0", "--uniq-by-line=false", "--allow-parallel-runners", "./...")
 		cmd.Env = []string{"GOFLAGS=-mod=mod", "GOPROXY=off", "GOOS=linux"}
 		return cmd
