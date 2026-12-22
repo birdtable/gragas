@@ -1,6 +1,7 @@
 package link
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -26,6 +27,9 @@ type Facts struct {
 	// Unserved are the bound tools no installed plugin serves, less those the
 	// identity lists as hand-written.
 	Unserved []string
+	// UnservedTargets are the targets a rule binds a served tool at and its
+	// plugin does not serve.
+	UnservedTargets []UnservedTarget
 	// OutOfRange are the bound tools whose plugin does not serve the version
 	// the tested set names.
 	OutOfRange []Range
@@ -49,14 +53,14 @@ type StalePreset struct {
 // Findings are the link's findings in a rulebook's check, in the order of
 // model.LinkKinds and of one kind in the order of the facts: an open entry
 // conflict, a must or should rule planned past its zero-by, an upstream entry
-// no rule explains, a binding to a tool no plugin serves, a bound tool whose
+// no rule explains, a binding to a tool, or at a target, no plugin serves, a bound tool whose
 // tested version its plugin does not serve, and a committed preset that is
 // not what the book generates. Each names the rule it concerns, where there
 // is one, and offers its plan's command line as the fix.
 func Findings(f Facts) []model.GateFinding {
 	return slices.Concat(conflictFindings(f.Conflicts), zeroByFindings(f.Book, f.Coverage, f.Today),
-		unmappedFindings(f.Coverage), noAdapterFindings(f.Book, f.Unserved), rangeFindings(f.Book, f.OutOfRange),
-		presetFindings(f.Stale))
+		unmappedFindings(f.Coverage), noAdapterFindings(f.Book, f.Unserved), noTargetFindings(f.UnservedTargets),
+		rangeFindings(f.Book, f.OutOfRange), presetFindings(f.Stale))
 }
 
 // gateFinding is a link finding of kind about entity, concerning rule.
@@ -72,16 +76,44 @@ func conflictFindings(cs []model.Conflict) []model.GateFinding {
 		if !c.Open() || len(c.Sides) == 0 {
 			continue
 		}
-		rules := make([]string, len(c.Sides))
-		for i, s := range c.Sides {
-			rules[i] = string(s.Rule)
-		}
-		e := c.Entry
-		out = append(out, gateFinding(model.GateConflict, c.Sides[0].Rule, "entry:"+e.Tool+" "+string(e.Target)+": "+e.Key, "",
-			e.Tool+" "+string(e.Target)+": "+e.Key+" is set differently by "+strings.Join(rules, " and ")+" ("+strings.Join(c.Differs, ", ")+"), so neither binding ships",
-			"gragas rebind "+rules[0]))
+		first, e := c.Sides[0].Rule, c.Entry
+		out = append(out, gateFinding(model.GateConflict, first, "entry:"+e.Tool+" "+string(e.Target)+": "+e.Key, "",
+			ConflictLine(c)+", so "+whatShips(c), "gragas rebind "+string(first)))
 	}
 	return out
+}
+
+// ConflictLine is one conflict as a sentence: the entry, the rules that hold
+// it and what they differ in. Where the bindings name two targets, each rule is
+// said with its own.
+func ConflictLine(c model.Conflict) string {
+	e, apart := c.Entry, slices.ContainsFunc(c.Sides, func(s model.ConflictSide) bool { return s.Target != "" })
+	rules := make([]string, len(c.Sides))
+	for i, s := range c.Sides {
+		rules[i] = string(s.Rule)
+		if apart {
+			rules[i] += " at " + string(cmp.Or(s.Target, e.Target))
+		}
+	}
+	at := e.Tool + " " + string(e.Target)
+	if apart {
+		at = e.Tool
+	}
+	return at + ": " + e.Key + " is set differently by " + strings.Join(rules, " and ") + " (" + strings.Join(c.Differs, ", ") + ")"
+}
+
+// whatShips says which bindings of an open conflict the presets hold.
+func whatShips(c model.Conflict) string {
+	var rules []string
+	for _, s := range c.Sides {
+		if s.Ships && !slices.Contains(rules, string(s.Rule)) {
+			rules = append(rules, string(s.Rule))
+		}
+	}
+	if len(rules) == 0 {
+		return "neither binding ships"
+	}
+	return "only the statement of " + strings.Join(rules, " and ") + " ships"
 }
 
 // zeroByFindings are the must and should rules no effective binding holds
@@ -142,6 +174,19 @@ func noAdapterFindings(b model.Book, unserved []string) []model.GateFinding {
 				string(id)+" binds "+tool+", and no installed plugin writes a preset for it, so its entries reach no preset",
 				"gragas plugin add <folder>, with a plugin of "+tool))
 		}
+	}
+	return out
+}
+
+// noTargetFindings are each target a rule binds a tool at that the tool's
+// plugin does not serve.
+func noTargetFindings(us []UnservedTarget) []model.GateFinding {
+	var out []model.GateFinding
+	for _, u := range us {
+		id, at := string(u.Rule), string(u.Target)
+		out = append(out, gateFinding(model.GateNoAdapter, u.Rule, id, "",
+			id+" binds "+u.Tool+" at "+at+", which its installed plugin does not serve, so its entries there reach no preset",
+			"gragas rebind "+id+", to a target the plugin of "+u.Tool+" serves"))
 	}
 	return out
 }

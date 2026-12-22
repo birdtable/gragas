@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 // Entry conflicts: two bindings of one resolved rulebook that name the same
 // tool entry with different values, options or severity (docs/spec.md, S8).
 // Types only (A4); link.Conflicts builds them and the listing draws them.
@@ -28,8 +30,15 @@ type ConflictSide struct {
 	// Ref names the binding by what decides it. Decides: the binding that is
 	// blocked.
 	Ref BindingRef `json:"-"`
+	// Ships is whether the presets hold the binding all the same: it states the
+	// entry as the winner does, or, while the conflict is open, as every active
+	// rule of it does against a trial rule. Decides: what the presets hold.
+	Ships bool `json:"-"`
 	// Rule is the rule that holds the binding. Display only.
 	Rule RuleID `json:"rule"`
+	// Target is the target the binding names where it is not the entry's, ""
+	// where it is. Display only.
+	Target TargetType `json:"target,omitempty"`
 	// Value is the entry's value in the binding. Display only.
 	Value any `json:"value,omitempty"`
 	// Options are the entry's options in the binding. Display only.
@@ -41,7 +50,8 @@ type ConflictSide struct {
 // Conflict is one entry two or more bindings of the resolved rulebook set
 // differently.
 type Conflict struct {
-	// Entry is the tool entry the bindings share. Decides.
+	// Entry is the tool entry the bindings share, at the target of the first of
+	// them: a side at another target names its own. Decides.
 	Entry EntryRef `json:"entry"`
 	// Differs says what the bindings differ in, of value, options and
 	// severity, in that order. Decides: nothing past the listing.
@@ -65,6 +75,26 @@ type Chain struct {
 	// Conflicts are the entry conflicts, by entry. Decides: the blocked
 	// bindings.
 	Conflicts []Conflict `json:"conflicts"`
+	// Tightened are the bindings a tighter one of an importer or a child
+	// replaces. Decides: no preset holds one.
+	Tightened []BindingRef `json:"-"`
+}
+
+// Withholds says whether no preset holds the binding: a tighter one replaces
+// it, or it is in a conflict, open or resolved, and another statement of the
+// entry ships or none does.
+func (c Chain) Withholds(ref BindingRef) bool {
+	if slices.Contains(c.Tightened, ref) {
+		return true
+	}
+	for _, k := range c.Conflicts {
+		for _, s := range k.Sides {
+			if s.Ref == ref && !s.Ships {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Blocks says whether a binding is in an open conflict.

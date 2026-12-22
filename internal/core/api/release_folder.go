@@ -96,7 +96,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 			return nil, nil, err
 		}
 	}
-	presets, plugins, err := presetFolder(ctx, p, f.ask.Root, b.Book)
+	presets, plugins, err := presetFolder(ctx, p, f.ask.Root, b.Book, b.Chain)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -127,7 +127,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 // presets/<tool>/, and each such plugin as the lock holds it, its manifest and
 // module at plugins/<tool>/<version>/. A plugin whose files are not the lock's
 // digest is refused: the folder holds only what the lock names.
-func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book) (presets, plugins []model.File, err error) {
+func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
 	served, refs, err := presetChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return nil, nil, err
@@ -137,7 +137,7 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 			presets, plugins, err = nil, nil, cerr
 		}
 	}()
-	gen, err := generatePresets(ctx, p, root, book, served)
+	gen, err := generatePresets(ctx, p, root, book, chain, served)
 	if err != nil {
 		return nil, nil, err
 	}
