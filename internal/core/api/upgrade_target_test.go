@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -22,6 +23,7 @@ const (
 	upFrom     = "/versions"
 	upLock     = ".gragas/lock.json"
 	upState    = ".gragas/state.yaml"
+	upWaivers  = ".gragas/waivers.yaml"
 	upManifest = ".gragas/manifest.yaml"
 	noneOut    = "format: 1\nwithdrawn: []\n"
 )
@@ -36,6 +38,7 @@ type upProject struct {
 	installed string
 	given     string
 	hash      string // the content hash given on the command
+	run       string // the run's id, "dry-run" when ""
 	withdrawn string // the source's list, noneOut when ""
 	git       bool   // the source is a git repository, its tags annotated
 	// places is the text of the file each version places in the project, by
@@ -97,8 +100,28 @@ func withFile(files map[string]string, p, data string) map[string]string {
 	return files
 }
 
-// world is u's project and what a run in it is asked with.
-func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectAsk) {
+// upgraded runs the upgrade of u's project and answers the world, the plan,
+// the refusal and the error, each as the run gave it. A run that plans is one
+// whose plan was made.
+func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Refusal, error) {
+	t.Helper()
+	w := upWorld(t, u)
+	ch, r, err := upgradeIn(t, w, u)
+	if r != nil || err != nil {
+		if ch != nil {
+			t.Fatalf("Upgrade answers a change beside %v, %v", r, err)
+		}
+		return w, model.Plan{}, r, err
+	}
+	out, ok := ch.Preview(t.Context())
+	if !ok {
+		t.Fatalf("the plan was not made: %+v", out)
+	}
+	return w, out.Plan, nil, nil
+}
+
+// upWorld is a world that holds u's project and its source.
+func upWorld(t *testing.T, u upProject) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
@@ -141,9 +164,21 @@ func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.Pro
 	if u.plant != nil {
 		u.plant(t, w, pl)
 	}
-	p := w.Ports()
+	return w
+}
+
+// world is u's project and what a run in it is asked with.
+func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.ProjectAsk) {
+	t.Helper()
+	w := upWorld(t, u)
+	return w, model.Root(upRepo), u.asked(w)
+}
+
+// asked is what a run in u's project in w is asked with.
+func (u upProject) asked(w *porttest.World) coreapi.ProjectAsk {
+	p, root := w.Ports(), model.Root(upRepo)
 	ask := coreapi.ProjectAsk{
-		Files:       coreapi.ProjectNames{Lock: upLock, State: upState},
+		Files:       coreapi.ProjectNames{Lock: upLock, State: upState, Waivers: upWaivers},
 		OpenHistory: func() (port.History, error) { return p.History, nil },
 		Plugins:     coreapi.AuditPlugins{Plugins: p.Plugins, Root: root},
 		Releases:    coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true},
@@ -151,28 +186,14 @@ func (u upProject) world(t *testing.T) (*porttest.World, model.Root, coreapi.Pro
 	if u.ask != nil {
 		u.ask(&ask)
 	}
-	return w, root, ask
+	return ask
 }
 
-// upgraded runs the upgrade of u's project and answers the world, the plan,
-// the refusal and the error, each as the run gave it. A run that plans is one
-// whose plan was made.
-func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Refusal, error) {
+// upgradeIn asks for the upgrade of u's project in w.
+func upgradeIn(t *testing.T, w *porttest.World, u upProject) (*coreapi.Change, *model.Refusal, error) {
 	t.Helper()
-	w, _, ask := u.world(t)
-	ch, r, err := coreapi.Upgrade(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: "dry-run"},
-		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: ask})
-	if r != nil || err != nil {
-		if ch != nil {
-			t.Fatalf("Upgrade answers a change beside %v, %v", r, err)
-		}
-		return w, model.Plan{}, r, err
-	}
-	out, ok := ch.Preview(t.Context())
-	if !ok {
-		t.Fatalf("the plan was not made: %+v", out)
-	}
-	return w, out.Plan, nil, nil
+	return coreapi.Upgrade(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: cmp.Or(u.run, "dry-run")},
+		coreapi.UpgradeAsk{Start: upRepo, PinFile: pinFile, Version: u.given, ContentHash: u.hash, Project: u.asked(w)})
 }
 
 // changesOf is the lines of the plan's first section, what changes.

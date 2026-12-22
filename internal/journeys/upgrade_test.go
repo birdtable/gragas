@@ -34,6 +34,12 @@ func nextBundle(t *testing.T, bundle string) string {
 		"\"Wrap an error with the call that failed.\",\n      \"strength\": \"should\",\n      \"status\": \"retired\",\n      \"standing\": \"retired\",", 1)
 }
 
+// waiverOf is a waivers file in gragas's own form with one waiver of rule.
+func waiverOf(rule string) string {
+	return "format: 1\nwaivers:\n  -\n    id: w-1\n    rule: " + rule + "\n    path: internal/legacy\n    reason: Old code.\n    kind: legacy\n" +
+		"    owner: o\n    expiry: \"2099-12-31\"\n    created:\n      who: o\n      when: \"2026-01-01\"\n    state: active\n"
+}
+
 // upgradeRepo is a bare repository on this machine whose tags v0.9.0 and
 // v1.0.0 each hold a release of fixture-parent as its publisher keeps one,
 // the bundle at the root of the tree and the tag annotated, as parentRepo lays out one. It answers
@@ -99,13 +105,13 @@ func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
 // upgrade, a release not listed is refused, and an empty --to is a usage
 // error. With the pin moved to 1.0.0, the plan names the step, the rule
 // tightened and the one retired, and the waiver that retirement leaves
-// redundant. Each plan ends declined, and no file changes. --apply is no flag
-// of it. A --content-hash that is not the pin's is refused, and an empty one is
-// a usage error. A lock of a newer release than a pin put back, of another
-// rulebook, or held to other bytes than the source gives is refused, and a
-// source out of reach is not ready. The plans are shown at 80 columns. Risk: an
-// upgrade that writes, plans from a copy not held to the lock, or plans a move
-// back or across rulebooks.
+// redundant. Each plan ends declined, naming --apply, and no file changes. A
+// --content-hash that is not the pin's is refused, and an empty one is a usage
+// error. A lock of a newer release than a pin put back, of another rulebook,
+// or held to other bytes than the source gives is refused, and a source out of
+// reach is not ready. The plans are shown at 80 columns. Risk: an upgrade that
+// writes, plans from a copy not held to the lock, or plans a move back or
+// across rulebooks.
 func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
@@ -142,15 +148,14 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	}
 
 	fetchRelease(t, dir, source, "1.0.0", env)
-	write(t, dir, filepath.Join(".gragas", "waivers.yaml"), "format: 1\nwaivers:\n  - id: w-1\n    rule: std.errors.3\n    path: internal/legacy\n"+
-		"    reason: Old code.\n    kind: legacy\n    owner: o\n    expiry: 2099-12-31\n    created: {who: o, when: 2026-01-01}\n    state: active\n")
+	write(t, dir, filepath.Join(".gragas", "waivers.yaml"), waiverOf("std.errors.3"))
 	before := filesBelow(t, dir)
 	args := []string{"upgrade"}
 	plan := run(t, dir, env, args...)
 	ends(t, "upgrade", plan, 6, "the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release",
 		"rule std.errors.2: should to must", "rule std.errors.3: active to retired",
-		"waiver w-1 of std.errors.3 for internal/legacy: redundant: std.errors.3 is retired in 1.0.0",
-		"release 1.0.0 is not withdrawn", "declined", "nothing was changed", "gragas status")
+		"waiver w-1 of std.errors.3 for internal/legacy: redundant, and closed: std.errors.3 is retired in 1.0.0",
+		"release 1.0.0 is not withdrawn", "declined", "nothing was changed", "gragas upgrade --apply")
 	for p, body := range filesBelow(t, dir) {
 		if before[p] != body {
 			t.Fatalf("upgrade changed %s", p)
@@ -164,7 +169,6 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	pinned := releaseSum.FindString(read(t, dir, filepath.Join(".gragas", "pin.json")))
 	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(scrub(transcript(otherHash, held), dir), pinned, "t2:<sum>"))
 	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
-	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 2, "--apply")
 
 	for _, tc := range []struct {
 		what, rulebook, v, bundle string
