@@ -1,0 +1,33 @@
+---
+type: reference
+status: current
+as-of: 2026-12-22
+---
+
+# Changing a rule
+
+This page is for the rulebook's owner. Change a rule with a command, so that the change is planned, checked and recorded in the history. Each one shows its plan and writes only with `--apply` ([plans and the yes](plans-and-the-yes.md)).
+
+```text
+gragas rule --help                                               what the rule commands are
+gragas rule new                                                  asks for what is missing, at a terminal
+gragas rule new --concern go.errors --statement "Wrap errors." --strength must --apply
+gragas rule edit <rule-id> --strength should --apply             its words, strength, owner or dates
+gragas rule promote <rule-id> --decision <slug> --apply          one step up: proposed, trial, active
+gragas rule demote <rule-id> --reason "no source holds" --apply  back to proposed
+gragas rule retire <rule-id> --replaced-by <other-id> --apply    the rule and its id stay
+```
+
+A new rule starts as proposed. Promoting it needs a recorded decision, a source and, where the rulebook asks for one, an example pair. A must or a should also stays on trial until a release holds it, before it is active. The command names what is missing. A rule is never deleted: retire it, and its id is not given to another rule.
+
+## Write the tool presets again
+
+After a change to what a rule binds, write the tool configs from the rules:
+
+```text
+gragas preset            each file that is new or differs
+gragas preset --apply    write them
+gragas preset --check    write nothing, and fail where a file differs
+```
+
+A file that is written only once, and whose mark line you removed, is yours and is never overwritten.
