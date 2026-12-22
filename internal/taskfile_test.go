@@ -1431,7 +1431,7 @@ func TestThePushAndFullTogetherAreThePushBeforeTheCut(t *testing.T) {
 }
 
 // TestFullHoldsTheVulnScanThatLandingRuns: govulncheck left the push for full, and
-// landing runs full before main (supply.scans.7, which rulebook#55 put in the contract's full tier).
+// landing runs full before main (supply.scans.7 puts it in the contract's full tier).
 // landingProblems holds that landing calls full; this holds that vuln is among full's members,
 // and that vuln gone, or moved back to the push, is red.
 func TestFullHoldsTheVulnScanThatLandingRuns(t *testing.T) {
@@ -2435,7 +2435,7 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	}
 	const noRace = "github.com/birdtable/gragas/internal github.com/birdtable/gragas/internal/repo/rulebook github.com/birdtable/gragas/internal/repo/gatetest github.com/birdtable/gragas/internal/repo/tools"
 	if got := varLine(read(t, "Taskfile.yml"), "NO_RACE_PUSH"); got != noRace {
-		t.Errorf("NO_RACE_PUSH is %q, not the groups over #1194's line, %s", got, noRace)
+		t.Errorf("NO_RACE_PUSH is %q, not the groups over gate/race-push.txt's line, %s", got, noRace)
 	}
 	for name, plant := range map[string][2]string{
 		"the heavy list left out of the race run":   {"tests packages {{.NO_RACE_PUSH}} {{.JOURNEYS}}", "tests packages {{.NO_RACE_PUSH}} {{.HEAVY}}"},
@@ -2564,7 +2564,7 @@ func noRacePushProblems(times string, groups, list []string) []string {
 		measured[f[0]] = v
 	}
 	if line != 15 {
-		problems = append(problems, fmt.Sprintf("gate/race-push.txt: the line is %v, not #1194's 15 seconds", line))
+		problems = append(problems, fmt.Sprintf("gate/race-push.txt: the line is %v, not the 15 seconds a group may take under -race at push", line))
 	}
 	var want []string
 	for _, g := range groups {

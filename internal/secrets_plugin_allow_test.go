@@ -23,7 +23,7 @@ import (
 // theAllowList is .gitleaks.toml's one allow-list, which ends the file. The
 // name is built from parts, so this file holds no match of the rule.
 const theAllowList = "[[allowlists]]\n" +
-	`description = "A pinned plugin's recorded linter names, read as generic API keys (gragas#2340)"` + "\n" +
+	`description = "A pinned plugin's recorded linter names, read as generic API keys"` + "\n" +
 	`targetRules = ["generic-api-key"]` + "\n" +
 	`condition = "AND"` + "\n" +
 	`regexTarget = "match"` + "\n" +
@@ -38,7 +38,7 @@ func TestTheGitleaksConfigHoldsItsOneAllowListLast(t *testing.T) {
 	}
 	s := string(b)
 	if n := strings.Count(s, "[[allowlists]]"); n != 1 {
-		t.Errorf(".gitleaks.toml holds %d allow-lists, want the one of gragas#2340: another is a change a reviewer reads, and this test names it", n)
+		t.Errorf(".gitleaks.toml holds %d allow-lists, want the one for recorded linter names: another is a change a reviewer reads, and this test names it", n)
 	}
 	if !strings.HasSuffix(s, "\n\n"+theAllowList) {
 		t.Errorf(".gitleaks.toml does not end with its one allow-list as written here:\n%s", theAllowList)
