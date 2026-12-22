@@ -83,7 +83,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 	if got.Word == model.Findings {
 		lead = append(lead, proofFindings(got.Findings)...)
 		next := "gragas prove --show"
-		if slices.ContainsFunc(got.Linked, func(l coreapi.ProveLink) bool { return l.Unnamed }) {
+		if slices.ContainsFunc(got.Linked, func(l model.ProveLink) bool { return l.Unnamed }) {
 			held := req
 			held.Level, held.LevelNamed = model.Sandboxed, true
 			next = s.proveApplyLine(c, held)

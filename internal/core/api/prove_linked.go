@@ -7,17 +7,6 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// ProveLink is a tool whose cases link a folder of the project.
-type ProveLink struct {
-	Tool, Folder string
-	// Unnamed is that the cases are not run: the level is isolated and the
-	// person did not name it.
-	Unnamed bool
-	// Stands is that the grid keeps a result of an earlier run for a case that
-	// is not run.
-	Stands bool
-}
-
 // ready is jobs without those of the stuck tools, whose cells are then kept
 // as a tool this machine does not run has them kept. It names in out each
 // stuck tool a chosen rule binds, with why, and returns those names.
@@ -61,8 +50,8 @@ func (w *proveWriting) links(jobs []proof.Job, grid []model.Cell, out *Proved) [
 			run = append(run, j)
 			continue
 		}
-		l := ProveLink{Tool: j.Tool, Folder: j.Resolve.Path, Unnamed: unnamed}
-		at := slices.IndexFunc(out.Linked, func(o ProveLink) bool { return o.Tool == l.Tool && o.Folder == l.Folder })
+		l := model.ProveLink{Tool: j.Tool, Folder: j.Resolve.Path, Unnamed: unnamed}
+		at := slices.IndexFunc(out.Linked, func(o model.ProveLink) bool { return o.Tool == l.Tool && o.Folder == l.Folder })
 		if at < 0 {
 			at, out.Linked = len(out.Linked), append(out.Linked, l)
 		}

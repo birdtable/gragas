@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   entry_value TEXT,
   options TEXT,
   severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
-  reason TEXT CHECK (reason <> '' AND severity = 'off'),
+  reason TEXT CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
   rung INTEGER NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy TEXT CHECK (remedy <> ''),
@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   decided_on TEXT NOT NULL CHECK (decided_on <> ''),
   supersedes TEXT CHECK (supersedes <> ''),
   superseded_by TEXT CHECK (superseded_by <> ''),
+  position INTEGER CHECK (position >= 1),
   PRIMARY KEY (decision_id),
   FOREIGN KEY (supersedes) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (superseded_by) REFERENCES decisions (decision_id) DEFERRABLE INITIALLY DEFERRED
@@ -137,7 +138,7 @@ CREATE TABLE IF NOT EXISTS lock_tools (
 ) STRICT;
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
-  definition TEXT NOT NULL CHECK (definition <> ''),
+  definition TEXT CHECK (definition <> ''),
   pros TEXT NOT NULL,
   cons TEXT NOT NULL,
   decision TEXT CHECK (decision <> ''),
@@ -181,7 +182,46 @@ CREATE TABLE IF NOT EXISTS rule_tags (
 CREATE TABLE IF NOT EXISTS rulebook (
   only_row INTEGER NOT NULL DEFAULT 1 CHECK (only_row = 1),
   rule_file_dimensions TEXT NOT NULL,
+  contract INTEGER NOT NULL CHECK (contract >= 1),
+  language TEXT NOT NULL CHECK (language <> ''),
+  kind TEXT NOT NULL CHECK (kind IN ('base', 'overlay', 'companion', 'fork', 'archived')),
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  min_engine TEXT CHECK (min_engine <> ''),
+  docs_url TEXT CHECK (docs_url <> ''),
+  explorer_url TEXT CHECK (explorer_url <> ''),
+  statement_words INTEGER NOT NULL CHECK (statement_words >= 0),
+  reasoning_words INTEGER NOT NULL CHECK (reasoning_words >= 0),
+  contribution TEXT NOT NULL CHECK (contribution IN ('open', 'proposals', 'closed')),
+  checker_second_reviewer INTEGER NOT NULL CHECK (checker_second_reviewer IN (0, 1)),
+  checker_proof TEXT CHECK (checker_proof IN ('isolated', 'sandboxed')),
+  decision_required INTEGER NOT NULL CHECK (decision_required IN (0, 1)),
+  trial_releases INTEGER NOT NULL CHECK (trial_releases >= 1),
+  review_days INTEGER NOT NULL CHECK (review_days >= 1),
+  licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
+  licence_checker_code TEXT CHECK (licence_checker_code <> ''),
+  licence_presets TEXT CHECK (licence_presets <> ''),
   PRIMARY KEY (only_row)
+) STRICT;
+CREATE TABLE IF NOT EXISTS rulebook_extends (
+  other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  source TEXT CHECK (source <> ''),
+  content_hash TEXT NOT NULL CHECK (content_hash <> ''),
+  PRIMARY KEY (other_rulebook)
+) STRICT;
+CREATE TABLE IF NOT EXISTS rulebook_imports (
+  other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  source TEXT CHECK (source <> ''),
+  content_hash TEXT NOT NULL CHECK (content_hash <> ''),
+  takes TEXT NOT NULL,
+  PRIMARY KEY (other_rulebook)
+) STRICT;
+CREATE TABLE IF NOT EXISTS rulebook_owners (
+  owner_id TEXT NOT NULL CHECK (owner_id <> ''),
+  checker_publishers INTEGER NOT NULL CHECK (checker_publishers IN (0, 1)),
+  PRIMARY KEY (owner_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS rules (
   rule_id TEXT NOT NULL CHECK (rule_id <> ''),
@@ -190,6 +230,7 @@ CREATE TABLE IF NOT EXISTS rules (
   status TEXT NOT NULL CHECK (status IN ('active', 'proposed', 'trial', 'retired')),
   origin TEXT NOT NULL CHECK (origin IN ('authored', 'migrated')),
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
+  review_by TEXT CHECK (review_by <> ''),
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
@@ -242,6 +283,8 @@ CREATE TABLE IF NOT EXISTS tags (
   tag_id TEXT NOT NULL CHECK (tag_id <> ''),
   dimension_id TEXT NOT NULL CHECK (dimension_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
+  position INTEGER CHECK (position >= 1),
+  name TEXT CHECK (name <> ''),
   PRIMARY KEY (tag_id),
   FOREIGN KEY (dimension_id) REFERENCES dimensions (dimension_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
@@ -252,8 +295,20 @@ CREATE TABLE IF NOT EXISTS terms (
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'retired')),
   PRIMARY KEY (term_id)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS tested_plugins (
+  name TEXT NOT NULL CHECK (name <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (name)
+) STRICT;
+CREATE TABLE IF NOT EXISTS tested_tools (
+  tool_id TEXT NOT NULL CHECK (tool_id <> ''),
+  version TEXT NOT NULL CHECK (version <> ''),
+  PRIMARY KEY (tool_id),
+  FOREIGN KEY (tool_id) REFERENCES tools (tool_id) DEFERRABLE INITIALLY DEFERRED
+) STRICT;
 CREATE TABLE IF NOT EXISTS tools (
   tool_id TEXT NOT NULL CHECK (tool_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
+  hand_written_presets INTEGER NOT NULL CHECK (hand_written_presets IN (0, 1)),
   PRIMARY KEY (tool_id)
 ) STRICT;

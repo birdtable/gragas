@@ -70,10 +70,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 			return []model.Target{t}, nil
 		},
 		Record: func(y model.Yes) (model.Target, error) {
-			r := release.WithdrawRecord(req.Release)
-			return format.HistoryRecord(p.Tree, p.Schema, ask.Root, cur.l, format.Entry{
-				Kind: r.Kind, Entity: r.Entity, Before: r.Before, After: r.After,
-			})(y)
+			return recordRelease(p, ask.Root, cur.l, release.WithdrawRecord(req.Release))(y)
 		},
 	}
 	ch := NewChange(p, ask.Root, spec)
@@ -93,12 +90,9 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	if err != nil {
 		return withdrawing{}, err
 	}
-	l, err := format.LoadWith(ctx, p.Tree, p.Schema, ask.Root, format.Options{Names: names})
-	if nr, ok := errors.AsType[*format.NotReady](err); ok {
-		return withdrawing{}, fmt.Errorf("%w: %w", ErrNotReady, nr)
-	}
+	l, err := loadWritten(ctx, p, ask.Root, names)
 	if err != nil {
-		return withdrawing{}, fmt.Errorf("load the book: %w", err)
+		return withdrawing{}, err
 	}
 	who, err := recorded(ask.Who)
 	if err != nil {
@@ -113,7 +107,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 			Msg:  fmt.Sprintf("%s is not a release of this rulebook: it has no tag v%s, and a rulebook withdraws only its own releases", req.Release, req.Release),
 			Hint: "git tag --list 'v*'"}
 	}
-	w := withdrawing{l: l}
+	w := withdrawing{l: l.Loaded}
 	w.data, err = p.Tree.Read(ask.Root, release.WithdrawnPath)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):

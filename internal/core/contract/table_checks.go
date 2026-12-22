@@ -28,6 +28,11 @@ func TableChecks() []port.TableCheck {
 				`GROUP BY rule_id, source_id, backs HAVING COUNT(*) > 1 ORDER BY rule_id, source_id, backs;`,
 		},
 		{
+			Name:    "a rulebook extends at most one rulebook",
+			Comment: "A rulebook has one parent; a second row would leave two to read the rules from.",
+			Query:   `SELECT other_rulebook FROM rulebook_extends WHERE (SELECT COUNT(*) FROM rulebook_extends) > 1 ORDER BY other_rulebook;`,
+		},
+		{
 			Name:    "an exemption cites a source once without a place",
 			Comment: "The same as for a rule: a copy of one reference with no location is refused, since UNIQUE lets NULLs repeat.",
 			Query: `SELECT rule_id, scope_id, source_id FROM exemption_sources WHERE location IS NULL ` +

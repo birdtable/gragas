@@ -126,7 +126,7 @@ func TestProveRunsALinkedToolOnlyAtALevelTheAskNames(t *testing.T) {
 			t.Errorf("a folder was prepared with %+v, want nothing linked", pr.Resolve)
 		}
 	}
-	want := []coreapi.ProveLink{{Tool: "lint-a", Folder: "node_modules", Unnamed: true}}
+	want := []model.ProveLink{{Tool: "lint-a", Folder: "node_modules", Unnamed: true}}
 	_, ran := cellOf(got.Cells, "go.errors.1")
 	_, other := cellOf(got.Cells, "go.errors.3")
 	if ran || !other || got.Word != model.Findings || !slices.Equal(got.Linked, want) {
@@ -195,7 +195,7 @@ func TestProveKeepsTheCellsOfAToolItDoesNotRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []coreapi.ProveLink{{Tool: "lint-a", Folder: "node_modules", Unnamed: true, Stands: true}}
+	want := []model.ProveLink{{Tool: "lint-a", Folder: "node_modules", Unnamed: true, Stands: true}}
 	after, kept := cellOf(got.Cells, "go.errors.1")
 	if !kept || after != before || got.Word != model.Findings || !slices.Equal(got.Linked, want) {
 		t.Errorf("got %q, %v of %+v, want the cell as it was, lint-a named as standing and findings", after, kept, got)
