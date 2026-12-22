@@ -16,7 +16,7 @@ import knownText from "../../../accessibility-known.yaml?raw";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { viewIds } from "../src/views.ts";
-import { measured } from "./contrast.ts";
+import { measured } from "../../core/test/contrast.ts";
 import { addresses, close, open, views } from "./open-view.tsx";
 
 const widths = [1440, 390] as const;

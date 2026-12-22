@@ -7,7 +7,11 @@ import bundleText from "../../../../internal/host/assets/contract/fixture/bundle
 import { viewIds } from "@gragas/element";
 import { http, HttpResponse } from "msw";
 import { setupWorker } from "msw/browser";
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { findings } from "../../core/test/axe.ts";
+import { themes } from "../../core/test/render.tsx";
+import { measured } from "../../core/test/contrast.ts";
 import { openPortal, portalInk } from "./sample-portal.tsx";
 
 const folder = `${location.origin}/rulebook/`;
@@ -218,3 +222,45 @@ test.each<[string, string, (root: Element) => void]>([
     expect(reports.count).toBe(0);
   },
 );
+
+describe("the accessibility sweep in the sample portal", () => {
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+
+  for (const id of viewIds) {
+    const at =
+      id === "rule"
+        ? `/rules/${ruleId}`
+        : id === "relations"
+          ? `/relations/rule/${ruleId}`
+          : `/${id}`;
+    for (const theme of themes) {
+      for (const width of [1440, 390]) {
+        test(`${id} in ${theme} at ${String(width)}`, async () => {
+          await page.viewport(width, 900);
+          // The element paints no ground: a host that asks for a theme draws
+          // its page in it, with its own ink to match.
+          const ground = document.createElement("style");
+          ground.textContent = `:root { color-scheme: ${theme} }
+            body { background: Canvas; color: CanvasText }
+            gragas-explorer { --gr-text-ink: CanvasText !important }`;
+          document.head.append(ground);
+          try {
+            const host = visit(at);
+            await expect
+              .poll(() => host.querySelector("gragas-explorer"))
+              .not.toBe(null);
+            host
+              .querySelector("gragas-explorer")
+              ?.setAttribute("data-theme", theme);
+            await ready(host, id);
+            expect(await findings("view", measured)).toEqual([]);
+          } finally {
+            ground.remove();
+          }
+        });
+      }
+    }
+  }
+});

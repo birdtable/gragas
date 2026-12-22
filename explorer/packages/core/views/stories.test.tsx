@@ -6,9 +6,10 @@
 import { createElement, type ReactElement } from "react";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
-import { measured } from "../../standalone/test/contrast.ts";
+import { measured } from "../test/contrast.ts";
 import { findings, violations } from "../test/axe.ts";
 import { render, themes, words, type Rendered } from "../test/render.tsx";
+import { unready } from "../test/states.ts";
 import * as attention from "./attention/attention.stories.tsx";
 import * as changelog from "./changelog/changelog.stories.tsx";
 import * as coverage from "./coverage/coverage.stories.tsx";
@@ -113,6 +114,36 @@ for (const [view, module] of Object.entries(modules)) {
             shown = render(createElement(component, args), { theme });
             await shown.settled();
             expect(document.body.textContent.length).toBeGreaterThan(0);
+            expect(await findings("view", measured)).toEqual([]);
+          });
+        }
+      }
+    }
+
+    // The states no story of every view draws, on the Error story's args.
+    for (const state of [
+      "empty, the file missing",
+      "not ready",
+      "disconnected",
+    ]) {
+      for (const theme of themes) {
+        for (const width of widths) {
+          test(`${state} in ${theme} at ${String(width)} passes the accessibility engine`, async () => {
+            const args = stories.get("Error") ?? {};
+            const prop = ["region", "state"].find((key) => key in args);
+            const drawn = unready[state];
+            if (prop === undefined || drawn === undefined) {
+              throw new Error(`no place or no state for ${state}`);
+            }
+            await page.viewport(width, 900);
+            shown = render(
+              createElement(component, { ...args, [prop]: drawn }),
+              { theme },
+            );
+            await shown.settled();
+            expect(
+              document.querySelector(`[data-state="${drawn.state}"]`),
+            ).not.toBe(null);
             expect(await findings("view", measured)).toEqual([]);
           });
         }

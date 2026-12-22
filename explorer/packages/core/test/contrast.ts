@@ -28,9 +28,15 @@ function luminance([r = 0, g = 0, b = 0]: readonly number[]): number {
   return 0.2126 * x + 0.7152 * y + 0.0722 * z;
 }
 
+/** The element this one is drawn in: a shadow root's is its host. */
+function above(el: Element): Element | null {
+  const root = el.getRootNode();
+  return el.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+}
+
 /** The background the element lies on: the nearest ancestor that paints one. */
 function ground(el: Element): readonly number[] {
-  for (let at: Element | null = el; at !== null; at = at.parentElement) {
+  for (let at: Element | null = el; at !== null; at = above(at)) {
     const style = getComputedStyle(at);
     if (style.backgroundImage !== "none" || style.opacity !== "1") break;
     const colour = painted(style.backgroundColor);
@@ -42,7 +48,7 @@ function ground(el: Element): readonly number[] {
 
 /** Whether any of the ground shows through the ink. */
 function thin(el: Element, ink: string): boolean {
-  for (let at: Element | null = el; at !== null; at = at.parentElement) {
+  for (let at: Element | null = el; at !== null; at = above(at)) {
     if (getComputedStyle(at).opacity !== "1") return true;
   }
   return painted(ink)[3] !== 255 || getComputedStyle(el).fillOpacity !== "1";
