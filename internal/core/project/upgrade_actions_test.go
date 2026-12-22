@@ -24,9 +24,9 @@ func changelogOf(versions ...string) model.Changelog {
 // TestAnUpgradeNamesTheActionsOfEachReleaseAfterTheLocks: the entries of every
 // release after the lock's are shown, those of a skipped one too, and none of
 // the lock's own or an older one. Where the lock's release cannot be placed in
-// the changelog for certain, or the one moved to is not in it, every entry is
-// shown under one line that says why: a release is not there, a version is there
-// twice, or one cannot be ordered. The one moved to is the changelog's first
+// the changelog for certain, or the one moved to is not its newest, every entry
+// is shown under one line that says why: a release is not there, one is after
+// the one moved to, a version is there twice, or one cannot be ordered. The one moved to is the changelog's first
 // where a case names none. Risk: a plan that shows fewer actions than the move
 // owes and does not say so.
 func TestAnUpgradeNamesTheActionsOfEachReleaseAfterTheLocks(t *testing.T) {
@@ -49,6 +49,7 @@ func TestAnUpgradeNamesTheActionsOfEachReleaseAfterTheLocks(t *testing.T) {
 		"a version that cannot be read":        {from: "1.2.0", log: changelogOf("1.4.0", "01.3.0", "1.2.0"), why: "it names a release 01.3.0, which is no version", want: []string{"go.a", "go.b", "go.c"}},
 		"a version that would write a line":    {from: "1.2.0", log: changelogOf("1.4.0\nx", "1.2.0"), why: `it names a release 1.4.0\nx, which is no version`, want: []string{"go.a", "go.b"}},
 		"the release moved to is not there":    {from: "1.2.0", to: "1.5.0", log: changelogOf("1.4.0", "1.2.0"), why: "it names no release 1.5.0, the one the upgrade moves to", want: []string{"go.a", "go.b"}},
+		"a release after the one moved to":     {from: "1.2.0", to: "1.3.0", log: changelogOf("1.4.0", "1.3.0", "1.2.0"), why: "it names release 1.4.0, after 1.3.0, the one the upgrade moves to", want: []string{"go.a", "go.b", "go.c"}},
 		"an empty changelog still says why":    {from: "1.2.0", why: "it names no release 1.2.0, the one the lock holds"},
 		"a lock's version that cannot be read": {from: "v1", log: changelogOf("1.4.0", "1.3.0"), why: "it names no release v1, the one the lock holds", want: []string{"go.a", "go.b"}},
 	} {

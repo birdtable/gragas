@@ -41,8 +41,8 @@ func ActionLines(from, to string, c model.Changelog) []string {
 }
 
 // unplaced is why the releases of c after from, up to to, are not known, "" when
-// they are: one of c has no version that can be ordered, two have the same, or
-// none is from, or to.
+// they are: one of c has no version that can be ordered, two have the same,
+// none is from, or to, or one is after to, which the changelog of to cannot name.
 func unplaced(from, to string, c model.Changelog) string {
 	seen := map[string]bool{}
 	for _, r := range c.Releases {
@@ -59,6 +59,11 @@ func unplaced(from, to string, c model.Changelog) string {
 		return "it names no release " + plugin.Shown(from) + ", the one the lock holds"
 	case !seen[to]:
 		return "it names no release " + plugin.Shown(to) + ", the one the upgrade moves to"
+	}
+	for _, r := range c.Releases {
+		if model.CompareVersions(r.Version, to) > 0 {
+			return "it names release " + r.Version + ", after " + to + ", the one the upgrade moves to"
+		}
 	}
 	return ""
 }
