@@ -2,12 +2,12 @@
 // claims, in the order the spec names them, each with its unit and the key of
 // the words that derive it; the sets (an overlay has two, S54); the proof pass
 // rate's honest counts; and the changes of this release from the changelog.
-// They read the one parsed bundle and take nothing else. A number is the one
+// They read the page's rows and documents and take nothing else. A number is the one
 // the release computed, never recomputed here; one the release has no value
 // for is a dash with the reason the release gives, never a 0 (web.states.5). Health names no project and
 // folds no signal in (S29).
-import type { BundleDocument, HealthNumbersReason } from "@gragas/contract";
-import type * as z from "zod";
+import type { HealthNumbersReason } from "@gragas/contract";
+import type { RowsDocumentValue } from "../../data/index.ts";
 import {
   dash,
   dashable,
@@ -15,7 +15,7 @@ import {
   type MessageKey,
 } from "../../messages/index.ts";
 
-type Bundle = z.output<typeof BundleDocument>;
+type Documents = RowsDocumentValue["documents"];
 
 /** The seven names, in the order of S29. */
 export const healthNames = [
@@ -90,7 +90,7 @@ export interface HealthTile {
   readonly derivation: MessageKey;
   /** The number the release computed, or a dash with the release's reason. */
   readonly value: Dashable<number>;
-  /** The change against the previous release: the bundle keeps only this release's numbers. */
+  /** The change against the previous release: health.json keeps only this release's numbers. */
   readonly change: Dashable<number>;
   /** For the proof pass rate alone: how many ran, of how many results. */
   readonly proof: ProofCounts | null;
@@ -100,12 +100,12 @@ export type SetRole = "own" | "resolved";
 
 export interface HealthSet {
   readonly role: SetRole;
-  /** Seven tiles, or a dash for the whole set when the bundle does not carry it. */
+  /** Seven tiles, or a dash for the whole set when the release does not carry it. */
   readonly tiles: Dashable<readonly HealthTile[]>;
 }
 
 export interface ChangeCount {
-  readonly change: Bundle["changelog"][number]["change"];
+  readonly change: (typeof kinds)[number];
   readonly count: number;
 }
 
@@ -120,7 +120,7 @@ export interface ChangeSummary {
 
 export interface HealthView {
   readonly release: string;
-  readonly kind: Bundle["identity"]["kind"];
+  readonly kind: string;
   readonly sets: readonly HealthSet[];
   readonly changes: ChangeSummary;
 }
@@ -149,8 +149,8 @@ function earlier(a: string, b: string): number {
   return 0;
 }
 
-function proofCounts(bundle: Bundle): ProofCounts {
-  const results = bundle.proof_grid.map((p) => p.result);
+function proofCounts(cells: Documents["proof"]): ProofCounts {
+  const results = cells.map((p) => p.result);
   const passed = results.filter((r) => r === "pass").length;
   const failed = results.filter((r) => r === "fail").length;
   return {
@@ -160,38 +160,40 @@ function proofCounts(bundle: Bundle): ProofCounts {
   };
 }
 
+// The page's schema takes any text for a reason: one the contract does not name
+// has no words here, and reads as none recorded.
+function reasonKey(reason: string): MessageKey {
+  const known: Readonly<Record<string, MessageKey>> = reasonKeys;
+  return known[reason] ?? "absent.none-recorded";
+}
+
 function tilesOf(
-  numbers: Bundle["health"]["numbers"],
+  numbers: Documents["health"],
   proof: ProofCounts,
 ): readonly HealthTile[] {
   return healthNames.map((name) => {
     const found = numbers.find((n) => n.name === name);
-    const why = found?.reason ?? null;
     return {
       name,
       unit: units[name],
       label: labelKeys[name],
       derivation: derivationKeys[name],
-      value: dashable(
-        found?.value,
-        why === null ? "absent.not-in-bundle" : reasonKeys[why],
-      ),
+      value: dashable(found?.value, reasonKey(found?.reason ?? "")),
       change: dash("absent.contract-gap"),
       proof: name === "proof-pass-rate" ? proof : null,
     };
   });
 }
 
-function changesOf(bundle: Bundle): ChangeSummary {
-  const release = bundle.release.version;
-  const entries = bundle.changelog.filter((c) => c.release === release);
-  const before = [
-    ...new Set(
-      bundle.changelog
-        .map((c) => c.release)
-        .filter((r) => earlier(r, release) < 0),
-    ),
-  ].sort(earlier);
+function changesOf(
+  changelog: Documents["changelog"],
+  release: string,
+): ChangeSummary {
+  const entries = changelog.find((r) => r.version === release)?.entries ?? [];
+  const before = changelog
+    .map((r) => r.version)
+    .filter((r) => earlier(r, release) < 0)
+    .sort(earlier);
   return {
     release,
     previous: dashable(before.at(-1), "absent.none-recorded"),
@@ -205,33 +207,31 @@ function changesOf(bundle: Bundle): ChangeSummary {
   };
 }
 
-export function healthView(bundle: Bundle): HealthView {
-  const proof = proofCounts(bundle);
-  const held: HealthSet = {
-    role: bundle.health.resolved ? "resolved" : "own",
+export function healthView({ rows, documents }: RowsDocumentValue): HealthView {
+  const kind = rows.identity[0]?.kind ?? "";
+  // The newest release of the changelog is the one the page was made with.
+  const release = documents.changelog
+    .map((r) => r.version)
+    .sort(earlier)
+    .at(-1);
+  // health.json holds the release's own set.
+  const own: HealthSet = {
+    role: "own",
     tiles: {
       kind: "value",
-      value: tilesOf(bundle.health.numbers, proof),
+      value: tilesOf(documents.health, proofCounts(documents.proof)),
     },
   };
-  // An overlay publishes two labelled sets (S54); the contract carries one
-  // set per bundle, so the other is a dash until the contract names it.
-  const other: HealthSet[] =
-    bundle.identity.kind === "overlay"
-      ? [
-          {
-            role: held.role === "own" ? "resolved" : "own",
-            tiles: dash("absent.contract-gap"),
-          },
-        ]
-      : [];
-  const sets = [held, ...other].sort(
-    (a, b) => Number(b.role === "own") - Number(a.role === "own"),
-  );
+  // An overlay publishes two labelled sets (S54); the release holds one set,
+  // so the other is a dash until the contract names it.
+  const sets: readonly HealthSet[] =
+    kind === "overlay"
+      ? [own, { role: "resolved", tiles: dash("absent.contract-gap") }]
+      : [own];
   return {
-    release: bundle.release.version,
-    kind: bundle.identity.kind,
+    release: release ?? "",
+    kind,
     sets,
-    changes: changesOf(bundle),
+    changes: changesOf(documents.changelog, release ?? ""),
   };
 }

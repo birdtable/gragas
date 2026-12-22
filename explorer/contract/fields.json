@@ -99,25 +99,6 @@
       ]
     },
     {
-      "view": "health",
-      "reads": [
-        {
-          "document": "bundle",
-          "fields": [
-            "changelog[].change",
-            "changelog[].release",
-            "health.numbers[].name",
-            "health.numbers[].reason",
-            "health.numbers[].value",
-            "health.resolved",
-            "identity.kind",
-            "proof_grid[].result",
-            "release.version"
-          ]
-        }
-      ]
-    },
-    {
       "view": "attention",
       "reads": [
         {

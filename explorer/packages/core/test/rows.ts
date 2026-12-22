@@ -36,8 +36,15 @@ export function rowsOf(bundle: Bundle = bundleOf()): RowsDocumentValue {
           };
         },
       ),
-      health: [],
-      proof: [],
+      health: bundle.health.numbers.map((n) => ({
+        name: n.name,
+        value: n.value,
+        reason: n.reason ?? "",
+      })),
+      proof: bundle.proof_grid.map((p) => ({
+        binding: p.binding,
+        result: p.result,
+      })),
       rule_maps: bundle.rule_map.map((map) => ({
         toward: map.rulebook,
         rows: map.rows.map((r) => ({
