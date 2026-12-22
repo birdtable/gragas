@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:2c8d9122ffca80fd2513be811e7b8a3378eb8fe8a10d704675052dec67ccf025`
+Listing digest: `sha256:4ab3cbe83d8cd5f48456d954ab72e8364ffde1ed465e9a07c9e56c55e42b360c`
 
-Listing sum: `57001b49c6a8103f239ff019b5666caf339b574d94ae6e94a407e66d0f5a7364`
+Listing sum: `e39c53c0e723ad919d33b171a2fd4fe003c9a668ac35aa6e49f6af9ad0058e80`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `57001b49c6a8103f239ff019b5666caf339b574d94ae6e94a407e66d0f5a7364`
 
 ## internal/model
 
-782 exported names.
+788 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -279,7 +279,7 @@ Listing sum: `57001b49c6a8103f239ff019b5666caf339b574d94ae6e94a407e66d0f5a7364`
 - `ChangeWeakened` (const) **experimental**: `ChangeKind = "weakened"` - The kinds of change an entry carries.
 - `Changelog` (type) **experimental**: `struct{Rulebook string; Releases []ChangelogRelease}` - Changelog is the changelog of a rulebook across releases.
 - `ChangelogEntry` (type) **experimental**: `` struct{Release string `json:"release"`; Entity string `json:"entity"`; Change ChangeKind `json:"change"`; Sentence string `json:"sentence,omitempty"`; ConsumerAction string `json:"consumer_action,omitempty"`; Remedy string `json:"remedy,omitempty"`; Diff string `json:"diff,omitempty"`} `` - ChangelogEntry is one change of one release, with what a project does about it (docs/spec.md S11, S75).
-- `ChangelogRelease` (type) **experimental**: `struct{Version, Date string; Bump string; Note string; Entries []ChangelogEntry}` - ChangelogRelease is one release's entries.
+- `ChangelogRelease` (type) **experimental**: `struct{Version string; Date string; Bump string; Note string; Entries []ChangelogEntry}` - ChangelogRelease is one release's entries.
 - `CheckFailed` (const) **experimental**: `= "failed"` - CheckFailed is a check that ran and found something wrong.
 - `CheckNotAsked` (const) **experimental**: `= "not asked"` - CheckNotAsked is a check the bundle asks nothing of: it is for an operation the manifest does not list in provides.
 - `CheckNotRun` (const) **experimental**: `= "not run"` - CheckNotRun is a check that did not run, and says why in its What.
@@ -475,7 +475,7 @@ Listing sum: `57001b49c6a8103f239ff019b5666caf339b574d94ae6e94a407e66d0f5a7364`
 - `GateFinding` (type) **experimental**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding} `` - GateFinding is one finding of the gate.
 - `GateGap` (const) **experimental**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **experimental**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
-- `GateInstalledFileDiffers` (const) **experimental**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets.
+- `GateInstalledFileDiffers` (const) **experimental**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets; or a placed file that is not what the release and the project's own settings make now.
 - `GateKind` (type) **experimental**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **experimental**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
 - `GateNames` (const) **experimental**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
@@ -654,6 +654,10 @@ Listing sum: `57001b49c6a8103f239ff019b5666caf339b574d94ae6e94a407e66d0f5a7364`
 - `OutputJSON` (const) **experimental**: `OutputFormat = "json"` - The three output formats.
 - `OutputLines` (const) **experimental**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **experimental**: `OutputFormat = "sarif"` - The three output formats.
+- `OwnAdded` (const) **experimental**: `OwnWord = "added"` - OwnAdded is an entry the release does not have, or has off, or one more of an entry it has.
+- `OwnDiffers` (const) **experimental**: `OwnWord = "differs"` - OwnDiffers is one the release has with another severity, value or options.
+- `OwnEntry` (type) **experimental**: `` struct{File string `json:"file"`; Tool string `json:"tool"`; Key string `json:"key"`; On bool `json:"on"`; Word OwnWord `json:"word"`; Severity string `json:"severity,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Msg string `json:"msg"`} `` - OwnEntry is one entry of a tool that a project's own settings add or change.
+- `OwnWord` (type) **experimental**: `string` - OwnWord is how an entry of a project's own settings stands to the release's.
 - `PackageManifest` (type) **experimental**: `` struct{Format int `json:"format"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds,omitempty"`; Name string `json:"name,omitzero"`} `` - PackageManifest is a package's manifest (<package>/.gragas/manifest.json, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
 - `PairText` (type) **experimental**: `` struct{File string `json:"file"`; Text string `json:"text"`} `` - PairText is one file of an example pair: its path in the release and its text, as committed.
@@ -700,10 +704,12 @@ Listing sum: `57001b49c6a8103f239ff019b5666caf339b574d94ae6e94a407e66d0f5a7364`
 - `PresetJSONC` (const) **experimental**: `PresetFormat = "jsonc"` - The three preset formats.
 - `PresetMark` (const) **experimental**: `= "Generated by gragas from the rulebook. Regenerate it, never change it by hand."` - PresetMark is the text of the mark a generated preset opens with, in no comment syntax: link.Mark answers it, and the engine writes it on the first line of every preset it makes.
 - `PresetSettings` (type) **experimental**: `` struct{File string `json:"file"`; Begin string `json:"begin"`; End string `json:"end"`} `` - PresetSettings names a tool's settings input and the two marker lines that hold the generated list in it.
+- `PresetStop` (type) **experimental**: `struct{Word Word; Why, Next string}` - PresetStop is a project no file is placed in: not ready where there is none to place or to compare, refused where the release is not fit to place one.
+- `PresetStop.Error` (method) **experimental**: `func() string`
 - `PresetYAML` (const) **experimental**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **experimental**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **experimental**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.FailOn` (method) **experimental**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
@@ -2047,23 +2053,27 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0198e08ff2a54a49b8b60670cb42f12a85301ec2b84f3f2666d8d8ae50f12bd3` ProveLink moves from the operations surface to the model, experimental
 - step `19239469e8b299823d7f8900a27b3b9e531b9c8366357e408a9b5d4b83b1b242` a health number may be absent with a reason: model gains the seven health names, the reasons each may have, HealthNames and HealthReasons; the contract's HealthNumbers has a nullable value and a reason, and its name and reason are closed lists. Experimental.
 - step `846f88450d31661b63946de6635ff8409dee215cd2e0df0e75874a741523b73b` model.VocabularyTag gains Name, what the tag is called when not by its description, and the method Title. Experimental.
+- step `b41d4fbf39cc95b9daf20251b28b4eac4c7e0b0ef4ced22f5bb20b34d3a01d04` model.PresetStop with Error: a project no preset file is placed in, moved from the api package. Experimental.
 - step `e8e84ca78fffb5d100d33994748a2cf8b82c8753c572a51f3bb9723e19bd01b0` model gains TableRewrite, the table files validate rewrites in their canonical form under --apply. Experimental.
 - step `60f89a891daea715a59259b9f4df761c5e073e1505afc3fe660792b34b92eb1f` a release's identity carries the tools whose presets are written by hand: the contract's Rulebook gains HandWrittenPresets. Experimental.
 - step `9c50b4ca07662cc34ee5b35848de9ea04e9c9872f53a3835ef47ef53670d2d3c` a release's term says it is retired: the contract's Term gains Status, of the new type TermStatus. Experimental.
+- step `c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b` model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental.
+- step `8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be` rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same
+- step `542479adad051ec5acb0ad64282915479d317794ace273307231c1abb5a30240` rule promote and rule demote over the tables: model gains PromoteStoredRule and DemoteStoredRule, RuleRefused gains NotReady, and core/api gains PlanRulePromote and PlanRuleDemote. Experimental.
 - step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
 - step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
+- step `0afb2f4917a8a672535f14a1ca706251270e6ab2fcfd1312e0e332d6a6f337c3` model.ProjectCheck and the check document gain Own: each entry a project's own settings add to a placed file, as model.OwnEntry with its OwnWord. Experimental.
 - step `8a36238a9c2135d6b7989ad681771b46d15eed238c8f456685d73b9df3a6f322` model gains FormatEngine, the oldest gragas that reads the current format, which init writes as a new rulebook's min_engine. Experimental.
 - step `fb060c4dea43c2fb21cdfed60b753be054217ff8241194f1a65c022a49a2fbae` model.ProveLink gains Unlisted, a tool whose plugin does not name the config files it runs as code, and prove's help says when such a tool is run; experimental
 - step `6fc644520348ba5c888d7eff49e03e206b83c6b2d886c7427c36dbbc58e7eeb6` a bundle's extends names where the parent's release is fetched from: the contract's RulebookExtends gains Source, and model.PortableSource says which addresses a release carries. Experimental.
 - step `ddf81a38cb6697fd93c03df98ac7909313b48264a2b6b3c159b09e4766d2c6d0` model.Extends gains SourceRefused, set when a release's bundle names a source in a form no release carries. Experimental.
 - step `c48e438ca30a0ce614e4929a5a815dd71a12e0b4aaadc14b3d919ac25bdf807b` model.StoredRule gains ReviewBy and ZeroBy, a rule's two dates, left out of the line when it has none, so an edit keeps them. Experimental.
 - step `8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be` rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same
-- step `542479adad051ec5acb0ad64282915479d317794ace273307231c1abb5a30240` rule promote and rule demote over the tables: model gains PromoteStoredRule and DemoteStoredRule, RuleRefused gains NotReady, and core/api gains PlanRulePromote and PlanRuleDemote. Experimental.
-- step `0e4677daff0c6df32b47e2f10dd5b2b3ee5ae8c3cea055ad5e9a8c8002f282cf` model/contract gains Path and PathOrEmpty, the types of the fields that hold a path, in Go and in the explorer contract package. Experimental.
-- step `d6f74ddfc8b52f5a6f833b242e5e62d2279eb936d693da89abe303b4005d2559` ProveLink says whether an earlier result stands, experimental
 - step `1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b` model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental
 - step `743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
-- step `aff920fa9602770bae06e3b5ef39e458ed4c2e3db1b35780e7f610aacadf25c7` the joined surface of rule promote and demote with what the drain carries; each one's own step above says what it changes. Experimental.
+- step `cd83b96ecf0661264b42aa64709b32335ca1d95925bb569769598b224617c655` model.ChangelogRelease declares Version and Date apart, since Version alone may decide: which releases an upgrade lists the consumer actions of. The fields and their types stay. Experimental.
 - step `02b6b0acdaeb2c270b87f2edc241eb43535c2978051603cbaab07df94d5fe7a5` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
+- step `aff920fa9602770bae06e3b5ef39e458ed4c2e3db1b35780e7f610aacadf25c7` the joined surface of rule promote and demote with what the drain carries; each one's own step above says what it changes. Experimental.
 - step `4fe513f46f6462c488313c42e7252684a2d4c681e9577d3e4f12b1908b58631a` RulebookExtends.Source is a TextOrEmpty, whose absence means empty: a parent whose source is not said is looked for under its own name. Experimental.
 - step `6ac9194aa23beba6b72dfe34d4920620fcba2fc7a91878480d8c5f2131d13211` the joined surface of rule promote and demote with what the fourth drain carries; each one's own step above says what it changes. Experimental.
+- step `9536e6b55dc4145948d201cb2b6df9df0345d03856e787b7f273a0dece2ecdef` the joined surface of upgrade's apply with what the fifth drain carries; each one's own step above says what it changes. Experimental.

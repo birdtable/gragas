@@ -1758,6 +1758,12 @@
       "context": "both",
       "flags": [
         {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
           "name": "content-hash",
           "type": "string",
           "default": "",

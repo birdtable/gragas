@@ -17,7 +17,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | explain | B | listing | nothing | done | explain |
-| preset | B | plan | presets/<tool>/ files, the lint file in a project | done, findings, declined, refused, not ready | plan |
+| preset | B | plan | presets/<tool>/ files, .gragas/presets/<tool>/ files and lock.json in a project | done, findings, declined, refused, not ready | plan |
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | release (tag) | R | plan | <releases>/<version>/, the version and the tested set in the rulebook, and a line of history.jsonl (release), the tag v<version> and its commit (release tag) | done, declined, refused, not ready, busy | plan |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
@@ -26,7 +26,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | check | B | listing | nothing | done, findings, refused | check |
 | waive | P | plan | .gragas/waivers.json | done, declined, refused, not ready | plan |
 | baseline | P | plan | .gragas/baselines.json | done, declined, refused, not ready | plan |
-| upgrade | B | plan | nothing | done, declined, refused, not ready | plan |
+| upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, .gragas/waivers.json, this machine's state file, .gragas/state.json, .gragas/history.jsonl | done, declined, refused, not ready | plan |
 | fetch | B | plan | the releases cache, in a project, or a rulebook that pins a parent, this machine's state file, .gragas/state.json | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |

@@ -94,8 +94,8 @@ const (
 	ProjectWaivers
 	ProjectBaselines
 	ProjectReport
-	// ProjectPresets is a folder: the copied presets of one tool, owned by
-	// the project after the copy.
+	// ProjectPresets is a folder: the preset files of one tool that gragas
+	// places, each as its release ships it.
 	ProjectPresets
 	ProjectState
 	// ProjectManifest is a package's manifest, below the package's folder.
@@ -197,8 +197,8 @@ func Persisted() []Kept {
 		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectWaivers, ""), ProjectPath(ProjectBaselines, "")}, Place: InProject,
 			WrittenBy: "the project plans", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectPresets, "*") + "*", ProjectPath(ProjectPresets, "*") + "**/*"}, Place: InProject,
-			WrittenBy: "the project plans that copy a preset, after which the project owns it",
-			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as shipped, so an edit shows", Durability: "replaced whole, flushed"},
+			WrittenBy: "the project plans that place a preset: init and preset",
+			Rebuilt:   "no, and they live in the owner's git repository; the lock holds each as placed, so an edit shows and is never overwritten", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectManifest, ""), ProjectPath(ProjectManifest, "**")}, Place: InProject,
 			WrittenBy: "the project plans, or a person", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectReport, "")}, Place: InProject, WrittenBy: "report",
