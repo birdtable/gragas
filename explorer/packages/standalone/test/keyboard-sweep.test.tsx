@@ -1,5 +1,5 @@
-// The twelve views by keyboard (web.accessibility.13), in both themes at 1440
-// and 390 px: Tab reaches every control the page draws, in the document's
+// The twelve views by keyboard (web.accessibility.13), light at 1440 and 390 px
+// and dark at 1440, since only the ring's colour follows the theme: Tab reaches every control the page draws, in the document's
 // order, and goes on past the last, each stop draws the one focus ring, and
 // nothing lies over the control that has focus. Then, with reduced motion asked
 // for, nothing on any view animates or moves (web.accessibility.5). What opens
@@ -21,6 +21,11 @@ import { themes } from "../../core/test/render.tsx";
 import { close, open, views } from "./open-view.tsx";
 
 const widths = [1440, 390] as const;
+const drawings = themes.flatMap((theme) =>
+  widths
+    .filter((width) => theme !== "dark" || width === 1440)
+    .map((width) => ({ theme, width })),
+);
 
 const name = (el: Element | null): string =>
   el === null
@@ -42,6 +47,30 @@ function controls(): HTMLElement[] {
   );
 }
 
+/** Whether an ancestor that clips cuts into the ring, 4 px out from the box. */
+function clipped(el: Element): boolean {
+  const box = el.getBoundingClientRect();
+  for (
+    let at = el.parentElement;
+    at !== null && at !== document.body;
+    at = at.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(at);
+    const edge = at.getBoundingClientRect();
+    const left = edge.left + at.clientLeft;
+    const top = edge.top + at.clientTop;
+    const across =
+      overflowX !== "visible" &&
+      (box.left - 4 < left - 0.5 ||
+        box.right + 4 > left + at.clientWidth + 0.5);
+    const down =
+      overflowY !== "visible" &&
+      (box.top - 4 < top - 0.5 || box.bottom + 4 > top + at.clientHeight + 0.5);
+    if (across || down) return true;
+  }
+  return false;
+}
+
 /** What is wrong with the stop that has focus: its ring, or what covers it. */
 function faults(el: HTMLElement): string[] {
   const out: string[] = [];
@@ -60,6 +89,10 @@ function faults(el: HTMLElement): string[] {
   ) {
     out.push(`no focus ring: ${name(el)}`);
   }
+  if (!seen.checkVisibility({ opacityProperty: true })) {
+    out.push(`not drawn: ${name(el)}`);
+  }
+  if (clipped(seen)) out.push(`ring clipped: ${name(el)}`);
   // The first box: a link that wraps has no text at the middle of its bounds.
   const box = seen.getClientRects()[0];
   const top =
@@ -140,16 +173,14 @@ afterAll(async () => {
 
 describe("by keyboard", () => {
   for (const view of views) {
-    for (const theme of themes) {
-      for (const width of widths) {
-        test(`${view} in ${theme} at ${String(width)}`, async () => {
-          await page.viewport(width, 900);
-          document.documentElement.dataset["theme"] = theme;
-          await open(view);
-          expect(controls().length).toBeGreaterThan(0);
-          expect(await walk()).toEqual([]);
-        });
-      }
+    for (const { theme, width } of drawings) {
+      test(`${view} in ${theme} at ${String(width)}`, async () => {
+        await page.viewport(width, 900);
+        document.documentElement.dataset["theme"] = theme;
+        await open(view);
+        expect(controls().length).toBeGreaterThan(0);
+        expect(await walk()).toEqual([]);
+      });
     }
   }
 
@@ -256,6 +287,26 @@ describe("plants", () => {
       ".plant-bare:focus-visible { outline: none !important }",
     );
     expect(await walk()).toEqual(['no focus ring: button "bare"']);
+  });
+
+  test("a control drawn at no opacity is found", async () => {
+    await planted(
+      <div className="plant-faded">
+        <button type="button">faded</button>
+      </div>,
+      ".plant-faded { opacity: 0 }",
+    );
+    expect(await walk()).toEqual(['not drawn: button "faded"']);
+  });
+
+  test("a ring cut off by its container is found", async () => {
+    await planted(
+      <div className="plant-tight">
+        <button type="button">tight</button>
+      </div>,
+      ".plant-tight { overflow: hidden; inline-size: max-content }",
+    );
+    expect(await walk()).toEqual(['ring clipped: button "tight"']);
   });
 
   test("a control under a bar is found", async () => {
