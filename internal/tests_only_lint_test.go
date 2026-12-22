@@ -13,6 +13,7 @@ import (
 // green. The control is the module with the test file alone, so the lint is running and reading
 // the row.
 func TestATestsOnlyLibraryIsRefusedInAProductFile(t *testing.T) {
+	t.Parallel()
 	tb := table(t)
 	const lib = "github.com/birdtable/go-files"
 	e, ok := tb.Owner(lib + "/trust/trusttest")
@@ -22,6 +23,7 @@ func TestATestsOnlyLibraryIsRefusedInAProductFile(t *testing.T) {
 	use := fmt.Sprintf("import \"%s/trust/trusttest\"\n\nvar _ = trusttest.One\n", lib)
 	for _, pkg := range []string{e.Owner, "internal/host/git"} {
 		t.Run(pkg, func(t *testing.T) {
+			t.Parallel()
 			files := func(product bool) map[string]string {
 				m := map[string]string{
 					".golangci.yml":      lintConfig(t),

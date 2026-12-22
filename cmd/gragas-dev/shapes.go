@@ -222,7 +222,7 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 		return exitFailed
 	}
 	defer func() {
-		if rerr := os.RemoveAll(tmp); rerr != nil {
+		if rerr := removeTree(tmp); rerr != nil {
 			talk.Text(fmt.Sprintf("shapes: the temp folder was not removed: %v\n", rerr))
 		}
 	}()
@@ -483,7 +483,7 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 		return fail(err)
 	}
 	defer func() {
-		if rerr := os.RemoveAll(tmp); rerr != nil {
+		if rerr := removeTree(tmp); rerr != nil {
 			talk.Text(fmt.Sprintf("shapes: the temp folder was not removed: %v\n", rerr))
 		}
 	}()

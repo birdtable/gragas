@@ -59,10 +59,11 @@ func (p PluginTest) Word() Word {
 		case CheckFailed:
 			return Findings
 		case CheckPassed, CheckNotAsked:
-			// Only the evidence checks, C18 to C23, are for an operation the
-			// manifest may leave out; not asked on any other is not a pass.
+			// Only C13, a plan's steps, and the evidence checks, C18 to C23,
+			// are for an operation the manifest may leave out; not asked on
+			// any other is not a pass.
 			switch {
-			case c.Status == CheckNotAsked && (c.N < 18 || c.N > PluginChecks):
+			case c.Status == CheckNotAsked && c.N != 13 && (c.N < 18 || c.N > PluginChecks):
 				notRun = true
 			case c.N >= 1 && c.N <= PluginChecks:
 				seen[c.N] = true

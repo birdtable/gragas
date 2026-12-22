@@ -978,9 +978,16 @@
     {
       "path": "gragas plugin list",
       "state": "built",
-      "positionals": "",
+      "positionals": "[name[@version] --field digest]",
       "context": "both",
-      "flags": null,
+      "flags": [
+        {
+          "name": "field",
+          "type": "string",
+          "default": "",
+          "usage": "print one field of the named plugin alone: digest"
+        }
+      ],
       "exits": [
         {
           "word": "done",

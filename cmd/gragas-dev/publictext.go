@@ -39,7 +39,7 @@ func ghFetch(environ []string) publicTextFetch {
 // publicTextPin is the text of gate/public-text/pin: the commit and the digest of each copy.
 func publicTextPin(sha string, copies map[string][]byte) []byte {
 	var b strings.Builder
-	b.WriteString("# The birdtable/ci commit public-text.yml calls, and the digest of each byte copy of its public-text/ files here.\n")
+	b.WriteString("# The birdtable/ci commit gate/public-text-commit.txt names, and the digest of each byte copy of its public-text/ files here.\n")
 	b.WriteString("# task public-text-patterns writes this file and the copies; nothing is edited by hand.\n")
 	b.WriteString("sha " + sha + "\n")
 	for _, name := range publicTextFiles() {
@@ -49,7 +49,7 @@ func publicTextPin(sha string, copies map[string][]byte) []byte {
 }
 
 // runPublicTextPatterns is `public-text-patterns [--apply] [-C dir]`: it fetches ci's public-text files at the
-// commit .github/workflows/public-text.yml calls and, with --apply, writes the copies and then the pin under
+// commit gate/public-text-commit.txt names and, with --apply, writes the copies and then the pin under
 // gate/public-text, each through Writer.Replace. Both files are fetched, and none is empty, before anything is
 // written; a fetch that fails leaves every copy and the pin as they were and the run red. Without --apply it
 // writes nothing and ends on the line to run.
@@ -67,14 +67,14 @@ func publicTextRun(ctx context.Context, fetch publicTextFetch, args []string, st
 	if err := fl.Parse(args); err != nil || fl.NArg() != 0 {
 		return exitUsage
 	}
-	workflow, err := os.ReadFile(filepath.Join(*dir, ".github", "workflows", "public-text.yml"))
+	commit, err := os.ReadFile(filepath.Join(*dir, filepath.FromSlash(pinned.PublicTextCommitFile)))
 	if err != nil {
 		talk.Text(fmt.Sprintf("public-text-patterns: %v\n", err))
 		return exitFailed
 	}
-	sha, ok := pinned.PublicTextCall(workflow)
+	sha, ok := pinned.PublicTextCommit(commit)
 	if !ok {
-		talk.Text("public-text-patterns: public-text.yml calls no ci commit\n")
+		talk.Text("public-text-patterns: " + pinned.PublicTextCommitFile + " does not name one full commit\n")
 		return exitFailed
 	}
 	copies := map[string][]byte{}

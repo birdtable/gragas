@@ -63,10 +63,11 @@ type Closer interface {
 type presetsUnwritten interface{ PresetsUnwritten() []string }
 
 // An Ending is how a run ends: its closing word, what happened and the next
-// line to run.
+// line to run. Steps is a refusal's fix, one line a step, in place of Next.
 type Ending struct {
 	Word       model.Word
 	What, Next string
+	Steps      []string
 }
 
 // A Host is what the root gives a plan: the screen, the diagnostics, the
@@ -76,6 +77,9 @@ type Host interface {
 	Say(line string)
 	// Diag writes a labelled line to the diagnostics.
 	Diag(label, msg string)
+	// Fault writes why a run failed to the diagnostics, a line for each error
+	// our code joined.
+	Fault(err error)
 	// Die ends a run that cannot go on, and returns its exit code.
 	Die(msg string) int
 	// End draws the lead blocks and the closing word, and returns the exit code.
@@ -160,7 +164,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		show(h, planBlocks(out.Plan))
 		answer, err := h.Ask(ctx, f.Prompt())
 		if err != nil && !errors.Is(err, io.EOF) {
-			return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error()})
+			return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		if !yes(answer) || err != nil {
 			h.SetChanges(wouldWrite(out.Plan))
@@ -196,7 +200,7 @@ func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
 	}
 	answer, err := h.Ask(ctx, "This cannot be taken back. Type the "+p.What+" to go on: ")
 	if err != nil && !errors.Is(err, io.EOF) {
-		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error()}), false
+		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)}), false
 	}
 	if strings.TrimSpace(answer) != p.Name || err != nil {
 		h.SetChanges(wouldWrite(shown))
@@ -361,7 +365,7 @@ func endOutcome(h Host, out coreapi.Outcome) int {
 	case out.Word == model.Done:
 		return h.End(Ending{Word: model.Done, What: "nothing to do"})
 	case out.Refusal != nil:
-		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Next: out.Refusal.Hint()})
+		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Steps: out.Refusal.Steps()})
 	}
 	what := "the run failed"
 	if out.Failure != nil {
@@ -371,9 +375,9 @@ func endOutcome(h Host, out coreapi.Outcome) int {
 		}
 	}
 	if out.Cause != nil {
-		h.Diag("error: ", out.Cause.Error())
+		h.Fault(out.Cause)
 	}
-	return h.End(Ending{Word: model.Failed, What: what})
+	return h.End(Ending{Word: model.Failed, What: what, Steps: model.StepsOf(out.Cause)})
 }
 
 // fileWord is "file" or "files" for n.

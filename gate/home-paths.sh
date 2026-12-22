@@ -62,9 +62,18 @@ while read -r commit; do
 	git -C "$dir" log -1 --no-show-signature --format=%B "$commit" -- >"$work/text"
 	cat_found message "$short" >>"$work/found"
 	# --text and --no-textconv: a .gitattributes that marks a file -diff or names a textconv hides
-	# nothing. A merge is read against its first parent, so what only its resolution adds is read too.
+	# nothing. A merge of two parents is read against git's own merge of them (remerge), so what only
+	# its resolution adds is read, and what it brings in is not: that is origin/main's, or it is a
+	# commit of this range and is read by itself. git merges only two parents again, so a merge of more
+	# is read against its first parent, which also reads all that it brings in. git's manual calls
+	# remerge's output subject to change: gate/home-paths-plants.sh is what holds it to this.
+	parents="$(git -C "$dir" log -1 --no-show-signature --format=%P "$commit" --)"
+	case "$parents" in
+	*" "*" "*) merges=first-parent ;;
+	*) merges=remerge ;;
+	esac
 	git -C "$dir" -c core.quotePath=false log -1 --no-show-signature --format= --patch --unified=0 --inter-hunk-context=0 \
-		--text --no-textconv --no-ext-diff --no-color --no-renames --diff-merges=first-parent \
+		--text --no-textconv --no-ext-diff --no-color --no-renames --diff-merges="$merges" \
 		--src-prefix=a/ --dst-prefix=b/ "$commit" -- >"$work/text"
 	cat_found patch "$short" >>"$work/found"
 done <"$work/commits"
