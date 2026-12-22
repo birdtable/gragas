@@ -10,8 +10,11 @@ What changes
   rule std.errors.2: should to must
   rule std.errors.3: active to retired
 
+Consumer actions
+  none is known: release 1.0.0 ships no changelog.json
+
 What is written where
-  .gragas/waivers.yaml: 0 waivers re-keyed, and 1 redundant waiver kept and
+  .gragas/waivers.json: 0 waivers re-keyed, and 1 redundant waiver kept and
   marked closed
   .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
   of each of its files
