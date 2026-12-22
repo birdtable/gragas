@@ -626,8 +626,9 @@ tasks:
 
   # The tier in three parts for the night's Windows and macOS rows, which together are longer than one job may run (the Linux row
   # runs `release` whole): the tests, the heavy packages' tests, and the checks with the guard and the self-check. Together they are the
-  # members of release-body, none twice and none left out; the budget line of the tier (hatch budget --tier release) wraps none, since it
-  # judges the sum of the rows of a system as one tier, which hatch does not yet.
+  # members of release-body but secrets-full, none twice and none left out: the history it scans is the same on every system, so the
+  # Linux row alone runs it, and push-checks' secrets proves the scan works on the other systems. The budget line of
+  # the tier (hatch budget --tier release) wraps none of the parts, since it judges the sum of the rows of a system as one tier, which hatch does not yet.
   release-tests-part:
     desc: "A part of the release tier: warm, then the tests (test-uncached, gate-tests, pty); the night's ci-release-tests runs it"
     cmds:
@@ -654,7 +655,7 @@ tasks:
       - task: test-heavy
 
   release-checks-part:
-    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names, secrets-full) and the self-check; the night's ci-release-checks runs it"
+    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -675,7 +676,6 @@ tasks:
       - task: full-checks
         vars: {SKIP_UNCHANGED: "0"}
       - task: names
-      - task: secrets-full
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
 
@@ -1634,7 +1634,7 @@ tasks:
         timeout: 30m
 
   secrets-full:
-    desc: gitleaks over every commit of HEAD, and over every tracked file as it is
+    desc: gitleaks over every commit of HEAD, and over every tracked file as it is; the night runs it once, on Linux (ci-release)
     cmds:
       - task: secrets-scan
         vars: {SCAN: HEAD}
