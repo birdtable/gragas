@@ -69,6 +69,9 @@ type RulebookIdentity struct {
 	DocsURL string `json:"docs_url,omitempty"`
 	// ExplorerURL is the base of an explorer the owner hosts. Display only.
 	ExplorerURL string `json:"explorer_url,omitempty"`
+	// DocsProfile names the docs profile taken when none is asked for, "" for
+	// none.
+	DocsProfile string `json:"docs_profile,omitempty"`
 	// Extends is the parent at a pin, for an overlay.
 	Extends *Extends `json:"extends,omitempty"`
 	// Imports are the parts taken by name from other rulebooks.

@@ -880,6 +880,7 @@
     }
   ],
   "identity": {
+    "docs_profile": "markdown",
     "docs_url": "https://example.com/fixture-base/",
     "explorer_url": "https://example.org/fixture-base/explorer/",
     "extends": {

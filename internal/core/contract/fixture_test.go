@@ -153,7 +153,6 @@ func notInTheFixture() map[string]string {
 		"copy_threshold_rows":                 "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
 		"agents_max_file_bytes":               "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
 		"review_max_file_bytes":               "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"docs_profile":                        "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
 		"no_pair":                             "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
 		"pair_path_bad":                       "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
 		"project_checks":                      "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",

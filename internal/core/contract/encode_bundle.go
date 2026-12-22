@@ -516,6 +516,10 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 		u := mc.URL(id.ExplorerURL)
 		out.ExplorerURL = &u
 	}
+	if id.DocsProfile != "" {
+		s := mc.Slug(id.DocsProfile)
+		out.DocsProfile = &s
+	}
 	if e := id.Extends; e != nil {
 		out.Extends = &mc.RulebookExtends{Rulebook: mc.Text(e.Rulebook), Version: mc.Semver(e.Version), ContentHash: mc.ContentHashOrEmpty(e.ContentHash)}
 		if model.PortableSource(e.Source) {

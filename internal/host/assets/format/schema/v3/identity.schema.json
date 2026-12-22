@@ -23,6 +23,7 @@
     "language": {"$ref": "common.schema.json#/$defs/language", "description": "the authoritative language"},
     "docs_url": {"$ref": "common.schema.json#/$defs/url", "description": "the base URL of the published pages"},
     "explorer_url": {"$ref": "common.schema.json#/$defs/url", "description": "optional: the base URL of an explorer the owner hosts"},
+    "docs_profile": {"$ref": "common.schema.json#/$defs/slug", "description": "optional: the docs profile taken when none is asked for, a name as gragas docs --profile takes one"},
     "extends": {
       "type": "object",
       "additionalProperties": false,
