@@ -7,7 +7,8 @@ import "github.com/birdtable/gragas/internal/port"
 // gives each rule its status and strength and what its bindings make of it:
 // enforced when a binding is not off, off when every binding is, and
 // unenforced when it has none. rules_in_force is the rules that are active or
-// on trial, and a proposed or retired rule is in no view of what applies.
+// on trial; the views of what applies read it, so a proposed or retired rule is
+// in none of them.
 func StandingDefinitions() []port.Definition {
 	return []port.Definition{
 		{Name: "rule_standing", Query: `SELECT r.rule_id, r.status, r.strength,
