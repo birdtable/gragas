@@ -5,20 +5,20 @@ package trust
 // folder a live run holds never is, however old it is. The lock is go-files'
 // (lock.TakeIn), a file beside the folder named as the folder with lockSuffix;
 // the system drops it when its holder ends, killed or not. It is taken before
-// the folder is given its name, so a folder is under its name only while its
-// run holds it, or after its run was killed.
+// the folder is made and let go after the folder is removed, so a folder whose
+// lock is free is one a killed run left, whenever another run looks.
 //
 // A folder with no lock file beside it is one an older gragas made, which took
 // no lock: nothing says whether its run is alive, so it is left.
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/go-files/confine"
@@ -26,25 +26,21 @@ import (
 )
 
 const (
-	// pendingPrefix starts the name of a folder made but not yet given its own
-	// name, before its lock is taken.
-	pendingPrefix = "new-"
 	// lockSuffix ends the name of a folder's lock file. A folder's name ends in
 	// the random tail, so no folder's name is a lock file's.
 	lockSuffix = ".lock"
-	// tailDigits is how many lower-case hex digits confine.MkdirFresh ends a
-	// name with.
+	// tailDigits is how many lower-case hex digits end a folder's name.
 	tailDigits = 16
-	// makeTries is how many folders makeHeld makes before it gives up, and how
-	// often a sweep tries one lock. Another run's sweep is in the way only for
-	// the few calls between a folder's make and its lock, or between two sweeps'
-	// steps on one lock file, so a second try is rare.
+	// makeTries is how many names makeHeld tries before it gives up, and how
+	// often a sweep looks at one lock file. A sweep is in the way of a make only
+	// between the system's make of the lock file and its lock, two calls one
+	// after the other, so a second try is rare.
 	makeTries = 16
 )
 
 // FreshFolder makes a folder of its own for one use in the account's own temp
 // folder for gragas-work (appdirs.Temp, <temp>/gragas-work-<uid> on Unix),
-// fresh, at mode 0700 (confine.MkdirFresh), named prefix and a random tail,
+// fresh, at mode 0700 (confine.MkdirPrivate), named prefix and a random tail,
 // kept apart from the folders of apart. It is not in the folder of the Homes
 // and the stable tmp, so a work tree made in it is not inside the folder
 // StableTemp, RunHome and SweepHomes keep apart from that tree.
@@ -56,12 +52,10 @@ const (
 // them, and no folder a live run holds. A folder that cannot be taken away
 // stays for a later call and fails no caller that gets its own folder: it is
 // said only beside the error of a call that does not. A prefix that starts as
-// a Home's or as a pending folder's is refused.
+// a Home's is refused.
 func FreshFolder(apart []string, prefix string) (dir string, remove func() error, err error) {
-	for _, taken := range []string{homePrefix, pendingPrefix} {
-		if strings.HasPrefix(prefix, taken) {
-			return "", nil, fmt.Errorf("a fresh folder named %q would be swept as another kind: its prefix starts %q", prefix, taken)
-		}
+	if strings.HasPrefix(prefix, homePrefix) {
+		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
 	}
 	parent, root, err := accountRoot(workApp, apart)
 	if err != nil {
@@ -73,29 +67,22 @@ func FreshFolder(apart []string, prefix string) (dir string, remove func() error
 		return "", nil, errors.Join(err, swept, root.Close())
 	}
 	return filepath.Join(parent, name), func() error {
-		return errors.Join(drop(root, name, held), root.Close())
+		return errors.Join(drop(root, name, held.Release), root.Close())
 	}, nil
 }
 
-// makeHeld makes a fresh folder in root and answers its name, prefix and a
-// random tail, and its lock, held. A sweep that finds the folder before its
-// lock is taken may take that lock, and the folder with it, even while
-// confine.MkdirFresh still looks at what it made: another is made then,
-// makeTries at most, so a sweep beside it fails no caller. take is hold, which a
-// test wraps to sweep at that moment.
+// makeHeld takes the lock of a name no run has used, prefix and a random tail,
+// and makes the folder of that name under it, and answers the name and the
+// lock, held. A sweep that comes between the two finds the lock held. One that
+// sees the new lock file before this run has locked it may lock it first: no
+// folder is there yet, and another name is tried, makeTries at most. take is
+// hold, which a test wraps to sweep beside it.
 func makeHeld(root *os.Root, prefix string, take func(root *os.Root, name string) (*lock.Lock, error)) (name string, held *lock.Lock, err error) {
 	for range makeTries {
-		var made *os.Root
-		var pending string
-		made, pending, err = confine.MkdirFresh(root, pendingPrefix+prefix)
-		if err != nil {
-			err = fmt.Errorf("make fresh folder: %w", err)
-			continue
+		name = prefix + randomTail()
+		if _, err := confine.Portable(name + lockSuffix); err != nil {
+			return "", nil, fmt.Errorf("name fresh folder: %w", err)
 		}
-		if err := made.Close(); err != nil {
-			return "", nil, errors.Join(err, confine.RemoveAllOwned(root, pending))
-		}
-		name = strings.TrimPrefix(pending, pendingPrefix)
 		held, err = take(root, name)
 		if err == nil {
 			return name, held, nil
@@ -104,75 +91,109 @@ func makeHeld(root *os.Root, prefix string, take func(root *os.Root, name string
 	return "", nil, err
 }
 
-// hold takes the lock of the pending folder of name and gives the folder its
-// name. On an error the pending folder is removed and no lock is held.
+// randomTail is 64 bits from crypto/rand, in tailDigits lower-case hex digits,
+// as confine.MkdirFresh ends a name. The folder it names is this account's
+// alone (accountRoot), so nobody else can have put one there first.
+func randomTail() string {
+	var b [tailDigits / 2]byte
+	_, _ = rand.Read(b[:]) // it does not fail: a system with no random bytes ends the program
+	return hex.EncodeToString(b[:])
+}
+
+// hold takes the lock of name, then makes its folder, private
+// (confine.MkdirPrivate). On an error no lock is held and no folder is left.
 func hold(root *os.Root, name string) (*lock.Lock, error) {
 	held, err := lock.TakeIn(root, name+lockSuffix, "")
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("take the lock of fresh folder %s: %w", name, err), confine.RemoveAllOwned(root, pendingPrefix+name))
+		return nil, fmt.Errorf("take the lock of fresh folder %s: %w", name, err)
 	}
-	if err := confine.RenameNoReplace(root, pendingPrefix+name, name); err != nil {
-		return nil, errors.Join(fmt.Errorf("name fresh folder %s: %w", name, err), drop(root, name, held))
+	made, err := confine.MkdirPrivate(root, name)
+	if err == nil {
+		err = made.Close()
+	}
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("make fresh folder %s: %w", name, err), drop(root, name, held.Release))
 	}
 	return held, nil
 }
 
-// drop removes the folder name, pending or named, then lets its lock held go,
-// then removes the lock file: the folder is gone before another run can take
-// the lock, and a held file cannot be removed on every system. The folder is
-// this account's own, and a program in it may have left a folder read-only, so
-// it is removed as a Home is (confine.RemoveAllOwned), no link followed. When
-// the folder cannot be removed its lock file stays, so a later sweep finds it.
-func drop(root *os.Root, name string, held *lock.Lock) error {
-	err := errors.Join(
-		confine.RemoveAllOwned(root, pendingPrefix+name),
-		confine.RemoveAllOwned(root, name),
-		held.Release(),
-	)
-	if err != nil {
-		return fmt.Errorf("remove fresh folder %s: %w", name, err)
+// drop removes the folder name, then its lock file, and lets its lock go, by
+// release. The folder is this account's own, and a program in it may have left
+// a folder read-only, so it is removed as a Home is (confine.RemoveAllOwned),
+// no link followed. When it cannot be removed its lock file stays, so a later
+// sweep finds it.
+//
+// The lock file is removed while the lock is held, so no run can win the lock
+// of a file that is about to go and hold a folder with no lock file beside it,
+// whose name a sweep would then lock anew. A system that removes no file a
+// process has open refuses that, and there the lock is let go first: a run that
+// has the file open by then keeps it, by the same rule, and it is that run's.
+func drop(root *os.Root, name string, release func() error) error {
+	if err := confine.RemoveAllOwned(root, name); err != nil {
+		return errors.Join(fmt.Errorf("remove fresh folder %s: %w", name, err), release())
 	}
-	if err := confine.Remove(root, name+lockSuffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	removed := gone(root.Remove(name + lockSuffix))
+	if err := release(); err != nil {
+		return fmt.Errorf("let go of the lock of fresh folder %s: %w", name, err)
+	}
+	if removed == nil {
+		return nil
+	}
+	if err := gone(confine.Remove(root, name+lockSuffix)); err != nil && !inUse(root, name) {
 		return fmt.Errorf("remove the lock file of fresh folder %s: %w", name, err)
 	}
 	return nil
 }
 
+// gone is err, the answer of a removal, or nil where nothing was there.
+func gone(err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// inUse reports whether another run holds the lock of name.
+func inUse(root *os.Root, name string) bool {
+	held, err := lock.TakeIn(root, name+lockSuffix, "")
+	if err == nil {
+		err = held.Release()
+	}
+	return lock.IsHeld(err)
+}
+
 // sweepLeft takes away what killed runs left in root: each folder with a lock
-// file, each pending folder, and each lock file whose folder is gone, where the
-// lock can be taken. A lock that is held is a live run's, and its folder stays.
-// One that cannot be taken away does not keep the others.
+// file, and each lock file whose folder is gone, where the lock can be taken. A
+// lock that is held is a live run's, and its folder stays. One that cannot be
+// taken away does not keep the others.
 func sweepLeft(root *os.Root) error {
 	entries, err := entriesOf(root)
 	if err != nil {
 		return err
 	}
-	names := map[string]bool{}
 	for _, e := range entries {
 		if name, ok := strings.CutSuffix(e.Name(), lockSuffix); ok && e.Type().IsRegular() && isFresh(name) {
-			names[name] = true
+			err = errors.Join(err, takeAway(root, name))
 		}
-		if name, ok := strings.CutPrefix(e.Name(), pendingPrefix); ok && e.IsDir() && isFresh(name) {
-			names[name] = true
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(names)) {
-		err = errors.Join(err, takeAway(root, name))
 	}
 	return err
 }
 
 // takeAway removes the folder name and its lock file, unless a live run holds
-// the lock. Another run that removes the lock file between this one's open and
-// its lock makes the take fail with no run holding it: it is tried again,
-// makeTries at most.
+// the lock. Where the lock file is gone, the run that removed it took the
+// folder first, and nothing is left to do. One removed between this run's open
+// and its lock makes the take fail with no run holding it: it is looked at
+// again, makeTries at most.
 func takeAway(root *os.Root, name string) error {
 	var err error
 	for range makeTries {
+		if _, err := root.Lstat(name + lockSuffix); errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		var held *lock.Lock
 		held, err = lock.TakeIn(root, name+lockSuffix, "")
 		if err == nil {
-			return drop(root, name, held)
+			return drop(root, name, held.Release)
 		}
 		if lock.IsHeld(err) {
 			return nil
@@ -182,8 +203,8 @@ func takeAway(root *os.Root, name string) error {
 }
 
 // isFresh reports whether name is one makeHeld gives a folder: it ends in the
-// random tail and does not start as a pending folder's.
+// random tail.
 func isFresh(name string) bool {
 	at := len(name) - tailDigits
-	return at >= 0 && !strings.HasPrefix(name, pendingPrefix) && strings.Trim(name[at:], "0123456789abcdef") == ""
+	return at >= 0 && strings.Trim(name[at:], "0123456789abcdef") == ""
 }
