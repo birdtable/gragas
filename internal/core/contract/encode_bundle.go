@@ -518,6 +518,9 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 	}
 	if e := id.Extends; e != nil {
 		out.Extends = &mc.RulebookExtends{Rulebook: mc.Text(e.Rulebook), Version: mc.Semver(e.Version), ContentHash: mc.ContentHashOrEmpty(e.ContentHash)}
+		if model.PortableSource(e.Source) {
+			out.Extends.Source = mc.Text(e.Source)
+		}
 	}
 	out.Imports = mapped(id.Imports, func(i model.Import) mc.RulebookImports {
 		return mc.RulebookImports{

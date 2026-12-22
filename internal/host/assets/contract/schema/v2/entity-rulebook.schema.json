@@ -109,6 +109,11 @@
               "x-introduced": "1.0",
               "x-decides": "the content hash the parent's release must have, so whether the fetched parent is accepted",
               "default": ""
+            },
+            "source": {
+              "$ref": "common.schema.json#/$defs/text",
+              "x-introduced": "2.0",
+              "x-decides": "where the parent's release is fetched from"
             }
           }
         },
