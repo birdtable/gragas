@@ -219,7 +219,7 @@ func TestAFolderALiveRunHoldsIsNotTakenAway(t *testing.T) {
 // Risk: a sweep that is right and that nothing runs.
 func TestFreshFolderTakesAwayWhatAKilledRunLeft(t *testing.T) {
 	t.Parallel()
-	one, removeOne, err := FreshFolder(nil, "gragas-test-")
+	one, removeOne, err := FreshFolder(nil, nil, "gragas-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestFreshFolderTakesAwayWhatAKilledRunLeft(t *testing.T) {
 	if err := killed.Release(); err != nil { // as the system lets a killed run's go
 		t.Fatal(err)
 	}
-	_, removeTwo, err := FreshFolder(nil, "gragas-test-")
+	_, removeTwo, err := FreshFolder(nil, nil, "gragas-test-")
 	if err != nil {
 		t.Fatal(err)
 	}

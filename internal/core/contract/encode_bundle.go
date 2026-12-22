@@ -231,23 +231,18 @@ func (w *bundleWriter) derived(doc *mc.BundleDocument) {
 	}
 }
 
-// health is the seven numbers in the contract's shape. A number with no value
-// has no place in it: it is refused, naming the number and its reason, and
-// never written as 0.
+// health is the seven numbers in the contract's shape, each with its value or
+// the reason it has none, never 0 for an absent one. A set that is not the
+// seven is refused, naming each number it is refused over.
 func (w *bundleWriter) health() *mc.Health {
-	if len(w.b.Health) == 0 {
-		w.refuse("the health numbers, of which the bundle holds none")
+	if faults := healthFaults(w.b.Health); len(faults) > 0 {
+		for _, f := range faults {
+			w.refuse("%s", f)
+		}
 		return nil
 	}
-	h := &mc.Health{}
-	for _, n := range w.b.Health {
-		if n.Value == nil {
-			w.refuse("the health number %s, which has no value (%s)", n.Name, n.Reason)
-			continue
-		}
-		h.Numbers = append(h.Numbers, mc.HealthNumbers{Name: mc.Slug(n.Name), Value: *n.Value})
-	}
-	return h
+	h := healthOf(w.b.Health)
+	return &h
 }
 
 func (w *bundleWriter) terms() []mc.Term {

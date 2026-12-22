@@ -163,7 +163,7 @@ func TestRenderWritesTheStaleFilesOnceAndIsSafeTwice(t *testing.T) {
 	t.Parallel()
 	dir := copyRepo(t)
 	want := read(t, dir, "docs/layers.md")
-	if err := os.WriteFile(filepath.Join(dir, "docs/layers.md"), []byte("by hand\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "docs", "layers.md"), []byte("by hand\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	code, out, errs := do("layers", "-C", dir)
@@ -195,7 +195,7 @@ func TestRefusals(t *testing.T) {
 		}
 	}
 	nolint := copyRepo(t)
-	if err := os.Remove(filepath.Join(nolint, "presets/golangci-lint/golangci.yml")); err != nil {
+	if err := os.Remove(filepath.Join(nolint, "presets", "golangci-lint", "golangci.yml")); err != nil {
 		t.Fatal(err)
 	}
 	escape := t.TempDir()
@@ -356,7 +356,7 @@ func TestTheDecisionKeysAreReadByLayersCheckToo(t *testing.T) {
 		}
 		plant = strings.Replace(plant, c.from, c.to, 1)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "gate/shared.yaml"), []byte(plant), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "gate", "shared.yaml"), []byte(plant), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, errs := do("layers", "--check", "-C", dir); code != exitDone {

@@ -199,7 +199,7 @@ func TestAFolderNamedWithASpaceOrANewlineIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A system that cannot hold a newline in a name cannot hold the plant.
-	if err := os.Mkdir(filepath.Join(dir, "A\nB"), 0o750); err == nil {
+	if err := os.Mkdir(filepath.Join(dir, "A"+"\nB"), 0o750); err == nil {
 		if _, err := treepin.Sum(dir); err == nil {
 			t.Fatal("a folder named with a newline passed")
 		}

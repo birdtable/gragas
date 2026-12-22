@@ -21,7 +21,10 @@ import (
 //     member of another JSON type than its field;
 //  5. the history's two copies of a status: a step that carries a status
 //     and whose after.status is not the same string (one fact, contract 1.3) is refused,
-//     naming the step's number and no other data.
+//     naming the step's number and no other data;
+//  6. the health of the bundle, and of its release where that carries one:
+//     each of the seven numbers once, with its value or a reason of its own,
+//     exactly one of them, naming the number refused.
 //
 // A bundle in a newer major is *NotReady, and so is one in a newer minor of
 // this major: the model type holds the fields of the contract this engine
@@ -55,6 +58,14 @@ func ReadBundle(data []byte, s Schemas) (mc.BundleDocument, error) {
 	}
 	if n, bad := splitStatus(out.History); bad {
 		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: fmt.Sprintf("history step %d records two statuses", n)}
+	}
+	if why := readHealthFault(out.Health); why != "" {
+		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "its health holds " + why}
+	}
+	if h := out.Release.Health; h != nil {
+		if why := readHealthFault(*h); why != "" {
+			return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "its release's health holds " + why}
+		}
 	}
 	return out, nil
 }

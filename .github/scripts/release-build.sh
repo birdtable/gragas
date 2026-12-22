@@ -58,14 +58,23 @@ case "${1:-}" in
     CGO_CFLAGS="-O2 -ffile-prefix-map=$root=."
     CGO_CXXFLAGS="-O2 -ffile-prefix-map=$root=."
     export SOURCE_DATE_EPOCH ZERO_AR_DATE CGO_ENABLED CGO_CFLAGS CGO_CXXFLAGS
+    # With cgo, Apple's linker takes the timestamps and paths of the objects into the UUID it writes, so two
+    # builds of one commit differ. Go writes its own over it only when it has a value, and -buildid= gives it
+    # none (Go 1.27.5, cmd/link: main.go:302 and macho_update_uuid.go). So on darwin -B gives one, the same in
+    # both builds and another for each release, and Go signs the binary after it.
+    uuid=""
     case "$here" in
       linux_*) ext="-Wl,--build-id=none"; ldd --version | sed -n 1p ;; # sed reads it all: head leaves early, and pipefail reds ldd's SIGPIPE
-      darwin_*) ext="" ;;
+      darwin_*)
+        ext=""
+        id=$(printf '%s' "v$VERSION $(git rev-parse HEAD) $here" | shasum -a 256)
+        uuid="-B 0x${id:0:32}"
+        ;;
       windows_*) ext="-Wl,--no-insert-timestamp" ;;
     esac
     out=".tools/engine/$here/gragas$(go env GOEXE)"
     go build -trimpath -buildvcs=false \
-      -ldflags "-buildid= -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
+      -ldflags "-buildid= $uuid -X main.version=v$VERSION -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
       -o "$out" ./cmd/gragas
     # Started once, on its own system: a binary the system will not load is red here, on a dry run as on
     # a tag, before anything is archived or published.

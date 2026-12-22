@@ -1,0 +1,9 @@
+kind: Changed
+body: >-
+  **The contract of the bundle and the report is version 2.0, and a document of 1.x is not read.** This is not
+  the contract plugins are built for, which has a number of its own. `format` stands at the top level of the
+  bundle and the report, where it was inside `versions`. The content hash of a parent or an imported release
+  is `t2:` and 64 hex digits. A proof result can have the reason `tool failed`. Consumer action: a program
+  that reads a bundle or a report takes `format` from its new place and accepts `contract` 2.x. Make an old
+  document again with this version.
+time: 2026-12-22T07:06:00.00000Z
