@@ -80,7 +80,7 @@ func TestFetchReadsTheWithdrawnListAndKeepsItInTheStateFile(t *testing.T) {
 		wd.Release == nil || wd.Release.Date != "2026-11-20" || wd.Release.Reason != "a rule that refuses good code" {
 		t.Errorf("FetchAt withdrawn = %+v; want 1.0.0 withdrawn, read live today", wd)
 	}
-	if s := stateIn(t, w); !strings.Contains(s, "2026-11-22") || !strings.Contains(s, "- 1.0.0") {
+	if s := stateIn(t, w); !strings.Contains(s, "2026-11-22") || !strings.Contains(s, `"1.0.0"`) {
 		t.Errorf("state file = %q; want today's fetch and 1.0.0 withdrawn", s)
 	}
 	none := pinnedWorld(t, "")
@@ -198,7 +198,7 @@ func TestFetchKeepsTheArchiveAndRefusesAListThatTakesItBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	kept := stateIn(t, w)
-	if !strings.Contains(kept, "successor: \"https://example.com/next.git\"\n      date: \"2026-11-21\"") {
+	if !strings.Contains(kept, `"archived":{"date":"2026-11-21","successor":"https://example.com/next.git"}`) {
 		t.Fatalf("state file = %q; want the archive kept", kept)
 	}
 	w.CommitTip(bookFrom, "withdrawn.yaml", listOf100)

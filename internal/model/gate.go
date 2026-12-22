@@ -43,6 +43,9 @@ const (
 	// The merge keeps both lines, and which value the rulebook holds is only
 	// what git kept of the file (A38).
 	GateDiverged GateKind = "lifecycle field moved two ways"
+	// GateUnrecorded is a rule added or gone, a field of a rule or a release
+	// of the withdrawn list that the history's entries do not account for.
+	GateUnrecorded GateKind = "change with no entry"
 	// GatePin is a parent or import pin that changed since the merge base
 	// with no upgrade entry (S64).
 	GatePin GateKind = "pin changed without its upgrade entry"
@@ -104,7 +107,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about
@@ -225,6 +228,9 @@ const (
 	// manager installs one in, or one not installed yet. It says that no
 	// installed file was held to the lock.
 	GateNoBuildInstalled GateKind = "no-build-installed"
+	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
+	// still in the project and no longer read.
+	GateUnreadRecord GateKind = "unread-record"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -233,7 +239,7 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled}
+		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -344,7 +350,8 @@ type ProjectCheck struct {
 type OwnWord string
 
 const (
-	// OwnAdded is an entry the release does not have, or has off.
+	// OwnAdded is an entry the release does not have, or has off, or one more
+	// of an entry it has.
 	OwnAdded OwnWord = "added"
 	// OwnDiffers is one the release has with another severity, value or
 	// options.

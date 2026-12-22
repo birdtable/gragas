@@ -385,6 +385,11 @@ func TestAProjectsYesIsALineOfItsHistoryWithNoLifecycle(t *testing.T) {
 	if err != nil || second.Before == "" || !strings.Contains(string(second.Data), `"number":2`) || !strings.Contains(string(second.Data), `"previous":"sha256:`) {
 		t.Errorf("the second project line = %+v (%v), want number 2 naming the first", second, err)
 	}
+	// a project in a folder of its repository keeps its own
+	below, err := ProjectRecord(p.Tree, p.Schema, root, "services/api", e)(y)
+	if err != nil || below.Path != "services/api/"+ProjectHistoryFile || string(below.Data) != want {
+		t.Errorf("the line of a project in a folder = %+v (%v), want its first line in the folder's own history", below, err)
+	}
 	if _, err := recordWorld(t, "", Entry{Kind: "init", Entity: "release:fixture-parent@0.9.0"})(y); err == nil || !strings.Contains(err.Error(), "no lifecycle field") {
 		t.Errorf("a rulebook line with no lifecycle gave %v, want it refused", err)
 	}

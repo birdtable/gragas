@@ -15,7 +15,7 @@
 | `gragas check` | Check a project against its rules, or a rulebook against its gate |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date |
 | `gragas baseline` | Record today's findings so only new ones fail |
-| `gragas upgrade` | Show the plan of moving a project to a newer release of its rulebook |
+| `gragas upgrade` | Move a project to a newer release of its rulebook |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |
 | `gragas help` | Show the help of a command |

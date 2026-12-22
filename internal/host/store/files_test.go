@@ -35,7 +35,7 @@ func countOf(t *testing.T, rb port.Rulebook, table string) int64 {
 
 func TestTheFilesOfTheTablesLoadAsRows(t *testing.T) {
 	t.Parallel()
-	rb, err := New(fileOf()).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, []model.StoreFile{
+	rb, err := New(fileOf(), nil).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`{"parent_id":"p2"}`+"\n"),
 		file("children.jsonl", `{"child_id":"c1","parent_id":"p1","kind":"a","place":null}`+"\n"+`{"child_id":"c2","parent_id":"p2","kind":"b"}`+"\n"),
 	})
@@ -50,7 +50,7 @@ func TestTheFilesOfTheTablesLoadAsRows(t *testing.T) {
 
 func TestATableWithNoFileIsEmpty(t *testing.T) {
 	t.Parallel()
-	rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+	rb, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
 	})
 	if err != nil {
@@ -67,7 +67,7 @@ func TestAFileNoTableNamesIsRefusedAndLeavesNoRow(t *testing.T) {
 	for _, name := range []string{"notes.jsonl", "sub/children.jsonl", "parents.json"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+			_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 				file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
 				file(name, `{"parent_id":"p2"}`+"\n"),
 			})
@@ -80,7 +80,7 @@ func TestAFileNoTableNamesIsRefusedAndLeavesNoRow(t *testing.T) {
 
 func TestABadLineRefusesTheLoadNamingTheFileAndTheLine(t *testing.T) {
 	t.Parallel()
-	_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+	_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`{"parent_id":7}`+"\n"),
 	})
 	var line *jsonl.LineError
@@ -92,7 +92,7 @@ func TestABadLineRefusesTheLoadNamingTheFileAndTheLine(t *testing.T) {
 
 func TestARowThatBreaksATableRuleRefusesTheLoad(t *testing.T) {
 	t.Parallel()
-	_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+	_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`{"parent_id":"p1"}`+"\n"),
 	})
 	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), "line 2") {
@@ -102,7 +102,7 @@ func TestARowThatBreaksATableRuleRefusesTheLoad(t *testing.T) {
 
 func TestAKeyThatNamesNoRowStillRefusesAfterTheLoad(t *testing.T) {
 	t.Parallel()
-	_, err := New(fileOf()).Load(t.Context(), testTables(), []port.TableCheck{danglingParent()}, nil, []model.StoreFile{
+	_, err := New(fileOf(), nil).Load(t.Context(), testTables(), []port.TableCheck{danglingParent()}, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
 		file("children.jsonl", `{"child_id":"c1","parent_id":"nobody","kind":"a"}`+"\n"),
 	})
@@ -113,7 +113,7 @@ func TestAKeyThatNamesNoRowStillRefusesAfterTheLoad(t *testing.T) {
 
 func TestTwoFilesOfOneNameAreRefused(t *testing.T) {
 	t.Parallel()
-	_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+	_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"),
 		file("parents.jsonl", `{"parent_id":"p2"}`+"\n"),
 	})
@@ -145,7 +145,7 @@ func TestARowThatSetsAnIdentityColumnIsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := New(files).Load(t.Context(), identityTables(), nil, nil, []model.StoreFile{file("events.jsonl", data)})
+			_, err := New(files, nil).Load(t.Context(), identityTables(), nil, nil, []model.StoreFile{file("events.jsonl", data)})
 			if !errors.Is(err, port.ErrRulebookRefused) || !errors.Is(err, load.ErrColumnType) || !strings.Contains(err.Error(), "event_id") {
 				t.Fatalf("Load = %v, want a refusal wrapping ErrColumnType and naming event_id", err)
 			}
@@ -155,7 +155,7 @@ func TestARowThatSetsAnIdentityColumnIsRefused(t *testing.T) {
 
 func TestIdentityRowsThatLeaveTheColumnOutAreNumbered(t *testing.T) {
 	t.Parallel()
-	rb, err := New(map[string]string{"events": "events.jsonl"}).Load(t.Context(), identityTables(), nil, nil,
+	rb, err := New(map[string]string{"events": "events.jsonl"}, nil).Load(t.Context(), identityTables(), nil, nil,
 		[]model.StoreFile{file("events.jsonl", `{"what":"x"}`+"\n"+`{"what":"y"}`+"\n")})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -205,7 +205,7 @@ func TestALoadWithACancelledContextAnswersTheContextNotTheRefusal(t *testing.T) 
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := New(fileOf()).Load(ctx, testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", `{"parent_id":"p1"}`+"\n")})
+	_, err := New(fileOf(), nil).Load(ctx, testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", `{"parent_id":"p1"}`+"\n")})
 	if !errors.Is(err, context.Canceled) || errors.Is(err, port.ErrRulebookRefused) {
 		t.Fatalf("Load = %v, want context.Canceled and no refusal", err)
 	}
@@ -213,7 +213,7 @@ func TestALoadWithACancelledContextAnswersTheContextNotTheRefusal(t *testing.T) 
 
 func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
 	t.Parallel()
-	rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", `{"parent_id":"p1"}`+"\n")})
+	rb, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", `{"parent_id":"p1"}`+"\n")})
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
 
 func TestALineThatIsNotJSONIsRefusedNamingTheFile(t *testing.T) {
 	t.Parallel()
-	_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
+	_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{
 		file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`not json at all`+"\n"),
 	})
 	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"parents.jsonl"`) {
@@ -253,7 +253,7 @@ func TestALineWithACarriageReturnOrBadUTF8IsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := New(fileOf()).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", data)})
+			_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, []model.StoreFile{file("parents.jsonl", data)})
 			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `"parents.jsonl"`) {
 				t.Fatalf("Load = %v, want a refusal naming parents.jsonl", err)
 			}

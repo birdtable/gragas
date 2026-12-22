@@ -11,13 +11,17 @@ What changes
   rule std.errors.3: active to retired
 
 What is written where
-  nothing: this build plans an upgrade and does not apply it yet
+  .gragas/waivers.yaml: 0 waivers re-keyed, and 1 redundant waiver kept and
+  marked closed
+  .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
+  of each of its files
+  .gragas/history.jsonl: one line for this yes
 
 Re-keyed or orphaned
-  waiver w-1 of std.errors.3 for internal/legacy: redundant: std.errors.3 is
-  retired in 1.0.0
+  waiver w-1 of std.errors.3 for internal/legacy: redundant, and closed:
+  std.errors.3 is retired in 1.0.0
+This was a dry run and nothing was changed. Add --apply to make these changes.
 
-  declined   nothing was changed: this build shows the plan and does not apply
-  it
-    gragas status
+  declined   nothing was changed
+    gragas upgrade --apply
 --- stderr
