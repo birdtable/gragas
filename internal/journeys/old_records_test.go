@@ -60,3 +60,23 @@ func TestAnOldStateFileIsNamedAsALeftover(t *testing.T) {
 	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 0,
 		".gragas/state.yaml", "is left over")
 }
+
+// TestAnOldManifestIsNamed: check gives a finding for each manifest.yaml, the
+// root's and a package's, and explain of a path below one says so in place of
+// answering with what is above it.
+// Risk: a package's own parts and rules stop holding without a word.
+func TestAnOldManifestIsNamed(t *testing.T) {
+	t.Parallel()
+	dir, env := oldRecord(t, "manifest.yaml")
+	below := filepath.Join(dir, "lib", ".gragas")
+	if err := os.MkdirAll(below, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(below, "manifest.yaml"), []byte("\tnot: [read\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 1,
+		".gragas/manifest.yaml", "lib/.gragas/manifest.yaml", "is not read any more", "lib/.gragas/manifest.json")
+	ends(t, "explain below a package", run(t, dir, env, "explain", "lib/main.go"), 3, "lib/.gragas/manifest.yaml", "is not read any more")
+	ends(t, "explain below the root", run(t, dir, env, "explain", "main.go"), 3, ".gragas/manifest.yaml", "is not read any more")
+}

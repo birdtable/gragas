@@ -173,6 +173,9 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
+	if out, err = oldManifestChecks(ctx, p.Tree, repo, l, ask, out); err != nil {
+		return model.ProjectCheck{}, err
+	}
 	if engineRow != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: engineRow})
 	}

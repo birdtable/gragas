@@ -146,6 +146,9 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	case err != nil:
 		return nil, false, fmt.Errorf("read what applies to %s: %w", rel, err)
 	}
+	if err := oldManifestAbove(r.p.Tree, r.l, r.ask.Files.Manifest, rel); err != nil {
+		return nil, false, err
+	}
 	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
 		return nil, false, err
