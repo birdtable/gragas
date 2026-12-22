@@ -63,12 +63,13 @@ func closePresetPlugins(by map[string]port.Plugin) error {
 // generatePresets is the preset files of book as a whole: the one place the
 // presets are made, which presetFiles (the files a run writes) and presetsOf
 // (what a rule change would write) both take their files from. Every file is
-// written by the Preset of the plugin that serves its tool: a
+// written by the Preset of the plugin that serves its tool, over the bindings
+// that chain, the book's own as its check derives it, does not withhold: a
 // tool no plugin serves has none, and presetFiles refuses a book that binds
 // one. The files are in the order of the tool and path, and the notes are those
 // of the entries the plugins were not given (link.Shippable).
-func generatePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, served map[string]port.Plugin) (link.Generated, error) {
-	files, notes, err := pluginPresetFiles(ctx, p, root, book, served)
+func generatePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) (link.Generated, error) {
+	files, notes, err := pluginPresetFiles(ctx, p, root, book, chain, served)
 	if err != nil {
 		return link.Generated{}, err
 	}
@@ -79,10 +80,10 @@ func generatePresets(ctx context.Context, p port.Ports, root model.Root, book mo
 	return link.Generated{Files: files, Notes: notes}, nil
 }
 
-// shippableBy is link.Shippable over the book for the tools of served, with the
-// targets each manifest names.
-func shippableBy(book model.Book, served map[string]port.Plugin) (map[string][]link.Entry, []string) {
-	targets := func(tool string) ([]model.TargetType, bool) {
+// targetsOf answers the targets each manifest of served names, and whether the
+// tool is one of them.
+func targetsOf(served map[string]port.Plugin) func(tool string) ([]model.TargetType, bool) {
+	return func(tool string) ([]model.TargetType, bool) {
 		pl, ok := served[tool]
 		if !ok {
 			return nil, false
@@ -93,14 +94,19 @@ func shippableBy(book model.Book, served map[string]port.Plugin) (map[string][]l
 		}
 		return ts, true
 	}
-	return link.Shippable(book, model.Chain{}, func(tool string) bool { _, ok := served[tool]; return ok }, targets)
+}
+
+// shippableBy is link.Shippable over the book and its chain for the tools of
+// served.
+func shippableBy(book model.Book, chain model.Chain, served map[string]port.Plugin) (map[string][]link.Entry, []string) {
+	return link.Shippable(book, chain, func(tool string) bool { _, ok := served[tool]; return ok }, targetsOf(served))
 }
 
 // shippedBy is each binding the presets of served ship, with the file its
 // tool's manifest names, in the order of tool, key and rule: what explain
 // says of where an entry went.
-func shippedBy(book model.Book, served map[string]port.Plugin) []link.Shipped {
-	by, _ := shippableBy(book, served)
+func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin) []link.Shipped {
+	by, _ := shippableBy(book, chain, served)
 	var out []link.Shipped
 	for _, tool := range canon.SortedKeys(by) {
 		file := served[tool].Manifest().Preset.Path
@@ -120,8 +126,8 @@ func shippedBy(book model.Book, served map[string]port.Plugin) []link.Shipped {
 // answer is exactly the one file the manifest names (plugins.JudgePreset), and
 // is written at presets/<tool>/<path>, copied once where the manifest does not
 // extend.
-func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
-	shipped, notes := shippableBy(book, served)
+func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
+	shipped, notes := shippableBy(book, chain, served)
 	var out []link.PresetFile
 	for _, tool := range canon.SortedKeys(shipped) {
 		pl, m := served[tool], served[tool].Manifest()

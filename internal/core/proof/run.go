@@ -116,6 +116,10 @@ type Request struct {
 	// how many: a work event a progress line redraws on, never a timer
 	// (cli.commands.13). Over a run the counts add up to every case asked.
 	Judged func(j Job, n int)
+	// Failed, when not nil, is told of a job whose run cannot be counted
+	// (ErrOutput), once a job: the batch's cases are then not run, tool
+	// failed, and the run goes on. With none, that error ends the run.
+	Failed func(j Job, err error)
 	// Resolve, when not the zero Link, is linked into every scratch folder
 	// the run makes, as the folder the tool finds its plugins in. The zero
 	// Link links none. A cell is keyed by the tool, its version and its plugin
@@ -299,41 +303,145 @@ type verdict struct {
 // runBatches runs the cases in as few batches as their paths allow and
 // answers each case's verdict, in the order given. A tool found missing, or at
 // another version, on either side makes every later batch tool missing with
-// nothing run.
+// nothing run, and so does a tool found at fault itself (alone), tool failed.
 func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo []placed) ([]verdict, error) {
 	out := make([]verdict, len(todo))
-	missing := false
+	req.Failed = onceEach(req.Failed)
+	var all model.Reason // why every later case is not run, once it is known
 	for _, idx := range batchesOf(todo) {
-		if missing {
-			for _, i := range idx {
-				out[i] = verdict{truth: model.TruthNotRun, reason: model.ReasonToolMissing}
-			}
-			req.judged(j, len(idx))
-			continue
-		}
 		batch := make([]placed, len(idx))
 		for k, i := range idx {
 			batch[k] = todo[i]
 		}
-		good, gwhy, err := runSide(ctx, ports, req, j, batch, func(p placed) []model.File { return p.pl.Good })
-		if err != nil {
-			return nil, err
-		}
-		missing = gwhy == model.ReasonToolMissing
-		var bad []found
-		var bwhy model.Reason
-		if gwhy != model.ReasonSandboxMissing && !missing {
-			if bad, bwhy, err = runSide(ctx, ports, req, j, batch, func(p placed) []model.File { return p.pl.Bad }); err != nil {
+		var got []verdict
+		if all == "" {
+			var err error
+			if got, all, err = runBatch(ctx, ports, req, j, batch); err != nil {
 				return nil, err
 			}
-			missing = bwhy == model.ReasonToolMissing
 		}
 		for k, i := range idx {
-			out[i] = judge(batch[k].c.Binding, good, bad, firstWhy(gwhy, bwhy))
+			if got == nil {
+				out[i] = verdict{truth: model.TruthNotRun, reason: all}
+			} else {
+				out[i] = got[k]
+			}
 		}
 		req.judged(j, len(idx))
 	}
 	return out, nil
+}
+
+// onceEach is tell, told each text once.
+func onceEach(tell func(Job, error)) func(Job, error) {
+	if tell == nil {
+		return nil
+	}
+	told := map[string]bool{}
+	return func(j Job, err error) {
+		if !told[err.Error()] {
+			told[err.Error()] = true
+			tell(j, err)
+		}
+	}
+}
+
+// sides is what both sides of a batch gave: what was found, or why the batch
+// was not run, and for a tool failed the fault.
+type sides struct {
+	good, bad []found
+	why       model.Reason
+	fault     error
+}
+
+// runSides runs the good side of a batch and then the bad. A side that cannot
+// be counted is an error, or, where Failed is set, the batch's fault.
+func runSides(ctx context.Context, ports port.Ports, req Request, j Job, batch []placed) (out sides, err error) {
+	out.good, out.why, err = runSide(ctx, ports, req, j, batch, func(p placed) []model.File { return p.pl.Good })
+	if err == nil && out.why != model.ReasonSandboxMissing && out.why != model.ReasonToolMissing {
+		var why model.Reason
+		out.bad, why, err = runSide(ctx, ports, req, j, batch, func(p placed) []model.File { return p.pl.Bad })
+		out.why = firstWhy(out.why, why)
+	}
+	if req.Failed != nil && errors.Is(err, ErrOutput) {
+		return sides{why: model.ReasonToolFailed, fault: err}, nil
+	}
+	return out, err
+}
+
+// verdicts judges each case of a batch on what its sides gave.
+func (s sides) verdicts(batch []placed) []verdict {
+	out := make([]verdict, len(batch))
+	for k := range batch {
+		out[k] = judge(batch[k].c.Binding, s.good, s.bad, s.why)
+	}
+	return out
+}
+
+// runBatch is the verdicts of one batch, and why every later case is not run,
+// "" while the tool runs. A batch of several that the tool did not run over is
+// run again a case at a time, since one faulty example fails them all.
+func runBatch(ctx context.Context, ports port.Ports, req Request, j Job, batch []placed) ([]verdict, model.Reason, error) {
+	got, err := runSides(ctx, ports, req, j, batch)
+	switch {
+	case err != nil:
+		return nil, "", err
+	case got.fault != nil && len(batch) > 1:
+		return alone(ctx, ports, req, j, batch, got.fault)
+	case got.fault != nil:
+		req.Failed(j, ofCase(batch[0], got.fault))
+	case got.why == model.ReasonToolMissing:
+		return got.verdicts(batch), got.why, nil
+	}
+	return got.verdicts(batch), "", nil
+}
+
+// toolAtFault is how many cases run alone, from the first, must each fail as
+// their batch did for the tool itself to be at fault.
+const toolAtFault = 3
+
+// alone runs each case of a batch that the tool did not run over, once, by
+// itself. Where the first toolAtFault all fail in the batch's words, no more
+// is run and the whole job's cases from here are tool failed.
+func alone(ctx context.Context, ports port.Ports, req Request, j Job, batch []placed, whole error) ([]verdict, model.Reason, error) {
+	out := make([]verdict, 0, len(batch))
+	var faults []error
+	same := 0
+	for k, p := range batch {
+		got, err := runSides(ctx, ports, req, j, batch[k:k+1])
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, got.verdicts(batch[k:k+1])...)
+		if got.fault != nil {
+			faults = append(faults, ofCase(p, got.fault))
+			if errors.Is(got.fault, whole) {
+				same++
+			}
+		}
+		if same == toolAtFault && k == toolAtFault-1 {
+			req.Failed(j, whole)
+			for len(out) < len(batch) {
+				out = append(out, verdict{truth: model.TruthNotRun, reason: model.ReasonToolFailed})
+			}
+			return out, model.ReasonToolFailed, nil
+		}
+		if got.why == model.ReasonToolMissing {
+			for len(out) < len(batch) {
+				out = append(out, verdict{truth: model.TruthNotRun, reason: got.why})
+			}
+			return out, got.why, nil
+		}
+	}
+	for _, f := range faults {
+		req.Failed(j, f)
+	}
+	return out, "", nil
+}
+
+// ofCase is err as the fault of the pair of p.
+func ofCase(p placed, err error) error {
+	return fmt.Errorf("%s pair %d: %w", p.c.Rule, p.c.Pair.Number, err)
 }
 
 // judged tells Judged that n cases of j were judged, when it is set and n is
@@ -351,21 +459,54 @@ func firstWhy(a, b model.Reason) model.Reason {
 	return b
 }
 
+// mostFolders is the most folders the files of one batch lie in: a tool may
+// take one folder a run, and a plan holds a bounded number of steps.
+const mostFolders = 16
+
 // batchesOf groups the indexes of cases so that no group places two files at
-// one path or one inside another.
+// one path or one inside another, or lies in more than mostFolders folders. A
+// case that alone lies in more is a group of its own.
 func batchesOf(todo []placed) [][]int {
 	var groups [][]int
-	var used []map[string]bool
+	var used, folders []map[string]bool
 	for i, p := range todo {
-		at := p.c.Binding.PairPath
-		g := slices.IndexFunc(used, func(u map[string]bool) bool { return !crowded(u, at) })
-		if g < 0 {
-			groups, used, g = append(groups, nil), append(used, map[string]bool{}), len(groups)
+		at, in := p.c.Binding.PairPath, foldersOf(p)
+		g := 0
+		for ; g < len(groups); g++ {
+			if !crowded(used[g], at) && joined(folders[g], in) <= mostFolders {
+				break
+			}
+		}
+		if g == len(groups) {
+			groups, used, folders = append(groups, nil), append(used, map[string]bool{}), append(folders, map[string]bool{})
 		}
 		groups[g] = append(groups[g], i)
 		used[g][at] = true
+		for f := range in {
+			folders[g][f] = true
+		}
 	}
 	return groups
+}
+
+// foldersOf is the folders the files of either side of p lie in.
+func foldersOf(p placed) map[string]bool {
+	out := map[string]bool{}
+	for _, f := range slices.Concat(p.pl.Good, p.pl.Bad) {
+		out[path.Dir(f.Path)] = true
+	}
+	return out
+}
+
+// joined is how many folders a and b are together.
+func joined(a, b map[string]bool) int {
+	n := len(a)
+	for f := range b {
+		if !a[f] {
+			n++
+		}
+	}
+	return n
 }
 
 // crowded is whether at is a path of used, or above or below one.
@@ -426,6 +567,9 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	if side.ToolVersion != j.Version {
 		return nil, model.ReasonToolMissing, nil
 	}
+	// The scratch folder's name says nothing to the reader of what the tool
+	// said, and takes up the room its own words need.
+	side.Why = strings.ReplaceAll(side.Why, sc.Dir+"/", "")
 	if err := held(side); err != nil {
 		return nil, "", err
 	}
@@ -441,6 +585,19 @@ type sandboxGone struct{ err error }
 func (g *sandboxGone) Error() string { return g.err.Error() }
 func (g *sandboxGone) Unwrap() error { return g.err }
 
+// uncountedError is a side's run that cannot be counted, in the words of why.
+// It is a value, so errors.Is says that two runs failed the same way.
+type uncountedError string
+
+func (e uncountedError) Error() string { return ErrOutput.Error() + ": " + string(e) }
+
+// Unwrap makes every one match ErrOutput.
+func (uncountedError) Unwrap() error { return ErrOutput }
+
+func uncounted(format string, args ...any) error {
+	return uncountedError(fmt.Sprintf(format, args...))
+}
+
 // held says whether the side can be counted, or refuses the batch (ErrOutput).
 // It holds only what is free of format (gates.plants.1): which of the tool's
 // codes mean it ran, and which of its findings are its own failure, are the
@@ -453,11 +610,11 @@ func (g *sandboxGone) Unwrap() error { return g.err }
 func held(s Side) error {
 	for _, r := range s.Steps {
 		if r.Cut != nil && *r.Cut {
-			return fmt.Errorf("%w: step %d of round %d printed more than the cap, so the run is not counted", ErrOutput, r.Step, r.Round)
+			return uncounted("step %d of round %d printed more than the cap, so the run is not counted", r.Step, r.Round)
 		}
 	}
 	if !s.Ran {
-		return fmt.Errorf("%w: the plugin says the tool did not run over the examples: %s", ErrOutput, clip(s.Why))
+		return uncounted("the plugin says the tool did not run over the examples: %s", quoted(s.Why))
 	}
 	read := slices.ContainsFunc(s.Findings, func(f plugin.Finding) bool { return f.Path != nil })
 	ran := false
@@ -467,13 +624,23 @@ func held(s Side) error {
 		}
 		ran = true
 		if r.Exit != nil && *r.Exit != 0 && !read {
-			return fmt.Errorf("%w: the tool exited %d and the plugin read no finding that names a file, so it did not say clean", ErrOutput, *r.Exit)
+			return uncounted("the tool exited %d and the plugin read no finding that names a file, so it did not say clean", *r.Exit)
 		}
 	}
 	if !ran {
-		return fmt.Errorf("%w: the plugin's read ran no step of the tool, so it did not say clean", ErrOutput)
+		return uncounted("the plugin's read ran no step of the tool, so it did not say clean")
 	}
 	return nil
+}
+
+// quoted is what a plugin said of a run that did not happen, as a screen may
+// print it, cut after mostQuoted characters.
+func quoted(why string) string {
+	const mostQuoted = 400
+	if runes := []rune(why); len(runes) > mostQuoted {
+		return plugin.Shown(string(runes[:mostQuoted])) + fmt.Sprintf("... (cut at %d characters)", mostQuoted)
+	}
+	return plugin.Shown(why)
 }
 
 // fixturesOf is the files of one side of a batch, those of the config set left

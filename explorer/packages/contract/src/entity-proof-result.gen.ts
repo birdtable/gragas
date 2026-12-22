@@ -6,7 +6,7 @@ import { DigestOrEmpty, Result, Rung, Text, TextOrEmpty } from "./common.gen.js"
 export const ProofResultRunLevel = z.enum(["fixture", "pair", "project"]);
 export type ProofResultRunLevel = z.infer<typeof ProofResultRunLevel>;
 
-export const ProofResultReason = z.enum(["no pair", "tool missing", "limit hit", "sandbox missing"]);
+export const ProofResultReason = z.enum(["no pair", "tool missing", "limit hit", "sandbox missing", "tool failed"]);
 export type ProofResultReason = z.infer<typeof ProofResultReason>;
 
 export const ProofResultReachedLevel = z.enum(["isolated", "sandboxed"]);

@@ -8,13 +8,14 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestShippableSettlesAKeyAsGenerateDoes: one key bound by a trial rule and an active rule, at one
-// target, is one entry when the two state it alike (both rules, in canon order,
-// the entry of the first, the active one) and the first alone when they state
-// it otherwise, the second named in the notes as Generate names it; a key at
-// two targets is an entry at each; entries are in canon order of key. Risk: a
-// plugin given one key twice, free to write the looser statement.
-func TestShippableSettlesAKeyAsGenerateDoes(t *testing.T) {
+// TestShippableGivesEachKeyAtATargetOnce: one key bound by a trial rule and an
+// active rule, at one target, is one entry when the two state it alike (both
+// rules, in canon order, the entry of the active one) and the active rule's
+// alone when they state it otherwise, the trial rule's named in the notes as
+// the open conflict it is in; a key at two targets is an entry at each; entries
+// are in canon order of key. Risk: a plugin given one key twice, free to write
+// the looser statement.
+func TestShippableGivesEachKeyAtATargetOnce(t *testing.T) {
 	t.Parallel()
 	at := func(key string, target model.TargetType, sev model.Severity) model.Binding {
 		return model.Binding{Tool: "lint-a", Target: target, Key: key, Severity: sev, Rung: 1}
@@ -23,7 +24,7 @@ func TestShippableSettlesAKeyAsGenerateDoes(t *testing.T) {
 		{ID: "go.b.2", Status: model.Trial, Bindings: []model.Binding{at("alike", model.TargetSource, model.SeverityError), at("differs", model.TargetSource, model.SeverityWarning), at("zed", model.TargetSource, model.SeverityError)}},
 		{ID: "go.b.1", Status: model.Active, Bindings: []model.Binding{at("differs", model.TargetSource, model.SeverityError), at("alike", model.TargetSource, model.SeverityError), at("alike", model.TargetConfig, model.SeverityError)}},
 	}}
-	got, notes := link.Shippable(book, model.Chain{},
+	got, notes := link.Shippable(book, link.ChainOf(book, nil),
 		func(tool string) bool { return tool == "lint-a" },
 		func(string) ([]model.TargetType, bool) {
 			return []model.TargetType{model.TargetSource, model.TargetConfig}, true
@@ -47,7 +48,7 @@ func TestShippableSettlesAKeyAsGenerateDoes(t *testing.T) {
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("entries = %+v, want %+v", rows, want)
 	}
-	if want := []string{"go.b.2: lint-a source differs is not written: go.b.1 already sets the entry otherwise"}; !reflect.DeepEqual(notes, want) {
+	if want := []string{"go.b.2: lint-a source differs is not shipped: it is in an open entry conflict"}; !reflect.DeepEqual(notes, want) {
 		t.Errorf("notes = %q, want %q", notes, want)
 	}
 }
@@ -126,11 +127,11 @@ func TestATrialRuleNeverLowersAnActiveCheck(t *testing.T) {
 		{"the trial rule is first and states it otherwise",
 			[]model.Rule{rule("go.a.1", model.Trial, onWarning), rule("go.a.2", model.Active, onError)},
 			[]link.Entry{{Rules: []model.RuleID{"go.a.2"}, Binding: onError}},
-			[]string{"go.a.1: lint-a source k is not written: go.a.2 already sets the entry otherwise"}},
+			[]string{"go.a.1: lint-a source k is not shipped: it is in an open entry conflict"}},
 		{"the trial rule is first and states it otherwise at another target",
 			[]model.Rule{rule("go.a.1", model.Trial, at(model.TargetConfig, model.SeverityWarning)), rule("go.a.2", model.Active, onError)},
 			[]link.Entry{{Rules: []model.RuleID{"go.a.2"}, Binding: onError}},
-			[]string{"go.a.1: lint-a config k is not written: go.a.2 already sets the entry otherwise"}},
+			[]string{"go.a.1: lint-a config k is not shipped: it is in an open entry conflict"}},
 		{"the trial rule alone holds a second target",
 			[]model.Rule{rule("go.a.1", model.Trial, onError, at(model.TargetConfig, model.SeverityError)), rule("go.a.2", model.Active, onError)},
 			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Binding: onError},
@@ -138,7 +139,8 @@ func TestATrialRuleNeverLowersAnActiveCheck(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got, notes := link.Shippable(model.Book{Rules: c.rules}, model.Chain{},
+			book := model.Book{Rules: c.rules}
+			got, notes := link.Shippable(book, link.ChainOf(book, nil),
 				func(string) bool { return true },
 				func(string) ([]model.TargetType, bool) {
 					return []model.TargetType{model.TargetSource, model.TargetConfig}, true
