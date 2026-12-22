@@ -2,6 +2,8 @@ package store
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -70,14 +72,19 @@ func TestADerivedTableIsFilledOnEveryLoadBeforeTheChecks(t *testing.T) {
 
 // TestAFillThatFailsFailsTheLoadAndIsNoRefusalOfTheRulebook: a statement
 // that fails is a fault of the program, and leaves no copy. A statement that
-// reads a file of the host fails so too.
+// reads a file of the host that is there is refused by DuckDB and fails so too.
 // Risk: a rulebook is blamed for a mistake of the build, or a statement the
 // store is handed reaches the host.
 func TestAFillThatFailsFailsTheLoadAndIsNoRefusalOfTheRulebook(t *testing.T) {
 	t.Parallel()
+	const hostFile = "a file of the host"
+	held := filepath.Join(t.TempDir(), "held.txt")
+	if err := os.WriteFile(held, []byte("p1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for name, stmt := range map[string]string{
-		"no such table":      "INSERT INTO tally SELECT parent_id, 1 FROM nowhere",
-		"a file of the host": "INSERT INTO tally SELECT content, 1 FROM read_text('rebuild_test.go')",
+		"no such table": "INSERT INTO tally SELECT parent_id, 1 FROM nowhere",
+		hostFile:        "INSERT INTO tally SELECT content, 1 FROM read_text(" + sqlText(held) + ")",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -86,6 +93,9 @@ func TestAFillThatFailsFailsTheLoadAndIsNoRefusalOfTheRulebook(t *testing.T) {
 			_, err := WithCache(fileOf(), c, stmt).Load(t.Context(), tallied(), nil, nil, threeRows("p2"))
 			if err == nil || !strings.Contains(err.Error(), "store: the derived tables:") || errors.Is(err, port.ErrRulebookRefused) {
 				t.Errorf("Load = %v, want the fill's fault and no refusal of the rulebook", err)
+			}
+			if refusedByEngine(err) != (name == hostFile) {
+				t.Errorf("Load = %v, want DuckDB's refusal of the read for a file of the host alone", err)
 			}
 			if n := len(copies(t, c)); n != 0 {
 				t.Errorf("%d copies are kept, want none", n)
