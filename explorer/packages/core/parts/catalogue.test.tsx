@@ -3,9 +3,10 @@
 // the accessibility engine finds nothing on it against the shrink-only list, and
 // every pointer target on it is at least 24 CSS pixels. A part with a state that
 // has no story fails here, and so does a story no state names.
-import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
+import { findings } from "../test/axe.ts";
+import { trapped } from "../test/trapped.ts";
 import {
   measure,
   partsIn,
@@ -74,26 +75,6 @@ const pascal = (state: string): string =>
 
 const parts = Object.keys(catalogue);
 
-async function violations(): Promise<string[]> {
-  // The library's focus guards (WebKit gives them a button role and no name)
-  // are its own inert edge elements, not a part's markup.
-  const results = await axe.run(
-    {
-      include: [["body"]],
-      exclude: [["[data-base-ui-focus-guard]"]],
-    },
-    {
-      rules: {
-        // A part is a fragment of a page, not a page.
-        region: { enabled: false },
-        "landmark-one-main": { enabled: false },
-        "page-has-heading-one": { enabled: false },
-      },
-    },
-  );
-  return results.violations.map((v) => v.id);
-}
-
 let shown: Rendered | undefined;
 afterEach(() => {
   shown?.unmount();
@@ -142,7 +123,11 @@ for (const part of parts) {
           expect(targetsBelowFloor(document.body, targetFloor.fine)).toEqual(
             [],
           );
-          const found = (await violations()).filter(
+          let all = await findings("view");
+          if (all.includes("aria-hidden-focus (incomplete)")) {
+            all = await findings("view", await trapped());
+          }
+          const found = all.filter(
             (id) => !meta.known.some((k) => k.rule === id),
           );
           expect(found).toEqual([]);
@@ -151,6 +136,19 @@ for (const part of parts) {
     }
   });
 }
+
+describe("the accessibility check", () => {
+  test("is not settled for a hidden control Tab still reaches", async () => {
+    shown = render(
+      <div aria-hidden="true">
+        <button type="button">reached</button>
+      </div>,
+    );
+    const settled = await trapped();
+    const hidden = shown.container.firstElementChild;
+    expect(hidden && settled("aria-hidden-focus", hidden)).toBe(false);
+  });
+});
 
 describe("the target check", () => {
   test("fails a plant that shrinks a target below 24 px", () => {

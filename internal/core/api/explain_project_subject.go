@@ -22,12 +22,15 @@ import (
 // entry keys (a config line, named by its key); with one, a rule by its id or
 // an alias it had, else a path of the project, which names every rule that
 // applies to it by the pin's parts and kinds, enforced or not; the path need
-// not exist. It reads the explain index and the config cache and writes them when
-// they no longer hold; it writes nothing else. A rule that is not there
+// not exist. A rule is answered with what the release says of it and one of its
+// example pairs, whether a tool holds it or not. It reads the explain index and
+// the config cache and writes them when they no longer hold, and fetches the
+// pinned release into the releases cache when a rule's id is asked and the cache
+// has no copy (readForRule); it writes nothing else. A rule that is not there
 // and a path outside the project are an *UnknownRule; a path no part covers is
 // an answer with no rules.
 func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (model.ProjectExplained, error) {
-	r, err := readProject(ctx, p, start, pinFile, ask)
+	r, err := readForRule(ctx, p, start, pinFile, asked, ask)
 	if err != nil {
 		return model.ProjectExplained{}, err
 	}
@@ -39,6 +42,13 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 	out.Subject, out.Rule = subject, rule
 	if subject == model.SubjectPath {
 		out.Rules = pathRules(rows)
+	}
+	if subject == model.SubjectRule {
+		says, err := r.ruleText(ctx, rows[0])
+		if err != nil {
+			return model.ProjectExplained{}, err
+		}
+		out.Says = &says
 	}
 	for _, tool := range tools {
 		row := r.toolRow(ctx, tool)

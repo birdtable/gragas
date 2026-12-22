@@ -37,17 +37,18 @@ type Failed struct {
 
 // noIdentity is the not ready of a repository that commits as nobody, naming
 // what is missing: user.name, user.email or both, as gitrun says it. The fix
-// is one command that every shell runs as it is: two joined with " && " are an
-// error in Windows PowerShell 5.1, and a closing word shows a newline in its fix
-// escaped. With both missing it sets user.name, and the next run names
-// user.email.
+// is one command for each, a step of its own that every shell runs as it is: two
+// joined with " && " are an error in Windows PowerShell 5.1.
 func noIdentity(missing string) error {
-	fix := `git config --global user.name "Your Name"`
-	if missing == "user.email" {
-		fix = "git config --global user.email you@example.com"
+	steps := []string{`git config --global user.name "Your Name"`, "git config --global user.email you@example.com"}
+	switch missing {
+	case "user.name":
+		steps = steps[:1]
+	case "user.email":
+		steps = steps[1:]
 	}
 	r, err := model.NewRefusal(model.NotReady,
-		"git config sets no "+missing+", so there is no one to name as who", nil, fix)
+		"git config sets no "+missing+", so there is no one to name as who", nil, steps...)
 	if err != nil {
 		return fmt.Errorf("model new refusal: %w", err)
 	}

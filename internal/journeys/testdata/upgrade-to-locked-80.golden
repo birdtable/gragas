@@ -1,0 +1,9 @@
+$ gragas upgrade --to 0.9.0
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       .gragas/lock.json holds release 0.9.0 of fixture-parent, given on
+  the command: nothing to upgrade; the source lists release 1.0.0, newer than
+  0.9.0
+--- stderr

@@ -70,25 +70,57 @@ type Located struct {
 // path, so no name climbs or names a second folder. It reads and runs
 // nothing else.
 func LocateNpm(t port.Tree, release, project model.Root, resolveFrom string, l plugin.LocateNpm) (Located, error) {
-	name, err := wordAt(t, release, l.Manifest, l.Name, "the release's manifest")
+	name, err := PackageName(t, release, l)
 	if err != nil {
 		return Located{}, err
 	}
-	if !packageName.MatchString(name) {
-		return Located{}, fmt.Errorf("%w: the release's manifest names the package %s, which is not a package's name", ErrNotLocated, plugin.Shown(name))
-	}
-	dir, err := t.OpenIn(project, resolveFrom+"/"+name)
-	if err != nil {
-		return Located{}, fmt.Errorf("%w: the folder of %s below %s: %w", ErrNotLocated, plugin.Shown(name), plugin.Shown(resolveFrom), err)
-	}
-	version, err := wordAt(t, dir, l.Manifest, l.Version, "the manifest of "+plugin.Shown(name))
+	dir, err := OpenBuild(t, project, resolveFrom, name)
 	if err != nil {
 		return Located{}, err
 	}
-	if !buildVersion.MatchString(version) {
-		return Located{}, fmt.Errorf("%w: the manifest of %s states the version %s, which is not a version", ErrNotLocated, plugin.Shown(name), plugin.Shown(version))
+	version, err := BuildVersion(t, dir, name, l)
+	if err != nil {
+		return Located{}, err
 	}
 	return Located{Name: name, Version: version}, nil
+}
+
+// PackageName is the name of the package release is published as, at l.Name in
+// its manifest at l.Manifest, held to a package's name.
+func PackageName(t port.Tree, release model.Root, l plugin.LocateNpm) (string, error) {
+	name, err := wordAt(t, release, l.Manifest, l.Name, "the release's manifest")
+	if err != nil {
+		return "", err
+	}
+	if !packageName.MatchString(name) {
+		return "", fmt.Errorf("%w: the release's manifest names the package %s, which is not a package's name", ErrNotLocated, plugin.Shown(name))
+	}
+	return name, nil
+}
+
+// OpenBuild opens the folder of the package name, as PackageName answers it,
+// below resolveFrom in project, by Tree.OpenIn: two names of one folder answer
+// the same root. A folder that is not there matches fs.ErrNotExist too, and
+// one a link leads out of project to port.ErrOutside.
+func OpenBuild(t port.Tree, project model.Root, resolveFrom, name string) (model.Root, error) {
+	dir, err := t.OpenIn(project, resolveFrom+"/"+name)
+	if err != nil {
+		return "", fmt.Errorf("%w: the folder of %s below %s: %w", ErrNotLocated, plugin.Shown(name), plugin.Shown(resolveFrom), err)
+	}
+	return dir, nil
+}
+
+// BuildVersion is the version of the build of the package name opened at dir,
+// at l.Version in its own manifest at l.Manifest, held to a version's letters.
+func BuildVersion(t port.Tree, dir model.Root, name string, l plugin.LocateNpm) (string, error) {
+	version, err := wordAt(t, dir, l.Manifest, l.Version, "the manifest of "+plugin.Shown(name))
+	if err != nil {
+		return "", err
+	}
+	if !buildVersion.MatchString(version) {
+		return "", fmt.Errorf("%w: the manifest of %s states the version %s, which is not a version", ErrNotLocated, plugin.Shown(name), plugin.Shown(version))
+	}
+	return version, nil
 }
 
 // wordAt is the string at pointer, of at most maxLocatedWord bytes, in the

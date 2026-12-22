@@ -3,7 +3,7 @@
 # use, the shared module's package and export where it has one (a package of
 # go-files, go-run or go-console, the platform's libraries), and the
 # primitives only the owner may reach. A primitive is a call, as its import
-# path and name, or a whole import. make gen renders the ban of each primitive
+# path and name, or a whole import. task gen renders the ban of each primitive
 # of a row that is not later into .golangci.yml, with an exclusion for the
 # owner's own files, and the rows into the instruction block. A row is later
 # while copies of its primitive stand outside the owner; its ban comes with the

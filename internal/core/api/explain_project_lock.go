@@ -14,14 +14,16 @@ import (
 // held to it. A file edited, removed or replaced on the disk after the release
 // was fetched, or a copy fetched again after the tag moved, is refused, and is
 // never read as the release the lock names. A file the lock does not name is
-// not looked for: the lock holds the release's files, one digest each.
+// not looked for: the lock holds the release's files, one digest each. A file
+// with a second name, by a hard link, is read as any other: its bytes are held
+// to the digest at this read, whichever name they were written through.
 func heldToLock(tree port.Tree, lock *model.LockRecord) func(model.Root) error {
 	return func(book model.Root) error {
 		if lock == nil {
 			return nil
 		}
 		for _, f := range lock.Files {
-			data, err := tree.ReadWithin(book, f.Path, release.MaxFile, port.SoleName)
+			data, err := tree.ReadWithin(book, f.Path, release.MaxFile, port.AnyName)
 			if err != nil {
 				return fmt.Errorf("read the copy's %s: %w", f.Path, err)
 			}

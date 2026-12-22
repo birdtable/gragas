@@ -49,7 +49,7 @@ func decidingContexts() []string {
 // the list never holds an exemption in advance.
 func displayOnly() map[string]string {
 	return map[string]string{
-		contractTypes: "the generated ToCanon and FromCanon (gragas#563) copy every field between the type and canon's tree, and compare a field only with its zero value to leave an absent one out as encoding/json's omitempty did; TestTheGeneratedGoDeclaresTypesAndConstantsOnly holds the generated files to types, constants and that codec, and gragas-generate --check (make gen-check) refuses any other non-test Go file in the package's folder",
+		contractTypes: "the generated ToCanon and FromCanon copy every field between the type and canon's tree, and compare a field only with its zero value to leave an absent one out as encoding/json's omitempty did; TestTheGeneratedGoDeclaresTypesAndConstantsOnly holds the generated files to types, constants and that codec, and gragas-generate --check (task generated-contract) refuses any other non-test Go file in the package's folder",
 	}
 }
 
@@ -246,7 +246,7 @@ type admission struct {
 func admissions() []admission {
 	return []admission{{
 		pkg: "internal/core/contract", fn: "splitStatus", field: "HistoryEntry.Status", reads: 2,
-		reason: "compared with after.status, the field it copies, and only refuses when they differ (gragas#2096)",
+		reason: "compared with after.status, the field it copies, and only refuses when they differ",
 	}}
 }
 
@@ -660,7 +660,7 @@ func TestNoDecisionReadsAContractFieldThatIsDisplayOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range unmarked {
-		t.Errorf("the contract field %s says neither \"Decides:\" nor \"Display only.\": run make gen", f)
+		t.Errorf("the contract field %s says neither \"Decides:\" nor \"Display only.\": run task gen", f)
 	}
 	for _, a := range admissions() {
 		if !slices.Contains(scope, a.pkg) {

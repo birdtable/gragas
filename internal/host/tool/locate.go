@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -14,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-shell/shell"
 
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
@@ -234,22 +232,14 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	if script != "" {
 		argv = append([]string{script}, argv...)
 	}
-	// the folder is made fresh and private by go-files' confine.MkdirFresh in
-	// the system's temp folder held as a root, and removed through it
-	top, err := os.OpenRoot(os.TempDir())
+	// the folder is one of the account's own temp folder, apart from the root,
+	// which a later run takes away if this one is killed (hosttrust.FreshFolder)
+	dir, remove, err := t.freshFolder([]string{filepath.FromSlash(string(root))}, "gragas-version-")
 	if err != nil {
-		return "", fmt.Errorf("open root: %w", err)
+		return "", refused(name+"'s version run could not be given a temporary folder of its own apart from the root "+hosttrust.Quote(string(root))+": "+err.Error(),
+			"set TMPDIR to a folder outside the project")
 	}
-	defer func() { err = errors.Join(err, top.Close()) }()
-	made, fresh, err := confine.MkdirFresh(top, "gragas-version-")
-	if err != nil {
-		return "", fmt.Errorf("confine mkdir fresh: %w", err)
-	}
-	defer func() { err = errors.Join(err, confine.RemoveAll(top, fresh)) }()
-	if err := made.Close(); err != nil {
-		return "", fmt.Errorf("root close: %w", err)
-	}
-	dir := filepath.Join(top.Name(), fresh)
+	defer func() { err = errors.Join(err, remove()) }()
 	if err := t.versionFolder(dir, root); err != nil {
 		return "", err
 	}
@@ -340,7 +330,7 @@ func endsCleanly(rest string) bool {
 	return strings.ContainsRune(" \t\r),;]\"'>", rune(rest[0]))
 }
 
-// versionFolder refuses the folder a version run was made in when it is not
+// versionFolder refuses the folder a version run is made in when it is not
 // absolute, as a relative TMPDIR makes it, or lies, links followed, at or
 // below root, as a TMPDIR in the project makes it: nothing the project holds
 // is above the folder a tool reads.
