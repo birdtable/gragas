@@ -10,6 +10,8 @@
   gragas plugin contract --json              say the contract number and features, as one JSON document
   gragas explain <id>                        say what holds a rule
   gragas explain <tool> <key>                say which rules hold it
+  gragas query "SELECT rule_id FROM rules"   list the rules
+  gragas query "SELECT * FROM rules" --json  as one JSON document
   gragas preset                              show the preset files that are new or differ
   gragas preset --check                      name each file that differs, writing nothing
   gragas prove                               show the cases that would run and the file
