@@ -1,0 +1,4 @@
+{"rule_id":"ts.errors.1","statement":"Wrap an error with its cause.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"ts.errors.2","statement":"Name the thrown type.","strength":"should","status":"proposed","origin":"authored"}
+{"rule_id":"ts.naming.1","statement":"Name a script for what it does.","strength":"should","status":"active","origin":"authored"}
+{"rule_id":"web.structure.1","statement":"A page fetches in one place.","strength":"must","status":"trial","origin":"authored"}

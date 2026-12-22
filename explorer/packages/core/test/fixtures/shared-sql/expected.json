@@ -1,0 +1,53 @@
+[
+  {
+    "query": "rules-for-files",
+    "params": ["src/app.ts\nsrc/page.css\ntools/run.ts\nnot/here.ts"],
+    "rows": [
+      {
+        "path": "src/app.ts",
+        "rule_id": "ts.errors.1",
+        "statement": "Wrap an error with its cause.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts"
+      },
+      {
+        "path": "src/app.ts",
+        "rule_id": "web.structure.1",
+        "statement": "A page fetches in one place.",
+        "scope_id": "web-packages",
+        "level": "package",
+        "description": "Every package with a page.",
+        "tags": "web"
+      },
+      {
+        "path": "src/page.css",
+        "rule_id": "web.structure.1",
+        "statement": "A page fetches in one place.",
+        "scope_id": "web-packages",
+        "level": "package",
+        "description": "Every package with a page.",
+        "tags": "web"
+      },
+      {
+        "path": "tools/run.ts",
+        "rule_id": "ts.errors.1",
+        "statement": "Wrap an error with its cause.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts"
+      },
+      {
+        "path": "tools/run.ts",
+        "rule_id": "ts.naming.1",
+        "statement": "Name a script for what it does.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts"
+      }
+    ]
+  }
+]
