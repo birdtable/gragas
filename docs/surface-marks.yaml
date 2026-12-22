@@ -619,3 +619,5 @@ changes:
     reason: "model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental"
   - step: "743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b"
     reason: "the joined surface of changes carried together; each one's own step above says what it changes. Experimental."
+  - step: "cd83b96ecf0661264b42aa64709b32335ca1d95925bb569769598b224617c655"
+    reason: "model.ChangelogRelease declares Version and Date apart, since Version alone may decide: which releases an upgrade lists the consumer actions of. The fields and their types stay. Experimental."

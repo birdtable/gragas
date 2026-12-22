@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:7bebbc0a6679c26e7604dd36f9743fbdabb7a5596e72dd60117fe61c3c63a5f1`
+Listing digest: `sha256:21f16fccb42887226e22d0aabeac3d684c85bae604f697431b408e9f224f4678`
 
-Listing sum: `b62c31a5169fc9e426878d2c4cf58f0d0a3c5171feef68ece18487323230bccb`
+Listing sum: `83afeb13e5a62b0a71ca3790bd90c14066de2acb24aabf844ade125478488320`
 
 ## internal/port
 
@@ -279,7 +279,7 @@ Listing sum: `b62c31a5169fc9e426878d2c4cf58f0d0a3c5171feef68ece18487323230bccb`
 - `ChangeWeakened` (const) **experimental**: `ChangeKind = "weakened"` - The kinds of change an entry carries.
 - `Changelog` (type) **experimental**: `struct{Rulebook string; Releases []ChangelogRelease}` - Changelog is the changelog of a rulebook across releases.
 - `ChangelogEntry` (type) **experimental**: `` struct{Release string `json:"release"`; Entity string `json:"entity"`; Change ChangeKind `json:"change"`; Sentence string `json:"sentence,omitempty"`; ConsumerAction string `json:"consumer_action,omitempty"`; Remedy string `json:"remedy,omitempty"`; Diff string `json:"diff,omitempty"`} `` - ChangelogEntry is one change of one release, with what a project does about it (docs/spec.md S11, S75).
-- `ChangelogRelease` (type) **experimental**: `struct{Version, Date string; Bump string; Note string; Entries []ChangelogEntry}` - ChangelogRelease is one release's entries.
+- `ChangelogRelease` (type) **experimental**: `struct{Version string; Date string; Bump string; Note string; Entries []ChangelogEntry}` - ChangelogRelease is one release's entries.
 - `CheckFailed` (const) **experimental**: `= "failed"` - CheckFailed is a check that ran and found something wrong.
 - `CheckNotAsked` (const) **experimental**: `= "not asked"` - CheckNotAsked is a check the bundle asks nothing of: it is for an operation the manifest does not list in provides.
 - `CheckNotRun` (const) **experimental**: `= "not run"` - CheckNotRun is a check that did not run, and says why in its What.
@@ -2050,3 +2050,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8b789b78c6f37c0e3d1489afb644bdcff8a0f10da39ee733da785492d94159be` rule edit takes --rule-owner, --review-by and --zero-by, a history entry lists the words it moved under changed, and the --zero-by of rule edit and baseline say the same
 - step `1e3dc0ae65d8a884003747688949979a7a1024d2a7c0423c90682db1143a923b` model.GateUnrecorded, a rule added or gone, a held field of a rule or a release of the withdrawn list that differs with no history entry accounting for it, with GateKinds in their order, experimental
 - step `743c2aa5c368bcd2c4325f7715a764b80dd12b21975aa5c7c4985dc3d02a8e5b` the joined surface of changes carried together; each one's own step above says what it changes. Experimental.
+- step `cd83b96ecf0661264b42aa64709b32335ca1d95925bb569769598b224617c655` model.ChangelogRelease declares Version and Date apart, since Version alone may decide: which releases an upgrade lists the consumer actions of. The fields and their types stay. Experimental.
