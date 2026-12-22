@@ -62,12 +62,4 @@ Over a `.gragas/pin.yaml`, the pin as gragas 0.1 wrote it, init says what `graga
 
 ## A part the release does not have
 
-```text
-init --kind project --rulebook base --from https://example.com/base.git --version 1.2.0 --parts core,go
-
-  usage   --parts gives core, which release 1.2.0 of base does not have; its parts are std, go
-    gragas help init
-```
-
-Ends: usage, exit 2, with every such part and kind in the one answer. A kind is judged only when the release states its kinds.
-Answered by: `--parts` and `--kinds`. At a terminal the question is asked again.
+Where `--parts` gives a part the release does not have, or `--kinds` a kind it does not state, init ends usage, exit 2, before it writes anything. The one answer names every such part and says which parts the release has. A kind is judged only when the release states its kinds. At a terminal init says the same and asks the question again.

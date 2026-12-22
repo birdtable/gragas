@@ -233,6 +233,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `element/compose.ts` | the explorer workspace | a build entry of the workspace's element (8.3) |
 | `index.html` | the explorer workspace | a file of the standalone page `explorer` writes into its out folder |
 | `rulebook.yaml` | a rulebook | a file of the rulebook the engine works on |
+| `rulebook.jsonl` | a rulebook | a file of the rulebook the engine works on |
 | `structure.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `terms.yaml` | a rulebook | a file of the rulebook the engine works on |
 | `sources.yaml` | a rulebook | a file of the rulebook the engine works on |
