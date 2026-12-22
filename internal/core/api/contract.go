@@ -117,7 +117,7 @@ func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
 	return out, nil
 }
 
-// ContractFixture writes the fixture's documents into the folder out, which
+// ContractFixture writes the fixture's documents and the conformance suite into the folder out, which
 // must exist, under the root lock and each by the Writer's replace, and
 // nothing outside out. It is a report write: no plan, no journal and no
 // history line. Without apply it lists what it would write and writes nothing,
