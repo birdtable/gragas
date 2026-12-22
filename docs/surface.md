@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d62c7a000d02ecf7d3c129be4f865df991f4e7a0cd78b54ff58884523ce96dd0`
+Listing digest: `sha256:a1845f202ffc14d806184ba436aeef62953b30f980534f26bf23e942be721428`
 
-Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
+Listing sum: `b4eb01459b8a6605f3fe13a4e70953785bc2e42a64cfdcfed902baa0b9da7e8e`
 
 ## internal/port
 
@@ -128,7 +128,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `Remote` (type) **experimental**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Discard` (method) **experimental**: `func(ctx context.Context, root model.Root) error` - Discard removes from the releases cache the folder at root, an absolute folder Medium.Release or Medium.Held answered, and everything in it, so a later Release places the version's files afresh and Held answers ErrNotFetched until then.
-- `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Medium.Release or Medium.Held answered, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
+- `Remote.Sum` (method) **experimental**: `func(ctx context.Context, root model.Root) (string, error)` - Sum answers go-files' treesum digest of the tree at root, a folder Medium.Release or Medium.Held answered, or a Sandbox.Prepare's Root, as treesum gives it ("t2:" and 64 lowercase hex digits): every folder, file and link but .git, by path, in path order, a file by the sha256 of its bytes.
 - `Remote.TagFolder` (method) **experimental**: `func(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)` - TagFolder stores folder, an absolute folder that may lie outside root's work tree, in the repository at root: one commit whose tree is every file under folder, whose one parent is the commit HEAD names (none when there is no commit yet), whose author and committer are the identity the repository commits as, and whose message is message; and the annotated tag name on that commit, holding message, by the same identity.
 - `Remote.TipFile` (method) **experimental**: `func(ctx context.Context, from, path string) (model.TipFile, error)` - TipFile reads the file at path, a slash path relative to the top of the repository at from, at the tip of from's default branch, the commit from's HEAD names as from advertises it, and never at a tag.
 - `Rulebook` (type) **experimental**: `interface{}` - Rulebook is one store, loaded and read only: nothing a caller sends changes a row or a file.
@@ -738,7 +738,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `RetireStoredRule` (type) **experimental**: `struct{ID RuleID; ReplacedBy RuleID}` - RetireStoredRule is the request of rule retire over the store: the rule stays, its id with it, and its status becomes retired.
 - `RetireTerm` (type) **experimental**: `struct{Slug string; Why Why; Files PlanFiles}` - RetireTerm is the request of term retire: the term stays in its file with the status retired.
 - `Retired` (const) **experimental**: `Status = "retired"` - The four statuses.
-- `Root` (type) **experimental**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, or the engine's own state folder.
+- `Root` (type) **experimental**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, the engine's own state folder, or a folder an adapter placed.
 - `RootLock` (const) **experimental**: `Lock = "root"` - RootLock keeps two writers off one root.
 - `Rule` (type) **experimental**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Tags []RuleTag `json:"-"`; Standing string `json:"-"`} `` - Rule is one rule, from a YAML file or a Markdown block.
 - `RuleBlock` (type) **experimental**: `` struct{Anchor string `json:"anchor"`; Rules []Rule `json:"rules"`} `` - RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the section's anchor, once, and the rules the section's prose shares.
@@ -777,7 +777,7 @@ Listing sum: `e23399b5b1272b81894ccecd9087a24b8ed8c171a546ff6c808b7008cdf13e6f`
 - `SameName` (func) **experimental**: `func(a, b string) bool` - SameName says whether two names of one step of a path name the same file on some file system gragas runs on: equal once ASCII letters are folded to one case and trailing dots are dropped.
 - `Sandboxed` (const) **experimental**: `Level = "sandboxed"` - Sandboxed is the same inside a container or the OS sandbox, denying network and file access beyond the folder.
 - `Scope` (type) **experimental**: `string` - Scope says which files of a root a listing names.
-- `Scratch` (type) **experimental**: `struct{Dir string; Level Level; Seconds int; MemoryMiB int; Linked string}` - Scratch is a prepared folder and the level it reached.
+- `Scratch` (type) **experimental**: `struct{Dir string; Root Root; Level Level; Seconds int; MemoryMiB int; Linked string}` - Scratch is a prepared folder and the level it reached.
 - `Screen` (type) **experimental**: `struct{}` - A Screen is what a run shows a person: a list of blocks from a closed set, built only by NewScreen, so a screen that breaks the look's order cannot exist (cli.look.5, cli.look.6).
 - `Screen.Blocks` (method) **experimental**: `func() []Block` - Blocks is the screen's blocks in order, a copy; none for a Screen that NewScreen did not build.
 - `Section` (type) **experimental**: `struct{Title string; Lines []string}` - A Section is one part of the plan screen of spec 15.3: a heading and its lines.
@@ -1940,3 +1940,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
+- step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
