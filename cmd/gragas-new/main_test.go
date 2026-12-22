@@ -39,7 +39,7 @@ func tree(t *testing.T) string {
 func do(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var out, diag bytes.Buffer
-	code := run(context.Background(), args, &out, &diag)
+	code := run(context.Background(), os.Environ(), args, &out, &diag)
 	return code, out.String(), diag.String()
 }
 

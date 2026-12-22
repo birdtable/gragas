@@ -74,7 +74,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Fatal("no pin written")
 	}
 	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(pin))
-	if err != nil || got.Rulebook != "fixture-parent" || got.Version != "0.9.0" || got.ContentHash != f.ContentHash || !slices.Equal(got.Parts, []string{"base"}) {
+	if err != nil || got.Rulebook != "fixture-parent" || got.Version != "0.9.0" || got.ContentHash != f.ContentHash || !slices.Equal(got.Tags, []string{"part:base"}) {
 		t.Errorf("the pin written = %+v, %v", got, err)
 	}
 	lockText, _ := w.File(root, ".gragas/lock.json")

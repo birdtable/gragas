@@ -111,7 +111,7 @@ func (s *session) presetNotReady(err error) int {
 	case errors.Is(err, coreapi.ErrSettingsInputMissing), errors.Is(err, coreapi.ErrNotReady):
 		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas validate"})
 	}
-	return s.end(ending{word: model.Failed, what: "the presets could not be made: " + err.Error()})
+	return s.end(ending{word: model.Failed, what: "the presets could not be made: " + err.Error(), steps: model.StepsOf(err)})
 }
 
 // presetProject is preset in a project: the lint file made from the lock's
@@ -120,11 +120,11 @@ func (s *session) presetProject(ctx context.Context, c *cobra.Command, check boo
 	k := kitSession{s}
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
-		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error()})
+		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
 	}
 	world, err := k.withRemote("preset")
 	if err != nil {
-		return s.end(ending{word: model.Failed, what: err.Error()})
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}
 	pask := k.projectAsk(string(here))
 	m, err := coreapi.ReadProjectPreset(ctx, world, string(here), pinPath, pask)

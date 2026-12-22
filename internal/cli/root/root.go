@@ -203,7 +203,7 @@ func Execute(ctx context.Context, p Process) (code int) {
 		args = []string{"version"}
 	}
 	s := &session{p: p, build: version.Read().With(version.Stamp{Version: p.Stamped, Commit: p.Commit}), json: wantsJSON(args), sarif: wantsSARIF(args)}
-	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String()}
+	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, args...), build: s.build.String(), again: s.again}
 	// The commands hold ctx, and the kit's Execute cancels the context it
 	// hands the tree on Ctrl+C and SIGTERM: the tree's first
 	// hook ties the two (newRoot), so a run reads the stop through the ctx
@@ -383,7 +383,7 @@ func (s *session) twoAnswers(tree *cobra.Command, args []string) int {
 	if c, _, err := tree.Find(args); err == nil && c != tree {
 		see = c.CommandPath() + " --help"
 	}
-	s.die("--json and --sarif cannot be given together: each is the run's one document on stdout\nsee `%s`", see)
+	s.dieSaying("", "--json and --sarif cannot be given together: each is the run's one document on stdout", "see `"+see+"`")
 	return exit.Usage
 }
 

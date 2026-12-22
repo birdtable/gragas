@@ -56,6 +56,24 @@ export function tags(html: string, name: "script" | "meta" | "link"): Tag[] {
   return found;
 }
 
+/** The viewport tag leaves zoom to the reader (web.accessibility.6). */
+export function zoomProblems(html: string): string[] {
+  const viewports = tags(html, "meta").filter(
+    (m) => m.attrs["name"] === "viewport",
+  );
+  if (viewports.length !== 1) {
+    return [`${viewports.length} viewport tags, not one`];
+  }
+  return (viewports[0]?.attrs["content"] ?? "")
+    .split(/[,;]/)
+    .map((part) => part.replace(/\s/g, "").toLowerCase())
+    .filter(
+      (part) =>
+        part.startsWith("maximum-scale=") || /^user-scalable=(no|0)/.test(part),
+    )
+    .map((part) => `the viewport sets ${part}`);
+}
+
 export function read(out: string, file: string): string {
   return readFileSync(join(out, file), "utf8");
 }

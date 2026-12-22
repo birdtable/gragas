@@ -3,7 +3,8 @@ package internal
 // The plants of the secret scan. Each case clones a small
 // repository, puts a throwaway key made by the test into it, and runs the
 // gate's own members through the Taskfile: task secrets-staged on the stage,
-// task secrets on the commits past origin/main, and task secrets-scan with
+// task secrets on the commits past origin/main and on a squash staged on its
+// base, and task secrets-scan with
 // SCAN=HEAD (the history pass of secrets-full) and SCAN=tree (its tree pass).
 // No test holds a copy of the command line: the Taskfile's secrets-scan is
 // the one place it is written, and SECRETS_DIR points it at the clone.
@@ -303,6 +304,49 @@ func TestTheSecretScanIsRedOnAThrowawayKeyAtEveryPathInEveryPass(t *testing.T) {
 			check("the history", whole, out, ok)
 			out, ok = scanPass(t, dir, "tree")
 			check("the tracked tree", whole, out, ok)
+		})
+	}
+}
+
+// TestTheSecretsMemberReadsASquashStagedOnItsBase: a squash staged on a
+// detached origin/main is a merged tree that no commit holds, so the range
+// past origin/main is 0 commits there. task secrets is red on a key in it,
+// naming its file, and green on the same squash without the key, which it
+// scanned: one commit, of the stage.
+// Planted failure: the key; without the member's scan of the stage it is green.
+func TestTheSecretsMemberReadsASquashStagedOnItsBase(t *testing.T) {
+	t.Parallel()
+	private, _, body := throwawayKey(t)
+	for _, c := range []struct {
+		name string
+		text []byte
+		red  bool
+	}{{"a key", private, true}, {"clean", []byte("a clean file\n"), false}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := secretsBase(t)
+			wideGit(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+			wideGit(t, dir, "switch", "-q", "-c", "change")
+			put(t, dir, "k.txt", c.text)
+			wideGit(t, dir, "add", "k.txt")
+			wideGit(t, dir, "commit", "-q", "-m", "change")
+			wideGit(t, dir, "switch", "-q", "--detach", "origin/main")
+			wideGit(t, dir, "merge", "-q", "--squash", "change")
+			out, ok := runSecrets(t, dir, "secrets")
+			switch {
+			case !strings.Contains(out, "0 commits scanned"):
+				t.Errorf("the range past origin/main is not empty, so the stage is not what is tried:\n%s", scrub(out, body))
+			case c.red && (ok || !strings.Contains(out, "private-key at k.txt")):
+				t.Errorf("ok %v, want red naming private-key at k.txt:\n%s", ok, scrub(out, body))
+			case !c.red && (!ok || !strings.Contains(out, "1 commits scanned")):
+				t.Errorf("ok %v, want green with the stage scanned:\n%s", ok, scrub(out, body))
+			}
+			for _, b := range body {
+				if strings.Contains(out, b) {
+					t.Error("the report holds a line of the key's body")
+					break
+				}
+			}
 		})
 	}
 }

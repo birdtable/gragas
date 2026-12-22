@@ -33,7 +33,7 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 			if err := c.Help(); err != nil {
 				return fmt.Errorf("print help: %w", err)
 			}
-			s.dieSaying("gragas --help", "%s", "no command given, and nobody to ask which one\nsee `gragas --help`")
+			s.dieSaying("gragas --help", "no command given, and nobody to ask which one", "see `gragas --help`")
 			return exitErr(exit.Usage)
 		}
 		argv, picked := s.menu()

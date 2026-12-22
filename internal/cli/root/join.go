@@ -36,7 +36,7 @@ func (k kitSession) Encoded(doc []byte)  { k.s.encoded(doc) }
 func (k kitSession) Exit(code int) error { return exitErr(code) }
 
 func (k kitSession) End(e kit.Ending) int {
-	return k.s.end(ending{word: e.Word, what: e.What, next: e.Next}, e.Lead...)
+	return k.s.end(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps}, e.Lead...)
 }
 
 func (k kitSession) Line(argv []string) (string, error) { return k.s.line(argv) }

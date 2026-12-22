@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-sql/ddl"
 	testenv "github.com/birdtable/go-testkit"
@@ -52,12 +53,12 @@ func (l *lock) Release(model.Hold) error {
 	return nil
 }
 
-// writer is a port.Writer whose ReplaceFrom and Remove work on the disk, as
+// writer is a port.Writer whose ReplaceFrom, Replace and Remove work on the disk, as
 // the wiring's do: ReplaceFrom streams src into the file, and Remove takes one
 // plain file and refuses anything else. It counts each copy it puts in place,
 // and replacing, when set, hears each ReplaceFrom and holds it until release
-// closes. A Cache calls nothing else, so the rest, Replace among them, is
-// left nil and would panic: a copy is never handed over whole.
+// closes. Replace writes a copy's digest. A Cache calls nothing else, so the
+// rest is left nil and would panic.
 type writer struct {
 	port.Writer
 	builds    *atomic.Int32
@@ -108,6 +109,15 @@ func (w writer) ReplaceFrom(root model.Root, path string, src io.Reader) (err er
 	defer func() { err = errors.Join(err, f.Close()) }()
 	_, err = io.Copy(f, src)
 	return err
+}
+
+// Replace writes the digest of a copy, which is no copy and isn't counted.
+func (writer) Replace(root model.Root, path string, data []byte) error {
+	full := filepath.Join(string(root), path)
+	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(full, data, 0o600)
 }
 
 func (writer) Remove(root model.Root, path string) error {
@@ -207,7 +217,7 @@ func TestACallerPassingAnotherThresholdMovesTheLine(t *testing.T) {
 	}
 }
 
-func TestAChangedFileMakesTheCopyStaleAndRebuilt(t *testing.T) {
+func TestAChangedFileNamesAnotherCopy(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
 	c := cacheOf(t, 1, &builds)
@@ -215,76 +225,125 @@ func TestAChangedFileMakesTheCopyStaleAndRebuilt(t *testing.T) {
 	old := copies(t, c)
 	rb := loadWith(t, c, "p3")
 	fresh := copies(t, c)
-	if len(old) != 1 || len(fresh) != 1 || fresh[0] == old[0] || builds.Load() != 2 {
-		t.Fatalf("after a file changed: copies %v (were %v), %d builds; want one other copy, built again", fresh, old, builds.Load())
+	if len(old) != 1 || len(fresh) != 2 || builds.Load() != 2 {
+		t.Fatalf("after a file changed: copies %v (were %v), %d builds; want another copy beside the first", fresh, old, builds.Load())
 	}
 	got, err := rb.Select(t.Context(), "SELECT parent_id FROM parents ORDER BY parent_id")
 	if err != nil || !reflect.DeepEqual(got.Rows, [][]any{{"p1"}, {"p3"}}) {
-		t.Fatalf("the rebuilt copy answers %v, %v; want the changed file's rows p1 and p3", got.Rows, err)
+		t.Fatalf("the other copy answers %v, %v; want the changed file's rows p1 and p3", got.Rows, err)
 	}
 }
 
-// TestEveryInputNamesItsOwnCopy: a change to the tables, a check, a
-// definition or the file of a table writes another database, so it names
+// TestEveryInputNamesItsOwnCopy: a change to the program, the tables, a check,
+// a definition or the file of a table may write another database, so it names
 // another copy. Risk: a stale copy served for a load it was not built from.
 func TestEveryInputNamesItsOwnCopy(t *testing.T) {
 	t.Parallel()
 	tables, checks, files := testTables(), []port.TableCheck{onePlaceless()}, threeRows("p2")
 	defs := []port.Definition{{Name: "kinds", Query: "SELECT kind FROM children"}}
-	key := func(tb []ddl.Table, ch []port.TableCheck, df []port.Definition, tf map[string]string, f []model.StoreFile) string {
+	key := func(program string, tb []ddl.Table, ch []port.TableCheck, df []port.Definition, tf map[string]string, f []model.StoreFile) string {
 		t.Helper()
 		stmts, err := ddl.Render(ddl.DuckDB, tb)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return keyOf(stmts, ch, df, tf, f)
+		return keyOf(program, stmts, ch, df, tf, f)
 	}
-	base := key(tables, checks, defs, fileOf(), files)
+	base := key("a", tables, checks, defs, fileOf(), files)
 	otherTables := testTables()
 	otherTables[0].Columns[0].Check = "parent_id <> 'x'"
 	otherFiles := map[string]string{"parents": "children.jsonl", "children": "parents.jsonl"}
 	for name, k := range map[string]string{
-		"the tables":            key(otherTables, checks, defs, fileOf(), files),
-		"a check":               key(tables, []port.TableCheck{{Name: onePlaceless().Name, Query: "SELECT 1 WHERE false"}}, defs, fileOf(), files),
-		"no check":              key(tables, nil, defs, fileOf(), files),
-		"a definition":          key(tables, checks, []port.Definition{{Name: "kinds", Query: "SELECT place FROM children"}}, fileOf(), files),
-		"the file of a table":   key(tables, checks, defs, otherFiles, files),
-		"a file's bytes":        key(tables, checks, defs, fileOf(), threeRows("p3")),
-		"bytes moved by a name": key(tables, checks, defs, fileOf(), []model.StoreFile{file("parents.jsonl", ""), file("children.jsonl", string(bytes.Join([][]byte{files[0].Data, files[1].Data}, nil)))}),
+		"the program":           key("b", tables, checks, defs, fileOf(), files),
+		"the tables":            key("a", otherTables, checks, defs, fileOf(), files),
+		"a check":               key("a", tables, []port.TableCheck{{Name: onePlaceless().Name, Query: "SELECT 1 WHERE false"}}, defs, fileOf(), files),
+		"no check":              key("a", tables, nil, defs, fileOf(), files),
+		"a definition":          key("a", tables, checks, []port.Definition{{Name: "kinds", Query: "SELECT place FROM children"}}, fileOf(), files),
+		"the file of a table":   key("a", tables, checks, defs, otherFiles, files),
+		"a file's bytes":        key("a", tables, checks, defs, fileOf(), threeRows("p3")),
+		"bytes moved by a name": key("a", tables, checks, defs, fileOf(), []model.StoreFile{file("parents.jsonl", ""), file("children.jsonl", string(bytes.Join([][]byte{files[0].Data, files[1].Data}, nil)))}),
 	} {
 		if k == base {
 			t.Errorf("a change to %s keeps the key %s; want another", name, k)
 		}
 	}
-	if again := key(tables, checks, defs, fileOf(), []model.StoreFile{files[1], files[0]}); again != base {
+	if again := key("a", tables, checks, defs, fileOf(), []model.StoreFile{files[1], files[0]}); again != base {
 		t.Errorf("the same files in another order: key %s; want %s", again, base)
 	}
 }
 
-func TestBuildingACopyRemovesTheOtherVersionsCopiesAndNothingElse(t *testing.T) {
+// TestTheProgramsVersionsAreInEachCopysName: the versions the key is made over
+// name gragas and the modules that write and read a copy. Risk: an upgrade of
+// one of them reads a copy the old one wrote.
+func TestTheProgramsVersionsAreInEachCopysName(t *testing.T) {
+	t.Parallel()
+	got := versions()
+	for _, module := range []string{"github.com/birdtable/gragas\t", "github.com/birdtable/go-sql\tv", "github.com/duckdb/duckdb-go/v2\tv", "go.duckdb.org/libduckdb/"} {
+		if !strings.Contains(got, module) {
+			t.Errorf("the versions name no %q:\n%s", module, got)
+		}
+	}
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	loadWith(t, c, "p2")
+	stmts, err := ddl.Render(ddl.DuckDB, testTables())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := keyOf(got, stmts, []port.TableCheck{onePlaceless()}, nil, fileOf(), threeRows("p2")) + suffix
+	if built := copies(t, c); len(built) != 1 || filepath.Base(built[0]) != want {
+		t.Fatalf("copies %v; want one named %s, the key over the versions", built, want)
+	}
+}
+
+// TestASweepLeavesTheNewestCopiesAndNothingButCopiesGo plants more copies than
+// a sweep leaves, each a minute older than the last, over two versions'
+// folders, and files that are no copy.
+func TestASweepLeavesTheNewestCopiesAndNothingButCopiesGo(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
 	c := cacheOf(t, 1, &builds)
-	oldVersion := filepath.Join(c.Dir, "v0")
-	if err := os.MkdirAll(oldVersion, 0o700); err != nil {
-		t.Fatal(err)
+	later := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
+	var planted []string
+	for i := range keptCopies + 2 {
+		path := filepath.Join(c.Dir, []string{c.Version, "v0"}[i%2], fmt.Sprintf("%02d%s", i, suffix))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range []string{path, path + sumSuffix} {
+			if err := os.WriteFile(f, []byte("old"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Newer than the copy this Load builds, which stays all the same.
+		if err := os.Chtimes(path, later, later.Add(-time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		planted = append(planted, path)
 	}
-	oldCopy := filepath.Join(oldVersion, "x.duckdb")
-	notACopy := filepath.Join(oldVersion, "notes.txt")
-	lockFile := filepath.Join(c.Dir, "lockfile")
-	for _, f := range []string{oldCopy, notACopy, lockFile} {
-		if err := os.WriteFile(f, []byte("old"), 0o600); err != nil {
+	others := []string{filepath.Join(c.Dir, "v0", "notes.txt"), filepath.Join(c.Dir, "lockfile")}
+	for _, f := range others {
+		if err := os.WriteFile(f, []byte("no copy"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	loadWith(t, c, "p2")
-	if _, err := os.Lstat(oldCopy); !os.IsNotExist(err) {
-		t.Fatalf("the other version's copy is still there (%v); want it removed", err)
-	}
-	for _, kept := range []string{lockFile, notACopy} {
-		if _, err := os.Lstat(kept); err != nil {
-			t.Fatalf("%s, no copy, was removed (%v); want it kept", kept, err)
+	for i, path := range planted {
+		for _, f := range []string{path, path + sumSuffix} {
+			_, err := os.Lstat(f)
+			if there := err == nil; there != (i < keptCopies-1) {
+				t.Errorf("%s, number %d from the newest: there %v; want the newest %d and the one built", f, i, there, keptCopies-1)
+			}
 		}
+	}
+	for _, f := range others {
+		if _, err := os.Lstat(f); err != nil {
+			t.Errorf("%s, no copy, was removed (%v); want it kept", f, err)
+		}
+	}
+	loadWith(t, c, "p2")
+	if n := builds.Load(); n != 1 {
+		t.Fatalf("%d builds; want the copy built last kept and read", n)
 	}
 }
 
@@ -440,12 +499,12 @@ func TestACancelledLoadOfTheCopyStreamsNothingAndLeavesNoFolderBehind(t *testing
 	c.Writer = writer{builds: &builds, streamed: &streamed}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	rb, err := c.openPrivate(ctx, built[0], limits())
+	_, rb, err := c.open(ctx, filepath.Dir(built[0]), filepath.Base(built[0]), limits())
 	if rb != nil {
 		t.Cleanup(func() { _ = rb.Close() })
 	}
 	if !errors.Is(err, context.Canceled) {
-		t.Errorf("openPrivate with a cancelled context = %v, %v; want context.Canceled", rb, err)
+		t.Errorf("open with a cancelled context = %v, %v; want context.Canceled", rb, err)
 	}
 	for _, dir := range streamed.all() {
 		if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
@@ -539,7 +598,7 @@ func (refusing) Remove(_ model.Root, path string) error {
 }
 
 // TestASweepThatCannotRemoveAStaleCopyFailsNoLoad: once the copy is in place,
-// a stale copy the sweep cannot remove stays, and the Load opens its copy.
+// an old copy the sweep cannot remove stays, and the Load answers.
 func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
@@ -551,8 +610,18 @@ func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(stale), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(stale, []byte("old"), 0o600); err != nil {
-		t.Fatal(err)
+	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := range keptCopies {
+		path := stale
+		if i > 0 {
+			path = filepath.Join(c.Dir, "v0", fmt.Sprintf("newer%d%s", i, suffix))
+		}
+		if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, old, old.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	rb := loadWith(t, c, "p2")
 	if n := countOf(t, rb, "parents"); n != 2 {

@@ -9,9 +9,12 @@ import (
 
 // Ending is how a run ended: the closing word, the sentence beside it and the
 // line to type, which is the answer's next whether or not the screen shows it.
+// Steps is a refusal's fix, one line a step, in place of Next: the answer's
+// next is then the steps joined by newlines.
 type Ending struct {
 	Word       model.Word
 	What, Next string
+	Steps      []string
 	// Lead are the blocks drawn above the closing word: a table, a list, a note.
 	Lead []model.Block
 }
