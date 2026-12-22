@@ -135,7 +135,7 @@ func TestProjectInitOverAReplacedPinPlacesTheReleasesFiles(t *testing.T) {
 }
 
 // TestProjectInitReplacesNoOtherPin: a pin beside a lock, one of a built
-// release, one whose tree is not the one pinned, one that cannot be read, one
+// release where the form names another, one whose tree is not the one pinned, one that cannot be read, one
 // of a folder and one gragas refuses are each left as they are, and so is a
 // pin of the source when the form names another rulebook.
 // Risk: init as a way round the content hash, or round upgrade and switch.
@@ -153,7 +153,7 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 		hint  string // what a refusal says to do, when the row holds it
 	}{
 		"a lock beside it": {tree: sourceTree(), pin: handPin(sum), lock: "{}\n", says: "already there"},
-		"a built release":  {tree: built, pin: handPin(builtSum), says: "already there"},
+		"a built release":  {tree: built, pin: handPin(builtSum), says: "something else with --version, --kinds"},
 		"another tree": {tree: sourceTree(), pin: handPin("t2:" + strings.Repeat("0", 64)), says: "hash-mismatch",
 			hint: "hold .gragas/pin.json: content_hash to the content hash"},
 		"a release not there": {tree: sourceTree(), pin: strings.Replace(handPin(sum), "0.8.0", "0.7.0", 1), says: "0.7.0"},

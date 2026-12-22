@@ -6,7 +6,7 @@ as-of: 2026-11-08
 
 # Init
 
-Init runs in any folder. In a folder that is neither a project nor a rulebook it asks one question first. The answer can be given as an argument, so that a script never waits. In a folder already pinned, or already a rulebook, it ends not ready and says so. One pin it replaces: a pin written by hand to a tag that holds the rulebook's source and no bundle, in a project with no lock.
+Init runs in any folder. In a folder that is neither a project nor a rulebook it asks one question first. The answer can be given as an argument, so that a script never waits. In a folder already pinned, or already a rulebook, it ends not ready and says so. One pin it replaces: a pin written by hand to a tag that holds the rulebook's source and no bundle, in a project with no lock. One pin it keeps: a pin of a built release in a project with no lock, as after the lock was deleted. Init then makes the lock and the files beside that pin, at the version and the content hash the pin names. It asks nothing, and a flag that says something else than the pin ends refused.
 
 ## The first question
 
