@@ -82,7 +82,9 @@ func TestAPinnedReleasesStandingIsWhatStatusSays(t *testing.T) {
 	in(source, "release", "tag", folder, "--apply")
 
 	project := t.TempDir()
-	configtest.MustGit(t, project, nil, "init", "-q")
+	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}} {
+		configtest.MustGit(t, project, nil, args...)
+	}
 	in(project, "init", "--kind", "project", "--rulebook", "my-rules", "--from", filepath.ToSlash(source),
 		"--version", written[0].Name(), "--parts", "go", "--apply")
 
