@@ -17,6 +17,7 @@
     "entity": {"$ref": "common.schema.json#/$defs/text", "description": "the entity kind and its key, such as rule:store.schemas.2"},
     "before": {"$ref": "common.schema.json#/$defs/lifecycle", "description": "absent when the entity is new"},
     "after": {"$ref": "common.schema.json#/$defs/lifecycle", "description": "absent on a restart entry and on a project's line, which record no entity's change"},
+    "changed": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["field"], "properties": {"field": {"$ref": "common.schema.json#/$defs/slug"}, "before": {"$ref": "common.schema.json#/$defs/digest"}, "after": {"$ref": "common.schema.json#/$defs/digest"}}}, "description": "the fields of the entity the change moved that before and after do not hold, each with the digest of its value"},
     "who": {"$ref": "common.schema.json#/$defs/text"},
     "when": {"$ref": "common.schema.json#/$defs/timestamp"},
     "plan": {"$ref": "common.schema.json#/$defs/digest", "description": "the digest of the plan the yes accepted"},

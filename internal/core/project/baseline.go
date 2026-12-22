@@ -244,18 +244,18 @@ func isSlug(s string, most int) bool {
 // BaselinesInForm is nil when data, the baselines file at file as it was
 // read, is what RenderBaselines makes of have, its parsed form, and otherwise
 // a *BaselineRefused naming the first line that differs. A baseline writes
-// the file whole, so a file laid out by hand, or holding a comment of its
-// own, is refused rather than rewritten: the plan owns the baseline it
+// the file whole, so a file laid out by hand is
+// refused rather than rewritten: the plan owns the baseline it
 // records and no other line (cli.commands.23).
 func BaselinesInForm(file string, data []byte, have model.Baselines) error {
-	n, ok := firstLineOff(data, RenderBaselines(have))
-	if ok {
-		return nil
+	want, err := RenderBaselines(have)
+	if err != nil {
+		return err
 	}
-	return &BaselineRefused{
-		Msg: fmt.Sprintf("%s is not in gragas's own form from line %d, and a baseline writes the file whole, "+
-			"so it would change lines no baseline of this plan owns; nothing is written", file, n),
-		Hint: "move the file's own comments and layout out of it, or change the baseline by hand"}
+	if msg := offForm(file, data, want, "baseline", "baseline"); msg != "" {
+		return &BaselineRefused{Msg: msg, Hint: "move the file's own layout out of it, or change the baseline by hand"}
+	}
+	return nil
 }
 
 // firstLineOff is the line, from 1, where got first differs from want, and

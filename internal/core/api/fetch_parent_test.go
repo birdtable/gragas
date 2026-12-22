@@ -228,9 +228,9 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	fetch := func(w *porttest.World, root model.Root, ask coreapi.FetchAsk) (model.Fetch, error) {
 		return coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask)
 	}
-	rows := "format: 1\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\nlast_fetch: \"2026-10-01\"\n"
+	rows := "format: 1\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\n"
 
-	w, root := completedHolding(t, tag, map[string]string{stateFile: rows})
+	w, root := completedHolding(t, tag, map[string]string{stateFile: jsonLine(rows)})
 	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
 	got, err := fetch(w, root, day("2026-12-09"))
 	now, _ := w.File(root, stateFile)
@@ -277,12 +277,12 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 		t.Errorf("no state file: wrote %q", now)
 	}
 
-	w, root = completedHolding(t, tag, map[string]string{stateFile: "format: 99\n"})
+	w, root = completedHolding(t, tag, map[string]string{stateFile: jsonLine("format: 99\n")})
 	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
 	if _, err := fetch(w, root, day("2026-12-09")); err == nil {
 		t.Error("a newer file: no error; want it not ready")
 	}
-	if now, _ := w.File(root, stateFile); now != "format: 99\n" {
+	if now, _ := w.File(root, stateFile); now != jsonLine("format: 99\n") {
 		t.Errorf("a newer file was written over: %q", now)
 	}
 }
@@ -300,7 +300,7 @@ func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOthe
 	ctx := context.Background()
 	tag, _ := parentRelease(standIn(t))
 	ask := coreapi.FetchAsk{State: stateFile, Today: func() string { return "2026-12-09" }, WithdrawnDays: 7}
-	const other = "format: 2\nwithdrawn:\n  - source: elsewhere\n    read: \"2026-12-08\"\n    releases:\n      - 1.0.1\n"
+	other := jsonLine("format: 2\nwithdrawn:\n  - source: elsewhere\n    read: \"2026-12-08\"\n    releases:\n      - 1.0.1\n")
 
 	w, root := completedHolding(t, tag, map[string]string{stateFile: other})
 	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
@@ -314,13 +314,13 @@ func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOthe
 		t.Errorf("the state file = %q (%v); want each source's list and its own day", now, err)
 	}
 
-	w, root = completedHolding(t, tag, map[string]string{stateFile: "format: 1\nlast_fetch: \"2026-12-08\"\nwithdrawn:\n  - 0.8.0\n"})
+	w, root = completedHolding(t, tag, map[string]string{stateFile: jsonLine("format: 1\nwithdrawn:\n  - {source: old, read: \"2026-12-08\"}\n")})
 	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
 	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil {
 		t.Fatal(err)
 	}
 	now, _ = w.File(root, stateFile)
-	if !strings.HasPrefix(now, "format: 2\n") || strings.Contains(now, "last_fetch") || !strings.Contains(now, parentSource) {
+	if !strings.Contains(now, `"format":2`) || strings.Contains(now, `"old"`) || !strings.Contains(now, parentSource) {
 		t.Errorf("a format 1 file is %q; want it written again as format 2 with the parent's list", now)
 	}
 }

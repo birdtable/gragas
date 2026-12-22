@@ -126,6 +126,8 @@ type session struct {
 	unhook func() bool
 	build  version.Build
 	rec    *recorder
+	// running is the command cobra is running, nil before one is.
+	running *cobra.Command
 	// json is whether the run answers in JSON: stdout then holds the document
 	// alone, and what a person reads is not drawn.
 	json bool

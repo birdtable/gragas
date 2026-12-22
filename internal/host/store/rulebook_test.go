@@ -16,7 +16,7 @@ import (
 
 func loaded(t *testing.T) port.Rulebook {
 	t.Helper()
-	rb, err := New(nil).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
+	rb, err := New(nil, nil).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -92,12 +92,12 @@ func TestACloseRemovesTheFolderAndEveryCallAfterIsClosed(t *testing.T) {
 
 func TestALoadRefusesNoTablesAndACancelledContext(t *testing.T) {
 	t.Parallel()
-	if _, err := New(nil).Load(t.Context(), nil, nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
+	if _, err := New(nil, nil).Load(t.Context(), nil, nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("Load of no tables = %v, want ErrRulebookRefused", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err := New(nil).Load(ctx, testTables(), nil, nil, nil)
+	_, err := New(nil, nil).Load(ctx, testTables(), nil, nil, nil)
 	if !errors.Is(err, context.Canceled) || errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("Load on a cancelled context = %v, want context.Canceled and not ErrRulebookRefused", err)
 	}
@@ -109,7 +109,7 @@ func TestABrokenRuleAndATableGoSQLRefusesAreRefusalsOfTheRulebook(t *testing.T) 
 		t.Error("ErrBroken does not match ErrRulebookRefused")
 	}
 	bad := []ddl.Table{{Name: "Bad Name", Columns: []ddl.Column{{Name: "x", Type: ddl.Text}}}}
-	if _, err := New(nil).Load(t.Context(), bad, nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
+	if _, err := New(nil, nil).Load(t.Context(), bad, nil, nil, nil); !errors.Is(err, port.ErrRulebookRefused) {
 		t.Errorf("Load of a table go-sql refuses = %v, want ErrRulebookRefused", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestABrokenRuleAndATableGoSQLRefusesAreRefusalsOfTheRulebook(t *testing.T) 
 func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
 	t.Parallel()
 	good := port.Definition{Name: "all_parents", Query: "SELECT parent_id FROM parents"}
-	rb, err := New(nil).Load(t.Context(), testTables(), nil, []port.Definition{good}, nil)
+	rb, err := New(nil, nil).Load(t.Context(), testTables(), nil, []port.Definition{good}, nil)
 	if err != nil {
 		t.Fatalf("Load with a definition: %v", err)
 	}
@@ -134,7 +134,7 @@ func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
 		"a capital":    {Name: "View", Query: "SELECT 1"},
 		"a missing id": {Name: "v", Query: "SELECT * FROM nothing_here"},
 	} {
-		if _, err := New(nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil); !errors.Is(err, port.ErrRulebookRefused) {
+		if _, err := New(nil, nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil); !errors.Is(err, port.ErrRulebookRefused) {
 			t.Errorf("Load with %s = %v, want ErrRulebookRefused", name, err)
 		}
 	}
@@ -145,7 +145,7 @@ func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
 		"a WITH that deletes": "WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
 		"a WITH that inserts": "WITH i AS (INSERT INTO parents VALUES ('p9') RETURNING parent_id) SELECT * FROM i",
 	} {
-		rb, err := New(fileOf()).Load(t.Context(), testTables(), nil, []port.Definition{{Name: "v", Query: q}}, []model.StoreFile{
+		rb, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, []port.Definition{{Name: "v", Query: q}}, []model.StoreFile{
 			file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+`{"parent_id":"p2"}`+"\n"),
 		})
 		if err != nil {
@@ -177,7 +177,7 @@ func TestADefinitionThatReadsAFileIsRefusedByTheWritersLockdown(t *testing.T) {
 		"glob":     "SELECT * FROM glob(" + sqlText(csv) + ")",
 	} {
 		d := port.Definition{Name: "v", Query: q}
-		rb, err := New(nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil)
+		rb, err := New(nil, nil).Load(t.Context(), testTables(), nil, []port.Definition{d}, nil)
 		if err == nil {
 			_ = rb.Close()
 			t.Errorf("Load with a %s definition = a rulebook, <nil>; want a refusal", name)
