@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 const lineFrom = "https://example.test/demo.git"
@@ -74,21 +75,25 @@ func applyLine(t *testing.T, j *journalProcess) []string {
 
 // TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned: the line a plan
 // ends on names the content hash of the release it showed, once, whether a
-// flag gave it or the tag's message did. That line writes the pin at that
+// flag gave it, a person typed it or the tag's message did. That line writes the pin at that
 // hash, and over a tag moved in between it is refused and writes nothing.
 // Risk: a person says yes to one release and gets another.
 func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 	t.Parallel()
 	given := []string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}
 	_, hash := releasedInit(t, nil)
-	for name, args := range map[string][]string{
-		"no version and no hash": given,
-		"a version, no hash":     append(slices.Clone(given), "--version", "1.0.0"),
-		"both":                   append(slices.Clone(given), "--version", "1.0.0", "--content-hash", hash),
+	for name, c := range map[string]struct{ args, answers []string }{
+		"no version and no hash": {args: given},
+		"a version, no hash":     {args: append(slices.Clone(given), "--version", "1.0.0")},
+		"both":                   {args: append(slices.Clone(given), "--version", "1.0.0", "--content-hash", hash)},
+		"the hash answered":      {args: given, answers: []string{"1.0.0", hash, "", "n"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j, _ := releasedInit(t, nil, args...)
+			j, _ := releasedInit(t, nil, c.args...)
+			if c.answers != nil {
+				j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: c.answers})
+			}
 			line := applyLine(t, j)
 			if at := slices.Index(line, "--content-hash"); at < 0 || line[at+1] != hash || strings.Count(strings.Join(line, " "), "--content-hash") != 1 {
 				t.Fatalf("the line to apply is %q, want it to name %s once", line, hash)

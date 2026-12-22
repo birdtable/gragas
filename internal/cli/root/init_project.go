@@ -120,6 +120,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return code
 	}
+	givenHash := f.contentHash
 	versionAsked := s.askProject(ctx, cmd, &f, read) || chosen
 	s.applied = applyGiven(cmd)
 	// the version is the release's, so a default of the rulebook form is no
@@ -151,9 +152,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if form.Wiring, err = s.projectWiring(ctx, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}
-	// a content hash nobody gave is in the lines too, so a tag moved after the
-	// plan is refused by the line to apply, not followed
-	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
+	// a content hash no flag gave, answered or the tag's, is in the lines too, so
+	// a tag moved after the plan is refused by the line to apply, not followed
+	if form = form.AtItsHash(ctx, world); form.ContentHash != givenHash {
 		fill["content-hash"] = []string{form.ContentHash}
 		if record, line, err = s.planLines(commandArgv(cmd, initProject, []string{"kind"}, fill)); err != nil {
 			return s.usage(err.Error(), helpLine(cmd))
