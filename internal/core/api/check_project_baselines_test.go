@@ -27,7 +27,9 @@ func baselineFor(id, rule, tool string, count int, zeroBy string) string {
 		"    zero_by: " + zeroBy + "\n    created: {who: o, when: 2026-01-01}\n    last_counted: {who: o, when: 2026-11-01}\n"
 }
 
-func baselinesOf(rows ...string) string { return "format: 1\nbaselines:\n" + strings.Join(rows, "") }
+func baselinesOf(rows ...string) string {
+	return jsonLine("format: 1\nbaselines:\n" + strings.Join(rows, ""))
+}
 
 // baselinedCheck checks a project whose baselines file holds now, and whose
 // merge base of origin/main and HEAD holds base ("" leaves the file out of
@@ -257,7 +259,7 @@ func TestBaselineGrowthNotCheckedIsARow(t *testing.T) {
 		says            string
 	}{
 		{"no git", "2026-11-22", was, false, "this build reads no git history"},
-		{"a refused base file", "2026-11-22", "format: 1\nbaselines: [{id: b-1}]\n", true, "at the merge base"},
+		{"a refused base file", "2026-11-22", jsonLine("format: 1\nbaselines: [{id: b-1}]\n"), true, "at the merge base"},
 	} {
 		got := baselinedCheck(t, c.day, grown, c.base, c.git)
 		rows := growthRows(got)

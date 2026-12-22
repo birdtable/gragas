@@ -171,7 +171,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 // so it takes the plan's context and may end it with an error.
 type ledgerWrite[G any] struct {
 	plan    func(ctx context.Context, r ledgerRead[G], command string) (model.Plan, error)
-	render  func(G) []byte
+	render  func(G) ([]byte, error)
 	closing func(G) string
 }
 
@@ -199,7 +199,11 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 			if len(d.Changes) == 0 {
 				return nil, nil
 			}
-			t := model.Target{Path: cur.file, Data: rw.render(cur.got)}
+			data, err := rw.render(cur.got)
+			if err != nil {
+				return nil, err
+			}
+			t := model.Target{Path: cur.file, Data: data}
 			if cur.exists {
 				t.Before = apply.DigestBytes(cur.data)
 			}

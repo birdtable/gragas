@@ -43,7 +43,7 @@ func TestAWaiverOfAMustRuleIsRecordedWithTheCommandAsItsMaker(t *testing.T) {
 	if got.Already || w.ID != "w-1" || w.State != model.WaiverActive || w.Created != (model.Stamp{By: "gragas waive", On: waiveToday}) {
 		t.Fatalf("got %+v, want w-1, active, made by gragas waive today", got)
 	}
-	back, err := project.ParseWaivers(".gragas/waivers.json", project.RenderWaivers(got.Next))
+	back, err := project.ParseWaivers(".gragas/waivers.json", written(project.RenderWaivers(got.Next)))
 	if err != nil || len(back.Waivers) != 1 || back.Waivers[0] != w {
 		t.Fatalf("read back %+v, %v; want the one waiver", back, err)
 	}
@@ -180,27 +180,20 @@ func refusedSaying(err error, says string) bool {
 }
 
 // TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine: a file as
-// RenderWaivers writes it is taken; one with a comment of its own, a line laid
-// out by hand or no last line break is refused, naming the first line that
+// RenderWaivers writes it is taken; one laid out by hand or with no last
+// line break is refused, naming the first line that
 // differs. Risk: a waive rewriting lines of the file its plan does not own.
 func TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine(t *testing.T) {
 	t.Parallel()
 	have := model.Waivers{Format: project.WaiversFormat, Waivers: []model.Waiver{waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive)}}
-	form := string(project.RenderWaivers(have))
+	form := string(written(project.RenderWaivers(have)))
 	if err := project.WaiversInForm(".gragas/waivers.json", []byte(form), have); err != nil {
 		t.Fatalf("the file as gragas writes it: %v", err)
 	}
-	// a comment parses, so it is this check, and not the reader, that refuses it
-	if _, err := project.ParseWaivers(".gragas/waivers.json", []byte("# kept by hand\n"+form)); err != nil {
-		t.Fatalf("a commented file: %v", err)
-	}
-	lines := strings.SplitAfter(form, "\n")
 	for _, tc := range []struct {
 		name, data, says string
 	}{
-		{"a comment first", "# kept by hand\n" + form, "from line 1"},
-		{"a comment after the first line", lines[0] + "# kept by hand\n" + strings.Join(lines[1:], ""), "from line 2"},
-		{"a line laid out by hand", lines[0] + strings.Replace(lines[1], ":", " :", 1) + strings.Join(lines[2:], ""), "from line 2"},
+		{"a line laid out by hand", strings.Replace(form, ":", " :", 1), "from line 1"},
 		{"no last line break", strings.TrimSuffix(form, "\n"), "from line"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

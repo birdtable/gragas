@@ -111,7 +111,7 @@ func TestAnUpgradeRefusesACopyNotHeldAndOffersTheFetch(t *testing.T) {
 func TestTheWithdrawnLineReadsTheCachedListAtAnyAge(t *testing.T) {
 	t.Parallel()
 	const file = ".gragas/state.json"
-	listed := "format: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-01\", releases: [1.3.0]}\n  - {source: other, read: \"2026-11-30\", releases: [1.4.0]}\n"
+	listed := `{"format":2,"withdrawn":[{"read":"2026-11-01","releases":["1.3.0"],"source":"book"},{"read":"2026-11-30","releases":["1.4.0"],"source":"other"}]}` + "\n"
 	for _, tc := range []struct {
 		name, state, to string
 		tracked, none   bool

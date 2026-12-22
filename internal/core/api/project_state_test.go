@@ -18,6 +18,11 @@ const stateFile = ".gragas/state.json"
 // stateOf is a state file whose list for the pin's source, "book", was read on
 // day and withdraws releases.
 func stateOf(day string, releases ...string) string {
+	return jsonLine(stateDoc(day, releases...))
+}
+
+// stateDoc is stateOf before it is one line.
+func stateDoc(day string, releases ...string) string {
 	s := "format: 2\nwithdrawn:\n  - source: book\n    read: \"" + day + "\"\n"
 	if len(releases) > 0 {
 		s += "    releases: [" + strings.Join(releases, ", ") + "]\n"
@@ -69,8 +74,7 @@ func TestCheckWarnsOfATrackedStateFile(t *testing.T) {
 // something replaces it whole; a newer file is never written over.
 func TestWriteStateLeavesAFileThatSaysTheSame(t *testing.T) {
 	t.Parallel()
-	// written by hand, in a form the renderer does not write
-	const held = "# this machine\nformat: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-20\"}\n"
+	held := jsonLine("format: 2\nwithdrawn:\n  - {source: book, read: \"2026-11-20\"}\n")
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: held}, "go")
 	p := w.Ports()
 	same := model.ProjectState{Withdrawn: []model.WithdrawnList{{Source: "book", Read: "2026-11-20"}}}
@@ -80,10 +84,10 @@ func TestWriteStateLeavesAFileThatSaysTheSame(t *testing.T) {
 	}
 	next := model.ProjectState{Withdrawn: same.Withdrawn, Tools: []model.StateTool{{Name: "golangci-lint", Version: "2.1.6", Tested: true, Step: "tools-file"}}}
 	wrote, err = coreapi.WriteState(p.Tree, p.Writer, l.Root, stateFile, next)
-	if now, _ := w.File(l.Root, stateFile); err != nil || !wrote || !strings.Contains(now, "step: tools-file") {
+	if now, _ := w.File(l.Root, stateFile); err != nil || !wrote || !strings.Contains(now, `"step":"tools-file"`) {
 		t.Fatalf("something new: wrote %v, %v, file %q", wrote, err, now)
 	}
-	newer := w.Seed("newer", map[string]string{stateFile: "format: 99\n"})
+	newer := w.Seed("newer", map[string]string{stateFile: jsonLine("format: 99\n")})
 	if wrote, err := coreapi.WriteState(p.Tree, p.Writer, newer, stateFile, next); err == nil || wrote {
 		t.Fatalf("a newer file: wrote %v, %v; want it refused and left", wrote, err)
 	}
@@ -243,7 +247,7 @@ func archivedTip(successor string) string {
 
 // stateArchived is stateOf with the archive the list named kept.
 func stateArchived(day, successor string) string {
-	return stateOf(day, "0.9.0") + "    archived: {successor: \"" + successor + "\", date: \"2026-11-10\"}\n"
+	return jsonLine(stateDoc(day, "0.9.0") + "    archived: {successor: \"" + successor + "\", date: \"2026-11-10\"}\n")
 }
 
 // TestCheckWarnsOfTheArchiveTheListNames: a rulebook whose withdrawn list

@@ -154,11 +154,11 @@ func TestCheckProjectJudgesEachPackageByItsOwnKinds(t *testing.T) {
 	t.Parallel()
 	w, l := kindsProject(t, goRules(errors4Rule()), map[string]string{
 		"Taskfile.yml":                   taskfileWith,
-		"pkg-cli/.gragas/manifest.json":  "format: 1\nparts: [go]\nkinds: [cli]\n",
+		"pkg-cli/.gragas/manifest.json":  jsonLine("format: 1\nparts: [go]\nkinds: [cli]\n"),
 		"pkg-cli/Taskfile.yml":           taskfileWith,
-		"pkg-lib/.gragas/manifest.json":  "format: 1\nparts: [go]\nkinds: [library]\n",
+		"pkg-lib/.gragas/manifest.json":  jsonLine("format: 1\nparts: [go]\nkinds: [library]\n"),
 		"pkg-lib/Taskfile.yml":           taskfileWith,
-		"pkg-none/.gragas/manifest.json": "format: 1\nparts: [go]\n",
+		"pkg-none/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 	}, "cli", "library")
 	got, err := checkIn(t, w, l, packages())
 	if err != nil {
@@ -182,9 +182,9 @@ func TestCheckProjectHoldsAPackagesConfigToItsOwnFolder(t *testing.T) {
 	t.Parallel()
 	w, l := kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{
 		"Taskfile.yml":                "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n",
-		"pkg-a/.gragas/manifest.json": "format: 1\nparts: [go]\n",
+		"pkg-a/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 		"pkg-a/Taskfile.yml":          "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n",
-		"pkg-b/.gragas/manifest.json": "format: 1\nparts: [go]\n",
+		"pkg-b/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 	})
 	got, err := checkIn(t, w, l, packages())
 	if err != nil {
@@ -201,7 +201,7 @@ func TestCheckProjectAManifestThatWidensThePinIsNotReady(t *testing.T) {
 	t.Parallel()
 	w, l := kindsProject(t, goRules(errors4Rule()), map[string]string{
 		"Taskfile.yml":                  taskfileWith,
-		"pkg-cli/.gragas/manifest.json": "format: 1\nparts: [go]\nkinds: [daemon]\n",
+		"pkg-cli/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\nkinds: [daemon]\n"),
 	}, "cli")
 	_, err := checkIn(t, w, l, packages())
 	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "pkg-cli/.gragas/manifest.json") {
@@ -228,8 +228,8 @@ func TestCheckProjectSaysWhenAWalkOfTheWorkTreeFoundThePackages(t *testing.T) {
 	t.Parallel()
 	two := map[string]string{
 		"Taskfile.yml":                taskfileWith,
-		"pkg-a/.gragas/manifest.json": "format: 1\nparts: [go]\n",
-		"pkg-b/.gragas/manifest.json": "format: 1\nparts: [go]\n",
+		"pkg-a/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
+		"pkg-b/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 	}
 	none := map[string]string{"Taskfile.yml": taskfileWith}
 	walked := "packages: git's index could not be read, so 2 package(s) were found by a walk of the work tree, which counts a manifest git does not track"

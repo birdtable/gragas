@@ -66,7 +66,7 @@ func TestANewBaselineIsRecordedWithTheCommandAsItsCounter(t *testing.T) {
 	if got.Already || got.Recorded || got.Closed() || b.Count != 12 || b.Tool != "linter" || b.Created != stamp || b.Counted != stamp {
 		t.Fatalf("got %+v, want a new baseline of 12, made and counted by the command today", got)
 	}
-	back, err := project.ParseBaselines(".gragas/baselines.json", project.RenderBaselines(got.Next))
+	back, err := project.ParseBaselines(".gragas/baselines.json", written(project.RenderBaselines(got.Next)))
 	if err != nil || len(back.Baselines) != 1 || back.Baselines[0] != b {
 		t.Fatalf("read back %+v, %v; want the one baseline", back, err)
 	}
@@ -201,17 +201,16 @@ func TestABaselineRequestIsHeldToTheFileBeforeAnythingIsRead(t *testing.T) {
 }
 
 // TestABaselinesFileLaidOutByHandIsRefused: a file that is RenderBaselines'
-// form passes, and one with a comment of its own is refused naming its first
-// line off. Risk: a baseline write that drops a team's own lines
+// form passes, and one laid out by hand is refused naming its first line off. Risk: a baseline write that drops a team's own lines
 // (cli.commands.23).
 func TestABaselinesFileLaidOutByHandIsRefused(t *testing.T) {
 	t.Parallel()
 	have := recordedBaseline()
-	data := project.RenderBaselines(have)
+	data := written(project.RenderBaselines(have))
 	if err := project.BaselinesInForm(".gragas/baselines.json", data, have); err != nil {
 		t.Fatalf("gragas's own form: %v", err)
 	}
-	hand := append([]byte("# kept by hand\n"), data...)
+	hand := append([]byte(" "), data...)
 	err := project.BaselinesInForm(".gragas/baselines.json", hand, have)
 	refusedAs(t, err, false, "not in gragas's own form from line 1")
 }

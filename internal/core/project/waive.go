@@ -197,7 +197,7 @@ func nextWaiverID(w model.Waivers) (string, error) {
 // WaiversInForm is nil when data, the waivers file at file as it was read, is
 // what RenderWaivers makes of have, its parsed form, and otherwise a
 // *WaiveRefused naming the first line that differs. A waive writes the file
-// whole, so a file laid out by hand, or holding a comment of its own, is
+// whole, so a file laid out by hand is
 // refused rather than rewritten: the plan owns the waiver it adds and no other
 // line (cli.commands.23).
 func WaiversInForm(file string, data []byte, have model.Waivers) error {
@@ -212,5 +212,5 @@ func WaiversInForm(file string, data []byte, have model.Waivers) error {
 	return &WaiveRefused{
 		Msg: fmt.Sprintf("%s is not in gragas's own form from line %d, and a waive writes the file whole, "+
 			"so it would change lines no waiver of this plan owns; nothing is written", file, n),
-		Hint: "move the file's own comments and layout out of it, or add the waiver by hand"}
+		Hint: "move the file's own layout out of it, or add the waiver by hand"}
 }
