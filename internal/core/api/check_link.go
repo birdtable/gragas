@@ -92,7 +92,9 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return out, err
 	}
-	f := link.Facts{Book: book, Conflicts: chain.Conflicts, Coverage: link.Coverage(book, held, up),
+	coverage := link.Coverage(book, held, up)
+	coverage.Dir = rep.Dir
+	f := link.Facts{Lists: up, Book: book, Conflicts: chain.Conflicts, Coverage: coverage,
 		Today: p.Clock.Now().UTC().Format("2006-01-02"), Unserved: unserved,
 		UnservedTargets: link.UnservedTargets(book, targetsOf(served)), OutOfRange: outOfRange(book.Identity.Tested, served), Stale: stale, Refused: refused}
 	var unchecked []model.Unavailable

@@ -12,7 +12,7 @@ import (
 // shipped.
 func TestAReleaseCarriesTheUpstreamLists(t *testing.T) {
 	t.Parallel()
-	const list = "{\"version\": 1, \"tool\": \"zq-tool\",\"sets\": [], \"observed\": [\"alpha\"]}\n"
+	const list = "{\"version\": 2, \"tool\": \"zq-tool\", \"tool_version\": \"1.0.0\", \"sets\": [], \"observed\": [\"alpha\"]}\n"
 	w, ask := ownerWorldOf(t, "package wrap\n", map[string]string{"upstream/zq-tool.flat.json": list, "upstream/notes.txt": "not a list\n"})
 	got := map[string]string{}
 	for _, f := range plannedOf(t, w, ask).Files {

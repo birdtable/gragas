@@ -121,6 +121,8 @@ func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool st
 		targets = []plugin.Target{plugin.TargetSource}
 	}
 	slices.Sort(targets)
+	found := &FoundTools{}
+	a.Found = found
 	call, _, why := a.entries(book.Identity.Tested)(tool)
 	if why != "" {
 		return list, false, errors.New(why)
@@ -138,6 +140,7 @@ func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool st
 			}
 		}
 	}
+	list.ToolVersion = found.rows[tool].Version
 	return list, full, nil
 }
 

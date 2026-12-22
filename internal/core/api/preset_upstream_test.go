@@ -53,7 +53,7 @@ func full() []plugin.Entry {
 }
 
 // TestPresetStartsAListOnlyWhereAsked: with no list and none asked for, preset
-// reads no tool; asked for, the apply writes every entry,
+// reads no tool; asked for, the apply writes every entry with the version read,
 // and the notes say how many no rule covers.
 // Risk: a plain preset turning a rulebook red with findings nobody asked for.
 func TestPresetStartsAListOnlyWhereAsked(t *testing.T) {
@@ -79,7 +79,7 @@ func TestPresetStartsAListOnlyWhereAsked(t *testing.T) {
 		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
 	}
 	got := read(t, w, root, listFile)
-	for _, want := range []string{`"version": 1`, "\"alpha\",\n    \"zeta\""} {
+	for _, want := range []string{`"version": 2`, `"tool_version": "1.4.0"`, "\"alpha\",\n    \"zeta\""} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the file lacks %q:\n%s", want, got)
 		}
@@ -110,7 +110,7 @@ func TestAListWithNothingOffIsNotWritten(t *testing.T) {
 // Risk: a list that stays at the version it was started at.
 func TestPresetKeepsAListThatIsThereUpToDate(t *testing.T) {
 	t.Parallel()
-	old := `{"version":1,"tool":"lint-a","sets":[{"preset":"base","entries":["alpha"]}],"observed":["alpha"]}`
+	old := `{"version":2,"tool":"lint-a","tool_version":"1.0.0","sets":[{"preset":"base","entries":["alpha"]}],"observed":["alpha"]}`
 	w, root, reads := upstreamWorld(t, map[string]string{listFile: old}, full()...)
 	ctx := context.Background()
 	lists, err := coreapi.ReadUpstreamLists(ctx, w.Ports(), root, coreapi.UpstreamAsk{Reads: reads})
@@ -129,7 +129,7 @@ func TestPresetKeepsAListThatIsThereUpToDate(t *testing.T) {
 		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
 	}
 	got := read(t, w, root, listFile)
-	for _, want := range []string{`"preset": "base"`, `"zeta"`} {
+	for _, want := range []string{`"tool_version": "1.4.0"`, `"preset": "base"`, `"zeta"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the file lacks %q:\n%s", want, got)
 		}

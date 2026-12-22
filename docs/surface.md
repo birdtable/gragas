@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:4b3d47c8ba2800e3cf8a06acfb6004594c091ef54488a4b2bc06faace780cd05`
+Listing digest: `sha256:6c54fdf71ab48a456ddf8f8da23145e08ae255d854ae82094921c47950a281d4`
 
-Listing sum: `9543f63d990eeed04522a9d16e99e6ba0067392860407875c92295ae37d73057`
+Listing sum: `b96048537b1acca26a1ffb6213975523c0e3f150c9f979c3bd6373f092045116`
 
 ## internal/port
 
@@ -199,7 +199,7 @@ Listing sum: `9543f63d990eeed04522a9d16e99e6ba0067392860407875c92295ae37d73057`
 
 ## internal/model
 
-791 exported names.
+792 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -481,6 +481,7 @@ Listing sum: `9543f63d990eeed04522a9d16e99e6ba0067392860407875c92295ae37d73057`
 - `GateNames` (const) **experimental**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **experimental**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
 - `GateNoBuildInstalled` (const) **experimental**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release where its tools' plugins say one lies: a project no package manager installs one in, or one not installed yet.
+- `GateOldList` (const) **experimental**: `GateKind = "upstream list older than the tested version"` - GateOldList is a tool's upstream list read from a version older than the newest the tested set names.
 - `GateOrphanedWaiver` (const) **experimental**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
 - `GateOutOfRange` (const) **experimental**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
 - `GatePin` (const) **experimental**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
@@ -937,7 +938,7 @@ Listing sum: `9543f63d990eeed04522a9d16e99e6ba0067392860407875c92295ae37d73057`
 - `UnbindRule` (type) **experimental**: `struct{ID string; Tool string; Target TargetType; Key string; Files PlanFiles}` - UnbindRule is the request of unbind: the binding of the rule at Tool, Target and Key is taken out of it.
 - `Unshowable` (func) **experimental**: `func(r rune) bool` - Unshowable says whether the screen does not show r as written: a control character (unicode.IsControl), a bidi control (unicode.Bidi_Control), which turns the text around it, or a character drawn as nothing.
 - `Untracked` (const) **experimental**: `Scope = "untracked"` - Untracked is the files on disk its history does not hold.
-- `Upstream` (type) **experimental**: `` struct{Tool string `json:"tool"`; Sets []UpstreamSet `json:"sets"`; Observed []string `json:"observed"`} `` - Upstream is the flattened upstream set of one tool, read from the rulebook's tree.
+- `Upstream` (type) **experimental**: `` struct{Tool string `json:"tool"`; ToolVersion string `json:"tool_version,omitempty"`; Sets []UpstreamSet `json:"sets"`; Observed []string `json:"observed"`} `` - Upstream is the flattened upstream set of one tool, read from the rulebook's tree.
 - `UpstreamSet` (type) **experimental**: `` struct{Preset string `json:"preset"`; Entries []string `json:"entries"`} `` - UpstreamSet is one upstream preset of a tool and the entries it held at the pin, as the flattened set names them.
 - `Usage` (const) **experimental**: `Word = "usage"` - The eight closing words.
 - `ValidateCheck` (const) **experimental**: `= EnginePart + ".validate.1"` - ValidateCheck is the id every result of validate carries in SARIF, listed once in the tool's rules.
@@ -2111,3 +2112,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `adcaefb97fdce7426689d9d4c5c73a13b0ebac7bae0920f43b25be461400a80d` the joined surface of the link finding for a refused entry and of the cause a preset stop names; each one's own step above says what it changes. Experimental.
 - step `2d6907a74c5d352c1b3fcd9f36a63cddb7763f4b99115a145b0bbe27aff1698b` contract 2.1: ContractVersion, contract.Trials, model.HealthStaleProof and the fields of the 2.1 schemas in the generated types, with preset.more and config_path in the plugin types. Experimental.
 - step `4731bc656b0ff786b4e4ff7ebf8c704f43590e95aac9ae3bec400674be1c4db6` model.FormatEngine gives way to model.DocumentsEngine, the oldest gragas that reads contract 2.1: init writes it as a new rulebook's min_engine and release refuses one below it. Experimental.
+- step `6142a12455a6b7a7bf69c4d9a9eb37b88338ffdeb90e2a44c88abaee083ea156` model.Upstream and the upstream set entity gain ToolVersion, and model.GateOldList is a link finding added at the end of LinkKinds: a list read from a version older than the tested one. Experimental.
+- step `c2d9b0f18c65262a65938cb6fb1236b13d43b849b0aad7092bb6235451ee7f69` the joined surface of contract 2.1 with the upstream list of a tool; each one's own step above says what it changes. Experimental.

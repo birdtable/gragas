@@ -12,9 +12,9 @@ import (
 )
 
 // UpstreamVersion is the version of the flattened upstream set this engine
-// writes and reads. The upgrade command writes the same shape (the
-// architecture page's file list), so they read one document.
-const UpstreamVersion = 1
+// writes, and the newest it reads. Version 2 names the tool version the list
+// was read from; a file of version 1 names none.
+const UpstreamVersion = 2
 
 // MaxUpstream caps a flattened set file, read unparsed past it never.
 const MaxUpstream = 1 << 20
@@ -72,7 +72,10 @@ func ReadUpstream(tool string, data []byte) (model.Upstream, error) {
 	if string(doc.Tool) != tool {
 		return model.Upstream{}, fmt.Errorf("the flattened upstream set is for %q, not %q", doc.Tool, tool)
 	}
-	out := model.Upstream{Tool: tool}
+	out := model.Upstream{Tool: tool, ToolVersion: string(doc.ToolVersion)}
+	if (doc.Version > 1) != (out.ToolVersion != "") {
+		return model.Upstream{}, errors.New("the flattened upstream set fails its schema: tool_version is in a file of version 2 and no other")
+	}
 	seen := map[string]bool{}
 	for _, s := range doc.Sets {
 		if seen[string(s.Preset)] {
@@ -107,7 +110,7 @@ func EncodeUpstream(u model.Upstream) ([]byte, error) {
 		sets = append(sets, canon.Object{"preset": canon.String(s.Preset), "entries": textArray(s.Entries)})
 	}
 	out, err := canon.Encode(canon.Object{
-		"version": canon.Int(UpstreamVersion), "tool": canon.String(u.Tool),
+		"version": canon.Int(UpstreamVersion), "tool": canon.String(u.Tool), "tool_version": canon.String(u.ToolVersion),
 		"sets": sets, "observed": textArray(slices.SortedFunc(slices.Values(u.Observed), canon.Compare)),
 	}, canon.Document)
 	if err != nil {
