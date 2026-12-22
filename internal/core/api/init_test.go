@@ -275,7 +275,7 @@ func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
 		"made-up@host.example:org/r": true, "https://host.example/r?token=made-up": true, "base#made-up": true, "made%2Dup": true,
 	}
 	docs := map[string]bool{
-		"": false, "https://host.example/docs": false, "https://host.example:8080/docs?v=1#top": false, "https://host.example/a%20b/@team": false,
+		"https://host.example/docs": false, "https://host.example:8080/docs?v=1#top": false, "https://host.example/a%20b/@team": false,
 		"http://[::1]:8080/docs": false, "/docs": false, "docs/pages": false, "https://host.example?by=a@b.example": false,
 		"https://someone:made-up@host.example/docs": true, "https://made-up@host.example/docs": true, "https://someone:made/up@host.example": true,
 		"https://someone:made?up@host.example": true, "https://someone:made#up@host.example": true, `https:\\someone:made\up@host.example`: true,
@@ -291,6 +291,9 @@ func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
 			t.Errorf("%s %q: err = %v, want a refusal that names the flag and nothing typed", flag, typed, err)
 		}
 	}
+	noDocs := initForm()
+	noDocs.DocsURL = ""
+	check("--docs-url", "", false, noDocs)
 	for typed, refused := range name {
 		f := initForm()
 		f.Kind, f.Extends = model.KindOverlay, &model.Extends{Rulebook: typed, Version: "1.0.0", ContentHash: hash}

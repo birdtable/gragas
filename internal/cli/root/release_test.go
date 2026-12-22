@@ -37,7 +37,7 @@ func TestReleasePrintsWhyAHealthNumberIsAbsent(t *testing.T) {
 func TestACheckerThatNamesNoFolderIsNotShownAsAnAddress(t *testing.T) {
 	t.Parallel()
 	for typed, want := range map[string]string{
-		"https://someone:made-up@host.example/r": "(not shown)", "someone:made-up@host.example/r": "(not shown)", "house/@eslint": "house/@eslint",
+		"https://someone:made-up@host.example/r": "(not shown)", "someone:made-up@host.example/r": "(not shown)", "house/@team": "house/@team",
 	} {
 		_, err := ownerInputs(model.ReleaseRequest{Checkers: []string{typed}})
 		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "made-up") {
