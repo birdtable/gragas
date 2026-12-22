@@ -50,4 +50,8 @@ func TestExplorerWritesAPinnedReleaseWithTheReportInTheStandalonePageAlone(t *te
 			t.Errorf("the iframe holds the report in %s", name)
 		}
 	}
+	// no command writes the report yet, so the refusal names none
+	write(t, dir, ".gragas/report.json", "{")
+	ends(t, "a report that is not JSON", standinRun(t, dir, env, "explorer", "--packaging", "standalone", "--out", "broken"), 4,
+		"not ready", "is not JSON: remove the file")
 }
