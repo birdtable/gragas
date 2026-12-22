@@ -90,7 +90,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	}
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
-	conflicts := link.Conflicts(book, rk.of(ctx))
+	chain := link.ChainOf(book, rk.of(ctx))
 	rk.open(ctx)
 	adapters := adaptersOf(book, rk.by)
 	if err := rk.close(); err != nil {
@@ -108,7 +108,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	// the release fixes the tested set from prove's proposal: the bundle
 	// ships it, and the yes writes it to the identity
 	book.Identity.Tested = release.FixedTested(book.Identity.Tested, g.TestedSet)
-	held, err := link.Derive(book, proof.Truths(book, g.Cells), model.Chain{Conflicts: conflicts})
+	held, err := link.Derive(book, proof.Truths(book, g.Cells), chain)
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
 	}
@@ -121,7 +121,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		return model.Bundle{}, err
 	}
 	var open []model.GateFinding
-	for _, f := range link.Findings(link.Facts{Book: book, Conflicts: conflicts}) {
+	for _, f := range link.Findings(link.Facts{Book: book, Conflicts: chain.Conflicts}) {
 		if f.Kind == model.GateConflict {
 			open = append(open, f)
 		}
@@ -130,7 +130,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	presets, err := bundlePresets(ctx, p, ask.Root, book)
+	presets, err := bundlePresets(ctx, p, ask.Root, book, chain)
 	if err != nil {
 		return model.Bundle{}, err
 	}
@@ -150,6 +150,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Proof:     cellsByBinding(g.Cells),
 		Coverage:  link.Coverage(book, held, up),
 		Conflicts: open,
+		Chain:     chain,
 		Checkers:  rep.Checkers,
 		// the files each own artifact is digested from, and the parent's and
 		// imports' code its references are listed against

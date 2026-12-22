@@ -17,6 +17,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -239,7 +240,14 @@ func lintRender(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 			err = cerr
 		}
 	}()
-	gen, err := generatePresets(ctx, p, l.Rulebook, book, served)
+	chain, err := presetChain(ctx, p, l.Rulebook, book)
+	if err != nil {
+		return renderedLint{}, err
+	}
+	if err := settledIn(l.Pin.Version, chain, served); err != nil {
+		return renderedLint{}, err
+	}
+	gen, err := generatePresets(ctx, p, l.Rulebook, book, chain, served)
 	if err != nil {
 		return renderedLint{}, err
 	}
@@ -250,6 +258,20 @@ func lintRender(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		}
 	}
 	return soleLint(l.Pin.Version, out)
+}
+
+// settledIn refuses the render of a release, "" for a book read whole, whose
+// chain has an open conflict on a tool of served. A release's bundle says a
+// decision for display only and not whose binding it names, so what the
+// release's own presets hold of the entry cannot be told from it, and a preset
+// that drops the entry or picks a side is never written.
+func settledIn(version string, chain model.Chain, served map[string]port.Plugin) error {
+	for _, c := range chain.Conflicts {
+		if _, ok := served[c.Entry.Tool]; ok && version != "" && c.Open() {
+			return fmt.Errorf("%w: %s, so no preset is made from it", ErrNotReady, link.UnsaidLine(c, version))
+		}
+	}
+	return nil
 }
 
 // soleLint is the one preset out holds: none is NoLintPreset, and more than

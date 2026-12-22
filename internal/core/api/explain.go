@@ -63,7 +63,11 @@ func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid b
 		}
 		l.grid, l.behind = proof.Truths(l.book, g.Cells), proof.Behinds(l.book, g.Cells)
 	}
-	if l.held, err = link.Derive(l.book, l.grid, model.Chain{}); err != nil {
+	chain, err := presetChain(ctx, p, root, l.book)
+	if err != nil {
+		return listing{}, err
+	}
+	if l.held, err = link.Derive(l.book, l.grid, chain); err != nil {
 		return listing{}, fmt.Errorf("derive what is held: %w", err)
 	}
 	// What ships is what the installed plugins' presets would write: the
@@ -73,7 +77,7 @@ func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid b
 	if err != nil {
 		return listing{}, err
 	}
-	l.shipped = shippedBy(l.book, served)
+	l.shipped = shippedBy(l.book, chain, served)
 	if err := closePresetPlugins(served); err != nil {
 		return listing{}, err
 	}

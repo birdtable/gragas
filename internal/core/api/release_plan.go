@@ -83,7 +83,8 @@ type ReleasePlan struct {
 // is never typed: identity's for a first release, the bump of the diff from
 // the previous release's bundle after it. A release with nothing changed
 // since the previous one is Nothing, and has no further plan. Refused: a
-// blocked entry, what the bundle's checker code is refused over, and a version
+// blocked entry, an entry conflict a decision settles (the bundle does not say
+// which rule won), what the bundle's checker code is refused over, and a version
 // that cannot be the bump's. A refused release has no files and no
 // fingerprint. Told: a binding that ships unproven, a bump larger than
 // expected, and a tested-set version no proof column holds.
@@ -193,11 +194,12 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 }
 
 // refusedOf is what the release is refused over: what the derivation refuses,
-// what the bundle's checker code is refused over, and a blocked entry.
+// what the bundle's checker code is refused over, and each entry conflict of the
+// book, open or settled.
 func refusedOf(plan ReleasePlan, got release.Derived) []model.BundleRefusal {
 	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
-	for _, c := range plan.Bundle.Conflicts {
-		out = append(out, model.BundleRefusal{Subject: c.Entity, Why: "a blocked entry: " + c.Msg})
+	for _, c := range plan.Bundle.Chain.Conflicts {
+		out = append(out, link.ConflictRefusal(c, plan.Version))
 	}
 	return out
 }

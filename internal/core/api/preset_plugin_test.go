@@ -190,18 +190,18 @@ func TestOneKeyBoundByTwoRulesIsOneEntryWithBothRules(t *testing.T) {
 	}
 }
 
-// TestOneKeyStatedTwoWaysIsWrittenAsTheFirstStatesIt: a second rule that states
-// the key otherwise is dropped as the adapter drops it, so the plugin is never
-// given the looser statement to choose; the plan names it. Risk: the choice
-// between two statements of one key left to plugin code.
-func TestOneKeyStatedTwoWaysIsWrittenAsTheFirstStatesIt(t *testing.T) {
+// TestOneKeyTwoActiveRulesStateTwoWaysIsNotGivenToThePlugin: two active rules
+// that state the key differently are an open conflict, so the plugin is given
+// neither statement. Risk: the choice between two statements of one key left to
+// plugin code, or made by the order of the rules.
+func TestOneKeyTwoActiveRulesStateTwoWaysIsNotGivenToThePlugin(t *testing.T) {
 	t.Parallel()
 	got, err := presetCaptured(t, twoRulesOneKey("warning"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Entries) != 1 || got.Entries[0].Severity == nil || *got.Entries[0].Severity != plugin.SeverityError || !slices.Equal(got.Entries[0].Rules, []string{"go.errors.1"}) {
-		t.Errorf("entries = %+v, want go.errors.1's statement alone, at error", got.Entries)
+	if len(got.Entries) != 0 {
+		t.Errorf("entries = %+v, want none: neither rule's statement ships", got.Entries)
 	}
 }
 

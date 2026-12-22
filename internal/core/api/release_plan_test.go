@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,9 +84,57 @@ func TestAPlanOfABlockedEntryIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PlanRelease: %v", err)
 	}
-	if len(got.Refused) != 1 || got.Refused[0].Subject != "entry:golangci-lint config: wrapcheck" || !strings.Contains(got.Refused[0].Why, "a blocked entry") || got.Fingerprint != "" {
+	if len(got.Refused) != 1 || got.Refused[0].Subject != "entry:golangci-lint config: wrapcheck" || !strings.Contains(got.Refused[0].Why, "a blocked entry: ") || !strings.HasSuffix(got.Refused[0].Why, ", or retire one binding") || got.Fingerprint != "" {
 		t.Errorf("refused %v, fingerprint %q; want the one blocked entry and no fingerprint", got.Refused, got.Fingerprint)
 	}
+}
+
+// TestAPlanOfASettledConflictIsRefusedInTheProjectsWords: a decision that names
+// the winner makes check green, and the release is refused all the same, in the
+// words a project's preset of an older bundle is refused in
+// (TestAReleaseWithAConflictItsBundleLeavesOpenMakesNoProjectPreset). It says
+// what to do, and nothing is written. Risk: a rulebook green at its author's
+// whose every project ends not ready.
+func TestAPlanOfASettledConflictIsRefusedInTheProjectsWords(t *testing.T) {
+	t.Parallel()
+	p, root := fixtureWorldIn(t, "repo", settledFixture(t), porttest.Repo{})
+	got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
+	if err != nil {
+		t.Fatalf("PlanRelease: %v", err)
+	}
+	if len(got.Bundle.Conflicts) != 0 {
+		t.Fatalf("the conflict is still open: %+v", got.Bundle.Conflicts)
+	}
+	want := model.BundleRefusal{Subject: "entry:golangci-lint config: wrapcheck",
+		Why: "a settled conflict: golangci-lint config: wrapcheck is set differently by go.errors.1 and go.layout.2 (value, options)" +
+			unsaid(got.Version) + "; give the rules the same value and options, or retire one binding"}
+	if !slices.Equal(got.Refused, []model.BundleRefusal{want}) || got.Files != nil || got.Fingerprint != "" {
+		t.Errorf("refused %+v, %d files, fingerprint %q; want %+v alone, no files and no fingerprint", got.Refused, len(got.Files), got.Fingerprint, want)
+	}
+	out := t.TempDir()
+	if err := coreapi.WriteRelease(t.Context(), p, out, got); err == nil {
+		t.Error("the refused plan was written")
+	}
+}
+
+// unsaid is how the release and a project's preset each say that the bundle of
+// version holds a conflict and not its winner.
+func unsaid(version string) string {
+	return ", and the bundle of release " + version + " does not say which of them ships"
+}
+
+// settledFixture is the fixture with no rule map and a decision that names the
+// winner of its one conflict.
+func settledFixture(t *testing.T) map[string]string {
+	t.Helper()
+	const file, last = "decisions.yaml", "    text: Every form field has a label the reader can see.\n"
+	text := filesBelow(t, fixtureBase)[file]
+	if strings.Count(text, last) != 1 {
+		t.Fatalf("%s no longer holds the decision to settle the conflict in", file)
+	}
+	out := noMaps()
+	out[file] = strings.Replace(text, last, last+"    cites:\n      bindings: [\"go.errors.1 golangci-lint wrapcheck\"]\n", 1)
+	return out
 }
 
 // TestAPlanOfUnreviewedCheckerCodeIsRefusedNotFailed: the writer's refusal of

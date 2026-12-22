@@ -945,3 +945,190 @@ func TestJudgedIsToldOfEveryCaseAsItIsJudged(t *testing.T) {
 	}
 	r.free(t)
 }
+
+// A tool may take one folder a run, and a plan holds a bounded number of
+// steps, so a batch lies in a bounded number of folders.
+// Risk: a book with many pairs cannot be proven at all.
+func TestABatchLiesInABoundedNumberOfFolders(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		cases, folders, batches int
+	}{
+		"as many folders as one batch holds": {16, 16, 1},
+		"one folder over":                    {17, 17, 2},
+		"a side of a large book":             {40, 40, 3},
+		"many files of one folder":           {40, 1, 1},
+		"two files a folder":                 {32, 16, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t)
+			var cases []proof.Case
+			for i := range c.cases {
+				cases = append(cases, theCase(3, fmt.Sprintf("src/d%d/f%d.go", i%c.folders, i)))
+			}
+			for n := 1; n <= 2*c.batches; n++ {
+				r.say(n, "")
+			}
+			got, err := r.run(model.Isolated, cases...)
+			if err != nil || len(got) != c.cases {
+				t.Fatalf("Run = %d cells, %v, want %d", len(got), err, c.cases)
+			}
+			if len(r.calls) != 2*c.batches {
+				t.Errorf("%d reads, want %d: two sides of %d batches", len(r.calls), 2*c.batches, c.batches)
+			}
+		})
+	}
+}
+
+// What the plugin says of a tool that did not run is shown far enough to act
+// on, as other outside text is, and says where it is cut.
+// Risk: a hosted run fails on words nobody can read, or one that drives the
+// terminal.
+func TestAToolThatDidNotRunIsQuotedFarEnoughToActOn(t *testing.T) {
+	t.Parallel()
+	said := func(t *testing.T, why string) string {
+		t.Helper()
+		r := newRig(t)
+		s := sideRan(1)
+		s.Ran, s.Why = false, why
+		r.script(1, s, nil)
+		_, err := r.run(model.Isolated, theCase(3, "src/a.go"))
+		if !errors.Is(err, proof.ErrOutput) {
+			t.Fatalf("Run = %v, want ErrOutput", err)
+		}
+		return err.Error()
+	}
+	t.Run("whole, escaped, and without the scratch folder", func(t *testing.T) {
+		t.Parallel()
+		got := said(t, "typechecking error: named files must be .go files: "+scratch(1)+"/src/a.go\n\x1b[31mred")
+		if want := `named files must be .go files: src/a.go\n\x1b[31mred`; !strings.HasSuffix(got, want) {
+			t.Errorf("%q does not end %q", got, want)
+		}
+	})
+	t.Run("cut, and it says so", func(t *testing.T) {
+		t.Parallel()
+		got := said(t, strings.Repeat("x", 399)+"yz")
+		if !strings.Contains(got, "xy... (cut at 400 characters)") || strings.Contains(got, "yz") {
+			t.Errorf("%q, want the first 400 characters and that it is cut", got)
+		}
+	})
+}
+
+// Where the caller asks to be told, a tool whose run cannot be counted leaves
+// that batch's cells not run, and the rest is proven.
+// Risk: one broken tool hides the result of every other.
+func TestAToolThatCannotRunDoesNotEndTheOthers(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	broken := sideRan(1)
+	broken.Ran, broken.Why = false, "the config was rejected"
+	r.script(1, broken, nil)
+	r.say(2, "")
+	r.say(3, "no-x src/a.go\n")
+	r.say(4, "")
+	r.say(5, "no-x src/a.go\n")
+	// Two cells at one path are two batches.
+	req := r.request(model.Isolated, theCase(3, "src/a.go"), theCase(3, "src/a.go"))
+	first := req.Jobs[0]
+	second := first
+	second.Cases = first.Cases[:1]
+	req.Jobs = []proof.Job{first, second}
+	var told []string
+	req.Failed = func(j proof.Job, err error) { told = append(told, j.Tool+": "+err.Error()) }
+	got, err := proof.Run(t.Context(), r.w.Ports(), req)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("Run = %v, %v, want three cells", got, err)
+	}
+	if !notRun(got[0], model.ReasonToolFailed) || got[1].Result != model.TruthPass || got[2].Result != model.TruthPass {
+		t.Errorf("cells = %+v, want the broken batch not run and the rest pass", got)
+	}
+	if len(told) != 1 || !strings.Contains(told[0], "the config was rejected") {
+		t.Errorf("told %q, want the broken tool once, in its own words", told)
+	}
+	if len(r.calls) != 5 {
+		t.Errorf("%d reads, want 5: the broken side only, then both sides of each batch after it", len(r.calls))
+	}
+	r.free(t)
+	r.released(t, 5)
+}
+
+// One pair the tool cannot take, a file that is not of its language, fails
+// the run of its whole batch: each pair is then run alone.
+// Risk: one faulty example hides the result of fifteen others.
+func TestOneFaultyPairDoesNotFailItsBatch(t *testing.T) {
+	t.Parallel()
+	got, told, calls := provenAlone(t, func(paths []string) string {
+		if slices.ContainsFunc(paths, func(p string) bool { return strings.Contains(p, "d7/") }) {
+			return "src/d7/f.go does not compile"
+		}
+		return ""
+	})
+	for i, c := range got {
+		if want := i == 7; want != notRun(c, model.ReasonToolFailed) || (!want && c.Result != model.TruthPass) {
+			t.Errorf("cell %d = %+v", i, c)
+		}
+	}
+	if len(told) != 1 || !strings.Contains(told[0], "does not compile") || !strings.Contains(told[0], "go.x.1 pair 1") {
+		t.Errorf("told %q, want the faulty pair, in the tool's words", told)
+	}
+	// The batch's good side, then both sides of fifteen and one of the faulty.
+	if calls != 32 {
+		t.Errorf("%d reads, want 32", calls)
+	}
+}
+
+// A tool that fails alone three times as it failed the batch is at fault
+// itself, and no more is run.
+// Risk: a broken install costs a run for every pair.
+func TestAToolThatAlwaysFailsIsNotRunForEveryPair(t *testing.T) {
+	t.Parallel()
+	got, told, calls := provenAlone(t, func([]string) string { return "no such flag" })
+	for i, c := range got {
+		if !notRun(c, model.ReasonToolFailed) {
+			t.Errorf("cell %d = %+v", i, c)
+		}
+	}
+	if len(told) != 1 || !strings.Contains(told[0], "no such flag") {
+		t.Errorf("told %q, want the tool's words once", told)
+	}
+	if calls != 4 {
+		t.Errorf("%d reads, want 4: the batch and three pairs", calls)
+	}
+}
+
+// provenAlone proves sixteen pairs of sixteen folders, which are one batch,
+// with a tool that does not run where fault says why. It answers the cells, what Failed was told and the reads.
+func provenAlone(t *testing.T, fault func(paths []string) string) (cells []model.Cell, told []string, calls int) {
+	t.Helper()
+	r := newRig(t)
+	var cases []proof.Case
+	for i := range 16 {
+		cases = append(cases, theCase(3, fmt.Sprintf("src/d%d/f.go", i)))
+	}
+	req := r.request(model.Isolated, cases...)
+	seen := map[string]int{}
+	req.Findings = func(_ context.Context, _ proof.Job, _ model.Scratch, paths []string) (proof.Side, error) {
+		calls++
+		s := sideRan(0)
+		if why := fault(paths); why != "" {
+			s.Ran, s.Why = false, why
+			return s, nil
+		}
+		// The first read of a set of paths is its good side, the next its bad.
+		key := strings.Join(paths, " ")
+		if seen[key]++; seen[key] == 2 {
+			for _, p := range paths {
+				s.Findings = append(s.Findings, plugin.Finding{Key: "no-x", Path: &p})
+			}
+		}
+		return s, nil
+	}
+	req.Failed = func(_ proof.Job, err error) { told = append(told, err.Error()) }
+	cells, err := proof.Run(t.Context(), r.w.Ports(), req)
+	if err != nil || len(cells) != 16 {
+		t.Fatalf("Run = %d cells, %v, want 16", len(cells), err)
+	}
+	r.free(t)
+	return cells, told, calls
+}

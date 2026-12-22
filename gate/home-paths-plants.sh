@@ -1,7 +1,8 @@
 #!/bin/sh
 # sh gate/home-paths-plants.sh (internal/home_paths_test.go): gate/home-paths.sh over repositories made here.
 # Each form is red, so is a line or a file added and removed again, a commit message, a merge's
-# resolution and a commit a merge brings in; what a merge brings from origin/main, a listed name and a placeholder are green; and no refusal repeats the name. The paths are
+# resolution and a commit a merge brings in; what a merge brings from origin/main, a listed name and a placeholder are green; a list that is not
+# read ends with exit 2; and no refusal repeats the name. The paths are
 # put together at run time, so this file holds none that the check would refuse.
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -25,7 +26,8 @@ fresh() {
 	commit base
 	g update-ref refs/remotes/origin/main HEAD
 }
-check() { rc=0; sh "$here/home-paths.sh" "$repo" "$here/home-paths.allow" >"$base/out" 2>&1 || rc=$?; }
+list="$here/public-text/patterns.json"
+check() { rc=0; sh "$here/home-paths.sh" "$repo" "$list" >"$base/out" 2>&1 || rc=$?; }
 fail() {
 	echo "home-paths-plants: $1" >&2
 	sed 's/^/  /' "$base/out" >&2
@@ -67,6 +69,7 @@ form ends-a-sentence "It is $u/$n."
 form file-url "file://$h/$n/a"
 form after-a-listed-one "$h/$listed/a:$h/$n/b"
 form starts-like-a-listed-one "$h/${listed}-else/a"
+form one-letter "$h/m/a"
 
 fresh removed
 echo "$h/$n/a" >"$repo/f.txt"
@@ -168,9 +171,15 @@ commit merge
 red merge-of-three "resolved.txt:1 in commit"
 
 fresh listed
-printf '%s\n' "$h/$listed/a" "$u/me" "C:${b}Users${b}test${b}a" "C:${b}${b}Users${b}${b}x" >"$repo/f.txt"
+printf '%s\n' "$h/$listed/a" "$u/me" "C:${b}Users${b}test${b}a" "C:${b}${b}Users${b}${b}x" "$u/Me/a" >"$repo/f.txt"
 commit "built in $h/$listed/a"
 green listed
+
+list="$base/no-list.json"
+echo '{"classes": [{"name": "home", "allow": []}]}' >"$list"
+check
+[ "$rc" -eq 2 ] || fail "no-list: exit $rc, not 2"
+list="$here/public-text/patterns.json"
 
 fresh placeholders
 printf '%s\n' "$h/<name>/a" "$u/\$USER/a" "$u/.../a" "$u/…/a" "$h/{user}" "$h/*/a" "$h/" "GET /users/$n" >"$repo/f.txt"
