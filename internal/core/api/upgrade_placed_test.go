@@ -4,12 +4,14 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -158,6 +160,64 @@ func TestAnUpgradeWritesOverNoPlacedFileChangedMeanwhile(t *testing.T) {
 	}
 	if now := upFiles(w); !maps.Equal(now, files) {
 		t.Errorf("a refused upgrade wrote: %+v", now)
+	}
+}
+
+// editedAfter is a Tree whose file at is edited right after it is read, once, when
+// armed: a person who saves it between an upgrade's read and its write.
+type editedAfter struct {
+	port.Tree
+	at     string
+	armed  atomic.Bool
+	edited atomic.Bool
+	edit   func() error
+}
+
+func (e *editedAfter) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
+	data, err := e.Tree.ReadWithin(root, p, limit, names)
+	if err == nil && p == e.at && e.armed.CompareAndSwap(true, false) {
+		e.edited.Store(true)
+		err = e.edit()
+	}
+	return data, err
+}
+
+// TestAnUpgradeWritesOverNoPlacedFileEditedAfterItWasRead: a placed file saved
+// after the yes read it and before anything is written ends the run refused by
+// its name, with nothing of the project written, whether the release changes the
+// file or leaves it. Risk: an edit lost, or a lock that says of a file what is
+// not so any more.
+func TestAnUpgradeWritesOverNoPlacedFileEditedAfterItWasRead(t *testing.T) {
+	t.Parallel()
+	const before = "the lines of 1.3.0\n"
+	for name, after := range map[string]string{"the release changes it": "the lines of 1.4.0\n", "the release leaves it": before} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := movedPlaces(t, map[string]string{"1.3.0": before, "1.4.0": after}, before, before, "")
+			w := upWorld(t, u)
+			p := w.Ports()
+			tree := &editedAfter{Tree: p.Tree, at: placedAt, edit: func() error {
+				return w.Ports().Writer.Replace(upRepo, placedAt, []byte("mine\n"))
+			}}
+			p.Tree = tree
+			ch, r, err := upgradeWith(t, p, w, u)
+			if r != nil || err != nil {
+				t.Fatalf("got %+v, %v; want a change", r, err)
+			}
+			files := upFiles(w)
+			files[placedAt] = "mine\n"
+			tree.armed.Store(true)
+			out := ch.Apply(t.Context(), "")
+			if !tree.edited.Load() {
+				t.Fatal("the placed file was not edited after the yes read it")
+			}
+			if out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), placedAt+" changed since the plan was made") {
+				t.Errorf("the upgrade ended %s (%v), want it refused over %s", out.Word, out.Refusal, placedAt)
+			}
+			if now := upFiles(w); !maps.Equal(now, files) {
+				t.Errorf("the upgrade wrote: %+v", now)
+			}
+		})
 	}
 }
 
