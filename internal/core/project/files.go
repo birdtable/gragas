@@ -34,7 +34,13 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 	// Format 1 kept one withdrawn list and one last fetch for the whole file,
 	// with no word of the rulebook either was read from, so it speaks for none:
 	// it reads as no list, and the next fetch writes format 2 over it.
+	// Format 2 keeps each list's own day, so a last fetch for the whole file is
+	// refused by name: read and dropped, it would be a day the file holds and
+	// no reader says.
 	if format >= 2 {
+		if f.has("last_fetch") {
+			f.fail(f.at("last_fetch"), "last_fetch is not a key of %s in format %d: each withdrawn list holds the day it was read, under read. Take last_fetch out", f.whose(), format)
+		}
 		parseWithdrawn(f, &out)
 	}
 	if f.err != nil {

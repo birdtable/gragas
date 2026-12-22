@@ -463,6 +463,19 @@ func TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource(t *testing.T) 
 	}
 }
 
+// TestFormatTwoStateRefusesTheFormatOneLastFetch: format 2 keeps the day each
+// list was read in the list itself, so a last_fetch for the whole file is
+// refused by name, and never read and dropped. Planted failure: the key
+// accepted in format 2, the day it holds said nowhere.
+func TestFormatTwoStateRefusesTheFormatOneLastFetch(t *testing.T) {
+	t.Parallel()
+	k := kindNamed(t, "state")
+	const why = "last_fetch is not a key of the state file in format 2: each withdrawn list holds the day it was read, under read. Take last_fetch out"
+	refusedAt(t, k, "format: 2\nlast_fetch: \"2026-12-01\"\n", 2, why)
+	refusedAt(t, k, "format: 2\nwithdrawn:\n  - {source: a, read: \"2026-12-01\"}\nlast_fetch: \"2026-12-02\"\n", 4, why)
+	refusedAt(t, k, "format: 2\nlast_fetch:\n", 2, why)
+}
+
 func stateRefusal(k kind, doc string) string {
 	_, err := k.parse(k.file, []byte(doc))
 	if err == nil {

@@ -305,12 +305,8 @@ func TestTheSandboxReachesWhatItIsAsked(t *testing.T) {
 	if err != nil || s.Level != model.Sandboxed {
 		t.Fatalf("Prepare = %+v, %v", s, err)
 	}
-	root, err := p.Tree.Open(s.Dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := p.Tree.Read(root, "f.txt"); err != nil || string(got) != "x" {
-		t.Errorf("the folder holds %q, %v", got, err)
+	if got, ok := w.File(s.Root, "f.txt"); !ok || got != "x" {
+		t.Errorf("the folder holds %q, there: %v", got, ok)
 	}
 	s2, _ := p.Sandbox.Prepare(ctx, model.Prepare{Level: model.Isolated})
 	if s2.Dir == s.Dir {
@@ -368,6 +364,18 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 					return nil, fs.ErrNotExist
 				},
 			}
+		})
+	})
+	t.Run("SandboxSum", func(t *testing.T) {
+		t.Parallel()
+		w := porttest.NewWorld(t)
+		setup := contracttest.SandboxSetup{Sandbox: w.Ports().Sandbox, Files: w.Scratch}
+		contracttest.SandboxSum(t, setup, w.Ports().Remote, func(files []model.File) string {
+			tree := map[string]string{}
+			for _, f := range files {
+				tree[f.Path] = string(f.Data)
+			}
+			return porttest.TreeSum(tree)
 		})
 	})
 	t.Run("Clock", func(t *testing.T) {

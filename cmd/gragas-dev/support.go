@@ -1,13 +1,5 @@
 package main
 
-import "os/exec"
-
-// withArgs adds the words to the command's arguments after the call, so the program stays a constant.
-func withArgs(cmd *exec.Cmd, words []string) *exec.Cmd {
-	cmd.Args = append(cmd.Args, words...)
-	return cmd
-}
-
 // host is the system the toolchain builds for here, as go env says it.
 type host struct{ goos, goarch string }
 
