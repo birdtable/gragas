@@ -55,14 +55,14 @@ func blankText(t *testing.T) string {
 // folder; HATCH_MOUNTS and the names list's variable stay.
 func TestATextsReadingsGetNoVariableOfAPush(t *testing.T) {
 	t.Parallel()
-	got := textEnv([]string{"PATH=/bin", "GIT_DIR=/elsewhere", "HATCH_HOOK_REFS=a:b:c", "HATCH_ALLOW_LEAK_RULES=1", "Hatch_Allow_Hooks=1", "HATCH_MOUNTS=/disk", namesListVar + "=/a/list"})
+	got := textEnv([]string{"LANG=C", "GIT_DIR=/elsewhere", "HATCH_HOOK_REFS=a:b:c", "HATCH_ALLOW_LEAK_RULES=1", "Hatch_Allow_Hooks=1", "HATCH_MOUNTS=/disk", namesListVar + "=/a/list"})
 	all := "\n" + strings.Join(got, "\n") + "\n"
 	for _, gone := range []string{"GIT_DIR", "HATCH_HOOK_REFS", "HATCH_ALLOW_LEAK_RULES", "Hatch_Allow_Hooks"} {
 		if strings.Contains(all, "\n"+gone+"=") {
 			t.Errorf("the readings are given %s", gone)
 		}
 	}
-	for _, kept := range []string{"PATH=/bin", "HATCH_MOUNTS=/disk", namesListVar + "=/a/list", "GIT_CONFIG_NOSYSTEM=1"} {
+	for _, kept := range []string{"LANG=C", "HATCH_MOUNTS=/disk", namesListVar + "=/a/list", "GIT_CONFIG_NOSYSTEM=1"} {
 		if !strings.Contains(all, "\n"+kept+"\n") {
 			t.Errorf("the readings are not given %s", kept)
 		}

@@ -33,6 +33,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-proc/proc"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -348,8 +349,13 @@ func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 		}
 	}
 	const clean = "It was tried by hand."
-	// Each plant is built from parts, so the scans of this repository find none here.
-	token, home := canaryToken(), "/ho"+"me/quillon/notes/"
+	// Each plant is built from parts, so the scans of this repository find none here. The home path is a system's, so
+	// it is a file of testdata, cut in two by a mark.
+	cutHome, err := os.ReadFile(filepath.Join("testdata", "squash-home-path.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, home := canaryToken(), strings.TrimSpace(strings.Replace(string(cutHome), "<cut>", "", 1))
 	number, link := "quill-priv"+"ate#12", "https://claude"+".ai/code/sess"+"ion_0123456789abcdefABCDEF"
 	const privateRed = "the reading for private text is red"
 	for name, c := range map[string]struct {
@@ -387,7 +393,11 @@ func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 			if err := os.Chmod(tmp, 0o700); err != nil { // hatch refuses a temp folder a group can write
 				t.Fatal(err)
 			}
-			out, ok := runSecretsUnder(t, []string{toolchainPin(t), "GRAGAS_NAMES_FILE=" + c.list, "TMPDIR=" + tmp, "TMP=" + tmp, "TEMP=" + tmp}, "", t.TempDir(), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
+			temp, err := proc.TempEnv(tmp)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, ok := runSecretsUnder(t, append(temp, toolchainPin(t), "GRAGAS_NAMES_FILE="+c.list), "", t.TempDir(), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
 			shown := out
 			if !c.green && c.body != "" && c.body != clean {
 				shown = strings.ReplaceAll(out, c.body, "<the plant>")
