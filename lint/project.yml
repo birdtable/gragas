@@ -181,6 +181,12 @@ forbid-extra: |
   - pattern: ^exec\.(Cmd\.(ExtraFiles|SysProcAttr)|ExtraFiles|SysProcAttr|ExitError\.(String|Sys|SysUsage|SystemTime|UserTime))$
     pkg: ^os/exec$
     msg: "arch.ports.24: a process is started, stopped and waited on through go-proc, which holds what differs by system; no os.Process, os.ProcAttr or exec.Cmd field of the system's"
+  - pattern: ^exec\.Cmd\.(Environ|Start)$
+    pkg: ^os/exec$
+    msg: "arch.ports.24: a process is started, stopped and waited on through go-proc (proc.Run, or proc.Start for one that outlives the run); a child's environment is built from os.Environ or proc.Bare, not read back off a command"
+  - pattern: ^os\.File\.Chmod$
+    pkg: ^os$
+    msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; a file's mode is set as go-files' write and confine make it"
   - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
     pkg: ^os$
     msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
