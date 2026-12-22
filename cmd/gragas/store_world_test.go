@@ -38,7 +38,7 @@ func TestTheWorldsStoreFillsTheWordTable(t *testing.T) {
 	t.Parallel()
 	tables := append(contract.Tables(), contract.CopyTables()...)
 	rule := []byte(`{"rule_id":"area.a-rule","statement":"A rule is read.","strength":"must","status":"active","origin":"authored"}` + "\n")
-	rb, err := world(nil, config.Config{}).Store.Load(t.Context(), tables, nil, nil, []model.StoreFile{{Name: "rules.jsonl", Data: rule}})
+	rb, err := shutWorld(t).Store.Load(t.Context(), tables, nil, nil, []model.StoreFile{{Name: "rules.jsonl", Data: rule}})
 	if err != nil {
 		t.Fatal(err)
 	}
