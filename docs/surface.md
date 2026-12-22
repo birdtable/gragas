@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c992d5beaaa7f3a562d8e7da03f1134f5cefb5ea5c0c6b6c59a53ebb7020bedd`
+Listing digest: `sha256:19f5726a4745527170b1d3b898fd12a295bb6e86e635eabaca643c7e6d6ec945`
 
-Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
+Listing sum: `d97919c04df13fd4eeb40b2af0a8fd73b162cfbaa5e703e4f7c2b7b440d10757`
 
 ## internal/port
 
-170 exported names.
+172 exported names.
 
 - `AnyName` (const) **experimental** - AnyName reads a file by any of its names.
 - `Assets` (type) **experimental**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -98,6 +98,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `History.Tags` (method) **experimental**: `func(ctx context.Context, root model.Root) ([]model.Tag, error)` - Tags answers every tag of the repository, sorted by name; none is an empty list, not an error.
 - `History.Who` (method) **experimental**: `func(ctx context.Context, root model.Root) (model.Identity, error)` - Who answers the name and address, as text of one line each, the repository commits as.
 - `History.WorkObjects` (method) **experimental**: `func(ctx context.Context, root model.Root, paths []string) ([]string, error)` - WorkObjects answers, for each of paths in the order given, the Object Files would give the file if the work tree's bytes at that path were staged as they are: hashed with no filter, so no attribute, no end-of-line conversion and no program the repository names runs, and nothing is written.
+- `LinkedName` (const) **experimental** - LinkedName reads a file by any of its names, and through each link on its path that stays inside the root, as a package manager lays a package out.
 - `Lock` (type) **experimental**: `interface{}` - Lock keeps two runs that write from writing at once.
 - `Lock.Release` (method) **experimental**: `func(h model.Hold) error` - Release puts back the lock Take answered, the hold with its Since in seconds, so the next Take of it succeeds.
 - `Lock.Take` (method) **experimental**: `func(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)` - Take takes the lock which on root, without waiting past ctx, and records the holder's start time in seconds, UTC.
@@ -116,6 +117,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `Plugin.Entries` (method) **experimental**: `func(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)` - Entries turns what the tool printed into entries, sorted by key.
 - `Plugin.Findings` (method) **experimental**: `func(ctx context.Context, in plugin.FindingsRequest) (plugin.FindingsResponse, error)` - Findings turns a run over fixtures into findings, sorted.
 - `Plugin.Manifest` (method) **experimental**: `func() plugin.Tool` - Manifest is the plugin's facts, its grants and what it provides, read at Open: it is never a call.
+- `Plugin.Merge` (method) **experimental**: `func(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error)` - Merge combines the preset with the project's own file; it answers CodeRefused for a setting it cannot take, and CodeUnsupported where the plugin merges nothing.
 - `Plugin.Plan` (method) **experimental**: `func(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error)` - Plan is what to run or read next to learn the tool's config, from the round and what the rounds before it gathered.
 - `Plugin.Preset` (method) **experimental**: `func(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)` - Preset writes the tool's file from entries; it answers CodeRefused, with the path of the option, for one it cannot write.
 - `Plugin.Rank` (method) **experimental**: `func(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)` - Rank says, for each pair, whether the found value is tighter or weaker than the preset's: one word for each pair, in order.
@@ -197,7 +199,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 
 ## internal/model
 
-735 exported names.
+749 exported names.
 
 - `Active` (const) **experimental**: `Status = "active"` - The four statuses.
 - `Adapter` (type) **experimental**: `` struct{Format int `json:"format"`; Tool string `json:"tool"`; Version string `json:"version"`; ToolVersions string `json:"tool_versions"`; Targets []TargetType `json:"targets"`; Extends bool `json:"extends"`; Config []ConfigRead `json:"config,omitempty"`; ConfigLoadsCode *bool `json:"config_loads_code,omitempty"`; Run Invocation `json:"run"`; VersionArgv []string `json:"version_argv"`; Severities SeverityScale `json:"severities"`; Values ValueScale `json:"values,omitzero"`; DocsURL *DocsOption `json:"docs_url,omitempty"`; ResolveFrom string `json:"resolve_from,omitempty"`; Preset Preset `json:"preset"`; Paths []ToolPath `json:"paths,omitempty"`; Range VersionRange `json:"-"`; Origin AdapterOrigin `json:"-"`} `` - Adapter is one enforcer adapter.
@@ -236,7 +238,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `Block` (type) **experimental**: `interface{}` - A Block is one part of a Screen.
 - `Book` (type) **experimental**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Budgets` (type) **experimental**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
-- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
+- `Bundle` (type) **experimental**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Chain Chain `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
 - `BundleAdapter` (type) **experimental**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
 - `BundleGap` (type) **experimental**: `` struct{Field string `json:"field"`; Why string `json:"why"`} `` - BundleGap is one field of 16.9 the bundle cannot fill.
 - `BundleNumber` (type) **experimental**: `` struct{Name string `json:"name"`; Value *float64 `json:"value,omitempty"`; Reason string `json:"reason,omitempty"`} `` - BundleNumber is one of the release's seven health numbers.
@@ -258,8 +260,9 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `Cell` (type) **experimental**: `struct{Binding string; ToolVersion string; Result Truth; Rung int; Level RunLevel; Adapter string; Reason Reason; Inputs Digest; Tool string; Reached ProofLevel}` - Cell is one cell of the proof grid: the result of one binding under one tool version.
 - `Cell.Key` (method) **experimental**: `func() CellKey` - Key is the key of c.
 - `CellKey` (type) **experimental**: `struct{Binding string; ToolVersion string}` - CellKey is what a cell is found by: its binding and its tool version.
-- `Chain` (type) **experimental**: `` struct{Conflicts []Conflict `json:"conflicts"`} `` - Chain is the resolved chain as the standing of a rule reads it (S32's third input): the conflicts of the resolved rulebook, of which the open ones block the bindings they name.
+- `Chain` (type) **experimental**: `` struct{Conflicts []Conflict `json:"conflicts"`; Tightened []BindingRef `json:"-"`} `` - Chain is the resolved chain as the standing of a rule reads it (S32's third input): the conflicts of the resolved rulebook, of which the open ones block the bindings they name.
 - `Chain.Blocks` (method) **experimental**: `func(ref BindingRef) bool` - Blocks says whether a binding is in an open conflict.
+- `Chain.Withholds` (method) **experimental**: `func(ref BindingRef) bool` - Withholds says whether no preset holds the binding: a tighter one replaces it, or it is in a conflict, open or resolved, and another statement of the entry ships or none does.
 - `ChainLayer` (type) **experimental**: `` struct{Name string `json:"name"`; Book Book `json:"-"`} `` - ChainLayer is one layer of a chain, supplied as a value: the rulebook as read, under the name the chain knows it by.
 - `Change` (type) **experimental**: `struct{Entity string; Field string; Before string; After string}` - A Change is one entity or field that a plan changes, with its value before and after as text.
 - `ChangeAdded` (const) **experimental**: `ChangeKind = "added"` - The kinds of change an entry carries.
@@ -293,8 +296,8 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `ClosedByHand` (const) **experimental**: `WaiverWhy = "by-hand"` - The reasons a waiver closes.
 - `ClosedOrphaned` (const) **experimental**: `WaiverWhy = "orphaned"` - The reasons a waiver closes.
 - `ClosedRedundant` (const) **experimental**: `WaiverWhy = "redundant"` - The reasons a waiver closes.
-- `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one.
-- `Closing.Next` (method) **experimental**: `func() string` - Next is the line to type, empty when the word has none.
+- `Closing` (type) **experimental**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one, or the lines, one a step.
+- `Closing.Next` (method) **experimental**: `func() []string` - Next is the lines to type, one a step, a copy; empty when the word has none.
 - `Closing.What` (method) **experimental**: `func() string` - What is the sentence beside the word.
 - `Closing.Word` (method) **experimental**: `func() Word` - Word is the closing word.
 - `Column` (type) **experimental**: `struct{Title string; Priority int}` - Column is one column of a Table.
@@ -312,9 +315,9 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `ConfigRead` (type) **experimental**: `` struct{Target TargetType `json:"target"`; Argv []string `json:"argv,omitempty"`; Files *FileRead `json:"files,omitempty"`; Format ConfigFormat `json:"format"`; Entries EntryMap `json:"entries"`} `` - ConfigRead is how one target type's effective config is read.
 - `ConfigYAML` (const) **experimental**: `ConfigFormat = "yaml"` - The two config forms.
 - `ConfirmRule` (type) **experimental**: `struct{ID string; Files PlanFiles}` - ConfirmRule is the request of rule confirm: an active rule is read again by whoever runs the command, and its review-by date moves a review cadence on.
-- `Conflict` (type) **experimental**: `` struct{Entry EntryRef `json:"entry"`; Differs []string `json:"differs"`; Sides []ConflictSide `json:"sides"`; Winner RuleID `json:"winner,omitempty"`} `` - Conflict is one entry two or more bindings of the resolved rulebook set differently.
+- `Conflict` (type) **experimental**: `` struct{Entry EntryRef `json:"entry"`; Differs []string `json:"differs"`; Sides []ConflictSide `json:"sides"`; Winner RuleID `json:"winner,omitempty"`; TrialNamed RuleID `json:"-"`} `` - Conflict is one entry two or more bindings of the resolved rulebook set differently.
 - `Conflict.Open` (method) **experimental**: `func() bool` - Open says whether the conflict blocks its bindings.
-- `ConflictSide` (type) **experimental**: `` struct{Ref BindingRef `json:"-"`; Rule RuleID `json:"rule"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`} `` - ConflictSide is one binding of a conflicting entry, with the rule that holds it.
+- `ConflictSide` (type) **experimental**: `` struct{Ref BindingRef `json:"-"`; Ships bool `json:"-"`; Rule RuleID `json:"rule"`; Target TargetType `json:"target,omitempty"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`} `` - ConflictSide is one binding of a conflicting entry, with the rule that holds it.
 - `ConflictsCheck` (const) **experimental**: `= EnginePart + ".conflicts.1"` - ConflictsCheck is the id every result of conflicts carries in SARIF, listed in the tool's checks.
 - `ConflictsListing` (type) **experimental**: `` struct{Dir string `json:"dir"`; Conflicts []Conflict `json:"conflicts"`} `` - ConflictsListing is what the conflicts command lists: the entry conflicts of the rulebook, open and resolved.
 - `ConflictsListing.Open` (method) **experimental**: `func() int` - Open is how many conflicts block their bindings.
@@ -352,6 +355,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `CoverageCheck` (const) **experimental**: `= EnginePart + ".coverage.1"` - CoverageCheck is the id every result of coverage carries in SARIF, listed once in the tool's rules: an upstream entry no rule explains.
 - `Damaged` (type) **experimental**: `` struct{Path string `json:"path"`; Copy string `json:"copy"`; Expected string `json:"expected"`; Got string `json:"got"`} `` - Damaged is a file whose kept copy is missing or does not hold the bytes the copy record names, so a cp of it would put the wrong bytes back.
 - `Decision` (type) **experimental**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
+- `DeclaredTags` (func) **experimental**: `func(parts, kinds []string) []string` - DeclaredTags are parts and kinds as a pin declares them.
 - `Declined` (const) **experimental**: `Word = "declined"` - The eight closing words.
 - `Delta` (type) **experimental**: `struct{Changes []Change}` - A Delta is what a plan changes, in the order a person reads it.
 - `DemoteRule` (type) **experimental**: `struct{ID string; Reason string; Files PlanFiles}` - DemoteRule is the request of rule demote: an active or trial rule goes back to proposed, its id kept.
@@ -464,11 +468,12 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `GateFinding` (type) **experimental**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding} `` - GateFinding is one finding of the gate.
 - `GateGap` (const) **experimental**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **experimental**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
-- `GateInstalledFileDiffers` (const) **experimental**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file init placed below .gragas/presets whose digest is no longer the one the lock holds for it, or that is gone: the project's copy differs from what was installed.
+- `GateInstalledFileDiffers` (const) **experimental**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets.
 - `GateKind` (type) **experimental**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **experimental**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
 - `GateNames` (const) **experimental**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **experimental**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
+- `GateNoBuildInstalled` (const) **experimental**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release where its tools' plugins say one lies: a project no package manager installs one in, or one not installed yet.
 - `GateOrphanedWaiver` (const) **experimental**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
 - `GateOutOfRange` (const) **experimental**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
 - `GatePin` (const) **experimental**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
@@ -487,7 +492,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `GateUnmapped` (const) **experimental**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadable` (const) **experimental**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUntestedVersion` (const) **experimental**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
-- `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's: the pin moved and no upgrade's yes has moved the lock with it.
+- `GateUpgradeOwed` (const) **experimental**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's, or than an installed build's: the pin or the package moved and no upgrade's yes has moved the lock with it.
 - `GateWaiverSuppression` (const) **experimental**: `GateKind = "waiver-suppression"` - GateWaiverSuppression is a waiver whose suppression text does not carry its id, so the tool's comment or entry cannot be traced to it.
 - `GateWithdrawn` (const) **experimental**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **experimental**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
@@ -544,6 +549,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `KindArchived` (const) **experimental**: `IdentityKind = "archived"` - The five kinds of rulebook.
 - `KindBase` (const) **experimental**: `IdentityKind = "base"` - The five kinds of rulebook.
 - `KindCompanion` (const) **experimental**: `IdentityKind = "companion"` - The five kinds of rulebook.
+- `KindDimension` (const) **experimental**: `= "kind"` - The dimensions whose tags choose rules: a rule's scope names parts and kinds.
 - `KindFork` (const) **experimental**: `IdentityKind = "fork"` - The five kinds of rulebook.
 - `KindOverlay` (const) **experimental**: `IdentityKind = "overlay"` - The five kinds of rulebook.
 - `Known` (func) **experimental**: `func(w Word) bool` - Known says whether w is one of the eight.
@@ -582,15 +588,16 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `May` (const) **experimental**: `Strength = "may"` - The three strengths.
 - `Message` (type) **experimental**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
 - `Migrated` (const) **experimental**: `Origin = "migrated"` - The three origins.
+- `MissingTag` (type) **experimental**: `struct{Package string; Dimension string}` - A MissingTag is a refusal row: a package that declares no tag of a dimension that refuses that.
 - `Moved` (type) **experimental**: `` struct{Path string `json:"path"`; Now string `json:"now"`; Expected string `json:"expected"`; By []string `json:"by"`} `` - Moved is a file that does not hold what the run left, so putting its copy back would undo something else.
 - `Must` (const) **experimental**: `Strength = "must"` - The three strengths.
 - `Named` (type) **experimental**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
 - `NewCaused` (func) **experimental**: `func(kind Kind, run, what string, err error) (Caused, error)` - NewCaused is a Caused of kind in run.
-- `NewClosing` (func) **experimental**: `func(w Word, what, next string) (Closing, error)` - NewClosing builds the closing word of a screen.
+- `NewClosing` (func) **experimental**: `func(w Word, what string, next ...string) (Closing, error)` - NewClosing builds the closing word of a screen.
 - `NewDecision` (type) **experimental**: `struct{Slug string; Title, Text string}` - NewDecision is a decision a new rule records: its words.
 - `NewDecisionRecord` (type) **experimental**: `struct{Slug string; Title, Text string; Rejected []string; Sources []string; Rules []RuleID; Bindings []string; Files PlanFiles}` - NewDecisionRecord is a decision recorded on its own: its words, the options it did not take and what it rests on.
 - `NewFailure` (func) **experimental**: `func(kind Kind, run string) (Failure, error)` - NewFailure builds a failure.
-- `NewRefusal` (func) **experimental**: `func(w Word, observed string, valid []string, hint string) (Refusal, error)` - NewRefusal builds a refusal.
+- `NewRefusal` (func) **experimental**: `func(w Word, observed string, valid []string, hint ...string) (Refusal, error)` - NewRefusal builds a refusal.
 - `NewRule` (type) **experimental**: `struct{Part, Concern string; Statement string; Strength Strength; Scope *RuleScope; Definition string; Owner, ReviewBy string; Cite []string; Own bool; Decision *NewDecision; Files PlanFiles}` - NewRule is the request of rule new: a draft rule with its anatomy and no more.
 - `NewScreen` (func) **experimental**: `func(blocks ...Block) (Screen, error)` - NewScreen builds a screen of blocks.
 - `NewSource` (type) **experimental**: `struct{Slug string; Kind SourceKind; Title string; Locator string; Attribution string; Files PlanFiles}` - NewSource is the request of source new: a thing a rule can cite.
@@ -624,12 +631,16 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `OutputSARIF` (const) **experimental**: `OutputFormat = "sarif"` - The three output formats.
 - `PackageManifest` (type) **experimental**: `struct{Format int; Parts []string; Kinds []string; Name string}` - PackageManifest is a package's manifest (<package>/.gragas/manifest.yaml, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
 - `Pair` (type) **experimental**: `` struct{Number int `json:"number"`; Target TargetType `json:"target"`} `` - Pair is a rule's example pair: a good and a bad example in the folder pairs/<rule id>/<number>/.
+- `PairText` (type) **experimental**: `` struct{File string `json:"file"`; Text string `json:"text"`} `` - PairText is one file of an example pair: its path in the release and its text, as committed.
 - `ParseRange` (func) **experimental**: `func(s string) (VersionRange, error)` - ParseRange parses a tool version range.
 - `ParseReleaseVersion` (func) **experimental**: `func(s string) (ReleaseVersion, error)` - ParseReleaseVersion reads a release's version, "major.minor.patch", by semver's strict reading: three numbers, no sign, no "v" and no zero before a digit.
 - `Part` (type) **experimental**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`; Owners []string `json:"owners,omitempty"`; Concerns []Concern `json:"concerns"`} `` - Part is a group of concerns with one guide.
 - `PartChoice` (type) **experimental**: `struct{Slug, Name string; On bool; Always bool}` - A PartChoice is one part in the picker.
+- `PartDimension` (const) **experimental**: `= "part"` - The dimensions whose tags choose rules: a rule's scope names parts and kinds.
 - `PathRule` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`} `` - PathRule is a rule that applies to a path, and how it is held.
-- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Parts []string `json:"parts"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; Kinds []string `json:"kinds,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin` (type) **experimental**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; KeyFingerprint string `json:"key,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin.Kinds` (method) **experimental**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
+- `Pin.Parts` (method) **experimental**: `func() []string` - Parts are the names of the pin's part tags, in its order.
 - `PlaceConfig` (const) **experimental**: `Placeholder = "{config}"` - PlaceConfig is the config path.
 - `PlaceFixtures` (const) **experimental**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceOutput` (const) **experimental**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
@@ -671,7 +682,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `ProjectCheck.Unjudged` (method) **experimental**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a project, before --fail-on: not ready when a tool with bindings was not checked, whatever else was found, otherwise done.
 - `ProjectCheckID` (func) **experimental**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **experimental**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Says *RuleText `json:"says,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **experimental**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectState` (type) **experimental**: `struct{Format int; Tools []StateTool; LastFetch string; Withdrawn []WithdrawnList}` - ProjectState is a project's state file on one machine (.gragas/state.yaml, spec 16.4), kept out of version control.
 - `ProjectState.For` (method) **experimental**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
@@ -699,6 +710,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `ReasonLimitHit` (const) **experimental**: `Reason = "limit hit"` - The reasons a cell was not run.
 - `ReasonNoPair` (const) **experimental**: `Reason = "no pair"` - The reasons a cell was not run.
 - `ReasonSandboxMissing` (const) **experimental**: `Reason = "sandbox missing"` - ReasonSandboxMissing is the sandboxed level asked for and the machine has no sandbox to give (port.ErrUnavailable from Prepare).
+- `ReasonToolFailed` (const) **experimental**: `Reason = "tool failed"` - ReasonToolFailed is a tool that is there and started, and gave no result: it rejected its config, ended with a code its plugin does not know, or did not run over the examples.
 - `ReasonToolMissing` (const) **experimental**: `Reason = "tool missing"` - The reasons a cell was not run.
 - `Reasoning` (type) **experimental**: `` struct{Definition string `json:"definition,omitempty"`; Pros []string `json:"pros,omitempty"`; Cons []string `json:"cons,omitempty"`; Decision string `json:"decision,omitempty"`} `` - Reasoning is the explanation of a rule.
 - `Reasons` (func) **experimental**: `func() []Reason` - Reasons are the reasons a cell was not run, in the order of the contract.
@@ -706,9 +718,10 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `RecoverAsk` (type) **experimental**: `struct{Run, Engine string}` - RecoverAsk is the run id the recovery is filed under and the engine's version, for the journal.
 - `Recovered` (type) **experimental**: `` struct{Run string `json:"run"`; Command string `json:"command"`; Completed bool `json:"completed"`} `` - Recovered is one open run a recovery settled.
 - `Recovery` (type) **experimental**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Run string `json:"run"`; Recovered []Recovered `json:"recovered"`; Observed string `json:"observed,omitempty"`; Hint string `json:"hint,omitempty"`; Why string `json:"why,omitempty"`} `` - Recovery is how a recover ended.
-- `Refusal` (type) **experimental**: `struct{}` - A Refusal is a run that did nothing and says why: the word, what was observed, the valid choices when the set is closed, and the line to type (cli.errors.6).
-- `Refusal.Hint` (method) **experimental**: `func() string` - Hint is the line to type.
+- `Refusal` (type) **experimental**: `struct{}` - A Refusal is a run that did nothing and says why: the word, what was observed, the valid choices when the set is closed, and the line to type (cli.errors.6), or the lines, one a step, when the fix takes more than one.
+- `Refusal.Hint` (method) **experimental**: `func() string` - Hint is the steps as the one string a JSON document holds, joined by newlines.
 - `Refusal.Observed` (method) **experimental**: `func() string` - Observed is what was seen that made the run stop.
+- `Refusal.Steps` (method) **experimental**: `func() []string` - Steps is the lines to type, one a step, a copy: what a screen draws.
 - `Refusal.Valid` (method) **experimental**: `func() []string` - Valid is the closed set of choices, a copy; empty when there is none.
 - `Refusal.Word` (method) **experimental**: `func() Word` - Word is the closing word the refusal ends on.
 - `Refused` (const) **experimental**: `Word = "refused"` - The eight closing words.
@@ -745,11 +758,13 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `RuleID` (type) **experimental**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
 - `RuleMapDecl` (type) **experimental**: `` struct{Format int `json:"format"`; Toward string `json:"toward"`; Rows []RuleMapRow `json:"rows"`} `` - RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward one other rulebook, read in the direction from this one to that one (S28).
 - `RuleMapRow` (type) **experimental**: `` struct{Left RuleID `json:"left"`; Arrived RuleID `json:"arrived,omitempty"`; Mark MapMark `json:"mark"`; Reason string `json:"reason"`} `` - RuleMapRow is one row a rulebook declares in rulemap/<name>.yaml: a rule of its own, the rule of the mapped rulebook that replaces it, the mark and why.
+- `RulePair` (type) **experimental**: `` struct{Number int `json:"number"`; Good PairText `json:"good"`; Bad PairText `json:"bad"`; Installed string `json:"installed,omitempty"`} `` - RulePair is one example pair of a rule, as its files hold it.
 - `RuleRefused` (type) **experimental**: `struct{Msg, Hint string}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
 - `RuleRefused.Error` (method) **experimental**: `func() string`
 - `RuleScope` (type) **experimental**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
 - `RuleStorePlan` (type) **experimental**: `struct{Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
 - `RuleTag` (type) **experimental**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
+- `RuleText` (type) **experimental**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; HeldBy []HeldBy `json:"held_by"`; Pair *RulePair `json:"pair,omitempty"`; NoPair string `json:"no_pair,omitempty"`} `` - RuleText is what a release says of one rule.
 - `RuleWrite` (type) **experimental**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
 - `RulebookCheck` (type) **experimental**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.Word` (method) **experimental**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
@@ -828,6 +843,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `StatusWarning` (type) **experimental**: `` struct{Kind StatusWarningKind `json:"kind"`; Msg string `json:"message"`} `` - StatusWarning is one warning, in a sentence.
 - `StatusWarningKind` (type) **experimental**: `string` - StatusWarningKind is what a warning of status is about.
 - `Statuses` (func) **experimental**: `func() []Status` - Statuses is the closed set.
+- `StepsOf` (func) **experimental**: `func(err error) []string` - StepsOf is the lines to type that err carries and its words leave out: the steps of a fix that takes two or more, nil for any other error.
 - `StoreFile` (type) **experimental**: `struct{Name string; Data []byte}` - StoreFile is one file of a rulebook as the store takes it: its name, which says which file a refusal is about and, as its base name before ".jsonl", the table its lines are rows of, and its bytes.
 - `StoreRows` (type) **experimental**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
 - `StoreRows.Check` (method) **experimental**: `func() error` - Check answers nil when every row has a cell for each column and every cell is nil, a string, an int64, a float64 or a bool; otherwise an error naming the first row and cell that is not, and its type.
@@ -937,7 +953,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 
 ## internal/model/contract
 
-577 exported names.
+578 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1111,6 +1127,7 @@ Listing sum: `d4531c1079bddda82f0366adb67d895de79b19ee11fa63770025096a61027ff3`
 - `ProofResultReasonLimitHit` (const) **experimental**: `ProofResultReason = "limit hit"` - The values of ProofResultReason.
 - `ProofResultReasonNoPair` (const) **experimental**: `ProofResultReason = "no pair"` - The values of ProofResultReason.
 - `ProofResultReasonSandboxMissing` (const) **experimental**: `ProofResultReason = "sandbox missing"` - The values of ProofResultReason.
+- `ProofResultReasonToolFailed` (const) **experimental**: `ProofResultReason = "tool failed"` - The values of ProofResultReason.
 - `ProofResultReasonToolMissing` (const) **experimental**: `ProofResultReason = "tool missing"` - The values of ProofResultReason.
 - `ProofResultRunLevel` (type) **experimental**: `string` - ProofResultRunLevel is has the shape the schema gives it.
 - `ProofResultRunLevel.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ProofResultRunLevel has no field for, under its exact name, is refused.
@@ -1940,5 +1957,14 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `47f132f64c7675045b67d9e6682ff534ffd3e85ca4e405cf0801069e2ef1536f` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `b80ecd09b3898afba498261997d00acb002c17a35b1bfa30f7fef961d10eac91` port.ErrRulebookRefused is what Store.Load matches when it refuses the rulebook itself, so a caller tells the rulebook's fault from the engine's own failure. Experimental.
 - step `a65cfc806a6d080383b40954da0c79927f4e35a815bc28754488e221f9505599` the YAML authoring family goes, part 3: model loses Guard, Guarded, Proposal and its states, Translation and BundleTranslation, and Book and Bundle lose their translations; the lifecycle context is moved into release; experimental
+- step `50287c81c3e376a47960289162a5834aafde1cfa525919b446adaaf732f4064f` check holds each installed file to the lock: port.LinkedName is the third Names of Tree.ReadWithin, a read through links that stay in the root, for files a package manager placed; model.GateNoBuildInstalled is the finding of a project with a lock and no installed build, last in ProjectKinds, which --fail-on reads. Experimental.
+- step `c131ce903a35b46696d8bf612e86d4d2020144ced4faf5a5c6a048c6371056d4` explain of a rule by its id says the rule whole, also where no tool enforces it: model.RuleText, RulePair and PairText are its statement, reasoning and one example pair, and ProjectExplained gains Says; the project explain document goes to schema 3; proof.PairFile and PairEntries read a rule's pair files. Experimental.
+- step `2a7f48345d621da51b00f7a4ed07fb699464033ebcf65810f04092bc3313994f` the pin holds one list of tags: model.Pin loses its Parts and Kinds fields and gains Tags, with methods Parts and Kinds, DeclaredTags and the two dimension names. Experimental.
+- step `55095ca2acf0e321be5940f9e0eebb1c9a1a5c0d20208498823a78b92b234363` model gains MissingTag, a refusal row: a package that declares no tag of a dimension that refuses that. Experimental.
+- step `14da9b1b33ed6fac0ca6f66026eb89ff8f457f105bcfd2cd0a8054bbe1244700` a refusal carries its fix as steps: model.NewRefusal takes them one by one, Refusal and Closing hold a list, Refusal.Hint joins them with newlines for the JSON, and model.StepsOf reads them from an error. Experimental.
+- step `d3da2825871537c9c311d37ec64b9468b0cd98d03d29054cd43c5ff007e82a8e` port.Plugin gains Merge, the call of the plugin contract's merge operation: the project's own settings file is merged into the file a tool reads. Experimental.
 - step `d2b7678fea633a846ab144d75681b12cccea22b8bf88dd9258774a97ebe9401f` model.Scratch gains Root, the scratch folder as a root for an adapter that opens and closes it itself, as Remote.Sum does, so nothing holds the folder when it is released; experimental
 - step `1f681acade3377a23b055308cf7435e58bd835c3ad2a867827224ec9a7280165` model.ProveRequest gains LevelNamed, and prove's help says that a tool that loads packages from the project is run only when --level is given; experimental
+- step `e9b474563daa557adbb67a58678c735b704a82c0c046b2010239e8eb197146ea` a proof cell that was not run may say tool failed: model.ReasonToolFailed and its contract value, for a tool that started and gave no result. Experimental.
+- step `46285246e8b2907b2d66f8d0188fcb0d278b884b5f8fa0ebd4fbb197ca11dbf6` model.Chain gains Tightened and Withholds, ConflictSide gains Target (json target, only where it is not the entry's) and Ships, and Bundle gains Chain; Target alone is in the JSON. The presets and the release read the chain the check judged. Experimental.
+- step `5bb183e8ea67a8eefd4746e46db508a21180d1cad6b28963c1e25fe84b03b921` model.Conflict gains TrialNamed, the trial rule a decision names over an active one, which settles nothing; it is not in the JSON, only in the finding's words. Experimental.

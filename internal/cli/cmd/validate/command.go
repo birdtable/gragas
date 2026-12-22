@@ -77,7 +77,7 @@ func run(c *cobra.Command, s kit.Session) int {
 	if s.SARIF() {
 		doc, err := coreapi.ValidationSARIF(v, s.Build().Version)
 		if err != nil {
-			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error()})
+			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		s.Encoded(doc)
 		return s.End(kit.Ending{Word: v.Word(), What: said(v)}) // on standard error under --sarif
@@ -96,7 +96,7 @@ func notReady(s kit.Session, err error) int {
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error() + ". validate reads a rulebook", Next: "gragas init"})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be read: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be read: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // said is the sentence beside the closing word.

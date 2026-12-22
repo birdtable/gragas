@@ -73,18 +73,31 @@ type adapter struct {
 // the checks run outside any: the whole is atomic because no other handle
 // sees the file and a Load that fails removes the folder, leaving nothing
 // behind. Nothing it holds is shared with another Load.
-func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (rb port.Rulebook, err error) {
+func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("store: load: %w", err)
 	}
 	if len(tables) == 0 {
 		return nil, fmt.Errorf("store: load: no tables: %w", port.ErrRulebookRefused)
 	}
-	if a.cache != nil {
-		if rb, ok, err := a.fromCopy(ctx, tables, checks, definitions, files); err != nil || ok {
-			return rb, err
-		}
+	fresh := func(ctx context.Context, keep func(dir string)) (port.Rulebook, error) {
+		return a.fresh(ctx, tables, checks, definitions, files, keep)
 	}
+	program := versions()
+	if a.cache == nil || program == "" || rowsIn(files) < a.cache.Threshold {
+		return fresh(ctx, nil)
+	}
+	stmts, err := ddl.Render(ddl.DuckDB, tables)
+	if err != nil {
+		return nil, fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
+	}
+	return a.cache.load(ctx, keyOf(program, stmts, checks, definitions, a.files, files), a.limits, fresh)
+}
+
+// fresh is a Load from the files. keep, when not nil, is called with the
+// private folder once the handle that wrote is closed, before the file is
+// opened for reading.
+func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile, keep func(dir string)) (rb port.Rulebook, err error) {
 	dir, remove, err := trust.FreshFolder(nil, "store-")
 	if err != nil {
 		return nil, fmt.Errorf("store: load: the private folder: %w", err)
@@ -98,33 +111,14 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 	if err := a.write(ctx, file, tables, checks, definitions, files); err != nil {
 		return nil, err
 	}
+	if keep != nil {
+		keep(dir)
+	}
 	run, err := query.Open(ctx, file, a.limits)
 	if err != nil {
 		return nil, fmt.Errorf("store: load: %w", err)
 	}
 	return &rulebook{run: run, dir: dir, remove: remove}, nil
-}
-
-// fromCopy opens a private copy of the cache's copy of this load for reading
-// alone, the cache's built by write when it is missing or stale, and true; or
-// false below the threshold. Close removes the private copy alone.
-func (a adapter) fromCopy(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, bool, error) {
-	stmts, err := ddl.Render(ddl.DuckDB, tables)
-	if err != nil {
-		return nil, false, fmt.Errorf("store: the tables: %w", errors.Join(port.ErrRulebookRefused, err))
-	}
-	key := keyOf(stmts, checks, definitions, a.files, files)
-	path, ok, err := a.cache.copyOf(ctx, rowsIn(files), key, func(ctx context.Context, file string) error {
-		return a.write(ctx, file, tables, checks, definitions, files)
-	})
-	if err != nil || !ok {
-		return nil, false, err
-	}
-	rb, err := a.cache.openPrivate(ctx, path, a.limits)
-	if err != nil {
-		return nil, false, err
-	}
-	return rb, true, nil
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,

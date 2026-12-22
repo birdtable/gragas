@@ -143,10 +143,11 @@ func TestARevTreeReadsWithTheDisksBoundsAndRefusals(t *testing.T) {
 		}
 	}
 	notAtRev := map[string]func() error{
-		"OpenIn d": func() error { _, err := rt.OpenIn(root, "d"); return err },
-		"Within":   func() error { _, err := rt.Within(root, "/repo/a.go"); return err },
-		"Written":  func() error { _, err := rt.Written(root, "/repo/a.go"); return err },
-		"FS":       func() error { _, err := rt.FS(root); return err },
+		"OpenIn d":                 func() error { _, err := rt.OpenIn(root, "d"); return err },
+		"ReadWithin of LinkedName": func() error { _, err := rt.ReadWithin(root, "a.go", 64, port.LinkedName); return err },
+		"Within":                   func() error { _, err := rt.Within(root, "/repo/a.go"); return err },
+		"Written":                  func() error { _, err := rt.Written(root, "/repo/a.go"); return err },
+		"FS":                       func() error { _, err := rt.FS(root); return err },
 	}
 	for name, call := range notAtRev {
 		if err := call(); !errors.Is(err, coreapi.ErrNotAtRev) {

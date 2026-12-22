@@ -71,7 +71,7 @@ func ReadRevTree(ctx context.Context, tree port.Tree, h port.History, root model
 // RowsAt is the rows an explain of a path asks, from the working folder here
 // below root, over rows, for the tests of the path's reading.
 func RowsAt(p port.Ports, root model.Root, here string, parts []string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
-	r := &projectRead{p: p, l: project.Loaded{Root: root, Pin: model.Pin{Parts: parts}}, here: here, idx: project.Index{Rows: rows},
+	r := &projectRead{p: p, l: project.Loaded{Root: root, Pin: model.Pin{Tags: model.DeclaredTags(parts, nil)}}, here: here, idx: project.Index{Rows: rows},
 		ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}}}
 	return r.rowsAt(asked)
 }
@@ -149,3 +149,17 @@ func SuppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 
 // PathRules is the answer of an explain of a path from the rows that apply.
 func PathRules(rows []project.IndexRow) []model.PathRule { return pathRules(rows) }
+
+// PresetFolderOf is the preset files of a release folder of b, for the test
+// that they are the ones its check judged.
+func PresetFolderOf(ctx context.Context, p port.Ports, root model.Root, b model.Bundle) ([]model.File, error) {
+	files, _, err := presetFolder(ctx, p, root, b.Book, b.Chain)
+	return files, err
+}
+
+// LintRenderOf is the text of the preset the release l holds makes for a
+// project to extend, for the tests of what it refuses.
+func LintRenderOf(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) ([]byte, error) {
+	r, err := lintRender(ctx, p, l, ask)
+	return r.Data, err
+}

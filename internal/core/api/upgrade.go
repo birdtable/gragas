@@ -1,24 +1,19 @@
 package coreapi
 
 // gragas upgrade: the plan of moving a project's lock from the release it
-// holds to the release its pin names (spec 15.3, S43, S71). This build plans
-// it and writes nothing. Both releases are read from the releases cache
-// alone, each held as every reading command holds it: the pin's to its
-// content_hash, the lock's to its bundle_digest. Nothing is fetched; gragas
-// fetch --apply brings the pin's release.
+// holds to a newer one (spec 15.3, S43, S71): the installed build's, the one
+// given, the pin's, or the newest its source lists (upgrade_target.go). This
+// build plans it and writes nothing in the project. Both releases are fetched
+// from the pin's source into the releases cache, and each is held there.
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
-	"slices"
-	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
@@ -28,11 +23,13 @@ import (
 // pin at PinFile, read through Project.
 type UpgradeAsk struct {
 	Start, PinFile string
-	Project        ProjectAsk
+	// Version is the release given on the command, "" for none.
+	Version string
+	Project ProjectAsk
 }
 
-// ErrNothingToUpgrade is an upgrade whose lock already holds the release the
-// pin names, or whose pin names a folder: it ends done, saying why.
+// ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
+// whose pin names a folder: it ends done, saying why.
 var ErrNothingToUpgrade = errors.New("nothing to upgrade")
 
 // upToDate is ErrNothingToUpgrade with its words.
@@ -63,11 +60,13 @@ type upgrading struct {
 }
 
 // Upgrade is the change that plans moving the project ua names from the
-// release its lock holds to the one its pin names. A project with no lock is
-// not ready, offering init; a lock that names another rulebook, or a newer
-// release, than the pin is refused; a cached copy not held to the pin or the
-// lock is refused, offering the fetch that replaces it. A lock that holds the
-// pin's release, or a pin that names a folder, is ErrNothingToUpgrade.
+// release its lock holds to its target. A project with no lock is not ready,
+// offering init, and so is one whose source, plugins or releases cannot be
+// read. A lock that names another rulebook, a target that is older, withdrawn
+// or not listed, an installed build that is not the release chosen, and a
+// release or an installed file that is not the one a record holds are refused.
+// A target the lock holds, or a pin that names a folder, is
+// ErrNothingToUpgrade.
 func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk) (*Change, *model.Refusal, error) {
 	first, err := readUpgrade(ctx, p, ua)
 	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
@@ -86,34 +85,23 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	return NewChange(p, first.root, spec), nil, nil
 }
 
-// upgradeEnding is err as the refusal an upgrade ends on: a stop in its own
-// words, and a cached copy not held to the pin or the lock refused, with the
-// fetch that replaces it as the line to type.
+// upgradeEnding is err as the refusal an upgrade ends on, a stop in its own
+// words, and whether it is one; any other error is passed on.
 func upgradeEnding(err error) (*model.Refusal, bool, error) {
-	if err == nil {
-		return nil, false, nil
-	}
-	word, msg, hint := model.Refused, err.Error(), project.FetchLine
-	stop, isStop := errors.AsType[*upgradeStop](err)
-	_, copyRefused := errors.AsType[*project.CopyRefused](err)
-	_, releaseRefused := errors.AsType[*release.Refused](err)
-	switch {
-	case isStop:
-		word, hint = stop.word, stop.hint
-	case !copyRefused && !releaseRefused:
+	stop, ok := errors.AsType[*upgradeStop](err)
+	if !ok {
 		return nil, false, err
 	}
-	r, nerr := model.NewRefusal(word, msg, nil, hint)
+	r, nerr := model.NewRefusal(stop.word, stop.msg, nil, stop.hint)
 	if nerr != nil {
 		nerr = fmt.Errorf("make the refusal: %w", nerr)
 	}
 	return &r, true, nerr
 }
 
-// readUpgrade reads what an upgrade plans from: the project at its pin, its
-// records, the release the lock holds and the one the pin names, each from
-// the cache and held, and what this machine's withdrawn list says of the
-// pin's.
+// readUpgrade reads what an upgrade plans from: the project's pin and records,
+// the release its lock holds, what the source lists and withdraws, the
+// installed builds, and the target those choose, held to every record of it.
 func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, error) {
 	if err := ctx.Err(); err != nil {
 		return upgrading{}, err
@@ -122,38 +110,27 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 	if pask.Files.Lock == "" {
 		return upgrading{}, errors.New("the command names no lock file")
 	}
-	to, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, ua.Start, ua.PinFile)
-	if err != nil {
-		return upgrading{}, loadedRefusal(err)
-	}
-	rec, err := project.ReadRecords(p.Tree, to, project.Names(pask.Files))
+	l, err := project.LoadPin(p.Tree, p.FileNames, ua.Start, ua.PinFile)
 	if err != nil {
 		return upgrading{}, projectNotReady(err)
 	}
-	lockFile := path.Join(to.Folder, pask.Files.Lock)
-	if err := movable(to, rec.Lock, lockFile); err != nil {
+	rec, err := project.ReadRecords(p.Tree, l, project.Names(pask.Files))
+	if err != nil {
+		return upgrading{}, projectNotReady(err)
+	}
+	lockFile := path.Join(l.Folder, pask.Files.Lock)
+	if err := upgradable(l, rec.Lock, lockFile, ua.Version); err != nil {
 		return upgrading{}, err
 	}
-	from, err := project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, to, rec.Lock, heldToLock(p.Tree, rec.Lock))
-	if err != nil {
-		return upgrading{}, loadedRefusal(err)
-	}
-	oldDoc, err := releaseDoc(ctx, p, pask, from)
-	if err != nil {
-		return upgrading{}, err
-	}
-	newDoc, err := releaseDoc(ctx, p, pask, to)
+	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version}
+	in, err := r.input(ctx)
 	if err != nil {
 		return upgrading{}, err
 	}
-	u := upgrading{root: to.Root, lock: lockFile, in: project.UpgradeInput{
-		Rulebook: to.Pin.Rulebook, From: from.Pin.Version, To: to.Pin.Version,
-		Old: bundleBook(oldDoc).Rules, New: bundleBook(newDoc).Rules,
-		OldCode: codeOf(oldDoc), NewCode: codeOf(newDoc),
-		Waivers: rec.Waivers.Waivers, Withdrawn: withdrawnWord(ctx, p, to, pask, to.Pin.Version),
-	}}
-	for _, f := range []string{to.PinPath, lockFile} {
-		data, err := p.Tree.Read(to.Root, f)
+	in.Waivers = rec.Waivers.Waivers
+	u := upgrading{root: l.Root, lock: lockFile, in: in}
+	for _, f := range []string{l.PinPath, lockFile} {
+		data, err := p.Tree.Read(l.Root, f)
 		if err != nil {
 			return upgrading{}, fmt.Errorf("read %s: %w", f, err)
 		}
@@ -162,63 +139,50 @@ func readUpgrade(ctx context.Context, p port.Ports, ua UpgradeAsk) (upgrading, e
 	return u, nil
 }
 
-// loadedRefusal is an error project.Load or project.AtLock answered: a copy
-// not held to the pin or the lock stays itself, refused (spec 15.4), and
-// any other is not ready, as for every command that reads the project.
-func loadedRefusal(err error) error {
-	if _, ok := errors.AsType[*project.CopyRefused](err); ok {
-		return err
-	}
-	return projectNotReady(err)
-}
-
-// movable is nil when the lock beside l's pin can move to the pin's release:
-// a stop when there is no lock, or it names another rulebook or a newer
-// release; upToDate when the pin names a folder, or the lock holds the pin's
-// release already.
-func movable(l project.Loaded, lock *model.LockRecord, file string) error {
-	to := l.Pin.Version
-	switch {
-	case to == "":
-		return &upToDate{msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: there is no release to upgrade"}
-	case lock == nil:
-		return &upgradeStop{word: model.NotReady, hint: project.InitLine,
-			msg: "no " + file + " beside " + l.PinPath + ": the project holds no release to upgrade from"}
-	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
-		return &upgradeStop{word: model.Refused, hint: statusLine,
-			msg: fmt.Sprintf("%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)}
-	}
-	from := lock.ReleaseVersion()
-	switch c := model.CompareVersions(to, from); {
-	case c == 0:
-		return &upToDate{msg: fmt.Sprintf("%s holds release %s of %s, the release %s names: nothing to upgrade", file, from, l.Pin.Rulebook, l.PinPath)}
-	case c < 0:
-		return &upgradeStop{word: model.Refused, hint: statusLine,
-			msg: fmt.Sprintf("%s names release %s of %s, older than %s, which %s holds: an upgrade moves a project forward", l.PinPath, to, l.Pin.Rulebook, from, file)}
-	}
-	return nil
-}
-
-// releaseDoc is the bundle of the release l's pin names, read from the
-// cache alone through readPinned, the one path: held to the pin's content
-// hash and the copy's digest list. A copy refused stays refused.
-func releaseDoc(ctx context.Context, p port.Ports, ask ProjectAsk, l project.Loaded) (mc.BundleDocument, error) {
-	rs := ask.Releases
-	rs.Fetch = false
-	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
-		field: l.PinPath + ": content_hash"}
-	got, err := readPinned(ctx, p, rs, pin)
-	if _, refused := errors.AsType[*release.Refused](err); refused {
-		return mc.BundleDocument{}, err
-	}
-	if errors.Is(err, port.ErrNotFetched) {
-		return mc.BundleDocument{}, &upgradeStop{word: model.NotReady, hint: project.FetchLine,
-			msg: fmt.Sprintf("%s: release %s of %s is not in the releases cache, and upgrade fetches nothing", l.PinPath, l.Pin.Version, l.Pin.Rulebook)}
-	}
+// input is what the plan is made from, the waivers aside: the release the lock
+// holds and the target, each read and held, and how the target was chosen.
+func (r upgradeRead) input(ctx context.Context) (project.UpgradeInput, error) {
+	from, err := r.locked(ctx)
 	if err != nil {
-		return mc.BundleDocument{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
+		return project.UpgradeInput{}, err
 	}
-	return got.doc, nil
+	src, err := r.source(ctx)
+	if err != nil {
+		return project.UpgradeInput{}, err
+	}
+	builds, err := r.installed(ctx, from)
+	if err != nil {
+		return project.UpgradeInput{}, err
+	}
+	t, err := r.choose(builds, src)
+	if err != nil {
+		return project.UpgradeInput{}, err
+	}
+	if err := r.open(t, src); err != nil {
+		return project.UpgradeInput{}, err
+	}
+	newer := src.newest()
+	if model.CompareVersions(newer, t.version) <= 0 {
+		newer = ""
+	}
+	if t.version == r.lock.ReleaseVersion() {
+		return project.UpgradeInput{}, r.atLock(t, builds, newer)
+	}
+	to, err := r.target(ctx, t, builds)
+	if err != nil {
+		return project.UpgradeInput{}, err
+	}
+	in := project.UpgradeInput{
+		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
+		Old: bundleBook(from.doc).Rules, New: bundleBook(to.doc).Rules,
+		OldCode: codeOf(from.doc), NewCode: codeOf(to.doc),
+		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
+		Chosen:    t.how, Newer: newer,
+	}
+	if r.l.Pin.Version != t.version {
+		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash}
+	}
+	return in, nil
 }
 
 // codeOf is the checker code doc ships, by name, publisher and digest.
@@ -228,45 +192,4 @@ func codeOf(doc mc.BundleDocument) []project.CheckerCode {
 		out = append(out, project.CheckerCode{Name: string(c.Name), Publisher: string(c.Publisher), Digest: string(c.Digest)})
 	}
 	return out
-}
-
-// withdrawnWord is what this machine's withdrawn list says of release to,
-// read from the state file alone, with nothing fetched. The file speaks
-// only when it is this machine's own: git does not track it. A list of any
-// age that names to says it is withdrawn, since a withdrawal is never taken
-// back (A9); one past ask.WithdrawnDays that does not name it says nothing
-// of it, and the line says why.
-func withdrawnWord(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, to string) string {
-	notChecked := func(why string) string {
-		return project.NotCheckedWithdrawn + ": " + why
-	}
-	if ask.Files.State == "" {
-		return notChecked("no state file is named")
-	}
-	file := path.Join(l.Folder, ask.Files.State)
-	data, err := p.Tree.Read(l.Root, file)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return notChecked(file + " is not there: gragas fetch --apply reads the list")
-	case err != nil:
-		return notChecked("read " + file + ": " + err.Error())
-	}
-	s, err := project.ParseState(file, data)
-	if err != nil {
-		return notChecked(err.Error())
-	}
-	tracked, err := trackedAt(ctx, l.Root, file, ask.OpenHistory)
-	if why := notOwn(file, tracked, err); why != "" {
-		return notChecked(why)
-	}
-	// the list of the pin's own rulebook alone speaks for its release
-	own := s.For(l.Pin.Source)
-	asOf := "as the list read on " + own.LastFetch + " says"
-	if slices.Contains(s.Releases(l.Pin.Source), to) {
-		return "release " + to + " is withdrawn, " + asOf
-	}
-	if stale := project.Stale(file, own, true, p.Clock.Now().UTC().Format(time.DateOnly), ask.WithdrawnDays); stale != "" {
-		return notChecked(stale)
-	}
-	return "release " + to + " is not withdrawn, " + asOf
 }

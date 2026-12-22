@@ -9,7 +9,12 @@ import (
 // Said is an error whose text is the sentence the run ends on: the session
 // words a failure it met before the core was asked (the working folder would
 // not open, a setting is wrong), and the command ends failed on it as it is.
-type Said struct{ What string }
+type Said struct {
+	What string
+	// Steps is the fix the sentence leaves out, one step an element
+	// (model.StepsOf).
+	Steps []string
+}
 
 func (e Said) Error() string { return e.What }
 

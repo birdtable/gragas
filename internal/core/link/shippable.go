@@ -58,7 +58,8 @@ type candidate struct {
 
 // An Entry is one entry a plugin is to write: the binding that stands for a key
 // at a target, the rules that hold it (every rule that states it as the binding
-// does, in canon order), and whether the rule whose binding stands is a trial.
+// does, in canon order), and whether it is a trial: every rule that holds it is
+// one.
 type Entry struct {
 	Rules   []model.RuleID
 	Trial   bool
@@ -67,32 +68,24 @@ type Entry struct {
 
 // Shippable is, by tool, the entries of the book that ship to the tools wanted
 // names, which a plugin serves: the bindings of the active and trial rules,
-// below the last rung, not blocked by an open entry conflict of the chain, and
-// at a target the tool serves. The bindings of a tool are taken by key, rule
-// and target in canon order; the first of a key stands, a later one that
-// states the key otherwise is dropped with a note ("is not written"), and one
-// that states it alike adds its rule to the entry of its target. So a plugin is given each key at a target once, the
-// entries in canon order of key, and never chooses between two statements of
-// one key. targets answers the targets a tool serves, and whether any plugin
-// holds it. The notes are those of the bindings that do not ship, and of those
-// dropped.
+// below the last rung, that the chain does not withhold, and at a target the
+// tool serves. The chain is the book's own (ChainOf), the one its check judges:
+// it leaves one statement of a key, so nothing is settled here. The bindings of
+// a tool are taken by key, an active rule's before a trial rule's, then by rule
+// and target in canon order; the first of a key at a target is its entry, and
+// each later one adds its rule. So a plugin is given each key at a target once,
+// the entries in canon order of key, and never chooses between two statements
+// of one key, and a trial rule neither lowers an active rule's entry nor takes
+// its place. targets answers the targets a tool serves, and whether any plugin
+// holds it. The notes are those of the bindings that do not ship.
 func Shippable(book model.Book, chain model.Chain, wanted func(tool string) bool, targets func(tool string) ([]model.TargetType, bool)) (map[string][]Entry, []string) {
 	by, notes := gather(book, chain, wanted, "plugin", targets)
 	out := make(map[string][]Entry, len(by))
 	for _, tool := range canon.SortedKeys(by) {
 		cs := by[tool]
 		sortCandidates(cs)
-		first := map[string]candidate{}
 		at := map[[2]string]int{}
 		for _, c := range cs {
-			if f, dup := first[c.b.Key]; dup {
-				if note := conflict(f, c); note != "" {
-					notes = append(notes, note)
-					continue
-				}
-			} else {
-				first[c.b.Key] = c
-			}
 			k := [2]string{c.b.Key, string(c.b.Target)}
 			if i, ok := at[k]; ok {
 				out[tool][i].Rules = append(out[tool][i].Rules, c.rule)
@@ -124,6 +117,35 @@ func Unserved(book model.Book, served func(tool string) bool) []string {
 		}
 	}
 	return canon.SortedKeys(seen)
+}
+
+// An UnservedTarget is a tool a rule binds at a target its plugin does not
+// serve, so what the rule binds there reaches no preset.
+type UnservedTarget struct {
+	Rule   model.RuleID
+	Tool   string
+	Target model.TargetType
+}
+
+// UnservedTargets are, once each and in the book's order, the targets an active
+// or trial rule binds a tool at below the last rung and that the plugin holding
+// the tool does not serve. targets is Shippable's; a tool no plugin holds is
+// Unserved's.
+func UnservedTargets(book model.Book, targets func(tool string) ([]model.TargetType, bool)) []UnservedTarget {
+	var out []UnservedTarget
+	for _, r := range book.Rules {
+		if r.Status != model.Active && r.Status != model.Trial {
+			continue
+		}
+		for _, b := range r.Bindings {
+			ts, ok := targets(b.Tool)
+			u := UnservedTarget{Rule: r.ID, Tool: b.Tool, Target: b.Target}
+			if ok && b.Rung < model.MaxRung && !slices.Contains(ts, b.Target) && !slices.Contains(out, u) {
+				out = append(out, u)
+			}
+		}
+	}
+	return out
 }
 
 // Mark is the text of the mark a plugin's preset opens with, in no comment
@@ -197,9 +219,11 @@ func gather(book model.Book, chain model.Chain, wanted func(tool string) bool, h
 			}
 			where := fmt.Sprintf("%s: %s %s %s", r.ID, b.Tool, b.Target, b.Key)
 			ts, ok := targets(b.Tool)
-			switch {
-			case chain.Blocks(b.Ref(r.ID)):
+			switch ref := b.Ref(r.ID); {
+			case chain.Withholds(ref) && chain.Blocks(ref):
 				notes = append(notes, where+" is not shipped: it is in an open entry conflict")
+			case chain.Withholds(ref):
+				notes = append(notes, where+" is not shipped: another binding of the entry stands in its place")
 			case !ok:
 				notes = append(notes, where+" is not shipped: no "+holder+" holds the tool")
 			case !slices.Contains(ts, b.Target):
@@ -222,28 +246,24 @@ func cmpAll(cs ...int) int {
 	return 0
 }
 
-// sortCandidates is the order a tool's candidates are settled in: by key,
-// then rule, then target, in canon order. The first of a key is the one
-// written, so this order is what decides which of two bindings that state a key
-// differently stands.
+// sortCandidates is the order a tool's candidates are settled in: by key, then
+// an active rule's before a trial rule's, then by rule and target in canon
+// order. The first of a key at a target is its entry, so this order is what
+// decides that an entry an active rule holds is no trial.
 func sortCandidates(cs []candidate) {
 	slices.SortFunc(cs, func(a, b candidate) int {
-		return cmpAll(canon.Compare(a.b.Key, b.b.Key), canon.Compare(string(a.rule), string(b.rule)),
+		return cmpAll(canon.Compare(a.b.Key, b.b.Key), trialLast(a, b), canon.Compare(string(a.rule), string(b.rule)),
 			canon.Compare(string(a.b.Target), string(b.b.Target)))
 	})
 }
 
-// sameEntry says whether two bindings of an entry state it alike.
-func sameEntry(a, b model.Binding) bool {
-	return fmt.Sprintf("%#v %#v %q", a.Value, a.Options, a.Severity) == fmt.Sprintf("%#v %#v %q", b.Value, b.Options, b.Severity)
-}
-
-// conflict is the note of a candidate that is not written because the first of
-// its key, which is written, states the entry otherwise; "" when c states it
-// as first does.
-func conflict(first, c candidate) string {
-	if sameEntry(first.b, c.b) {
-		return ""
+// trialLast orders an active rule's candidate before a trial rule's.
+func trialLast(a, b candidate) int {
+	switch {
+	case a.trial == b.trial:
+		return 0
+	case b.trial:
+		return -1
 	}
-	return fmt.Sprintf("%s: %s %s %s is not written: %s already sets the entry otherwise", c.rule, c.b.Tool, c.b.Target, c.b.Key, first.rule)
+	return 1
 }

@@ -83,6 +83,8 @@
 
 [data-part="rules-group"] {
   overflow-x: auto;
+  /* Room for the focus ring, which a scrolling box would cut off. */
+  padding: 4px;
 }
 
 .gr-rules-standing,

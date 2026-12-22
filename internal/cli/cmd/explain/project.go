@@ -55,7 +55,7 @@ func projectRefused(s kit.Session, err error) int {
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.ProjectNext(err, "gragas version")})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the explanation could not be made: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the explanation could not be made: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // projectSaid is the sentence beside the closing word: what was asked, how many
@@ -70,17 +70,22 @@ func projectSaid(e model.ProjectExplained) string {
 		}
 		return fmt.Sprintf("%s: %s apply, against release %s", e.Asked, model.Plural(len(e.Rules), "rule"), e.Release)
 	}
+	if e.Says != nil && len(e.Says.HeldBy) == 0 {
+		return fmt.Sprintf("%s: no tool enforces it, against release %s", e.Asked, e.Release)
+	}
 	return fmt.Sprintf("%s: %s, against release %s", e.Asked, model.Plural(len(e.Observations), "entry"), e.Release)
 }
 
-// projectLead is the explanation above the closing word: a table of the
-// observations, then each unmapped or excluded entry's sentence, the links and
-// the tools whose config was not read.
+// projectLead is the explanation above the closing word: what a rule says, with
+// its reasoning and one example pair, a table of the observations, then each
+// unmapped or excluded entry's sentence, the links and the tools whose config
+// was not read.
 func projectLead(e model.ProjectExplained) []model.Block {
 	var out []model.Block
 	if e.Rule != "" {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", e.Asked, e.Rule)})
 	}
+	out = append(out, ruleBlocks(e.Says)...)
 	out = append(out, pathBlocks(e)...)
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}
@@ -111,6 +116,53 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: n.Tool + ": the config was not read: " + n.Why})
 	}
 	return append(out, model.Note{Text: "against release " + e.Release + ", which the lock names"})
+}
+
+// ruleBlocks is what the release says of a rule: its statement and status, its
+// reasoning, whether a tool enforces it, and one example pair. None for nil.
+func ruleBlocks(t *model.RuleText) []model.Block {
+	if t == nil {
+		return nil
+	}
+	out := []model.Block{model.Heading{Text: string(t.Rule) + " (" + t.Status + ")"}, model.List{Items: lines(t.Statement)}}
+	if r := t.Reasoning; r != nil {
+		var why []string
+		if r.Definition != "" {
+			why = lines(r.Definition)
+		}
+		for _, p := range r.Pros {
+			why = append(why, "for: "+strings.Join(lines(p), " "))
+		}
+		for _, c := range r.Cons {
+			why = append(why, "against: "+strings.Join(lines(c), " "))
+		}
+		if r.Decision != "" {
+			why = append(why, "decision: "+r.Decision)
+		}
+		if len(why) > 0 {
+			out = append(out, model.Note{Text: "reasoning"}, model.List{Items: why})
+		}
+	}
+	if len(t.HeldBy) == 0 {
+		out = append(out, model.Note{Text: "no tool enforces this rule: it is read and followed"})
+	}
+	if t.Pair == nil {
+		return append(out, model.Note{Text: "no example: " + t.NoPair})
+	}
+	from := "the pinned rulebook"
+	if t.Pair.Installed != "" {
+		from = "the installed build " + t.Pair.Installed
+	}
+	return append(out,
+		model.Note{Text: fmt.Sprintf("good, %s of %s", t.Pair.Good.File, from)}, model.List{Items: lines(t.Pair.Good.Text)},
+		model.Note{Text: fmt.Sprintf("bad, %s of %s", t.Pair.Bad.File, from)}, model.List{Items: lines(t.Pair.Bad.Text)})
+}
+
+// lines are the lines of a text from a release, one item each, for a screen
+// writes a line end and a tab inside an item as escapes.
+func lines(text string) []string {
+	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\t", "    ")
+	return strings.Split(strings.TrimRight(text, "\n"), "\n")
 }
 
 // pathBlocks is a path's answer: the table of the rules that apply, or the

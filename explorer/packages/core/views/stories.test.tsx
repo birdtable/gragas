@@ -3,10 +3,13 @@
 // that asks for the data again, exactly once a press (web.states.4). A count
 // of calls to the story's `onRetry` is the request counter here; the data
 // layer's own test holds that a retry is a new request (data.test.ts).
-import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
-import { afterEach, describe, expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { measured } from "../test/contrast.ts";
+import { findings, violations } from "../test/axe.ts";
 import { render, themes, words, type Rendered } from "../test/render.tsx";
+import { unready } from "../test/states.ts";
 import * as attention from "./attention/attention.stories.tsx";
 import * as changelog from "./changelog/changelog.stories.tsx";
 import * as coverage from "./coverage/coverage.stories.tsx";
@@ -58,23 +61,6 @@ function read(module: Readonly<Record<string, unknown>>): {
   return { component, stories };
 }
 
-async function violations(): Promise<string[]> {
-  // The library's focus guards (WebKit gives them a button role and no name)
-  // are its own inert edge elements, not a view's markup.
-  const results = await axe.run(
-    { include: [["body"]], exclude: [["[data-base-ui-focus-guard]"]] },
-    {
-      rules: {
-        // A view's body is a region of a page, not a page.
-        region: { enabled: false },
-        "landmark-one-main": { enabled: false },
-        "page-has-heading-one": { enabled: false },
-      },
-    },
-  );
-  return results.violations.map((v) => v.id);
-}
-
 /** The page's Retry buttons, by their words. */
 const retries = (): HTMLButtonElement[] =>
   [...document.querySelectorAll<HTMLButtonElement>("button")].filter(
@@ -97,7 +83,12 @@ function requestsOnRetry(ui: (onRetry: () => void) => ReactElement): {
   return { buttons: buttons.length, requests };
 }
 
+const widths = [1440, 390] as const;
+
 let shown: Rendered | undefined;
+afterAll(async () => {
+  await page.viewport(414, 896);
+});
 afterEach(() => {
   shown?.unmount();
   shown = undefined;
@@ -117,12 +108,45 @@ for (const [view, module] of Object.entries(modules)) {
   describe(`${view}`, () => {
     for (const [name, args] of stories) {
       for (const theme of themes) {
-        test(`${name} in ${theme} passes the accessibility engine`, async () => {
-          shown = render(createElement(component, args), { theme });
-          await shown.settled();
-          expect(document.body.textContent.length).toBeGreaterThan(0);
-          expect(await violations()).toEqual([]);
-        });
+        for (const width of widths) {
+          test(`${name} in ${theme} at ${String(width)} passes the accessibility engine`, async () => {
+            await page.viewport(width, 900);
+            shown = render(createElement(component, args), { theme });
+            await shown.settled();
+            expect(document.body.textContent.length).toBeGreaterThan(0);
+            expect(await findings("view", measured)).toEqual([]);
+          });
+        }
+      }
+    }
+
+    // The states no story of every view draws, on the Error story's args.
+    for (const state of [
+      "empty, the file missing",
+      "not ready",
+      "disconnected",
+    ]) {
+      for (const theme of themes) {
+        for (const width of widths) {
+          test(`${state} in ${theme} at ${String(width)} passes the accessibility engine`, async () => {
+            const args = stories.get("Error") ?? {};
+            const prop = ["region", "state"].find((key) => key in args);
+            const drawn = unready[state];
+            if (prop === undefined || drawn === undefined) {
+              throw new Error(`no place or no state for ${state}`);
+            }
+            await page.viewport(width, 900);
+            shown = render(
+              createElement(component, { ...args, [prop]: drawn }),
+              { theme },
+            );
+            await shown.settled();
+            expect(
+              document.querySelector(`[data-state="${drawn.state}"]`),
+            ).not.toBe(null);
+            expect(await findings("view", measured)).toEqual([]);
+          });
+        }
       }
     }
 
@@ -159,6 +183,22 @@ describe("plants", () => {
       </p>,
     );
     await shown.settled();
-    expect(await violations()).toContain("button-name");
+    expect(await violations("view")).toContain("button-name");
+  });
+
+  test("text the engine cannot decide on is a finding", async () => {
+    // Both of the gradient's ends are the system's own colours, so it is
+    // neither a literal nor a ground the engine can name.
+    const sheet = document.createElement("style");
+    sheet.textContent =
+      ".plant-gradient { color: CanvasText; background: linear-gradient(Canvas, Canvas) }";
+    document.head.append(sheet);
+    shown = render(<p className="plant-gradient">words on a gradient</p>);
+    await shown.settled();
+    expect(await violations("view")).toEqual([]);
+    expect(await findings("view", measured)).toEqual([
+      "color-contrast (incomplete)",
+    ]);
+    sheet.remove();
   });
 });

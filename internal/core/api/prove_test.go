@@ -45,8 +45,8 @@ type proveWorld struct {
 	root  model.Root
 	ports port.Ports
 	steps *sidedSteps
-	// plugin is the stand-in installed, for a row that changes its manifest.
-	plugin *porttest.StandinPlugin
+	// standin is the plugin that serves the tool.
+	standin *porttest.StandinPlugin
 }
 
 func newProveWorld(t *testing.T, rules string, more map[string]string) proveWorld {
@@ -103,7 +103,7 @@ func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]
 	ports := w.Ports()
 	s := &sidedSteps{Steps: ports.Steps, bad: "errors.go:1:wrap-errors:wrap the error\n"}
 	ports.Steps = s
-	return proveWorld{w: w, root: root, ports: ports, steps: s, plugin: p}
+	return proveWorld{w: w, root: root, ports: ports, steps: s, standin: p}
 }
 
 // seedGridAssets seeds the contract's schemas, which the grid is read with.
@@ -543,7 +543,7 @@ func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.
 func TestProveOfAToolNotFoundSaysWhy(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity})
-	pw.plugin.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=9.0.0", VersionArgv: []string{"--version"}}}}
+	pw.standin.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=9.0.0", VersionArgv: []string{"--version"}}}}
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil {
 		t.Fatal(err)
@@ -553,5 +553,27 @@ func TestProveOfAToolNotFoundSaysWhy(t *testing.T) {
 	}
 	if why := got.Missing["lint-a"]; !strings.Contains(why, "lint-a") || !strings.Contains(why, ">=9.0.0") {
 		t.Errorf("why is %q, want the find's own words, with the range", why)
+	}
+}
+
+// TestProveOfAToolThatCannotRunSaysSoAndIsNotDone: the tool exits with a
+// failure and reads no finding, so its cell is not run, the grid is written,
+// and the run ends on a finding that says what was said.
+func TestProveOfAToolThatCannotRunSaysSoAndIsNotDone(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.steps.bad = ""
+	pw.w.SeedStep("lint-a", plugin.Result{Kind: plugin.KindRun, Exit: new(2), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Findings || !got.Wrote || len(got.Cells) != 1 || got.Cells[0].Reason != model.ReasonToolFailed {
+		t.Fatalf("got %+v, want findings, with one cell written, not run, tool failed", got)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool {
+		return f.Entity == "lint-a" && strings.Contains(f.Msg, "did not run") && strings.Contains(f.Msg, "exited 2")
+	}) {
+		t.Errorf("findings %+v, want one of lint-a that says it did not run and why", got.Findings)
 	}
 }

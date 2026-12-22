@@ -150,7 +150,7 @@ func TestAClassLeftWhoseCatchIsGoneFails(t *testing.T) {
 			t.Errorf("the plant for %q gave %q", want, got)
 		}
 	}
-	for _, ticket := range []string{"gragas#1843", "#12", "the lint, after #12", "Soon", "the lint\nfails"} {
+	for _, ticket := range []string{"gragas#12", "#12", "the lint, after #12", "Soon", "the lint\nfails"} {
 		got := strings.Join(leftProblems([]leftRow{row("ticket", "", ticket)}, "", "", tests, exists), "\n")
 		if !strings.Contains(got, "with no issue number") {
 			t.Errorf("the ticket %q gave %q", ticket, got)

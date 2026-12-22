@@ -2,6 +2,7 @@ package model_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"testing"
@@ -83,6 +84,33 @@ func TestARefusalKeepsWhatItWasGiven(t *testing.T) {
 	}
 }
 
+// TestARefusalOfSeveralStepsKeepsThemApart: each step is an element of its
+// own, in its order, whatever it holds; Hint is the steps joined for a
+// document; an empty step is no refusal; and neither the argument nor what
+// Steps answers changes the refusal. Risk: a step lost, or one made out of a
+// newline in a value. Planted: Steps splitting the joined hint.
+func TestARefusalOfSeveralStepsKeepsThemApart(t *testing.T) {
+	t.Parallel()
+	steps := []string{"chmod o-w a", "move b\nc away"}
+	r, err := model.NewRefusal(model.Refused, "others can write it", nil, steps...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps[0] = "changed"
+	r.Steps()[1] = "changed"
+	if want := []string{"chmod o-w a", "move b\nc away"}; !slices.Equal(r.Steps(), want) {
+		t.Errorf("Steps() = %q, want %q", r.Steps(), want)
+	}
+	if want := "chmod o-w a\nmove b\nc away"; r.Hint() != want {
+		t.Errorf("Hint() = %q, want %q", r.Hint(), want)
+	}
+	for _, hint := range [][]string{nil, {""}, {"chmod o-w a", ""}, {"chmod o-w a", "", "chmod o-w b"}} {
+		if _, err := model.NewRefusal(model.Refused, "saw x", nil, hint...); !errors.Is(err, model.ErrNoHint) {
+			t.Errorf("steps %q: err = %v, want ErrNoHint", hint, err)
+		}
+	}
+}
+
 func TestAFailureNeedsItsKindAndTheRunID(t *testing.T) {
 	t.Parallel()
 	if _, err := model.NewFailure("", "r1"); !errors.Is(err, model.ErrNoKind) {
@@ -97,5 +125,36 @@ func TestAFailureNeedsItsKindAndTheRunID(t *testing.T) {
 	}
 	if f.Word() != model.Failed || f.Kind() != "settings" || f.Run() != "r1" {
 		t.Errorf("failure = %v %q %q", f.Word(), f.Kind(), f.Run())
+	}
+}
+
+// stepped is an error that carries steps.
+type stepped []string
+
+func (stepped) Error() string     { return "others can write it" }
+func (s stepped) Steps() []string { return s }
+
+// TestAnErrorsStepsAreTheOnesItsWordsLeaveOut: a fix of two steps or more is
+// answered, through any wrap; one of one step, which the words hold, is not, nor
+// is any other error's, nor no error's. Risk: a one-step fix printed twice, or a
+// longer one never. Planted: the bound at one step.
+func TestAnErrorsStepsAreTheOnesItsWordsLeaveOut(t *testing.T) {
+	t.Parallel()
+	two := stepped{"chmod o-w a", "chmod o-w b"}
+	for _, c := range []struct {
+		name string
+		err  error
+		want []string
+	}{
+		{"two steps", two, two},
+		{"two steps, wrapped and joined", fmt.Errorf("lock: %w", errors.Join(errors.New("refused"), two)), two},
+		{"one step", stepped{"chmod o-w a"}, nil},
+		{"no step", stepped{}, nil},
+		{"an error of another kind", errors.New("the disk went away"), nil},
+		{"no error", nil, nil},
+	} {
+		if got := model.StepsOf(c.err); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }

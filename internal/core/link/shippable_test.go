@@ -8,13 +8,14 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestShippableSettlesAKeyAsGenerateDoes: one key bound by a trial rule and an active rule, at one
-// target, is one entry when the two state it alike (both rules, in canon order,
-// the entry of the first, the active one) and the first alone when they state
-// it otherwise, the second named in the notes as Generate names it; a key at
-// two targets is an entry at each; entries are in canon order of key. Risk: a
-// plugin given one key twice, free to write the looser statement.
-func TestShippableSettlesAKeyAsGenerateDoes(t *testing.T) {
+// TestShippableGivesEachKeyAtATargetOnce: one key bound by a trial rule and an
+// active rule, at one target, is one entry when the two state it alike (both
+// rules, in canon order, the entry of the active one) and the active rule's
+// alone when they state it otherwise, the trial rule's named in the notes as
+// the open conflict it is in; a key at two targets is an entry at each; entries
+// are in canon order of key. Risk: a plugin given one key twice, free to write
+// the looser statement.
+func TestShippableGivesEachKeyAtATargetOnce(t *testing.T) {
 	t.Parallel()
 	at := func(key string, target model.TargetType, sev model.Severity) model.Binding {
 		return model.Binding{Tool: "lint-a", Target: target, Key: key, Severity: sev, Rung: 1}
@@ -23,7 +24,7 @@ func TestShippableSettlesAKeyAsGenerateDoes(t *testing.T) {
 		{ID: "go.b.2", Status: model.Trial, Bindings: []model.Binding{at("alike", model.TargetSource, model.SeverityError), at("differs", model.TargetSource, model.SeverityWarning), at("zed", model.TargetSource, model.SeverityError)}},
 		{ID: "go.b.1", Status: model.Active, Bindings: []model.Binding{at("differs", model.TargetSource, model.SeverityError), at("alike", model.TargetSource, model.SeverityError), at("alike", model.TargetConfig, model.SeverityError)}},
 	}}
-	got, notes := link.Shippable(book, model.Chain{},
+	got, notes := link.Shippable(book, link.ChainOf(book, nil),
 		func(tool string) bool { return tool == "lint-a" },
 		func(string) ([]model.TargetType, bool) {
 			return []model.TargetType{model.TargetSource, model.TargetConfig}, true
@@ -47,7 +48,7 @@ func TestShippableSettlesAKeyAsGenerateDoes(t *testing.T) {
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("entries = %+v, want %+v", rows, want)
 	}
-	if want := []string{"go.b.2: lint-a source differs is not written: go.b.1 already sets the entry otherwise"}; !reflect.DeepEqual(notes, want) {
+	if want := []string{"go.b.2: lint-a source differs is not shipped: it is in an open entry conflict"}; !reflect.DeepEqual(notes, want) {
 		t.Errorf("notes = %q, want %q", notes, want)
 	}
 }
@@ -91,5 +92,65 @@ func TestShippableIsTheBindingsGenerateShips(t *testing.T) {
 	}
 	if !reflect.DeepEqual(notes, want) {
 		t.Errorf("notes = %q, want %q", notes, want)
+	}
+}
+
+// TestATrialRuleNeverLowersAnActiveCheck: an entry is a trial only if every
+// rule that holds it is one, and of a trial and an active rule that state one
+// key differently the active one's statement is the one written, whichever id
+// is first. Risk: a trial rule that turns an active rule's error into a
+// warning, or takes its place.
+func TestATrialRuleNeverLowersAnActiveCheck(t *testing.T) {
+	t.Parallel()
+	at := func(target model.TargetType, sev model.Severity) model.Binding {
+		return model.Binding{Tool: "lint-a", Target: target, Key: "k", Severity: sev, Rung: 1}
+	}
+	rule := func(id model.RuleID, s model.Status, b ...model.Binding) model.Rule {
+		return model.Rule{ID: id, Status: s, Bindings: b}
+	}
+	onError, onWarning := at(model.TargetSource, model.SeverityError), at(model.TargetSource, model.SeverityWarning)
+	for _, c := range []struct {
+		name  string
+		rules []model.Rule
+		want  []link.Entry
+		notes []string
+	}{
+		{"the trial rule is first and states it alike",
+			[]model.Rule{rule("go.a.1", model.Trial, onError), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Binding: onError}}, nil},
+		{"the trial rule is last and states it alike",
+			[]model.Rule{rule("go.a.1", model.Active, onError), rule("go.a.2", model.Trial, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Binding: onError}}, nil},
+		{"every rule is a trial",
+			[]model.Rule{rule("go.a.1", model.Trial, onError), rule("go.a.2", model.Trial, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Trial: true, Binding: onError}}, nil},
+		{"the trial rule is first and states it otherwise",
+			[]model.Rule{rule("go.a.1", model.Trial, onWarning), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.2"}, Binding: onError}},
+			[]string{"go.a.1: lint-a source k is not shipped: it is in an open entry conflict"}},
+		{"the trial rule is first and states it otherwise at another target",
+			[]model.Rule{rule("go.a.1", model.Trial, at(model.TargetConfig, model.SeverityWarning)), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.2"}, Binding: onError}},
+			[]string{"go.a.1: lint-a config k is not shipped: it is in an open entry conflict"}},
+		{"the trial rule alone holds a second target",
+			[]model.Rule{rule("go.a.1", model.Trial, onError, at(model.TargetConfig, model.SeverityError)), rule("go.a.2", model.Active, onError)},
+			[]link.Entry{{Rules: []model.RuleID{"go.a.1", "go.a.2"}, Binding: onError},
+				{Rules: []model.RuleID{"go.a.1"}, Trial: true, Binding: at(model.TargetConfig, model.SeverityError)}}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			book := model.Book{Rules: c.rules}
+			got, notes := link.Shippable(book, link.ChainOf(book, nil),
+				func(string) bool { return true },
+				func(string) ([]model.TargetType, bool) {
+					return []model.TargetType{model.TargetSource, model.TargetConfig}, true
+				})
+			if !reflect.DeepEqual(got["lint-a"], c.want) {
+				t.Errorf("entries = %+v, want %+v", got["lint-a"], c.want)
+			}
+			if !reflect.DeepEqual(notes, c.notes) {
+				t.Errorf("notes = %q, want %q", notes, c.notes)
+			}
+		})
 	}
 }

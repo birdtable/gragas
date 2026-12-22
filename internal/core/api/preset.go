@@ -93,7 +93,11 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 	if len(missing) > 0 {
 		return presetsMade{}, noPresetPlugin(missing)
 	}
-	gen, err := generatePresets(ctx, p, root, in.rep.Book, served)
+	chain, err := presetChain(ctx, p, root, in.rep.Book)
+	if err != nil {
+		return presetsMade{}, err
+	}
+	gen, err := generatePresets(ctx, p, root, in.rep.Book, chain, served)
 	if err != nil {
 		return presetsMade{}, err
 	}

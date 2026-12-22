@@ -157,8 +157,9 @@ func TestTheNodeToolsRunNoInstallScript(t *testing.T) {
 // pnpm_config_strict_dep_builds=false makes the refusal a warning. The line's
 // two --config flags beat all three, so each is red under it. Each control,
 // the same install with no flag, shows pnpm read the setting: the script runs,
-// or the install passes. It sets PATH, so it runs alone.
+// or the install passes.
 func TestABuildScriptMakesTheToolsInstallRed(t *testing.T) {
+	t.Parallel()
 	pnpm, path := pinnedPnpm(t)
 	settings := read(t, nodeWorkspace)
 	const plant = "gragas-plant-builds"
@@ -177,11 +178,12 @@ func TestABuildScriptMakesTheToolsInstallRed(t *testing.T) {
 	if err := p.asks(t, pnpmRegistryKey+reg, proxy); err != nil {
 		t.Fatalf("%v: nothing is installed", err)
 	}
-	defer func() {
+	// Cleanup, not defer: the parallel cases run after this function returns.
+	t.Cleanup(func() {
 		if s := seen(); len(s) > 0 {
 			t.Errorf("pnpm asked for a host outside the loopback, and the test's proxy refused it: %v", s)
 		}
-	}()
+	})
 	// Settings from outside the repository: a variable of the person's shell,
 	// and their global pnpm config, each of which beats the workspace file.
 	// The global file's strictDepBuilds loses to the workspace file's, so only
@@ -212,6 +214,7 @@ func TestABuildScriptMakesTheToolsInstallRed(t *testing.T) {
 		"the same with no --config flag, the warning's control":     {dep: plant, settings: settings, args: bare, env: []string{loose}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			p := p
 			p.env = c.env
 			if c.global != "" {

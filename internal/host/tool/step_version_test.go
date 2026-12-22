@@ -17,7 +17,6 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
-	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -64,13 +63,15 @@ func TestAStepsVersionRunStartsInAnEmptyFolderOfItsOwn(t *testing.T) {
 
 // TestAStepsVersionRunIsNeverMadeInTheProject (replaces
 // TestAVersionRunIsNeverMadeInTheProject): the folder Bind asks a
-// tool its version in is made below TMPDIR. With TMPDIR at or below the root,
+// tool its version in is made in the account's temp folder, which TMPDIR
+// places (hosttrust.FreshFolder). With TMPDIR at or below the root,
 // by its spelling or through a link, or relative, or below a folder its group
 // can write, Bind is refused by name before anything starts, and the marking
-// tool is never run. The control: a TMPDIR outside the root, and the tool is
-// bound. It sets TMPDIR and the folder it runs in, so it does not run beside
+// tool is never run. The folder the run is given is judged too (versionFolder):
+// one below the root is refused and removed. The control: a TMPDIR outside the
+// root, and the tool is bound. It sets TMPDIR and the folder it runs in, so it does not run beside
 // the package's other tests and cannot be parallel.
-// Planted: versionFolder answering nil (every refusal row red).
+// Planted: versionFolder left out (the folder below the root is red).
 func TestAStepsVersionRunIsNeverMadeInTheProject(t *testing.T) {
 	root := private(t)
 	outside := private(t)
@@ -103,12 +104,12 @@ func TestAStepsVersionRunIsNeverMadeInTheProject(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ claim, base, want string }{
-		{"a TMPDIR below the root", root, "lies at or below the root"},
-		{"a TMPDIR linked below the root", outside + "/to-root", "lies at or below the root"},
-		{"a relative TMPDIR", "rel", "is not an absolute path"},
-		// The walk that compares it with the root stops at a
-		// folder its group can write, so it cannot say the TMPDIR is outside.
-		{"a TMPDIR below a folder its group can write", outside + "/open", "cannot be compared with the root " + hosttrust.Quote(root) + ", as a folder on its way is not trusted: " + filepath.FromSlash(outside+"/open")},
+		{"a TMPDIR below the root", root, "the temp folder is, or is inside, or holds, the work tree"},
+		{"a TMPDIR linked below the root", outside + "/to-root", "the temp folder is, or is inside, or holds, the work tree"},
+		{"a relative TMPDIR", "rel", "is not an absolute, clean path"},
+		// The walk to the temp folder stops at a folder its group can write,
+		// so no folder is made below it.
+		{"a TMPDIR below a folder its group can write", outside + "/open", filepath.FromSlash(outside + "/open")},
 	} {
 		setTemp(c.base)
 		if c.base == "rel" && filepath.IsAbs(os.TempDir()) {
@@ -124,7 +125,7 @@ func TestAStepsVersionRunIsNeverMadeInTheProject(t *testing.T) {
 			continue
 		}
 		_, err := tl.Bind(t.Context(), s)
-		if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "a version run is made in") || !strings.Contains(err.Error(), c.want) {
+		if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "version run could not be given a temporary folder of its own apart from the root") || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v; want Bind refused with %q", c.claim, err, c.want)
 		}
 		if _, err := os.Stat(mark); err == nil {
@@ -135,6 +136,22 @@ func TestAStepsVersionRunIsNeverMadeInTheProject(t *testing.T) {
 		}
 	}
 	setTemp(outside)
+	// A folder below the root, handed over as the run's own, is refused and
+	// removed, and nothing is run in it.
+	removed := false
+	planted := stepOver(nil, nil)
+	tool.FreshIn(planted, func([]string, string) (string, func() error, error) {
+		return filepath.FromSlash(root + "/scratch"), func() error { removed = true; return nil }, nil
+	})
+	if _, err := planted.Bind(t.Context(), s); !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "a version run is made in") || !strings.Contains(err.Error(), "lies at or below the root") {
+		t.Errorf("a version run's folder below the root: %v; want Bind refused", err)
+	}
+	if _, err := os.Stat(mark); err == nil || !removed {
+		t.Errorf("a version run's folder below the root: the tool ran (%t) or the folder was left (%t)", err == nil, !removed)
+		if err := os.Remove(mark); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+	}
 	if r, err := tl.Bind(t.Context(), s); err != nil || r.Tool().Version != "1.2.3" {
 		t.Errorf("the control, a TMPDIR outside the root: %v; want it bound", err)
 	}

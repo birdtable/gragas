@@ -75,16 +75,10 @@ lib-toml-edit: |
 layer-rows: |
   # gragas: the rows below are rendered from layers.yaml, the layer table,
   # by gragas gen (arch.layers.2, .9); gen --check fails when they differ.
-  # The two rows below are gragas's own: the shared
-  # console module owns the terminal, its look and the stop signal, so no
-  # file here names a Charm package or reads a signal itself.
-  no-charm:
-    files: ["$all"]
-    deny:
-      - pkg: charm.land
-        desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
-      - pkg: github.com/charmbracelet
-        desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
+  # The row below is gragas's own: the shared console module owns the stop
+  # signal, so no command reads one itself. No row bans Charm: a package may
+  # import it directly. One module still writes to the terminal and reads
+  # from it (cli.look.1), and a Charm import is no leave for a second.
   no-signal-in-cmd:
     files: ["**/cmd/**"]
     deny:
@@ -146,13 +140,13 @@ forbid-extra: |
     msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
   - pattern: ^time\.Now$
     msg: "arch.ports.1: only the Clock adapter reads the clock; every other package, a test of the core included, asks the Clock port"
-  # A test of host/fs names a wanted root with confine.Resolve, which follows a
-  # junction as well as a link; filepath.EvalSymlinks has followed no junction
-  # since Go 1.23, so a root it spells differs on Windows. The exclusion below
-  # spares every file but the tests of that package.
+  # Product code and a test of host/fs resolve a path with confine.Resolve, which
+  # follows a junction as well as a link; filepath.EvalSymlinks has followed no
+  # junction since Go 1.23, so a root it spells differs on Windows. The exclusion
+  # below spares every other test file.
   - pattern: ^filepath\.EvalSymlinks$
     pkg: ^path/filepath$
-    msg: "arch.ports.24: a test of host/fs resolves a root with confine.Resolve, not filepath.EvalSymlinks"
+    msg: "arch.ports.24: a test of host/fs resolves a root with confine.Resolve, not filepath.EvalSymlinks; product code does the same"
   # A path of the local disk is cleaned and judged with path/filepath or
   # confine: path reads a backslash and a drive letter as part of a name, so
   # path.Clean and path.IsAbs differ from the system's on Windows. path is
@@ -181,9 +175,24 @@ forbid-extra: |
   - pattern: ^exec\.(Cmd\.(ExtraFiles|SysProcAttr)|ExtraFiles|SysProcAttr|ExitError\.(String|Sys|SysUsage|SystemTime|UserTime))$
     pkg: ^os/exec$
     msg: "arch.ports.24: a process is started, stopped and waited on through go-proc, which holds what differs by system; no os.Process, os.ProcAttr or exec.Cmd field of the system's"
+  - pattern: ^exec\.Cmd\.(Environ|Start)$
+    pkg: ^os/exec$
+    msg: "arch.ports.24: a process is started, stopped and waited on through go-proc (proc.Run, or proc.Start for one that outlives the run); a child's environment is built from os.Environ or proc.Bare, not read back off a command"
+  - pattern: ^os\.File\.Chmod$
+    pkg: ^os$
+    msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; a file's mode is set as go-files' write and confine make it"
   - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
     pkg: ^os$
     msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
+  - pattern: ^os\.(Link|Chmod)$
+    pkg: ^os$
+    msg: "arch.ports.24: outside a test, no hard link is made and no mode is set by name, which differ by system"
+  - pattern: ^os\.Readlink$
+    pkg: ^os$
+    msg: "arch.ports.24: outside a test, a link's target is read with go-files' confine.Readlink"
+  - pattern: ^os\.(Remove|RemoveAll)$
+    pkg: ^os$
+    msg: "arch.ports.24: outside a test, a file or a tree is removed with go-files' confine.Remove or RemoveAll"
   - pattern: ^os\.File\.Chown$
     pkg: ^os$
     msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
@@ -248,8 +257,20 @@ overrides: |
         - path-except: ^(internal/dev/gate|internal/repo|cmd/gragas-dev)/
           linters: [forbidigo]
           text: "gates\\.readers\\.1:"
-        # filepath.EvalSymlinks is banned in the tests of host/fs only.
-        - path-except: ^internal/host/fs/[^/]*_test\.go$
+        # A test may make these calls; product code and a shared test helper may not.
+        - path: _test\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: outside a test, no hard link is made and no mode is set by name"
+        - path: _test\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: outside a test, a link's target is read with go-files' confine\\.Readlink"
+        - path: _test\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: outside a test, a file or a tree is removed with go-files' confine\\.Remove"
+        # filepath.EvalSymlinks is banned in the tests of host/fs and in every .go
+        # file that is no test. RE2 has no lookahead, so "no test" is spelt as the
+        # endings that are not _test.go.
+        - path-except: ^internal/host/fs/[^/]*_test\.go$|([^t]|[^s]t|[^e]st|[^t]est|[^_]test)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a test of host/fs resolves a root"
         # path.IsAbs and path.Clean are banned for the code of a local path; each
@@ -296,11 +317,6 @@ overrides: |
         - path: ^internal/journeys/blocked_test\.go$
           linters: [depguard]
           text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-        # The admin-group test gives a folder to a group with os.Chown, which
-        # go-files' trusttest has no helper for; a second file is not spared.
-        - path: ^internal/host/trust/trust_test\.go$
-          linters: [forbidigo]
-          text: "arch\\.ports\\.24: the meaning of an account"
         # go.layout.3: no replace lines, but seven: go.mod replaces go-files, go-run, go-testkit,
         # go-socket, go-console and go-proc each at its pin. The text names the paths; internal/closure_test.go
         # holds each target.

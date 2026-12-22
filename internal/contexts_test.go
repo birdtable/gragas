@@ -67,17 +67,18 @@ func lintPin(doc *ordered.Map) (says string, sums []string, err error) {
 	return toolPin(doc, "golangci-lint")
 }
 
-// pinnedLint puts the golangci-lint the gate runs first on this test's PATH:
-// the .tools/bin copy make tools places, held to tools.yaml's pin by the
-// sha256 of its program and by what its version run says. A command names
-// golangci-lint, and lint checks that the name found this copy, so a verdict
-// here holds for the binary make lint runs and never for one that happens to
-// be on the PATH.
+// pinnedLintPath is the golangci-lint the gate runs, the .tools/bin copy task
+// tools places.
 func pinnedLintPath(t *testing.T) string {
 	t.Helper()
 	return pinnedPath(t, "golangci-lint")
 }
 
+// pinnedLint is pinnedLintPath held to tools.yaml's pin by the sha256 of its
+// program and by what its version run says. A command names golangci-lint, and
+// lint runs this copy by its path, so a verdict here holds for the binary make
+// lint runs and never for one that happens to be on the PATH. PATH is left alone,
+// so the test can be parallel.
 func pinnedLint(t *testing.T) string {
 	t.Helper()
 	says, sums, err := lintPin(lintDoc(t, "tools.yaml"))
@@ -85,17 +86,9 @@ func pinnedLint(t *testing.T) string {
 		t.Fatal(err)
 	}
 	bin := pinnedLintPath(t)
-	dir := filepath.Dir(bin)
 	if err := sumPinned(bin, sums); err != nil {
 		t.Fatal(err)
 	}
-	path := dir
-	for _, kv := range configtest.Inherited() {
-		if rest, ok := strings.CutPrefix(kv, "PATH="); ok && rest != "" {
-			path += string(filepath.ListSeparator) + rest
-		}
-	}
-	t.Setenv("PATH", path)
 	out, ok := lint(t, bin, "", exec.CommandContext(t.Context(), "golangci-lint", "version"))
 	if !ok {
 		t.Fatalf("%s does not run, so the lint cannot be run:\n%s", bin, out)
@@ -174,9 +167,11 @@ func TestTheLintPinIsTheOneToolsYamlHolds(t *testing.T) {
 // it waits on, or fails beside, a gate's lint on the same host.
 func lint(t *testing.T, bin, dir string, cmd *exec.Cmd) (string, bool) {
 	t.Helper()
-	if cmd.Err != nil || cmd.Path != bin {
-		t.Fatalf("golangci-lint is %s, not the pinned %s: %v", cmd.Path, bin, cmd.Err)
+	// The caller's exec.Command looked the name up on this process's PATH, which may not hold the pinned one.
+	if cmd.Args[0] != "golangci-lint" {
+		t.Fatalf("%v is not a golangci-lint command", cmd.Args)
 	}
+	cmd.Path, cmd.Err = bin, nil
 	if slices.Contains(cmd.Args, "run") && !slices.Contains(cmd.Args, "--allow-parallel-runners") {
 		t.Fatalf("%v runs golangci-lint without --allow-parallel-runners, unlike task lint", cmd.Args)
 	}
@@ -195,6 +190,7 @@ func lint(t *testing.T, bin, dir string, cmd *exec.Cmd) (string, bool) {
 // not only by the layer rule that refuses the same import; the same module with no import
 // passes, so the lint is running at all.
 func TestAnImportBetweenTwoContextsFailsTheLint(t *testing.T) {
+	t.Parallel()
 	tb := table(t)
 	if len(tb.Contexts.Names) < 2 {
 		t.Fatalf("the table lists %d contexts, so nothing is held apart", len(tb.Contexts.Names))
@@ -219,6 +215,7 @@ func TestAnImportBetweenTwoContextsFailsTheLint(t *testing.T) {
 // and a test file headed as generated. A start with no variable is the clean
 // control, so the lint is reading the module.
 func TestAGosecSuppressionCommentSilencesNothing(t *testing.T) {
+	t.Parallel()
 	start := func(pkg, name, comment string) string {
 		return fmt.Sprintf("package %s\n\nimport (\n\t\"context\"\n\t\"os/exec\"\n)\n\n// %s runs go with args.\nfunc %s(ctx context.Context, args ...string) error {\n\treturn exec.CommandContext(ctx, \"go\", args...).Run()%s\n}\n", pkg, name, name, comment)
 	}
@@ -264,6 +261,7 @@ func TestAGosecSuppressionCommentSilencesNothing(t *testing.T) {
 // assignment or a bare call, never in a return, and G201 only a query held
 // in a variable declared with :=, so each plant has that shape.
 func TestEveryGosecRuleRunsAndTheFourNamedFamiliesFire(t *testing.T) {
+	t.Parallel()
 	const imports = "import (\n\t\"context\"\n\t\"database/sql\"\n\t\"fmt\"\n\t\"math/rand\"\n\t\"os\"\n)\n\n"
 	reported := map[string]string{
 		"G201": "// Format queries a name built by formatting.\nfunc Format(ctx context.Context, db *sql.DB, name string) (*sql.Rows, error) {\n\tquery := fmt.Sprintf(\"SELECT * FROM t WHERE name = '%s'\", name)\n\trows, err := db.QueryContext(ctx, query)\n\treturn rows, err\n}\n",
@@ -336,6 +334,7 @@ func TestNoExclusionDropsANamedGosecFamily(t *testing.T) {
 // revive is quiet on is one the tree check refuses: the directives silence
 // revive, and suppressions.txt never counts them.
 func TestEveryFileReviveGoesQuietOnFailsTheTreeCheck(t *testing.T) {
+	t.Parallel()
 	revive := "revive" + ":" // spelled apart, so this file holds no directive
 	planted := map[string]string{
 		"run/bare.go": "package run\n\nvar aUrl = 1\n",

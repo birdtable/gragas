@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,10 +10,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/go-files/confine"
 	whole "github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-gitrun/gitenv"
+	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/gragas/internal/dev/newcommand"
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -26,7 +27,7 @@ import (
 // for a name the registry does not declare. The caller builds, vets, lints and
 // tests the copy; TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs does
 // (arch.templates.2, tests.runners.11).
-func check(ctx context.Context, dir, dst string, out *say.Speaker) error {
+func check(ctx context.Context, environ []string, dir, dst string, out *say.Speaker) error {
 	sample := newcommand.Name{Group: command.SampleGroup, Verb: command.SampleVerb}
 	drift, err := newcommand.Drift(command.Files, command.Golden, sample)
 	if err != nil {
@@ -47,7 +48,7 @@ func check(ctx context.Context, dir, dst string, out *say.Speaker) error {
 	if !ok {
 		return errors.New("no free verb of the base list to try the generator with")
 	}
-	if err := copyTree(ctx, dir, dst); err != nil {
+	if err := copyTree(ctx, environ, dir, dst); err != nil {
 		return err
 	}
 	if err := makeCommand(dst, []string{n.Verb}, true, &say.Speaker{W: discard{}}); err != nil {
@@ -72,29 +73,27 @@ type discard struct{}
 
 func (discard) Write(p []byte) (int, error) { return len(p), nil }
 
+// listTimeout ends a list of the tree's files that hangs, and listOutput one that prints past it.
+const (
+	listTimeout = 10 * time.Minute
+	listOutput  = 64 << 20
+)
+
 // copyTree copies the repository to dst: the files git tracks in src (its
 // index, so a new file is in the copy once it is added), not its history, not
 // what a build or a test wrote beside them, and the pinned tools by a link.
 // The live tree is read for the list and the bytes at this moment and never
 // again, so what another package writes into it afterwards is not in the copy.
 // What leftOut names is not copied.
-func copyTree(ctx context.Context, src, dst string) error {
+func copyTree(ctx context.Context, environ []string, src, dst string) error {
 	if err := linkTools(src, dst); err != nil {
 		return err
 	}
-	// go-gitrun's gitenv: no GIT_ name a hook or a caller set points the list at
-	// another repository or index, and no system or global config, optional
-	// lock, hook or fsmonitor runs in a read. Its -C src names
-	// the folder, so the command sets no Dir: a relative src would be read twice.
-	cmd := exec.CommandContext(ctx, "git")
-	cmd.Args = append(cmd.Args, gitenv.ReadArgs(src, "ls-files", "-z", "--cached")...)
-	cmd.Env = gitenv.Env(cmd.Environ(), gitenv.NoGlobalConfig()...)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("git ls-files in %s: %w: %s", src, err, strings.TrimSpace(stderr.String()))
+	list, err := tracked(ctx, environ, src)
+	if err != nil {
+		return err
 	}
-	for rel := range strings.SplitSeq(stdout.String(), "\x00") {
+	for rel := range strings.SplitSeq(list, "\x00") {
 		if rel == "" || leftOut(rel) {
 			continue
 		}
@@ -122,6 +121,30 @@ func copyTree(ctx context.Context, src, dst string) error {
 		}
 	}
 	return nil
+}
+
+// tracked is the files git tracks in src, each path ended by a NUL.
+func tracked(ctx context.Context, environ []string, src string) (string, error) {
+	// go-gitrun's gitenv: no GIT_ name a hook or a caller set points the list at
+	// another repository or index, and no system or global config, optional
+	// lock, hook or fsmonitor runs in a read. Its -C src names
+	// the folder, so the run sets no Dir: a relative src would be read twice.
+	git, err := exec.LookPath("git")
+	if err != nil {
+		return "", fmt.Errorf("exec look path: %w", err)
+	}
+	res, err := proc.Run(ctx, proc.Cmd{
+		Path: git, Args: gitenv.ReadArgs(src, "ls-files", "-z", "--cached"),
+		Env:     gitenv.Env(environ, gitenv.NoGlobalConfig()...),
+		Timeout: listTimeout, MaxOutput: listOutput, Drain: proc.DefaultDrain,
+	})
+	if err == nil && res.Code != 0 {
+		err = fmt.Errorf("exit status %d", res.Code)
+	}
+	if err != nil {
+		return "", fmt.Errorf("git ls-files in %s: %w: %s", src, err, strings.TrimSpace(string(res.Stderr)))
+	}
+	return string(res.Stdout), nil
 }
 
 // linkTools links the pinned tools of src, its .tools folder, at dst's

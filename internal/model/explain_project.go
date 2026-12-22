@@ -74,6 +74,46 @@ type ProjectExplained struct {
 	// and kinds, enforced or not, each with how it is held. Empty for another
 	// subject, and for a path no part covers.
 	Rules []PathRule `json:"rules"`
+	// Says is, for a rule, what the release says of it and one example pair,
+	// whether a tool holds the rule or not. Nil for another subject.
+	Says *RuleText `json:"says,omitempty"`
+}
+
+// RuleText is what a release says of one rule. Display only.
+type RuleText struct {
+	Rule RuleID `json:"rule"`
+	// Statement is what the rule says.
+	Statement string `json:"statement"`
+	// Status is the rule's status in the release.
+	Status string `json:"status"`
+	// Reasoning is why the rule is there, nil for a rule the release's own
+	// book does not hold.
+	Reasoning *Reasoning `json:"reasoning,omitempty"`
+	// HeldBy are the tools that hold the rule and the entry keys each holds
+	// it by; none when no tool holds it.
+	HeldBy []HeldBy `json:"held_by"`
+	// Pair is the first whole example pair the rule lists, nil for none, and
+	// NoPair then says why.
+	Pair   *RulePair `json:"pair,omitempty"`
+	NoPair string    `json:"no_pair,omitempty"`
+}
+
+// RulePair is one example pair of a rule, as its files hold it. Display only.
+type RulePair struct {
+	Number int      `json:"number"`
+	Good   PairText `json:"good"`
+	Bad    PairText `json:"bad"`
+	// Installed is the folder of the installed build the files were read from,
+	// relative to the project's root; "" when they were read from the copy of
+	// the rulebook the project was read at.
+	Installed string `json:"installed,omitempty"`
+}
+
+// PairText is one file of an example pair: its path in the release and its
+// text, as committed. Display only.
+type PairText struct {
+	File string `json:"file"`
+	Text string `json:"text"`
 }
 
 // PathRule is a rule that applies to a path, and how it is held.

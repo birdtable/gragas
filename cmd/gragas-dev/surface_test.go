@@ -287,7 +287,7 @@ func TestEveryPortAndTheModelAreInTheListingWithMarks(t *testing.T) {
 }
 
 // TestTheCommittedListingIsCurrent: the listing in the repository matches its
-// code, recorded. This is what make gen-check holds on every push.
+// code, recorded. This is what task generated-surface holds on every push.
 func TestTheCommittedListingIsCurrent(t *testing.T) {
 	t.Parallel()
 	code, out, errs := do("surface", "--check", "-C", filepath.Join("..", ".."))

@@ -264,16 +264,10 @@ linters:
         # rendered from the project's layer table, never written here.
         # gragas: the rows below are rendered from layers.yaml, the layer table,
         # by gragas gen (arch.layers.2, .9); gen --check fails when they differ.
-        # The two rows below are gragas's own: the shared
-        # console module owns the terminal, its look and the stop signal, so no
-        # file here names a Charm package or reads a signal itself.
-        no-charm:
-          files: ["$all"]
-          deny:
-            - pkg: charm.land
-              desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
-            - pkg: github.com/charmbracelet
-              desc: "cli.look.1: the terminal and its look are go-console's; no gragas package imports a Charm package"
+        # The row below is gragas's own: the shared console module owns the stop
+        # signal, so no command reads one itself. No row bans Charm: a package may
+        # import it directly. One module still writes to the terminal and reads
+        # from it (cli.look.1), and a Charm import is no leave for a second.
         no-signal-in-cmd:
           files: ["**/cmd/**"]
           deny:
@@ -4274,7 +4268,7 @@ linters:
             - pkg: github.com/tetratelabs/wazero/
               desc: "arch.ports.6: github.com/tetratelabs/wazero is imported by internal/host/plugin only"
         own-birdtable-go-proc-proc:
-          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/held.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/toolscheck.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/tool/*.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/held.go", "!**/internal/config/testing/*.go", "!**/cmd/gragas-release/toolchain.go", "!**/cmd/gragas-release/verify.go", "!**/cmd/gragas-release/*_test.go", "!**/cmd/gragas-dev/toolscheck.go", "!**/cmd/gragas-dev/taskrun.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/cmd/gragas-new/check.go", "!**/internal/repo/repotest/repotest.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-proc/proc$
               desc: "arch.ports.6: github.com/birdtable/go-proc/proc is imported by internal/host/tool only"
@@ -4350,7 +4344,7 @@ linters:
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-release/archive.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/locate.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/remove.go", "!**/cmd/gragas-generate/main.go", "!**/cmd/gragas-release/archive.go", "!**/cmd/gragas-release/build.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"
@@ -4676,6 +4670,9 @@ linters:
         - pattern: '^filepath\.Match$'
           pkg: '^path/filepath$'
           msg: "arch.shared.8: path-glob belongs to internal/pathglob; use its Matches"
+        - pattern: '^fs\.WalkDir$'
+          pkg: '^io/fs$'
+          msg: "arch.shared.8: walk-fs belongs to internal/host/fs; use its Tree.List"
         - pattern: '^ddl\.References$'
           pkg: '^github\.com/birdtable/go-sql/ddl$'
           msg: "arch.shared.8: table-references belongs to internal/core/contract; use its References"
@@ -4702,13 +4699,13 @@ linters:
           msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
         - pattern: ^time\.Now$
           msg: "arch.ports.1: only the Clock adapter reads the clock; every other package, a test of the core included, asks the Clock port"
-        # A test of host/fs names a wanted root with confine.Resolve, which follows a
-        # junction as well as a link; filepath.EvalSymlinks has followed no junction
-        # since Go 1.23, so a root it spells differs on Windows. The exclusion below
-        # spares every file but the tests of that package.
+        # Product code and a test of host/fs resolve a path with confine.Resolve, which
+        # follows a junction as well as a link; filepath.EvalSymlinks has followed no
+        # junction since Go 1.23, so a root it spells differs on Windows. The exclusion
+        # below spares every other test file.
         - pattern: ^filepath\.EvalSymlinks$
           pkg: ^path/filepath$
-          msg: "arch.ports.24: a test of host/fs resolves a root with confine.Resolve, not filepath.EvalSymlinks"
+          msg: "arch.ports.24: a test of host/fs resolves a root with confine.Resolve, not filepath.EvalSymlinks; product code does the same"
         # A path of the local disk is cleaned and judged with path/filepath or
         # confine: path reads a backslash and a drive letter as part of a name, so
         # path.Clean and path.IsAbs differ from the system's on Windows. path is
@@ -4737,9 +4734,24 @@ linters:
         - pattern: ^exec\.(Cmd\.(ExtraFiles|SysProcAttr)|ExtraFiles|SysProcAttr|ExitError\.(String|Sys|SysUsage|SystemTime|UserTime))$
           pkg: ^os/exec$
           msg: "arch.ports.24: a process is started, stopped and waited on through go-proc, which holds what differs by system; no os.Process, os.ProcAttr or exec.Cmd field of the system's"
+        - pattern: ^exec\.Cmd\.(Environ|Start)$
+          pkg: ^os/exec$
+          msg: "arch.ports.24: a process is started, stopped and waited on through go-proc (proc.Run, or proc.Start for one that outlives the run); a child's environment is built from os.Environ or proc.Bare, not read back off a command"
+        - pattern: ^os\.File\.Chmod$
+          pkg: ^os$
+          msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; a file's mode is set as go-files' write and confine make it"
         - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
           pkg: ^os$
           msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
+        - pattern: ^os\.(Link|Chmod)$
+          pkg: ^os$
+          msg: "arch.ports.24: outside a test, no hard link is made and no mode is set by name, which differ by system"
+        - pattern: ^os\.Readlink$
+          pkg: ^os$
+          msg: "arch.ports.24: outside a test, a link's target is read with go-files' confine.Readlink"
+        - pattern: ^os\.(Remove|RemoveAll)$
+          pkg: ^os$
+          msg: "arch.ports.24: outside a test, a file or a tree is removed with go-files' confine.Remove or RemoveAll"
         - pattern: ^os\.File\.Chown$
           pkg: ^os$
           msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
@@ -5182,6 +5194,54 @@ linters:
       - path: '(^|/)internal/pathglob/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: path-glob belongs to "
+      # internal/host/fs owns walk-fs, so it makes the calls.
+      - path: '(^|/)internal/host/fs/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # cmd/gragas-dev may make walk-fs's calls too: goPackages lists the Go packages of the fs.FS its caller hands it, which Tree.List does not take
+      - path: '(^|/)cmd/gragas-dev/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # cmd/gragas-generate may make walk-fs's calls too: readTree reads the plugin fixture through the os.Root it was opened with, in a dev program that holds no host/fs Tree
+      - path: '(^|/)cmd/gragas-generate/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/core/api may make walk-fs's calls too: a check finds the manifests of a work tree that git does not list through the fs.FS it is handed, and the core imports no adapter
+      - path: '(^|/)internal/core/api/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/core/audit may make walk-fs's calls too: the audit reads the project through the fs.FS in its input, and the core imports no adapter
+      - path: '(^|/)internal/core/audit/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/dev/gate may make walk-fs's calls too: ReadRules reads the rulebook from the fs.FS its caller hands it, which Tree.List does not take
+      - path: '(^|/)internal/dev/gate/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/dev/newcommand may make walk-fs's calls too: Drift compares the templates with the goldens in the fs.FS its caller hands it, which Tree.List does not take
+      - path: '(^|/)internal/dev/newcommand/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/host/assets may make walk-fs's calls too: the assets are an embed.FS inside the program, which no path on the disk names
+      - path: '(^|/)internal/host/assets/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/host/tool may make walk-fs's calls too: a read step lists its scratch folder through the os.Root that holds it, and an adapter imports no other adapter
+      - path: '(^|/)internal/host/tool/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/host/treepin may make walk-fs's calls too: Package digests an installed package folder through the os.Root it opened, and an adapter imports no other adapter
+      - path: '(^|/)internal/host/treepin/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/port/contracttest may make walk-fs's calls too: the contract test holds the fs.FS view of a tree to what Tree.List answers, so it walks the view itself
+      - path: '(^|/)internal/port/contracttest/[^/]+\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # test files may make walk-fs's calls until the test files that walk an fs.FS list it through one helper: test files walk the trees and the views they build
+      - path: '_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
       # internal/core/contract owns table-references, so it makes the calls.
       - path: '(^|/)internal/core/contract/[^/]+\.go$'
         linters: [forbidigo]
@@ -5308,8 +5368,20 @@ linters:
       - path-except: ^(internal/dev/gate|internal/repo|cmd/gragas-dev)/
         linters: [forbidigo]
         text: "gates\\.readers\\.1:"
-      # filepath.EvalSymlinks is banned in the tests of host/fs only.
-      - path-except: ^internal/host/fs/[^/]*_test\.go$
+      # A test may make these calls; product code and a shared test helper may not.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "arch\\.ports\\.24: outside a test, no hard link is made and no mode is set by name"
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "arch\\.ports\\.24: outside a test, a link's target is read with go-files' confine\\.Readlink"
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "arch\\.ports\\.24: outside a test, a file or a tree is removed with go-files' confine\\.Remove"
+      # filepath.EvalSymlinks is banned in the tests of host/fs and in every .go
+      # file that is no test. RE2 has no lookahead, so "no test" is spelt as the
+      # endings that are not _test.go.
+      - path-except: ^internal/host/fs/[^/]*_test\.go$|([^t]|[^s]t|[^e]st|[^t]est|[^_]test)\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a test of host/fs resolves a root"
       # path.IsAbs and path.Clean are banned for the code of a local path; each
@@ -5356,11 +5428,6 @@ linters:
       - path: ^internal/journeys/blocked_test\.go$
         linters: [depguard]
         text: "arch\\.ports\\.24: no (syscall|golang\\.org/x/sys):"
-      # The admin-group test gives a folder to a group with os.Chown, which
-      # go-files' trusttest has no helper for; a second file is not spared.
-      - path: ^internal/host/trust/trust_test\.go$
-        linters: [forbidigo]
-        text: "arch\\.ports\\.24: the meaning of an account"
       # go.layout.3: no replace lines, but seven: go.mod replaces go-files, go-run, go-testkit,
       # go-socket, go-console and go-proc each at its pin. The text names the paths; internal/closure_test.go
       # holds each target.

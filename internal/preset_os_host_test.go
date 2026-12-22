@@ -72,6 +72,7 @@ func osHostPlants(preset string) map[string]string {
 // Planted failure: the preset drops the os-host row or the forbidigo pattern,
 // or its files line spares the plants outside the layer.
 func TestThePresetShowsAnOperatingSystemPackageOutsideTheHostLayerRed(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +208,7 @@ func TestTheOsFilesOutsideTheHostLayerAreTheRows(t *testing.T) {
 	// os-files alike, and gragas has none: no folder may import golang.org/x/sys,
 	// flock or gopsutil, and none is skipped by this walk.
 	if folders := regexp.MustCompile(`"!\*\*/([^"*]+)/\*\*"`).FindAllStringSubmatch(slot, -1); len(folders) != 0 {
-		t.Errorf("lint/project.yml's os-host row spares the folders %v: gragas has no host layer (gragas#1605)", folders)
+		t.Errorf("lint/project.yml's os-host row spares the folders %v: gragas has no host layer", folders)
 	}
 }
 

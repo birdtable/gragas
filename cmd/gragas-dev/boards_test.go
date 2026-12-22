@@ -22,10 +22,10 @@ func TestTheBoardsCheckIsRedOnATreeWithNothingToRebuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errs bytes.Buffer
-	if code := runBoards(t.Context(), []string{"check", "--node", node, "-C", root}, &out, &errs); code != exitFailed {
+	if code := runBoards(t.Context(), os.Environ(), []string{"check", "--node", node, "-C", root}, &out, &errs); code != exitFailed {
 		t.Errorf("an empty tree: exit %d, %q%q; want red", code, out.String(), errs.String())
 	}
-	if code := runBoards(t.Context(), []string{"check", "-C", root}, &out, &errs); code != exitUsage {
+	if code := runBoards(t.Context(), os.Environ(), []string{"check", "-C", root}, &out, &errs); code != exitUsage {
 		t.Errorf("no --node: exit %d, want usage", code)
 	}
 }

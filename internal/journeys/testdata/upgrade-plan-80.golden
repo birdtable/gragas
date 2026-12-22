@@ -5,7 +5,8 @@ gragas  v1.2.3 (abc1234) go<version>
 
 What changes
   the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release
-  release 1.0.0 is not withdrawn, as the list read on <today> says
+  release 1.0.0 is the target: the release .gragas/pin.json names
+  release 1.0.0 is not withdrawn, as the source's list says now
   rule std.errors.2: should to must
   rule std.errors.3: active to retired
 

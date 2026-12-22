@@ -3,7 +3,6 @@ package coreapi
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -97,7 +96,7 @@ func ConflictsDocument(l model.ConflictsListing) ConflictsDoc {
 }
 
 // conflictsCheckText is the sentence SARIF shows beside model.ConflictsCheck.
-const conflictsCheckText = "The conflicts check: two rules bind one tool entry to different values, options or severity, so neither binding ships"
+const conflictsCheckText = "The conflicts check: two rules bind one tool entry to different values, options or severity, so the presets cannot hold both"
 
 // ConflictsSARIF is the open conflicts of l as one SARIF document of the
 // contract (cli.output.2), a result for each, with no file or line: a conflict
@@ -114,22 +113,11 @@ func ConflictsSARIF(l model.ConflictsListing, tag string) ([]byte, error) {
 		if !c.Open() {
 			continue
 		}
-		results = append(results, contract.Result{Check: model.ConflictsCheck, Msg: ConflictLine(c), Fix: ResolutionLines()[0]})
+		results = append(results, contract.Result{Check: model.ConflictsCheck, Msg: link.ConflictLine(c), Fix: ResolutionLines()[0]})
 	}
 	b, err := contract.EncodeFindings(tool, results)
 	if err != nil {
 		return nil, fmt.Errorf("encode the findings: %w", err)
 	}
 	return b, nil
-}
-
-// ConflictLine is one conflict as a sentence: the entry, the rules that hold
-// it and what they differ in.
-func ConflictLine(c model.Conflict) string {
-	rules := make([]string, len(c.Sides))
-	for i, s := range c.Sides {
-		rules[i] = string(s.Rule)
-	}
-	return c.Entry.Tool + " " + string(c.Entry.Target) + ": " + c.Entry.Key + " is set differently by " +
-		strings.Join(rules, " and ") + " (" + strings.Join(c.Differs, ", ") + ")"
 }

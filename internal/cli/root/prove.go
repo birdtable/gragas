@@ -59,7 +59,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 	case got.Nothing:
 		return s.end(ending{word: model.Done, what: "nothing to prove"})
 	case got.Word == model.Busy:
-		return s.end(ending{word: model.Busy, what: got.Why, next: "let it finish, then run this again: " + joinArgv(s.proveArgv(req, s.applied))})
+		return s.end(ending{word: model.Busy, what: got.Why, next: "let it finish, then run this again: " + s.again(s.proveArgv(req, s.applied))})
 	case got.Word == model.NotReady:
 		return s.end(ending{word: model.NotReady, what: got.Why, next: "gragas tools"}, s.unserved(got)...)
 	case !s.applied && got.Current:
@@ -241,7 +241,7 @@ func (s *session) proveNotReady(err error) int {
 	case errors.Is(err, coreapi.ErrNotReady), coreapi.IsOpenRecord(err):
 		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas journal recover --apply"})
 	}
-	return s.end(ending{word: model.Failed, what: s.withRun("the proof could not be run: " + err.Error())})
+	return s.end(ending{word: model.Failed, what: s.withRun("the proof could not be run: " + err.Error()), steps: model.StepsOf(err)})
 }
 
 // proveArgv is the run's line as a person types it again: the words of the

@@ -29,10 +29,10 @@ func linkedWorld(t *testing.T, installed map[string]string, tested bool) proveWo
 		files["node_modules/"+name+"/package.json"] = `{"version": "` + version + `"}`
 	}
 	pw := newProveWorld(t, rules, files)
-	pw.plugin.Facts.ResolveFrom = new("node_modules")
-	pw.plugin.Facts.Wiring = &plugin.Wiring{Install: []string{"npm", "install", "lint-a@2.5.0", "typescript@6.0.3"}}
+	pw.standin.Facts.ResolveFrom = new("node_modules")
+	pw.standin.Facts.Wiring = &plugin.Wiring{Install: []string{"npm", "install", "lint-a@2.5.0", "typescript@6.0.3"}}
 	b := porttest.NewStandinPlugin()
-	b.Facts, b.OnPlan = pw.plugin.Facts, pw.plugin.OnPlan
+	b.Facts, b.OnPlan = pw.standin.Facts, pw.standin.OnPlan
 	b.Facts.Tool, b.Facts.ResolveFrom, b.Facts.Wiring = "lint-b", nil, nil
 	b.Facts.Preset = &plugin.ManifestPreset{Path: "standin-b.conf", Mark: true}
 	preset := b.OnPreset
@@ -46,7 +46,7 @@ func linkedWorld(t *testing.T, installed map[string]string, tested bool) proveWo
 	b.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-b", Versions: ">=2.0.0 <3.0.0", VersionArgv: []string{"--version"}}}}
 	b.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
 		if in.For != plugin.ForRun {
-			return pw.plugin.OnPlan(in)
+			return pw.standin.OnPlan(in)
 		}
 		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "lint-b", Argv: in.Fixtures}}}}, nil
 	}
@@ -155,9 +155,9 @@ func TestProveNamesTheToolWhoseFolderNothingKeys(t *testing.T) {
 		"parts left to fill":  {[]string{"npm", "install", "{source}@{version}"}, "{source}@{version} is for gragas to fill"},
 	} {
 		pw := linkedWorld(t, nil, true)
-		pw.plugin.Facts.Wiring = nil
+		pw.standin.Facts.Wiring = nil
 		if c.install != nil {
-			pw.plugin.Facts.Wiring = &plugin.Wiring{Install: c.install}
+			pw.standin.Facts.Wiring = &plugin.Wiring{Install: c.install}
 		}
 		got, err := coreapi.Prove(t.Context(), pw.ports, named(pw.root, true))
 		if err != nil {

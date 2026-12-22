@@ -147,7 +147,7 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
 	if _, err := g.run(ctx, repo, fetch, in, vals...); err != nil {
 		if ssh && hostKeyUnknown(err) {
 			host, port := hostOf(src.text)
-			return knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host "+host+" (port "+cmp.Or(port, "22")+")", "")
+			return knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host " + host + " (port " + cmp.Or(port, "22") + ")")
 		}
 		return g.answer("git fetch of "+what+" failed", err)
 	}
@@ -428,7 +428,7 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 		}
 		line, err := helperLine(helper)
 		if err != nil {
-			return verb{}, nil, credentialHelper().refused(err.Error(), "")
+			return verb{}, nil, credentialHelper().refused(err.Error())
 		}
 		ca, err := g.caValues()
 		if err != nil {
@@ -447,7 +447,7 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 	}
 	line, err := sshLine(ssh, kh)
 	if err != nil {
-		return verb{}, nil, s.refused(err.Error(), "")
+		return verb{}, nil, s.refused(err.Error())
 	}
 	return verbFetchSSH(), []value{line, src}, nil
 }
@@ -476,7 +476,7 @@ func (g *Git) listing(ctx context.Context, src value) (gitrun.Transport, error) 
 			}
 			line, err := helperLine(helper)
 			if err != nil {
-				return gitrun.Transport{}, credentialHelper().refused(err.Error(), "")
+				return gitrun.Transport{}, credentialHelper().refused(err.Error())
 			}
 			cfg = append(cfg, "credential.helper="+line.text)
 		}
@@ -493,7 +493,7 @@ func (g *Git) listing(ctx context.Context, src value) (gitrun.Transport, error) 
 	}
 	line, err := sshLine(ssh, kh)
 	if err != nil {
-		return gitrun.Transport{}, s.refused(err.Error(), "")
+		return gitrun.Transport{}, s.refused(err.Error())
 	}
 	return gitrun.Transport{Transports: []string{"ssh"}, Config: []string{"ssh.variant=ssh", "core.sshCommand=" + line.text}}, nil
 }
@@ -517,14 +517,14 @@ func (g *Git) caValues() ([]value, error) {
 // and the path it resolves to can each go in one pair of single quotes.
 func (g *Git) shellPath(ctx context.Context, s subject, set string) (string, error) {
 	if unquotable(set) {
-		return "", s.refused(s.setting+" is "+strconv.Quote(set)+", which holds a single quote or a control character, and git hands it to its shell", "")
+		return "", s.refused(s.setting + " is " + strconv.Quote(set) + ", which holds a single quote or a control character, and git hands it to its shell")
 	}
 	path, err := g.trusted(s, set)
 	if err != nil {
 		return "", err
 	}
 	if _, err := quoted(path); err != nil {
-		return "", s.refused(s.setting+" resolves to "+strconv.Quote(path)+", which holds a single quote or a control character, and git hands it to its shell", "")
+		return "", s.refused(s.setting + " resolves to " + strconv.Quote(path) + ", which holds a single quote or a control character, and git hands it to its shell")
 	}
 	return path, nil
 }
@@ -663,7 +663,7 @@ func (g *Git) rename(root *os.Root, from, to string) error {
 func (g *Git) openCache(dir string) (*os.Root, error) {
 	cache, err := privateRoot(dir, g.cfg.Mounts)
 	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
-		return nil, releasesCache().refused("the releases cache "+dir+" is not trusted: "+u.Observed, u.Fix)
+		return nil, releasesCache().refused("the releases cache "+dir+" is not trusted: "+u.Observed, u.Fix...)
 	}
 	if err != nil {
 		return nil, g.failed("the releases cache could not be made", err)
@@ -737,22 +737,24 @@ func (g *Git) fetchInput(w work, fetch verb) (in input, ssh bool) {
 type work struct {
 	dir                string
 	hooks, home, index value
+	remove             func() error
 }
 
-// newWork makes a work folder in parent, "" being the system's, fresh and
-// private by go-files' confine.MkdirFresh, and its two empty folders in it
-// private by confine.MkdirPrivate.
-func newWork(parent string) (_ work, err error) {
-	top, err := os.OpenRoot(cmp.Or(parent, os.TempDir()))
-	if err != nil {
-		return work{}, fmt.Errorf("open the work folder's parent: %w", err)
-	}
-	defer func() { err = errors.Join(err, top.Close()) }()
-	root, name, err := confine.MkdirFresh(top, ".gragas-")
+// newWork makes a work folder in parent, fresh and private by go-files'
+// confine.MkdirFresh, and its two empty folders in it private by
+// confine.MkdirPrivate. With parent "" the folder is one of the account's own
+// temp folder (hosttrust.FreshFolder), apart from every folder of apart,
+// which a later run takes away if this one is killed. With a parent the
+// folder stays there, beside what is moved out of it.
+func newWork(parent string, apart ...string) (_ work, err error) {
+	dir, remove, err := workFolder(parent, apart)
 	if err != nil {
 		return work{}, fmt.Errorf("make the work folder: %w", err)
 	}
-	dir := filepath.Join(top.Name(), name)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return work{}, errors.Join(fmt.Errorf("open the work folder: %w", err), remove())
+	}
 	hooks, herr := parsePath(filepath.Join(dir, "hooks"))
 	home, merr := parsePath(filepath.Join(dir, "home"))
 	index, ierr := parsePath(filepath.Join(dir, "index"))
@@ -761,9 +763,33 @@ func newWork(parent string) (_ work, err error) {
 		err = errors.Join(private(root, "hooks"), private(root, "home"))
 	}
 	if err = errors.Join(err, root.Close()); err != nil {
-		return work{}, errors.Join(err, confine.RemoveAll(top, name))
+		return work{}, errors.Join(err, remove())
 	}
-	return work{dir: dir, hooks: hooks, home: home, index: index}, nil
+	return work{dir: dir, hooks: hooks, home: home, index: index, remove: remove}, nil
+}
+
+// workFolder makes the folder of newWork and answers the call that removes it.
+func workFolder(parent string, apart []string) (dir string, remove func() error, err error) {
+	if parent == "" {
+		dir, remove, err = hosttrust.FreshFolder(apart, ".gragas-")
+		if err != nil {
+			return "", nil, fmt.Errorf("trust fresh folder: %w", err)
+		}
+		return dir, remove, nil
+	}
+	top, err := os.OpenRoot(parent)
+	if err != nil {
+		return "", nil, fmt.Errorf("open the work folder's parent: %w", err)
+	}
+	root, name, err := confine.MkdirFresh(top, ".gragas-")
+	if err == nil {
+		err = root.Close()
+	}
+	if err = errors.Join(err, top.Close()); err != nil {
+		return "", nil, err
+	}
+	dir = filepath.Join(parent, name)
+	return dir, func() error { return removeAll(dir) }, nil
 }
 
 // removeAll removes dir and everything beneath it by go-files'
@@ -785,7 +811,7 @@ func removeAll(dir string) error {
 // of the run's own left behind is a fault to say, though the write it
 // served was made.
 func (g *Git) done(w work, err *error) {
-	if rerr := removeAll(w.dir); rerr != nil {
+	if rerr := w.remove(); rerr != nil {
 		*err = errors.Join(*err, g.failed("the work folder "+w.dir+" could not be removed", rerr))
 	}
 }
@@ -859,7 +885,7 @@ func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, messa
 	if err != nil {
 		return "", err
 	}
-	w, err := newWork("")
+	w, err := newWork("", dir)
 	if err != nil {
 		return "", g.failed("the commit's folder could not be made", err)
 	}

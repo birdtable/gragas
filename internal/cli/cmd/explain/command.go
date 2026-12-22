@@ -56,7 +56,14 @@ answers with no rules. Each entry is as-set, tighter, weaker, absent, unmapped o
 layer, the decision and the switch behind it. An entry no rule
 explains is unmapped and names its tool; an excluded rule's overlay
 and decision are named. A newer pin changes nothing it says until
-the lock follows it. It writes the explain index and the config
+the lock follows it.
+
+A rule asked for by its id is answered with its statement, its reasoning
+and one example pair, also when no tool enforces it. The pair is read
+from the installed build only when every file of it is the one the lock
+holds, and else from the releases cache. When the cache has no copy of
+the pinned release, the release is fetched into it, held to the pin's
+content_hash. Beside that it writes the explain index and the config
 cache, which are no record, and nothing else.
 
   gragas explain <id>
@@ -110,7 +117,7 @@ func refused(s kit.Session, err error) int {
 	case errors.As(err, &findings):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: "gragas validate"})
 	}
-	return s.End(kit.Ending{Word: model.Failed, What: "the explanation could not be made: " + err.Error()})
+	return s.End(kit.Ending{Word: model.Failed, What: "the explanation could not be made: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
 // said is the sentence beside the closing word.

@@ -15,8 +15,7 @@ import (
 
 // looks is the two forms the goldens hold: plain, what a pipe gets, and
 // accessible, which paints nothing and leaves the banner out. Both are drawn
-// at the width each test gives them (cli.environment.2); the pty runs at 80
-// are M0b-12.
+// at the width each test gives them (cli.environment.2).
 func looks() map[string]term.Look {
 	return map[string]term.Look{
 		"plain":      {},
@@ -38,10 +37,10 @@ func everyWord(t *testing.T) []term.Ending {
 	t.Helper()
 	var out []term.Ending
 	for _, w := range model.Words() {
-		next := ""
+		var next []string
 		switch w {
 		case model.Usage, model.Busy, model.NotReady, model.Refused, model.Declined:
-			next = "gragas " + strings.ReplaceAll(string(w), " ", "-") + " --help"
+			next = []string{"gragas " + strings.ReplaceAll(string(w), " ", "-") + " --help"}
 		}
 		out = append(out, term.Ending{Word: w, What: "what happened to the run, in its own terms", Next: next})
 	}
@@ -76,7 +75,7 @@ func TestTheGoldensHoldTheLook(t *testing.T) {
 				for _, e := range everyWord(t) {
 					section(&b, "closing "+string(e.Word), look.Closing(e))
 				}
-				section(&b, "error with a pasted hint", look.Problem("unknown flag: --aply\ndid you mean `gragas gen --apply`?"))
+				section(&b, "error with a pasted hint", look.Problem("unknown flag: --aply", "did you mean `gragas gen --apply`?"))
 				uitest.Golden(t, "look-"+name+"-"+strconv.Itoa(width), b.String())
 				n++
 			})
@@ -194,7 +193,7 @@ func TestAPaintedTableLinesUpAsAPlainOne(t *testing.T) {
 // kit's sequences when the look is rich and bare when it is not.
 func TestAColourTerminalPaintsAndAPipeDoesNot(t *testing.T) {
 	t.Parallel() // each draw is a session of its own (look.go draw)
-	e := term.Ending{Word: model.Findings, What: "2 problems", Next: ""}
+	e := term.Ending{Word: model.Findings, What: "2 problems"}
 	if plain := (term.Look{}).Closing(e); strings.Contains(plain, "\x1b") {
 		t.Errorf("a pipe was painted: %q", plain)
 	}
@@ -252,7 +251,7 @@ func TestTheCommandTreeSaysNumbersAsTheKitDoes(t *testing.T) {
 func TestADoneThatWaitsShowsTheLineToType(t *testing.T) {
 	t.Parallel() // each draw is a session of its own (look.go draw)
 	l := term.Look{Width: 80}
-	got := l.Closing(term.Ending{Word: model.Done, What: "nothing was written yet", Next: "gragas gen --apply"})
+	got := l.Closing(term.Ending{Word: model.Done, What: "nothing was written yet", Next: []string{"gragas gen --apply"}})
 	if !strings.HasSuffix(got, "nothing was written yet\n    gragas gen --apply\n") {
 		t.Errorf("Closing = %q, want the apply line under the word", got)
 	}
@@ -282,5 +281,17 @@ func TestAHeadingAfterATableStandsApartFromIt(t *testing.T) {
 	}
 	if !strings.Contains(got, "a.b.1\n\nNotices\n") || strings.HasPrefix(got, "\n") || strings.Contains(got, "\n\n\nNotices") {
 		t.Errorf("Notices does not stand one blank line after the table:\n%q", got)
+	}
+}
+
+// TestAnOutsideValueStartsNoLineOfAProblem: a line of a problem that holds an
+// outside value with a newline in it is drawn as one line, the newline as its
+// escape. Risk: a value that writes a line of its own under gragas's error.
+func TestAnOutsideValueStartsNoLineOfAProblem(t *testing.T) {
+	t.Parallel()
+	for name, look := range looks() {
+		if got := strings.TrimSpace(look.Problem("not read: a\nerror: b")); got != `not read: a\nerror: b` {
+			t.Errorf("%s: drawn as %q, want one line with the newline escaped", name, got)
+		}
 	}
 }

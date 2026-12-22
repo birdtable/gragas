@@ -124,13 +124,14 @@ func gosecModules(preset string, rules []string, plants map[string]gosecPlant) (
 // golangci-lint that carries a gosec other than the one gosecRules lists
 // (gates.plants.1). Each module is linted in one run that keeps every finding
 // of a line, so a second rule on a plant's line cannot hide it, and that runs
-// beside any other golangci-lint on this host, as make lint does. A preset that
+// beside any other golangci-lint on this host, as task lint does. A preset that
 // narrows the rules is refused by TestNoExclusionDropsANamedGosecFamily, over
 // the .golangci.yml that the generated preset renders.
 // Planted failure: a rule with no plant, a plant that no longer breaks its
 // rule, a rule held silent whose plant is reported, or a golangci-lint bump
 // that brings a gosec whose rules nobody has listed.
 func TestEachGosecRuleThePresetTurnsOnFindsItsPlantAndSparesItsControl(t *testing.T) {
+	t.Parallel()
 	preset, err := os.ReadFile(filepath.Join(root, "presets", "golangci-lint", "golangci.yml"))
 	if err != nil {
 		t.Fatal(err)

@@ -114,7 +114,7 @@ func TestALabelWithAnEscapeByteIsStrippedInAccessibleMode(t *testing.T) {
 	t.Parallel() // each draw is a session of its own (look.go draw)
 	evil := "\x1b[31mred\x1b[0m"
 	drawn := map[string]string{
-		"closing sentence": accessibleLook().Closing(term.Ending{Word: model.Done, What: evil, Next: "gragas " + evil}),
+		"closing sentence": accessibleLook().Closing(term.Ending{Word: model.Done, What: evil, Next: []string{"gragas " + evil}}),
 		"status":           accessibleLook().Status(evil),
 		"standing":         accessibleLook().Standing(evil),
 		"table cell":       accessibleLook().Table([]term.Column{{Title: "t", Priority: 1}}, [][]string{{evil}}),

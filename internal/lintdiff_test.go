@@ -93,6 +93,7 @@ func flatFunc(n int, inner string) string {
 // origin/main) reports the finding with --whole-files and is quiet without it,
 // which is the gap. funlen is not in the config, so it has no plant here.
 func TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged(t *testing.T) {
+	t.Parallel()
 	bin := pinnedLint(t)
 	for _, tc := range []struct {
 		linter string
@@ -103,6 +104,7 @@ func TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged(t *testing.T) {
 		{"gocyclo", 29, "cyclomatic complexity"},
 	} {
 		t.Run(tc.linter, func(t *testing.T) {
+			t.Parallel()
 			dir := writeModule(t, map[string]string{
 				".golangci.yml": lintConfig(t),
 				"go.mod":        "module example.com/planted\n\ngo 1.23.0\n",
@@ -148,7 +150,7 @@ func TestLintDiffSeesAFunctionLevelFindingWhenOnlyTheBodyChanged(t *testing.T) {
 				t.Errorf("with --whole-files: want the %s finding at the func line, got:\n%s", tc.linter, out)
 			}
 			if out := run(); strings.Contains(out, "fx/f.go") {
-				t.Errorf("without --whole-files the run was meant to be quiet (the gap of #1678), got:\n%s", out)
+				t.Errorf("without --whole-files the run was meant to be quiet (a finding at a func line that no hunk holds is left out), got:\n%s", out)
 			}
 		})
 	}

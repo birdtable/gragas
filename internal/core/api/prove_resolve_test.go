@@ -23,7 +23,7 @@ func resolvingWorld(t *testing.T, installed map[string]string, raw ...map[string
 		maps.Copy(more, files)
 	}
 	pw := newProveWorld(t, proveRules(), more)
-	p := pw.plugin
+	p := pw.standin
 	p.Facts.ResolveFrom = new("node_modules")
 	p.Facts.Wiring = &plugin.Wiring{Install: []string{"npm", "install", "--save-exact", "lint-a@2.5.0", "typescript@6.0.3"}}
 	return pw

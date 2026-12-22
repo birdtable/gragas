@@ -2,6 +2,7 @@ package model_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -122,5 +123,19 @@ func TestACallerCannotChangeAScreenThroughItsBlocks(t *testing.T) {
 	s.Blocks()[0] = model.Note{Text: "changed"}
 	if h, ok := s.Blocks()[0].(model.Heading); !ok || h.Text != "a" {
 		t.Error("a caller changed the screen")
+	}
+}
+
+// TestAClosingKeepsItsLinesToTypeApart: a closing holds each line it is given
+// as its own, drops an empty one, and hands out a copy.
+func TestAClosingKeepsItsLinesToTypeApart(t *testing.T) {
+	t.Parallel()
+	c, err := model.NewClosing(model.Refused, "x", "one", "", "two\nthree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Next()[0] = "changed"
+	if want := []string{"one", "two\nthree"}; !slices.Equal(c.Next(), want) {
+		t.Errorf("Next() = %q, want %q", c.Next(), want)
 	}
 }

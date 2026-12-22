@@ -110,8 +110,12 @@ func (o *opened) typed(ctx context.Context, r plugin.Request) (canon.Value, erro
 		a, err := o.Preset(ctx, in)
 		return a.ToCanon(), err
 	case plugin.OpMerge:
-		// The port has no merge call yet, so the stand-in serves none.
-		return nil, &plugin.CallError{Code: plugin.CodeUnsupported, Message: "no such operation"}
+		var in plugin.MergeRequest
+		if err := in.FromCanon(r.Body); err != nil {
+			return nil, bad(err)
+		}
+		a, err := o.Merge(ctx, in)
+		return a.ToCanon(), err
 	}
 	return nil, &plugin.CallError{Code: plugin.CodeUnsupported, Message: "no such operation"}
 }

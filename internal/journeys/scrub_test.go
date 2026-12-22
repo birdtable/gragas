@@ -1,9 +1,11 @@
 package journeys
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -85,4 +87,64 @@ func passesUpdate(s string) bool {
 		}
 	}
 	return false
+}
+
+// releasePath is a path under the test's folder as a system that joins with
+// backslashes shows it; the goldens hold every path with slashes.
+var releasePath = regexp.MustCompile(`<repo>(?:\\[\w.-]+)+`)
+
+// quotedWord is a word in single quotes, as a POSIX line writes a path that
+// holds a backslash or a tilde.
+var quotedWord = regexp.MustCompile(`'[^'\s]*'`)
+
+// shownPaths is s with the test's folder, under each of its names dirs and
+// with either slash, put back as <repo> and the path below it slashed. A word
+// quoted only because the folder's name is a Windows one loses its quotes, so
+// a golden reads the same on every system.
+func shownPaths(s string, dirs ...string) string {
+	var names []string
+	for _, d := range dirs {
+		names = append(names, d, strings.ReplaceAll(d, `\`, "/"))
+	}
+	// The longest first: one name of a folder can end another.
+	slices.SortFunc(names, func(a, b string) int { return len(b) - len(a) })
+	s = quotedWord.ReplaceAllStringFunc(s, func(q string) string {
+		w := q[1 : len(q)-1]
+		if strings.ContainsAny(w, `\~`) && slices.ContainsFunc(names, func(n string) bool { return strings.Contains(w, n) }) {
+			return w
+		}
+		return q
+	})
+	for _, n := range names {
+		s = strings.ReplaceAll(s, n, "<repo>")
+	}
+	return releasePath.ReplaceAllStringFunc(s, func(p string) string { return strings.ReplaceAll(p, `\`, "/") })
+}
+
+// TestAWindowsFolderIsShownAsOneWord: the folder of a Windows run is masked
+// under its short and its long name, with either slash, quoted for a POSIX
+// shell or not. The forms are testdata, so every system holds them.
+// Risk: a golden that only a Windows run can see go red.
+func TestAWindowsFolderIsShownAsOneWord(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join("testdata", "shown-windows.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		Short, Long string
+		Cases       []struct{ Name, In, Want string }
+	}
+	if err := json.Unmarshal(data, &table); err != nil || len(table.Cases) == 0 {
+		t.Fatalf("read the forms: %d cases, %v", len(table.Cases), err)
+	}
+	for _, tc := range table.Cases {
+		if got := shownPaths(tc.In, table.Short, table.Long); got != tc.Want {
+			t.Errorf("%s: shownPaths(%q) = %q, want %q", tc.Name, tc.In, got, tc.Want)
+		}
+	}
+	// A folder whose path needs no quoting is left as the product wrote it.
+	if got := shownPaths("'/work/x1/a'", "/work/x1"); got != "'<repo>/a'" {
+		t.Errorf("a quoted POSIX path is shown as %q", got)
+	}
 }

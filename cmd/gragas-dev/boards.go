@@ -17,7 +17,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
+
+// scriptTimeout ends a script of the boards' rebuild that hangs.
+const scriptTimeout = 10 * time.Minute
 
 const boardsUsage = `usage: gragas-dev boards check --node path [-C root]
 `
@@ -27,7 +31,7 @@ const boardsUsage = `usage: gragas-dev boards check --node path [-C root]
 // tree's in either direction (a file missing or extra on either side is red). It replaces the
 // Taskfile's shell of mktemp, mkdir, cp and diff, none of which is the same program on every
 // system.
-func runBoards(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func runBoards(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	if len(args) == 0 || args[0] != "check" {
 		talk.Text(boardsUsage)
@@ -41,7 +45,7 @@ func runBoards(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		talk.Text(boardsUsage)
 		return exitUsage
 	}
-	problems, err := boardsCheck(ctx, *root, *node)
+	problems, err := boardsCheck(ctx, environ, *root, *node)
 	if err != nil {
 		talk.Text("gragas-dev boards: " + err.Error() + "\n")
 		return exitFailed
@@ -58,7 +62,7 @@ func runBoards(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
 // boardsCheck returns what differs between the tree and a rebuild of it, or an error when the
 // rebuild could not be made.
-func boardsCheck(ctx context.Context, root, node string) (problems []string, err error) {
+func boardsCheck(ctx context.Context, environ []string, root, node string) (problems []string, err error) {
 	nodePath, err := exec.LookPath(node)
 	if err != nil {
 		return nil, fmt.Errorf("exec look path: %w", err)
@@ -84,12 +88,14 @@ func boardsCheck(ctx context.Context, root, node string) (problems []string, err
 		return nil, err
 	}
 	for _, script := range []string{"build.mjs", "seed.mjs"} {
-		cmd := exec.CommandContext(ctx, "node")
-		cmd.Args = append(cmd.Args, script)
-		cmd.Path, cmd.Err = nodePath, nil // the node named, a variable the lint cannot see through
-		cmd.Dir = filepath.Join(c, "gen")
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return nil, fmt.Errorf("%s: %w: %s", script, err, strings.TrimSpace(string(out)))
+		var out bytes.Buffer
+		res, err := progRun{name: nodePath, args: []string{script}, dir: filepath.Join(c, "gen"), env: environ,
+			timeout: scriptTimeout, stdout: &out, stderr: &out}.do(ctx)
+		if err == nil && res.Code != 0 {
+			err = errors.New(exitWords(res.Code))
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w: %s", script, err, strings.TrimSpace(out.String()))
 		}
 	}
 	diffs, err := diffTrees(filepath.Join(b, "canvas"), filepath.Join(c, "canvas"))

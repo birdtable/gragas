@@ -204,7 +204,7 @@ func offNotHeld(doc *ordered.Map) []string {
 	var out []string
 	for _, p := range offSettings() {
 		if v, ok := setting(doc, p); !ok || v != "false" {
-			out = append(out, p+" is not held as false: its default, true, leaves findings out with no exclusion rule or nolint to show for each; set it to false (gragas#1750)")
+			out = append(out, p+" is not held as false: its default, true, leaves findings out with no exclusion rule or nolint to show for each; set it to false")
 		}
 	}
 	return out
@@ -217,7 +217,7 @@ func silencersHeld(doc *ordered.Map) []string {
 	for _, p := range silencerSettings() {
 		v, ok := setting(doc, p)
 		if ok && !slices.Contains([]string{"false", `""`, "[]", "null"}, v) {
-			out = append(out, p+" is "+v+": it leaves findings out with no exclusion rule or nolint to show for each; delete it (gragas#1750)")
+			out = append(out, p+" is "+v+": it leaves findings out with no exclusion rule or nolint to show for each; delete it")
 		}
 	}
 	return out

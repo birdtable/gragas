@@ -230,7 +230,7 @@
           "name": "fail-on",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown)"
+          "usage": "end on findings when one is of this kind, below a pin (the kinds are tool-config, tier-contract, exemption, names, tracked-files, counts, withdrawn, expired-waiver, orphaned-waiver, waiver-suppression, archived, upgrade-owed, installed-file-differs, untested-version, baseline-past-zero-by, baseline-grown, no-build-installed)"
         },
         {
           "name": "sarif",
@@ -978,9 +978,16 @@
     {
       "path": "gragas plugin list",
       "state": "built",
-      "positionals": "",
+      "positionals": "[name[@version] --field digest]",
       "context": "both",
-      "flags": null,
+      "flags": [
+        {
+          "name": "field",
+          "type": "string",
+          "default": "",
+          "usage": "print one field of the named plugin alone: digest"
+        }
+      ],
       "exits": [
         {
           "word": "done",
@@ -1637,7 +1644,14 @@
       "state": "built",
       "positionals": "",
       "context": "both",
-      "flags": null,
+      "flags": [
+        {
+          "name": "to",
+          "type": "string",
+          "default": "",
+          "usage": "The release to upgrade to, when no build of the rulebook is installed"
+        }
+      ],
       "exits": [
         {
           "word": "done",

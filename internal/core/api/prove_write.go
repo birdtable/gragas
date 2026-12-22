@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -128,8 +129,12 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		run = fmt.Sprintf("prove-%d-%s", w.p.Clock.Now().UnixNano(), digest.Hex([]byte(w.ask.Root))[:8])
 	}
 	r := proveRead{p: w.p, root: w.ask.Root, served: w.served, level: w.ask.Level}
+	var failed []model.GateFinding
+	tell := func(j proof.Job, err error) {
+		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), "mend what it says, then gragas prove --apply"))
+	}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run)})
+		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell})
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
 	}
@@ -147,6 +152,10 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		return out, err
 	}
 	out.Word, out.Why, out.Findings = proveWord(w.rep, cells)
+	if len(failed) > 0 {
+		out.Findings = append(out.Findings, failed...)
+		out.Word, out.Why = model.Findings, model.Plural(len(out.Findings), "proof finding")
+	}
 	return out, nil
 }
 
@@ -249,4 +258,25 @@ func testedProposal(pr proof.Proposal) TestedProposal {
 		out.Findings = append(out.Findings, TestedNote{Says: string(f.Kind), Of: f.Of, Name: f.Name, Version: f.Version})
 	}
 	return out
+}
+
+// proveGridAt is the grid at file below root, proof.Path in a rulebook's
+// folder, as proof.Read reads it for explain too, and the bytes it was decoded
+// from: nil when there is no file. The bytes are taken as the read hands them
+// to the decoder, not read a second time, so the write keeps and compares the
+// very bytes whose cells it planned against. It is read by the root and the
+// path the write replaces, so the bytes a second run compares are the bytes
+// the first one wrote.
+func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.ProofGrid, error) {
+	var data []byte
+	decode := gridDecoder(p, p.Schema)
+	dir := strings.TrimSuffix(strings.TrimSuffix(file, proof.Path), "/")
+	grid, err := proof.Read(p.Tree, root, dir, func(b []byte) (model.ProofGrid, error) {
+		data = b
+		return decode(b)
+	})
+	if err != nil {
+		return nil, model.ProofGrid{}, fmt.Errorf("read the proof grid: %w", err)
+	}
+	return data, grid, nil
 }

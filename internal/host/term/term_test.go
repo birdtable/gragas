@@ -327,7 +327,7 @@ func sentenceKeepsTheProgramsWords(t *testing.T) {
 			}
 		}
 		look := term.Look{Width: mode.cols, Rich: mode.bits > 0, Accessible: mode.accessible}
-		if got := look.Problem(line + "\n" + line); strings.Count(got, want) != 2 {
+		if got := look.Problem(line, line); strings.Count(got, want) != 2 {
 			t.Errorf("%s, a problem: drawn as\n%q", mode.name, got)
 		}
 	}
