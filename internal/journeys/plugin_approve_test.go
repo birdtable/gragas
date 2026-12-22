@@ -157,3 +157,26 @@ func TestPluginListInAFolderWithNoLockAndInAClone(t *testing.T) {
 		uitest.Golden(t, s.name, strings.ReplaceAll(tr, d, "<digest>"))
 	}
 }
+
+// TestPluginListOfOneFieldPrintsTheDigestAtAnyWidth: the digest of one locked
+// plugin is one line on stdout and nothing else, the same at a narrow and a
+// wide terminal, and a name the lock does not hold ends refused with no digest
+// printed. Risk: a release script that reads a digest a narrow terminal cut.
+func TestPluginListOfOneFieldPrintsTheDigestAtAnyWidth(t *testing.T) {
+	t.Parallel()
+	dir, env, d := onePlugin(t)
+	args := []string{"plugin", "list", "lint-a", "--field", "digest"}
+	for _, width := range []string{"20", "200"} {
+		e := map[string]string{"COLUMNS": width}
+		maps.Copy(e, env)
+		r := run(t, dir, e, args...)
+		if r.code != 0 || r.stdout != d+"\n" || r.stderr != "" {
+			t.Fatalf("at %s columns: exit %d, stdout %q, want the digest alone\n%s", width, r.code, r.stdout, r.stderr)
+		}
+		uitest.Golden(t, "plugin-list-field-digest", strings.ReplaceAll(scrub(transcript(args, r), dir), d, "<digest>"))
+	}
+	r, tr := approvalRun(t, dir, env, "plugin", "list", "gamma", "--field", "digest")
+	if r.code == 0 || strings.Contains(r.stdout, "sha256:") {
+		t.Fatalf("a name the lock does not hold: exit %d, stdout %q, want a refusal and no digest\n%s", r.code, r.stdout, tr)
+	}
+}
