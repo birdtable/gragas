@@ -211,7 +211,7 @@ The install run installs and approves a plugin on each system the way a user wou
 
 - `systems` lists the systems the project builds for, one name for a GOOS and a GOARCH joined by a slash (linux, then amd64), separated by spaces, commas or lines. Each build and each lint member of the pre-push tier is asked for once per system. An entry that is not a pair Go builds for (the table is `internal/host/assets/audit/systems.yaml`) is a finding at its line. With none listed, one build and one lint member are asked for, and the report says so as a not-checked line, never silently.
 
-Two limits of the config comparison today. For every tool but ast-grep, `check` counts a rule as held when it is switched on in the project's config; a rule lowered from error to warn, or given looser options, isn't reported yet. An ESLint config is read as it applies to files in the project's root; a rule switched off for one folder only isn't reported yet.
+One limit of the config comparison today. With the ESLint plugin up to 3.2.1, an ESLint config is read as it applies to files in the project's root: a rule that is switched off or lowered for one folder only (`files: ["src/**"]`) is not reported yet.
 
 `gragas check` goes through no link to a folder, though a build may: each link below the pin's folder that leads to a folder, or out of the project, is a not-checked line that names it. The links are those git tracks. With no git, or a history that cannot be read, they are those a walk of the work tree meets, outside `.git` and `node_modules`, and a not-checked line says so.
 

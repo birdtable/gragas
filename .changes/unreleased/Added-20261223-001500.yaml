@@ -1,7 +1,0 @@
-kind: Added
-body: >-
-  A harness plugin that names no field for file patterns and no hook is a reviewer: `gragas init --agents
-  <plugin>` writes its one file, in the folder and under the name the plugin gives, with the question and an
-  example pair of each rule only a review holds. `upgrade`, `check` and `--no-agents` treat it as they do
-  any agent file.
-time: 2026-12-23T00:15:00Z

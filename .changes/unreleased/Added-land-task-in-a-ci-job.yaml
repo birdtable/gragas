@@ -1,3 +1,0 @@
-kind: Added
-body: "`gragas check` now asks that a CI job runs the land task. Where the Taskfile has the task `landing` and no job in `.github/workflows` runs `task landing` for every change so that its failing counts, that is a finding of gates.command.1, with the reason. Where the repository has no workflow, or a job runs another workflow or an action of the project's own, which gragas does not read, the report says it was not checked. A project that passed before can now have this finding: run `task landing` as a step of a job that a pull request, a merge queue or a push starts, or excuse the rule in `gate/exemptions.yaml` with a reason and a date, which excuses its other findings too."
-time: 2026-12-23T00:12:00Z
