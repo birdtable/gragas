@@ -90,7 +90,18 @@ function Kinds({ filters }: Readonly<{ filters: Filters }>): ReactElement {
       </ul>
       {filters.kind === undefined ? null : (
         <p>
-          <Link href="#/attention">{say("attention.filter.clear")}</Link>
+          {/* The link goes once nothing is filtered: focus first goes to "all". */}
+          <Link
+            href="#/attention"
+            onFollow={(link) => {
+              link
+                .closest("[data-part='attention-filter']")
+                ?.querySelector<HTMLElement>("li a")
+                ?.focus();
+            }}
+          >
+            {say("attention.filter.clear")}
+          </Link>
         </p>
       )}
     </nav>

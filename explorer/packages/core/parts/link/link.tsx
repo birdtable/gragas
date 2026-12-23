@@ -12,9 +12,16 @@ export type LinkProps = Readonly<{
   href: string;
   external?: boolean;
   children: ReactNode;
+  /** Told of a press on an internal link, with the link. */
+  onFollow?: (link: HTMLElement) => void;
 }>;
 
-export function Link({ href, external, children }: LinkProps): ReactElement {
+export function Link({
+  href,
+  external,
+  children,
+  onFollow,
+}: LinkProps): ReactElement {
   if (external === true) {
     return (
       <a
@@ -30,7 +37,14 @@ export function Link({ href, external, children }: LinkProps): ReactElement {
     );
   }
   return (
-    <a data-part="link" className="gr-target" href={href}>
+    <a
+      data-part="link"
+      className="gr-target"
+      href={href}
+      onClick={(event) => {
+        onFollow?.(event.currentTarget);
+      }}
+    >
       {children}
     </a>
   );
