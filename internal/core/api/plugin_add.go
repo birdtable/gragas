@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -71,6 +73,9 @@ func pluginAddPlan(p port.Ports, ask PluginAddAsk) (plugins.AddPlan, error) {
 	if err != nil {
 		return plugins.AddPlan{}, err
 	}
+	if in.Held, err = heldKind(p, ask.Ask.Root, in, in.Ref); err != nil {
+		return plugins.AddPlan{}, err
+	}
 	return plugins.PlanAdd(in) //nolint:wrapcheck // the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 }
 
@@ -103,4 +108,39 @@ func pluginAddInput(p port.Ports, ask PluginAddAsk) (plugins.AddInput, error) {
 		}
 	}
 	return in, nil
+}
+
+// heldKind is the kind of the plugins of the ref's name the lock holds, "tool"
+// or "harness", read from their manifests; "" where the lock holds none. Every
+// version is read: one that does not read, and two kinds under the name, are
+// refusals. A lock that does not decode is plugins.PlanAdd's to refuse, and
+// judged is the version whose files the plan itself judges, the ref's own or
+// the one an upgrade replaces: where that one does not read it says nothing.
+func heldKind(p port.Ports, root model.Root, in plugins.AddInput, judged model.PluginRef) (string, error) {
+	entries, err := pluginbundle.DecodePluginLock(in.LockFile)
+	if err != nil {
+		return "", nil // PlanAdd decodes the same bytes and says why
+	}
+	held := ""
+	for _, e := range entries {
+		if e.Ref.Name != in.Ref.Name {
+			continue
+		}
+		at := path.Join(pluginbundle.FolderOf(e.Ref), pluginbundle.ManifestFile)
+		data, err := p.Tree.ReadWithin(root, at, pluginbundle.MaxManifest, port.SoleName)
+		var m plugin.Manifest
+		if err == nil {
+			m, err = pluginbundle.ReadManifest(at, data)
+		}
+		switch {
+		case err != nil && (e.Ref == in.Ref || e.Ref == judged):
+		case err != nil:
+			return "", fmt.Errorf("the lock holds %s %s, whose kind cannot be told: %w", plugin.Shown(e.Ref.Name), plugin.Shown(e.Ref.Version), err)
+		case held != "" && held != plugins.KindOf(m):
+			return "", fmt.Errorf("the lock holds %s as both a tool and a harness plugin; remove one of the two: %w", plugin.Shown(e.Ref.Name), plugins.ErrOtherKind)
+		default:
+			held = plugins.KindOf(m)
+		}
+	}
+	return held, nil
 }

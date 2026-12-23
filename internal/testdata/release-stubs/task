@@ -3,3 +3,7 @@
 mkdir -p internal/host/assets/explorer-copy
 printf '{\n  "version": "%s",\n  "digest": "x"\n}\n' "${COPY_VERSION:-${2#*=}}" > internal/host/assets/explorer-copy/manifest.json
 [ -z "$LEAVES" ] || echo x > "$LEAVES"
+for p in standalone embed element; do
+  mkdir -p "internal/host/assets/explorer-copy/$p"
+  printf '"%s"\n' "${COPY_VERSION:-${2#*=}}" > "internal/host/assets/explorer-copy/$p/page.js"
+done

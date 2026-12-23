@@ -47,8 +47,9 @@ func realInput(t *testing.T) generate.Input {
 	return generate.Input{Schemas: readDir(t, schemas, ".schema.json"), Consumers: readDir(t, consumers, ".json")}
 }
 
-// Every schema makes a Go file and a TypeScript file, each marked as
-// generated, and the index exports every TypeScript file.
+// Every schema makes a Go file, and a TypeScript file unless NoZod names it,
+// each marked as generated; the index exports every TypeScript file, and NoZod
+// names no schema that is not there. Risk: a schema is left out in silence.
 func TestEverySchemaMakesAMarkedGoFileAndAZodFile(t *testing.T) {
 	t.Parallel()
 	in := realInput(t)
@@ -56,11 +57,24 @@ func TestEverySchemaMakesAMarkedGoFileAndAZodFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	skip := generate.NoZod()
+	for name, reason := range skip {
+		if _, ok := in.Schemas[name]; !ok || reason == "" {
+			t.Errorf("NoZod names %s, with the reason %q: want a schema and a reason", name, reason)
+		}
+	}
 	for name := range in.Schemas {
 		stem := strings.TrimSuffix(name, ".schema.json")
 		goFile := generate.GoDir + strings.ReplaceAll(stem, "-", "_") + ".gen.go"
 		tsFile := generate.TSDir + stem + ".gen.ts"
-		for _, p := range []string{goFile, tsFile} {
+		wanted := []string{goFile, tsFile}
+		if skip[name] != "" {
+			wanted = []string{goFile}
+			if _, ok := made[tsFile]; ok {
+				t.Errorf("%s is in NoZod and makes %s", name, tsFile)
+			}
+		}
+		for _, p := range wanted {
 			b, ok := made[p]
 			if !ok {
 				t.Errorf("%s makes no %s", name, p)
@@ -70,8 +84,9 @@ func TestEverySchemaMakesAMarkedGoFileAndAZodFile(t *testing.T) {
 				t.Errorf("%s does not start with the generated marker", p)
 			}
 		}
-		if idx := string(made[generate.TSDir+"index.ts"]); !strings.Contains(idx, `"./`+stem+`.gen.js"`) {
-			t.Errorf("the index does not export %s", stem)
+		exported := strings.Contains(string(made[generate.TSDir+"index.ts"]), `"./`+stem+`.gen.js"`)
+		if exported == (skip[name] != "") {
+			t.Errorf("the index exports %s: %t, and NoZod says %q", stem, exported, skip[name])
 		}
 	}
 }
@@ -305,7 +320,7 @@ func TestTheExplorersFieldListIsWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(made[generate.TSDir+"explorer-reads.gen.ts"])
-	if !strings.Contains(got, "export const explorerReads = {") || !strings.Contains(got, `"rules[].id"`) {
+	if !strings.Contains(got, "export const explorerReads = {") || !strings.Contains(got, `"releases[].version"`) {
 		t.Errorf("the reads file is:\n%s", got)
 	}
 	if !slices.Contains(strings.Split(string(made[generate.TSDir+"index.ts"]), "\n"), `export * from "./explorer-reads.gen.js";`) {
@@ -346,10 +361,14 @@ func TestTheExportsFileNamesEachDeclarationAndEachConsumersReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(made[generate.ExportsFile])
-	for _, want := range []string{`"name": "Finding"`, `"name": "BundleDocument"`, `"name": "explorerReads"`} {
+	for _, want := range []string{`"name": "Finding"`, `"name": "ReportDocument"`, `"name": "explorerReads"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s lacks %s", generate.ExportsFile, want)
 		}
+	}
+	// NoZod leaves the bundle out of the package, so out of the list too.
+	if strings.Contains(got, `"name": "BundleDocument`) {
+		t.Errorf("%s names a type the package does not make", generate.ExportsFile)
 	}
 }
 

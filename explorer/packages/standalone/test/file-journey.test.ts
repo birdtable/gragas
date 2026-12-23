@@ -108,7 +108,6 @@ beforeAll(async () => {
   writeFileSync(
     index,
     filled(readFileSync(index, "utf8"), {
-      "bundle.json": fixture("bundle"),
       "report.json": fixture("report-clean"),
     }),
   );

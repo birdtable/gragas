@@ -27,6 +27,7 @@ type ProjectDoc struct {
 
 // ProjectDocOf is p as the document of a run that ended on word.
 func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
+	p = MaskedProject(p)
 	return ProjectDoc{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(word),
 		Findings: append([]model.GateFinding{}, p.Findings...), Exempt: append([]string{}, p.Exempt...),
 		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own),

@@ -64,10 +64,10 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 			out.Projects = append(out.Projects, dir)
 		case errors.Is(err, fs.ErrNotExist):
 			if _, err := tree.Stat(l.Root, old); err == nil {
-				out.Refused = append(out.Refused, Finding{Path: dir, Msg: old + " is a YAML pin, which gragas does not read"})
+				out.Refused = append(out.Refused, finding(dir, 0, "%s is a YAML pin, which gragas does not read", old))
 			}
 		default:
-			out.Refused = append(out.Refused, Finding{Path: dir, Msg: refusedPin(pin, err)})
+			out.Refused = append(out.Refused, finding(dir, 0, "%s", refusedPin(pin, err)))
 		}
 	}
 	return out

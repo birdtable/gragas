@@ -546,7 +546,7 @@ func identityRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
 		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
 			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "house-style", "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
-			int64(40), int64(0), int64(2), int64(180), true, false}}},
+			int64(40), int64(0), int64(2), int64(180), int64(8192), true, false}}},
 		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
 		extendsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
 		importsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"web", "1.0.0", nil, "sha256:bb"}}},
@@ -579,6 +579,7 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 			Plugins:  []model.Version{{Name: "go", Version: "0.2.0"}},
 			Adapters: []model.Version{{Name: "lint-adapter", Version: "2.0.0"}}},
 		Budgets:            &model.Budgets{StatementWords: 40},
+		Settings:           &model.AuthoredSettings{AgentsMaxFileBytes: 8192},
 		HandWrittenPresets: []string{"style"},
 	}
 	if !reflect.DeepEqual(got.Identity, want) {

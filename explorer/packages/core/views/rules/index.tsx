@@ -16,14 +16,19 @@ import {
 } from "../../data/index.js";
 import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import { rowsRegion } from "../../selectors/regions.ts";
-import { filtersSchema, type Filters } from "./filters.ts";
+import { filtersSchema, type Filters } from "./model/filters.ts";
 import { RulesView } from "./rules-view.tsx";
 
-export { filtersSchema, filterNames, searchNames } from "./filters.ts";
-export type { Filters } from "./filters.ts";
+export { filtersSchema, filterNames, searchNames } from "./model/filters.ts";
+export type { Filters } from "./model/filters.ts";
 export { RulesView, states } from "./rules-view.tsx";
 export type { RulesViewProps } from "./rules-view.tsx";
-export { countsFor, filterRules, groupByPart, rulesOf } from "./selectors.ts";
+export {
+  countsFor,
+  filterRules,
+  groupByPart,
+  rulesOf,
+} from "./model/selectors.ts";
 
 function Page({
   search,

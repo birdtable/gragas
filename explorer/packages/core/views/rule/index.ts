@@ -8,4 +8,4 @@ export {
   termHref,
   type RuleRegionProps,
 } from "./rule.tsx";
-export { ruleHistory, ruleView, type RuleView } from "./selectors.ts";
+export { ruleHistory, ruleView, type RuleView } from "./model/selectors.ts";

@@ -9,8 +9,9 @@
 // - anything else (no version, a malformed one) is an error value.
 import type * as z from "zod";
 
-export const CURRENT_MAJOR = 2;
-export const CURRENT_MINOR = 3;
+import { CURRENT_MAJOR, CURRENT_MINOR } from "./version.gen.js";
+
+export { CURRENT_MAJOR, CURRENT_MINOR };
 /** The contract version this reader writes and reads whole. */
 export const CONTRACT_VERSION = `${String(CURRENT_MAJOR)}.${String(CURRENT_MINOR)}`;
 

@@ -188,8 +188,8 @@ func TestThePageRowsSayWhereTheReleasesWereNotCounted(t *testing.T) {
 }
 
 // TestAPinnedReleasesRuleTrialsAreWhatItsBundleLists: in a project pinned to a
-// release, rule_trials holds what the release's bundle lists of each rule on
-// trial.
+// release, rule_trials holds what the release lists of each rule on trial, in
+// its trials.json or else its bundle.
 // Risk: a project's page shows no release for a trial, or counts the tags of
 // the project's own repository.
 func TestAPinnedReleasesRuleTrialsAreWhatItsBundleLists(t *testing.T) {

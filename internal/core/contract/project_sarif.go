@@ -42,6 +42,8 @@ func projectText(k model.GateKind) string {
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
 	case model.GatePlacedOutOfDate:
 		return "A placed file is as gragas placed it, and the lock's release would now write another"
+	case model.GateNotJudged:
+		return "A setting of a tool's config is not judged: it differs from the rulebook's in no known direction, or it was not read whole"
 	case model.GateUnreadRecord:
 		return "A waivers or baselines file of an earlier gragas is no longer read"
 	case model.GateProjectCheckMissing:
@@ -50,6 +52,8 @@ func projectText(k model.GateKind) string {
 		return "An exported file's source has moved since it was written"
 	case model.GateRenderingEdited:
 		return "An exported file is not what was written, or its manifest lists what no export writes"
+	case model.GateCitedRuleMissing:
+		return "A rule id a Markdown file cites in a code span that no rule has; a made-up concern is not seen"
 	case model.GateRenderingMissing:
 		return "A file a rendering manifest lists is gone"
 	case model.GateWiringMissing:

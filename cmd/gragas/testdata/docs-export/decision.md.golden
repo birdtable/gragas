@@ -1,0 +1,20 @@
+---
+title: "Keep the cause"
+---
+
+- Decided by: the owners
+- Decided on: 2 Jan 2026
+
+An error is wrapped.
+
+## Rejected
+
+- Log and go on
+
+## Sources it rests on
+
+- [wrapping](../sources/wrapping.md)
+
+## Rules that cite it
+
+- [go.errors.1](../rules/go.errors.1.md)

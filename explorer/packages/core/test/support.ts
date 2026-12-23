@@ -1,9 +1,9 @@
-// Shared by the data tests: the fixture bundle served over MSW
+// Shared by the data tests: the fixture release served over MSW
 // and the variants the named cases need, each a change to the fixture's own
 // documents, never a hand-written document.
 import { fixtureDocuments, type Json } from "@gragas/contract/fixtures";
 import type { QueryClient } from "@tanstack/react-query";
-import type { BundleDocument, ReportDocument } from "@gragas/contract";
+import type { ReportDocument } from "@gragas/contract";
 import type * as z from "zod";
 import type {
   DocumentFile,
@@ -14,7 +14,6 @@ import type {
 
 export const base = "https://explorer.test/";
 
-export type Bundle = z.output<typeof BundleDocument>;
 export type Report = z.output<typeof ReportDocument>;
 
 function isObject(value: Json): value is Record<string, Json> {

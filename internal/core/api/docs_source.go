@@ -70,7 +70,7 @@ func openDocsSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource,
 
 func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, error) {
 	var none docsSource
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, string(ask.Here), ask.PinFile)
+	l, err := loadProject(ctx, p, ask.NamesFile, string(ask.Here), ask.PinFile)
 	if err != nil {
 		return none, projectNotReady(err)
 	}

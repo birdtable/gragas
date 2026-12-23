@@ -35,8 +35,8 @@ func TestARuleFileStaysWithinItsBudget(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := project.AgentRules([]model.RuleGroup{group(tc.n)}, harness, project.AgentRulesBudget)
-			if len(got) != 1 || got[0].Path != ".harness/b-go-language-go+role-test.md" {
+			got, err := project.AgentRules([]model.RuleGroup{group(tc.n)}, harness, project.AgentRulesBudget)
+			if err != nil || len(got) != 1 || got[0].Path != ".harness/b-go-language-go+role-test.md" {
 				t.Fatalf("files = %v", got)
 			}
 			text := got[0].Text
@@ -53,8 +53,8 @@ func TestARuleFileStaysWithinItsBudget(t *testing.T) {
 func TestAHarnessWithNoPatternHasNoRuleFile(t *testing.T) {
 	t.Parallel()
 	groups := []model.RuleGroup{{Rulebook: "b", Part: "go", Patterns: []string{"**"}, Rules: []model.GroupRule{{ID: "go.a.1", Statement: "do it"}}}}
-	if got := project.AgentRules(groups, plugin.HarnessSpec{Folder: ".harness", Index: "review.md"}, project.AgentRulesBudget); len(got) != 0 {
-		t.Errorf("files = %v, want none", got)
+	if got, err := project.AgentRules(groups, plugin.HarnessSpec{Folder: ".harness", Index: "review.md"}, project.AgentRulesBudget); err != nil || len(got) != 0 {
+		t.Errorf("files = %v, %v, want none", got, err)
 	}
 }
 
@@ -86,5 +86,68 @@ func TestAPairsFileNameStaysOnItsLine(t *testing.T) {
 	got := project.ReviewFile([]model.ReviewRule{{ID: "go.a.1", Pair: &model.RulePair{Number: 1, Good: bad, Bad: bad}}}, 4096)
 	if strings.Contains(got, "\n## gone") || !strings.Contains(got, "Good (pairs/go.a.1/1/good.`x ## gone):\n\n```\na\n```\n") {
 		t.Errorf("review file = %q", got)
+	}
+}
+
+// TestNoTwoRuleFilesHaveOneName: a name of letters, digits and hyphens reads
+// as its words, and two groups never share one.
+func TestNoTwoRuleFilesHaveOneName(t *testing.T) {
+	t.Parallel()
+	harness := plugin.HarnessSpec{Folder: ".harness", Index: "rules.md", FilePattern: &plugin.FilePattern{Field: "applies"}}
+	for _, tc := range []struct {
+		name        string
+		first, next []string
+		want        []string
+	}{
+		{"plain words", []string{"language:go"}, []string{"role:test"}, []string{"b-go-language-go.md", "b-go-role-test.md"}},
+		{"a slash is not a hyphen", []string{"part:a/b"}, []string{"part:a-b"}, []string{"b-go-part-a_2fb.md", "b-go-part-a-b.md"}},
+		{"words that read the same end in a digest", []string{"a:b-c"}, []string{"a-b:c"}, []string{"b-go-a-b-c_", "b-go-a-b-c_"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := project.AgentRules([]model.RuleGroup{{Rulebook: "b", Part: "go", Tags: tc.first}, {Rulebook: "b", Part: "go", Tags: tc.next}}, harness, project.AgentRulesBudget)
+			if err != nil || len(got) != 2 || got[0].Path == got[1].Path {
+				t.Fatalf("files = %v, %v", got, err)
+			}
+			for i, want := range tc.want {
+				if !strings.HasPrefix(got[i].Path, ".harness/"+want) {
+					t.Errorf("path = %q, want %q", got[i].Path, want)
+				}
+			}
+		})
+	}
+}
+
+// TestAPatternIsNeverReadAsTwoByItsSeparator: one that holds the separator is
+// written as the patterns its braces stand for, and is refused where it has
+// none that do without it.
+func TestAPatternIsNeverReadAsTwoByItsSeparator(t *testing.T) {
+	t.Parallel()
+	harness := plugin.HarnessSpec{Folder: ".harness", Index: "rules.md", FilePattern: &plugin.FilePattern{Field: "applies"}}
+	for _, tc := range []struct{ name, pattern, want, says, sep string }{
+		{"braces are expanded", "**/*.{ts,tsx}", "applies: \"**/*.ts,**/*.tsx\"\n", "", ","},
+		{"nested braces are expanded", "{a,b{c,d}}/x", "applies: \"a/x,bc/x,bd/x\"\n", "", ","},
+		{"a comma outside braces is refused", "a,b/*.go", "", `"a,b/*.go"`, ","},
+		{"a comma in a class is refused", "a[,]/*.go", "", `"a[,]/*.go"`, ","},
+		{"braces are expanded where a blank follows the comma", "**/*.{ts,tsx}", "applies: \"**/*.ts, **/*.tsx\"\n", "", ", "},
+		{"a comma with no blank is refused where a blank follows the comma", "a,b/*.go", "", `"a,b/*.go"`, ", "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			harness := harness
+			field := *harness.FilePattern
+			field.Separator = &tc.sep
+			harness.FilePattern = &field
+			got, err := project.AgentRules([]model.RuleGroup{{Rulebook: "b", Part: "go", Patterns: []string{tc.pattern}}}, harness, project.AgentRulesBudget)
+			if tc.says != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.says) {
+					t.Fatalf("err = %v, want %s named", err, tc.says)
+				}
+				return
+			}
+			if err != nil || !strings.Contains(got[0].Text, tc.want) {
+				t.Errorf("files = %v, %v; want %q", got, err, tc.want)
+			}
+		})
 	}
 }

@@ -37,7 +37,16 @@ func syntaxLine(err error) int {
 
 func detail(err error) string {
 	if se, ok := errors.AsType[*ordered.SyntaxError](err); ok {
-		return se.Detail
+		return se.Said(saidWord)
 	}
 	return err.Error()
+}
+
+// saidWord is a word of a file as a refusal writes it out: the word, but for
+// one model.SecretFault refuses, which is not shown.
+func saidWord(word string) string {
+	if model.SecretFault(word) != "" {
+		return "(not shown: it may hold a login)"
+	}
+	return word
 }

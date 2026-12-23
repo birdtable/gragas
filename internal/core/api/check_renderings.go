@@ -122,7 +122,7 @@ type madePages struct {
 func (a renderingAsk) shown(text string) string { return model.Shown(a.names.Mask(text)) }
 
 func (a renderingAsk) finding(kind model.GateKind, file, msg, fix string) model.GateFinding {
-	return gateFinding(kind, "file:"+a.shown(file), a.shown(file), 0, a.shown(msg), a.shown(fix))
+	return gateFinding(kind, "file "+a.shown(file), a.shown(file), 0, a.shown(msg), a.shown(fix))
 }
 
 // manifest judges the export whose manifest is file: its findings, and why its
@@ -170,15 +170,43 @@ func (a renderingAsk) manifest(ctx context.Context, p port.Ports, file string, m
 		at := path.Join(dir, s.Path)
 		switch s.State {
 		case model.RenderingEdited:
-			out = append(out, a.finding(model.GateRenderingEdited, at, "the file was changed after it was exported, and the next export drops the change", fix))
+			out = append(out, a.finding(model.GateRenderingEdited, at, at+" was edited since gragas wrote it, and the next export drops the change", a.moved(at)+fix))
 		case model.RenderingStale:
-			out = append(out, a.finding(model.GateRenderingStale, at, "what the file was made from has changed since it was exported", fix))
+			out = append(out, a.finding(model.GateRenderingStale, at, at+" is out of date: what it was made from changed since gragas wrote it", fix))
 		case model.RenderingMissing:
-			out = append(out, a.finding(model.GateRenderingMissing, at, "the manifest lists the file and it is gone", fix))
+			out = append(out, a.finding(model.GateRenderingMissing, at, at+" is not there, and gragas wrote it", fix))
 		case model.RenderingCurrent:
 		}
 	}
-	return out, why
+	return append(out, a.unrecorded(file, m, made)...), why
+}
+
+// unrecorded are the entries of m's accepted that no line of the history says.
+// Only a manifest whose pages were made again has had its history read.
+func (a renderingAsk) unrecorded(file string, m *model.RenderingManifest, made map[string]madePages) []model.GateFinding {
+	got, ok := made[m.Profile]
+	if !ok || got.err != nil {
+		return nil
+	}
+	var out []model.GateFinding
+	for _, y := range m.Accepted {
+		if !recordedYes(m.Profile, y, got.want.record.entries) {
+			out = append(out, a.finding(model.GateRenderingEdited, file, unrecordedYes(y),
+				"take the entry out of accepted, or say yes again with gragas docs --accept-omissions"))
+		}
+	}
+	return out
+}
+
+// moved is what to do with an edited page before the line that exports again:
+// the path is the repository's, so it is quoted as the line is or not given.
+func (a renderingAsk) moved(file string) string {
+	if a.line != nil {
+		if typed, err := a.line([]string{a.names.Mask(file)}); err == nil {
+			return "move " + typed + " away, then "
+		}
+	}
+	return "move the edited file away, then "
 }
 
 // again is the line that exports into dir once more. Both values are the

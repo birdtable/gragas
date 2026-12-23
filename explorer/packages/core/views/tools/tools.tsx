@@ -36,7 +36,7 @@ import {
 } from "../../parts/index.ts";
 import { say } from "../../parts/say.ts";
 import type { Dashable } from "../../messages/index.ts";
-import type { ToolsSearch } from "./search.ts";
+import type { ToolsSearch } from "./model/search.ts";
 import {
   toolsView,
   type EntryRow,
@@ -45,7 +45,7 @@ import {
   type ToolRow,
   type ToolsQuery,
   type ToolsView,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./tools.css";
 
@@ -361,9 +361,7 @@ function Ready({
           ? say("tools.counts.entries", { count: view.counts.entries })
           : say("tools.applied", {
               shown: format.number(view.counts.entries),
-              total: format.number(
-                view.tools.reduce((n, t) => n + t.entries, 0),
-              ),
+              total: format.number(view.total),
             })}
       </p>
       <div data-region="tools">

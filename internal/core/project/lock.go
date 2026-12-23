@@ -37,7 +37,7 @@ const LockFormat = 2
 // naming the file.
 func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 	refuse := func(line int, format string, a ...any) (model.LockRecord, error) {
-		return model.LockRecord{}, &FileError{Finding{Path: file, Line: line, Msg: fmt.Sprintf(format, a...)}}
+		return model.LockRecord{}, &FileError{finding(file, line, format, a...)}
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return refuse(0, "the lock is empty: write it with gragas init")
@@ -50,16 +50,16 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 			return refuse(1, "accepted is not a key of the lock: the lock holds no yes, as each yes is a line of .gragas/history.jsonl; take the key out")
 		}
 		if le, ok := errors.AsType[*jsonl.LineError](err); ok {
-			return refuse(le.Line, "the lock is not the one canonical line of a lock: %v", le.Err)
+			return refuse(le.Line, "the lock is not the one canonical line of a lock: %v", readError{le.Err})
 		}
-		return refuse(0, "the lock cannot be read: %v", err)
+		return refuse(0, "the lock cannot be read: %v", readError{err})
 	}
 	var more model.LockRecord
 	if err := rd.Next(&more); !errors.Is(err, io.EOF) {
 		return refuse(2, "the lock holds more than one line: it is one record")
 	}
-	if msg := lockFault(out); msg != "" {
-		return refuse(1, "%s", msg)
+	if f := lockFault(out); f.format != "" {
+		return refuse(1, f.format, f.words...)
 	}
 	// A missing or null member decodes to its zero value, which lockFault
 	// lets by where that is a value the lock may hold, as an empty commit is.
@@ -75,8 +75,8 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 // is not read back.
 func WriteLockRecord(l model.LockRecord) ([]byte, error) {
 	l = normalLock(l)
-	if msg := lockFault(l); msg != "" {
-		return nil, fmt.Errorf("the lock cannot be written: %s", msg)
+	if f := lockFault(l); f.format != "" {
+		return nil, fmt.Errorf("the lock cannot be written: %s", f)
 	}
 	data, err := jsonl.Marshal(l)
 	if err != nil {
@@ -117,26 +117,37 @@ func sortedFiles(in []model.LockFile) []model.LockFile {
 
 var lockVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 
-// lockFault is what is wrong with l, or "" when it is a lock: a release, a
+// fault is what is wrong with a lock: its sentence and the words it quotes,
+// and no sentence for a lock that is one.
+type fault struct {
+	format string
+	words  []any
+}
+
+func faultf(format string, words ...any) fault { return fault{format, words} }
+
+func (f fault) String() string { return fmt.Sprintf(f.format, f.words...) }
+
+// lockFault is what is wrong with l, or no fault when it is a lock: a release, a
 // version and a fingerprint; each digest in the prefixed form; each path once,
 // in byte order, and inside the project; each plugin name once, in byte order;
 // the files written as writtenFault says.
-func lockFault(l model.LockRecord) string {
+func lockFault(l model.LockRecord) fault {
 	switch {
 	case l.Format < 1:
-		return "format is missing or below 1: write format 1"
+		return faultf("format is missing or below 1: write format 1")
 	case l.Format > LockFormat:
-		return fmt.Sprintf("the lock is of format %d: install a gragas that reads format %d", l.Format, l.Format)
+		return faultf("the lock is of format %d: install a gragas that reads format %d", l.Format, l.Format)
 	case l.Release == "":
-		return "release is empty: name the rulebook the lock holds"
+		return faultf("release is empty: name the rulebook the lock holds")
 	case !lockVersion.MatchString(l.Version):
-		return fmt.Sprintf("version %q is not a semantic version written whole with no v", l.Version)
+		return faultf("version %q is not a semantic version written whole with no v", l.Version)
 	case l.Commit != "" && !isCommit(l.Commit):
-		return fmt.Sprintf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", l.Commit)
+		return faultf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", l.Commit)
 	case l.Fingerprint == "":
-		return "fingerprint is empty: name the key the release is signed by"
+		return faultf("fingerprint is empty: name the key the release is signed by")
 	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins):
-		return "files, tools and plugins are each a list, empty as []"
+		return faultf("files, tools and plugins are each a list, empty as []")
 	}
 	for _, set := range []struct {
 		name string
@@ -145,52 +156,62 @@ func lockFault(l model.LockRecord) string {
 		for i, f := range set.in {
 			switch {
 			case !validLockPath(f.Path):
-				return fmt.Sprintf("%s: %q is not a slash path inside the project", set.name, f.Path)
+				return faultf("%s: %q is not a slash path inside the project", set.name, f.Path)
 			case !isLockDigest(f.Digest):
-				return fmt.Sprintf("%s: %s has the digest %q, which is not %s and 64 lower-case hex digits", set.name, f.Path, f.Digest, digest.Prefix)
+				return faultf("%s: %s has the digest %q, which is not %s and 64 lower-case hex digits", set.name, f.Path, f.Digest, digest.Prefix)
 			case i > 0 && set.in[i-1].Path >= f.Path:
-				return fmt.Sprintf("%s: %s is not after %s: write each path once, in byte order", set.name, f.Path, set.in[i-1].Path)
+				return faultf("%s: %s is not after %s: write each path once, in byte order", set.name, f.Path, set.in[i-1].Path)
 			}
 		}
 	}
 	for i, p := range l.Plugins {
 		switch {
 		case p.Name == "":
-			return "plugins: a plugin has no name"
+			return faultf("plugins: a plugin has no name")
 		case !lockVersion.MatchString(p.Version):
-			return fmt.Sprintf("plugins: %s has the version %q, which is not a semantic version written whole with no v", p.Name, p.Version)
+			return faultf("plugins: %s has the version %q, which is not a semantic version written whole with no v", p.Name, p.Version)
 		case !isLockDigest(p.Digest):
-			return fmt.Sprintf("plugins: %s has the digest %q, which is not %s and 64 lower-case hex digits", p.Name, p.Digest, digest.Prefix)
+			return faultf("plugins: %s has the digest %q, which is not %s and 64 lower-case hex digits", p.Name, p.Digest, digest.Prefix)
 		case i > 0 && l.Plugins[i-1].Name >= p.Name:
-			return fmt.Sprintf("plugins: %s is not after %s: write each name once, in byte order", p.Name, l.Plugins[i-1].Name)
+			return faultf("plugins: %s is not after %s: write each name once, in byte order", p.Name, l.Plugins[i-1].Name)
 		}
 	}
 	return writtenFault(l)
 }
 
-// writtenFault is what is wrong with the files l says gragas wrote, or "": a
+// writtenFault is what is wrong with the files l says gragas wrote, or no fault: a
 // lock of form 1 has no list, and one of form 2 lists each path once, in byte
-// order and inside the project, with its digest and a plugin the lock names.
-func writtenFault(l model.LockRecord) string {
+// order, inside the project and in nothing of gragas or git, with its digest and
+// a plugin the lock names. A path is held to what a harness may write.
+func writtenFault(l model.LockRecord) fault {
 	switch {
 	case l.Format == 1 && l.Written != nil:
-		return "written is a member of format 2 alone: write format 2, or take the member out"
+		return faultf("written is a member of format 2 alone: write format 2, or take the member out")
 	case l.Format == 2 && len(l.Written) == 0:
-		return "a lock of format 2 lists the files written: name at least one in written, or write format 1"
+		return faultf("a lock of format 2 lists the files written: name at least one in written, or write format 1")
 	}
+	cased := map[string]string{}
 	for i, w := range l.Written {
+		other, twice := cased[strings.ToLower(w.Path)]
+		cased[strings.ToLower(w.Path)] = w.Path
 		switch {
 		case !validLockPath(w.Path):
-			return fmt.Sprintf("written: %q is not a slash path inside the project", w.Path)
+			return faultf("written: %q is not a slash path inside the project", w.Path)
+		case ofGragasOrGit(w.Path):
+			return faultf("written: %s lies in .gragas or .git, where no plugin's file is written: take the row out", w.Path)
+		case !harnessPath(w.Path):
+			return faultf("written: %s is no file a harness writes, which ends in .md or .mdc and has no device's name: take the row out", w.Path)
 		case !isLockDigest(string(w.Digest)):
-			return fmt.Sprintf("written: %s has the digest %q, which is not %s and 64 lower-case hex digits", w.Path, w.Digest, digest.Prefix)
+			return faultf("written: %s has the digest %q, which is not %s and 64 lower-case hex digits", w.Path, w.Digest, digest.Prefix)
 		case !slices.ContainsFunc(l.Plugins, func(p model.LockPlugin) bool { return p.Name == w.Plugin }):
-			return fmt.Sprintf("written: %s names the plugin %q, which is none of plugins", w.Path, w.Plugin)
+			return faultf("written: %s names the plugin %q, which is none of plugins", w.Path, w.Plugin)
 		case i > 0 && l.Written[i-1].Path >= w.Path:
-			return fmt.Sprintf("written: %s is not after %s: write each path once, in byte order", w.Path, l.Written[i-1].Path)
+			return faultf("written: %s is not after %s: write each path once, in byte order", w.Path, l.Written[i-1].Path)
+		case twice:
+			return faultf("written: %s and %s are one path on a disk that reads names without regard to case: take one row out", other, w.Path)
 		}
 	}
-	return ""
+	return fault{}
 }
 
 func isCommit(c string) bool {
@@ -223,14 +244,26 @@ func validLockPath(p string) bool {
 	return true
 }
 
+// ofGragasOrGit says whether a step of p is .gragas or .git, in any case and
+// with the dots and spaces Windows drops from a name's end.
+func ofGragasOrGit(p string) bool {
+	for step := range strings.SplitSeq(p, "/") {
+		step = strings.TrimRight(step, ". ")
+		if strings.EqualFold(step, ".gragas") || strings.EqualFold(step, ".git") {
+			return true
+		}
+	}
+	return false
+}
+
 // LockRows is the lock as the rows of its four tables, one JSON line a row, by
 // table name: the files the store loads. Each table holds a row for each
 // entry of the record, and the lock table the one row of its head. The files
 // written have no table.
 func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	l = normalLock(l)
-	if msg := lockFault(l); msg != "" {
-		return nil, fmt.Errorf("the lock has no rows: %s", msg)
+	if f := lockFault(l); f.format != "" {
+		return nil, fmt.Errorf("the lock has no rows: %s", f)
 	}
 	var commit any
 	if l.Commit != "" {

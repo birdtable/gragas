@@ -16,10 +16,14 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"path"
 	"slices"
+	"strings"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -51,15 +55,15 @@ type projectRead struct {
 // loadAtLock loads the project at start and reads it at the release its lock
 // names, not the pin's: until upgrade runs the answer is the lock's (S14).
 func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (project.Loaded, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
 	if err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
-	rec, err := project.ReadRecords(p.Tree, l, project.Names(ask.Files))
+	rec, err := projectRecords(p, ask.NamesFile, l, ask.Files)
 	if err != nil {
 		return project.Loaded{}, fmt.Errorf("read the project's records: %w", err)
 	}
-	if l, err = project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, rec.Lock, heldToLock(p.Tree, rec.Lock)); err != nil {
+	if l, err = atLock(ctx, p, ask.NamesFile, l, rec.Lock); err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
 	l.Records = rec // the lock's commit and file digests, which the book and the pairs are held to
@@ -179,6 +183,12 @@ func (r *projectRead) entriesOf(ctx context.Context, tool string, target model.T
 	if err != nil {
 		return nil, err
 	}
+	// a plugin may answer from the names the repository tracks, so a kept
+	// answer is old once they change
+	tracked := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory)
+	if tracked.Known {
+		version += "\x00" + digest.Hex([]byte(strings.Join(slices.Concat(tracked.Paths, tracked.Submodules), "\x00")))
+	}
 	set, err := project.ConfigSetDigest(r.p.Tree, r.l, tool+"/"+string(target), version, files)
 	if err != nil {
 		return nil, fmt.Errorf("digest the config of %s: %w", tool, err)
@@ -229,6 +239,10 @@ func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectToo
 		row.Files = append(row.Files, f.Path)
 	}
 	preset := r.idx.PresetEntries()
+	tracked, base := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory), ""
+	if len(files) > 0 && path.Dir(files[0].Path) != "." {
+		base = path.Dir(files[0].Path)
+	}
 	for _, target := range r.targetsOf(tool) {
 		entries, err := r.entriesOf(ctx, tool, target, files)
 		if err != nil {
@@ -237,10 +251,35 @@ func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectToo
 			return row
 		}
 		for _, o := range link.Observe(tool, target, entries, preset).Entries {
-			row.Observations = append(row.Observations, r.observed(tool, target, o))
+			seen := r.observed(tool, target, o)
+			r.sayMasked(&seen, tracked, base, o.Key, entries)
+			row.Observations = append(row.Observations, seen)
 		}
 	}
 	return row
+}
+
+// sayMasked gives seen what it quotes of the config, its reason and its
+// exceptions, with the names of the names list masked; a list that cannot be
+// read is said instead of what it might hide.
+func (r *projectRead) sayMasked(seen *model.ObservedEntry, tracked audit.TrackedFiles, base, key string, entries []plugin.Entry) {
+	excepts := len(exceptLines(tracked, base, key, entries, plugin.Shown)) > 0
+	if !excepts && seen.Reason == "" {
+		return
+	}
+	names, _, err := readBookNames(r.p.Owned, r.ask.NamesFile)
+	if err != nil {
+		if seen.Reason != "" {
+			seen.Reason = "its reason is not shown: the names list was not read"
+		}
+		if excepts {
+			seen.Except = []string{"its exceptions are not shown: the names list was not read"}
+		}
+		return
+	}
+	show := maskedShown(names)
+	seen.Reason = show(seen.Reason)
+	seen.Except = exceptLines(tracked, base, key, entries, show)
 }
 
 // hereOf is where the working folder start is below the repository's root,

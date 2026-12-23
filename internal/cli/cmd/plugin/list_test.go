@@ -36,6 +36,17 @@ func TestListEndsDoneAndSaysWhichAreApproved(t *testing.T) {
 	}
 }
 
+// TestListDrawsAHarnessInTheToolColumn: it has no tool, and an empty cell
+// would read as a manifest unread.
+func TestListDrawsAHarnessInTheToolColumn(t *testing.T) {
+	t.Parallel()
+	s := &session{list: model.PluginsListing{Rows: []model.PluginRow{{Name: "fixture", Version: "1.0.0", Harness: true, Digest: "sha256:aa"}}}}
+	run(t, s, "list")
+	if tab, ok := s.ending.Lead[0].(model.Table); !ok || tab.Rows[0][1] != "harness" {
+		t.Errorf("lead = %+v, want harness in the tool column", s.ending.Lead)
+	}
+}
+
 // TestListOfNoPluginsSaysSoAndAnErrorEndsFailed: none locked is done with a
 // note, and a lock or approvals it cannot read end failed, never done.
 func TestListOfNoPluginsSaysSoAndAnErrorEndsFailed(t *testing.T) {

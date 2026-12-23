@@ -81,7 +81,8 @@ func findingLines(r coreapi.Conformance) []string {
 // TestTheCleanTaskfileListsNothing: four tiers, the members in cmds with
 // their timeouts, a build and a lint for each declared system, lint with
 // --allow-parallel-runners, an empty-run guard in full, a landing task that
-// calls pre-push and then full, and a hook that calls the pre-push task.
+// calls pre-push and then full, a CI job that runs it, and a hook that calls
+// the pre-push task.
 func TestTheCleanTaskfileListsNothing(t *testing.T) {
 	t.Parallel()
 	r := tiersOf(t, "clean", "")
@@ -222,7 +223,9 @@ func TestTheTierTableIsRefusedAsAWholeWhenItIsNotWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, tc := range map[string]struct{ from, to, want string }{
-		"a tier gone": {"  - name: release\n    members: []\n    whole: true\n", "", "names 3 tiers"},
+		"no in_play files":   {"  files: [go.mod]\n", "  files: []\n", "has no in_play files"},
+		"no in_play mapping": {"in_play:\n", "played:\n", "has no in_play files"},
+		"a tier gone":        {"  - name: release\n    members: []\n    whole: true\n", "", "names 3 tiers"},
 		// The land entry: the land job's task and the tiers it calls, the hook's among them.
 		"no land entry":          {"land:\n  task: landing\n  calls: [pre-push, full]\n", "", "has no land mapping"},
 		"a land with no task":    {"  task: landing\n", "  task: ''\n", "needs a task and the tiers"},
@@ -301,7 +304,7 @@ func TestTheTaskfileIsTheOneGoTaskRuns(t *testing.T) {
 		{"taskfile.yml runs before Taskfile.yaml", map[string][]byte{"taskfile.yml": clean, "Taskfile.yaml": empty}, true},
 		{"Taskfile.yml runs before taskfile.yml", map[string][]byte{"Taskfile.yml": empty, "taskfile.yml": clean}, false},
 	} {
-		repo := fstest.MapFS{"hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
+		repo := fstest.MapFS{"go.mod": {Data: []byte("module example.org/p\n")}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
 		for n, d := range c.files {
 			repo[n] = &fstest.MapFile{Data: d}
 		}
@@ -337,7 +340,7 @@ func TestSetNoexecAtAnyLevelIsAFindingAndAMemberUnderItHoldsNothing(t *testing.T
 		{"member n", strings.Replace(text, vet, "{cmd: go vet ./..., set: [n], timeout: 5m}", 1), "(task pre-push member set: noexec)"},
 		{"pipefail", strings.Replace(text, vet, "{cmd: go vet ./..., set: [pipefail], timeout: 5m}", 1), ""},
 	} {
-		repo := fstest.MapFS{"Taskfile.yml": {Data: []byte(c.file)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
+		repo := fstest.MapFS{"go.mod": {Data: []byte("module example.org/p\n")}, "Taskfile.yml": {Data: []byte(c.file)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
 		got := findingLines(coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15"))
 		if c.finding == "" {
 			if len(got) != 0 {
@@ -361,7 +364,7 @@ func tiersOfFiles(t *testing.T, files map[string]string) []string {
 	w := embedded(t)
 	tt := coreapi.LoadTiers(w.Ports().Assets)
 	rd := coreapi.LoadReaders(w.Ports().Assets)
-	repo := fstest.MapFS{"hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
+	repo := fstest.MapFS{"go.mod": {Data: []byte("module example.org/p\n")}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
 	for n, d := range files {
 		repo[n] = &fstest.MapFile{Data: []byte(d)}
 	}
@@ -455,9 +458,9 @@ func TestTheLandTaskCallsThePushAndThenFullOnEveryHost(t *testing.T) {
 			t.Errorf("%s: no gates.command.1 finding with %q in:\n%s", name, c.want, strings.Join(got, "\n"))
 		}
 	}
-	green := with("  landing:\n    cmds:\n      - task: pre-push\n        silent: true\n      - {task: full, timeout: 1h}\n      - echo landed\n")
+	green := with("  landing:\n    cmds:\n      - task: pre-push\n        silent: true\n      - {task: full, timeout: 1h}\n")
 	if got := tiersOfFiles(t, map[string]string{"Taskfile.yml": green}); len(got) != 0 {
-		t.Errorf("calls with silent and a timeout, and a cmd after them: findings:\n%s", strings.Join(got, "\n"))
+		t.Errorf("calls with silent and a timeout: findings:\n%s", strings.Join(got, "\n"))
 	}
 }
 
@@ -655,7 +658,7 @@ func TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem(t *t
 		if tt.Refused != "" || rd.Refused != "" {
 			t.Fatalf("the table is refused: %q %q", tt.Refused, rd.Refused)
 		}
-		repo := fstest.MapFS{"Taskfile.yml": {Data: []byte(task)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
+		repo := fstest.MapFS{"go.mod": {Data: []byte("module example.org/p\n")}, "Taskfile.yml": {Data: []byte(task)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
 		return slices.ContainsFunc(findingLines(coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15")), func(l string) bool { return strings.Contains(l, "platforms") })
 	}
 	for name, c := range map[string]struct {

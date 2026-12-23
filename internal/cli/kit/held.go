@@ -3,6 +3,7 @@ package kit
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -33,6 +34,9 @@ func HeldBlocks(checks []model.HeldRow) []model.Block {
 
 // WiredAt is where a row's command is run from.
 func WiredAt(r model.HeldRow) string {
+	if strings.HasPrefix(r.File, ".github/workflows/") {
+		return "job " + r.Name + " of " + r.File
+	}
 	if r.Name != "" {
 		return r.Name + " in " + r.File
 	}

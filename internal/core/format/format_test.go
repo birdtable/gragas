@@ -49,6 +49,8 @@ tested:
   min_engine: 1.0.0
 budgets:
   statement_words: 30
+settings:
+  agents_max_file_bytes: 8192
 `
 
 const structureYAML = `format: 3
@@ -161,6 +163,9 @@ func TestACleanRulebookLoadsIdentityAndStructure(t *testing.T) {
 	}
 	if id.Tested == nil || id.Tested.MinEngine != "1.0.0" || id.Tested.Tools[0].Name != "golangci-lint" {
 		t.Errorf("tested = %+v", id.Tested)
+	}
+	if id.Settings == nil || id.Settings.AgentsMaxFileBytes != 8192 {
+		t.Errorf("settings = %+v", id.Settings)
 	}
 	if id.Budgets == nil || id.Budgets.StatementWords != 30 || id.DocsURL != "https://docs.example.test/example" {
 		t.Errorf("budgets, docs = %+v, %q", id.Budgets, id.DocsURL)

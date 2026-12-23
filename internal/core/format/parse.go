@@ -150,7 +150,7 @@ func syntaxLine(err error) int {
 
 func detail(err error) string {
 	if se, ok := errors.AsType[*ordered.SyntaxError](err); ok {
-		return se.Detail
+		return se.Said(saidWord)
 	}
 	return err.Error()
 }
@@ -161,7 +161,7 @@ func repeatFindings(file string, v any) []Finding {
 	switch x := v.(type) {
 	case *ordered.Map:
 		for _, r := range x.Repeats() {
-			out = append(out, Finding{File: file, Line: r.Again, Msg: fmt.Sprintf("%s is written twice (first on line %d); keep one", r.Key, r.First)})
+			out = append(out, Finding{File: file, Line: r.Again, Msg: fmt.Sprintf("%s is written twice (first on line %d); keep one", saidWord(r.Key), r.First)})
 		}
 		for _, k := range x.Keys() {
 			out = append(out, repeatFindings(file, x.Val(k))...)
@@ -199,4 +199,13 @@ func plain(v any) any {
 		return o
 	}
 	return v
+}
+
+// saidWord is a word of a file as a refusal writes it out: the word, but for
+// one model.SecretFault refuses, which is not shown.
+func saidWord(word string) string {
+	if model.SecretFault(word) != "" {
+		return "(not shown: it may hold a login)"
+	}
+	return word
 }

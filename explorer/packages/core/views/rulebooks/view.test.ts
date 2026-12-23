@@ -3,11 +3,10 @@
 // licences per kind; and, by absence, no list of projects that pin the chain and
 // no withdrawn list.
 import { describe, expect, it } from "vitest";
-import { bundleOf, rowsOf } from "../../test/rows.ts";
-import { ruleMapRows, rulebooksView } from "./selectors.ts";
+import { rowsOf } from "../../test/rows.ts";
+import { ruleMapRows, rulebooksView } from "./model/selectors.ts";
 
-const bundle = bundleOf();
-const { rows, documents } = rowsOf(bundle);
+const { rows, documents } = rowsOf();
 const view = rulebooksView(rows);
 
 describe("the fixture overlay", () => {
@@ -26,7 +25,7 @@ describe("the fixture overlay", () => {
         rulebook: "fixture-other",
         version: "0.3.0",
         parts: ["ui"],
-        contentHash: bundle.identity.imports[0]?.content_hash,
+        contentHash: rows.imports[0]?.content_hash,
       },
     ]);
     const two = rulebooksView({

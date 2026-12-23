@@ -56,7 +56,7 @@ func CheckSARIF(c model.RulebookCheck, tag string) ([]byte, error) {
 // written, whatever the kinds --fail-on names. tag is as for ValidationSARIF.
 func ProjectSARIF(p model.ProjectCheck, tag string) ([]byte, error) {
 	tool := contract.Tool{Name: "gragas", Version: sarifVersion(tag), Checks: contract.ProjectChecks()}
-	data, err := contract.EncodeFindings(tool, contract.ProjectResults(p.Findings))
+	data, err := contract.EncodeFindings(tool, contract.ProjectResults(MaskedProject(p).Findings))
 	if err != nil {
 		return nil, fmt.Errorf("encode the SARIF findings: %w", err)
 	}

@@ -18,7 +18,7 @@ import (
 func TestShowPluginSaysWhichGrantsChangedSinceThePriorApproval(t *testing.T) {
 	t.Parallel()
 	w0, b0 := approveWorld(t)
-	base, err := coreapi.ShowPlugin(context.Background(), b0, w0.Ports().Trust, "r", "alpha")
+	base, err := coreapi.ShowPlugin(context.Background(), b0, w0.Ports().Trust, nil, "r", "alpha")
 	if err != nil || len(base.Held) != 1 {
 		t.Fatalf("ShowPlugin = %+v, %v; want one grant held", base, err)
 	}
@@ -50,7 +50,7 @@ func TestShowPluginSaysWhichGrantsChangedSinceThePriorApproval(t *testing.T) {
 				a.Digest, a.Ref, a.Grants = model.Digest("sha256:"+zeros()), "alpha@0.9.0", base.GrantsDigest
 				w.SeedApproval(a)
 			}
-			got, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, "r", "alpha")
+			got, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, nil, "r", "alpha")
 			if err != nil {
 				t.Fatal(err)
 			}

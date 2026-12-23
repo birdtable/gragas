@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
@@ -38,6 +39,8 @@ type initFlags struct {
 	// parts and kinds the pin declares. Its version is --version.
 	rulebook, source, contentHash string
 	parts, kinds, tools           []string
+	agents, noAgents              []string
+	confirm                       string
 }
 
 func (s *session) initCmd(ctx context.Context) *cobra.Command {
@@ -90,6 +93,9 @@ discarded.
 	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the parts of the rulebook it follows (comma separated)")
 	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: the tools whose config the printed wiring is made for (comma separated)")
+	fl.StringSliceVar(&f.agents, "agents", nil, "A pinned project: the harness plugins to write files for agents through, or to bring up to date (comma separated)")
+	fl.StringSliceVar(&f.noAgents, "no-agents", nil, "A pinned project: the harness plugins to opt out of, whose written files are removed (comma separated)")
+	fl.StringVar(&f.confirm, "confirm", "", kit.ConfirmUsage)
 	fl.Bool("apply", false, "Write the files")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
 	return c
@@ -123,6 +129,10 @@ func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags)
 		return s.end(ending{word: model.NotReady, what: coreapi.InRulebook, next: "gragas validate"}), true
 	case book, !project && (place == PlaceRulebook || place == PlaceBoth):
 		return s.end(ending{word: model.NotReady, what: "already a rulebook: this folder holds its identity file", next: "gragas validate"}), true
+	case project && pinned && agentsAlone(cmd):
+		return s.initAgents(ctx, cmd, f), true
+	case cmd.Flags().Changed("agents") || cmd.Flags().Changed("no-agents"):
+		return s.usage("--agents and --no-agents are for a pinned project, and go with no other answer", helpLine(cmd)), true
 	case project:
 		return s.initProject(ctx, cmd, f, pinned), true
 	case pinned:
@@ -145,7 +155,7 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "parts", "kinds", "tools"}
+	return []string{"kind", "from", "rulebook", "content-hash", "parts", "kinds", "tools", "confirm"}
 }
 
 // rulebookOnly is the same for the project form's lines.

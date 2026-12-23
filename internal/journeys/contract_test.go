@@ -157,7 +157,7 @@ func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 		}
 	}
 	bad := strings.Replace(files["bundle.json"], `"adapters_used": [`, `"adapters_used": "none", "was": [`, 1)
-	newer := strings.Replace(files["report-clean.json"], "\n  \"contract\": \"2.3\"", "\n  \"contract\": \"3.0\"", 1)
+	newer := strings.Replace(files["report-clean.json"], "\n  \"contract\": \"2.5\"", "\n  \"contract\": \"3.0\"", 1)
 	if bad == files["bundle.json"] || newer == files["report-clean.json"] {
 		t.Fatal("a plant did not change its document")
 	}
@@ -171,7 +171,7 @@ func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 		{"contract-validate-findings", []string{"validate", "bad.json"}, 1, []string{"adapters_used"}},
 		{"contract-validate-usage", []string{"validate", "nokind.json"}, 2, []string{"bundle", "report", "changelog", "sarif", "plan", "proposal"}},
 		{"contract-validate-bad-kind", []string{"validate", "bundle.json", "--as", "nope"}, 2, []string{"bundle", "proposal"}},
-		{"contract-validate-not-ready", []string{"validate", "newer.json"}, 4, []string{"3.0", "2.3"}},
+		{"contract-validate-not-ready", []string{"validate", "newer.json"}, 4, []string{"3.0", "2.5"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

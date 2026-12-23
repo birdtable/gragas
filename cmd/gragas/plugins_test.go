@@ -44,7 +44,7 @@ const spinningModule = emptyModule +
 // the clock (arch.ports.1); the deadline is the measure.
 func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 	t.Parallel()
-	host, ok := world(nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
+	host, ok := world(t, nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
 	if !ok {
 		t.Fatal("world's Plugins is no *plugin.Host")
 	}
@@ -91,7 +91,7 @@ func (r *refusing) Approved(context.Context, model.Digest) (bool, error) {
 func TestMainsPluginsAreTheHostOverItsBundles(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	w := world(nil, config.Config{StateDir: t.TempDir()})
+	w := world(t, nil, config.Config{StateDir: t.TempDir()})
 	if _, ok := w.Plugins.(*hostplugin.Host); !ok {
 		t.Fatalf("main's Plugins is %T, want *plugin.Host", w.Plugins)
 	}
@@ -131,7 +131,7 @@ func TestAFreshMachineOpensAPluginOnlyOnceApproved(t *testing.T) {
 	bundles := &porttest.Bundles{}
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
 	state := filepath.Join(t.TempDir(), "state") // not made: a fresh machine
-	w := world(nil, config.Config{StateDir: state})
+	w := world(t, nil, config.Config{StateDir: state})
 	// The approval leaves the state folder held open, and a system may refuse
 	// to remove one that is.
 	t.Cleanup(func() {
@@ -188,7 +188,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 	bundles := &porttest.Bundles{}
 	bundles.Put("/project", ref, standinManifest([]byte(emptyModule)), []byte(emptyModule))
 	trust := &refusing{}
-	names := world(nil, config.Config{StateDir: t.TempDir()}).FileNames
+	names := world(t, nil, config.Config{StateDir: t.TempDir()}).FileNames
 	if _, err := pluginsOf(names, trust, bundles, hostCalls{}).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotApproved) {
 		t.Errorf("Open of a plugin nobody approved = %v, want port.ErrNotApproved", err)
 	}
@@ -213,7 +213,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 // gives. The bundle holds no module, so none is loaded.
 func TestPluginTestReportsTheOpenersRefusal(t *testing.T) {
 	t.Parallel()
-	host, ok := world(nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
+	host, ok := world(t, nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
 	if !ok {
 		t.Fatal("world's plugins port is not the plugin host")
 	}

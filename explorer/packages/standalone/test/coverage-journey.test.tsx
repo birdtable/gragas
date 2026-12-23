@@ -1,10 +1,9 @@
 // The coverage view through the shell in a real browser: opened from
-// a hash URL, in light and in dark, with the fixture bundle; a reload finds the
+// a hash URL, in light and in dark, with the fixture release; a reload finds the
 // same page; and a console error or an unhandled rejection fails it.
 import { documentBlocks, type DataSource } from "@gragas/core";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import { rowsOf } from "../../core/test/rows.ts";
 import { mount, unmount } from "./app.tsx";
 
@@ -16,7 +15,6 @@ const onRejection = (e: PromiseRejectionEvent): void => {
 
 function open(hash: string): void {
   for (const [file, text] of [
-    ["bundle.json", bundleText],
     ["rows.json", JSON.stringify(rowsOf())],
   ] as const) {
     const block = document.createElement("script");

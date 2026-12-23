@@ -63,6 +63,11 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 	}
 	slices.SortStableFunc(bs, func(x, y Binding) int { return strings.Compare(x.Rule, y.Rule) })
 	for _, b := range bs {
+		// the rule's own setting is Weigh's to judge; its exceptions are held
+		// here, from the folder of the project config
+		if hits := read.found[b.Key]; len(hits) == 1 {
+			judgeExcepts(in, c, b, hits[0].entry, res)
+		}
 		missing, file, unjudged := judgeRule(in, c, read, b)
 		switch {
 		case unjudged != "":

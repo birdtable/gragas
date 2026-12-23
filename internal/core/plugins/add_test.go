@@ -149,18 +149,6 @@ func TestPlanAddRefusesABundleTheJudgeRefusesAndALockItCannotWrite(t *testing.T)
 	if _, err := plugins.PlanAdd(in); !errors.Is(err, port.ErrDigest) {
 		t.Errorf("PlanAdd of a module the manifest does not name = %v, want port.ErrDigest", err)
 	}
-	// a harness plugin, whole and sound as a bundle: add takes none yet
-	in = addInput()
-	in.Files = []model.File{{Path: "plugin.wasm", Data: addModule()}, {Path: "manifest.json", Data: []byte(`{
-"contract": 3, "needs": [], "kind": "harness", "name": "standin", "version": "1.0.0",
-"wasm": "` + string(digest.Prefixed(addModule())) + `",
-"harness": {"folder": ".harness", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"},
-"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file", "{file}"]}}
-}
-`)}}
-	if plan, err := plugins.PlanAdd(in); !errors.Is(err, port.ErrManifest) || !strings.Contains(err.Error(), "is of a harness plugin") || len(plan.Targets) != 0 {
-		t.Errorf("PlanAdd of a harness plugin = %d targets, %v; want port.ErrManifest naming a harness plugin, and no file and no lock planned", len(plan.Targets), err)
-	}
 	in = addInput()
 	in.Source = "file:\nstandin"
 	if _, err := plugins.PlanAdd(in); err == nil {

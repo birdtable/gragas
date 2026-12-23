@@ -81,6 +81,15 @@
     },
     "committed_generated": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["ids.lock", "rules.json"]}, "description": "the generated files the repository commits, a file the list leaves out is a build output; the loader refuses a list without ids.lock, and with the key left out both are"},
     "hand_written_presets": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "common.schema.json#/$defs/slug"}, "description": "the tools whose presets the rulebook's owners write by hand: no plugin is asked to rank or write them"},
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "agents_max_file_bytes": {"type": "integer", "minimum": 1, "description": "the most bytes of the agent index and of each rule file for agents; left out: gragas's own"}
+      },
+      "description": "what the rulebook sets for the projects it judges, over gragas's own values"
+    },
     "budgets": {
       "type": "object",
       "additionalProperties": false,

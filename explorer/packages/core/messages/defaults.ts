@@ -48,7 +48,7 @@ export const defaultMessages = {
   "state.stale": "stale",
   "state.disconnected": "disconnected",
 
-  "absent.not-in-bundle": "not in the bundle",
+  "absent.not-in-bundle": "not in the release",
   "absent.none-recorded": "none recorded",
   "absent.no-release": "There is no release yet.",
   "absent.not-on-page": "not on this page yet",
@@ -99,7 +99,7 @@ export const defaultMessages = {
   "shell.title": "{view} · Gragas explorer",
   "shell.nav": "Rulebook views",
   "shell.skip": "Skip to content",
-  "shell.unreleased": "Unreleased bundle: not a published release.",
+  "shell.unreleased": "Unreleased rulebook: not a published release.",
   "shell.footer": "Rulebook {rulebook} · Engine {engine}",
   "shell.loading": "Loading the rulebook",
   "shell.data.failed": "{file} could not be read.",
@@ -184,7 +184,7 @@ export const defaultMessages = {
   "coverage.question":
     "Rules to entries and entries to rules: what is held, what explains nothing, what is planned?",
   "coverage.ratios": "The two ratios",
-  "coverage.no-part": "No part has the short {part} in this bundle.",
+  "coverage.no-part": "No part has the short {part} in this rulebook.",
   "coverage.held": "Rules held",
   "coverage.held.of": "{n} of {m} live rules have an entry",
   "coverage.explained": "Entries explained",
@@ -253,14 +253,14 @@ export const defaultMessages = {
     one: "{count} more connection",
     other: "{count} more connections",
   },
-  "relations.node.unheld": "named here, not held by this bundle",
-  "relations.missing": "{kind} {id} is not in this bundle",
+  "relations.node.unheld": "named here, not held by this release",
+  "relations.missing": "{kind} {id} is not in this release",
   "relations.bad-kind": "{kind} is not an entity the graph can be drawn around",
   "relations.no-entity": "no entity",
   "relations.handbook":
-    "The bundle holds nothing to draw yet; read the handbook to write the first rule.",
+    "The rulebook holds nothing to draw yet; read the handbook to write the first rule.",
 
-  // The rulebooks view: the chain this bundle
+  // The rulebooks view: the chain this rulebook
   // belongs to, its imports, its rule maps, its governance and its licences.
   "rulebooks.question":
     "What chain am I looking at: its parent, its imports, its rule maps and how it is governed?",
@@ -399,7 +399,7 @@ export const defaultMessages = {
     "no rule needs a person today on what was counted",
   "attention.trial.uncounted": "on trial, releases not counted",
   "attention.handbook":
-    "Attention is computed on demand from the bundle's dates, so it is never written as a page.",
+    "Attention is computed on demand from the release's dates, so it is never written as a page.",
   "attention.filter.kind": "Kind",
   "attention.filter.all": "all",
   "attention.filter.clear": "Clear filter",
@@ -428,7 +428,7 @@ export const defaultMessages = {
     "A binding of this rule is in an unresolved entry conflict.",
   "attention.override-rate.none": "override rate: no batches given",
   "attention.override-rate.why":
-    "The explorer reads one bundle and never carries report batches, so this kind is not computed here; the attention command takes two batches.",
+    "The explorer reads one release and never carries report batches, so this kind is not computed here; the attention command takes two batches.",
   "attention.missing.pair": "an example pair",
   "attention.missing.source": "a source",
   "attention.missing.decision": "a decision",
@@ -473,7 +473,7 @@ export const defaultMessages = {
   "rules.chip.tier": "Tier {rung}",
   "rules.chip.fix": "Fix available",
   "rules.none.tool": "no tool holds this rule",
-  "rules.none.owner": "the bundle names no owner",
+  "rules.none.owner": "the rulebook names no owner",
   "rules.none.layer": "the structure does not place this rule's part",
   "rules.empty": "No rules match these filters.",
   "rules.no-rules": "no rules",
@@ -499,7 +499,7 @@ export const defaultMessages = {
   "standing.empty": "No rules to count",
   "standing.empty.hint": "This rulebook has no rules yet.",
   "standing.stale":
-    "The bundle could not be read again; this is the last good copy, {age} old.",
+    "The release could not be read again; this is the last good copy, {age} old.",
   "standing.loading": "Loading the standings",
   "standing.error": "The standings could not be drawn.",
 
@@ -542,7 +542,7 @@ export const defaultMessages = {
   "tools.empty.hint": "This rulebook binds no rule to a tool yet.",
   "tools.nothing-left": "No entry matches these filters.",
   "tools.stale":
-    "The bundle could not be read again; this is the last good copy, {age} old.",
+    "The release could not be read again; this is the last good copy, {age} old.",
   "tools.loading": "Loading the tools",
   "tools.error": "The tools could not be drawn.",
 

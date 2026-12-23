@@ -48,8 +48,12 @@ func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugi
 	if s.Read != nil && c.tree != nil && c.writer != nil {
 		// The runner reads first: its read is refused when the folder is not
 		// the bound one.
-		if res, err := c.StepRunner.Run(ctx, round, step, s); err != nil {
+		res, err := c.StepRunner.Run(ctx, round, step, s)
+		if err != nil {
 			return res, err
+		}
+		if s.Read.Names != nil && *s.Read.Names {
+			return c.names(ctx, s.Read.Glob, res)
 		}
 		if err := c.mirror(ctx, s.Read.Glob); err != nil {
 			return plugin.Result{}, err

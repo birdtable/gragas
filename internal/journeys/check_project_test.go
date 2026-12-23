@@ -59,6 +59,7 @@ func projectRepoOf(t *testing.T, book map[string]string, pin, tasks string) stri
 	files := map[string]string{
 		".git":             "gitdir: elsewhere\n",
 		".gragas/pin.json": pin,
+		"go.mod":           "module example.org/project\n",
 		"Taskfile.yml":     "version: '3'\ntasks:\n  " + tasks + ": {cmds: [echo]}\n",
 	}
 	for name, body := range book {

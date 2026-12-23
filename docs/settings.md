@@ -57,7 +57,9 @@ keep: 14d
   again, naming the line before, even with the same value: a file that says two things is
   ambiguous, so neither is taken.
 - **A path is absolute and clean**, in a key and in `GRAGAS_CONFIG` and `GRAGAS_NAMES_FILE`. So
-  it never starts with a dash, never climbs with `..`, and prints on one line.
+  it never starts with a dash, never climbs with `..`, and prints on one line. One written as an
+  address, with two slashes first and then an @, a colon or a ? where a host goes, or a ? after
+  it, is refused, and the refusal does not show it.
 - **A URL names no secret and no ssh option.** It holds no password, only an ssh URL names a
   user, and no host or user starts with a dash, which ssh would read as an option.
 - **The file names programs gragas runs, so who may write it is checked** (A48,
@@ -290,6 +292,10 @@ source it came from.
 
 A rulebook sets one in a column of that name in its `rulebook` row, and leaves out the ones it does not set. A project's file is one
 JSON object on one line, such as `{"size_guard_tokens":2000}`. Each value is a whole number of 1 or more.
+`agents_max_file_bytes`, the most bytes of the agent index and of each rule file for agents, is the
+rulebook's alone: it is authored in `rulebook.yaml` under `settings`, a release's `bundle.json` carries
+it, and left out it is gragas's own 4096.
+
 A release's `bundle.json` does not carry the rulebook's values, so a project that reads a release by
 its `bundle.json` alone gets gragas's own.
 A rulebook row naming a setting there is not is refused when the rulebook loads. In a project's file

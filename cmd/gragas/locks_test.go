@@ -56,7 +56,7 @@ func gragasOver(ctx context.Context, t *testing.T, cfg config.Config, seen *logH
 	t.Helper()
 	var out, diag bytes.Buffer
 	o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
-	w := world(o, cfg)
+	w := world(t, o, cfg)
 	w.Steps = tools(cfg, 0, nil)
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })

@@ -3,7 +3,7 @@
 // error.
 import type { DataState, LoadFailure } from "../data/index.ts";
 
-const file = "bundle.json";
+const file = "rows.json";
 const failed = (cause: LoadFailure): DataState<never> => ({
   state: "error",
   file,

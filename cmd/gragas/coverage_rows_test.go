@@ -78,7 +78,7 @@ func TestThePageRowsCountCoverageAsTheBundleDoes(t *testing.T) {
 		}
 	}
 	writeIn(t, dir, "upstream/t.flat.json", `{"version":1,"tool":"t","sets":[{"preset":"preset","entries":["member","unexplained"]}],"observed":["member","unexplained"]}`)
-	w := world(term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
+	w := world(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}

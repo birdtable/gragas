@@ -1,11 +1,10 @@
 // // The changelog view through the shell in a real browser: opened from a
-// hash URL, in light and in dark, with the fixture bundle; each filter applied and cleared
+// hash URL, in light and in dark, with the fixture release; each filter applied and cleared
 // by keyboard, in the address, survives a reload; and a console error or an
 // unhandled rejection fails it.
 import { documentBlocks, type DataSource } from "@gragas/core";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import { rowsOf } from "../../core/test/rows.ts";
 import { mount, unmount } from "./app.tsx";
 
@@ -17,7 +16,6 @@ const onRejection = (e: PromiseRejectionEvent): void => {
 
 function open(hash: string): void {
   for (const [file, text] of [
-    ["bundle.json", bundleText],
     ["rows.json", JSON.stringify(rowsOf())],
   ] as const) {
     const block = document.createElement("script");

@@ -30,8 +30,8 @@ func (ua UpgradeAsk) notByInit(err error) error {
 
 // OldPin is the refusal of the pin left in YAML that holds in the folder
 // start, as check ends on it, and nil where no such pin does.
-func OldPin(p port.Ports, start string) error {
-	_, err := project.LoadPin(p.Tree, p.FileNames, start, projectPinPath)
+func OldPin(p port.Ports, namesFile, start string) error {
+	_, err := loadPin(p, namesFile, start, projectPinPath)
 	if _, ok := errors.AsType[*project.OldPin](err); ok {
 		return projectNotReady(err)
 	}

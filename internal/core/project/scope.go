@@ -48,7 +48,7 @@ func ScopeOf(tree port.Tree, l Loaded, names Names, rel string) (Scope, error) {
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
-			return Scope{}, &FileError{Finding{Path: file, Msg: fmt.Sprintf("cannot be read: %v", err)}}
+			return Scope{}, &FileError{finding(file, 0, "cannot be read: %v", err)}
 		case e.Dir:
 			return Scope{}, &FileError{Finding{Path: file, Msg: "is a folder: a manifest is a file"}}
 		default:
@@ -95,7 +95,7 @@ func folderOf(tree port.Tree, l Loaded, rel string) (string, error) {
 func narrowed(tree port.Tree, l Loaded, file string, pin Scope) (Scope, error) {
 	data, err := tree.Read(l.Root, file)
 	if err != nil {
-		return Scope{}, &FileError{Finding{Path: file, Msg: fmt.Sprintf("cannot be read: %v", err)}}
+		return Scope{}, &FileError{finding(file, 0, "cannot be read: %v", err)}
 	}
 	m, err := ParseManifest(file, data)
 	if err != nil {
@@ -109,9 +109,9 @@ func narrowed(tree port.Tree, l Loaded, file string, pin Scope) (Scope, error) {
 				kept = append(kept, n)
 				continue
 			}
-			out.Widened = append(out.Widened, Finding{Path: file, Msg: fmt.Sprintf(
+			out.Widened = append(out.Widened, finding(file, 0,
 				"names the %s %s, which %s does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin",
-				what, n, l.PinPath)})
+				what, n, l.PinPath))
 		}
 		return kept
 	}

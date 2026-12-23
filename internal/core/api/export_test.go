@@ -7,11 +7,13 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -196,4 +198,51 @@ func ReadHeld(tree port.Tree, root model.Root, sum map[string]string, at string,
 // BookTrials is bookTrials, the count a query answers.
 func BookTrials(ctx context.Context, p port.Ports, root model.Root, dir string, book model.Book) (model.Trials, error) {
 	return bookTrials(ctx, p, root, dir, book)
+}
+
+// ExplainedSaid is the reason and the exceptions explain says of the entries at
+// key, observed with reason, with the names list at names and every tracked
+// file known.
+func ExplainedSaid(p port.Ports, names, reason, key string, tracked []string, entries []plugin.Entry) (string, []string) {
+	r := &projectRead{p: p, ask: ProjectAsk{NamesFile: names}}
+	seen := model.ObservedEntry{Reason: reason}
+	r.sayMasked(&seen, audit.TrackedFiles{Known: true, Paths: tracked}, "", key, entries)
+	return seen.Reason, seen.Except
+}
+
+// MaskCall is maskCall.
+func MaskCall(names *format.Names, err error) error { return maskCall(names, err) }
+
+// WeighSaid is what weigh says of e against b.
+func WeighSaid(book model.Book, show func(string) string, b audit.Binding, e plugin.Entry) string {
+	said, _ := weigh(book, show)(b, e)
+	return said
+}
+
+// ChosenPlugins is chosenPlugins, for the tests of package coreapi_test.
+func ChosenPlugins(ctx context.Context, p port.Plugins, root model.Root, tested *model.Tested) (map[string]port.Plugin, error) {
+	return chosenPlugins(ctx, p, root, tested)
+}
+
+// UpgradeLines is upgradeLines, for the tests of package coreapi_test.
+func UpgradeLines(u plugins.UpgradePlan) ([]string, error) { return upgradeLines(u) }
+
+// NextLock is the lock an upgrade moves lock to with no harness opened.
+func NextLock(lock model.LockRecord) model.LockRecord {
+	w := upgradeWrite{r: upgradeRead{lock: &lock}}
+	return w.nextLock(project.UpgradeInput{}, release.Fetched{})
+}
+
+// ReleaseTrialsOf is releaseTrials over a release at root whose list holds
+// listed and whose bundle counts bundled.
+func ReleaseTrialsOf(p port.Ports, root model.Root, listed []release.Entry, bundled map[model.RuleID][]string, rules []model.Rule) (model.Trials, error) {
+	got := &pinnedRelease{held: release.Fetched{Root: root, List: release.List{Files: listed}}}
+	got.trials = bundled
+	return releaseTrials(p, got, p.Schema, rules)
+}
+
+// MaskedRefusal is the masking every refusal of a project reader is handed on
+// through.
+func MaskedRefusal(owned port.Owned, namesFile string, err error) error {
+	return maskedRefusal(owned, namesFile, err)
 }

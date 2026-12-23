@@ -54,9 +54,10 @@ const ProjectHistoryFile = ".gragas/history.jsonl"
 // makes the one line to append to the project's history, chained as a
 // rulebook's line is. folder is the project's own, relative to root, "" for
 // root itself. A project's line names what the yes took in its entity and
-// holds no lifecycle field.
-func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, folder string, e Entry) func(model.Yes) (model.Target, error) {
-	return appendRecord(tree, schema, root, path.Join(folder, ProjectHistoryFile), []Entry{e})
+// holds no lifecycle field. A yes that took more than one thing has a line
+// for each: e and more.
+func ProjectRecord(tree port.Tree, schema port.Schema, root model.Root, folder string, e Entry, more ...Entry) func(model.Yes) (model.Target, error) {
+	return appendRecord(tree, schema, root, path.Join(folder, ProjectHistoryFile), append([]Entry{e}, more...))
 }
 
 // HistoryRecord is the record function of a plan that ends in a yes: given the

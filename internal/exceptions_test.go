@@ -243,6 +243,11 @@ func admitted() []string {
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/cmd/check/command.go wrapcheck",
 		"nolint internal/cli/root/root.go wrapcheck",
+		// Ruled 2026-12-23: the file reads a reader's refusal only to hide words
+		// of it before it is shown, and hides the whole when it cannot read a
+		// name; nothing is decided by it. The admission and the row go when the
+		// refusal is taken by its fields and not by its text, by 2027-01-31.
+		"error-text internal/core/project/quoted.go",
 	}
 }
 

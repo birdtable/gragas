@@ -155,7 +155,11 @@ type Name struct {
 // which is also its type, and each consumer's field list.
 func exportNames(t *tree, cons []consumer) []Name {
 	var out []Name
+	skip := NoZod()
 	for _, d := range t.Decls {
+		if skip[d.File] != "" {
+			continue
+		}
 		out = append(out, Name{d.Name, "const", "zod schema; z.infer of it is the type of the same name", firstLine(d.Title)})
 	}
 	for _, c := range cons {

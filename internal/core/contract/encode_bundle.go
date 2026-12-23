@@ -522,6 +522,9 @@ func identityOf(id model.RulebookIdentity) mc.Rulebook {
 		},
 		Format: id.Format,
 	}
+	if s := id.Settings; s != nil && s.AgentsMaxFileBytes > 0 {
+		out.Settings = &mc.RulebookSettings{AgentsMaxFileBytes: &s.AgentsMaxFileBytes}
+	}
 	out.HandWrittenPresets = mapped(id.HandWrittenPresets, func(v string) mc.Slug { return mc.Slug(v) })
 	if id.DocsURL != "" {
 		u := mc.URL(id.DocsURL)

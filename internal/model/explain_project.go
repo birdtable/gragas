@@ -40,6 +40,8 @@ type ObservedEntry struct {
 	// names, or the overlay and decision that dropped the rule. "" for the
 	// other words.
 	Text string `json:"text,omitempty"`
+	// Except says, a line each, where the entry does not hold as written.
+	Except []string `json:"except,omitempty"`
 	// Page and Explorer are the links of the first rule where the identity
 	// gives a base address, "" otherwise (S72).
 	Page     string `json:"page,omitempty"`

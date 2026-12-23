@@ -148,7 +148,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 			continue
 		}
 		if err := plugins.JudgePreset(m, got); err != nil {
-			return nil, nil, fmt.Errorf("%s answered a preset that is refused: %w", tool, err)
+			return nil, nil, fmt.Errorf("%s answered a preset that is refused: %w", tool, maskedFrom(served[tool], err))
 		}
 		// copied once where the manifest does not extend, as an adapter's
 		// preset is (generate.go, copyOnce: !ad.Extends); the mark, where the

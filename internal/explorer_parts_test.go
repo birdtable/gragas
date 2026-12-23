@@ -16,6 +16,9 @@ import (
 // vitest project of the workspace is left out of them.
 const partsTask = "explorer-test-parts"
 
+// partsAll is the step of package.json's test scripts that runs every package's own tests and then the workspace's.
+const partsAll = "node scripts/test-all.ts"
+
 var (
 	partsKnown    = regexp.MustCompile(`(?m)^export const known = \[([^\]]*)\] as const;$`)
 	partsProject  = regexp.MustCompile(`(?:\bname: "|\bbrowserProject\(\s*")([\w-]+)"`)
@@ -98,11 +101,12 @@ func partsProblems(taskfile, engines, config string, scripts map[string]string) 
 	if !strings.Contains(own, "-- run test:own") || strings.Contains(own, "GRAGAS_BROWSER_ENGINES") {
 		problems = append(problems, "explorer-test-own does not run test:own in the engines the run names")
 	}
-	// `run test` is every package's tests and then every project of the workspace; the two scripts together must be.
-	if !strings.Contains(scripts["test"], "pnpm -r run test && vitest run") || !strings.Contains(scripts["test:own"], "pnpm -r run test && vitest run") {
+	// `run test` is every package's tests and then every project of the workspace (scripts/test-all.ts, held by
+	// explorer/test/test-all.test.ts); the two scripts together must be.
+	if !strings.Contains(scripts["test"], partsAll) || !strings.Contains(scripts["test:own"], partsAll) {
 		problems = append(problems, "test:own does not run the packages' own tests as test does")
 	}
-	if strings.Contains(scripts["test:browsers"], "pnpm -r run test") {
+	if strings.Contains(scripts["test:browsers"], partsAll) {
 		problems = append(problems, "test:browsers runs the packages' own tests again, once for each engine")
 	}
 	var filters []string
@@ -160,7 +164,7 @@ func TestTheExplorersPartsRunEveryEngineAndProject(t *testing.T) {
 			p.config += "\n          name: \"extra\",\n"
 		}},
 		{"the packages' tests in each engine", "test:browsers runs the packages' own tests again", func(p *tree) {
-			p.scripts["test:browsers"] = "pnpm -r run test && " + p.scripts["test:browsers"]
+			p.scripts["test:browsers"] = partsAll + " && " + p.scripts["test:browsers"]
 		}},
 		{"full-checks runs the whole", "full-checks does not run the explorer's tests as", func(p *tree) {
 			p.taskfile = strings.Replace(p.taskfile, "      - task: "+partsTask+"\n", "      - task: explorer-test\n", 1)

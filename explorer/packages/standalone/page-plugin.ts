@@ -19,12 +19,7 @@ export const policy = [
   "trusted-types 'none'",
 ].join("; ");
 
-export const dataFiles = [
-  "bundle.json",
-  "report.json",
-  "proof.json",
-  "rows.json",
-] as const;
+export const dataFiles = ["report.json", "proof.json", "rows.json"] as const;
 
 export function standalonePage(): Plugin {
   return {

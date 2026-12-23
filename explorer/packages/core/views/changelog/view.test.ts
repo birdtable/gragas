@@ -1,4 +1,4 @@
-// The changelog view's selectors over the fixture bundle, in node:
+// The changelog view's selectors over the fixture release, in node:
 // releases newest first with their bump kind, one row per change with its
 // consumer action, remedy and diff link, the filters, the counts against the
 // changelog document the Go side writes, and, by absence, no field the list
@@ -7,7 +7,7 @@ import { ChangelogDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { rowsOf } from "../../test/rows.ts";
 import { documents } from "../../test/support.ts";
-import { changelogView, newestFirst } from "./selectors.ts";
+import { changelogView, newestFirst } from "./model/selectors.ts";
 
 const page = rowsOf();
 const view = changelogView(page);

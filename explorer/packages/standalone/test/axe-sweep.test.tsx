@@ -129,6 +129,9 @@ describe("the sweep", () => {
           expect(document.documentElement.dataset["theme"]).toBe(theme);
           const found = await findings("page", measured);
           expect(against(rows, { view, theme, width }, found)).toEqual([]);
+          expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+            width,
+          );
         });
       }
     }
@@ -150,6 +153,9 @@ describe("the sweep in embed mode", () => {
             null,
           );
           expect(await findings("page", measured)).toEqual([]);
+          expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+            width,
+          );
         });
       }
     }
@@ -178,6 +184,9 @@ describe("the sweep of the pages with no view", () => {
               })
               .not.toBe(null);
             expect(await findings("page", measured)).toEqual([]);
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+              width,
+            );
           });
         }
       }

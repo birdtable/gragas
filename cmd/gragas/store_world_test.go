@@ -22,7 +22,7 @@ import (
 // Planted failure: world leaves Store out, and the test reads a nil port.
 func TestTheWorldHoldsTheStoreAdapter(t *testing.T) {
 	t.Parallel()
-	p := world(nil, config.Config{})
+	p := world(t, nil, config.Config{})
 	if p.Store == nil {
 		t.Fatal("world: Store = nil, want the adapter")
 	}
@@ -67,7 +67,7 @@ func TestATagOfNoRuleIsRefusedByItsKey(t *testing.T) {
 			{Name: "tag_terms.jsonl", Data: []byte(`{"tag_id":"language:go","term":"golang"}` + "\n")},
 			{Name: "rule_tags.jsonl", Data: []byte(`{"rule_id":"` + id + `","tag_id":"language:go"}` + "\n")},
 		}
-		err := coreapi.ValidateRulebook(t.Context(), world(nil, config.Config{}).Store, files)
+		err := coreapi.ValidateRulebook(t.Context(), world(t, nil, config.Config{}).Store, files)
 		if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), "rule_tags(rule_id)") {
 			t.Errorf("a tag of the rule %q: err = %v, want the rulebook refused by the key rule_tags(rule_id)", id, err)
 		}
@@ -86,7 +86,7 @@ func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 			t.Setenv(name, dir)
 		}
 		tables := append(contract.Tables(), contract.CopyTables()...)
-		rb, err := world(nil, config.Config{Mounts: []string{entry}}).Store.Load(t.Context(), tables, nil, nil, nil)
+		rb, err := world(t, nil, config.Config{Mounts: []string{entry}}).Store.Load(t.Context(), tables, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("a load with the temp folder on a disk the mounts name: %v", err)
 		}

@@ -31,7 +31,7 @@ func (s loadArgs) Load(ctx context.Context, tables []contract.Table, checks []po
 // docsStore is ports over the real store and assets, and an open empty store.
 func docsStore(t *testing.T) (port.Ports, port.Rulebook) {
 	t.Helper()
-	p := world(nil, config.Config{})
+	p := world(t, nil, config.Config{})
 	t.Cleanup(func() {
 		if c, ok := p.Store.(io.Closer); ok {
 			if err := c.Close(); err != nil {

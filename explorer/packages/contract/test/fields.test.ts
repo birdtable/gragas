@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { fixtureDocuments } from "../src/fixtures/index.js";
 import {
-  BundleDocument,
   FieldListSchema,
   type FieldList,
+  PlanDocument,
   documentNames,
   documents,
   explorerReads,
@@ -31,7 +31,7 @@ const listed = FieldListSchema.parse(
 
 const row = (fields: readonly string[]): Listed =>
   FieldListSchema.parse({
-    views: [{ view: "rules", reads: [{ document: "bundle", fields }] }],
+    views: [{ view: "rules", reads: [{ document: "plan", fields }] }],
   });
 type Listed = FieldList;
 
@@ -61,73 +61,70 @@ describe("explorer/contract/fields.json", () => {
 describe("a listed field the schema lacks", () => {
   it("fails: a row naming a field that was never there", () => {
     const problems = missingFromSchema(
-      row(["rules[].id", "rules[].no_such_field"]),
+      row(["plan.changes[].entity", "plan.changes[].no_such_field"]),
     );
     expect(problems).toEqual([
-      { view: "rules", document: "bundle", field: "rules[].no_such_field" },
+      {
+        view: "rules",
+        document: "plan",
+        field: "plan.changes[].no_such_field",
+      },
     ]);
   });
 
   it("fails: a schema change that drops a field a row names", () => {
-    const list = row(["identity.name", "released"]);
+    const list = row(["plan.command", "contract"]);
     expect(missingFromSchema(list)).toEqual([]);
     const dropped = {
       ...documents,
-      bundle: BundleDocument.omit({ released: true }),
+      plan: PlanDocument.omit({ contract: true }),
     };
     expect(missingFromSchema(list, dropped)).toEqual([
-      { view: "rules", document: "bundle", field: "released" },
+      { view: "rules", document: "plan", field: "contract" },
     ]);
   });
 });
 
 describe("a field a view reads that the list does not name", () => {
   const fixtures = fixtureDocuments();
-  const read = parse(BundleDocument, fixtures.get("bundle"));
+  const read = parse(PlanDocument, fixtures.get("plan"));
 
   it("is recorded as the list's own spelling of the path", () => {
-    if (read.status !== "ok") throw new Error("the fixture bundle must parse");
+    if (read.status !== "ok") throw new Error("the fixture plan must parse");
     const recorder = recordReads(read.value);
     expect(recorder.reads()).toEqual([]);
-    for (const rule of recorder.value.rules) void rule.id;
-    void recorder.value.identity.name;
-    for (const owner of recorder.value.identity.owners) void owner;
+    for (const change of recorder.value.plan.changes) void change.entity;
+    void recorder.value.plan.command;
+    for (const action of recorder.value.plan.consumer_actions) void action;
     expect(recorder.reads()).toEqual([
-      "identity.name",
-      "identity.owners[]",
-      "rules[].id",
+      "plan.changes[].entity",
+      "plan.command",
+      "plan.consumer_actions[]",
     ]);
   });
 
   it("fails when the row leaves it out, and passes when the row names it", () => {
-    if (read.status !== "ok") throw new Error("the fixture bundle must parse");
+    if (read.status !== "ok") throw new Error("the fixture plan must parse");
     const recorder = recordReads(read.value);
-    for (const rule of recorder.value.rules) {
-      void rule.id;
-      void rule.statement;
+    for (const change of recorder.value.plan.changes) {
+      void change.entity;
+      void change.what;
     }
     const reads = recorder.reads();
-    expect(unlisted(row(["rules[].id"]), "rules", "bundle", reads)).toEqual([
-      { view: "rules", document: "bundle", field: "rules[].statement" },
+    const one = row(["plan.changes[].entity"]);
+    const both = row(["plan.changes[].entity", "plan.changes[].what"]);
+    expect(unlisted(one, "rules", "plan", reads)).toEqual([
+      { view: "rules", document: "plan", field: "plan.changes[].what" },
     ]);
-    expect(
-      unlisted(
-        row(["rules[].id", "rules[].statement"]),
-        "rules",
-        "bundle",
-        reads,
-      ),
-    ).toEqual([]);
-    expect(
-      unlisted(row(["rules[].id"]), "another view", "bundle", reads),
-    ).toHaveLength(2);
+    expect(unlisted(both, "rules", "plan", reads)).toEqual([]);
+    expect(unlisted(one, "another view", "plan", reads)).toHaveLength(2);
   });
 });
 
 describe("a schema field no view reads", () => {
   it("is not an error", () => {
-    expect(missingFromSchema(row(["released"]))).toEqual([]);
-    expect(fieldExists(BundleDocument, "rules[].statement")).toBe(true);
-    expect(fieldExists(BundleDocument, "rules[].statements")).toBe(false);
+    expect(missingFromSchema(row(["contract"]))).toEqual([]);
+    expect(fieldExists(PlanDocument, "plan.changes[].what")).toBe(true);
+    expect(fieldExists(PlanDocument, "plan.changes[].whats")).toBe(false);
   });
 });

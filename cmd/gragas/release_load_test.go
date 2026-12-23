@@ -65,7 +65,7 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	}
 	// A check reads the journal for an open run first, so the world has a state
 	// folder, as every real run does.
-	p := world(nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
+	p := world(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
 	// The tree lets go of the folders it opened before they are removed: Windows refuses to remove
 	// a folder held open.
 	t.Cleanup(func() {

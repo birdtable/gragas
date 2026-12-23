@@ -1,0 +1,1639 @@
+{
+  "program": "v0.0.0-dev",
+  "released": true,
+  "documents": {
+    "changelog": [
+      {
+        "version": "1.0.0",
+        "date": "2026-09-30",
+        "bump": "major",
+        "entries": [
+          {
+            "entity": "rule:go.errors.1",
+            "change": "added",
+            "sentence": "A service wraps an error with what was being done.",
+            "consumer_action": "Wrap every error a service returns with what was being done.",
+            "remedy": "Wrap the error with fmt.Errorf and %w.",
+            "diff": ""
+          },
+          {
+            "entity": "rule:go.layout.1",
+            "change": "added",
+            "sentence": "The program lives under cmd and everything else under internal.",
+            "consumer_action": "",
+            "remedy": "",
+            "diff": ""
+          }
+        ]
+      },
+      {
+        "version": "1.1.0",
+        "date": "2026-10-31",
+        "bump": "minor",
+        "entries": [
+          {
+            "entity": "rule:go.errors.1",
+            "change": "changed",
+            "sentence": "The rule leaves trial and is in force.",
+            "consumer_action": "Expect the wrapcheck setting at error severity from now on.",
+            "remedy": "",
+            "diff": "https://example.com/fixture-base/compare/1.0.0...1.1.0"
+          },
+          {
+            "entity": "rule:base.naming.1",
+            "change": "added",
+            "sentence": "A thing is named for what it holds.",
+            "consumer_action": "",
+            "remedy": "",
+            "diff": ""
+          },
+          {
+            "entity": "rule:base.naming.2",
+            "change": "replaced",
+            "sentence": "The rule is retired in favour of base.naming.1.",
+            "consumer_action": "Read base.naming.1 where you read base.naming.2.",
+            "remedy": "",
+            "diff": ""
+          }
+        ]
+      },
+      {
+        "version": "1.2.0",
+        "date": "2026-11-07",
+        "bump": "minor",
+        "entries": [
+          {
+            "entity": "rule:go.errors.3",
+            "change": "added",
+            "sentence": "An error is checked before the value it came with, on trial until 2027-06-01.",
+            "consumer_action": "",
+            "remedy": "",
+            "diff": ""
+          },
+          {
+            "entity": "rule:web.forms.1",
+            "change": "added",
+            "sentence": "An error shows beside the field it is about.",
+            "consumer_action": "",
+            "remedy": "",
+            "diff": ""
+          },
+          {
+            "entity": "term:gate",
+            "change": "changed",
+            "sentence": "The gate's literal is now make check.",
+            "consumer_action": "",
+            "remedy": "",
+            "diff": ""
+          }
+        ]
+      }
+    ],
+    "health": [
+      {
+        "name": "rules-held",
+        "value": 0.8462,
+        "reason": ""
+      },
+      {
+        "name": "entries-explained",
+        "value": 1,
+        "reason": ""
+      },
+      {
+        "name": "proof-pass-rate",
+        "value": 0.75,
+        "reason": ""
+      },
+      {
+        "name": "completeness",
+        "value": 0.2727,
+        "reason": ""
+      },
+      {
+        "name": "review-currency",
+        "value": 1,
+        "reason": ""
+      },
+      {
+        "name": "attention-size",
+        "value": 11,
+        "reason": ""
+      },
+      {
+        "name": "days-to-active-median",
+        "value": 1,
+        "reason": ""
+      }
+    ],
+    "proof": [
+      {
+        "binding": "base.errors.1/golangci-lint/errorlint",
+        "result": "not run"
+      },
+      {
+        "binding": "base.errors.2/golangci-lint/nilerr",
+        "result": "not run"
+      },
+      {
+        "binding": "base.naming.1/golangci-lint/revive.var-naming",
+        "result": "not run"
+      },
+      {
+        "binding": "base.targets.1/sqlfluff/one-change",
+        "result": "not run"
+      },
+      {
+        "binding": "base.targets.1/workflow-lint/pinned-actions",
+        "result": "not run"
+      },
+      {
+        "binding": "base.targets.2/iac-lint/tagged",
+        "result": "not run"
+      },
+      {
+        "binding": "base.targets.2/spec-lint/documented",
+        "result": "not run"
+      },
+      {
+        "binding": "base.targets.2/message-lint/subject-length",
+        "result": "not run"
+      },
+      {
+        "binding": "base.targets.2/registry-lint/named",
+        "result": "not run"
+      },
+      {
+        "binding": "base.targets.2/package-lint/licence-listed",
+        "result": "not run"
+      },
+      {
+        "binding": "go.errors.1/golangci-lint/wrapcheck",
+        "result": "pass"
+      },
+      {
+        "binding": "go.errors.1/golangci-lint/errorlint",
+        "result": "pass"
+      },
+      {
+        "binding": "go.errors.3/golangci-lint/staticcheck.SA4006",
+        "result": "fail"
+      },
+      {
+        "binding": "go.layout.1/review/layout-reviewed",
+        "result": "reviewed"
+      },
+      {
+        "binding": "go.layout.2/golangci-lint/wrapcheck",
+        "result": "not run"
+      },
+      {
+        "binding": "go.layout.2/golangci-lint/depguard",
+        "result": "not run"
+      },
+      {
+        "binding": "go.layout.3/container-lint/one-process",
+        "result": "not run"
+      },
+      {
+        "binding": "web.forms.1/stylelint/field-label",
+        "result": "pass"
+      }
+    ],
+    "rule_maps": [
+      {
+        "toward": "fixture-other",
+        "rows": [
+          {
+            "left": "go.errors.1",
+            "arrived": "go.errors.1",
+            "mark": "weaker"
+          },
+          {
+            "left": "go.errors.2",
+            "arrived": "go.errors.2",
+            "mark": "tighter"
+          },
+          {
+            "left": "go.layout.1",
+            "arrived": "",
+            "mark": "none"
+          },
+          {
+            "left": "web.forms.1",
+            "arrived": "ui.forms.1",
+            "mark": "same"
+          }
+        ]
+      }
+    ],
+    "presets": [
+      {
+        "tool": "stylelint",
+        "path": "presets/stylelint/base",
+        "size": 0,
+        "hash": "sha256:63d6286460cdb0a9b76f0795153c8dcb8933f709a4ca577f8f8be2af2a135491"
+      }
+    ],
+    "checkers": []
+  },
+  "rows": {
+    "rulebook": [
+      {
+        "language": "en",
+        "decision_required": true,
+        "trial_releases": 2
+      }
+    ],
+    "rule-prose": [
+      {
+        "id": "base.errors.1",
+        "statement": "Return an error with the step that failed in it.",
+        "reasoning": ""
+      },
+      {
+        "id": "base.errors.2",
+        "statement": "Name the cause of an error and not only its symptom.",
+        "reasoning": ""
+      },
+      {
+        "id": "base.naming.1",
+        "statement": "Name a thing for what it holds.",
+        "reasoning": ""
+      },
+      {
+        "id": "base.naming.2",
+        "statement": "Name a thing for what it is.",
+        "reasoning": ""
+      },
+      {
+        "id": "base.targets.1",
+        "statement": "Keep a change to a schema in a migration of its own.",
+        "reasoning": ""
+      },
+      {
+        "id": "base.targets.2",
+        "statement": "Describe a resource in code and an interface in a spec.",
+        "reasoning": ""
+      },
+      {
+        "id": "go.errors.1",
+        "statement": "Wrap an error with what was being done.",
+        "reasoning": "An error says what failed and what was being done."
+      },
+      {
+        "id": "go.errors.2",
+        "statement": "Return an error and never panic in a library.",
+        "reasoning": ""
+      },
+      {
+        "id": "go.errors.3",
+        "statement": "Check an error before the value it came with.",
+        "reasoning": ""
+      },
+      {
+        "id": "go.layout.1",
+        "statement": "Keep the program under cmd and everything else under internal.",
+        "reasoning": ""
+      },
+      {
+        "id": "go.layout.2",
+        "statement": "Put every package in one folder of its own.",
+        "reasoning": ""
+      },
+      {
+        "id": "go.layout.3",
+        "statement": "Keep a container image to one program.",
+        "reasoning": ""
+      },
+      {
+        "id": "web.forms.1",
+        "statement": "Give every form field a label.",
+        "reasoning": ""
+      },
+      {
+        "id": "web.forms.2",
+        "statement": "Say what a field is for in its label.",
+        "reasoning": ""
+      },
+      {
+        "id": "web.forms.3",
+        "statement": "Show an error beside the field it is about.",
+        "reasoning": ""
+      }
+    ],
+    "terms": [
+      {
+        "slug": "gate",
+        "definition": "A check that stops a push when it fails.",
+        "literal": "make check"
+      },
+      {
+        "slug": "wrap",
+        "definition": "Add what was being done to an error before it is returned.",
+        "literal": ""
+      }
+    ],
+    "marks": [
+      {
+        "id": "base.errors.1",
+        "mark": "unproven"
+      },
+      {
+        "id": "base.errors.2",
+        "mark": "trial"
+      },
+      {
+        "id": "base.errors.2",
+        "mark": "unproven"
+      },
+      {
+        "id": "base.naming.1",
+        "mark": "unproven"
+      },
+      {
+        "id": "base.targets.1",
+        "mark": "unproven"
+      },
+      {
+        "id": "base.targets.2",
+        "mark": "unproven"
+      },
+      {
+        "id": "go.errors.1",
+        "mark": "blocked"
+      },
+      {
+        "id": "go.errors.3",
+        "mark": "trial"
+      },
+      {
+        "id": "go.errors.3",
+        "mark": "unproven"
+      },
+      {
+        "id": "go.layout.2",
+        "mark": "blocked"
+      },
+      {
+        "id": "go.layout.2",
+        "mark": "unproven"
+      },
+      {
+        "id": "go.layout.3",
+        "mark": "unproven"
+      }
+    ],
+    "rule-kinds": [
+      {
+        "id": "go.errors.1",
+        "kind": "service"
+      }
+    ],
+    "kinds": [
+      {
+        "slug": "service"
+      },
+      {
+        "slug": "library"
+      }
+    ],
+    "rules": [
+      {
+        "id": "base.errors.1",
+        "strength": "must",
+        "status": "active",
+        "standing": "planned"
+      },
+      {
+        "id": "base.errors.2",
+        "strength": "should",
+        "status": "trial",
+        "standing": "planned"
+      },
+      {
+        "id": "base.naming.1",
+        "strength": "may",
+        "status": "active",
+        "standing": "advisory"
+      },
+      {
+        "id": "base.naming.2",
+        "strength": "may",
+        "status": "retired",
+        "standing": "retired"
+      },
+      {
+        "id": "base.targets.1",
+        "strength": "should",
+        "status": "active",
+        "standing": "planned"
+      },
+      {
+        "id": "base.targets.2",
+        "strength": "should",
+        "status": "active",
+        "standing": "planned"
+      },
+      {
+        "id": "go.errors.1",
+        "strength": "must",
+        "status": "active",
+        "standing": "enforced"
+      },
+      {
+        "id": "go.errors.2",
+        "strength": "should",
+        "status": "proposed",
+        "standing": "proposed"
+      },
+      {
+        "id": "go.errors.3",
+        "strength": "must",
+        "status": "trial",
+        "standing": "planned"
+      },
+      {
+        "id": "go.layout.1",
+        "strength": "must",
+        "status": "active",
+        "standing": "reviewed"
+      },
+      {
+        "id": "go.layout.2",
+        "strength": "must",
+        "status": "active",
+        "standing": "planned"
+      },
+      {
+        "id": "go.layout.3",
+        "strength": "should",
+        "status": "active",
+        "standing": "planned"
+      },
+      {
+        "id": "web.forms.1",
+        "strength": "must",
+        "status": "active",
+        "standing": "enforced"
+      },
+      {
+        "id": "web.forms.2",
+        "strength": "should",
+        "status": "active",
+        "standing": "planned"
+      },
+      {
+        "id": "web.forms.3",
+        "strength": "should",
+        "status": "active",
+        "standing": "planned"
+      }
+    ],
+    "parts": [
+      {
+        "slug": "base",
+        "name": "Base",
+        "layer": "Core"
+      },
+      {
+        "slug": "go",
+        "name": "Go",
+        "layer": "Language"
+      },
+      {
+        "slug": "web",
+        "name": "Web",
+        "layer": "Language"
+      }
+    ],
+    "rule-tools": [
+      {
+        "id": "base.errors.1",
+        "tool": "golangci-lint",
+        "rung": 0,
+        "fix": false
+      },
+      {
+        "id": "base.errors.2",
+        "tool": "golangci-lint",
+        "rung": 1,
+        "fix": true
+      },
+      {
+        "id": "base.naming.1",
+        "tool": "golangci-lint",
+        "rung": 1,
+        "fix": false
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "sqlfluff",
+        "rung": 3,
+        "fix": false
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "workflow-lint",
+        "rung": 2,
+        "fix": false
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "iac-lint",
+        "rung": 4,
+        "fix": false
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "spec-lint",
+        "rung": 2,
+        "fix": false
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "message-lint",
+        "rung": 2,
+        "fix": false
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "registry-lint",
+        "rung": 5,
+        "fix": false
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "package-lint",
+        "rung": 3,
+        "fix": false
+      },
+      {
+        "id": "go.errors.1",
+        "tool": "golangci-lint",
+        "rung": 1,
+        "fix": true
+      },
+      {
+        "id": "go.errors.2",
+        "tool": "golangci-lint",
+        "rung": 1,
+        "fix": false
+      },
+      {
+        "id": "go.errors.3",
+        "tool": "golangci-lint",
+        "rung": 3,
+        "fix": false
+      },
+      {
+        "id": "go.layout.1",
+        "tool": "review",
+        "rung": 6,
+        "fix": false
+      },
+      {
+        "id": "go.layout.2",
+        "tool": "golangci-lint",
+        "rung": 4,
+        "fix": false
+      },
+      {
+        "id": "go.layout.3",
+        "tool": "container-lint",
+        "rung": 5,
+        "fix": false
+      },
+      {
+        "id": "web.forms.1",
+        "tool": "stylelint",
+        "rung": 2,
+        "fix": false
+      }
+    ],
+    "rule-owners": [
+      {
+        "id": "base.errors.1",
+        "owner": "alex"
+      },
+      {
+        "id": "base.naming.1",
+        "owner": "alex"
+      },
+      {
+        "id": "base.targets.1",
+        "owner": "alex"
+      },
+      {
+        "id": "base.targets.2",
+        "owner": "alex"
+      },
+      {
+        "id": "go.errors.1",
+        "owner": "alex"
+      },
+      {
+        "id": "go.errors.3",
+        "owner": "alex"
+      },
+      {
+        "id": "go.layout.1",
+        "owner": "alex"
+      },
+      {
+        "id": "go.layout.2",
+        "owner": "alex"
+      },
+      {
+        "id": "go.layout.3",
+        "owner": "alex"
+      },
+      {
+        "id": "web.forms.1",
+        "owner": "alex"
+      },
+      {
+        "id": "web.forms.2",
+        "owner": "alex"
+      },
+      {
+        "id": "web.forms.3",
+        "owner": "alex"
+      }
+    ],
+    "rule-pairs": [
+      {
+        "id": "base.targets.1",
+        "number": 1,
+        "target": "migration"
+      },
+      {
+        "id": "base.targets.1",
+        "number": 2,
+        "target": "workflow"
+      },
+      {
+        "id": "go.errors.1",
+        "number": 1,
+        "target": "source"
+      },
+      {
+        "id": "go.errors.1",
+        "number": 2,
+        "target": "config"
+      },
+      {
+        "id": "go.errors.3",
+        "number": 1,
+        "target": "source"
+      },
+      {
+        "id": "go.layout.1",
+        "number": 1,
+        "target": "prose"
+      },
+      {
+        "id": "web.forms.1",
+        "number": 1,
+        "target": "source"
+      }
+    ],
+    "rule-bindings": [
+      {
+        "id": "base.errors.1",
+        "tool": "golangci-lint",
+        "key": "errorlint",
+        "rung": 0,
+        "run_point": "edit",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "config",
+        "value": "true"
+      },
+      {
+        "id": "base.errors.2",
+        "tool": "golangci-lint",
+        "key": "nilerr",
+        "rung": 1,
+        "run_point": "commit",
+        "remedy": "Return the error you were given.",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "config",
+        "value": "true"
+      },
+      {
+        "id": "base.naming.1",
+        "tool": "golangci-lint",
+        "key": "revive.var-naming",
+        "rung": 1,
+        "run_point": "edit",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "config",
+        "value": "[{\"name\":\"var-naming\"}]"
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "sqlfluff",
+        "key": "one-change",
+        "rung": 3,
+        "run_point": "commit",
+        "remedy": "",
+        "pair_path": "db/001.sql",
+        "question": "",
+        "proven": false,
+        "kind": "migration",
+        "value": "1"
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "workflow-lint",
+        "key": "pinned-actions",
+        "rung": 2,
+        "run_point": "push",
+        "remedy": "",
+        "pair_path": ".ci/build.yml",
+        "question": "",
+        "proven": false,
+        "kind": "workflow",
+        "value": "true"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "iac-lint",
+        "key": "tagged",
+        "rung": 4,
+        "run_point": "release",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "iac",
+        "value": "[\"owner\",\"team\"]"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "spec-lint",
+        "key": "documented",
+        "rung": 2,
+        "run_point": "review",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "api-spec",
+        "value": "true"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "message-lint",
+        "key": "subject-length",
+        "rung": 2,
+        "run_point": "commit",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "commit",
+        "value": "72"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "registry-lint",
+        "key": "named",
+        "rung": 5,
+        "run_point": "land",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "telemetry-registry",
+        "value": "true"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "package-lint",
+        "key": "licence-listed",
+        "rung": 3,
+        "run_point": "deploy",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "package",
+        "value": "true"
+      },
+      {
+        "id": "go.errors.1",
+        "tool": "golangci-lint",
+        "key": "wrapcheck",
+        "rung": 1,
+        "run_point": "push",
+        "remedy": "Wrap the error with fmt.Errorf and %w.",
+        "pair_path": "pkg/a.go",
+        "question": "",
+        "proven": true,
+        "kind": "config",
+        "value": "true"
+      },
+      {
+        "id": "go.errors.1",
+        "tool": "golangci-lint",
+        "key": "errorlint",
+        "rung": 0,
+        "run_point": "land",
+        "remedy": "",
+        "pair_path": ".golangci.yml",
+        "question": "",
+        "proven": true,
+        "kind": "config",
+        "value": "true"
+      },
+      {
+        "id": "go.errors.2",
+        "tool": "golangci-lint",
+        "key": "forcetypeassert",
+        "rung": 1,
+        "run_point": "commit",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "source",
+        "value": ""
+      },
+      {
+        "id": "go.errors.3",
+        "tool": "golangci-lint",
+        "key": "staticcheck.SA4006",
+        "rung": 3,
+        "run_point": "review",
+        "remedy": "",
+        "pair_path": "pkg/b.go",
+        "question": "",
+        "proven": false,
+        "kind": "source",
+        "value": "3.5"
+      },
+      {
+        "id": "go.layout.1",
+        "tool": "review",
+        "key": "layout-reviewed",
+        "rung": 6,
+        "run_point": "review",
+        "remedy": "",
+        "pair_path": "README.md",
+        "question": "a person looks",
+        "proven": false,
+        "kind": "prose",
+        "value": "\"a person looks\""
+      },
+      {
+        "id": "go.layout.2",
+        "tool": "golangci-lint",
+        "key": "wrapcheck",
+        "rung": 2,
+        "run_point": "push",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "config",
+        "value": "false"
+      },
+      {
+        "id": "go.layout.2",
+        "tool": "golangci-lint",
+        "key": "depguard",
+        "rung": 4,
+        "run_point": "deploy",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "dependency",
+        "value": "{\"list-mode\":\"lax\"}"
+      },
+      {
+        "id": "go.layout.3",
+        "tool": "container-lint",
+        "key": "one-process",
+        "rung": 5,
+        "run_point": "release",
+        "remedy": "",
+        "pair_path": "",
+        "question": "",
+        "proven": false,
+        "kind": "container",
+        "value": ""
+      },
+      {
+        "id": "web.forms.1",
+        "tool": "stylelint",
+        "key": "field-label",
+        "rung": 2,
+        "run_point": "commit",
+        "remedy": "",
+        "pair_path": "src/form.html",
+        "question": "",
+        "proven": true,
+        "kind": "source",
+        "value": "true"
+      }
+    ],
+    "rule-decisions": [
+      {
+        "id": "go.errors.1",
+        "slug": "wrap-errors",
+        "title": "Wrap every error",
+        "who": "alex",
+        "date": "2026-09-02"
+      },
+      {
+        "id": "go.errors.1",
+        "slug": "wrap-errors-again",
+        "title": "Wrap every error, with the step named",
+        "who": "alex",
+        "date": "2026-10-03"
+      }
+    ],
+    "rule-sources": [
+      {
+        "id": "base.errors.1",
+        "slug": "rfc-0001",
+        "title": "A standard of errors",
+        "kind": "standard",
+        "locator": "RFC 0001"
+      },
+      {
+        "id": "base.errors.2",
+        "slug": "outage-note",
+        "title": "The outage with no cause in its error",
+        "kind": "incident",
+        "locator": "https://example.org/outage-1"
+      },
+      {
+        "id": "base.naming.1",
+        "slug": "house-call",
+        "title": "A call the owners made",
+        "kind": "own decision",
+        "locator": "house-call"
+      },
+      {
+        "id": "go.errors.1",
+        "slug": "effective-go",
+        "title": "Effective Go",
+        "kind": "guide",
+        "locator": "https://example.com/effective-go"
+      },
+      {
+        "id": "go.errors.1",
+        "slug": "tool-manual",
+        "title": "The linter manual",
+        "kind": "vendor document",
+        "locator": "https://example.com/linter/manual"
+      },
+      {
+        "id": "go.errors.1",
+        "slug": "error-study",
+        "title": "A study of error messages",
+        "kind": "study",
+        "locator": "doi:10.0000/fixture.1"
+      },
+      {
+        "id": "go.layout.1",
+        "slug": "house-call",
+        "title": "A call the owners made",
+        "kind": "own decision",
+        "locator": "house-call"
+      },
+      {
+        "id": "web.forms.1",
+        "slug": "house-call",
+        "title": "A call the owners made",
+        "kind": "own decision",
+        "locator": "house-call"
+      }
+    ],
+    "rule-relations": [
+      {
+        "id": "go.errors.1",
+        "kind": "see-also",
+        "rule": "go.layout.1"
+      },
+      {
+        "id": "go.errors.1",
+        "kind": "conflicts-with",
+        "rule": "go.layout.2"
+      },
+      {
+        "id": "go.errors.1",
+        "kind": "see-also",
+        "rule": "base.errors.1"
+      },
+      {
+        "id": "go.errors.1",
+        "kind": "refines",
+        "rule": "go.errors.2"
+      }
+    ],
+    "rule-replacements": [
+      {
+        "id": "base.naming.2",
+        "replacement": "base.naming.1"
+      }
+    ],
+    "rule-reviews": [
+      {
+        "id": "base.errors.1",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "base.naming.1",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "base.targets.1",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "base.targets.2",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "go.errors.1",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "go.layout.1",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "go.layout.2",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "go.layout.3",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "web.forms.1",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "web.forms.2",
+        "review_by": "2027-03-01"
+      },
+      {
+        "id": "web.forms.3",
+        "review_by": "2027-03-01"
+      }
+    ],
+    "rule-zero-by": [
+      {
+        "id": "go.errors.3",
+        "zero_by": "2027-06-01"
+      }
+    ],
+    "rule-settled": [
+      {
+        "id": "go.errors.1"
+      }
+    ],
+    "tool-tested": [
+      {
+        "tool": "golangci-lint",
+        "version": "2.1.0"
+      },
+      {
+        "tool": "stylelint",
+        "version": "16.0.0"
+      }
+    ],
+    "tool-adapters": [
+      {
+        "tool": "golangci-lint",
+        "version": "1.0.0"
+      }
+    ],
+    "checker-tools": [
+      {
+        "checker": "wrapcheck-plugin",
+        "tool": "golangci-lint"
+      }
+    ],
+    "identity": [
+      {
+        "name": "fixture-base",
+        "version": "1.2.0",
+        "kind": "overlay",
+        "contribution": "proposals",
+        "decision_required": true,
+        "trial_releases": 2,
+        "review_days": 180,
+        "licence_rules": "CC-BY-4.0",
+        "licence_checker_code": "Apache-2.0",
+        "licence_presets": "MIT"
+      }
+    ],
+    "extends": [
+      {
+        "rulebook": "fixture-parent",
+        "version": "0.9.0"
+      }
+    ],
+    "imports": [
+      {
+        "rulebook": "fixture-other",
+        "version": "0.3.0",
+        "content_hash": "t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2"
+      }
+    ],
+    "import-parts": [
+      {
+        "rulebook": "fixture-other",
+        "part": "ui"
+      }
+    ],
+    "sources": [
+      {
+        "slug": "effective-go",
+        "title": "Effective Go"
+      },
+      {
+        "slug": "rfc-0001",
+        "title": "A standard of errors"
+      },
+      {
+        "slug": "error-study",
+        "title": "A study of error messages"
+      },
+      {
+        "slug": "outage-note",
+        "title": "The outage with no cause in its error"
+      },
+      {
+        "slug": "wrap-record",
+        "title": "The record of wrapping"
+      },
+      {
+        "slug": "tool-manual",
+        "title": "The linter manual"
+      },
+      {
+        "slug": "house-call",
+        "title": "A call the owners made"
+      }
+    ],
+    "rule-parts": [
+      {
+        "id": "go.errors.1",
+        "part": "go"
+      }
+    ],
+    "bindings": [
+      {
+        "id": "base.errors.1",
+        "tool": "golangci-lint",
+        "entry": "errorlint"
+      },
+      {
+        "id": "base.errors.2",
+        "tool": "golangci-lint",
+        "entry": "nilerr"
+      },
+      {
+        "id": "base.naming.1",
+        "tool": "golangci-lint",
+        "entry": "revive.var-naming"
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "sqlfluff",
+        "entry": "one-change"
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "workflow-lint",
+        "entry": "pinned-actions"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "iac-lint",
+        "entry": "tagged"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "spec-lint",
+        "entry": "documented"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "message-lint",
+        "entry": "subject-length"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "registry-lint",
+        "entry": "named"
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "package-lint",
+        "entry": "licence-listed"
+      },
+      {
+        "id": "go.errors.1",
+        "tool": "golangci-lint",
+        "entry": "wrapcheck"
+      },
+      {
+        "id": "go.errors.1",
+        "tool": "golangci-lint",
+        "entry": "errorlint"
+      },
+      {
+        "id": "go.errors.2",
+        "tool": "golangci-lint",
+        "entry": "forcetypeassert"
+      },
+      {
+        "id": "go.errors.3",
+        "tool": "golangci-lint",
+        "entry": "staticcheck.SA4006"
+      },
+      {
+        "id": "go.layout.1",
+        "tool": "review",
+        "entry": "layout-reviewed"
+      },
+      {
+        "id": "go.layout.2",
+        "tool": "golangci-lint",
+        "entry": "wrapcheck"
+      },
+      {
+        "id": "go.layout.2",
+        "tool": "golangci-lint",
+        "entry": "depguard"
+      },
+      {
+        "id": "go.layout.3",
+        "tool": "container-lint",
+        "entry": "one-process"
+      },
+      {
+        "id": "web.forms.1",
+        "tool": "stylelint",
+        "entry": "field-label"
+      }
+    ],
+    "rules-held": [
+      {
+        "id": "base.errors.1"
+      },
+      {
+        "id": "base.errors.2"
+      },
+      {
+        "id": "base.naming.1"
+      },
+      {
+        "id": "base.targets.1"
+      },
+      {
+        "id": "base.targets.2"
+      },
+      {
+        "id": "go.errors.1"
+      },
+      {
+        "id": "go.errors.3"
+      },
+      {
+        "id": "go.layout.1"
+      },
+      {
+        "id": "go.layout.2"
+      },
+      {
+        "id": "go.layout.3"
+      },
+      {
+        "id": "web.forms.1"
+      }
+    ],
+    "coverage-entries": [
+      {
+        "id": "base.errors.1",
+        "tool": "golangci-lint",
+        "entry": "errorlint",
+        "traced": true
+      },
+      {
+        "id": "base.errors.2",
+        "tool": "golangci-lint",
+        "entry": "nilerr",
+        "traced": true
+      },
+      {
+        "id": "base.naming.1",
+        "tool": "golangci-lint",
+        "entry": "revive.var-naming",
+        "traced": true
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "sqlfluff",
+        "entry": "one-change",
+        "traced": true
+      },
+      {
+        "id": "base.targets.1",
+        "tool": "workflow-lint",
+        "entry": "pinned-actions",
+        "traced": true
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "iac-lint",
+        "entry": "tagged",
+        "traced": true
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "spec-lint",
+        "entry": "documented",
+        "traced": true
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "message-lint",
+        "entry": "subject-length",
+        "traced": true
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "registry-lint",
+        "entry": "named",
+        "traced": true
+      },
+      {
+        "id": "base.targets.2",
+        "tool": "package-lint",
+        "entry": "licence-listed",
+        "traced": true
+      },
+      {
+        "id": "go.errors.1",
+        "tool": "golangci-lint",
+        "entry": "wrapcheck",
+        "traced": true
+      },
+      {
+        "id": "go.errors.1",
+        "tool": "golangci-lint",
+        "entry": "errorlint",
+        "traced": true
+      },
+      {
+        "id": "go.errors.3",
+        "tool": "golangci-lint",
+        "entry": "staticcheck.SA4006",
+        "traced": true
+      },
+      {
+        "id": "go.layout.1",
+        "tool": "review",
+        "entry": "layout-reviewed",
+        "traced": true
+      },
+      {
+        "id": "go.layout.2",
+        "tool": "golangci-lint",
+        "entry": "wrapcheck",
+        "traced": true
+      },
+      {
+        "id": "go.layout.2",
+        "tool": "golangci-lint",
+        "entry": "depguard",
+        "traced": true
+      },
+      {
+        "id": "go.layout.3",
+        "tool": "container-lint",
+        "entry": "one-process",
+        "traced": true
+      },
+      {
+        "id": "web.forms.1",
+        "tool": "stylelint",
+        "entry": "field-label",
+        "traced": true
+      }
+    ],
+    "rules-imported": [
+      {
+        "id": "base.errors.1"
+      },
+      {
+        "id": "web.forms.3"
+      }
+    ],
+    "conflicts": [
+      {
+        "n": 1,
+        "id": "go.errors.1",
+        "message": "go.errors.1 sets wrapcheck to true and go.layout.2 sets it to false.",
+        "fix": "Split the entry, or record a decision that names the winner."
+      }
+    ],
+    "rule-history": [
+      {
+        "id": "go.errors.1",
+        "number": 1,
+        "kind": "init",
+        "made_at": "2026-09-01T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:6988e53c48a5ec3528cfdf8d4676191340f7f07e0855d2e3fb31fd6c66f15a71",
+        "decision": "",
+        "status_after": "proposed"
+      },
+      {
+        "id": "go.errors.1",
+        "number": 2,
+        "kind": "promote",
+        "made_at": "2026-09-03T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:04a75b82a19181e21969b952efa3a5be22f4047dbfb6efc5cf90144b4c12a358",
+        "decision": "wrap-errors",
+        "status_after": "trial"
+      },
+      {
+        "id": "go.layout.1",
+        "number": 3,
+        "kind": "init",
+        "made_at": "2026-09-04T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:d303991a596304fd0cdc6eabf9d64d79ce4ab049970c016d7dc3fe7ab4f96dbe",
+        "decision": "",
+        "status_after": "proposed"
+      },
+      {
+        "id": "go.layout.1",
+        "number": 4,
+        "kind": "promote",
+        "made_at": "2026-09-05T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:d8f7fc1aa3f46625d14ba5e9c62718aca8392e203db4d7a42e8b0b2c173c9d95",
+        "decision": "house-call",
+        "status_after": "active"
+      },
+      {
+        "id": "go.errors.1",
+        "number": 5,
+        "kind": "promote",
+        "made_at": "2026-10-03T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:e9fb5d71bad087bb35a5e75797b7580726d3212551ab413b05b40aa55d07b47a",
+        "decision": "wrap-errors-again",
+        "status_after": "active"
+      },
+      {
+        "id": "base.naming.1",
+        "number": 6,
+        "kind": "init",
+        "made_at": "2026-10-05T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:f0c3529149ae52ca4e4e8198df30e14f20342ef54562106d832a0d5da911b523",
+        "decision": "",
+        "status_after": "proposed"
+      },
+      {
+        "id": "base.naming.1",
+        "number": 7,
+        "kind": "promote",
+        "made_at": "2026-10-05T10:00:00Z",
+        "who": "alex",
+        "plan": "sha256:dc0f3e814a0994f8529779b458015a9093059d6044a57879043d7001ac83d6ac",
+        "decision": "",
+        "status_after": "active"
+      },
+      {
+        "id": "base.naming.2",
+        "number": 8,
+        "kind": "init",
+        "made_at": "2026-10-06T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:c30d2ee9e1537bd25fd9be8a68ac49314a4bb6e774bf1711a8078c9db9973f69",
+        "decision": "",
+        "status_after": "proposed"
+      },
+      {
+        "id": "base.naming.2",
+        "number": 9,
+        "kind": "retire",
+        "made_at": "2026-10-06T10:00:00Z",
+        "who": "alex",
+        "plan": "sha256:49c618927ed7991d332c9942f0c19989a31c7a3e71ec6a045335d3e43186d38d",
+        "decision": "",
+        "status_after": "retired"
+      },
+      {
+        "id": "go.errors.3",
+        "number": 10,
+        "kind": "init",
+        "made_at": "2026-11-02T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:96f7b41845c06e2a694aef4f8b493f16490fcfe5fa7b15ce34bf53136b3e13ec",
+        "decision": "",
+        "status_after": "proposed"
+      },
+      {
+        "id": "go.errors.3",
+        "number": 11,
+        "kind": "promote",
+        "made_at": "2026-11-03T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:09b2fce28e438ca81a4c50440febcf9c5df71d9e2e44bdd777daa9b35206b228",
+        "decision": "",
+        "status_after": "trial"
+      },
+      {
+        "id": "web.forms.1",
+        "number": 12,
+        "kind": "init",
+        "made_at": "2026-11-04T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:53678bfbeca4bd99805b2d69a9e0c6f102950e4f0a2bab0a21eae76830df2a7a",
+        "decision": "",
+        "status_after": "proposed"
+      },
+      {
+        "id": "web.forms.1",
+        "number": 13,
+        "kind": "promote",
+        "made_at": "2026-11-05T09:00:00Z",
+        "who": "alex",
+        "plan": "sha256:2a0f0f0122462bb9edff414c0ef9a4de2068b400e2ab4bfe43d6bb78669c1528",
+        "decision": "house-call",
+        "status_after": "active"
+      }
+    ],
+    "not-checked": [],
+    "rule-trials": [
+      {
+        "id": "go.errors.3",
+        "version": "1.2.0"
+      }
+    ],
+    "decisions": [
+      {
+        "slug": "wrap-errors",
+        "title": "Wrap every error"
+      },
+      {
+        "slug": "wrap-errors-again",
+        "title": "Wrap every error, with the step named"
+      },
+      {
+        "slug": "house-call",
+        "title": "Forms are labelled"
+      }
+    ],
+    "decision-cites": [
+      {
+        "id": "wrap-errors",
+        "kind": "source",
+        "ref": "effective-go"
+      },
+      {
+        "id": "wrap-errors",
+        "kind": "source",
+        "ref": "error-study"
+      },
+      {
+        "id": "wrap-errors",
+        "kind": "rule",
+        "ref": "go.errors.1"
+      },
+      {
+        "id": "wrap-errors",
+        "kind": "tool-entry",
+        "ref": "golangci-lint/wrapcheck"
+      },
+      {
+        "id": "wrap-errors-again",
+        "kind": "rule",
+        "ref": "go.errors.1"
+      }
+    ]
+  }
+}

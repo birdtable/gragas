@@ -165,7 +165,7 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	if err := r.nestedAt(rel, isDir); err != nil {
 		return nil, false, err
 	}
-	sc, err := project.ScopeOf(r.p.Tree, r.l, project.Names(r.ask.Files), rel)
+	sc, err := scopeOf(r.p, r.ask.NamesFile, r.l, project.Names(r.ask.Files), rel)
 	switch {
 	case errors.Is(err, port.ErrOutside):
 		return nil, false, nil // not below the pin's folder: no part is there

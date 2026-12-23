@@ -31,31 +31,22 @@ beforeAll(async () => {
   html = read(out, "index.html");
 }, 120_000);
 
-const fixtureFile = (name: string): string =>
-  fileURLToPath(
-    new URL(
-      `../../../../internal/host/assets/contract/fixture/${name}.json`,
-      import.meta.url,
-    ),
-  );
-
 describe("the built output", () => {
   test("one classic script from a file, no inline script, no import(", () => {
     expect(scriptProblems(html, out)).toEqual([]);
     expect(html).not.toContain('type="module"');
   });
 
-  test("the four data blocks stand empty, named by data-file", () => {
+  test("the three data blocks stand empty, named by data-file", () => {
     const blocks = tags(html, "script").filter(
       (s) => s.attrs["type"] === "application/json",
     );
     expect(blocks.map((b) => b.attrs["data-file"])).toEqual([
-      "bundle.json",
       "report.json",
       "proof.json",
       "rows.json",
     ]);
-    expect(blocks.map((b) => b.text)).toEqual(["", "", "", ""]);
+    expect(blocks.map((b) => b.text)).toEqual(["", "", ""]);
   });
 
   test("the policy has no unsafe-inline, no origin, and trusted types", () => {
@@ -112,7 +103,7 @@ describe("plants: each check fails on its fault", () => {
   );
 
   test("a block named by id fails the script check", () => {
-    const planted = html.replace('data-file="bundle.json"', 'id="bundle.json"');
+    const planted = html.replace('data-file="rows.json"', 'id="rows.json"');
     expect(scriptProblems(planted, out)).toEqual(
       expect.arrayContaining([
         "a block with no data-file",
@@ -215,39 +206,33 @@ export default mergeConfig(base, defineConfig({
   }, 120_000);
 });
 
-describe("the bundle that stays inline", () => {
+describe("the data that stays inline", () => {
   const scaled = (rules: number): string => {
-    const doc: Record<string, unknown> = JSON.parse(
-      readFileSync(fixtureFile("bundle"), "utf8"),
+    const doc: { rows: Record<string, Record<string, unknown>[]> } = JSON.parse(
+      readFileSync(
+        fileURLToPath(
+          new URL("../../core/test/fixtures/rows.json", import.meta.url),
+        ),
+        "utf8",
+      ),
     );
-    const first = (key: string): Record<string, unknown> => {
-      const list = doc[key];
-      const one = Array.isArray(list) ? list[0] : undefined;
-      return typeof one === "object" && one !== null
-        ? Object.fromEntries(Object.entries(one))
-        : {};
-    };
-    const rule = first("rules");
-    const binding = first("bindings");
-    delete doc["proof_grid"];
-    doc["rules"] = Array.from({ length: rules }, (_, i) => ({
-      ...rule,
-      id: `part.concern.${i}`,
-    }));
-    doc["bindings"] = Array.from({ length: rules }, (_, i) => ({
-      ...binding,
-      rule: `part.concern.${i}`,
-    }));
+    for (const table of ["rules", "rule-prose", "rule-bindings"]) {
+      const row = doc.rows[table]?.[0];
+      doc.rows[table] = Array.from({ length: rules }, (_, i) => ({
+        ...row,
+        id: `part.concern.${i}`,
+      }));
+    }
     return JSON.stringify(doc);
   };
 
-  test("ten thousand rules without the proof grid stay inline", () => {
+  test("ten thousand rules stay inline", () => {
     expect(inlineDataProblems(scaled(10_000))).toEqual([]);
   });
 
-  test("a bundle over the limit is reported, with the fetched form named", () => {
+  test("rows over the limit are reported, with the forms beside the page named", () => {
     expect(inlineDataProblems(scaled(30_000)).join("\n")).toMatch(
-      /page-inline-data: \d+ bytes over a limit of 8388608: write the fetched form/,
+      /page-inline-data: \d+ bytes over a limit of 8388608: write iframe or element/,
     );
   });
 });

@@ -6,4 +6,4 @@ export {
   AttentionRegion,
   type AttentionRegionProps,
 } from "./attention.tsx";
-export { attentionView, type AttentionView } from "./selectors.ts";
+export { attentionView, type AttentionView } from "./model/selectors.ts";

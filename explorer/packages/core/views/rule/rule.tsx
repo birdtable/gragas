@@ -42,7 +42,7 @@ import {
   type HistoryRow,
   type RuleView,
   type Rows,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./rule.css";
 

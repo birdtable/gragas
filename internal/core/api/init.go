@@ -31,7 +31,7 @@ type Init struct {
 func InitDoc(f model.InitForm, ignore string) Init {
 	d := Init{Schema: InitSchema, Ignore: ignore}
 	if f.Extends != nil || len(f.Imports) > 0 {
-		d.HashNote = "the content hashes were recorded as given and not verified: fetching the parent and the imports comes later"
+		d.HashNote = "the content hashes were recorded as given and not verified: a command that reads the parent or an import holds it to its hash"
 	}
 	return d
 }

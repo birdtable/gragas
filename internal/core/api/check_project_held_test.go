@@ -52,8 +52,8 @@ func heldStates(p model.ProjectCheck) []string {
 // rule a tool holds is counted again, or its finding is lowered.
 func TestCheckCountsARuleTheProjectsOwnCheckHolds(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"Taskfile.yml": "version: '3'\ntasks:\n  check: {cmds: [npm run authz]}\n", "package.json": `{"scripts":{"authz":"node authz.js"}}`}
-	got := heldCheck(t, files, "go.errors.2|npm run authz|Taskfile.yml|check", "go.errors.1|npm run authz|Taskfile.yml|check")
+	files := map[string]string{".husky/pre-commit": "npm run authz\n", "package.json": `{"scripts":{"authz":"node authz.js"}}`}
+	got := heldCheck(t, files, "go.errors.2|npm run authz|.husky/pre-commit|", "go.errors.1|npm run authz|.husky/pre-commit|")
 	if held := got.HeldByOwnCheck(); !slices.Equal(held, []string{"go.errors.2"}) {
 		t.Errorf("held = %v", held)
 	}
@@ -72,19 +72,19 @@ func TestCheckCountsARuleTheProjectsOwnCheckHolds(t *testing.T) {
 // Planted failure: an entry that holds nothing is counted.
 func TestCheckFindsAProjectCheckThatIsNotThere(t *testing.T) {
 	t.Parallel()
-	task := "version: '3'\ntasks:\n  check: {cmds: [npm run authz]}\n"
+	hook := "npm run authz\n"
 	pkg := `{"scripts":{"authz":"node authz.js"}}`
 	for _, c := range []struct {
 		name, entry, why string
 		files            map[string]string
 	}{
-		{"no file", "go.errors.2|npm run authz|Taskfile.yml|check", "there is no Taskfile.yml", map[string]string{}},
-		{"no entry", "go.errors.2|npm run authz|Taskfile.yml|ci", "Taskfile.yml", map[string]string{"Taskfile.yml": task, "package.json": pkg}},
-		{"no command", "go.errors.2|npm run other|Taskfile.yml|check", "does not run", map[string]string{"Taskfile.yml": task, "package.json": pkg}},
+		{"no file", "go.errors.2|npm run authz|.husky/pre-commit|", "there is no .husky/pre-commit", map[string]string{}},
+		{"no entry", "go.errors.2|npm run authz|lefthook.yml|pre-push", "has no hook pre-push", map[string]string{"lefthook.yml": "pre-commit: {}\n", "package.json": pkg}},
+		{"no command", "go.errors.2|npm run other|.husky/pre-commit|", "does not run", map[string]string{".husky/pre-commit": hook, "package.json": pkg}},
 		{"command in a comment", "go.errors.2|make authz|.husky/pre-push|", "does not run", map[string]string{".husky/pre-push": "# make authz\necho\n"}},
-		{"no script", "go.errors.2|npm run authz|Taskfile.yml|check", "authz", map[string]string{"Taskfile.yml": task, "package.json": `{"scripts":{}}`}},
-		{"unknown rule", "go.errors.9|npm run authz|Taskfile.yml|check", "no rule go.errors.9", map[string]string{"Taskfile.yml": task, "package.json": pkg}},
-		{"retired rule", "go.errors.3|npm run authz|Taskfile.yml|check", "retired", map[string]string{"Taskfile.yml": task, "package.json": pkg}},
+		{"no script", "go.errors.2|npm run authz|.husky/pre-commit|", "authz", map[string]string{".husky/pre-commit": hook, "package.json": `{"scripts":{}}`}},
+		{"unknown rule", "go.errors.9|npm run authz|.husky/pre-commit|", "no rule go.errors.9", map[string]string{".husky/pre-commit": hook, "package.json": pkg}},
+		{"retired rule", "go.errors.3|npm run authz|.husky/pre-commit|", "retired", map[string]string{".husky/pre-commit": hook, "package.json": pkg}},
 	} {
 		got := heldCheck(t, c.files, c.entry)
 		f := ofKind(got, model.GateProjectCheckMissing)
@@ -111,11 +111,12 @@ func TestCheckListsAProjectCheckOfARuleNotInPlayAsNotChecked(t *testing.T) {
 
 // TestCheckReadsAProjectChecksFileFromTheRoot: in a project below the root the
 // checks file is the project's and the file it names is the repository's.
-// Planted failure: package.json is read from the project's folder.
+// Planted failure: the hook or package.json is read from the project's folder.
 func TestCheckReadsAProjectChecksFileFromTheRoot(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{
-		"app/" + checksFile: jsonLine(`{"format":1,"checks":[{"rule":"go.errors.2","command":"node authz.js","wired":{"file":"package.json","name":"authz"}}]}`),
+		"app/" + checksFile: jsonLine(`{"format":1,"checks":[{"rule":"go.errors.2","command":"npm run authz","wired":{"file":".husky/pre-commit"}}]}`),
+		".husky/pre-commit": "npm run authz\n",
 		"package.json":      `{"scripts":{"authz":"node authz.js"}}`,
 		"app/package.json":  `{"scripts":{}}`,
 	}

@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import {
-  BundleDocument,
   ChangelogDocument,
   PlanDocument,
   ProposalDocument,
@@ -20,7 +19,6 @@ const examples = fileURLToPath(
 );
 
 const documents: Record<string, z.ZodType> = {
-  bundle: BundleDocument,
   report: ReportDocument,
   changelog: ChangelogDocument,
   sarif: SarifDocument,

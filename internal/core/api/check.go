@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -73,6 +75,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: release.NotAvailable()}
 	if rep.Refused {
 		// There is no book to hold to anything: the finding is the answer.
+		maskBook(rep.names, &out)
 		return out, nil, ctx.Err()
 	}
 	if err := proofFindings(ctx, p, ask, rep, &out); err != nil {
@@ -85,6 +88,7 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 		if err != nil {
 			err = fmt.Errorf("make the refusal: %w", err)
 		}
+		maskBook(rep.names, &out)
 		return out, &r, err
 	}
 	if ask.OpenHistory == nil {
@@ -113,7 +117,35 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 	}
 	out.Gate = append(out.Gate, exported...)
 	out.Validation.Notices = append(out.Validation.Notices, unjudged...)
+	if err := rulebookCitations(ctx, p, ask, rep, &out); err != nil {
+		return out, nil, err
+	}
+	maskBook(rep.names, &out)
 	return out, nil, ctx.Err()
+}
+
+// rulebookCitations adds to out what the rulebook's Markdown files cite that
+// it never issued. Its ids.lock lists every id issued, so a file of rules that
+// did not load hides none; without the file, any finding of the load does, and
+// so does an identity that did not load, since it names the parents.
+func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep BookReport, out *model.RulebookCheck) error {
+	data, err := p.Tree.ReadWithin(ask.Root, join(rep.Dir, format.LockFile), project.MaxToolFile, port.AnyName)
+	if len(rep.Findings) > 0 && (err != nil || rep.Book.Identity.Name == "") {
+		out.Validation.Notices = append(out.Validation.Notices,
+			model.Notice{Msg: "cited rule ids were not checked: the rulebook did not load whole"})
+		return nil
+	}
+	var issued []model.RuleID
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if id := strings.TrimSpace(line); id != "" && !strings.HasPrefix(id, "#") {
+			issued = append(issued, model.RuleID(id))
+		}
+	}
+	found, unread, err := citedRules(ctx, p, citedAsk{root: ask.Root, open: ask.OpenHistory, names: rep.names, book: rep.Book,
+		releases: Releases{Cache: ask.Cache, Contracts: ask.Contracts}}, issued)
+	out.Gate = append(out.Gate, found...)
+	out.Validation.Notices = append(out.Validation.Notices, unread...)
+	return err
 }
 
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and

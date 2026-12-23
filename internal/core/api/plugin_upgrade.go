@@ -134,6 +134,9 @@ func pluginUpgradePlan(p port.Ports, add PluginAddAsk, named bool) (plugins.Upgr
 	if err != nil {
 		return plugins.UpgradePlan{}, fmt.Errorf("find the plugin to upgrade from: %w", err)
 	}
+	if in.Held, err = heldKind(p, add.Ask.Root, in, old); err != nil {
+		return plugins.UpgradePlan{}, err
+	}
 	up := plugins.UpgradeInput{Add: in, Named: named, Old: old}
 	if old != add.Ref {
 		// The old bundle is read from the rulebook's own tree, where the lock
@@ -186,7 +189,7 @@ func newestIn(p port.Ports, src model.Root, source, name string) (string, error)
 }
 
 // upgradeRefusal is err as the refusal a person reads, with the line to type,
-// for the four ways an upgrade is refused before it is planned: a plugin the
+// for the ways an upgrade is refused before it is planned: a plugin the
 // lock does not hold, an older version not named, an installed bundle that is
 // not what its lock entry pins, and a version, in the lock or the source, that
 // is not semver. Any other error is not one.
@@ -198,7 +201,7 @@ func upgradeRefusal(err error, source string, ref model.PluginRef, line func([]s
 		// cleaned as a slash path, and quoted with the rest of the argv by the
 		// command tree's line maker so the line pastes as typed
 		hint = addHint(line, source+"/"+ref.Name+"/"+ref.Version)
-	case errors.Is(err, plugins.ErrNotPinned), errors.Is(err, plugins.ErrOlder), errors.Is(err, plugins.ErrNotSemver):
+	case errors.Is(err, plugins.ErrNotPinned), errors.Is(err, plugins.ErrOlder), errors.Is(err, plugins.ErrNotSemver), errors.Is(err, plugins.ErrOtherKind):
 		// the refusal says what to do (name the version, for an older one or
 		// one not semver), and the next line is no step back to paste
 		hint = "gragas plugin list"

@@ -8,11 +8,11 @@ import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, test } from "vitest";
 import { targetFloor, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { filterRules, rulesOf } from "./selectors.ts";
+import { filterRules, rulesOf } from "./model/selectors.ts";
 import * as stories from "./rules-view.stories.tsx";
 import { fixtureRows } from "./rules-view.fixture.ts";
 import { RulesView, states, type RulesViewProps } from "./rules-view.tsx";
-import type { Filters } from "./filters.ts";
+import type { Filters } from "./model/filters.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {

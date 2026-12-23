@@ -104,7 +104,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err := ctx.Err(); err != nil {
 		return switching{}, err
 	}
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, sa.Start, sa.PinFile)
+	l, err := loadProject(ctx, p, sa.Project.NamesFile, sa.Start, sa.PinFile)
 	if hint, refused := copyHint(err); refused {
 		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), hint: hint, cause: err}
 	}
@@ -114,7 +114,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err := switchable(l, sa); err != nil {
 		return switching{}, err
 	}
-	rec, err := project.ReadRecords(p.Tree, l, project.Names(sa.Project.Files))
+	rec, err := projectRecords(p, sa.Project.NamesFile, l, sa.Project.Files)
 	if err != nil {
 		return switching{}, projectNotReady(err)
 	}

@@ -57,7 +57,7 @@ done, with nothing to do.
 		return s.Exit(s.Withdraw(cmd.Context(), cmd, model.WithdrawRelease{Release: args[0], Reason: reason}, confirm))
 	}
 	c.Flags().StringVar(&reason, "reason", "", "Why it is done, on one line, as the record keeps it")
-	c.Flags().StringVar(&confirm, "confirm", "", "The release again, to write it: a withdrawal is never taken back")
+	c.Flags().StringVar(&confirm, "confirm", "", kit.ConfirmUsage)
 	c.Flags().Bool("apply", false, "Write the files")
 	return c
 }

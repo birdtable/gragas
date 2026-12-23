@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "checks.schema.json",
   "title": "A project's own checks: .gragas/checks.json, the rules a check of the project holds",
-  "description": "gragas reads where each check is wired and runs none. A rule may have several.",
+  "description": "gragas reads where each check is wired and runs none. A check holds its rule only where its failing fails the place that runs it. A rule may have several.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "checks"],
@@ -16,14 +16,14 @@
         "required": ["rule", "command", "wired"],
         "properties": {
           "rule": {"type": "string", "minLength": 1, "description": "The rule the check holds."},
-          "command": {"type": "string", "minLength": 1, "description": "What the project runs, word for word as it is wired."},
+          "command": {"type": "string", "minLength": 1, "description": "What the project runs, word for word as it is wired: at the start of a line, with nothing after it but && and more, and with no || in it."},
           "wired": {
             "type": "object",
             "additionalProperties": false,
             "required": ["file"],
             "properties": {
-              "file": {"type": "string", "minLength": 1, "description": "The file that runs the command: a package.json, a Taskfile, a lefthook file or a hook script."},
-              "name": {"type": "string", "minLength": 1, "description": "The script, task or hook in the file; a hook script has none."}
+              "file": {"type": "string", "minLength": 1, "description": "The file that runs the command: a lefthook file or a hook script in .husky or .githooks, at the root, or a workflow in the root's .github/workflows. A package.json or a Taskfile is read, and holds nothing, since nothing starts what it names."},
+              "name": {"type": "string", "minLength": 1, "description": "The hook in a lefthook file, the job in a workflow (by its id), or the script or task in a package.json or a Taskfile; a hook script has none."}
             }
           }
         }

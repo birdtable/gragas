@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -53,6 +54,27 @@ type SyntaxError struct {
 	// Detail, as for the parser's own errors.
 	Line int
 	err  error
+	// format and args are what Detail was made of, for Said.
+	format string
+	args   []any
+}
+
+// docWord is a word of the document that a Detail writes out as it was read.
+type docWord string
+
+// Said is Detail with say laid on each word of the document it writes out, as
+// the word was read. Detail itself where the error was not made of such parts.
+func (e *SyntaxError) Said(say func(string) string) string {
+	if e.format == "" {
+		return e.Detail
+	}
+	args := slices.Clone(e.args)
+	for i, a := range args {
+		if w, ok := a.(docWord); ok {
+			args[i] = say(string(w))
+		}
+	}
+	return fmt.Errorf(e.format, args...).Error()
 }
 
 func (e *SyntaxError) Error() string { return ErrSyntax.Error() + ": " + e.Detail }
@@ -66,13 +88,14 @@ func (e *SyntaxError) Unwrap() error { return e.err }
 // syntax is a SyntaxError, its detail written as fmt.Errorf writes it.
 func syntax(format string, args ...any) error {
 	inner := fmt.Errorf(format, args...)
-	return &SyntaxError{Detail: inner.Error(), err: errors.Unwrap(inner)}
+	return &SyntaxError{Detail: inner.Error(), err: errors.Unwrap(inner), format: format, args: args}
 }
 
 // syntaxAt is a SyntaxError at line, its detail starting "line <line>: ".
 func syntaxAt(line int, format string, args ...any) error {
-	inner := fmt.Errorf("line %d: "+format, append([]any{line}, args...)...)
-	return &SyntaxError{Detail: inner.Error(), Line: line, err: errors.Unwrap(inner)}
+	format, args = "line %d: "+format, append([]any{line}, args...)
+	inner := fmt.Errorf(format, args...)
+	return &SyntaxError{Detail: inner.Error(), Line: line, err: errors.Unwrap(inner), format: format, args: args}
 }
 
 // ParseYAML reads one YAML document. An empty document is nil.
@@ -263,7 +286,7 @@ func tagged(n *yaml.Node) (any, error) {
 		}
 		return v, nil
 	default:
-		return nil, syntax("line %d: tag %s is not supported", n.Line, n.Tag)
+		return nil, syntax("line %d: tag %s is not supported", n.Line, docWord(n.Tag))
 	}
 }
 

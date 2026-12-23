@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A check wired where git starts nothing, or only under a condition, no longer holds its rule. An entry of `.gragas/checks.json` is `project-check-missing` where it names a `package.json` script or a Taskfile task, a script other than the `pre-commit`, `pre-merge-commit`, `commit-msg` or `pre-push` hook in `.husky` or `.githooks` at the root, or a lefthook run that is skipped or narrowed to some files, or whose file has `extends`, `remotes` or `rc` or stands beside a second lefthook file, and where a task it calls runs only under a condition. To mend one, name the hook or the CI job that runs the command."
+time: 2026-12-22T23:30:00Z

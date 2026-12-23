@@ -599,7 +599,7 @@ func TestAHeldStepInAFolderOfTheMadeOneWritesThatFolderAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{filepath.FromSlash(s.Scratch.Dir), home}; !slices.Equal(h.ReadWrite, want) {
+	if want := []string{filepath.FromSlash(s.Scratch.Dir), filepath.FromSlash(home)}; !slices.Equal(h.ReadWrite, want) {
 		t.Errorf("read-write = %q, want exactly %q", h.ReadWrite, want)
 	}
 	if want := []string{filepath.Dir(real), filepath.FromSlash(s.Scratch.Made), filepath.FromSlash(deps), filepath.FromSlash(above)}; !slices.Equal(h.ReadOnly, want) {

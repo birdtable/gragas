@@ -70,13 +70,13 @@ const MaxReadFiles = plugin.MaxReadFiles
 
 // Features is the one list of features the engine speaks in contract 2:
 // cache-vars, a grant's cache_vars, off-entries, a preset entry switched
-// off, files-read, the fixtures a findings answer says the tool read, preset-files, further preset files, refusal-list, every refusal of a
+// off, files-read, the fixtures a findings answer says the tool read, entry-except, where an entry does not hold, read-names, a read of names alone, preset-files, further preset files, refusal-list, every refusal of a
 // preset in one error, pair-trees, pair_trees, tool-baseline, the manifest's
 // baseline, and waive-rule, {rule} in its waive comment. A request carries it
 // and nothing else does: Open, `plugin test` and `gragas plugin contract
 // --json` read this value, not a copy of it.
 func Features() []string {
-	return []string{plugin.FeatureCacheVars, plugin.FeatureFilesRead, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePresetFiles, plugin.FeatureRefusalList, plugin.FeatureToolBaseline, plugin.FeatureWaiveRule}
+	return []string{plugin.FeatureCacheVars, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePresetFiles, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureToolBaseline, plugin.FeatureWaiveRule}
 }
 
 // RequestError is a request the engine would send that breaks a rule of the
@@ -86,12 +86,12 @@ type RequestError struct {
 	Msg  string
 }
 
-// Error says where, and what is wrong there.
+// Error says where, and what is wrong there, escaped once by Shown.
 func (e *RequestError) Error() string {
 	if e.Path == "" {
-		return "plugin request: the request " + e.Msg
+		return "plugin request: the request " + plugin.Shown(e.Msg)
 	}
-	return "plugin request: " + e.Path + " " + e.Msg
+	return "plugin request: " + e.Path + " " + plugin.Shown(e.Msg)
 }
 
 // Canonical is v in canonical form, RFC 8785 as canon writes it: the bytes a

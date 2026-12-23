@@ -23,6 +23,9 @@ var (
 	pageTyped    = regexp.MustCompile("(?m)(?:^[ \\t]*(?:\\$ )?|`)gragas ([a-z][a-z -]*)")
 )
 
+// unbuilt is a command called not built.
+var unbuilt = regexp.MustCompile(`gragas ([a-z][a-z-]*)(?: [a-z-]+)?(?: \(| is )not built yet`)
+
 // notCommands are the matches that are no command a reader is told to run.
 func notCommands() []string {
 	return []string{
@@ -38,6 +41,11 @@ func sentenceWords() []string {
 
 func unknownCommands(name, text string, typed *regexp.Regexp, reg map[string][]string) []string {
 	var out []string
+	for _, m := range unbuilt.FindAllStringSubmatch(text, -1) {
+		if _, held := reg[m[1]]; held {
+			out = append(out, name+": gragas "+m[1]+": said to be not built, and the tree has it")
+		}
+	}
 	for _, m := range typed.FindAllStringSubmatch(text, -1) {
 		line := strings.Join(m[1:], "")
 		line, _, _ = strings.Cut(line, " -")
@@ -134,7 +142,7 @@ func TestEveryCommandAMessageNamesIsOfTheTree(t *testing.T) {
 func TestTheMessageCommandCheckFiresOnAPlantedBreach(t *testing.T) {
 	t.Parallel()
 	reg := map[string][]string{"check": nil, "rule": {"new"}}
-	for _, s := range []string{"gragas bind", "Write one with `gragas bind`.", "bind a rule with gragas bind", "rebind it: gragas rebind", "run gragas rule drop"} {
+	for _, s := range []string{"gragas bind", "Write one with `gragas bind`.", "bind a rule with gragas bind", "rebind it: gragas rebind", "run gragas rule drop", "change it with gragas check (not built yet)"} {
 		if got := unknownCommands("m", s, messageTyped, reg); len(got) != 1 {
 			t.Errorf("%q: said %q, want one problem", s, got)
 		}

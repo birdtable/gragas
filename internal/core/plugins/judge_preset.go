@@ -35,7 +35,7 @@ func JudgePreset(m plugin.Tool, r plugin.PresetResponse) error {
 	if want == nil {
 		return &plugin.AnswerError{Why: "the manifest names no preset, so there is no file to write"}
 	}
-	named := shownPaths(want)
+	named := strings.Join(want, ", ")
 	switch {
 	case len(r.Files) == 0:
 		return &plugin.AnswerError{Path: "/files", Why: "the answer holds no file, and the manifest declares " + named}
@@ -47,25 +47,16 @@ func JudgePreset(m plugin.Tool, r plugin.PresetResponse) error {
 		at := fmt.Sprintf("/files/%d/path", i)
 		switch {
 		case !slices.Contains(want, f.Path):
-			return &plugin.AnswerError{Path: at, Why: fmt.Sprintf("the file is at %s, and the manifest declares %s: a path is alike byte for byte", plugin.Shown(f.Path), named)}
+			return &plugin.AnswerError{Path: at, Why: fmt.Sprintf("the file is at %s, and the manifest declares %s: a path is alike byte for byte", f.Path, named)}
 		case seen[f.Path]:
-			return &plugin.AnswerError{Path: at, Why: fmt.Sprintf("the file %s is answered twice", plugin.Shown(f.Path))}
+			return &plugin.AnswerError{Path: at, Why: fmt.Sprintf("the file %s is answered twice", f.Path)}
 		}
 		seen[f.Path] = true
 	}
 	for _, p := range want {
 		if !seen[p] {
-			return &plugin.AnswerError{Path: "/files", Why: fmt.Sprintf("the answer holds no file at %s, which the manifest declares", plugin.Shown(p))}
+			return &plugin.AnswerError{Path: "/files", Why: fmt.Sprintf("the answer holds no file at %s, which the manifest declares", p)}
 		}
 	}
 	return nil
-}
-
-// shownPaths is paths as a screen shows them, in one list.
-func shownPaths(paths []string) string {
-	out := make([]string, len(paths))
-	for i, p := range paths {
-		out[i] = plugin.Shown(p)
-	}
-	return strings.Join(out, ", ")
 }

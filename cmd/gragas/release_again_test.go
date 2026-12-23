@@ -20,8 +20,13 @@ import (
 )
 
 // world is the world main makes, over a Tree of its own.
-func world(out port.Terminal, cfg config.Config) port.Ports {
-	return worldOver(&hostfs.Tree{Mounts: cfg.Mounts}, out, cfg)
+// world is main's ports over a Tree the test closes: it holds each folder it
+// opened until then, and Windows removes no folder that is held.
+func world(t testing.TB, out port.Terminal, cfg config.Config) port.Ports {
+	t.Helper()
+	tree := newTree(t)
+	tree.Mounts = cfg.Mounts
+	return worldOver(tree, out, cfg)
 }
 
 // A releaseSource is a git repository whose tags are releases, with the git
@@ -41,12 +46,7 @@ func newReleaseSource(t *testing.T) releaseSource {
 	cfg := lockConfig(t)
 	cfg.CacheDir = filestest.Private(t)
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	s := releaseSource{dir: filepath.Join(filestest.Private(t), "book"), cache: filepath.Join(cfg.CacheDir, config.ReleasesFolder), tree: &hostfs.Tree{}}
-	t.Cleanup(func() {
-		if err := s.tree.Close(); err != nil {
-			t.Errorf("let go of the folders: %v", err)
-		}
-	})
+	s := releaseSource{dir: filepath.Join(filestest.Private(t), "book"), cache: filepath.Join(cfg.CacheDir, config.ReleasesFolder), tree: newTree(t)}
 	if err := os.Mkdir(s.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

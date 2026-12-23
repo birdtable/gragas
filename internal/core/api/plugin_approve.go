@@ -28,12 +28,14 @@ var (
 
 // ShowPlugin is what an approval of the plugin ref names covers, read from its
 // manifest alone. ref is a name, or a name and a version as name@version; a name the lock holds in more than one version needs the
-// version (ErrManyVersions). The bundle is judged first, by pluginbundle.Judge:
+// version (ErrManyVersions). A harness is also held to the places it names in
+// the project at root, read through tree, which a tool's plugin never asks.
+// The bundle is judged first, by pluginbundle.Installable:
 // a bundle that changed since it was locked or whose manifest is refused is
 // that error, and no screen of grants is built for it, so a refused manifest is
 // never shown for a yes. Every text is written by plugin.Shown. A record of
 // approvals that cannot be read is an error, never "not approved".
-func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, root model.Root, ref string) (model.PluginApproval, error) {
+func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root, ref string) (model.PluginApproval, error) {
 	var out model.PluginApproval
 	which, err := pluginRefOf(ctx, b, root, ref)
 	if err != nil {
@@ -43,10 +45,19 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, root model.Ro
 	if err != nil {
 		return out, err
 	}
-	m, err := pluginbundle.Judge(which, bundle)
+	either, err := pluginbundle.Installable(which, bundle)
 	if err != nil {
 		return out, err //nolint:wrapcheck // the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 	}
+	if either.Harness != nil {
+		if out, err = approvalOfHarness(tree, root, *either.Harness); err != nil {
+			return model.PluginApproval{}, err
+		}
+		out.Digest = bundle.Read
+		out.Approved, err = t.Approved(ctx, bundle.Read)
+		return out, err
+	}
+	m := *either.Tool
 	g, err := pluginbundle.GrantsDigest(m)
 	if err != nil {
 		return out, fmt.Errorf("digest the grants: %w", err)
@@ -99,13 +110,14 @@ func linksShown(m modelplugin.Tool) (resolveFrom string, install []string) {
 	return resolveFrom, install
 }
 
-// ApprovePlugin records the approval of the plugin ref names through Trust,
+// PluginApprove records the approval of the plugin ref names through Trust
+// of the ports the run was handed,
 // when digest is the installed bundle's: the bytes the person read are the
 // bytes approved. A digest that is not (ErrDigestGiven) changes nothing, and
 // there is no default: an empty digest is the same refusal. It answers what
 // ShowPlugin does, with Recorded and Approved true.
-func ApprovePlugin(ctx context.Context, b port.Bundles, t port.Trust, root model.Root, ref string, digest model.Digest) (model.PluginApproval, error) {
-	got, err := ShowPlugin(ctx, b, t, root, ref)
+func PluginApprove(ctx context.Context, p port.Ports, root model.Root, ref string, digest model.Digest) (model.PluginApproval, error) {
+	got, err := ShowPlugin(ctx, p.Bundles, p.Trust, p.Tree, root, ref)
 	if err != nil {
 		return got, err
 	}
@@ -115,7 +127,7 @@ func ApprovePlugin(ctx context.Context, b port.Bundles, t port.Trust, root model
 		}
 		return got, fmt.Errorf("%w: it is %s, and %s was given", ErrDigestGiven, got.Digest, modelplugin.Shown(ShownWord(string(digest))))
 	}
-	err = t.Approve(ctx, model.Approval{Digest: got.Digest, Ref: got.Name + "@" + got.Version, Grants: got.GrantsDigest, Held: got.Held})
+	err = p.Trust.Approve(ctx, model.Approval{Digest: got.Digest, Ref: got.Name + "@" + got.Version, Grants: got.GrantsDigest, Held: got.Held})
 	if err != nil {
 		return got, err
 	}
@@ -125,12 +137,7 @@ func ApprovePlugin(ctx context.Context, b port.Bundles, t port.Trust, root model
 
 // PluginApproval is ShowPlugin over the ports the run was handed.
 func PluginApproval(ctx context.Context, p port.Ports, root model.Root, ref string) (model.PluginApproval, error) {
-	return ShowPlugin(ctx, p.Bundles, p.Trust, root, ref)
-}
-
-// PluginApprove is ApprovePlugin over the ports the run was handed.
-func PluginApprove(ctx context.Context, p port.Ports, root model.Root, ref string, digest model.Digest) (model.PluginApproval, error) {
-	return ApprovePlugin(ctx, p.Bundles, p.Trust, root, ref, digest)
+	return ShowPlugin(ctx, p.Bundles, p.Trust, p.Tree, root, ref)
 }
 
 // pluginRefOf finds the one locked plugin ref names.
@@ -198,7 +205,7 @@ func grantOf(p modelplugin.Program) model.PluginGrant {
 // meant, a digest that is not the bundle's, or a bundle the judge refuses. Any
 // other error is a failure: a record or a bundle that could not be read.
 func PluginRefused(err error) bool {
-	for _, target := range []error{ErrNoSuchPlugin, ErrManyVersions, ErrDigestGiven, port.ErrDigest, port.ErrManifest, port.ErrModule, port.ErrContract} {
+	for _, target := range []error{ErrNoSuchPlugin, ErrManyVersions, ErrDigestGiven, port.ErrDigest, port.ErrManifest, port.ErrModule, port.ErrContract, port.ErrFeature} {
 		if errors.Is(err, target) {
 			return true
 		}

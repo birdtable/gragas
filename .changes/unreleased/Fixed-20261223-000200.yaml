@@ -1,0 +1,3 @@
+kind: Fixed
+body: In the `--json` document, a value of the pin quoted back in a refusal has each character a screen does not show, such as a bidi control, written as its escape.
+time: 2026-12-23T00:02:00.000000000Z

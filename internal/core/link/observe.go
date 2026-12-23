@@ -86,11 +86,16 @@ func observeEntry(key string, preset []model.PresetEntry, held []plugin.Entry) m
 		o.Word = model.ObservedAbsent
 	case len(held) > 1:
 		o.Reason = "the effective config holds the entry " + fmt.Sprint(len(held)) + " times, so no one of them is the one that runs"
+	case slices.ContainsFunc(held[0].Except, partial):
+		o.Reason = "a setting of the entry was not read whole, so it has no word"
 	default:
-		o.Word, o.Reason = compare(p.Binding, held[0])
+		o.Word, o.Reason = Judge(p.Binding, held[0], nil, nil)
 	}
 	return o
 }
+
+// partial is whether x was not read whole.
+func partial(x plugin.Except) bool { return x.Partial != nil && *x.Partial }
 
 // aspect is how one part of an entry stands against the preset's: looser,
 // the same, tighter, or unread with the reason.
@@ -105,10 +110,16 @@ const (
 	tighter = 1
 )
 
-// compare is the word for an entry the config holds once, or the reason none
-// can be given.
-func compare(b model.Binding, e plugin.Entry) (model.ObservationWord, string) {
-	aspects := []aspect{severityAspect(b, e), valueAspect(b, e), optionsAspect(b, e)}
+// Judge is the word for an entry against the preset's binding of its key, or
+// the reason none can be given. A value or options that differ are judged by
+// the plugin's rank of them, value's and options', and have no word where it
+// knows no direction; a nil Rank knows none.
+func Judge(b model.Binding, e plugin.Entry, value, options Rank) (model.ObservationWord, string) {
+	aspects := []aspect{
+		severityAspect(b, e),
+		ranked(valueAspect(b, e), value, b.Key, b.Value, plain(e.Value)),
+		ranked(optionsAspect(b, e), options, b.Key, b.Options, plain(e.Options)),
+	}
 	var reason string
 	rank := same
 	for _, x := range aspects {
@@ -130,6 +141,24 @@ func compare(b model.Binding, e plugin.Entry) (model.ObservationWord, string) {
 		return model.ObservedTighter, ""
 	}
 	return model.ObservedAsSet, ""
+}
+
+// ranked is a, or, where a has no word for two values that are both set, what
+// r says of them.
+func ranked(a aspect, r Rank, key string, preset, found any) aspect {
+	if a.reason == "" || empty(preset) || empty(found) {
+		return a
+	}
+	switch rankOf(r, key, preset, found) {
+	case plugin.WordSame:
+		return aspect{}
+	case plugin.WordTighter:
+		return aspect{rank: tighter}
+	case plugin.WordWeaker:
+		return aspect{rank: looser}
+	case plugin.WordUnknown:
+	}
+	return a
 }
 
 // severityAspect is the entry's severity against the preset's. An entry that

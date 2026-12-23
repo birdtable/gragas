@@ -79,6 +79,10 @@ case "${1:-}" in
     # A marked copy says only that it has a manifest, so the manifest's version is held to the tag here.
     manifest=internal/host/assets/explorer-copy/manifest.json
     grep -qxF "  \"version\": \"$TAG\"," "$manifest" || { echo "release-build.sh: $TAG: the explorer's copy is not of $TAG: $manifest says$(grep -m1 '"version"' "$manifest")"; exit 1; }
+    # The page refuses rows of another version than its own, so each packaging's scripts are read for the tag.
+    for p in standalone embed element; do
+      grep -rqF --include='*.js' -- "$TAG" "internal/host/assets/explorer-copy/$p" || { echo "release-build.sh: $TAG: no script of the explorer's $p page holds $TAG"; exit 1; }
+    done
     # The build steps ran over this tree and the module cache, and both are writable. Held before go build:
     # the tree is its commit's, and the modules are go.sum's.
     dirty=$(git status --porcelain)

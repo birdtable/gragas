@@ -85,7 +85,7 @@ func valid(t *testing.T, kind string) []json.RawMessage {
 // of them compiled from the Assets port.
 func TestMainsSchemaPortChecksEveryValidExampleAndRejectsAnUnknownSchema(t *testing.T) {
 	t.Parallel()
-	s := world(nil, config.Config{}).Schema
+	s := world(t, nil, config.Config{}).Schema
 	if s == nil {
 		t.Fatal("main leaves the Schema port empty")
 	}
@@ -111,7 +111,7 @@ func TestMainsSchemaPortChecksEveryValidExampleAndRejectsAnUnknownSchema(t *test
 // nothing else is there.
 func TestTheEmbeddedFormatSchemasAreTheFilesBesideHostAssets(t *testing.T) {
 	t.Parallel()
-	a := world(nil, config.Config{}).Assets
+	a := world(t, nil, config.Config{}).Assets
 	listed, err := a.List(schemaRoot)
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestTheEmbeddedFormatSchemasAreTheFilesBesideHostAssets(t *testing.T) {
 // seeded with the names the Assets port lists, read through the port.
 func TestTheFakeSchemaPortCompilesTheSameNamesAsTheAssetsHold(t *testing.T) {
 	t.Parallel()
-	a := world(nil, config.Config{}).Assets
+	a := world(t, nil, config.Config{}).Assets
 	listed, err := a.List(schemaRoot)
 	if err != nil {
 		t.Fatal(err)

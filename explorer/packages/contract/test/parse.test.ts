@@ -1,14 +1,15 @@
 // What the contract asks of `parse`: the fixture documents parse, a minor's extra
 // field is tolerated and a removed required field is not, a major
 // other than this reader's returns not-ready (naming both versions), and a document with no usable version is an error value.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fixtureDocuments } from "../src/fixtures/index.js";
 import {
-  BundleDocument,
   CONTRACT_VERSION,
   ChangelogDocument,
   RuleMap,
   ReportDocument,
+  documentNames,
   parse,
 } from "../src/main.js";
 
@@ -27,17 +28,19 @@ function fixture(name: string): Record<string, unknown> {
 }
 
 describe("the fixture documents", () => {
-  it("parse: the bundle, both reports, the changelog and the rule map", () => {
-    const bundle = parse(BundleDocument, fixture("bundle"));
-    expect(bundle.status).toBe("ok");
+  it("parse: both reports, the changelog and the rule map", () => {
     for (const name of ["report-clean", "report-weakened"]) {
       expect(parse(ReportDocument, fixture(name)).status).toBe("ok");
     }
-    expect(parse(ChangelogDocument, fixture("changelog")).status).toBe("ok");
-    if (bundle.status !== "ok") return;
-    expect(bundle.contract).toBe(CONTRACT_VERSION);
-    expect(bundle.value.rule_map.length).toBeGreaterThan(0);
-    for (const map of bundle.value.rule_map) {
+    const changelog = parse(ChangelogDocument, fixture("changelog"));
+    expect(changelog.status).toBe("ok");
+    if (changelog.status !== "ok") return;
+    expect(changelog.contract).toBe(CONTRACT_VERSION);
+    // the engine's bundle holds the rule map; the package reads it from there
+    const maps = fixture("bundle")["rule_map"];
+    if (!Array.isArray(maps)) throw new Error("no rule map");
+    expect(maps.length).toBeGreaterThan(0);
+    for (const map of maps) {
       expect(RuleMap.safeParse(map).success).toBe(true);
     }
   });
@@ -71,14 +74,16 @@ describe("a minor's added fields", () => {
 
   it("do not excuse a removed required field", () => {
     const without = Object.fromEntries(
-      Object.entries(fixture("bundle")).filter(([key]) => key !== "released"),
+      Object.entries(fixture("changelog")).filter(
+        ([key]) => key !== "rulebook",
+      ),
     );
     for (const contract of [CONTRACT_VERSION, "2.7"]) {
-      const read = parse(BundleDocument, { ...without, contract });
+      const read = parse(ChangelogDocument, { ...without, contract });
       expect(read.status).toBe("error");
       if (read.status !== "error") continue;
       expect(read.reason).toBe("invalid");
-      expect(read.problems.map((p) => p.path)).toContain("released");
+      expect(read.problems.map((p) => p.path)).toContain("rulebook");
     }
   });
 });
@@ -126,5 +131,22 @@ describe("a document with no usable version", () => {
     expect(read.status).toBe("error");
     if (read.status !== "error") return;
     expect(read.reason).toBe(reason);
+  });
+});
+
+describe("the README", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+
+  it("samples a document the package has", () => {
+    const sampled = [...readme.matchAll(/documents\.(\w+)/g)].map((m) => m[1]);
+    expect(sampled.length).toBeGreaterThan(0);
+    for (const name of sampled) expect(documentNames).toContain(name);
+  });
+
+  it("lists the documents the package has, and no other", () => {
+    const list = /holds the schemas of the\s([^.]+)\./.exec(readme)?.[1] ?? "";
+    expect(list.toLowerCase().split(/,\s*|\s+and\s+/)).toEqual([
+      ...documentNames,
+    ]);
   });
 });

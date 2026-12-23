@@ -70,9 +70,11 @@ beforeAll(() => {
   scratch = realpathSync(mkdtempSync(join(tmpdir(), "explorer-folders-")));
 });
 
+// The folders hold two installed workspaces, many thousands of files: deleting
+// them alone takes more than the default 10 s on a cold machine.
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
-});
+}, 120_000);
 
 // copyFrom puts the workspace's sources into dir, installs and builds there,
 // and returns the copy's files.

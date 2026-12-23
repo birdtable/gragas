@@ -54,3 +54,12 @@ func (x Program) CacheVars() []string {
 // say which fixtures the tool read (FindingsResponse.Read): an answer of such a
 // plugin with ran true holds read, and no other answer does.
 const FeatureFilesRead = "files-read"
+
+// FeatureEntryExcept is the feature a manifest needs for an entry of its
+// entries answer to say where it does not hold (except): the core judges each
+// exception as it judges the entry.
+const FeatureEntryExcept = "entry-except"
+
+// FeatureReadNames is the feature a manifest needs for a read step of its plan
+// to ask for the names of tracked files alone, with no content.
+const FeatureReadNames = "read-names"

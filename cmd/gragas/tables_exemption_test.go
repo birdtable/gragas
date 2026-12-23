@@ -41,7 +41,7 @@ func TestARuleOfTablesExemptedByAPathTagIsLiftedOnlyThere(t *testing.T) {
 			t.Fatal(werr, err)
 		}
 	}
-	w := world(term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
+	w := world(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}

@@ -57,8 +57,11 @@ type reader struct {
 	refused map[string]string
 }
 
+// refuse is a refusal of the file at line. What it quotes of the file's own
+// words is written with each character a screen does not show escaped
+// (model.Shown).
 func (r reader) refuse(line int, format string, args ...any) error {
-	return &FileError{Finding{Path: r.file, Line: line, Msg: fmt.Sprintf(format, args...)}}
+	return &FileError{finding(r.file, line, format, args...)}
 }
 
 // open reads data as one of the project's files at format reads, whose top
@@ -118,11 +121,10 @@ func (f *fields) fail(line int, format string, args ...any) {
 	if line == 0 {
 		line = max(f.m.Line, 1)
 	}
-	msg := fmt.Sprintf(format, args...)
 	if f.what != "" {
-		msg = f.what + ": " + msg
+		format, args = "%s: "+format, append([]any{f.what}, args...)
 	}
-	f.err = f.r.refuse(line, "%s", msg)
+	f.err = f.r.refuse(line, format, args...)
 }
 
 // at is the line of k, or of the mapping when k is not there.

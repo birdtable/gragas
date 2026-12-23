@@ -47,7 +47,7 @@ import {
   type ChangelogView,
   type Filters,
   type ReleaseBlock,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./changelog.css";
 

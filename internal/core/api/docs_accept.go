@@ -30,8 +30,7 @@ func omissionFindings(profile string, m model.RenderingManifest, history []model
 	for _, a := range m.Accepted {
 		switch {
 		case !recordedYes(profile, a, history):
-			out = append(out, model.Finding{Entity: RenderingManifestFile,
-				Msg: "the acceptance of " + strings.Join(a.Fields, ", ") + " has no line in the history that says it, so it accepts nothing"})
+			out = append(out, model.Finding{Entity: RenderingManifestFile, Msg: unrecordedYes(a)})
 		case slices.Equal(a.Fields, now):
 			accepted = true
 		}
@@ -41,6 +40,11 @@ func omissionFindings(profile string, m model.RenderingManifest, history []model
 			Msg: "the profile leaves out " + strings.Join(now, ", ") + ", and the folder has not accepted that"})
 	}
 	return out
+}
+
+// unrecordedYes says an entry of accepted that no line of the history backs.
+func unrecordedYes(a model.Acceptance) string {
+	return "the acceptance of " + strings.Join(a.Fields, ", ") + " has no line in the history that says it, so it accepts nothing"
 }
 
 // recordedYes is whether history holds the yes the entry a claims: the line of

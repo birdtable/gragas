@@ -13,7 +13,7 @@ import (
 // The queries that answer who the rulebook is, each in the order its rows are
 // read.
 const (
-	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, checker_second_reviewer, decision_required FROM rulebook`
+	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, agents_max_file_bytes, checker_second_reviewer, decision_required FROM rulebook`
 	ownersQuery         = `SELECT owner_id, checker_publishers FROM rulebook_owners ORDER BY owner_id`
 	extendsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_extends ORDER BY other_rulebook`
 	importsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_imports ORDER BY other_rulebook`
@@ -29,7 +29,7 @@ const (
 // false.
 func rulebookColumns() (text, numbers, flags []string) {
 	return []string{"kind", "name", "version", "language", "min_engine", "docs_url", "explorer_url", "docs_profile", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
-		[]string{"statement_words", "reasoning_words", "trial_releases", "review_days"},
+		[]string{"statement_words", "reasoning_words", "trial_releases", "review_days", "agents_max_file_bytes"},
 		[]string{"checker_second_reviewer", "decision_required"}
 }
 
@@ -88,6 +88,7 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 		case i < len(texts)+len(numbers):
 			var v int64
 			v, ok = c.(int64)
+			ok = ok || c == nil && name == "agents_max_file_bytes"
 			number[name] = int(v)
 		default:
 			flag[name], ok = c.(bool)
@@ -111,6 +112,9 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 			TrialReleases: number["trial_releases"], ReviewDays: number["review_days"],
 		},
 		Tested: &model.Tested{MinEngine: text["min_engine"]},
+	}
+	if n := number["agents_max_file_bytes"]; n != 0 {
+		id.Settings = &model.AuthoredSettings{AgentsMaxFileBytes: n}
 	}
 	// 0 is the engine's own budget, which an identity without budgets takes
 	if s, r := number["statement_words"], number["reasoning_words"]; s != 0 || r != 0 {

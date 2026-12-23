@@ -1,3 +1,3 @@
-// The fixture bundle the Go side ships and the page's rows made from it, for
-// this view's browser journey; no hand-written document.
-export { bundleOf, rowsOf } from "../../test/rows.ts";
+// The page's rows of the fixture release, for this view's browser journey;
+// no hand-written document.
+export { rowsOf } from "../../test/rows.ts";

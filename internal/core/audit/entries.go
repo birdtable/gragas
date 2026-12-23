@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -53,10 +54,36 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 		return nil, err.Error(), nil
 	}
 	on := make(map[string]bool, len(got.Entries))
+	at := make(map[string]plugin.Entry, len(got.Entries))
+	each := make(map[string][]plugin.Entry, len(got.Entries))
 	for _, e := range got.Entries {
 		on[e.Key] = e.On
+		each[e.Key] = append(each[e.Key], e)
+		// a key held twice keeps each one's exceptions
+		e.Except = append(at[e.Key].Except, e.Except...)
+		at[e.Key] = e
 	}
-	return func(b Binding) string { return judgeEntry(on, c, b) }, "", nil
+	return func(b Binding) string {
+		if e, held := at[b.Key]; held && in.notes != nil {
+			judgeSettings(in, c, b, e, in.notes)
+			// the last one's finding stands; where it holds and an earlier one
+			// does not, no one of them is the one that runs
+			if entryHolds(in, b, e) && slices.ContainsFunc(each[b.Key], func(x plugin.Entry) bool { return !entryHolds(in, b, x) }) {
+				in.notes.Unjudged = append(in.notes.Unjudged, settingSays(c, b, b.Key+" has entries that differ in their setting"))
+			}
+		}
+		return judgeEntry(on, c, b)
+	}, "", nil
+}
+
+// entryHolds is whether e by itself holds b: off where the rulebook binds it off,
+// else on, and neither weaker nor without a word.
+func entryHolds(in Input, b Binding, e plugin.Entry) bool {
+	if b.Off || !e.On || in.Against == nil {
+		return e.On != b.Off
+	}
+	weaker, unjudged := in.Against(b, e)
+	return weaker == "" && unjudged == ""
 }
 
 // judgeEntry is the finding, "" for none, of one binding: an entry at its key

@@ -49,7 +49,7 @@ func ranReading(ctx context.Context, t *testing.T, cfg config.Config, dir string
 	t.Helper()
 	var out, diag bytes.Buffer
 	o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
-	w := world(o, cfg)
+	w := world(t, o, cfg)
 	w.Steps = tools(cfg, 0, nil)
 	host := w.Tree.(*hostfs.Tree)
 	// A run holds its folders until it ends, as the program does until it
@@ -120,7 +120,7 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 // above, which wraps its own, still passes.
 func TestTheStoreMainWiresLoadsOnce(t *testing.T) {
 	t.Parallel()
-	got := world(term.New(term.Options{Out: io.Discard}), lockConfig(t)).Store
+	got := world(t, term.New(term.Options{Out: io.Discard}), lockConfig(t)).Store
 	if want := hoststore.Once(hoststore.New(nil, nil)); fmt.Sprintf("%T", got) != fmt.Sprintf("%T", want) {
 		t.Errorf("the run's store is a %T, want %T", got, want)
 	}

@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 )
 
@@ -29,8 +31,22 @@ type AddInput struct {
 	// Present are the paths of the files already below the version's folder,
 	// plugins/<name>/<version>, whatever the lock says, relative to the root.
 	Present []string
+	// Held is the kind of the plugins of Ref's name the lock holds, as KindOf
+	// names one; "" for none.
+	Held string
 	// Bounds are the sizes a bundle is held to, the reader's own.
 	Bounds pluginbundle.Bounds
+}
+
+// ErrOtherKind is a plugin of a name the lock holds as the other kind.
+var ErrOtherKind = errors.New("one name is one kind in a lock")
+
+// KindOf is the kind of the plugin m is the manifest of, "tool" or "harness".
+func KindOf(m plugin.Manifest) string {
+	if m.Harness != nil {
+		return "harness"
+	}
+	return "tool"
 }
 
 // AddPlan is what PlanAdd decides.
@@ -74,7 +90,8 @@ func PlanAdd(in AddInput) (AddPlan, error) {
 // the steps above, and the lock target replaces the lock as it is.
 func planAdd(in AddInput, drop *model.PluginRef) (AddPlan, error) {
 	bundle := pluginbundle.BundleOf(in.Files)
-	if _, err := pluginbundle.Judge(in.Ref, bundle); err != nil {
+	judged, err := pluginbundle.Installable(in.Ref, bundle)
+	if err != nil {
 		return AddPlan{}, err //nolint:wrapcheck // the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 	}
 	if err := in.Bounds.Holds(in.Files); err != nil {
@@ -99,6 +116,11 @@ func planAdd(in AddInput, drop *model.PluginRef) (AddPlan, error) {
 			return out, nil
 		}
 		return AddPlan{}, fmt.Errorf("%s@%s is locked at %s, and these files are %s: remove it first: %w", in.Ref.Name, in.Ref.Version, entries[i].Digest, out.Digest, fs.ErrExist)
+	}
+	// One name is one kind in a lock, so the newest version of a name and an
+	// upgrade by name never cross kinds.
+	if kind := KindOf(judged); in.Held != "" && in.Held != kind {
+		return AddPlan{}, fmt.Errorf("the lock holds %s as a %s plugin, and these files are a %s plugin of that name: %w", plugin.Shown(in.Ref.Name), in.Held, kind, ErrOtherKind)
 	}
 	folder := pluginbundle.FolderOf(in.Ref)
 	if n := len(in.Present); n > 0 {

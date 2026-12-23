@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/core/contract"
 )
 
 // The TypeScript side. The zod schema is what is generated; the type of each
@@ -21,10 +23,24 @@ const (
 
 func tsFile(file string) string { return TSDir + stem(file) + ".gen.ts" }
 
+// NoZod names the schemas the contract package takes no zod file of, each
+// with its reason. Every other schema makes one.
+func NoZod() map[string]string {
+	return map[string]string{
+		"document-bundle.schema.json": "the explorer's page reads its rows, never the bundle; the document stays the engine's",
+	}
+}
+
+// zodFiles are the schema files that make a zod file.
+func zodFiles(t *tree) []string {
+	skip := NoZod()
+	return slices.DeleteFunc(t.files(), func(f string) bool { return skip[f] != "" })
+}
+
 // tsFiles writes the zod file of every schema file and the index.
 func tsFiles(t *tree, consumers []string) map[string][]byte {
 	out := map[string][]byte{}
-	files := t.files()
+	files := zodFiles(t)
 	for _, file := range files {
 		out[tsFile(file)] = tsFileOf(t, file)
 	}
@@ -37,7 +53,16 @@ func tsFiles(t *tree, consumers []string) map[string][]byte {
 		fmt.Fprintf(&idx, "export * from \"./%s-reads.gen.js\";\n", c)
 	}
 	out[TSDir+"index.ts"] = idx.Bytes()
+	out[TSDir+"version.gen.ts"] = tsVersion()
 	return out
+}
+
+// tsVersion is the contract number this build writes, for the explorer's
+// reader.
+func tsVersion() []byte {
+	v := contract.Current()
+	return fmt.Appendf(nil, "%s\n\nexport const CURRENT_MAJOR = %d;\nexport const CURRENT_MINOR = %d;\n",
+		header("//", "internal/model ContractVersion"), v.Major, v.Minor)
 }
 
 func tsFileOf(t *tree, file string) []byte {

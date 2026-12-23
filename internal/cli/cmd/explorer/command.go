@@ -114,6 +114,13 @@ func run(s kit.Session, got model.ExplorerExport, err error) int {
 // replaced and the old ones that stay.
 func lead(got model.ExplorerExport) []model.Block {
 	var out []model.Block
+	if got.OverInline {
+		keeps := "keeps it beside the page"
+		if got.Report {
+			keeps = "keeps the rows beside the page, and leaves the report out"
+		}
+		out = append(out, model.Note{Text: fmt.Sprintf("The page holds more than %d MiB of data: --packaging iframe or element %s", model.InlineDataLimit>>20, keeps)})
+	}
 	if len(got.Edited) > 0 {
 		out = append(out, model.Heading{Text: "Replaced, though edited by hand"}, model.List{Items: got.Edited})
 	}

@@ -101,17 +101,22 @@ func (r *rankers) reading(id model.RulebookIdentity) *rankers {
 	return r
 }
 
-// of is the Rank of each tool's plugin, over ctx. A tool no plugin serves
-// ranks every pair unknown and is kept, to end the read not ready.
+// of is the Rank of each tool's plugin over a value, over ctx. A tool no plugin
+// serves ranks every pair unknown and is kept, to end the read not ready.
 func (r *rankers) of(ctx context.Context) func(tool string) link.Rank {
+	return r.ofAspect(ctx, plugin.AspectValue)
+}
+
+// ofAspect is of over one aspect of an entry.
+func (r *rankers) ofAspect(ctx context.Context, aspect plugin.Aspect) func(tool string) link.Rank {
 	return func(tool string) link.Rank {
 		return func(key string, preset, found canon.Value) plugin.Word {
-			return r.rank(ctx, tool, key, preset, found)
+			return r.rank(ctx, tool, aspect, key, preset, found)
 		}
 	}
 }
 
-func (r *rankers) rank(ctx context.Context, tool, key string, preset, found canon.Value) plugin.Word {
+func (r *rankers) rank(ctx context.Context, tool string, aspect plugin.Aspect, key string, preset, found canon.Value) plugin.Word {
 	if slices.Contains(r.handWritten, tool) {
 		return plugin.WordUnknown
 	}
@@ -137,7 +142,7 @@ func (r *rankers) rank(ctx context.Context, tool, key string, preset, found cano
 		return plugin.WordUnknown
 	}
 	resp, err := pl.Rank(ctx, plugin.RankRequest{ToolVersion: version,
-		Pairs: []plugin.Pair{{Key: key, Aspect: plugin.AspectValue, Preset: preset, Found: found}}})
+		Pairs: []plugin.Pair{{Key: key, Aspect: aspect, Preset: preset, Found: found}}})
 	if err == nil && len(resp.Words) != 1 {
 		err = fmt.Errorf("it gave %d words for one pair", len(resp.Words))
 	}

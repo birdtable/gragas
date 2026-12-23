@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestTheRefusalOfNoDigestHasNoEmptySlot: no digest given is said so, never
@@ -14,11 +15,11 @@ import (
 func TestTheRefusalOfNoDigestHasNoEmptySlot(t *testing.T) {
 	t.Parallel()
 	w, b := approveWorld(t)
-	_, err := coreapi.ApprovePlugin(context.Background(), b, w.Ports().Trust, "r", "alpha", "")
+	_, err := coreapi.PluginApprove(context.Background(), withBundles(w.Ports(), b), "r", "alpha", "")
 	if err == nil || strings.Contains(err.Error(), "  ") || !strings.Contains(err.Error(), "no digest was given") {
 		t.Errorf("the refusal of no digest = %v, want it to say no digest was given, with no empty slot", err)
 	}
-	_, err = coreapi.ApprovePlugin(context.Background(), b, w.Ports().Trust, "r", "alpha", "sha256:wrong")
+	_, err = coreapi.PluginApprove(context.Background(), withBundles(w.Ports(), b), "r", "alpha", "sha256:wrong")
 	if err == nil || !strings.Contains(err.Error(), "sha256:wrong was given") {
 		t.Errorf("the refusal of a wrong digest = %v, want it to name the one given", err)
 	}
@@ -31,11 +32,11 @@ func TestTheRefusalOfNoDigestHasNoEmptySlot(t *testing.T) {
 func TestApproveRecordsEachGrantByIdAndDigest(t *testing.T) {
 	t.Parallel()
 	w, b := approveWorld(t)
-	shown, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, "r", "alpha")
+	shown, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, nil, "r", "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := coreapi.ApprovePlugin(context.Background(), b, w.Ports().Trust, "r", "alpha", shown.Digest); err != nil {
+	if _, err := coreapi.PluginApprove(context.Background(), withBundles(w.Ports(), b), "r", "alpha", shown.Digest); err != nil {
 		t.Fatal(err)
 	}
 	got := w.Approvals()
@@ -46,4 +47,10 @@ func TestApproveRecordsEachGrantByIdAndDigest(t *testing.T) {
 	if err != nil || prior.Digest != shown.Digest {
 		t.Errorf("Prior(alpha) = %+v, %v, want the approval just made", prior, err)
 	}
+}
+
+// withBundles is p reading its installed plugins from b.
+func withBundles(p port.Ports, b port.Bundles) port.Ports {
+	p.Bundles = b
+	return p
 }

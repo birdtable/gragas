@@ -33,7 +33,6 @@ type unit struct {
 // would have, so it is 0 too. A nested project's folders are no units, and the
 // last answer says which folders those projects are (project.NestedOf).
 func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk) ([]unit, int, project.Nested, error) {
-	tree := p.Tree
 	names := project.Names(ask.Files)
 	if names.Manifest == "" {
 		return []unit{{dir: l.Folder, scope: project.Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}}}, 0, project.Nested{}, nil
@@ -44,12 +43,12 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 	}
 	out := make([]unit, 0, len(dirs)+1)
 	for _, dir := range append([]string{l.Folder}, dirs...) {
-		s, err := project.ScopeOf(tree, l, names, dir)
+		s, err := scopeOf(p, ask.NamesFile, l, names, dir)
 		if err != nil {
 			return nil, 0, nested, fmt.Errorf("the scope of a folder could not be read: %w", err)
 		}
 		if len(s.Widened) > 0 {
-			return nil, 0, nested, &project.FileError{Finding: s.Widened[0]}
+			return nil, 0, nested, maskedRefusal(p.Owned, ask.NamesFile, &project.FileError{Finding: s.Widened[0]})
 		}
 		out = append(out, unit{dir: dir, scope: s})
 	}

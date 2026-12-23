@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -22,12 +21,7 @@ func TestTheSlowestCallIsWrittenWholeThroughTheWriter(t *testing.T) {
 	dir := t.TempDir()
 	report := filepath.Join(dir, "report.json")
 	// The tree lets go of dir before it is removed: Windows refuses to remove a folder held open.
-	tree := &hostfs.Tree{}
-	t.Cleanup(func() {
-		if err := tree.Close(); err != nil {
-			t.Errorf("let go of the folders: %v", err)
-		}
-	})
+	tree := newTree(t)
 	calls := callsOf(tree, "", report)
 	if calls.limit != 0 || calls.done == nil {
 		t.Fatalf("a report stamp gave a limit of %s and done %v; want the product's and a done", calls.limit, calls.done != nil)
@@ -47,7 +41,7 @@ func TestTheSlowestCallIsWrittenWholeThroughTheWriter(t *testing.T) {
 			t.Errorf("after %s's call, the report holds %q, %v; want %q", c.name, b, err, c.want)
 		}
 	}
-	if none := callsOf(&hostfs.Tree{}, "", ""); none.done != nil {
+	if none := callsOf(newTree(t), "", ""); none.done != nil {
 		t.Error("no report stamp gave a done; want none, so the host times no call")
 	}
 	writes := 0

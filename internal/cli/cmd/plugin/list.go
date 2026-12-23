@@ -122,7 +122,11 @@ func plugins(l model.PluginsListing) []model.Block {
 		if r.Approved {
 			yes = "yes"
 		}
-		t.Rows = append(t.Rows, []string{r.Name + "@" + r.Version, r.Tool, yes, string(r.Digest), r.Note})
+		tool := r.Tool
+		if r.Harness {
+			tool = "harness"
+		}
+		t.Rows = append(t.Rows, []string{r.Name + "@" + r.Version, tool, yes, string(r.Digest), r.Note})
 	}
 	return []model.Block{t}
 }

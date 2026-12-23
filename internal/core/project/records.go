@@ -2,7 +2,6 @@ package project
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 
@@ -78,7 +77,7 @@ func beside(tree port.Tree, l Loaded, name string, parse func(file string, data 
 	case errors.Is(err, fs.ErrNotExist):
 		return nil
 	case err != nil:
-		return &FileError{Finding{Path: file, Msg: fmt.Sprintf("cannot be read: %v", err)}}
+		return &FileError{finding(file, 0, "cannot be read: %v", err)}
 	}
 	return parse(file, data)
 }

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -148,7 +149,48 @@ type Runner interface {
 // its For, Round and Have are the engine's to write, whatever in holds there.
 func Entries(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.EntriesResponse, error) {
 	in.For = plugin.ForConfig
-	return read(ctx, p, r, in, p.Entries, entriesRequest)
+	call := func(ctx context.Context, q plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		got, err := p.Entries(ctx, q)
+		if err == nil {
+			err = exceptAsNeeded(p.Manifest(), got)
+		}
+		if err == nil && slices.ContainsFunc(q.Have, func(r plugin.Result) bool { return r.LeftOut != nil }) {
+			notWhole(got)
+		}
+		return got, err
+	}
+	return read(ctx, p, r, in, call, entriesRequest)
+}
+
+// notWhole marks every entry of got with a partial exception: the answer rests
+// on a list of tracked files that was cut, which the core knows of itself, so
+// no entry is taken as whole on the plugin's silence.
+func notWhole(got plugin.EntriesResponse) {
+	partial, at := true, "the list of tracked files the plugin read was cut"
+	for i := range got.Entries {
+		got.Entries[i].Except = append(got.Entries[i].Except, plugin.Except{Partial: &partial, At: &at})
+	}
+}
+
+// exceptAsNeeded holds the except member of an entries answer to the
+// manifest: only a plugin that needs entry-except sends it, and one that does
+// sends it in every entry, so a setting it forgot to read is not taken for an
+// entry that holds everywhere.
+func exceptAsNeeded(m plugin.Tool, got plugin.EntriesResponse) error {
+	needs := slices.Contains(m.Needs, plugin.FeatureEntryExcept)
+	for i, e := range got.Entries {
+		why := ""
+		switch {
+		case needs && e.Except == nil:
+			why = "the manifest's needs names entry-except: every entry says except, [] where there is none"
+		case !needs && e.Except != nil:
+			why = "the manifest's needs does not name entry-except: only a plugin that needs it sends except"
+		}
+		if why != "" {
+			return &plugin.AnswerError{Path: "/ok/entries/" + strconv.Itoa(i) + "/except", Why: why}
+		}
+	}
+	return nil
 }
 
 // Findings reads the findings of a run over fixtures: the rounds with for
@@ -372,6 +414,13 @@ func ask(ctx context.Context, p port.Plugin, in plugin.PlanRequest) (plugin.Plan
 		return fail(Failed, &plugin.AnswerError{Path: "/final", Why: "no steps and not final, so the next plan would be asked the same"})
 	case !plan.Final && in.Round == PlanCalls-1:
 		return fail(Failed, &plugin.LimitError{What: plugin.LimitRounds})
+	}
+	if !slices.Contains(p.Manifest().Needs, plugin.FeatureReadNames) {
+		for i, s := range plan.Steps {
+			if s.Read != nil && s.Read.Names != nil && *s.Read.Names {
+				return fail(Failed, &plugin.AnswerError{Path: "/steps/" + strconv.Itoa(i) + "/names", Why: "the manifest's needs does not name read-names: only a plugin that needs it asks for names alone"})
+			}
+		}
 	}
 	for i, s := range plan.Steps {
 		if (s.Run == nil) == (s.Read == nil) {

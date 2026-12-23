@@ -36,6 +36,8 @@ const (
 	FolderHealth = "health.json"
 	// FolderProof is the release's proof grid.
 	FolderProof = "proof.json"
+	// FolderTrials lists each release that shipped a rule on trial.
+	FolderTrials = "trials.json"
 	// folderPlugins holds plugins/<tool>/<version>/, a plugin's manifest
 	// and module.
 	folderPlugins = "plugins"
@@ -61,6 +63,8 @@ type folderAsk struct {
 	tables bool
 	maps   []release.RuleMap
 	before model.Changelog
+	// trials is the releases that shipped each rule on trial before this one.
+	trials map[model.RuleID][]string
 }
 
 // folderFiles are the files of the release plan names, each at its path in
@@ -99,6 +103,15 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	}
 	grid, err := contract.EncodeGrid(b.Grid)
 	if err := add(FolderProof, grid, err); err != nil {
+		return nil, nil, err
+	}
+	// the bundle lists the rules on trial now; a rule whose trial is over keeps
+	// the releases it had here
+	trials := map[model.RuleID][]string{}
+	maps.Copy(trials, f.trials)
+	maps.Copy(trials, b.TrialShipped)
+	listed, err := contract.EncodeTrials(trials)
+	if err := add(FolderTrials, listed, err); err != nil {
 		return nil, nil, err
 	}
 	for _, m := range f.maps {

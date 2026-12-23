@@ -36,6 +36,8 @@ Not checked
   not run
   gragas counts rules were not checked: none of the rules of
   the part go binds a count key, so the counts did not run
+  cited rule ids were not checked: git's index could not be
+  listed
 
-  findings   7 findings, 0 exempt, 4 not checked
+  findings   7 findings, 0 exempt, 5 not checked
 --- stderr

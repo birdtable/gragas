@@ -1,21 +1,12 @@
-// The terms view's selectors over the rows made from the fixture bundle, in
+// The terms view's selectors over the fixture release's rows, in
 // node: every term with its literal and definition as the rows state them; the
 // rules that use a term joined by id.
-import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
-import { documents, type Bundle } from "../../test/support.ts";
 import { termsUsedBy } from "../../selectors/index.ts";
 import { rowsOf } from "./fixture.ts";
-import { termsView } from "./selectors.ts";
+import { termsView } from "./model/selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
-
-const bundle = fixture();
-const rows = rowsOf(bundle);
+const rows = rowsOf();
 const row = (
   view: ReturnType<typeof termsView>,
   slug: string,
@@ -60,7 +51,7 @@ describe("the rules that use a term", () => {
   const view = termsView(rows);
 
   it("joins by id: a listed rule exists and says the term in its statement or reasoning", () => {
-    const byId = new Map(bundle.rules.map((r) => [r.id, r]));
+    const byId = new Map(rows.rows["rule-prose"].map((r) => [r.id, r]));
     for (const r of view.rows) {
       for (const id of r.usedBy) {
         const rule = byId.get(id);
@@ -89,7 +80,7 @@ describe("the rules that use a term", () => {
 describe("the terms a rule uses (gragas#1685, line 1)", () => {
   it("are the terms whose users name the rule, read from the other side", () => {
     const view = termsView(rows);
-    for (const rule of bundle.rules) {
+    for (const rule of rows.rows.rules) {
       const fromTerms = view.rows
         .filter((r) => r.usedBy.includes(rule.id))
         .map((r) => r.slug);

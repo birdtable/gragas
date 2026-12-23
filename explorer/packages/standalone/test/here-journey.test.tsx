@@ -1,5 +1,5 @@
 // The here view through the shell in a real browser, with
-// the fixture bundle and the weakened fixture report inlined as the page's
+// the fixture release and the weakened fixture report inlined as the page's
 // blocks: the observation counts, the `<` row, the waiver's age, a report from
 // another release, a section the report does not name, the no-report state and
 // a file that is not a report. A console error or an unhandled rejection fails it.
@@ -14,7 +14,7 @@ import bundleText from "../../../../internal/host/assets/contract/fixture/bundle
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import { rowsOf } from "../../core/test/rows.ts";
 import { HereRegion } from "../src/here/here.container.tsx";
-import { openedFrom } from "../src/here/selectors.ts";
+import { openedFrom } from "../src/here/model/selectors.ts";
 import { mount, unmount } from "./app.tsx";
 import type { ReactElement } from "react";
 import type { Root } from "react-dom/client";
@@ -46,7 +46,6 @@ function show(element: ReactElement): void {
 }
 
 function open(report: string = reportText): void {
-  inline("bundle.json", bundleText);
   inline("rows.json", JSON.stringify(rowsOf()));
   inline("report.json", report);
   window.location.hash = "#/here";
@@ -136,7 +135,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-test("a report from another release has a banner and a mark on each row the bundle lacks", async () => {
+test("a report from another release has a banner and a mark on each row the rulebook lacks", async () => {
   open(
     changed((r) => ({
       ...r,
@@ -153,7 +152,7 @@ test("a report from another release has a banner and a mark on each row the bund
   expect(
     document.querySelector('[data-view="here"] [data-part="banner"]')
       ?.textContent,
-  ).toContain("The report is from release 1.1.0; the bundle is 1.2.0.");
+  ).toContain("The report is from release 1.1.0; the rulebook is 1.2.0.");
   const marked = [
     ...document.querySelectorAll('[data-part="here-rule"]'),
   ].filter((r) => r.querySelector('[data-part="here-other-release"]') !== null);

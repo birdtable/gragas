@@ -49,10 +49,7 @@ export const rowsFile = "rows.json";
 /** The file of the suite's report. */
 export const reportFile = "report.json";
 
-/** The files the page asks for: a release's bundle.json is not one. */
-type AskedFile = Exclude<DocumentFile, "bundle.json">;
-
-const nameOf: Record<AskedFile, keyof typeof keys> = {
+const nameOf: Record<DocumentFile, keyof typeof keys> = {
   "report.json": "report",
   "proof.json": "proof",
   "rows.json": "rows",
@@ -75,7 +72,7 @@ const askedFor = new WeakMap<
 >();
 
 function documentQuery<T>(
-  file: AskedFile,
+  file: DocumentFile,
   load: () => Promise<Loaded<T>>,
 ): DocumentQuery<T> {
   const query: DocumentQuery<T> = {

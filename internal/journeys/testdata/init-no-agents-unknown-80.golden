@@ -1,0 +1,8 @@
+$ gragas init --no-agents nosuch --apply --confirm nosuch
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    the lock holds no harness plugin nosuch: it holds none
+    gragas init --kind project --no-agents nosuch
+--- stderr

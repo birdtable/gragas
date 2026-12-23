@@ -34,7 +34,7 @@ import {
   type HereRule,
   type HereView,
   type Opened,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "./here.css";
 
 type Report = z.output<typeof ReportDocument>;

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -484,6 +485,30 @@ func TestAReadStepReadsItsScratch(t *testing.T) {
 	res, err := bind(t, tl, s).Run(t.Context(), 0, 0, plugin.Step{Read: &plugin.Read{Glob: "*.json"}})
 	if err != nil || len(res.Files) != 1 || res.Files[0].Path != "a.json" || stepRuns(tl) != 0 {
 		t.Fatalf("Run(read) = %+v, %v after %d runs; want a.json alone and none", res.Files, err, stepRuns(tl))
+	}
+}
+
+// TestAReadOfNamesGivesPathsAndNoBytes: a read step with names answers the
+// paths its glob matches in the scratch folder, and no file.
+// Planted: the files answered as they are (red).
+func TestAReadOfNamesGivesPathsAndNoBytes(t *testing.T) {
+	t.Parallel()
+	s, tl, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{})
+	filestest.WriteFile(t, s.Scratch.Dir+"/a.json", []byte("{}"))
+	res, err := bind(t, tl, s).Run(t.Context(), 0, 0, plugin.Step{Read: &plugin.Read{Glob: "*.json", Names: new(true)}})
+	if err != nil || len(res.Files) != 0 || len(res.Paths) != 1 || res.Paths[0] != "a.json" {
+		t.Fatalf("Run(read of names) = %+v, %v; want the path of a.json and no file", res, err)
+	}
+	// Past the files a read of content may match, as the empty files one read
+	// of names placed are matched again by the next.
+	for i := range plugin.MaxReadFiles + 1 {
+		filestest.WriteFile(t, s.Scratch.Dir+"/"+strconv.Itoa(i)+".ts", nil)
+	}
+	for range 2 {
+		res, err = bind(t, tl, s).Run(t.Context(), 0, 0, plugin.Step{Read: &plugin.Read{Glob: "*.ts", Names: new(true)}})
+		if err != nil || len(res.Paths) != plugin.MaxReadFiles+1 {
+			t.Fatalf("Run(read of names) = %d paths, %v; want %d", len(res.Paths), err, plugin.MaxReadFiles+1)
+		}
 	}
 }
 

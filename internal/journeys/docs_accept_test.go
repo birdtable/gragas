@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -45,8 +46,36 @@ func accepted(t *testing.T, dir, history string, do func(args ...string) result)
 	write(t, dir, "pages/rendering-manifest.json", replaced(t, manifest, set, "sha256:"+strings.Repeat("0", 64), 1))
 	ends(t, "docs with the entry edited", do(export...), 1, "has no line in the history")
 	write(t, dir, "pages/rendering-manifest.json", manifest)
+
+	// A profile that now leaves out more than was accepted.
+	narrower := replaced(t, read(t, "", "../host/assets/profiles/markdown.json"),
+		`"status": {"place": "body", "column": "rules.status"},`,
+		`"status": {"place": "omitted"},`, 1)
+	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "profiles/markdown.json", narrower)
+	ends(t, "docs with another set left out", do(export...), 1, "leaves out status, type")
+	if err := os.Remove(filepath.Join(dir, "profiles", "markdown.json")); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "docs with the set back", do(export...), 0, "done")
 	lines := strings.Split(strings.TrimSpace(line), "\n")
 	return lines[len(lines)-1]
+}
+
+// checkSaysTheEditedYes changes by hand who said yes in pages/ of dir: check
+// reports the entry as an edited rendering, and ends 1 when told to stop on it.
+func checkSaysTheEditedYes(t *testing.T, dir string, do func(args ...string) result) {
+	t.Helper()
+	manifest := read(t, dir, "pages/rendering-manifest.json")
+	_, entry, _ := strings.Cut(manifest, `"who": "`)
+	who, _, _ := strings.Cut(entry, `"`)
+	write(t, dir, "pages/rendering-manifest.json", replaced(t, manifest, `"who": "`+who, `"who": "someone else`, 1))
+	r := do("check", "--fail-on", "rendering-edited")
+	if r.code != 1 || !strings.Contains(r.stdout, "rendering-edited") || !strings.Contains(r.stdout, "accepts nothing") {
+		t.Errorf("check with the entry edited: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
 }
 
 // Risk: a yes the release or check of a rulebook cannot read, or one that
@@ -78,6 +107,7 @@ func TestDocsAcceptsTheOmissionsOfARulebook(t *testing.T) {
 	commitAll(t, dir, env)
 	ends(t, "check after the yes", run(t, dir, env, "check"), 0, "0 gate findings")
 	ends(t, "release after the yes", run(t, dir, env, "release", "--releases", t.TempDir(), "--apply"), 0, "done")
+	checkSaysTheEditedYes(t, dir, func(args ...string) result { return run(t, dir, env, args...) })
 }
 
 // Risk: a project whose yes is written beside its history, or is lost.
@@ -88,6 +118,8 @@ func TestDocsAcceptsTheOmissionsOfAProject(t *testing.T) {
 	if strings.Contains(line, `"after":{`) {
 		t.Errorf("a project's line holds no lifecycle field:\n%s", line)
 	}
+	commitAll(t, dir, env)
+	checkSaysTheEditedYes(t, dir, func(args ...string) result { return run(t, dir, env, args...) })
 }
 
 // Risk: a profile named by a listed word, said by the accept form.

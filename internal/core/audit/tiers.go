@@ -51,10 +51,15 @@ type Tier struct {
 // (internal/host/assets/audit/tiers.yaml); this package names no tool in it.
 type Tiers struct {
 	Tiers []Tier
+	// InPlay is the files of which one is at the root of a tree the table is held against; none asks every tree.
+	InPlay []string
 	// Hook is the file names a pre-push hook may have, the first that exists
-	// is read; HookCalls is the words its text must carry.
+	// is read; HookCalls is the calls it must run, and HookRuns says whether
+	// its text runs one so that a failure stops the push, and why not where it
+	// only names it: word, raw, is one of its wrapper's that is not known. With no HookRuns no call counts as run.
 	Hook      []string
 	HookCalls []string
+	HookRuns  func(text, call string) (ok bool, why, word string)
 	// Wired is where the check of a project looks for each hook and CI line
 	// init prints, by the hook's tier or "ci": a file, or a folder and a name
 	// pattern.
@@ -101,6 +106,14 @@ type TierInput struct {
 	// pinned module); an address it lacks leaves the include unread, a finding that names it.
 	// go-task itself checks the checksum: when it fetches the file.
 	Remote map[string][]byte
+	// CI answers what the repository's workflows say of a command; nil asks nothing of them.
+	CI func(command string) CIRead
+	// PushHook is what the pre-push hook of a package.json project runs, nil for a project with none: it is
+	// asked of CI where the table is not in play.
+	PushHook *PushRead
+	// Say is a text of the project's as a finding or a row may quote it, "" where it may not; it takes the text
+	// whole, before said cuts it. nil quotes every text as it is.
+	Say func(text string) string
 }
 
 // Declared is one system a repository declares, and the line of its file it is on.
@@ -111,7 +124,9 @@ type Declared struct {
 
 // CheckTiers holds the repository's Taskfile to the tier table. It reads the
 // file and the hook and runs nothing. Its findings are in the order of the
-// table; a repository with no Taskfile gets the one finding that says so.
+// table; a repository with no Taskfile gets the one finding that says so, and
+// one the table is not in play in (InPlay) gets no finding and the row that says
+// so, with the one of its pre-push hook (pushInCI) beside it.
 func CheckTiers(in TierInput) Result {
 	res := Result{Findings: []Finding{}, Exempt: []Exempt{}, NotChecked: []NotChecked{}}
 	var src *Source
@@ -121,6 +136,10 @@ func CheckTiers(in TierInput) Result {
 		}
 	}
 	if src == nil || len(in.Tiers.Tiers) == 0 {
+		return res
+	}
+	if !in.Tiers.PlaysIn(in.Repo) {
+		res.NotChecked = append(append(res.NotChecked, in.Tiers.notInPlay()), pushInCI(in.PushHook, in.CI)...)
 		return res
 	}
 	c := find(in.Repo, *src)
@@ -153,10 +172,50 @@ func CheckTiers(in TierInput) Result {
 	return res
 }
 
+// PlaysIn says the table is held against the tree repo: one of the files of InPlay is at its root, by its exact
+// name. One that is there and cannot be read counts, so a tree is let go only where the file is known not to be there.
+func (t Tiers) PlaysIn(repo fs.FS) bool {
+	if len(t.InPlay) == 0 {
+		return true
+	}
+	listed := names(repo)
+	return slices.ContainsFunc(t.InPlay, func(n string) bool {
+		if listed != nil {
+			return listed[n]
+		}
+		_, err := fs.Stat(repo, n)
+		return !errors.Is(err, fs.ErrNotExist)
+	})
+}
+
+// Cites says a finding of the table can name rule: it is the rule of a kind of finding, of a member or of a member's
+// flag.
+func (t Tiers) Cites(rule string) bool {
+	r := t.Rules
+	return rule != "" && (slices.Contains([]string{r.Tier, r.Order, r.Timeout, r.Background, r.Parallel, r.Hook, r.HookCalls, r.Empty, r.Systems, r.Runs, r.Land}, rule) ||
+		slices.ContainsFunc(t.Tiers, func(tier Tier) bool {
+			return slices.ContainsFunc(tier.Members, func(m Member) bool { return m.Rule == rule || m.FlagRule == rule })
+		}))
+}
+
+// notInPlay is the row of a tree the table is not in play in. It names the rules a project can hold by a check of its
+// own there: the tiers, the limits, the order and the side by side run of their commands, and the hook that calls them.
+// It is Partial, since no tool was left unjudged.
+func (t Tiers) notInPlay() NotChecked {
+	rules := slices.Compact([]string{t.Rules.Tier, t.Rules.Timeout, t.Rules.Background, t.Rules.Order, t.Rules.Parallel, t.Rules.Hook, t.Rules.HookCalls})
+	last := len(rules) - 1
+	said, are := rules[last], " is"
+	if last > 0 {
+		said, are = strings.Join(rules[:last], ", ")+" and "+said, " are"
+	}
+	return NotChecked{Tool: "tiers", Partial: true, Why: "the tier table holds Go members; this tree has no " +
+		strings.Join(t.InPlay, " and no ") + ": " + said + are + " not checked by gragas here"}
+}
+
 // land holds the land job's task to the table: it is there, nothing on it skips it, and its cmds
 // call each tier of Land.Calls, in that order, as a call go-task runs on every host whose failure fails the land
 // job. A tier the land job runs only through deps, or a call with vars, ignore_error, platforms or if, does not
-// count.
+// count. It runs nothing else (landOnly).
 func (t *tierRun) land() {
 	l := t.in.Tiers.Land
 	if l.Task == "" {
@@ -177,6 +236,7 @@ func (t *tierRun) land() {
 		t.add(rule, key, line, "no task "+l.Task+": "+what)
 		return
 	}
+	t.landInCI(rule, key)
 	for _, k := range taskKeys() {
 		if _, ok := task.Get(k); ok {
 			t.add(rule, key+" "+k, task.KeyLine(k), "the task "+l.Task+" has "+k+":, so go-task skips it, runs it on some hosts only or lets it end green without running "+strings.Join(l.Calls, " and "))
@@ -201,6 +261,72 @@ func (t *tierRun) land() {
 			last, lastName = at, want
 		}
 	}
+	t.landOnly(rule, key, task)
+}
+
+// landOnly is a finding for each dep and cmd of the land task that is none of its calls: what only the land job runs
+// is held by no tier, so no push and no full run shows it red.
+func (t *tierRun) landOnly(rule, key string, task *ordered.Map) {
+	for _, k := range []string{"deps", "cmds"} {
+		from := task.KeyLine(k) - 1
+		for _, e := range task.List(k) {
+			all, line := landEntry(e)
+			if line == 0 {
+				line = lineOfText(t.data, from, firstLine(all[0]))
+			}
+			from = line - 1
+			for _, runs := range all {
+				t.landRuns(rule, key, runs, line)
+			}
+		}
+	}
+}
+
+// landRuns is a finding for one thing the land task runs, unless it is one of its calls.
+func (t *tierRun) landRuns(rule, key, runs string, line int) {
+	why := ", which no tier names: put it in a tier"
+	switch {
+	case slices.Contains(t.in.Tiers.Land.Calls, runs):
+		return
+	case runs == "":
+		runs = "an entry with no cmd and no task"
+	case slices.Contains(tierNames(t.in.Tiers), runs):
+		why = ", a tier the land job does not call: it runs " + strings.Join(t.in.Tiers.Land.Calls, " then ")
+	}
+	t.add(rule, key+" "+short(runs), line, "the landing runs "+short(runs)+why)
+}
+
+// landEntry is all an entry of deps or cmds names to run, its task and its command, those under defer too, "" alone
+// where it names none, and its line, 0 for one written as text alone. An entry with more than one is not read as
+// the first of them: which one go-task runs is go-task's to say.
+func landEntry(e any) (runs []string, line int) {
+	if s, ok := e.(string); ok {
+		return []string{s}, 0
+	}
+	m, ok := e.(*ordered.Map)
+	if !ok {
+		return []string{""}, 0
+	}
+	for _, in := range []*ordered.Map{m, m.Sub("defer")} {
+		if in == nil {
+			continue
+		}
+		for _, k := range []string{"task", "cmd", "defer"} {
+			if s := in.Str(k); s != "" {
+				runs = append(runs, s)
+			}
+		}
+	}
+	if len(runs) == 0 {
+		runs = []string{""}
+	}
+	return runs, m.Line
+}
+
+// firstLine is the text up to its first line end.
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
 }
 
 // onEveryHost says a call of the land task carries no key beyond task, silent and timeout, so go-task runs it on
@@ -555,7 +681,7 @@ func (t *tierRun) empty(tier Tier, cmds []command, task *ordered.Map) {
 	}
 }
 
-// hook holds the pre-push hook file: it is there and it calls the pre-push
+// hook holds the pre-push hook file: it is there and it runs the pre-push
 // task.
 func (t *tierRun) hook() {
 	if len(t.in.Tiers.Hook) == 0 {
@@ -575,10 +701,43 @@ func (t *tierRun) hook() {
 				t.addAt(name, t.in.Tiers.Rules.HookCalls, "pre-push hook", 0, "the hook "+name+" does not call the pre-push task: it lacks "+strconv.Quote(w))
 				return
 			}
+			if ran, why := t.hookRuns(string(b), w); !ran {
+				msg := "the hook " + name + " names " + strconv.Quote(w) + " and does not run it so that its failing stops the push"
+				if why != "" {
+					msg += ": " + why
+				}
+				t.addAt(name, t.in.Tiers.Rules.HookCalls, "pre-push hook", 0, msg)
+				return
+			}
 		}
 		return
 	}
 	t.addAt(t.in.Tiers.Hook[0], t.in.Tiers.Rules.Hook, "pre-push hook", 0, "there is no pre-push hook file ("+strings.Join(t.in.Tiers.Hook, ", ")+")")
+}
+
+// hookRuns is HookRuns with its reason in words, the wrapper's word quoted where it may be quoted.
+func (t *tierRun) hookRuns(text, call string) (ok bool, why string) {
+	if t.in.Tiers.HookRuns == nil {
+		return false, ""
+	}
+	ok, why, word := t.in.Tiers.HookRuns(text, call)
+	if word == "" {
+		return ok, why
+	}
+	named := "a word of the wrapper (not shown: it may hold a login)"
+	if said := t.said(word); said != "" {
+		named = "the word " + strconv.Quote(said) + " of the wrapper"
+	}
+	return ok, "gragas does not know " + named + ", which may let a failure pass"
+}
+
+// said is a text of the project's as a finding or a row quotes it, cut to length only once Say has read it whole,
+// and "" where it is not quoted.
+func (t *tierRun) said(text string) string {
+	if t.in.Say != nil {
+		text = t.in.Say(text)
+	}
+	return short(text)
 }
 
 // addAt is add with the file named, for a finding that is not in the Taskfile.

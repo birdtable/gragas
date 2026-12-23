@@ -60,17 +60,6 @@ func anyOnTrial(rules []model.Rule) bool {
 	return slices.ContainsFunc(rules, func(r model.Rule) bool { return r.Status == model.Trial })
 }
 
-// releaseTrials are the releases that shipped each rule of rules on trial, as
-// the bundle of the release c lists them. A release with no bundle lists none,
-// which is said where a rule is on trial.
-func releaseTrials(c releaseContent, rules []model.Rule) model.Trials {
-	out := model.Trials{Releases: c.trials}
-	if c.fromTables && anyOnTrial(rules) {
-		out.NotCounted = trialsUncounted("the pinned release holds no bundle, which is where they are counted")
-	}
-	return out
-}
-
 // bookTrials are the release tags that shipped each rule of book now on trial,
 // in version order, as the gate's trial window counts them
 // (release.TrialShipped). dir is the folder of the rulebook at root. With no

@@ -4,6 +4,8 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/port"
@@ -29,4 +31,27 @@ func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile s
 		return BookReport{}, err
 	}
 	return rep, nil
+}
+
+// bookReady is ErrNotReady when the rulebook the pin names cannot judge the
+// project: it has findings or no rule, lacks a part or a kind the pin names,
+// or a rule of the pinned parts gives a path that is not a glob it reads
+// (globsUnread).
+func bookReady(rep BookReport, l project.Loaded) error {
+	if len(rep.Findings) > 0 {
+		return fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+	}
+	if len(rep.Book.Rules) == 0 {
+		return fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
+	}
+	if lacking := partsLacking(rep.Book, l.Pin.Parts()); len(lacking) > 0 {
+		return fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	if lacking := kindsLacking(rep.Book, l.Pin.Kinds()); len(lacking) > 0 {
+		return fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	if rule, why := globsUnread(rep.Book, l.Pin.Parts()); why != nil {
+		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
+	}
+	return nil
 }

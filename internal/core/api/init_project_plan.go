@@ -84,8 +84,9 @@ func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 }
 
 // projectPlan is the files, those the release places first and the lock last,
-// and the plan for the release got.
-func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing) ([]model.Target, model.Plan, error) {
+// and the plan for the release got. The harnesses of the lock was, and the
+// files written through them, stay: init writes neither.
+func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing, was model.LockRecord) ([]model.Target, model.Plan, error) {
 	var files []model.LockFile
 	var plugins []string
 	for _, e := range got.List.Files {
@@ -96,7 +97,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	lock := model.LockRecord{
 		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
-		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: []model.LockPlugin{},
+		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
 	}
 	targets := slices.Concat(placed.Targets, own)
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
