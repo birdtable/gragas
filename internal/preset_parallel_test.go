@@ -195,7 +195,7 @@ func TestAListedPackageStillHasASerialTest(t *testing.T) {
 	if stale, unlisted := staleSerial([]string{"a", "b"}, "a/x_test.go:3:1: Function TestA missing t.Parallel (paralleltest)\nc/y_test.go:4:1: x (tparallel)\n"); !slices.Equal(stale, []string{"b"}) || !slices.Equal(unlisted, []string{"c"}) {
 		t.Fatalf("the check does not tell a stale package from an unlisted one: %v, %v", stale, unlisted)
 	}
-	cfg, err := os.ReadFile(filepath.Join(root, ".golangci.yml"))
+	cfg, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(repoLintConfig)))
 	if err != nil {
 		t.Fatal(err)
 	}

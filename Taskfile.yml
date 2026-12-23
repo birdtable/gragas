@@ -136,11 +136,13 @@ vars:
   # The module tree go-licenses reads; a plant names its own on the command line (internal/licences_member_test.go).
   LICENCES_TREE: .
   LICENCES_INPUTS: "{{.GO_INPUTS}} {{.LICENCES_FILE}} {{.LICENCES_SOURCES}} 'gate/*-LICENSE' LICENSE"
+  # The lint config the repository's lint runs read. A variable is read in order, so it stands above its users.
+  LINT_CONFIG: .golangci.yml
   # What os-code reads: every Go file of the tree and the allowlist, over the module's own inputs; a test holds the list to the tests it runs.
   # gate/os-api.txt and .golangci.yml are what TestEveryIdentifierThatDiffersBySystemIsDecided reads; the
   # toolchain the census runs is go.mod's, in GO_INPUTS. gate/os-knowledge-allowlist.txt is what the three OS-knowledge
   # tests read, so a change to that list alone runs the member.
-  OS_CODE_INPUTS: "{{.GO_INPUTS}} gate/os-code-allowlist.txt gate/os-api.txt gate/os-knowledge-allowlist.txt .golangci.yml"
+  OS_CODE_INPUTS: "{{.GO_INPUTS}} gate/os-code-allowlist.txt gate/os-api.txt gate/os-knowledge-allowlist.txt {{.LINT_CONFIG}}"
   # What standin reads: every Go file, which holds the stand-in's source and what it imports (the codec, the
   # model, the port) and the host (internal/host/plugin) C24 runs against, the toolchain in go.mod, and the digest the tree holds.
   STANDIN_INPUTS: "{{.GO_INPUTS}} gate/standin.digest"
@@ -148,7 +150,7 @@ vars:
   # C24's two modules: an endless loop ends within the time limit, an allocation loop at the memory limit.
   C24_RUN: ^(TestC24AnEndlessLoopEndsWithinTheTimeLimit|TestC24AnAllocationLoopEndsAtTheMemoryLimit)$
   # What the lint of the diff reads: the Go inputs, the config the lint renders from and the pin of the tool.
-  LINT_INPUTS: "{{.GO_INPUTS}} .golangci.yml lint layers.yaml tools.yaml"
+  LINT_INPUTS: "{{.GO_INPUTS}} {{.LINT_CONFIG}} lint layers.yaml tools.yaml"
   GOFMT_CANARY: testdata/gofmt-canary.go
   # The repository the secret scan reads; a plant names its clone on the command line (internal/secrets_test.go).
   SECRETS_DIR: "{{.ROOT_DIR}}"
@@ -1410,10 +1412,10 @@ tasks:
   lint:
     desc: golangci-lint with .golangci.yml, one run over every file (a test holds that go list leaves none out under any system of the list)
     cmds:
-      - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify"
+      - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify --config {{.LINT_CONFIG}}"
         timeout: 10m
       - cmd: |
-          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners ./... || { echo "lint is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --config {{.LINT_CONFIG}} --allow-parallel-runners ./... || { echo "lint is red" >&2; exit 1; }
         timeout: 10m
 
   # The push's lint: the same one run, reporting only the findings of the
@@ -1422,7 +1424,7 @@ tasks:
   lint-diff:
     desc: golangci-lint with .golangci.yml, one run, of the lines changed since the merge base with origin/main
     cmds:
-      - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify"
+      - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify --config {{.LINT_CONFIG}}"
         timeout: 10m
     deps:
       - task: lint-diff-system
@@ -1444,7 +1446,7 @@ tasks:
         timeout: 1m
         silent: true
       - cmd: |
-          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --allow-parallel-runners --concurrency {{.PUSH_MEMBERS_AT_ONCE}} --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
+          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --config {{.LINT_CONFIG}} --allow-parallel-runners --concurrency {{.PUSH_MEMBERS_AT_ONCE}} --new-from-merge-base origin/main --whole-files ./... || { echo "lint-diff is red" >&2; exit 1; }
         timeout: 10m
 
   test:

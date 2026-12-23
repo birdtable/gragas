@@ -161,7 +161,7 @@ func silentVoids(now, base *ordered.Map) []string {
 // is red and says why.
 func TestNoExclusionSwitchesOffABanSilently(t *testing.T) {
 	t.Parallel()
-	text, why, _ := osListBase(t, root, ".golangci.yml")
+	text, why, _ := osListBase(t, root, repoLintConfig)
 	if why != "" {
 		t.Fatal(why)
 	}
@@ -170,7 +170,7 @@ func TestNoExclusionSwitchesOffABanSilently(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("the lint config at the merge base does not read as a mapping: %v", err)
 	}
-	now := lintDoc(t, ".golangci.yml")
+	now := lintDoc(t, repoLintConfig)
 	if len(configBans(now)) == 0 {
 		t.Fatal("no ban read from the lint config")
 	}
