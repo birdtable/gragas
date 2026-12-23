@@ -253,6 +253,48 @@ func TestACleanRulebookWithAListPassesAndSaysWhatItRead(t *testing.T) {
 	}
 }
 
+// TestALineThatMayNotFindItsNameIsWarnedOfByItsNumber: the run says on stderr
+// what gragas says of such a line, word for word as the list's own reader words
+// it, and nothing of the line; the exit code and stdout are those of the same
+// list without the sign.
+func TestALineThatMayNotFindItsNameIsWarnedOfByItsNumber(t *testing.T) {
+	t.Parallel()
+	const other = "zorb" // the made-up word of the line that is warned of
+	planted := replaced(t, fixture(t), "sources.yaml", "A standard of errors", "A standard of "+standIn())
+	for name, c := range map[string]struct {
+		line  string
+		files map[string]string
+		code  int
+	}{
+		"a tab, and nothing found":          {other + "\tquux", nil, exit.Done},
+		"a sign unseen, and nothing found":  {other + "\u200bquux", nil, exit.Done},
+		"a tab, and another line's finding": {other + "\tquux", planted, exit.Failed},
+		"a sign unseen, and no rulebook":    {other + "\u200bquux", map[string]string{"README.md": "# a repository\n"}, exit.NotReady},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			list := "# made up\n" + hashOf(standIn()) + "\n" + c.line + "\n"
+			names, err := format.ParseNames([]byte(list))
+			if err != nil || len(names.Unsure()) != 1 {
+				t.Fatalf("control: the list warns of %q, %v; want its one line", names.Unsure(), err)
+			}
+			plain := machine{settings: keyed(), lists: listed(strings.ReplaceAll(list, c.line, other+" quux")), files: c.files}
+			code, wantOut, wantErrs := plain.run(t)
+			if code != c.code || strings.Contains(wantErrs, "warning") {
+				t.Fatalf("control: with a plain space: exit %d, err %q; want %d and no warning", code, wantErrs, c.code)
+			}
+			code, out, errs := machine{settings: keyed(), lists: listed(list), files: c.files}.run(t)
+			if want := "gragas-names: warning: " + names.Unsure()[0] + "\n" + wantErrs; code != c.code || out != wantOut || errs != want {
+				t.Errorf("exit %d, out %q, err %q; want %d, %q, %q", code, out, errs, c.code, wantOut, want)
+			}
+			if !strings.Contains(errs, "line 3 of the names file") || strings.Contains(out+errs, other) {
+				t.Errorf("err %q: want the line's number and nothing of the line", errs)
+			}
+			saysNoName(t, out, errs)
+		})
+	}
+}
+
 // TestAListAnotherAccountCanWriteIsRefusedAndTheScanIsRed: the
 // list is read by the owned read alone, so a list it refuses is never read.
 // The list holds the plant the text carries, so a run that read it anyway

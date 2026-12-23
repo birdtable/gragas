@@ -17,6 +17,10 @@
 // prints the file and line and a fixed phrase, never the name, and the load
 // masks every path while a list is held.
 //
+// A line of the list that may not find its name is warned of on stderr by its
+// number, in gragas's own words (coreapi.UnsureNames); the exit code is as it
+// would be without the warning.
+//
 // main is the only place that exits (go.errors.4).
 package main
 
@@ -117,6 +121,9 @@ func check(ctx context.Context, dir string, env Env, out, diag *say.Speaker) int
 	}
 	p, done := env.World(cfg)
 	r, err := load(ctx, p, dir, cfg.NamesFile)
+	for _, w := range coreapi.UnsureNames(p.Owned, cfg.NamesFile) {
+		diag.Text("gragas-names: warning: " + w + "\n")
+	}
 	// The repository is read no more: let go of it before a word is said.
 	if cerr := done(); err == nil && cerr != nil {
 		diag.Text("gragas-names: the repository could not be let go of: " + cerr.Error() + "\n")
