@@ -98,6 +98,22 @@ func TestTheStableTempFolderIsTmpInTheTempFolderOfTheAccount(t *testing.T) {
 	}
 }
 
+// ownHomes makes a temporary folder of the test's own, so no other test's sweep
+// is in its Homes, and answers the variable and the value that the test sets
+// itself, as t.Setenv(ownHomes(t)): paralleltest reads there that the test is
+// not parallel. Where the system reads more than one, the others are set here.
+// A Home that another sweep is still removing is there and has a new time, so a
+// sweep leaves it to that one, and a look finds it.
+func ownHomes(t *testing.T) (name, dir string) {
+	t.Helper()
+	dir = filestest.Private(t)
+	names := configtest.TempNames(t)
+	for _, other := range names[1:] {
+		t.Setenv(other, dir)
+	}
+	return names[0], dir
+}
+
 // TestSweepHomesRemovesTheHomesNoRunHolds: a Home whose run has
 // ended is removed with its hold file, and one a run still holds stays, and so
 // does what RunHome could not have made.
@@ -105,7 +121,7 @@ func TestTheStableTempFolderIsTmpInTheTempFolderOfTheAccount(t *testing.T) {
 // Risk: a sweep that removes a Home a live step is writing in, or one that
 // leaves for good a Home a step could not remove.
 func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
-	t.Parallel() // a sweep leaves every Home a run holds, so it cannot touch another test's
+	t.Setenv(ownHomes(t))
 	held, removeHeld, err := RunHome(nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -132,8 +148,6 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 	if err := os.Chtimes(left, old, old); err != nil {
 		t.Fatal(err)
 	}
-	// Another test's sweep may take the left Home first, so only the Home's
-	// own state is claimed, not the count.
 	if err := SweepHomes(nil, nil, time.Hour); err != nil {
 		t.Fatalf("SweepHomes = %v", err)
 	}
@@ -152,7 +166,7 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 // Risk: a sweep by any gragas step on the machine that removes a pre-push
 // worktree mid-run, because its folder looks like a Home that no run holds.
 func TestAFreshFolderIsNeverSwept(t *testing.T) {
-	t.Parallel() // a sweep leaves every folder that is not an old Home, and meets an old Home another sweep took without an error
+	t.Setenv(ownHomes(t))
 	for _, prefix := range []string{"run-", "run-gragas-"} {
 		if dir, _, err := FreshFolder(nil, nil, prefix); err == nil {
 			t.Errorf("FreshFolder(%q) = %s, want a refusal: a sweep would read it as a Home", prefix, dir)
@@ -371,7 +385,7 @@ func TestARunHomeRemovalLeavesWhatALinkInItPointsAt(t *testing.T) {
 // and no old Home is there after them. Risk: a step fails, and the push
 // with it, for a sweep that did its work.
 func TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError(t *testing.T) {
-	t.Parallel()
+	t.Setenv(ownHomes(t))
 	const homes, sweepers = 12, 4
 	made := make([]string, 0, homes)
 	old := time.Unix(1, 0)
