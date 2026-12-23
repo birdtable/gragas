@@ -12,7 +12,18 @@ var (
 	callGap = regexp.MustCompile(`^[\s,\[\]{}]*$`)
 	// handed is a name that follows the last string and is not one.
 	handed = regexp.MustCompile(`^\s*(\+|,[\s\[]*[A-Za-z_.])`)
+	// goesOn is a sentence after the comma: a word, then a space, then
+	// another word or a quote, which no argument of a call is.
+	goesOn = regexp.MustCompile("^\\s*,\\s*([A-Za-z_]+)[ \t]+([A-Za-z_]+|[\"'`])")
 )
+
+// sentence says whether what follows a quoted name is more of a sentence. A
+// word that a call's argument may start or go on with is not counted as one.
+func sentence(after string) bool {
+	m := goesOn.FindStringSubmatch(after)
+	return m != nil && !slices.Contains([]string{"await", "new", "typeof", "yield"}, m[1]) &&
+		!slices.Contains([]string{"if", "or", "and", "as", "for"}, m[2])
+}
 
 // quoted follows, in a file that is no shell script, a quoted call of a runner:
 // a string that starts with its name, the next word in it or in the strings
@@ -34,7 +45,7 @@ func (r *reach) quoted(text, at string) {
 		if len(args) > 0 && slices.Contains([]string{"run", "run-script"}, args[0]) {
 			args = args[1:]
 		}
-		computed := len(args) == 0 && handed.MatchString(text[end:]) || len(args) == 1 && strings.ContainsAny(args[0], "$%{")
+		computed := len(args) == 0 && handed.MatchString(text[end:]) && !sentence(text[end:]) || len(args) == 1 && strings.ContainsAny(args[0], "$%{")
 		switch {
 		case computed && r.has(name):
 			r.cannot("a line calls " + name + " with a name that is computed")

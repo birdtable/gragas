@@ -322,3 +322,43 @@ func TestProseThatIsReachedTurnsNothingOff(t *testing.T) {
 		t.Errorf("found %v, rows %q", got, why)
 	}
 }
+
+// TestASentenceThatQuotesARunnerTurnsNothingOff: a comma and more words
+// after a runner's quoted name are no call. Risk: a sentence ends the whole
+// check, and a call with a computed name is taken for a sentence.
+func TestASentenceThatQuotesARunnerTurnsNothingOff(t *testing.T) {
+	t.Parallel()
+	row := func(line string) (dead bool, why string) {
+		got, why := scriptRun(nil, flow, runs("cat gate/notes.yaml"), "gate/notes.yaml", line+"\n",
+			"Taskfile.yml", "tasks:\n  y:\n    cmds: [\"true\"]\n", "gate/dead.sh", "true\n")
+		return slices.Contains(got, "gate/dead.sh"), why
+	}
+	for name, line := range map[string]string{
+		"a sentence":    `why: the word "task", and no more`,
+		"in brackets":   `why: a runner ("task", for one) is named`,
+		"after a colon": `why: "task", then the rest`,
+		"in a list":     `- 'task', which runs things`,
+		"in a heading":  "# `task`, the runner",
+		"two on a line": "why: \"task\", not `task`, is meant here",
+	} {
+		if dead, why := row(line); !dead || why != "" {
+			t.Errorf("%s: found %v, rows %q", name, dead, why)
+		}
+	}
+	want := "no script was judged: a line in gate/notes.yaml calls task with a name that is computed"
+	for name, line := range map[string]string{
+		"an argument":        `spawn("task", name)`,
+		"a list":             `run(["task", args.name])`,
+		"a choice":           `call("task", name if ok else other)`,
+		"a default":          `call("task", name or other)`,
+		"an awaited name":    `spawn("task", await pick())`,
+		"a cast":             `spawn("task", name as string)`,
+		"no brackets":        `system "task", name`,
+		"a remark after it":  `run("task", name # the one`,
+		"one word at an end": `why: "task", too.`,
+	} {
+		if _, why := row(line); why != want {
+			t.Errorf("%s: rows %q", name, why)
+		}
+	}
+}
