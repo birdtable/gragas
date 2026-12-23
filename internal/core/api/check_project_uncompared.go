@@ -20,31 +20,22 @@ type uncompared struct {
 }
 
 // uncomparedRules counts b's rules in units. A binding of gragas's own, or one
-// at the review rung, binds no tool here. A rule is compared only where each
-// of its tools has a rung 0 config binding (configBindings); else it counts
-// once, and under each tool that has none.
+// at the review rung, binds no tool here. A rule is compared only where each of
+// its bindings to a tool is a rung 0 config binding (configBindings); else it
+// counts once, and under each tool that has a binding that is not.
 func uncomparedRules(b model.Book, units []unit) uncompared {
 	out := uncompared{byTool: map[string]int{}}
 	for _, r := range b.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
-		var tools []string
-		for _, bd := range r.Bindings {
-			if bd.Tool != "" && bd.Tool != audit.Program && bd.Rung != model.MaxRung && !slices.Contains(tools, bd.Tool) {
-				tools = append(tools, bd.Tool)
-			}
-		}
-		if len(tools) == 0 || !slices.ContainsFunc(units, func(u unit) bool {
+		bound, tools := toolsNotCompared(r)
+		if !bound || !slices.ContainsFunc(units, func(u unit) bool {
 			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
 		}) {
 			continue
 		}
 		out.bound++
-		compared := configBindings(r)
-		tools = slices.DeleteFunc(tools, func(t string) bool {
-			return slices.ContainsFunc(compared, func(c audit.Binding) bool { return c.Tool == t })
-		})
 		if len(tools) == 0 {
 			continue
 		}
@@ -54,6 +45,24 @@ func uncomparedRules(b model.Book, units []unit) uncompared {
 		}
 	}
 	return out
+}
+
+// toolsNotCompared is whether r is bound to a tool at all, and the tools, each
+// once, that have a binding of r no config is compared with.
+func toolsNotCompared(r model.Rule) (bound bool, tools []string) {
+	compared := configBindings(r)
+	for _, bd := range r.Bindings {
+		if bd.Tool == "" || bd.Tool == audit.Program || bd.Rung == model.MaxRung {
+			continue
+		}
+		bound = true
+		// a rung 0 binding with no key is not among them
+		looked := bd.Rung == 0 && slices.ContainsFunc(compared, func(c audit.Binding) bool { return c.Tool == bd.Tool && c.Key == bd.Key })
+		if !looked && !slices.Contains(tools, bd.Tool) {
+			tools = append(tools, bd.Tool)
+		}
+	}
+	return bound, tools
 }
 
 // toolRuleRows are the lines that name no tool and say what of the rules bound

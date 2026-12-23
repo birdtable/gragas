@@ -52,6 +52,10 @@ func TestCheckProjectSaysWhichToolRulesItDidNotCompare(t *testing.T) {
 	}{
 		"every rule compared": {rules: []string{bound("go.errors.1", "", at("task", 0))}},
 		"no rule of a tool":   {rules: []string{bound("go.errors.1", "", at("gragas", 1), at("review", 6))}},
+		"one tool, compared by one of its bindings": {
+			rules: []string{bound("go.errors.1", "", at("task", 0), at("task", 1))},
+			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (task 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and check looks at neither",
+		},
 		"compared by one of its tools": {
 			rules: []string{bound("go.errors.1", "", at("task", 0), at("eslint", 1))},
 			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (eslint 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and check looks at neither",
