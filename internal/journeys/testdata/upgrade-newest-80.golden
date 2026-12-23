@@ -19,6 +19,7 @@ Consumer actions
 
 What is written where
   .gragas/.gitignore: git does not take this machine's state file, state.json
+  .gragas/.gitattributes: git checks out gragas's records with LF line ends
   .gragas/pin.json: release 1.0.0 and its content_hash
   .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
   of each of its files
