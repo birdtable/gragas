@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // These lines are what the names hasher gragas held before hatch's
@@ -138,6 +139,37 @@ func TestANameIsFoundAtTheWordCapAndNotOneOver(t *testing.T) {
 		text := "made by " + strings.ToUpper(strings.Join(c.words, " ")[:1]) + strings.Join(c.words, " ")[1:]
 		if got := n.Find(text); got != c.want {
 			t.Errorf("%s: Find(%q) = %q, want %q", c.name, text, got, c.want)
+		}
+	}
+}
+
+// TestMaskFindsANameAgainstAnEscape: an error's words are escaped where the
+// error is made, as a plugin that does not open is, so a name after a line end
+// or a control character stands against the escape's letters. Mask reads past
+// the escape, once or twice written; Find, which judges what a file holds,
+// does not.
+//
+// Risk: the escape and the name read as one word, and the name is printed.
+// Planted: Mask asks Find alone.
+func TestMaskFindsANameAgainstAnEscape(t *testing.T) {
+	t.Parallel()
+	const name = "zorbquux"
+	const hash = "686869264faf15f92223468b7ace456406cc169c0c12362bc20410dd8c7bbd87"
+	for how, line := range map[string]string{"hash": hash, "pattern": string(rune(92)) + "b" + name + string(rune(92)) + "b"} {
+		names, err := ParseNames([]byte(line + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, before := range []string{"\n", "\t", "\r", "\a", "\x01", "\u202e", "\U000e0001", "\xff", string(rune(92)) + "\n"} {
+			once := plugin.Shown("cannot read:" + before + name)
+			for _, said := range []string{once, plugin.Shown(once)} {
+				if got := names.Mask(said); strings.Contains(got, name) {
+					t.Errorf("%s: Mask(%q) = %q, which says the name", how, said, got)
+				}
+			}
+		}
+		if said := plugin.Shown("cannot read:\n" + name); names.Find(said) != "" {
+			t.Errorf("%s: Find(%q) = %q, want none", how, said, names.Find(said))
 		}
 	}
 }
