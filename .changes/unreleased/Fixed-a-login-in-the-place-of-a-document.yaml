@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas contract validate --sarif` names the document by its last name alone where a folder of its path holds a login, as `user:password@host`. Consumer action: none.'
+time: 2026-12-23T18:45:00Z
