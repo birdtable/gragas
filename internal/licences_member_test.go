@@ -2,6 +2,7 @@ package internal
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,12 +11,40 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 )
 
+// licencesReadNothing is true on a host that is no system of gate/cgo-covered.txt (macOS Intel). The member
+// reads nothing there, so it ends green, and all a test can hold it to is that it says "not run". A host with a
+// row never takes this path: there the plants below are red if nothing was read.
+func licencesReadNothing(t *testing.T) bool {
+	t.Helper()
+	host := hostSystem(t)
+	if _, counted := coveredRows(t)[host]; counted {
+		return false
+	}
+	if out, ok := runTask(t, "licences"); !ok || !strings.Contains(out, "licences: not run:") {
+		t.Errorf("licences on %s: ok %v, want green saying not run\n%s", host, ok, out)
+	}
+	return true
+}
+
+// hostSystem is the host's GOOS/GOARCH, asked as gate/cgo-system.sh asks it.
+func hostSystem(t *testing.T) string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "go", "env", "GOOS", "GOARCH").Output()
+	if err != nil {
+		t.Fatalf("go env: %v", err)
+	}
+	return strings.Join(strings.Fields(string(out)), "/")
+}
+
 // TestTheLicencesMemberIsRedOnAnEmptyListAndOnAListThatFailsTheTree: an empty
 // allowlist made go-licenses fall back to the weaker check and exit 0, and the pinned binary
 // (built -trimpath) took every package for the standard library and checked none. The member
 // reads the list with its exit status, sets GOROOT, and is red when the report lists no known
 // dependency, so each plant is red and the control, the committed list, is green.
 func TestTheLicencesMemberIsRedOnAnEmptyListAndOnAListThatFailsTheTree(t *testing.T) {
+	if licencesReadNothing(t) {
+		return
+	}
 	list := func(body string) string {
 		p := filepath.Join(t.TempDir(), "licences.txt")
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -186,6 +215,9 @@ func plantTree(t *testing.T) string {
 // is green. Where the sources file has rows, it also plants a missing row: one row is left out,
 // and the member is red and names that module.
 func TestAModuleWithNoLicenceAndNoRowIsRed(t *testing.T) {
+	if licencesReadNothing(t) {
+		return
+	}
 	if out, ok := runTask(t, "licences", "LICENCES_TREE="+filepath.ToSlash(plantTree(t))); ok || !strings.Contains(out, "'"+plantedModule+"'") {
 		t.Errorf("a module with no LICENSE and no row: ok %v, want red naming %s\n%s", ok, plantedModule, out)
 	}
