@@ -924,3 +924,5 @@ changes:
     reason: "model.CutWords, a text cut at a length between two words, so a message leaves no part of a word. Internal."
   - step: "319cbe609426942739255a1ea24e9b3f53e3b1a5b26690cfebbd9e86efce410d"
     reason: "model.Refusal gains Advice and AsAdvice: whether its hint is words to act on, and not a line to type. Internal."
+  - step: "3b95858144ff8e67a53608c04a63d9dbcd1251bc8f784e87d5e6805558bf95b6"
+    reason: "model.Digest gains Start, a digest as a message names it, and fixed words for a text that is none. Internal."

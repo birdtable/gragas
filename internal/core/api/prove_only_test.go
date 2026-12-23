@@ -196,12 +196,12 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 	if !reflect.DeepEqual(proveRuns(t, pw), journal) {
 		t.Error("the show journalled")
 	}
-	rows := coreapi.ProofRows(got.Cells, got.Names)
+	rows := coreapi.ProofRows(got.Cells, got.Names, coreapi.SayBeforeCut(nil, ""))
 	if r := rows[0]; r.Rule != "go.errors.1" || !strings.HasPrefix(r.Entry, r.Tool+" source: ") || r.Binding != got.Cells[0].Binding {
 		t.Errorf("the cell's row is %+v, want go.errors.1 named by its entry, the binding kept", r)
 	}
 	gone := "go.errors.9#" + strings.Repeat("ab", 32)
-	if r := coreapi.ProofRows([]model.Cell{{Binding: gone}}, got.Names)[0]; r.Rule != "go.errors.9" || r.Entry != "#abababababab" {
+	if r := coreapi.ProofRows([]model.Cell{{Binding: gone}}, got.Names, coreapi.SayBeforeCut(nil, ""))[0]; r.Rule != "go.errors.9" || r.Entry != "#abababababab" {
 		t.Errorf("a binding the book no longer has is named %q %q, want go.errors.9 #abababababab", r.Rule, r.Entry)
 	}
 }

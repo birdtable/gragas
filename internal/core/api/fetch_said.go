@@ -2,6 +2,8 @@ package coreapi
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -139,12 +141,56 @@ func memberSay(names *format.Names) func(string) string {
 // words is as say gives it.
 func wholeSaid(v any, say func(string) string) any {
 	switch v.(type) {
-	case []any, *ordered.Map:
-		if holdsLoginWord(ordered.Repr(v)) {
+	case []any, *ordered.Map, map[string]any:
+		if apart := wordsOf(v, " : "); wordsTellLogin(apart) || wordsTellLogin(wordsOf(v, ":")) ||
+			slices.ContainsFunc(splitAt(apart, wordGaps), endsAtHost) {
 			return loginNotShown
 		}
 	}
 	return project.MaskedWhole(v, say)
+}
+
+// wordsTellLogin is whether text, the words of a list or a mapping, tells a
+// login. A pattern may hold a ?, a # or an @ and is no address, so
+// model.SecretFault is not asked of the whole: say judges each word by itself.
+func wordsTellLogin(text string) bool {
+	return tellsLogin(text) || slices.ContainsFunc(splitAt(text, wordGaps), saysLogin)
+}
+
+// endsAtHost is whether word has an @ past its first letter with a host after
+// it: the end of a login whose password has a space in it. A bracket opens an
+// address where a digit of one or a colon follows, as it does not in @[^/.
+func endsAtHost(word string) bool {
+	return word != "" && slices.ContainsFunc(strings.Split(word[1:], "@")[1:], func(host string) bool {
+		inner, bracket := strings.CutPrefix(host, "[")
+		return namesHost(host) && (!bracket || strings.IndexAny(inner, "0123456789abcdefABCDEF:") == 0)
+	})
+}
+
+// wordsOf is each word of v, a value a file holds, for a judge of the whole to
+// read, with joint between a key and its value: where the two are one word they
+// may tell a login together, and apart each may tell one alone. The keys of a
+// plain mapping are in sorted order.
+func wordsOf(v any, joint string) string {
+	var words []string
+	pair := func(k string, v any) { words = append(words, k+joint+wordsOf(v, joint)) }
+	switch t := v.(type) {
+	case []any:
+		for _, e := range t {
+			words = append(words, wordsOf(e, joint))
+		}
+	case *ordered.Map:
+		for _, k := range t.Keys() {
+			pair(k, t.Val(k))
+		}
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(t)) {
+			pair(k, t[k])
+		}
+	default:
+		return fmt.Sprint(v)
+	}
+	return strings.Join(words, " ")
 }
 
 // refusedSaid is a new refusal of e's cause in the words say gives: each word

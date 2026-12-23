@@ -195,13 +195,9 @@ func shownWiring(mask func(string) string, line string) string {
 	return line
 }
 
-// SaidWiring is w as it may be said. A list that cannot be read leaves w as it
-// is: nothing of such a run is said.
-func SaidWiring(owned port.Owned, namesFile string, w model.ProjectWiring) model.ProjectWiring {
-	mask, err := MaskWords(owned, namesFile)
-	if err != nil {
-		return w
-	}
+// SaidWiring is w as it may be said under mask, which says its lines too
+// (MaskWords): one read of the list holds a line back and hides the names in the rest.
+func SaidWiring(mask func(string) string, w model.ProjectWiring) model.ProjectWiring {
 	w.Lines = slices.Clone(w.Lines)
 	for i := range w.Lines {
 		w.Lines[i].Text = shownWiring(mask, w.Lines[i].Text)

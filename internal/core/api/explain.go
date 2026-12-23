@@ -139,7 +139,7 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 	if !ok {
 		return model.Explained{}, &UnknownRule{Asked: asked}
 	}
-	return withDemotions(l.book, withCells(l, out), ask.Words), nil
+	return explainedSaid(withDemotions(l.book, withCells(l, out), ask.Words)), nil
 }
 
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
@@ -155,7 +155,7 @@ func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key 
 	if err != nil {
 		return model.Explained{}, err
 	}
-	return withDemotions(l.book, withCells(l, link.ExplainEntry(l.book, l.grid, l.held, l.shipped, tool, key)), ask.Words), nil
+	return explainedSaid(withDemotions(l.book, withCells(l, link.ExplainEntry(l.book, l.grid, l.held, l.shipped, tool, key)), ask.Words)), nil
 }
 
 // withCells gives each binding of e the grid's cells of it and the tested

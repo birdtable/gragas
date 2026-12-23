@@ -17,13 +17,13 @@ func restartOfBase(in GateIn, r HistoryEntry) []model.GateFinding {
 	if r.Restarts == last {
 		return nil
 	}
-	base := "the merge base's last entry is " + short(last)
+	base := "the merge base's last entry is " + last.Start()
 	if last == "" {
 		base = "the merge base has no history"
 	}
 	return []model.GateFinding{gateFinding(model.GateRewritten, in.HistoryFile, r.Line, "history:"+in.HistoryFile,
 		fmt.Sprintf("line %d of %s begins the history again at a restart that names the entry %s, and %s: a restart replaces the history of the merge base, and names its last entry",
-			r.Line, in.HistoryFile, short(r.Restarts), base),
+			r.Line, in.HistoryFile, r.Restarts.Start(), base),
 		"put back the merge base's lines as they are")}
 }
 
@@ -59,16 +59,6 @@ func restartedSince(in GateIn, now Chain, since []HistoryEntry) (model.GateFindi
 	}
 	return gateFinding(model.GateRestarted, in.HistoryFile, 1, "history:"+in.HistoryFile,
 		fmt.Sprintf("%s begins its history again at a restart (%s, %q) since this branch was made: the branch's %s holds lines %s no longer has",
-			in.TipRef, short(tip.Digest), tip.Reason, in.HistoryFile, in.TipRef),
+			in.TipRef, tip.Digest.Start(), in.text(tip.Reason), in.HistoryFile, in.TipRef),
 		fix), true
-}
-
-// short is a digest as a finding names it: its algorithm and first twelve
-// hex digits.
-func short(d model.Digest) string {
-	s := string(d)
-	if i := strings.IndexByte(s, ':'); i >= 0 && len(s) > i+13 {
-		return s[:i+13]
-	}
-	return s
 }

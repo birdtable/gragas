@@ -128,7 +128,7 @@ func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (mod
 		return out, nil, err
 	}
 	p.History = h
-	in, ref, err := gateIn(ctx, p, ask, &out)
+	in, ref, err := gateIn(ctx, p, ask, say, &out)
 	if ref != nil || err != nil {
 		// Reading a book quotes its rows, which may hold a listed name.
 		return out, ref, MaskRefusal(p.Owned, ask.NamesFile, err)
@@ -176,24 +176,25 @@ func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep Book
 
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
 // at the merge base, each commit since judged, and the releases.
-func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
+func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) string, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
+	in := release.GateIn{Say: say}
 	base, err := p.History.Base(ctx, ask.Root, ask.BaseRef, "HEAD")
 	if r, ok := gitRefusal(err, ask.BaseRef); ok {
-		return release.GateIn{}, r, nil
+		return in, r, nil
 	}
 	if err != nil {
-		return release.GateIn{}, nil, err
+		return in, nil, err
 	}
 	out.Base = base
 	head, err := newRevTree(ctx, p.Tree, p.History, ask.Root, "HEAD", false)
 	if err != nil {
-		return release.GateIn{}, nil, err
+		return in, nil, err
 	}
 	at, err := newRevTree(ctx, p.Tree, p.History, ask.Root, base, false)
 	if err != nil {
-		return release.GateIn{}, nil, err
+		return in, nil, err
 	}
-	in, now, ref, err := gateBooks(ctx, p, ask, sides{at: at, head: head, base: base}, out)
+	now, ref, err := gateBooks(ctx, p, ask, sides{at: at, head: head, base: base}, &in, out)
 	if ref != nil || err != nil || in.Gone != "" {
 		return in, ref, err
 	}

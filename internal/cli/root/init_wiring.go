@@ -62,11 +62,16 @@ func blockLine(behind []string, file string) string {
 }
 
 // sayProjectWiring holds w as the run's document and says its lines, in the
-// order of the value. A line the names mask would change is not given.
+// order of the value. A line the names mask would change is not given. The list
+// is read once for both; where it cannot be read no line is said (sayThrough), and w
+// is held as it is: nothing of such a run is given.
 func (s *session) sayProjectWiring(w model.ProjectWiring) {
-	w = coreapi.SaidWiring(s.p.World.Owned, s.p.Config.NamesFile, w)
+	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if unread == nil {
+		w = coreapi.SaidWiring(mask, w)
+	}
 	s.data = w
-	s.sayReport(wiringBlock(w)...)
+	s.sayThrough(mask, unread, wiringBlock(w))
 }
 
 // wiringBlock is the lines said for w: a head, then per wiring line its

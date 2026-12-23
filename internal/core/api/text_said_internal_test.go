@@ -156,7 +156,7 @@ func TestAReasonAndANoteSayNoLogin(t *testing.T) {
 	cell.Reason = loginIn
 	for what, said := range map[string]string{
 		"an age":        string(aged[0].Reason),
-		"a cell's row":  ProofRows([]model.Cell{cell}, nil)[0].Reason,
+		"a cell's row":  ProofRows([]model.Cell{cell}, nil, sayNoLogin)[0].Reason,
 		"a list's note": listNote("a.json", "not read: ", loginIn)(asIs),
 	} {
 		if strings.Contains(said, "zq12pw") || !strings.Contains(said, loginNotShown) {
@@ -184,6 +184,29 @@ func TestWhatAProofSaysHoldsNoLogin(t *testing.T) {
 	}
 	if was.PairFindings[0] != loginIn || was.Unconfigured[0] != loginIn || was.Missing["lint-a"] != loginIn || was.Findings[0].Msg != loginIn {
 		t.Errorf("the proof itself changed: %+v", was)
+	}
+}
+
+// TestAnEntryIsSaidWithoutTheLoginOfItsKey: a binding's entry, as prove names
+// it, holds no login of its key, and a key that names a package by its version,
+// or holds no login, is said as it is.
+//
+// Risk: a password of a rule file on a screen, or an entry nobody can find.
+func TestAnEntryIsSaidWithoutTheLoginOfItsKey(t *testing.T) {
+	t.Parallel()
+	for key, want := range map[string]string{
+		"from someone:zq12pw@host.example": "from " + loginNotShown,
+		"wrap-errors":                      "wrap-errors",
+		"lint-a@1.2.3":                     "lint-a@1.2.3",
+		"@scope/lint-a@1.2.3":              "@scope/lint-a@1.2.3",
+		"no import of lint-a@1.2.3":        "no import of lint-a@1.2.3",
+	} {
+		b := model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: key}
+		book := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Bindings: []model.Binding{b}}}}
+		got := proofNames(book)[proof.BindingText(b.Ref("go.errors.1"))]
+		if want = "lint-a source: " + want; got.Entry != want || entryOf(b) != want {
+			t.Errorf("the entry of %q is %q and %q, want %q", key, got.Entry, entryOf(b), want)
+		}
 	}
 }
 
@@ -261,6 +284,34 @@ func TestNoSARIFSaysALoginInAPlace(t *testing.T) {
 		}
 		if said := string(data); strings.Contains(said, "zq12pw") || strings.Contains(said, "someone") || !strings.Contains(said, "hold") {
 			t.Errorf("%s: the login is said, or none is said to be hidden:\n%s", name, said)
+		}
+	}
+}
+
+// TestARowOfTheGridIsItsCellWithNoLogin: a cell's row holds the cell's own words
+// byte for byte, and with a login in one of them the others stay. A binding is
+// named by its text as the grid holds it, and a login in one is not shown.
+//
+// Risk: a row nobody finds again, or a part of a password.
+func TestARowOfTheGridIsItsCellWithNoLogin(t *testing.T) {
+	t.Parallel()
+	const login = "someone:zq12pw@host.example"
+	names := map[string]ProofName{"go.errors.1#ab": {Rule: "go.errors.1", Entry: "lint-a source: x"}, login + "#ab": {Rule: "go.errors.2", Entry: "lint-a source: y"}}
+	for name, c := range map[string]struct {
+		cell model.Cell
+		want ProofCellRow
+	}{
+		"plain words": {model.Cell{Binding: "go.errors.1#ab", Tool: "lint-a@1.2.3", ToolVersion: "npm:lint-a@1.2.3", Result: model.TruthPass, Rung: 1},
+			ProofCellRow{Binding: "go.errors.1#ab", Rule: "go.errors.1", Entry: "lint-a source: x", Tool: "lint-a@1.2.3", ToolVersion: "npm:lint-a@1.2.3", Result: "pass", Rung: 1}},
+		"a binding the book has not": {model.Cell{Binding: "go.errors.9#0123456789abcdef", Tool: "lint-a", ToolVersion: "2.5.0"},
+			ProofCellRow{Binding: "go.errors.9#0123456789abcdef", Rule: "go.errors.9", Entry: "#0123456789ab", Tool: "lint-a", ToolVersion: "2.5.0"}},
+		"a login in a binding the book has": {model.Cell{Binding: login + "#ab", Tool: "lint-a", ToolVersion: "2.5.0"},
+			ProofCellRow{Binding: loginNotShown, Rule: "go.errors.2", Entry: "lint-a source: y", Tool: "lint-a", ToolVersion: "2.5.0"}},
+		"a login in a binding the book has not": {model.Cell{Binding: "go.errors.9#" + login, Tool: login, ToolVersion: "2.5.0"},
+			ProofCellRow{Binding: loginNotShown, Rule: loginNotShown, Entry: "#", Tool: loginNotShown, ToolVersion: "2.5.0"}},
+	} {
+		if got := ProofRows([]model.Cell{c.cell}, names, sayNoLogin)[0]; got != c.want {
+			t.Errorf("%s:\n%+v\nwant\n%+v", name, got, c.want)
 		}
 	}
 }

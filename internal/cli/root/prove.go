@@ -45,9 +45,14 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 	if err != nil {
 		return s.proveFailed(c, err)
 	}
-	s.data = coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
-		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Unsaid: got.Unsaid, NotRun: s.notRun(got), Proposal: proposalOf(got.Proposal)}
+	s.data = s.proveReport(got)
 	return s.proveEnded(c, req, got)
+}
+
+// proveReport is what the run came to as the document gives it.
+func (s *session) proveReport(got coreapi.Proved) coreapi.ProofReport {
+	return coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
+		Unserved: eachWithoutLogins(got.Unserved, s.noLogin()), Cells: s.proofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Unsaid: got.Unsaid, NotRun: s.notRun(got), Proposal: proposalOf(got.Proposal)}
 }
 
 // proveEnded draws what the run came to and ends it.
@@ -67,7 +72,7 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 		return s.reported(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
 	}
 	lead := s.proveLead(got)
-	lead = append(lead, proveTable(coreapi.ProofRows(got.Cells, got.Names))...)
+	lead = append(lead, proveTable(s.proofRows(got.Cells, got.Names))...)
 	what := fmt.Sprintf("%s run, %s kept", model.Plural(got.Run, "case"), model.Plural(got.Kept, "cell"))
 	switch {
 	case got.Wrote:
@@ -111,7 +116,7 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 // proveLead is what the plan and the end of a run each say first: the linked
 // tools, the raised examples and the tools this machine cannot run.
 func (s *session) proveLead(got coreapi.Proved) []model.Block {
-	return slices.Concat(s.linked(got), raisedNotes(got), alongside(got), s.unserved(got), unconfigured(got))
+	return slices.Concat(s.linked(got), raisedNotes(got, s.noLogin()), alongside(got), s.unserved(got), unconfigured(got))
 }
 
 // alongside notes the cases of rules the person did not name that the plan
@@ -187,9 +192,25 @@ func unlistedNote(l model.ProveLink) string {
 		"and --level isolated runs them without one, for a rulebook you trust"
 }
 
+// noLogin hides each login in a text, and no listed name: the report's own mask
+// does that after it.
+func (s *session) noLogin() func(string) string {
+	return coreapi.SayBeforeCut(s.p.World.Owned, "")
+}
+
+// eachWithoutLogins is a copy of words, each as say lets it be said.
+func eachWithoutLogins(words []string, say func(string) string) []string {
+	out := slices.Clone(words)
+	for i, word := range out {
+		out[i] = say(word)
+	}
+	return out
+}
+
 // raisedNotes notes, once, each example run at the sandboxed level for its
-// name.
-func raisedNotes(got coreapi.Proved) []model.Block {
+// name. They are told apart by the path as it is, and drawn as say lets it be
+// said, so two paths that are hidden stay two notes.
+func raisedNotes(got coreapi.Proved, say func(string) string) []model.Block {
 	var out []model.Block
 	told := map[[2]string]bool{}
 	for _, c := range got.Planned {
@@ -197,7 +218,7 @@ func raisedNotes(got coreapi.Proved) []model.Block {
 			continue
 		}
 		told[[2]string{c.Tool, c.Raised}] = true
-		out = append(out, model.Note{Text: c.Tool + ": the example at " + c.Raised + " has the name of a config file the tool runs as code, so it is run at the sandboxed level"})
+		out = append(out, model.Note{Text: c.Tool + ": the example at " + say(c.Raised) + " has the name of a config file the tool runs as code, so it is run at the sandboxed level"})
 	}
 	return out
 }
@@ -207,8 +228,9 @@ func raisedNotes(got coreapi.Proved) []model.Block {
 // needs a sandbox.
 func (s *session) unserved(got coreapi.Proved) []model.Block {
 	var out []model.Block
+	say := s.noLogin()
 	for _, t := range got.Unserved {
-		out = append(out, model.Note{Text: t + ": " + unservedWhy(got, t)})
+		out = append(out, model.Note{Text: say(t + ": " + unservedWhy(got, t))})
 	}
 	return out
 }
@@ -225,17 +247,18 @@ func unservedWhy(got coreapi.Proved, t string) string {
 	return why + ", so its cells are kept as they stand"
 }
 
-// notRun is the tools not run as the document lists them, each reason with
-// the names of the list hidden. A list that cannot be read hides nothing, so
-// no reason is given: the run's ending says why the list was not used.
+// notRun is the tools not run as the document lists them, each tool and reason
+// with its logins and the names of the list hidden. A list that cannot be read
+// hides nothing, so no tool is listed: the run's ending says why the list was
+// not used.
 func (s *session) notRun(got coreapi.Proved) []coreapi.ProofUnrun {
-	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	mask, err := coreapi.MaskEnding(s.p.World.Owned, s.p.Config.NamesFile)
 	if err != nil {
 		return nil
 	}
 	var out []coreapi.ProofUnrun
 	for _, t := range got.Unserved {
-		out = append(out, coreapi.ProofUnrun{Tool: t, Reason: mask(unservedWhy(got, t))})
+		out = append(out, coreapi.ProofUnrun{Tool: mask(t), Reason: mask(unservedWhy(got, t))})
 	}
 	return out
 }
@@ -247,7 +270,7 @@ func (s *session) proveShow(ctx context.Context, root model.Root) int {
 	if err != nil {
 		return s.proveNotReady(err)
 	}
-	s.data = coreapi.ProofReport{File: shown.File, Show: true, Cells: coreapi.ProofRows(shown.Cells, shown.Names), Findings: append([]model.GateFinding{}, shown.Findings...)}
+	s.data = coreapi.ProofReport{File: shown.File, Show: true, Cells: s.proofRows(shown.Cells, shown.Names), Findings: append([]model.GateFinding{}, shown.Findings...)}
 	// no plugin is opened here, so a pass may be of other inputs: say so
 	age := ""
 	if shown.Unaged {
@@ -257,10 +280,15 @@ func (s *session) proveShow(ctx context.Context, root model.Root) int {
 	case !shown.Exists:
 		return s.end(ending{word: model.NotReady, what: shown.Why + " (" + shown.File + ")", next: "gragas prove --apply"})
 	case shown.Word == model.Findings:
-		lead := append(proveTable(coreapi.ProofRows(shown.Cells, shown.Names)), proofFindings(shown.Findings)...)
+		lead := append(proveTable(s.proofRows(shown.Cells, shown.Names)), proofFindings(shown.Findings)...)
 		return s.reported(ending{word: model.Findings, what: shown.Why + " in " + shown.File + age, next: "gragas prove --apply"}, lead...)
 	}
-	return s.reported(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File) + age}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+	return s.reported(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File) + age}, proveTable(s.proofRows(shown.Cells, shown.Names))...)
+}
+
+// proofRows is cells as the run may say them, named by names.
+func (s *session) proofRows(cells []model.Cell, names map[string]coreapi.ProofName) []coreapi.ProofCellRow {
+	return coreapi.ProofRows(cells, names, s.releases(false, "").Say)
 }
 
 // proveTable is the grid's cells, a row each: the binding by its rule and

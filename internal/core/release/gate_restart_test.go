@@ -131,3 +131,39 @@ func TestTheRestartedFindingSaysACommandAsItIsTold(t *testing.T) {
 		t.Errorf("the fix %+v; want the first command in words and the second as it is", got)
 	}
 }
+
+// TestARestartsOwnTextIsSaidBySay: the entry a restart names is said
+// by the start of its digest, and a text that is no digest by fixed words. The
+// restart's reason is what Say makes of it, and stands as it is where the gate
+// has none.
+//
+// Risk: a part of a listed name or of a login stands in a finding.
+func TestARestartsOwnTextIsSaidBySay(t *testing.T) {
+	t.Parallel()
+	_, ds := historyOf(t, baseEntries()...)
+	for name, tc := range map[string]struct {
+		restarts model.Digest
+		want     string
+	}{
+		"a digest":   {ds[0], "names the entry " + string(ds[0][:len("sha256:")+12]) + ", and"},
+		"a name":     {"sha256:0123456789zorbquux", "names the entry (not a digest), and"},
+		"an address": {"https://ann:zq12pw@h.test", "names the entry (not a digest), and"},
+		"no colon":   {"zorbquux", "names the entry (not a digest), and"},
+	} {
+		in := cleanGate(t)
+		in.History = restartedOf(t, tc.restarts)
+		if got := release.Gate(in); len(got) != 1 || !strings.Contains(got[0].Msg, tc.want) {
+			t.Errorf("%s: %+v, want one finding with %q", name, got, tc.want)
+		}
+	}
+
+	in := cleanGate(t)
+	in.TipRef, in.TipHistory = "origin/main", bytes.Replace(restartedOf(t, ds[len(ds)-1]), []byte("the book goes public"), []byte(`for zorb\"quux`), 1)
+	if got := release.Gate(in); len(got) != 1 || !strings.Contains(got[0].Msg, `"for zorb\"quux")`) {
+		t.Errorf("with no Say: %+v, want the reason as it is, quoted", got)
+	}
+	in.Say = func(text string) string { return strings.ReplaceAll(text, `zorb"quux`, "<name>") }
+	if got := release.Gate(in); len(got) != 1 || !strings.Contains(got[0].Msg, `"for <name>")`) {
+		t.Errorf("with a Say: %+v, want the reason as it gives it", got)
+	}
+}

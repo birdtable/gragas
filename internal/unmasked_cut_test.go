@@ -5,7 +5,7 @@ package internal
 // shows each word as it stands. This test type-checks every package of the
 // module and finds each place that leaves it empty; each is in the list
 // below with why. So is each function that calls model.CutWords and neither
-// takes a say nor holds one.
+// takes a say nor holds one, and each of handCuts that does not.
 
 import (
 	"encoding/json"
@@ -114,6 +114,13 @@ func unmaskedPlaces() map[string]string {
 		"internal/core/release.clip: cuts words and holds no say":                  whyCutsSaid,
 		"internal/host/jsonschema.truncate: cuts words and holds no say":           whySchemaCut,
 	}
+}
+
+// handCuts is each function that cuts a file's own text by a slice, since the
+// text has no white space for model.CutWords to cut at. The walk reads each as
+// it reads a call of model.CutWords.
+func handCuts() []string {
+	return []string{"internal/core/api.nameOf"}
 }
 
 // unmaskedWalk is what the walk needs: the module's packages and their
@@ -285,6 +292,9 @@ func (w *unmaskedWalk) empties(rel string, files []*ast.File) ([]string, error) 
 			in := rel + "." + declName(d) + ": "
 			fn, isFunc := d.(*ast.FuncDecl)
 			said := isFunc && holdsSay(info, fn)
+			if isFunc && !said && slices.Contains(handCuts(), rel+"."+declName(d)) {
+				out = append(out, in+"cuts by hand and holds no say")
+			}
 			ast.Inspect(d, func(n ast.Node) bool {
 				switch n := n.(type) {
 				case *ast.CompositeLit:
@@ -342,7 +352,7 @@ func TestTheNamesAreHiddenBeforeACutButInTheListedPlaces(t *testing.T) {
 	t.Parallel()
 	w, all := newUnmaskedWalk(t)
 	unmasked := unmaskedPlaces()
-	var found []string
+	var found, declared []string
 	for _, rel := range all {
 		var files []*ast.File
 		for _, name := range w.pkgs[w.module+"/"+rel].GoFiles {
@@ -357,6 +367,16 @@ func TestTheNamesAreHiddenBeforeACutButInTheListedPlaces(t *testing.T) {
 			t.Fatalf("%s does not type-check, so it is not read: %v", rel, err)
 		}
 		found = append(found, got...)
+		for _, f := range files {
+			for _, d := range f.Decls {
+				declared = append(declared, rel+"."+declName(d))
+			}
+		}
+	}
+	for _, at := range handCuts() {
+		if !slices.Contains(declared, at) {
+			t.Errorf("%s is one of handCuts and no longer found: take it out", at)
+		}
 	}
 	slices.Sort(found)
 	found = slices.Compact(found)
@@ -425,6 +445,19 @@ func TestAPlantedEmptyFunctionIsFound(t *testing.T) {
 		}
 		if len(got) != p.want {
 			t.Errorf("%s: found %q; want %d", p.name, got, p.want)
+		}
+	}
+	for body, want := range map[string]int{
+		"func nameOf(s string) string { return s[:1] }":                               1,
+		"func nameOf(s string, say func(string) string) string { return say(s)[:1] }": 0,
+		"func other(s string) string { return s[:1] }":                                0,
+	} {
+		f, err := parser.ParseFile(w.fset, "planted.go", "package coreapi\n\n"+body, 0)
+		if err != nil {
+			t.Fatalf("%s: the plant does not parse: %v", body, err)
+		}
+		if got, err := w.empties("internal/core/api", []*ast.File{f}); err != nil || len(got) != want {
+			t.Errorf("%s: found %q, %v; want %d", body, got, err, want)
 		}
 	}
 }
