@@ -370,7 +370,7 @@ func TestAQueryOfAPathNoFileCanHaveIsRefusedEveryWay(t *testing.T) {
 	}
 	// what only looks like one is still asked about
 	for _, path := range []string{
-		"node_modules/@scope/pkg/index.js", "C:/work/@scope/a.go", "src/a:b/c.go", "app/[id]/@modal/page.tsx",
+		"node_modules/@scope/pkg/index.js", "src/ab:/work/@scope/a.go", "src/a:b/c.go", "app/[id]/@modal/page.tsx",
 		"git@host:org/r", ":(top)a/main.go", ":/a/main.go", "a/b?c#d%20e.md", "fixtures/https:/host/a%20b",
 	} {
 		if r := queryRun(t, dir, env, "", "--file", path, "--json"); r.code != 0 {
