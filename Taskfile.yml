@@ -1683,6 +1683,7 @@ tasks:
     cmds:
       # -count=1 stays at push: the test reads each build through go list -deps, and Go's test cache keys
       # on the files a test opens, never on what a go command it runs reads, so a cached pass would outlive a new import.
+      # one test by name, so there is no order for -shuffle to change
       - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} -run TestEachGoSubsetLinksNothingItsRowForbids ./internal
         timeout: 30m
 
@@ -1825,7 +1826,7 @@ tasks:
     env:
       CRASH_POINTS: "400"
     cmds:
-      - cmd: go test -count=1 -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter)$' ./internal/journeys
+      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter)$' ./internal/journeys
         timeout: 30m
 
   # The pty journeys are built only where a pty is (their file's build line), so on another system go test ran none and

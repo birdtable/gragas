@@ -192,7 +192,13 @@ func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
 	built := gitIn(t, work, "rev-parse", "HEAD")
 
 	// the releases folder is the clone's own, whatever the run names
-	env := append(os.Environ(), pinned.ReleasesVar+"=")
+	// git is handed what it needs to start, by name, and no more
+	env := []string{pinned.ReleasesVar + "="}
+	for _, name := range []string{"PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR"} {
+		if value, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+value)
+		}
+	}
 	write := func(name, text string) {
 		t.Helper()
 		path := filepath.Join(root, filepath.FromSlash(name))
