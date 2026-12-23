@@ -228,13 +228,13 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.44.0), go-files (v0.32.2) and go-gitrun (v0.9.1) that hatch v0.25.1 requires. It prints no
+  # carries the go-proc (v0.49.0), go-files (v0.32.2) and go-gitrun (v0.9.1) that hatch v0.26.0 requires. It prints no
   # version through a flag, so the build info is the read-back.
   # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.25.1's four sums were built on a hosted linux/amd64 runner with the stated build, once for each platform:
+  # v0.26.0's four sums were built on a hosted linux/amd64 runner with the stated build, once for each platform:
   # linux/amd64 is built there, and linux/arm64, darwin/arm64 and darwin/amd64 are built across from it; no run on
-  # those systems measured its own. The same run built v0.22.1 to the four sums this row then held. Since v0.19.3 hatch leak
+  # those systems measured its own. The same run built v0.25.1 to the four sums this row then held. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
   # so a plugin bundle past the 4 MiB cap of the diff read is read whole and needs no .hatch-exempt entry; a binary past
   # 60 MiB is refused. Since v0.19.4 hatch leak reads .hatch-exempt-email from the base ref: an entry is the sha256 of one
@@ -260,17 +260,17 @@ tools:
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.25.1
+    version: v0.26.0
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: ce8bfbdcbfd3bd58e99e5056aebf4a2945e6833147d1f555480526809832dc30}
-      darwin/amd64: {sha256: 5875bd7a6dff8923f24f355958af6e10e71cfd6e4545bf6ad4fe7e4fc0981b74}
-      linux/amd64: {sha256: 9f218df2888f1d9e0aab237c986fdec8c9561fddd31b461d91cc591682a3d3d2}
-      linux/arm64: {sha256: b8bd884f682a9197d3e720744d4c718e3614fcbd0b3afeb9446ea8d10509c0bd}
+      darwin/arm64: {sha256: e72156d865d9c5be2c1dff0fa16dd474b3d4a09c76ffa7ec62de90c0a959d675}
+      darwin/amd64: {sha256: 9151f8e9a82dc2ca05bff9c9beffcc9a45e0a00857c378ccc80ac68278f3601e}
+      linux/amd64: {sha256: 8d1a4c8f266da0ef8a958e250c2a966d258cfd5568977670313836157828ea73}
+      linux/arm64: {sha256: 834d5f88f3433c41e340425e715abb5d532f42b55b90a7d220f6501bf42c4cf6}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml

@@ -1,5 +1,5 @@
-// CI runs the explorer's tests as two shards of one vitest run (ci-explorer-test-a and -b). What
-// that rests on is held here on a made-up workspace: the two shards are every test file, each in
+// CI runs the explorer's tests as three shards of one vitest run (ci-explorer-test-a, -b and -c),
+// and the landing as two. What that rests on is held here on a made-up workspace: the shards are every test file, each in
 // one, and a shard with no file ends red.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -41,19 +41,24 @@ function shard(at: string): { status: number | null; ran: string[] } {
   return { status: done.status, ran: [...ran] };
 }
 
-describe("two shards", { timeout: 60_000 }, () => {
+describe.each([2, 3])("%i shards", { timeout: 60_000 }, (count) => {
+  const all = (): ReturnType<typeof shard>[] =>
+    Array.from({ length: count }, (_, i) =>
+      shard(`${String(i + 1)}/${String(count)}`),
+    );
+
   it("are every test file, each in one", () => {
     for (const file of files(5)) {
       writeFileSync(join(root, file), 'test("made up", () => {});\n');
     }
-    const [first, second] = [shard("1/2"), shard("2/2")];
-    expect([first.status, second.status]).toEqual([0, 0]);
-    expect([...first.ran, ...second.ran].sort()).toEqual(files(5));
+    const parts = all();
+    expect(parts.filter((p) => p.status !== 0)).toEqual([]);
+    expect(parts.flatMap((p) => p.ran).sort()).toEqual(files(5));
   });
 
   it("plant: a shard that has no test ends red", () => {
     writeFileSync(join(root, "made-up-0.test.mjs"), 'test("x", () => {});\n');
-    const statuses = [shard("1/2").status, shard("2/2").status];
+    const statuses = all().map((p) => p.status);
     expect(statuses.filter((s) => s !== 0).length).toBeGreaterThan(0);
   });
 });

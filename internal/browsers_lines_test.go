@@ -387,7 +387,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 	const (
 		member     = "\n  explorer-test:\n"
 		memberVars = "    vars:\n      INPUTS: \"{{.EXPLORER_TEST_INPUTS}}\"\n"
-		call       = "      - task: explorer-test\n        vars: {BROWSER_ENGINES: chromium, SHARD: \"1/2\"}\n"
+		call       = "      - task: explorer-test\n        vars: {BROWSER_ENGINES: chromium, SHARD: \"1/3\"}\n"
 	)
 	keyOf := func(k string) string {
 		return "task explorer-test runs a browser and carries the key " + k + ", which a browser member may not"

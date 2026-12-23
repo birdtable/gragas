@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -157,7 +158,8 @@ func TestAReleaseSaysAndKeepsNoLoginTypedAsAFolder(t *testing.T) {
 			t.Run(typed+strings.Join(mode, ""), func(t *testing.T) {
 				t.Parallel()
 				ends := ended(mode)
-				if strings.Contains(typed, "://") {
+				// an address, or a word that reads as a login, is refused
+				if strings.Contains(typed, "://") || coreapi.BareLogin(typed) {
 					ends = exit.Usage
 				}
 				releasing(t, typed, slices.Concat([]string{"release", "--releases", typed}, mode)...).check(typed, ends)

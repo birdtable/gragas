@@ -115,7 +115,7 @@ func notReady(s kit.Session, err error) int {
 
 // said is the sentence beside the closing word.
 func said(d coreapi.ToolsDoc) string {
-	return fmt.Sprintf("%s, %s, %s held", model.Plural(len(d.Tools), "tool"), model.Plural(d.Entries, "entry"), model.Plural(d.Rules, "rule"))
+	return fmt.Sprintf("%s, %s, %s bound", model.Plural(len(d.Tools), "tool"), model.Plural(d.Entries, "entry"), model.Plural(d.Rules, "rule"))
 }
 
 // lead is the listing above the closing word: for each tool a line that says
@@ -123,7 +123,7 @@ func said(d coreapi.ToolsDoc) string {
 // entries as a table, then the two empty states in a line each.
 func lead(l model.ToolsListing, entries int) []model.Block {
 	if len(l.Rows) == 0 {
-		return append([]model.Block{model.Note{Text: "no bindings: 0 rules held"}}, checkers(l.Checkers)...)
+		return append([]model.Block{model.Note{Text: "no bindings: 0 rules bound"}}, checkers(l.Checkers)...)
 	}
 	var out []model.Block
 	for _, r := range l.Rows {
@@ -132,7 +132,7 @@ func lead(l model.ToolsListing, entries int) []model.Block {
 			out = append(out, model.Note{Text: "no rule binds it"})
 			continue
 		}
-		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "held by", Priority: 8}}}
+		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "bound by", Priority: 8}}}
 		for _, e := range r.Entries {
 			rules := make([]string, len(e.Rules))
 			for i, id := range e.Rules {
@@ -143,7 +143,7 @@ func lead(l model.ToolsListing, entries int) []model.Block {
 		out = append(out, t)
 	}
 	if entries == 0 {
-		out = append(out, model.Note{Text: "no bindings: 0 rules held"})
+		out = append(out, model.Note{Text: "no bindings: 0 rules bound"})
 	}
 	out = append(out, checkers(l.Checkers)...)
 	return append(out, model.Note{Text: "no preset entries read: 0 unexplained (coverage lists them)"})

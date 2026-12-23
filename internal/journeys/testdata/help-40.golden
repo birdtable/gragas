@@ -31,9 +31,9 @@ $ gragas --help
   say the contract number and features,
   as one JSON document
     gragas explain <id>
-  say what holds a rule
+  say what a rule is bound to
     gragas explain <tool> <key>
-  say which rules hold it
+  say which rules are bound to it
     gragas query "SELECT rule_id FROM
   rules"               list the rules
     gragas query --file main.go
@@ -156,8 +156,9 @@ $ gragas --help
                          fields, write a
                          fixture
     coverage             List the rules
-                         tools hold and
-                         those none hold
+                         bound to a tool
+                         and those bound
+                         to none
     docs [--flags]       Write the
                          rulebook's
                          pages for a
@@ -166,8 +167,8 @@ $ gragas --help
     explain <id> | <tool> <key> | <path>
                          Explain a rule
                          or a tool entry
-                         by what holds
-                         it
+                         by what is
+                         bound to it
     explorer [--flags]   Write the
                          explorer for
                          this rulebook

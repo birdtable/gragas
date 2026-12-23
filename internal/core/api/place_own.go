@@ -30,6 +30,8 @@ type toPlace struct {
 	merges map[string]plugin.Merge
 	// targets are, by tool, what the plugin the release ships for it reads.
 	targets map[string][]plugin.Target
+	// settings are, by tool, how its plugin says a placed file is pointed at.
+	settings map[string]*plugin.Setting
 	// tested is the release's tested set, which chooses a tool's plugin.
 	tested *model.Tested
 	// inputs are the project's own files that were looked for, one that is

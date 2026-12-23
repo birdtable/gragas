@@ -154,7 +154,7 @@ func TestEachToolHasAHeadingWithItsTestedVersionAndPluginAndARowForEachEntry(t *
 	t.Parallel()
 	s := &session{got: listing()}
 	if code := run(t, s); code != exit.NotReady || s.ending.Word != model.NotReady || s.ending.Next != "gragas plugin add <folder>" ||
-		s.ending.What != "3 tools, 3 entries, 2 rules held; no plugin is installed for lint-z, so no check reads its config" {
+		s.ending.What != "3 tools, 3 entries, 2 rules bound; no plugin is installed for lint-z, so no check reads its config" {
 		t.Fatalf("exit %d, %+v", code, s.ending)
 	}
 	want := []string{
@@ -171,7 +171,7 @@ func TestEachToolHasAHeadingWithItsTestedVersionAndPluginAndARowForEachEntry(t *
 		t.Errorf("the screen is\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	s = &session{got: served()}
-	if code := run(t, s); code != exit.Done || s.ending.Word != model.Done || s.ending.Next != "" || s.ending.What != "3 tools, 3 entries, 2 rules held" {
+	if code := run(t, s); code != exit.Done || s.ending.Word != model.Done || s.ending.Next != "" || s.ending.What != "3 tools, 3 entries, 2 rules bound" {
 		t.Errorf("every bound tool served: exit %d, %+v; want done", code, s.ending)
 	}
 }
@@ -188,13 +188,13 @@ func TestTheUnexplainedEntriesAreSaidNotReadAndNoBindingSaysSo(t *testing.T) {
 		t.Errorf("screen = %q", got)
 	}
 	s = &session{}
-	if code := run(t, s); code != exit.Done || s.ending.What != "0 tools, 0 entries, 0 rules held" ||
-		strings.Join(screen(s.ending), "|") != "- no bindings: 0 rules held" {
+	if code := run(t, s); code != exit.Done || s.ending.What != "0 tools, 0 entries, 0 rules bound" ||
+		strings.Join(screen(s.ending), "|") != "- no bindings: 0 rules bound" {
 		t.Errorf("exit %d, %+v", code, s.ending)
 	}
 	s = &session{got: model.ToolsListing{Rows: []model.ToolRow{{Tool: "lint-q", Tested: "1.0.0", Entries: []model.ToolEntryRow{}}}}}
 	run(t, s)
-	if got := screen(s.ending); !strings.Contains(strings.Join(got, "\n"), "- no bindings: 0 rules held") {
+	if got := screen(s.ending); !strings.Contains(strings.Join(got, "\n"), "- no bindings: 0 rules bound") {
 		t.Errorf("a tested tool and no binding: screen = %q", got)
 	}
 }

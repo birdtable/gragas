@@ -362,9 +362,10 @@ budgets:
   - {id: ci-cross-tools-1, kind: task, unit: seconds, limit: 480}
   - {id: ci-cross-tools-2, kind: task, unit: seconds, limit: 480}
   - {id: ci-cross-tools-3, kind: task, unit: seconds, limit: 480}
-  # Each half of explorer-test keeps the limit of the whole it was cut from; lower once a run has shown a half's time.
+  # Each third of explorer-test keeps the limit of the whole it was cut from; lower once a run has shown a third's time.
   - {id: ci-explorer-test-a, kind: task, unit: seconds, limit: 600}
   - {id: ci-explorer-test-b, kind: task, unit: seconds, limit: 600}
+  - {id: ci-explorer-test-c, kind: task, unit: seconds, limit: 600}
   # The members rest on the drain run's group times, each with the floor of five minutes, the lint group a minute over it.
   - {id: ci-os-code, kind: task, unit: seconds, limit: 480}
   - {id: ci-gate-lists, kind: task, unit: seconds, limit: 480}

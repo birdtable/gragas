@@ -227,7 +227,7 @@ func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectToo
 		return row
 	}
 	if slices.ContainsFunc(r.ask.Readers.Rows, func(rd Reader) bool { return rd.Tool == tool && rd.RuleFiles != nil }) {
-		row.Unknown = "the tool keeps its rules in files of their own, which explain does not read yet; gragas check does"
+		row.Unknown = "the tool keeps its rules in files of their own, which explain does not read yet; gragas check compares only its rules bound at rung 0"
 		return row
 	}
 	files, err := r.configOf(tool)
