@@ -11,8 +11,11 @@ import { beforeEach } from "vitest";
 
 export const historyLimit = 100;
 export const historySpanMs = 10_000;
-// The writes a test may count on: what is over the limit less this many waits.
-const roomPerTest = 50;
+// The writes a test may count on: a test waits until the window has this much
+// room. The most one test wrote when this was set was 34 (the focus sweep), and
+// every write more than that is waited for by each test after a full window. A
+// test that writes more than this can be refused: split it, or raise this.
+const roomPerTest = 40;
 
 declare global {
   interface Window {
