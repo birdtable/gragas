@@ -349,7 +349,8 @@ func form(c *cobra.Command, rules bool, in typed) error {
 	return nil
 }
 
-// again is this run's command, from offset on.
+// again is this run's command, from offset on. With --file-at the run reads
+// its own event, so the file this one's event named is left out.
 func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []string {
 	argv := []string{"gragas", "query"}
 	if sql != "" {
@@ -358,8 +359,19 @@ func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []
 	if in.all {
 		argv = append(argv, "--"+allFlag)
 	}
-	for _, f := range in.files {
-		argv = append(argv, "--"+fileFlag, f)
+	for _, key := range in.fileAt {
+		argv = append(argv, "--"+fileAtFlag, key)
+	}
+	if len(in.fileAt) == 0 {
+		for _, f := range in.files {
+			argv = append(argv, "--"+fileFlag, f)
+		}
+	}
+	if in.answerAt != "" {
+		argv = append(argv, "--"+answerAtFlag, in.answerAt)
+	}
+	for _, word := range in.answerWith {
+		argv = append(argv, "--"+answerWithFlag, word)
 	}
 	if c.Flags().Changed(filesFlag) {
 		argv = append(argv, "--"+filesFlag, stdin)

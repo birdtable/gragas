@@ -203,3 +203,28 @@ func TestTheLeadShowsEachCellAndWhatIsNotDecidedInFull(t *testing.T) {
 		t.Errorf("no row: lead = %#v, want its note and the rules not decided", got)
 	}
 }
+
+// TestTheNextPageCommandKeepsAHooksWords: each word of a hook is printed as it
+// was typed, and with --file-at not the file the event named, which the next
+// run reads from its own event.
+// Risk: a next line that answers about another file, or in another form.
+func TestTheNextPageCommandKeepsAHooksWords(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		in   typed
+		want []string
+	}{
+		"--file-at": {typed{fileAt: []string{"a.b"}, files: []string{"of/the/event.go"}},
+			[]string{"--file-at", "a.b"}},
+		"--answer-at": {typed{answerAt: "c.d"}, []string{"--answer-at", "c.d"}},
+		"--answer-with": {typed{answerAt: "c", answerWith: []string{"e=f", "g=h"}},
+			[]string{"--answer-at", "c", "--answer-with", "e=f", "--answer-with", "g=h"}},
+	} {
+		s := &session{}
+		got := again(New(s), s, "SELECT 1", c.in, 5)
+		want := slices.Concat([]string{"gragas", "query", "SELECT 1"}, c.want, []string{"--offset", "5"})
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}

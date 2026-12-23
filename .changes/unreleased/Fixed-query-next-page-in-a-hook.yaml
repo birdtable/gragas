@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  The command `gragas query` prints for the next page of a hook's answer keeps
+  --file-at, --answer-at and --answer-with as they were typed, in place of the
+  file the event named.
+time: 2026-12-23T05:05:00.00000Z
