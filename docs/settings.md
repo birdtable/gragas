@@ -119,6 +119,19 @@ set. `programs.git` names the git gragas runs, `keep` sets how long the journal'
 kept, and `sandbox: netblock` blocks the network of a sandboxed run. `mirrors` and
 `programs.credential` are read and checked, and no command uses them yet.
 
+With `sandbox: netblock`, these run behind the block, and are not run where this system can't set it
+([The sandboxed level](checks.md#the-sandboxed-level)): each run that asks a tool its version, so a tool
+that can't be asked there is not run at any level; a plugin's read that needs the block
+([Which reads need the block](#which-reads-need-the-block)) or that reads the project's own files; a
+`gragas plugin record` whose config needs it by the same rule, or with a fixture whose name the plugin
+lists as a config file its tool runs as code; an example with such a name, at any level; and
+`gragas prove --level sandboxed`. Every other run of a tool has no block, also with the setting on: any
+other read or recording, and `gragas prove` with no `--level` or with `--level isolated`. A tool that
+runs without the block has your account's own rights. On macOS the block is not whole yet, so don't
+count on it there for a tool you don't trust. On any system, don't count on it on an account where a
+tool you don't trust has run without it: that tool could change what the account owns, this settings
+file too.
+
 An `https://` source is fetched with no login, so it works for a public repository. A rulebook in
 a private repository is fetched in one of two ways:
 
