@@ -68,7 +68,7 @@ func TestTheToolsGoldens(t *testing.T) {
 		wants string
 	}{
 		{"tools-bound", boundBook(), 4, "gragas plugin add <folder>"},
-		{"tools-no-binding", map[string]string{}, 0, "no bindings: 0 rules held"},
+		{"tools-no-binding", map[string]string{}, 0, "no bindings: 0 rules bound"},
 		{"tools-no-rulebook", nil, 4, "gragas init"},
 		{"tools-findings", map[string]string{"rulebook.yaml": "format: 3\nname: a\nname: b\n"}, 4, "gragas validate"},
 	}

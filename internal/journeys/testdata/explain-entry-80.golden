@@ -7,5 +7,5 @@ go.errors.1: planned, unproven (active)
 entry                            severity  rung  proof    preset
 golangci-lint config: errorlint  error     1     not run  not shipped
 
-  done       golangci-lint errorlint is held by 1 rule
+  done       golangci-lint errorlint is bound by 1 rule
 --- stderr

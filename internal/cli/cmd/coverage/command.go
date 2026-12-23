@@ -26,7 +26,7 @@ const Order = 190
 func Row() kit.Command {
 	return kit.Command{
 		Name: "coverage", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsListing, State: kit.Built,
-		Summary: "List the rules tools hold and those none hold",
+		Summary: "List the rules bound to a tool and those bound to none",
 		Examples: [2]kit.Example{
 			{Line: "gragas coverage", Does: "list it"},
 			{Line: "gragas coverage --json", Does: "as one JSON document"},
@@ -38,10 +38,10 @@ func Row() kit.Command {
 
 // long is the help text of the command.
 const long = `Lists coverage both ways. Rules to entries: each rule, its standing,
-whether an effective binding holds it, and the entries its bindings
+whether it has an effective binding, and the entries its bindings
 name, with the date a planned rule should be held by where one is
 set. Entries to rules: each entry a rule explains, with the rules
-that hold it. An upstream preset adopted whole at rung 0 counts as
+bound to it. An upstream preset adopted whole at rung 0 counts as
 one set under its rung-0 rule and lists its entries beneath it. The
 upstream entries that no binding and no adopted set explains are
 listed apart, from the flattened sets in the rulebook's upstream
@@ -49,7 +49,7 @@ folder; a tool with no such file has none. It always
 ends done: an unmapped entry is a line of the listing, and the
 rulebook's gate reports it as a finding. In a project, where a pin and
 no rulebook is, it lists the same for the release the lock names and the
-parts the pin records: each rule and the tool entries that hold it, or
+parts the pin records: each rule and the tool entries bound to it, or
 none. It reads and changes nothing.
 
   gragas coverage
@@ -118,7 +118,7 @@ func notReady(s kit.Session, err error) int {
 
 // said is the sentence beside the closing word.
 func said(c model.Coverage) string {
-	s := fmt.Sprintf("%s held, %s explained", model.Plural(c.RulesHeld(), "rule"), model.Plural(len(c.Entries), "entry"))
+	s := fmt.Sprintf("%s bound to a tool, %s explained", model.Plural(c.RulesHeld(), "rule"), model.Plural(len(c.Entries), "entry"))
 	if n := len(c.Unmapped); n > 0 {
 		s += ", " + model.Plural(n, "unmapped entry")
 	}
@@ -130,7 +130,7 @@ func said(c model.Coverage) string {
 func lead(c model.Coverage) []model.Block {
 	var out []model.Block
 	if len(c.Entries) == 0 {
-		out = append(out, model.Note{Text: "nothing is bound: 0 rules held, 0 entries explained. Add a binding under bindings in a rule to bind it to a tool entry."})
+		out = append(out, model.Note{Text: "nothing is bound: 0 rules bound to a tool, 0 entries explained. Add a binding under bindings in a rule to bind it to a tool entry."})
 	}
 	if len(c.Rules) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "standing", Priority: 8}, {Title: "entries", Priority: 7}}}
@@ -140,7 +140,7 @@ func lead(c model.Coverage) []model.Block {
 		out = append(out, model.Heading{Text: "Rules to entries"}, t)
 	}
 	if len(c.Entries) > 0 {
-		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "held by", Priority: 8}}}
+		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "bound by", Priority: 8}}}
 		for _, e := range c.Entries {
 			t.Rows = append(t.Rows, []string{e.Tool + " " + unit(e), ids(e.Rules)})
 		}

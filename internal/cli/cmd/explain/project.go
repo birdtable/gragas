@@ -201,7 +201,7 @@ func lines(text string) []string {
 // note that no part of the pin covers it.
 func pathBlocks(e model.ProjectExplained) []model.Block {
 	if len(e.Rules) > 0 {
-		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "status", Priority: 8}, {Title: "held by", Priority: 9}, {Title: "statement", Priority: 3}}}
+		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "status", Priority: 8}, {Title: "bound to", Priority: 9}, {Title: "statement", Priority: 3}}}
 		for _, r := range e.Rules {
 			t.Rows = append(t.Rows, []string{string(r.Rule), r.Status, holders(r), firstLine(r.Statement)})
 		}
