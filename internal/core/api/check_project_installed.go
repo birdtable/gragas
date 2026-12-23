@@ -78,11 +78,18 @@ func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, 
 // its names, and through a link that stays inside root, as a package manager
 // lays files out: how a file came to its place decides nothing, its bytes do.
 // A file gragas placed is in the project's repository, and a checkout may give
-// it other line ends, which are no change of it (project.AsPlaced).
+// it other line ends, which are no change of it (project.AsPlaced). A path that
+// holds a login is hidden in the key and the message; the place stays the file's
+// own, which a later check finds it by (placedCheck.named), and MaskedProject
+// hides it.
 func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.LockFile, by string) []model.GateFinding {
 	var out []model.GateFinding
 	for _, f := range files {
 		at := path.Join(dir, f.Path)
+		key, said := f.Path, copyPath(at)
+		if said != at {
+			key = said
+		}
 		why, what, fix := "", "the installed file ", installedFix
 		if project.Placed(f.Path) {
 			what, fix = "the placed file ", takeRelease
@@ -107,7 +114,7 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 			}
 		}
 		if why != "" {
-			out = append(out, gateFinding(model.GateInstalledFileDiffers, "file "+f.Path, at, 0, what+at+" "+why, fix))
+			out = append(out, gateFinding(model.GateInstalledFileDiffers, "file "+key, at, 0, what+said+" "+why, fix))
 		}
 	}
 	return out

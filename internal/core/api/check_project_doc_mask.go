@@ -15,11 +15,15 @@ import (
 
 // MaskedProject is p with each listed name hidden in every string that a
 // project, its files or a plugin can have written. The lists it changes are
-// copies, and with no names list it is p. A masked file path names no file,
-// which is meant.
+// copies. A finding's place that holds a login is hidden, with a names list or
+// with none. A masked file path names no file, which is meant.
 // Unmatched, Nested and Wiring stay true: they are counted or printed in no
 // form, and whoever prints one masks it here first.
 func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
+	p.Findings = slices.Clone(p.Findings)
+	for i := range p.Findings {
+		p.Findings[i].File = copyPath(p.Findings[i].File)
+	}
 	names := p.Names
 	if names == nil {
 		return p
@@ -29,7 +33,7 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 			*s = names.Mask(*s)
 		}
 	}
-	p.Findings, p.Exempt = slices.Clone(p.Findings), slices.Clone(p.Exempt)
+	p.Exempt = slices.Clone(p.Exempt)
 	p.NotChecked, p.Own, p.ProjectChecks = slices.Clone(p.NotChecked), slices.Clone(p.Own), slices.Clone(p.ProjectChecks)
 	p.Given = slices.Clone(p.Given)
 	for i := range p.Findings {
