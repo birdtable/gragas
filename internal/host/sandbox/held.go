@@ -92,7 +92,7 @@ func armed(code *os.File, h exit.Held, environ []string, setenv Setenv, stderr i
 // it: a system may set no second block inside one of another go-proc, as
 // inside a sandboxed step of another gragas, and its own words don't name
 // the block around it. The run stays refused: no step is run without its block.
-const insideAnother = "one cause can be a block already set around gragas, as in a sandboxed step of another version: run gragas outside it"
+const insideAnother = "one cause can be a block already set around gragas, as in a sandboxed step of another version: run the command again outside that block"
 
 // nullDevice follows insideAnother: go-proc sets no block where the null device
 // is not the system's own. Its error's type doesn't tell that cause from
