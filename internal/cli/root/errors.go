@@ -37,10 +37,10 @@ func (s *session) errorHandler(tree *cobra.Command, args []string) func(io.Write
 func usageMessage(tree *cobra.Command, args []string, err error) (lines []string, next string) {
 	msg := strings.TrimSpace(strings.SplitN(err.Error(), "\n", 2)[0])
 	c, _, ferr := tree.Find(args)
-	if why := coreapi.AddressTyped(args); why != "" {
+	if why := coreapi.AddressRepeated(args); why != "" {
 		msg = why // cobra's text repeats the word it did not take
 	}
-	if coreapi.HoldsLogin(msg) || quotesALogin(msg, args, err) {
+	if coreapi.HoldsLogin(msg) || coreapi.BareLogin(msg) || quotesALogin(msg, args, err) {
 		msg = unrepeated(err) // and a login may stand after other text of it
 	}
 	switch {
