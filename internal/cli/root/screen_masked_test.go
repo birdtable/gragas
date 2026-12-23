@@ -154,7 +154,7 @@ func TestAListLineWithAnUnseenSignIsWarnedOfOnce(t *testing.T) {
 			code := s.end(ending{word: model.Done, what: "read"})
 			s.end(ending{word: model.Done, what: "read"})
 			said := strings.Join(j.sc.diag.Said, "\n")
-			if code != codeOf(model.Done) || strings.Count(said, "of the names file holds") != len(want) || strings.Contains(said, "zo") || strings.Contains(said, "ux") {
+			if code != codeOf(model.Done) || strings.Count(said, "of the names file holds") != len(want) || strings.Count(said, ` write its escape, \uXXXX`) != len(want) || strings.Contains(said, "zo") || strings.Contains(said, "ux") {
 				t.Errorf("list %q, json %v: exit %d, said %q; want %q, each once", list, json, code, j.sc.diag.Said, want)
 			}
 			for _, w := range want {

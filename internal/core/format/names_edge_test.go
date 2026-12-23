@@ -264,3 +264,47 @@ func TestALineWithATabOrAnUnseenSignIsWarnedOfByItsNumber(t *testing.T) {
 		}
 	}
 }
+
+// TestTheFirstThreeUnsureLinesAreSaidAndTheOthersCounted: of the lines warned
+// of, the first three are said one by one and the others by their count in one
+// line. No count is said where there is no other.
+//
+// Risk: a list with a tab on every line fills the screen, or lines past the
+// third are passed over in silence.
+func TestTheFirstThreeUnsureLinesAreSaidAndTheOthersCounted(t *testing.T) {
+	t.Parallel()
+	for lines, want := range map[int][]string{
+		3: {"line 1 of ", "line 2 of ", "line 3 of "},
+		4: {"line 1 of ", "line 2 of ", "line 3 of ", "beside these three: 1"},
+		5: {"line 1 of ", "line 2 of ", "line 3 of ", "beside these three: 2"},
+	} {
+		got := mustNames(t, strings.Repeat("\tzorb\n", lines)).Unsure()
+		if len(got) != len(want) {
+			t.Errorf("%d lines: %q, want %d warnings", lines, got, len(want))
+			continue
+		}
+		for i := range want {
+			if !strings.Contains(got[i], want[i]) || strings.Contains(got[i], "zorb") {
+				t.Errorf("%d lines: warning %d is %q, want %q in it and nothing of the line", lines, i+1, got[i], want[i])
+			}
+		}
+	}
+}
+
+// TestANameWrittenWithAnUnseenSignIsFoundByItsEscape: a name that is really
+// written with a sign that does not show is listed by the sign's escape: it is
+// found and not warned of, and the warning of the bare sign offers the escape.
+//
+// Risk: the warning has the sign taken out of a name that needs it, and the
+// name is no longer found.
+func TestANameWrittenWithAnUnseenSignIsFoundByItsEscape(t *testing.T) {
+	t.Parallel()
+	const text = "a zorb\u200cquux b"
+	names := mustNames(t, `zorb\u200cquux`)
+	if names.Find(text) != "zorb\u200cquux" || names.Mask(text) == text || len(names.Unsure()) != 0 {
+		t.Errorf("by its escape: found %q, warned of %q; want it found and not warned of", names.Find(text), names.Unsure())
+	}
+	if got := mustNames(t, "zorb\u200cquux").Unsure(); len(got) != 1 || !strings.Contains(got[0], "write its escape, \\uXXXX") {
+		t.Errorf("by the bare sign: %q; want one warning that offers the escape", got)
+	}
+}

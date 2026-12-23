@@ -1,3 +1,7 @@
 kind: Added
-body: 'A line of the names list that holds a tab, or a space or sign that does not show, is warned of on standard error, by its number and with nothing of the line. What the list finds stays the same. Consumer action: write such a line again with plain spaces.'
+body: >-
+  A line of the names list that holds a tab, or a space or sign that does not show, is warned of on standard error, by
+  its number and with nothing of the line: the first three such lines one by one, then the count of the others. What
+  the list finds stays the same. Consumer action: in such a line take the sign out, write a plain space, or, where the
+  name is written with it, write its escape, `\uXXXX`.
 time: 2026-12-23T13:25:00Z

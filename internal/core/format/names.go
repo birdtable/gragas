@@ -82,11 +82,7 @@ func ParseNames(data []byte) (*Names, error) {
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
 		}
-		given := sc.Text()
-		if line == 1 {
-			given = strings.TrimPrefix(given, "\ufeff") // the mark an editor starts a file with
-		}
-		if strings.ContainsFunc(given, unsureSign) {
+		if strings.ContainsFunc(sc.Text(), unsureSign) {
 			n.unsure = append(n.unsure, line)
 		}
 		if isHashLine(text) {
@@ -127,15 +123,20 @@ func (n *Names) Len() int {
 	return len(n.patterns) + len(n.hashes)
 }
 
-// Unsure is the warning of each line that holds a tab, or a space or sign that
-// does not show, by the line's number and with nothing of the line.
+// Unsure is the warning of the lines that hold a tab, or a space or sign that
+// does not show, by the line's number and with nothing of the line: the first
+// three one by one, then the count of the others.
 func (n *Names) Unsure() []string {
 	if n == nil {
 		return nil
 	}
-	out := make([]string, len(n.unsure))
+	const single = 3
+	var out []string
 	for i, line := range n.unsure {
-		out[i] = fmt.Sprintf("line %d of the names file holds a tab, or a space or sign that does not show: take it out, or write a plain space, since a name may not be found with it", line)
+		if i == single {
+			return append(out, fmt.Sprintf("such lines of the names file beside these three: %d", len(n.unsure)-single))
+		}
+		out = append(out, fmt.Sprintf(`line %d of the names file holds a tab, or a space or sign that does not show, and may not find its name: take it out, write a plain space, or, where the name is written with it, write its escape, \uXXXX`, line))
 	}
 	return out
 }
