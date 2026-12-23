@@ -91,6 +91,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	for _, tool := range c.tools() {
 		halt = errors.Join(halt, c.tool(ctx, tool))
 	}
+	c.namedFiles(repo)
 	c.dropped()
 	c.unread(kept, c.beside)
 	return c.out, halt

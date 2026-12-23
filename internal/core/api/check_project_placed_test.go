@@ -44,6 +44,7 @@ type placedProject struct {
 	install   func(w *porttest.World, root model.Root) *porttest.StandinPlugin
 	release   map[string]string // laid over the release's own files
 	wrap      func(p *port.Ports, a *coreapi.ProjectAsk)
+	manifest  []string // changes to the release's manifest, as shipsPlugin takes them
 }
 
 // check runs gragas check in the project.
@@ -95,6 +96,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if c.twoOf {
 		spoil = append(spoil, `"targets": ["source"]`, `"targets": ["source", "config"]`)
 	}
+	spoil = append(spoil, c.manifest...)
 	shipsPlugin(t, tree, "standin", places, spoil...)
 	tree["presets/standin/standin.conf"] = cmp.Or(c.preset, presetKeys)
 	if c.unshipped {
