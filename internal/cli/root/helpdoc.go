@@ -128,10 +128,8 @@ func (s *session) helpWordsSaid(tree *cobra.Command, args []string) []string {
 		return args
 	}
 	joined := strings.Join(words, " ")
-	said := leftOut(joined, words, err)
-	if said == joined {
-		said = coreapi.HideLines(s.p.World.Owned, s.p.Config.NamesFile, []string{joined})[0]
-	}
+	// the list comes last: what leftOut says may name a word typed
+	said := coreapi.HideLines(s.p.World.Owned, s.p.Config.NamesFile, []string{leftOut(joined, words, err)})[0]
 	if said == joined {
 		return args
 	}

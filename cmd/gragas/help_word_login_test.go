@@ -33,3 +33,27 @@ func TestHelpDoesNotRepeatAnAddressWithALogin(t *testing.T) {
 		t.Errorf("words with no login are not said as typed:\n%s%s", out, diag)
 	}
 }
+
+// TestHelpSaysNoListedNameBesideALogin: after "--" a word that begins like a
+// flag is one of help's words, and neither it nor the login is said.
+//
+// Risk: a private name or a password on a screen or in a log.
+func TestHelpSaysNoListedNameBesideALogin(t *testing.T) {
+	t.Parallel()
+	const address = "https://bob:zq1x@host.example/r"
+	for _, line := range []string{"zorbquux", "("} {
+		for _, words := range [][]string{
+			{"--", "zz", "--zorbquux", address},
+			{"--", "zz", "--zorbquux=" + address},
+			{"zz", "--", "--zorbquux", address},
+			{"zz", "--", "--zorbquux=" + address},
+			{"--", "--zorbquux", address},
+			{"--", "--zorbquux=" + address},
+		} {
+			_, out, diag := helpSaid(t, line, words...)
+			if said := out + diag; strings.Contains(said, "zorbquux") || strings.Contains(said, "zq1x") {
+				t.Errorf("list %q, %d words: the name or the login is said:\n%.600s", line, len(words), said)
+			}
+		}
+	}
+}
