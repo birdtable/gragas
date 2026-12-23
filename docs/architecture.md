@@ -214,6 +214,8 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `.husky/pre-push` | a project | the pre-push hook of a project that uses husky |
 | `package.json` | a project | the npm manifest of a folder of the project, whose scripts a command of a hook or a CI job can name |
 | `Taskfile.dist.yml` | a project | one of the names task reads a Taskfile by |
+| `.yarnrc.yml` | a project | the settings file of a Yarn after 1 |
+| `pnpm-workspace.yaml` | a project | the settings file of pnpm |
 | `actions/checkout` | GitHub Actions | the action a CI job takes the project's files with |
 | `yarn.lock` | a project | the lockfile yarn writes, as an example of a word that is a file of the project |
 | `adapters/` | a rulebook or a project | a folder of the rulebook or project the engine works on |

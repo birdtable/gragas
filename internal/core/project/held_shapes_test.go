@@ -197,3 +197,52 @@ func TestPrepareHoldsOnlyWhereAnInstallRunsIt(t *testing.T) {
 		t.Errorf("an .npmrc that cannot be read: %+v, want a fault that tells nothing of it", got)
 	}
 }
+
+// TestPrepareReadsEveryFormThatTurnsScriptsOff: each tool's own spelling of the
+// setting takes prepare's hold away, and so does a key that cannot be read.
+// Risk: a rule counted as held where the tool leaves the script out.
+func TestPrepareReadsEveryFormThatTurnsScriptsOff(t *testing.T) {
+	t.Parallel()
+	const plain = `{"scripts": {"prepare": "node hooks.js"}}`
+	const later = `{"packageManager": "yarn@4.6.0", "packagemanager": "npm@11.0.0", "scripts": {"prepare": "node hooks.js"}}`
+	const npm, yarn, pnpm, bun = ".npmrc", ".yarnrc", "pnpm-workspace.yaml", "bunfig.toml"
+	for _, c := range []struct{ name, file, text, fault string }{
+		{"a comment in the key", npm, "ignore-scripts # note = true\n", "ignore-scripts"},
+		{"an escape in a quoted key", npm, `"ignore\u002dscripts" = true`, "ignore-scripts"},
+		{"a list's key", npm, "ignore-scripts[] = true\n", "ignore-scripts"},
+		{"a key by a variable", npm, "${X} = true\n", "ignore-scripts"},
+		{"quotes that do not pair", npm, `ignore-scripts="false'`, "ignore-scripts"},
+		{"quoted and false", npm, `"ignore-scripts" = "false"`, ""},
+		{"a registry by a variable", npm, "//${HOST}/:_authToken=x\n@a:registry=https://registry.example\nsave-exact=true\n", ""},
+		{"Scripts in capitals", "package.json", `{"Scripts": {"prepare": "node hooks.js"}}`, "has no script"},
+		{"packagemanager in small letters", "package.json", later, "Yarn after 1"},
+		{"Yarn 1 off", yarn, "ignore-scripts true\n", "ignore-scripts"},
+		{"Yarn 1 off by a flag", yarn, "--install.ignore-scripts true\n", "ignore-scripts"},
+		{"Yarn 1 off, quoted", yarn, `"ignore-scripts" true`, "ignore-scripts"},
+		{"Yarn 1 off, two keys", yarn, "a, ignore-scripts true\n", "ignore-scripts"},
+		{"Yarn 1 off, escaped", yarn, `"ignore\u002dscripts" true`, "ignore-scripts"},
+		{"Yarn 1 on", yarn, "# ignore-scripts true\nignore-scripts false\nregistry \"https://registry.example\"\n", ""},
+		{"a later Yarn's file", ".yarnrc.yml", "nodeLinker: node-modules\n", ".yarnrc.yml"},
+		{"pnpm off", pnpm, "ignoreScripts: true\n", "ignoreScripts"},
+		{"pnpm off, escaped", pnpm, `"ignore\u0053cripts": true`, "ignoreScripts"},
+		{"pnpm off, the other spelling", pnpm, "ignore-scripts: true\n", "ignoreScripts"},
+		{"pnpm off, merged in", pnpm, "<<: {ignoreScripts: true}\n", "cannot be read"},
+		{"pnpm on", pnpm, "packages:\n  - web\nignoreScripts: false\n", ""},
+		{"Bun off", bun, "[install]\nignoreScripts = true\n", "ignoreScripts"},
+		{"Bun off, dotted", bun, "install.ignoreScripts = true\n", "ignoreScripts"},
+		{"Bun off, inline", bun, `install = { registry = "a#b", ignoreScripts = true }`, "ignoreScripts"},
+		{"Bun off, escaped", bun, "[install]\n\"ignore\\u0053cripts\" = true\n", "ignoreScripts"},
+		{"Bun on", bun, "# ignoreScripts = true\n[install]\nignoreScripts = false # kept\n", ""},
+	} {
+		files := map[string]string{"package.json": plain}
+		files[c.file] = c.text
+		h := model.HeldCheck{Rule: "a.b.1", Command: "node hooks.js", Wired: model.HeldWired{File: "package.json", Name: "prepare"}}
+		got := project.JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		switch {
+		case c.fault == "" && (len(got.Faults) != 0 || len(got.Held) != 1):
+			t.Errorf("%s: %+v, want the rule held", c.name, got)
+		case c.fault != "" && (len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, c.fault)):
+			t.Errorf("%s: %+v, want the fault %q", c.name, got, c.fault)
+		}
+	}
+}

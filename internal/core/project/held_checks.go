@@ -66,56 +66,6 @@ func besideLefthook(read func(string) ([]byte, error), file string) error {
 	return nil
 }
 
-const npmrc = ".npmrc"
-
-// leftOut refuses the root's prepare where an ordinary install of the project
-// does not run it: pkg is that package.json. The .npmrc beside it can hold a
-// token, so one key of it is read, and nothing of the file is told.
-func leftOut(read func(string) ([]byte, error), pkg []byte) error {
-	var p struct {
-		PackageManager string `json:"packageManager"`
-	}
-	if err := json.Unmarshal(pkg, &p); err != nil {
-		return fmt.Errorf("the packageManager of %s cannot be read", packageJSON)
-	}
-	if v, yarn := strings.CutPrefix(p.PackageManager, "yarn@"); yarn && !strings.HasPrefix(v, "1.") {
-		return fmt.Errorf("the packageManager of %s is a Yarn after 1, and gragas takes it that its install does not run prepare", packageJSON)
-	}
-	data, err := read(npmrc)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
-		return fmt.Errorf("%s cannot be read, and it can keep an install from running prepare", npmrc)
-	case ignoresScripts(string(data)):
-		return fmt.Errorf("%s has the key ignore-scripts, not set to false, so an install does not run prepare", npmrc)
-	}
-	return nil
-}
-
-// ignoresScripts is whether a line of an .npmrc gives ignore-scripts a value
-// other than false. A key with no value is true, and a line of any section
-// counts.
-func ignoresScripts(text string) bool {
-	lineEnd := func(r rune) bool { return r == '\r' || r == '\n' }
-	for _, line := range strings.FieldsFunc(strings.TrimPrefix(text, "\ufeff"), lineEnd) {
-		key, value, set := strings.Cut(line, "=")
-		if !set {
-			// a comment may follow a key that stands alone
-			if i := strings.IndexAny(key, ";#"); i >= 0 {
-				key = key[:i]
-			}
-		}
-		if strings.Trim(strings.TrimSpace(key), `"'`) != "ignore-scripts" {
-			continue
-		}
-		if !set || strings.Trim(strings.TrimSpace(value), `"'`) != "false" {
-			return true
-		}
-	}
-	return false
-}
-
 // lefthookFiles is every file lefthook reads at a repository's root.
 func lefthookFiles() []string {
 	var out []string
