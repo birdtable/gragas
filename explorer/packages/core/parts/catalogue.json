@@ -113,8 +113,9 @@
     "component": "ErrorFrame",
     "file": "error-frame/error-frame.tsx",
     "stack": ["@base-ui/react/button", "react"],
-    "states": ["with-retry"],
+    "states": ["disconnected", "with-retry"],
     "props": {
+      "lastTried?": "number | undefined",
       "message": "string",
       "onRetry": "() => void"
     },
