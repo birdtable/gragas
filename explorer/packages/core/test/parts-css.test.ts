@@ -347,33 +347,57 @@ describe("a standing's colour keeps its one meaning (web.tokens.20)", () => {
   });
 });
 
-// web.tokens.20, the role tokens: what each may paint. A green stays a success
-// and nothing else; the neutral inks paint any text. A role token the table
-// does not name is refused, so a new one says what it means first.
-const neutral = new Set(["text-ink", "text-muted", "text-prose", "text-faint"]);
-const meanings: Readonly<
-  Record<string, (selector: string, property: string) => boolean>
-> = {
-  "text-good": (s) => s.includes('[data-tone="success"]'),
-  "text-attn": (s) => s.includes('[data-tone="warning"]'),
-  "text-note": (s) => s.includes('[data-tone="info"]'),
+// web.tokens.20, every other colour token: what each may paint. A green stays a
+// success and nothing else; a mark's and an observation's colour paints itself.
+// A colour token nothing here names is refused, so a new one says what it means
+// first. The standings' colours are held above.
+type Paints = (selector: string, property: string) => boolean;
+const anywhere: Paints = () => true;
+const inTone =
+  (tone: string): Paints =>
+  (selector) =>
+    selector.includes(`[data-tone="${tone}"]`);
+const meanings: Readonly<Record<string, Paints>> = {
+  // the neutral inks, the grounds, a control's edge and a popup's shadow say
+  // nothing by their colour, so they paint anything
+  "text-ink": anywhere,
+  "text-muted": anywhere,
+  "text-prose": anywhere,
+  "text-faint": anywhere,
+  "ground-page": anywhere,
+  "ground-surface": anywhere,
+  "control-border": anywhere,
+  "shadow-popup": anywhere,
+  "text-good": inTone("success"),
+  "text-attn": inTone("warning"),
+  "text-note": inTone("info"),
   "text-bad": (s) =>
-    /\[data-tone="error"\]|\[data-part="error-frame"\]/.test(s),
+    inTone("error")(s, "") || s.includes('[data-part="error-frame"]'),
   "text-action": (s) =>
     /(^|\s)a($|[\s:[.])|\.gr-(button|chip-remove|tab)\b|\[data-part="link"\]/.test(
       s,
     ),
   focus: (_, property) => property.startsWith("outline"),
 };
+const meaningOf = (token: string): Paints | undefined => {
+  const [, family, name] =
+    /^(mark|observation|standing)-(.+)$/.exec(token) ?? [];
+  if (family === "standing") return anywhere;
+  if (family !== undefined)
+    return (s) => s.includes(`[data-${family}="${name ?? ""}"]`);
+  return meanings[token];
+};
+const notColours = /^(font|radius|size|space)-/;
 const misused: Check = (css) =>
   rulesOf(css).flatMap(({ selectors, declarations }) =>
     declarations.flatMap(([property, value]) =>
-      [...value.matchAll(/--gr-(text-[a-z]+|focus)\b/g)].flatMap(([, role]) =>
-        neutral.has(role ?? "")
-          ? []
-          : selectors
-              .filter((s) => meanings[role ?? ""]?.(s, property) !== true)
-              .map((s) => `${s}: ${role ?? ""}`),
+      [...value.matchAll(/var\(--gr-([a-z0-9-]+)/g)].flatMap(
+        ([, token = ""]) =>
+          notColours.test(token)
+            ? []
+            : selectors
+                .filter((s) => meaningOf(token)?.(s, property) !== true)
+                .map((s) => `${s}: ${token}`),
       ),
     ),
   );
@@ -391,6 +415,19 @@ describe("a role token keeps its one meaning (web.tokens.20)", () => {
     expect(all.flatMap((file) => misused(read(file)))).toEqual([]);
   });
 
+  it("names every colour token there is", () => {
+    const tokens = read(
+      fileURLToPath(
+        new URL("../../tokens/src/tokens.gen.css", import.meta.url),
+      ),
+    );
+    const names = [...tokens.matchAll(/--gr-([a-z0-9-]+):/g)]
+      .map(([, token = ""]) => token)
+      .filter((token) => !notColours.test(token));
+    expect(names).toContain("text-good");
+    expect(names.filter((token) => meaningOf(token) === undefined)).toEqual([]);
+  });
+
   it.each([
     ".meter { color: var(--gr-text-good); }",
     '[data-tone="warning"] { color: var(--gr-text-good); }',
@@ -401,6 +438,8 @@ describe("a role token keeps its one meaning (web.tokens.20)", () => {
     ".area { color: var(--gr-text-action); }",
     ".a { background: var(--gr-focus); }",
     "a { color: var(--gr-text-new); }",
+    '[data-mark="blocked"] { color: var(--gr-mark-trial); }',
+    ".gap { color: var(--gr-observation-weaker); }",
   ])("fails its plant: %s", (css) => {
     expect(misused(css)).toHaveLength(1);
   });

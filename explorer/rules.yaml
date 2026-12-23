@@ -705,7 +705,8 @@ rules:
   - id: web.tokens.20
     status: proposed
     # A standing's colour paints only its own role, and each role token only
-    # what the table of parts-css.test.ts says it means.
+    # what the table of parts-css.test.ts says it means, a mark's or an
+    # observation's only itself; a colour token no table names is refused.
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.21
     status: proposed
