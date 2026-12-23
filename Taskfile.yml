@@ -109,11 +109,11 @@ vars:
   # The commit's skip is off here too, declared where gragas check reads it: the commit's call passes STAGED_ONLY 1
   # down to its four members and the push's passes 0, so this default decides nothing and the environment cannot turn it on.
   STAGED_ONLY: "0"
-  # explorer-test runs whole unless a caller shards it: explorer-test-a and -b and ci-explorer-test-a and -b pass SHARD 1/2 and 2/2 down,
+  # explorer-test runs whole unless a caller shards it: explorer-test-a and -b pass SHARD 1/2 and 2/2 down, ci-explorer-test-a, -b and -c 1/3 to 3/3,
   # and no other caller passes one, so this default decides nothing and the environment (the test job's own SHARD
   # among it) cannot make a tier run part of the explorer's vitest files.
   SHARD: ""
-  # explorer-test runs every engine unless a caller names one: ci-explorer-test-a and -b pass chromium down, the one engine whose
+  # explorer-test runs every engine unless a caller names one: ci-explorer-test-a, -b and -c pass chromium down, the one engine whose
   # libraries the caller's runner installs, and no other caller passes one, so this default decides nothing and the
   # environment cannot narrow a tier's explorer-test.
   BROWSER_ENGINES: ""
@@ -1897,23 +1897,30 @@ tasks:
     cmds:
       - task: wide-packages
 
-  # explorer-test in Chromium alone, in two jobs, each a half of the explorer's own vitest run: one job came too close
-  # to its ten minutes. The packages' own tests run in the first half only (scripts/test-all.ts).
+  # explorer-test in Chromium alone, in three jobs, each a third of the explorer's own vitest run: two came too close
+  # to their ten minutes. The packages' own tests run in the last third only (scripts/test-all.ts), the lightest.
   ci-explorer-test-a:
-    desc: The first half of explorer-test in Chromium, with the packages' own tests, as the caller's extra check until the shared web input holds it (WebKit runs in the night's ci-release-checks, the release tier)
+    desc: The first third of explorer-test in Chromium, as the caller's extra check until the shared web input holds it (WebKit runs in the night's ci-release-checks, the release tier)
     cmds:
       - task: explorer-test
-        vars: {BROWSER_ENGINES: chromium, SHARD: "1/2"}
+        vars: {BROWSER_ENGINES: chromium, SHARD: "1/3"}
         timeout: 10m
       # After the tests, never beside them: it writes each package's dist. It fails anywhere but on GitHub Actions.
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node -- scripts/pack-paths.ts'
         timeout: 5m
 
   ci-explorer-test-b:
-    desc: The second half of explorer-test in Chromium, as ci-explorer-test-a
+    desc: The second third of explorer-test in Chromium, as ci-explorer-test-a
     cmds:
       - task: explorer-test
-        vars: {BROWSER_ENGINES: chromium, SHARD: "2/2"}
+        vars: {BROWSER_ENGINES: chromium, SHARD: "2/3"}
+        timeout: 10m
+
+  ci-explorer-test-c:
+    desc: The last third of explorer-test in Chromium, with the packages' own tests, as ci-explorer-test-a
+    cmds:
+      - task: explorer-test
+        vars: {BROWSER_ENGINES: chromium, SHARD: "3/3"}
         timeout: 10m
 
   ci-explorer-typecheck:
