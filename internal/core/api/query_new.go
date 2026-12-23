@@ -15,13 +15,23 @@ import (
 )
 
 // withoutFile are those of files, paths from the project's folder, that name
-// nothing on disk, each once. The tree is asked and nothing is read. A link
-// that leads nowhere reads as nothing, and is answered by its path: the files
-// on disk hold no link, so it is in the facts once.
+// nothing on disk, each once. Nothing is read. A link that leads nowhere reads
+// as nothing, and is answered by its path: the files on disk hold no link, so
+// it is in the facts once. The root's view is asked, not the tree's Stat,
+// which refuses a colon or a backslash whether the file is there or not. On
+// Linux and macOS each is part of a name. On Windows the view refuses both, so
+// such a path is not named there, and no file there can have a colon in its
+// name. The view of the project's folder alone has no Stat: it would open each
+// file, by a check that refuses the same names, and a link too. A view that
+// cannot be opened names none, and the query says why.
 func withoutFile(tree port.Tree, l project.Loaded, files []string) []string {
+	view, err := tree.FS(l.Root)
+	if err != nil {
+		return nil
+	}
 	var out []string
 	for _, f := range files {
-		if _, err := tree.Stat(l.Root, path.Join(l.Folder, f)); errors.Is(err, fs.ErrNotExist) && !slices.Contains(out, f) {
+		if _, err := fs.Stat(view, path.Join(l.Folder, f)); errors.Is(err, fs.ErrNotExist) && !slices.Contains(out, f) {
 			out = append(out, f)
 		}
 	}

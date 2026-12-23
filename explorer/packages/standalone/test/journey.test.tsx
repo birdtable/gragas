@@ -2,7 +2,8 @@
 // router, chrome and the core's block reader (documentBlocks, the page's one
 // reader), with the fixture release the Go side ships
 // inlined as script blocks by this harness. Keys go through the keyboard.
-// Holds part of web.states.14.
+// Holds web.states.14, with the filter links of attention-journey.test.tsx and
+// changelog-journey.test.tsx.
 import { fixtureDocuments, rowsOf } from "../../core/test/rows.ts";
 import {
   documentBlocks,

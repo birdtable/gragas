@@ -273,6 +273,7 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "link: spans # to #, the gutter is #",
     ],
     relations: [
+      ...past("identifier"),
       "button: height #, a control's is at least #",
       "link: spans # to #, the gutter is #",
       "relations-center: spans # to #, the gutter is #",
@@ -356,6 +357,7 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       ),
     ],
     here: [
+      ...past("identifier"),
       "here-open: height #, the board's #",
       "here-source: width #, the board's #",
       ...past(
@@ -409,6 +411,7 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "link: spans # to #, the gutter is #",
     ],
     relations: [
+      ...past("identifier"),
       "button: height #, a control's is at least #",
       "link: spans # to #, the gutter is #",
       "relations-center: spans # to #, the gutter is #",
@@ -425,6 +428,7 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "relations-row: spans # to #, the gutter is #",
     ],
     rule: [
+      ...past("identifier"),
       ...past(
         "link",
         "rule",
@@ -505,6 +509,7 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       ),
     ],
     here: [
+      ...past("identifier"),
       "here-open: height #, the board's #",
       "here-source: width #, the board's #",
       ...past(

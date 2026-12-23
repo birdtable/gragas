@@ -493,6 +493,71 @@ describe("a coverage journey", () => {
   });
 });
 
+// The element's own listener stands below React's root, so it hears a press
+// first: only a real press shows what the link's handler still gets to do.
+describe.each([
+  {
+    view: "attention",
+    address: "/attention?kind=missing",
+    clear: say("attention.filter.clear"),
+    all: "[data-part='attention-filter'] li a",
+  },
+  {
+    view: "changelog",
+    address: "/changelog?action=some",
+    clear: say("changelog.filter.clear"),
+    all: "[data-part='changelog-filter'] a",
+  },
+])("the clear-filter link of $view", ({ view, address, clear, all }) => {
+  async function filtered(): Promise<[HTMLElement, HTMLElement]> {
+    const element = mount({ src, location: address });
+    const root = await ready(element, view);
+    const link = [...root.querySelectorAll("a")].find(
+      (a) => a.textContent === clear,
+    );
+    if (link === undefined) throw new Error("no link that clears the filter");
+    return [element, link];
+  }
+
+  test.each([
+    { by: "a click", press: (link: HTMLElement) => userEvent.click(link) },
+    {
+      by: "Enter",
+      press: (link: HTMLElement) => {
+        link.focus();
+        return userEvent.keyboard("{Enter}");
+      },
+    },
+  ])("gives the focus to 'all' on $by", async ({ press }) => {
+    const [element, link] = await filtered();
+    await press(link);
+    await expect.poll(() => link.isConnected).toBe(false);
+    expect(shadow(element).activeElement).toBe(find(element, all));
+  });
+
+  test.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])(
+    "leaves the focus alone on a press with %s",
+    async (key) => {
+      const [element, link] = await filtered();
+      // The host takes the press last, so that nothing opens.
+      element.addEventListener("click", (event) => {
+        event.preventDefault();
+      });
+      link.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          [key]: true,
+        }),
+      );
+      await frames(2);
+      expect(shadow(element).activeElement).toBeNull();
+      expect(link.isConnected).toBe(true);
+    },
+  );
+});
+
 describe("navigation", () => {
   test("a link becomes gragas-navigate; an uncancelled one moves the element, a cancelled one waits for location", async () => {
     const element = mount({ src, view: "rules" });

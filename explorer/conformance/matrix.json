@@ -14,6 +14,10 @@
       "light": ["wide", "phone"],
       "dark": ["wide"]
     },
+    "focus-sweep": {
+      "light": ["wide", "phone"],
+      "dark": ["wide"]
+    },
     "stories": {
       "light": ["wide", "phone"],
       "dark": ["wide", "phone"]
@@ -28,7 +32,8 @@
     }
   },
   "cuts": {
-    "keyboard-sweep": "In dark the walk is made at the widest size alone: only the focus ring's colour follows the theme."
+    "keyboard-sweep": "In dark the walk is made at the widest size alone: only the focus ring's colour follows the theme.",
+    "focus-sweep": "In dark the controls are used at the widest size alone: where focus goes does not follow the theme."
   },
   "screens": {
     "attention": [

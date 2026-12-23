@@ -20,6 +20,7 @@ import {
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { engines, type Engine } from "../../../test/engines.ts";
 import { buildPage } from "./page-checks.ts";
+import { guard, outsideRuns } from "./outside-guard.ts";
 import * as z from "zod";
 import { rowsOf } from "../../core/test/rows.ts";
 
@@ -131,16 +132,25 @@ interface Opened {
 // Each engine the run names: both unless GRAGAS_BROWSER_ENGINES names fewer
 // (explorer/test/engines.ts, which ends the run on a name that is not one).
 const byName: Record<Engine, BrowserType> = { chromium, webkit };
-const named: [string, BrowserType][] = engines.map((n) => [n, byName[n]]);
+const runs = outsideRuns(engines);
+const watched = guard(import.meta.filename);
 
-describe.each(named)("the iframe in a host page in %s", (_name, type) => {
+describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
+  const type = byName[name];
   let close: () => Promise<void> = () => Promise.resolve();
   let launch: () => Promise<Page> = () =>
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
     const browser = await type.launch();
     close = () => browser.close();
-    launch = () => browser.newPage({ viewport: { width: 1000, height: 600 } });
+    launch = async () => {
+      const page = await browser.newPage({
+        viewport: { width: 1000, height: 600 },
+        colorScheme: scheme,
+      });
+      await watched.watch(page);
+      return page;
+    };
   });
   // Chromium can take about 10 s to exit while the release checks run beside
   // it on macOS (10.2 and 10.5 s measured, then a clean exit). Seen only there,
@@ -223,6 +233,16 @@ describe.each(named)("the iframe in a host page in %s", (_name, type) => {
       });
     }
     expect(o.problems).toEqual([]);
+    await o.page.close();
+  });
+
+  test("the frame is in the scheme asked for", async () => {
+    const o = await open("/rules");
+    expect(
+      await o.frame.evaluate(
+        () => matchMedia("(prefers-color-scheme: dark)").matches,
+      ),
+    ).toBe(scheme === "dark");
     await o.page.close();
   });
 

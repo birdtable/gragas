@@ -59,9 +59,11 @@ async function deaf(seen: Set<string>): Promise<string[]> {
   try {
     for (const el of document.querySelectorAll<HTMLElement>(clicked)) {
       const kind = kindOf(el);
-      if (seen.has(kind) || el.matches(':disabled, [aria-disabled="true"]')) {
-        continue;
-      }
+      // The library's focus guards are no controls: they pass focus on. Under
+      // VoiceOver, WebKit on macOS, it names them buttons.
+      const idle =
+        ':disabled, [aria-disabled="true"], [data-base-ui-focus-guard]';
+      if (seen.has(kind) || el.matches(idle)) continue;
       el.focus();
       // What an open dialog lies over takes no focus, and owes no key.
       if (document.activeElement !== el) continue;

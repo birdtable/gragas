@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  On Linux and macOS, `gragas query` now answers a file that isn't there yet
+  when its name holds a colon or a backslash, by its path alone, and says it is
+  not there yet.
+time: 2026-12-23T10:40:00.00000Z

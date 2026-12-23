@@ -7,6 +7,7 @@ const sizeSchema = z.enum(["wide", "phone", "reflow"]);
 const sweepSchema = z.enum([
   "axe-sweep",
   "keyboard-sweep",
+  "focus-sweep",
   "stories",
   "narrow",
   "here-states",

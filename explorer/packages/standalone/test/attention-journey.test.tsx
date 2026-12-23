@@ -7,6 +7,7 @@ import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import { mount, unmount } from "./app.tsx";
+import { say } from "../src/say.ts";
 
 let blocks: readonly HTMLScriptElement[] = [];
 const rejections: unknown[] = [];
@@ -55,6 +56,20 @@ afterEach(() => {
   delete document.documentElement.dataset["theme"];
 });
 
+const counts = (): string =>
+  document.querySelector('main [data-part="attention-counts"]')?.textContent ??
+  "";
+
+/** Presses the link that clears the filters, found by its words. */
+async function clear(): Promise<void> {
+  const link = [...document.querySelectorAll<HTMLAnchorElement>("main a")].find(
+    (a) => a.textContent === say("attention.filter.clear"),
+  );
+  link?.focus();
+  expect(document.activeElement).toBe(link);
+  await userEvent.keyboard("{Enter}");
+}
+
 const listed = (): number =>
   document.querySelectorAll('main [data-part="attention-item"]').length;
 
@@ -68,6 +83,12 @@ async function press(href: string): Promise<void> {
   link?.focus();
   expect(document.activeElement).toBe(link);
   await userEvent.keyboard("{Enter}");
+}
+
+/** No console error and no unhandled rejection so far. */
+function quiet(): void {
+  expect(errors).not.toHaveBeenCalled();
+  expect(rejections).toEqual([]);
 }
 
 for (const theme of ["light", "dark"] as const) {
@@ -98,8 +119,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect.poll(listed).toBe(34);
       expect(window.location.hash).toBe("#/attention");
 
-      expect(errors).not.toHaveBeenCalled();
-      expect(rejections).toEqual([]);
+      quiet();
     });
 
     test("applies and clears each kind by keyboard, and a reload finds the same state", async () => {
@@ -135,6 +155,26 @@ for (const theme of ["light", "dark"] as const) {
 
       expect(errors).not.toHaveBeenCalled();
       expect(rejections).toEqual([]);
+    });
+
+    test("says how many a filter shows, and the clear link undoes it", async () => {
+      document.documentElement.dataset["theme"] = theme;
+      const all = say("attention.filter.shown", { count: 34 });
+      const some = say("attention.filter.shown", { count: 11 });
+      open("#/attention");
+      await expect.poll(counts).toContain(all);
+
+      await press("#/attention?kind=overdue");
+      await expect.poll(counts).toContain(some);
+      close();
+      open(window.location.hash);
+      await expect.poll(counts).toContain(some);
+
+      await clear();
+      await expect.poll(() => window.location.hash).toBe("#/attention");
+      await expect.poll(counts).toContain(all);
+
+      quiet();
     });
   });
 }

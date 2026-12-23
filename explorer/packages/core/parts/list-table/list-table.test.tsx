@@ -1,5 +1,6 @@
 // Headers are real header cells; no rows is the empty frame, not a bare header.
 // At phone width the rows stack and say the same facts (web.layout.1).
+import type { ReactElement } from "react";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";
@@ -92,4 +93,28 @@ test("at phone width stacks each row and says the same facts as the table", asyn
   for (const td of tds) {
     expect(td.getBoundingClientRect().right).toBeLessThanOrEqual(321);
   }
+});
+
+test("a row keeps what it drew only while what it is drawn from reads the same", () => {
+  const of = (n: string, from?: object): ReactElement => (
+    <ListTable
+      caption="Rules"
+      columns={columns}
+      rows={[{ id: "a", ...(from && { from }), cells: { rule: "a", n } }]}
+    />
+  );
+  const count = (): string | null | undefined =>
+    shown?.container.querySelectorAll("td")[1]?.textContent;
+  shown = render(of("1", { holders: ["x"] }));
+  shown.rerender(of("2", { holders: ["x"] }));
+  expect(count()).toBe("1");
+  shown.rerender(of("3", { holders: ["y"] }));
+  expect(count()).toBe("3");
+  // A Map is not read, and a row with nothing named is drawn every time.
+  shown.rerender(of("4", new Map()));
+  shown.rerender(of("5", new Map()));
+  expect(count()).toBe("5");
+  shown.rerender(of("6"));
+  shown.rerender(of("7"));
+  expect(count()).toBe("7");
 });

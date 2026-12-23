@@ -3,6 +3,7 @@
 import { Button } from "@base-ui/react/button";
 import type { ReactElement } from "react";
 import { Icon } from "../icons.tsx";
+import { focusAfter } from "../press.ts";
 import { say } from "../say.ts";
 import "../base.css";
 import "./filter-chip.css";
@@ -12,7 +13,7 @@ export const states = ["applied"] as const;
 export type FilterChipProps = Readonly<{
   name: string;
   value: string;
-  onRemove: () => void;
+  onRemove: (focus: FocusOptions) => void;
 }>;
 
 export function FilterChip({
@@ -27,7 +28,9 @@ export function FilterChip({
       <Button
         className="gr-chip-remove gr-target"
         aria-label={say("part.filter.remove", { name })}
-        onClick={onRemove}
+        onClick={(event) => {
+          onRemove(focusAfter(event));
+        }}
       >
         <Icon name="close" />
       </Button>

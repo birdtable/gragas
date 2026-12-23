@@ -136,9 +136,10 @@ function browserProject(
       name,
       include,
       testTimeout: 30_000,
-      // WebKit's limit on history writes, held in every engine, and a journey's
-      // console.
+      // The fixed clock, stillness and fonts, WebKit's limit on history writes,
+      // held in every engine, and a journey's console.
       setupFiles: [
+        "./packages/standalone/test/preset-setup.ts",
         "./packages/core/test/history-limit.ts",
         "./packages/standalone/test/console-guard.ts",
         ...setup,
