@@ -7,7 +7,7 @@
 import { standings } from "@gragas/tokens";
 import { Button } from "@base-ui/react/button";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, type ReactElement } from "react";
+import { useId, useRef, type ReactElement } from "react";
 import {
   destinationPath,
   freshness,
@@ -185,14 +185,17 @@ function GroupView({ group }: { readonly group: Group }): ReactElement {
 }
 
 function Panel({
+  id,
   tool,
   onClose,
 }: {
+  readonly id: string;
   readonly tool: ToolRow;
   readonly onClose: (focus: FocusOptions) => void;
 }): ReactElement {
   return (
     <SidePanel
+      id={id}
       title={say("tools.panel.title", { tool: tool.tool })}
       onClose={onClose}
     >
@@ -262,33 +265,41 @@ function Ready({
       .find((button) => button.dataset["open"] === tool)
       ?.focus(focus);
   };
-  const rows: Row[] = view.tools.map((tool) => ({
-    id: tool.tool,
-    // The button writes the whole query through onQuery, so the row is drawn
-    // again with either.
-    from: [tool, query, onQuery],
-    cells: {
-      tool: (
-        <Button
-          className="gr-button gr-target"
-          data-open={tool.tool}
-          aria-label={say("tools.open", { tool: tool.tool })}
-          onClick={() => {
-            onQuery(patched(query, { open: tool.tool }));
-          }}
-        >
-          {tool.tool}
-        </Button>
-      ),
-      version: <Shown value={tool.version} />,
-      adapter: <Shown value={tool.adapter} />,
-      entries: <Count value={tool.entries} />,
-      rules: <Count value={tool.rules} />,
-      standing: (
-        <StackedStandingBar segments={tool.standings} standings={standings} />
-      ),
-    },
-  }));
+  const panel = useId();
+  // What a button writes besides its own tool: the open tool is not part of it,
+  // so opening one draws again only the rows whose state it changes.
+  const rest = patched(query, { open: undefined });
+  const rows: Row[] = view.tools.map((tool) => {
+    const expanded = view.open?.tool === tool.tool;
+    return {
+      id: tool.tool,
+      // The button writes through onQuery, so the row is drawn again with it.
+      from: [tool, expanded, rest, onQuery],
+      cells: {
+        tool: (
+          <Button
+            className="gr-button gr-target"
+            data-open={tool.tool}
+            aria-label={say("tools.open", { tool: tool.tool })}
+            aria-expanded={expanded}
+            aria-controls={expanded ? panel : undefined}
+            onClick={() => {
+              onQuery(patched(rest, { open: tool.tool }));
+            }}
+          >
+            {tool.tool}
+          </Button>
+        ),
+        version: <Shown value={tool.version} />,
+        adapter: <Shown value={tool.adapter} />,
+        entries: <Count value={tool.entries} />,
+        rules: <Count value={tool.rules} />,
+        standing: (
+          <StackedStandingBar segments={tool.standings} standings={standings} />
+        ),
+      },
+    };
+  });
   return (
     <>
       <div data-region="controls">
@@ -408,6 +419,7 @@ function Ready({
       </div>
       {view.open === null ? null : (
         <Panel
+          id={panel}
           tool={view.open}
           onClose={(focus) => {
             toOpener(query.open ?? "", focus);

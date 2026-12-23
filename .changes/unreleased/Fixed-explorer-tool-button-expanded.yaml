@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  The button that opens a tool's panel tells assistive technology whether the
+  panel is open, and which part of the page it is.
+time: 2026-12-23T06:10:00Z
