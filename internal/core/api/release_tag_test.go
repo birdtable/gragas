@@ -23,12 +23,15 @@ const (
 )
 
 // tagFolderFiles is a release folder of tagVersion, its bundle naming
-// tagName, as release --apply writes it in the parts release tag reads.
+// tagName, as release --apply writes it in the parts release tag reads: a
+// package, with its licence stated.
 func tagFolderFiles() map[string]string {
 	return map[string]string{
-		"rulebook.json":        `{"contract":3,"name":"` + tagName + `","version":"` + tagVersion + `"}` + "\n",
+		"rulebook.json":        `{"contract":3,"licence_rules":"MIT","name":"` + tagName + `","version":"` + tagVersion + `"}` + "\n",
 		"changelog.json":       "{\"releases\":[]}\n",
 		"go/errors/rules.yaml": "rules: []\n",
+		release.PackageFile:    `{"license":"MIT","name":"` + tagName + `","type":"module","version":"` + tagVersion + `"}` + "\n",
+		release.AttributesFile: release.Attributes,
 	}
 }
 

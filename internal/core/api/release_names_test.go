@@ -2,16 +2,13 @@ package coreapi_test
 
 import (
 	"io/fs"
-	"maps"
 	"path"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // releaseList is where the rows keep their names list, and listedWord the one
@@ -63,7 +60,6 @@ func TestAReleaseThatWouldHoldAListedNameIsRefused(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorldOf(t, "package wrap\n", c.book)
-			ask.Inputs.Package = coreapi.OwnerFile{}
 			w.Seed("/owner/eslint/dist", c.owner)
 			ask.Note = c.note
 			if _, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask); err != nil {
@@ -89,7 +85,6 @@ func TestAReleaseThatWouldHoldAListedNameIsRefused(t *testing.T) {
 func TestAReleaseAfterOneThatHoldsAListedNameIsRefused(t *testing.T) {
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
-	ask.Inputs.Package = coreapi.OwnerFile{}
 	w.Seed(string(ask.Root), chainBook(t, "1.3.0"))
 	keptAsTables(t, w, ask.Root)
 	ask.Note = "Made for " + listedWord + "."
@@ -121,7 +116,6 @@ func TestAReleasePlanSaysWhatTheNamesListWasAskedOf(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
-			ask.Inputs.Package = coreapi.OwnerFile{}
 			w.Seed("/owner/eslint/dist", map[string]string{"logo.js": "\x00\x01"})
 			w.SeedOutside(releaseList, c.list)
 			ask.NamesFile = c.file
@@ -133,24 +127,6 @@ func TestAReleasePlanSaysWhatTheNamesListWasAskedOf(t *testing.T) {
 	}
 }
 
-// packagedTagWorld is tagWorld with a folder that is a package, and put in it.
-func packagedTagWorld(t *testing.T, put map[string]string) *porttest.World {
-	t.Helper()
-	w := tagWorld(t, aRepo())
-	files := tagFolderFiles()
-	files["rulebook.json"] = `{"contract":3,"licence_rules":"MIT","name":"` + tagName + `","version":"` + tagVersion + `"}` + "\n"
-	made, err := release.Package{Name: tagName, Version: tagVersion, License: "MIT"}.Files()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range made {
-		files[f.Path] = string(f.Data)
-	}
-	maps.Copy(files, put)
-	w.Seed(tagFolder, files)
-	return w
-}
-
 // TestAReleaseFolderWithAListedNameIsNotTagged: the folder is held to the names
 // list again at the tag, so a name written into it by hand is refused there.
 //
@@ -158,7 +134,9 @@ func packagedTagWorld(t *testing.T, put map[string]string) *porttest.World {
 func TestAReleaseFolderWithAListedNameIsNotTagged(t *testing.T) {
 	t.Parallel()
 	ask := coreapi.TagAsk{Root: tagBook, Folder: tagFolder}
-	w := packagedTagWorld(t, map[string]string{"go/errors/note.txt": listedWord + "\n", "go/a.bin": "\x00asm"})
+	w, files := tagWorld(t, aRepo()), tagFolderFiles()
+	files["go/errors/note.txt"], files["go/a.bin"] = listedWord+"\n", "\x00asm"
+	w.Seed(tagFolder, files)
 	plan, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), ask)
 	if err != nil || plan.Names != "" {
 		t.Fatalf("with no list: %q, %v; want a plan and nothing asked", plan.Names, err)
@@ -202,7 +180,7 @@ func TestAReleaseUnderAListThatCannotBeReadIsNotReady(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
-			ask.Inputs.Package, ask.NamesFile = coreapi.OwnerFile{}, releaseList
+			ask.NamesFile = releaseList
 			p := w.Ports()
 			p.Owned = c.owned
 			_, err := coreapi.PlanRelease(t.Context(), p, ask)
@@ -220,7 +198,7 @@ func TestATagUnderAListThatCannotBeReadIsNotReady(t *testing.T) {
 	for label, c := range unusableLists() {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
-			p := packagedTagWorld(t, nil).Ports()
+			p := tagWorld(t, aRepo()).Ports()
 			p.Owned = c.owned
 			_, err := coreapi.PlanReleaseTag(t.Context(), p, coreapi.TagAsk{Root: tagBook, Folder: tagFolder, NamesFile: releaseList})
 			endsAs(t, err, model.NotReady, c.says, releaseList)
