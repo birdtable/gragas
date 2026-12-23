@@ -50,6 +50,9 @@ type ProveAsk struct {
 	// the work events a progress line redraws on (cli.commands.13). It decides
 	// nothing.
 	Judged func(done, of int)
+	// Reads, when set, has the apply's lock and the version asks wait their
+	// turn on a root another run holds.
+	Reads *Reads
 }
 
 // Proved is what Prove came to. Word is its closing word: done (the grid
@@ -119,10 +122,10 @@ type Proved struct {
 // that a binding names, with the config set the tool's plugin generates from
 // the book, and plans the run against the grid at proof.Path.
 //
-// Without Apply it plans, runs no case, writes nothing and holds no lock
-// (cli.commands.1), a plan an apply makes again under the lock; with no tested
-// set it still asks each tool its version, as below, each ask journalled under
-// a read run closed at once. With Apply it is a report write (architecture
+// Without Apply it plans, runs no case and writes nothing (cli.commands.1), a
+// plan an apply makes again under the lock; with no tested set it still asks
+// each tool its version, as below, each ask journalled under a read run closed
+// at once, the root lock taken for it where that is free. With Apply it is a report write (architecture
 // §391): under one hold of the root lock, taken before the plugins are opened
 // and the grid read and given back after it is written, so no other run writes
 // the grid between the read and the write, nor installs a plugin between its
@@ -196,7 +199,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	versions, unversioned, missing, err := proveVersions(ctx, p, ask, book, served)
+	versions, unversioned, missing, err := proveVersions(ctx, waitingPorts(ctx, p, ask), ask, book, served)
 	if err != nil {
 		return out, err
 	}

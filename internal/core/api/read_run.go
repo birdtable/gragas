@@ -36,7 +36,12 @@ func beginReadRun(_ context.Context, fj port.FileJournal, clock port.Clock, ask 
 		return nil, fmt.Errorf("the read of %s could not be journalled: %w", tool, err)
 	}
 	ch, err := fj.Begin(ask.Root, id, extra)
-	if err != nil {
+	switch {
+	case errors.Is(err, port.ErrRunOpen):
+		return nil, fmt.Errorf("the read of %s could not be journalled: %w; run `%s`", tool, err, RecoverLine)
+	case errors.Is(err, port.ErrHeld):
+		return nil, fmt.Errorf("the read of %s could not be journalled: %w; run the command again when the other run has ended", tool, err)
+	case err != nil:
 		return nil, fmt.Errorf("the read of %s could not be journalled: %w", tool, err)
 	}
 	return &readRun{ch: ch}, nil

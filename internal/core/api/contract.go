@@ -147,7 +147,7 @@ func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) 
 	if !apply {
 		return res, nil
 	}
-	hold, err := p.Lock.Take(ctx, root, model.RootLock)
+	hold, err := waitForRoot(LockWait, nil)(ctx, p.Lock, root)
 	if err != nil {
 		return res, fmt.Errorf("the folder %s is busy (%w): %w", out, ErrFolderBusy, err)
 	}

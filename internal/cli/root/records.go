@@ -121,7 +121,7 @@ func (k kitSession) CacheClear(ctx context.Context) (model.Cleared, error) {
 	if err != nil {
 		return model.Cleared{}, err
 	}
-	got, err := coreapi.CacheClear(ctx, k.s.p.World, root, secs)
+	got, err := coreapi.CacheClear(ctx, k.s.p.World, root, secs, k.s.reads())
 	if err != nil {
 		return got, fmt.Errorf("clear cache: %w", err)
 	}

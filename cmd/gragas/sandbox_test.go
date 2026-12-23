@@ -118,7 +118,7 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	if err != nil || plan.Scratch != 2 {
 		t.Fatalf("the clear plan = %+v, %v; want 2 scratch folders", plan, err)
 	}
-	cleared, err := coreapi.CacheClear(t.Context(), p, root, 30*86400)
+	cleared, err := coreapi.CacheClear(t.Context(), p, root, 30*86400, nil)
 	if err != nil || cleared.Word != model.Done || cleared.Scratch != plan.Scratch || !slices.Equal(cleared.InUse, []string{held.Dir}) {
 		t.Fatalf("cache clear = %+v, %v; want done with the plan's %d scratch folders removed and %s in use", cleared, err, plan.Scratch, held.Dir)
 	}
@@ -184,7 +184,7 @@ func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testi
 		}
 		_ = b.Lock.Release(hold) // a hold already given back is refused, and nothing is left to do
 	})
-	cleared, err := coreapi.CacheClear(t.Context(), a, rootA, 30*86400)
+	cleared, err := coreapi.CacheClear(t.Context(), a, rootA, 30*86400, nil)
 	if err != nil || cleared.Word != model.Done || cleared.Scratch != 0 || !slices.Equal(cleared.InUse, []string{sc.Dir}) {
 		t.Fatalf("a clear from a while b's run holds its folder = %+v, %v; want done, nothing removed and %s in use", cleared, err, sc.Dir)
 	}
@@ -198,7 +198,7 @@ func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testi
 	if err := b.Lock.Release(hold); err != nil {
 		t.Fatal(err)
 	}
-	if cleared, err := coreapi.CacheClear(t.Context(), a, rootA, 30*86400); err != nil || cleared.Word != model.Done || cleared.Scratch != 0 || len(cleared.InUse) != 0 {
+	if cleared, err := coreapi.CacheClear(t.Context(), a, rootA, 30*86400, nil); err != nil || cleared.Word != model.Done || cleared.Scratch != 0 || len(cleared.InUse) != 0 {
 		t.Fatalf("a clear from a once b's run released its folder = %+v, %v; want done with nothing removed or in use", cleared, err)
 	}
 	if left := entriesOf(t, config.ScratchDir(cfg.CacheDir)); len(left) != 0 {

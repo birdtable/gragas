@@ -100,12 +100,13 @@ func forgetOld(ports port.Ports, root model.Root, keepSeconds int64) (int, error
 // CacheClear forgets the ended runs that began longer ago than keepSeconds in
 // the file journal of root, removes every scratch folder no run of any root
 // holds, and every folder a grant's caches are kept in, under the root lock.
-// Another run holding the root lock ends it busy and removes nothing; a
-// scratch folder a run holds stays and is named in InUse, and the clear ends
+// Another run holding the root lock is waited for as reads says, not at all
+// where it is nil; still held, the clear ends busy and removes
+// nothing; a scratch folder a run holds stays and is named in InUse, and the clear ends
 // done. A sweep that fails after an earlier one removed something says how
 // many runs and folders were removed.
-func CacheClear(ctx context.Context, ports port.Ports, root model.Root, keepSeconds int64) (Cleared, error) {
-	hold, err := ports.Lock.Take(ctx, root, model.RootLock)
+func CacheClear(ctx context.Context, ports port.Ports, root model.Root, keepSeconds int64, reads *Reads) (Cleared, error) {
+	hold, err := reads.take(ctx, ports.Lock, root)
 	if errors.Is(err, port.ErrHeld) {
 		return Cleared{Schema: CacheClearSchema, Word: model.Busy, Observed: err.Error()}, nil
 	}

@@ -184,7 +184,13 @@ func ValidationDoc(v model.Validation, limit int, next string) Validation {
 // never closed, busy when that run holds the root lock now, nil otherwise:
 // every reading command asks it first. The standing is apply.Stand's, which
 // writes nothing, so the rule of busy and interrupted is the writers' own.
+// A read's run that kept no file is let pass, dead or alive: a read changes no
+// file, so what a command reads beside it is whole.
 func refuseOpenRun(ctx context.Context, p port.Ports, root model.Root) error {
+	// A listing that fails finds no read, and Stand says what failed.
+	if runs, err := p.FileJournal.Runs(root); err == nil && onlyRead(runs) {
+		return nil
+	}
 	st, err := apply.Stand(ctx, p, root)
 	if err != nil {
 		return fmt.Errorf("read the standing of runs: %w", err)

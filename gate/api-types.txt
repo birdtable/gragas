@@ -80,6 +80,9 @@ ProveCase
 Proved
 Reader
 Readers
+# Reads: one command's wait for a root another run holds: the command root makes
+# it once and gives it to each read, so the bound is the command's.
+Reads
 RecoverAsk
 Recovered
 Recovery

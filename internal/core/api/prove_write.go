@@ -16,24 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// holdApply takes the root lock for an apply and hands back its release. A
-// dry run writes nothing, so it holds no lock: it never waits on a writer nor
-// blocks one. A lock another run holds comes back as held, the run's busy
-// ending, with no error.
-func holdApply(ctx context.Context, p port.Ports, ask ProveAsk) (release func() error, held, err error) {
-	if !ask.Apply {
-		return func() error { return nil }, nil, nil
-	}
-	release, err = proof.Hold(ctx, p.Lock, ask.Root)
-	if errors.Is(err, port.ErrHeld) {
-		return nil, fmt.Errorf("%w", err), nil
-	}
-	if err != nil {
-		return nil, nil, fmt.Errorf("hold the lock: %w", err)
-	}
-	return release, nil, nil
-}
-
 // judged is the count of judged cases of a run of of cases, told to the ask's
 // Judged, first as none before the first case runs; nil when it has none.
 func (w proveWriting) judged(of int) func(proof.Job, int) {

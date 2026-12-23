@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
 
@@ -66,7 +67,28 @@ func ApplyTableRewrite(ctx context.Context, p port.Ports, root model.Root, plan 
 	for _, w := range plan.Writes {
 		all = append(all, w.Data...)
 	}
-	return applyWrites(ctx, p, root, journalled{kind: "rewrite", command: "gragas validate", plan: digest.Hex(all)}, plan.Writes)
+	err := applyWrites(ctx, p, root, journalled{kind: "rewrite", command: "gragas validate", plan: digest.Hex(all)}, plan.Writes)
+	// validate lets a read's run pass as it reads, and meets it here: it ends
+	// as an open record does, never as a failed rewrite.
+	busy := errors.Is(err, port.ErrHeld)
+	if !busy && !errors.Is(err, port.ErrRunOpen) {
+		return err
+	}
+	runs, lerr := p.FileJournal.Runs(root)
+	if lerr != nil {
+		return errors.Join(err, lerr)
+	}
+	open := &OpenRecordError{}
+	for _, run := range runs {
+		if run.Outcome == "" {
+			open.Run = run.ID
+		}
+	}
+	// A run that ended before the listing left none to name.
+	if busy || open.Run == "" {
+		open.Busy = err.Error()
+	}
+	return open
 }
 
 // SaidPaths are the paths of plan's writes, each name of the list at namesFile

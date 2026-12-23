@@ -42,6 +42,9 @@ type AuditPlugins struct {
 	Command, Engine string
 	// Found, when set, is told each tool a read bound, for the state file.
 	Found *FoundTools
+	// Reads, when set, has a read wait its turn on a root another run holds.
+	// It is one command's, shared by its reads.
+	Reads *Reads
 }
 
 // entries is the check's audit.Entries: a tool's installed plugin where there
@@ -98,7 +101,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 		}
 		name, data = c.Path, []byte(*c.Data.Text)
 	}
-	run, err := beginReadRun(ctx, a.FileJournal, a.Clock, model.ChangeAsk{Root: a.Root, Command: a.Command, Engine: a.Engine}, tool)
+	run, err := beginReadRun(ctx, a.Reads.journal(ctx, a.FileJournal), a.Clock, model.ChangeAsk{Root: a.Root, Command: a.Command, Engine: a.Engine}, tool)
 	if err != nil {
 		return plugin.EntriesResponse{}, err
 	}

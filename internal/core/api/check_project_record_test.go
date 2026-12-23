@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -21,15 +22,26 @@ import (
 // loaded project and the ask that opens the history with files as git's index.
 func stateRecordWorld(t *testing.T, state string, index map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
-	const tool = "lint-a"
+	return toolsRecordWorld(t, state, index, "lint-a")
+}
+
+// toolsRecordWorld is stateRecordWorld over each of tools, one rule, one
+// tested row, one reader and one plugin each.
+func toolsRecordWorld(t *testing.T, state string, index map[string]string, tools ...string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	tested, rules := "", []string{}
+	for i, tool := range tools {
+		tested += "    - {name: " + tool + ", version: 2.5.0}\n"
+		rules = append(rules, rule(fmt.Sprintf("go.errors.%d", i+1), "active", tool, "k"))
+	}
 	book := w.Seed("/book", map[string]string{
-		"rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n",
+		"rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n" + tested + "  min_engine: 0.1.0\n",
 		"structure.yaml":                projStructure,
 		"sources.yaml":                  projSources,
-		"language/go/rules/errors.yaml": goRules(rule("go.errors.1", "active", tool, "k")),
+		"language/go/rules/errors.yaml": goRules(rules...),
 		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
 	})
 	files := map[string]string{"a.json": "{}\n"}
@@ -37,21 +49,25 @@ func stateRecordWorld(t *testing.T, state string, index map[string]string) (proj
 		files[stateFile] = state
 	}
 	root := w.Seed("/proj", files)
-	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
-	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
-	p := servedBy(w, root, "a-lint", "1.0.0", tool)
-	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
-	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
-	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
-	p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
+	var readers []coreapi.Reader
+	for _, tool := range tools {
+		w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
+		w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
+		p := servedBy(w, root, strings.TrimPrefix(tool, "lint-")+"-lint", "1.0.0", tool)
+		p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
+		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+		p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+		p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+			return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
+		}
+		readers = append(readers, coreapi.Reader{Tool: tool, Files: []string{"a.json"}, Kind: "entries"})
 	}
 	pw := projWorld{w, book, root}
 	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Tags: []string{"part:go"}, Format: 1}}
 	a := tracked(t, pw, l, index)
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
-	a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: tool, Files: []string{"a.json"}, Kind: "entries"}}}
+	a.Readers = coreapi.Readers{Rows: readers}
 	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: root, Command: "check", Engine: "v0.0.0-test"}
 	a.Files = coreapi.ProjectNames{State: stateFile}
