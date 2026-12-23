@@ -143,9 +143,9 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	case errors.Is(err, coreapi.ErrRuleUnsaid): // and so no history entry can hold the words
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
 	case errors.As(err, &refused) && refused.NotReady:
-		return s.end(ending{word: model.NotReady, what: refused.Msg, next: refused.Hint})
+		return s.end(ending{word: model.NotReady, what: refused.Msg, next: refused.Hint, prose: true})
 	case errors.As(err, &refused):
-		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
+		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint, prose: true})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
 	case err != nil:
@@ -158,11 +158,20 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 		s.say(line)
 	}
 	if !applyGiven(c) {
-		return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: s.again(withApply(plan.Argv, len(plan.Argv)))})
+		argv := withApply(plan.Argv, len(plan.Argv))
+		next := s.again(argv)
+		hidden, unread := s.hides(argv, next)
+		if unread != "" {
+			return s.end(ending{word: model.NotReady, what: unread})
+		}
+		if hidden {
+			next = "type the same command again by hand with --apply: it holds a name on the names list"
+		}
+		return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: next})
 	}
 	if err := coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, coreapi.ApplyRuleStore(ctx, s.p.World, root, plan)); err != nil {
 		if errors.As(err, &refused) {
-			return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint})
+			return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint, prose: true})
 		}
 		return s.end(ending{word: model.Failed, what: "the plan could not be written: " + err.Error(), steps: model.StepsOf(err)})
 	}

@@ -214,7 +214,8 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
-	record, line, err := s.planLines(commandArgv(cmd, initRulebook, projectOnly(), map[string][]string{"name": {f.name}, "owner": f.owners}))
+	argv := commandArgv(cmd, initRulebook, projectOnly(), map[string][]string{"name": {f.name}, "owner": f.owners})
+	record, line, err := s.planLines(argv)
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
@@ -227,7 +228,7 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
 	s.sayInitDoc(cmd, coreapi.InitDoc(form, config.StateFile))
-	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, ask: s.canAsk()})
+	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()})
 }
 
 // noSuchKind refuses a --kind that is neither form, repeated as typed unless
@@ -248,10 +249,10 @@ func (s *session) sayInitDoc(cmd *cobra.Command, doc coreapi.Init) {
 	if on, err := cmd.Flags().GetBool("apply"); err == nil && on {
 		head = "Add these to the rulebook:"
 	}
-	s.say(head)
-	s.say("  git ignore        " + doc.Ignore)
+	s.sayReport(head)
+	s.sayReport("  git ignore        " + doc.Ignore)
 	if doc.HashNote != "" {
-		s.say(doc.HashNote)
+		s.sayReport(doc.HashNote)
 	}
 }
 

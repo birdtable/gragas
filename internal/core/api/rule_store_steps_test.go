@@ -133,6 +133,10 @@ func TestATrialEndsOnlyAfterAReleaseThatHoldsIt(t *testing.T) {
 			if !errors.As(err, &r) || !strings.Contains(r.Msg, tc.want) || r.NotReady != tc.notReady {
 				t.Fatalf("got %v, want %q, not ready %v", err, tc.want, tc.notReady)
 			}
+			// A hint with the id in a command is a false line once the id is masked.
+			if strings.Contains(r.Hint, "go.style.1") || strings.Contains(r.Hint, "gragas rule retire") {
+				t.Errorf("the hint names the rule: %q", r.Hint)
+			}
 		})
 	}
 }

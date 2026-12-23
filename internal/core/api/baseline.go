@@ -26,16 +26,16 @@ import (
 func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, count model.CountBaseline) (*Change, *model.Refusal, error) {
 	at := la.at(la.Project.Files.Baselines, "baseline "+count.ID)
 	return ledgerChange(ctx, p, ask, ledgerAsk[model.Baselines, model.CountBaseline, project.Counted]{kind: baselinesLedger(), at: at, req: count}, ledgerWrite[project.Counted]{
-		plan: func(_ context.Context, r ledgerRead[project.Counted], command string) (model.Plan, error) {
-			return planBaseline(r, command), nil
+		plan: func(_ context.Context, r ledgerRead[project.Counted], command string, mask func(string) string) (model.Plan, error) {
+			return planBaseline(r, command, mask), nil
 		},
 		render: func(g project.Counted) ([]byte, error) { return project.RenderBaselines(g.Next) },
-		closing: func(g project.Counted) string {
+		closing: func(g project.Counted, say func(string) string) string {
 			x := g.Baseline
 			if g.Closed() {
-				return "baseline " + x.ID + " is closed at zero for " + x.Rule
+				return "baseline " + say(x.ID) + " is closed at zero for " + say(x.Rule)
 			}
-			return "baseline " + x.ID + " is recorded at " + strconv.Itoa(x.Count) + " for " + x.Rule
+			return "baseline " + say(x.ID) + " is recorded at " + strconv.Itoa(x.Count) + " for " + say(x.Rule)
 		},
 	})
 }
@@ -44,8 +44,8 @@ func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerA
 // changes nothing the file holds, and otherwise the one baseline recorded
 // or changed. The delta names the baseline by its id and what changed, never
 // a path: a path names the project's files, and the delta is what the
-// journal keeps (S13).
-func planBaseline(b ledgerRead[project.Counted], command string) model.Plan {
+// journal keeps (S13). Each word of the sections is shown as mask has it.
+func planBaseline(b ledgerRead[project.Counted], command string, mask func(string) string) model.Plan {
 	out := model.Plan{Command: command, Inputs: []model.Input{b.input()}}
 	if b.got.Already {
 		return out
@@ -53,29 +53,48 @@ func planBaseline(b ledgerRead[project.Counted], command string) model.Plan {
 	x, was := b.got.Baseline, b.got.Was
 	entity := "baseline:" + x.ID
 	var changes []model.Change
-	var lines []string
-	where := b.file + ": baseline " + x.ID + " changed"
-	switch {
-	case !b.got.Recorded:
+	if !b.got.Recorded {
 		changes = append(changes, model.Change{Entity: entity, Field: "count", After: strconv.Itoa(x.Count)})
-		lines = append(lines, "baseline "+x.ID+": "+x.Rule+" counted for "+x.Tool+" at "+strconv.Itoa(x.Count),
-			"owner "+x.Owner+", zero by "+x.ZeroBy)
-		where = b.file + ": one baseline added"
-		if !b.exists {
-			where = b.file + ": made, with one baseline"
-		}
-	default:
-		lines = append(lines, "baseline "+x.ID+": "+x.Rule+" counted for "+x.Tool)
+	} else {
 		if x.Count != was.Count {
 			changes = append(changes, model.Change{Entity: entity, Field: "count", Before: strconv.Itoa(was.Count), After: strconv.Itoa(x.Count)})
-			lines = append(lines, "count "+strconv.Itoa(was.Count)+" -> "+strconv.Itoa(x.Count))
 		}
 		if x.Owner != was.Owner {
 			changes = append(changes, model.Change{Entity: entity, Field: "owner", Before: was.Owner, After: x.Owner})
-			lines = append(lines, "owner "+was.Owner+" -> "+x.Owner)
 		}
 		if x.ZeroBy != was.ZeroBy {
 			changes = append(changes, model.Change{Entity: entity, Field: "zero_by", Before: was.ZeroBy, After: x.ZeroBy})
+		}
+	}
+	out.Delta = model.Delta{Changes: changes}
+	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section { return baselineSections(b, say) })
+	return out
+}
+
+// baselineSections are the sections of b's plan as say lets their words be said.
+func baselineSections(b ledgerRead[project.Counted], say func(string) string) []model.Section {
+	x, was := b.got.Baseline, b.got.Was
+	counted := "baseline " + say(x.ID) + ": " + say(x.Rule) + " counted for " + say(x.Tool)
+	var lines []string
+	where := saidBy("/", b.file, say)
+	switch {
+	case !b.got.Recorded:
+		lines = append(lines, counted+" at "+strconv.Itoa(x.Count), "owner "+say(x.Owner)+", zero by "+x.ZeroBy)
+		if b.exists {
+			where += ": one baseline added"
+		} else {
+			where += ": made, with one baseline"
+		}
+	default:
+		where += ": baseline " + say(x.ID) + " changed"
+		lines = append(lines, counted)
+		if x.Count != was.Count {
+			lines = append(lines, "count "+strconv.Itoa(was.Count)+" -> "+strconv.Itoa(x.Count))
+		}
+		if x.Owner != was.Owner {
+			lines = append(lines, "owner "+say(was.Owner)+" -> "+say(x.Owner))
+		}
+		if x.ZeroBy != was.ZeroBy {
 			lines = append(lines, "zero by "+was.ZeroBy+" -> "+x.ZeroBy)
 		}
 	}
@@ -83,11 +102,9 @@ func planBaseline(b ledgerRead[project.Counted], command string) model.Plan {
 	if b.got.Closed() {
 		state = "closed at zero: the record stays"
 	}
-	lines = append(lines, "state "+state, "last counted by "+x.Counted.By+" on "+x.Counted.On)
-	out.Delta = model.Delta{Changes: changes}
-	out.Sections = []model.Section{
+	lines = append(lines, "state "+state, "last counted by "+say(x.Counted.By)+" on "+x.Counted.On)
+	return []model.Section{
 		{Title: "what changes", Lines: lines},
 		{Title: "what is written where", Lines: []string{where}},
 	}
-	return out
 }

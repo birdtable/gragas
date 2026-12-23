@@ -171,3 +171,162 @@ func TestAViewOfARootWhoseFolderIsGoneIsAnError(t *testing.T) {
 		t.Errorf("FS of a root whose folder is gone = %v, want fs.ErrNotExist", err)
 	}
 }
+
+// TestAListOfARootWhoseFolderWasReplacedIsAnError: with another folder at the
+// root's name, neither the root nor a folder below it is an empty list, and
+// nothing of the new folder is listed. A system that refuses to remove a
+// folder held open leaves the root there, empty, and then each is an empty
+// list. The control: the new folder, opened by a tree of its own, lists its
+// file. Planted failure: stands without its SameFile, which finds a folder at
+// the name and answers an empty list.
+func TestAListOfARootWhoseFolderWasReplacedIsAnError(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "root")
+	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
+	tr := newTree(t)
+	root, err := tr.Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	kept := os.RemoveAll(dir) != nil
+	if !kept {
+		write(t, dir, map[string]string{"rules/b.yaml": "b: 1\n"})
+	}
+	for _, below := range []string{"", "rules", "no-such"} {
+		got, err := tr.List(root, below, model.Every)
+		if kept {
+			if err != nil || len(got) != 0 {
+				t.Errorf("List(%q) of a root the system kept = %v, %v, want an empty list", below, got, err)
+			}
+			continue
+		}
+		e, ok := errors.AsType[*fs.PathError](err)
+		if !ok || e.Path != "." || errors.Is(err, fs.ErrNotExist) || got != nil {
+			t.Errorf("List(%q) of a replaced root = %v, %v, want a *fs.PathError of . that is no fs.ErrNotExist", below, got, err)
+		}
+	}
+	if kept {
+		return
+	}
+	other := newTree(t)
+	again, err := other.Open(dir)
+	if err != nil {
+		t.Fatalf("the control: Open = %v", err)
+	}
+	if got, err := other.List(again, "rules", model.Every); err != nil || len(got) != 1 || got[0].Path != "rules/b.yaml" {
+		t.Errorf("the control: List(rules) = %v, %v, want rules/b.yaml", got, err)
+	}
+}
+
+// TestAnEmptyListOfARootThatCannotBeLookedAtIsAnError: where the folder above
+// the root is closed to this account, whether the root still stands cannot be
+// said, so a list with nothing in it is that error and never empty. A list
+// with entries in it takes no such look, and is answered. Planted failure:
+// nothingIn that answers an empty list for any error but a root gone or
+// replaced.
+func TestAnEmptyListOfARootThatCannotBeLookedAtIsAnError(t *testing.T) {
+	t.Parallel()
+	if !testenv.KeepsModes(t) {
+		return
+	}
+	above := filepath.Join(t.TempDir(), "above")
+	dir := filepath.Join(above, "root")
+	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
+	tr := newTree(t)
+	root, err := tr.Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if err := os.Chmod(above, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(above, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	if got, err := tr.List(root, "no-such", model.Every); !errors.Is(err, fs.ErrPermission) || got != nil {
+		t.Errorf("List(no-such) = %v, %v, want no list and fs.ErrPermission", got, err)
+	}
+	if got, err := tr.List(root, "rules", model.Every); err != nil || len(got) != 1 {
+		t.Errorf("the control: List(rules) = %v, %v, want its one file", got, err)
+	}
+}
+
+// TestAnEmptyListOfARootMovedAwayIsAnError: a root moved from its name is read
+// whole through its handle, and a folder in it with nothing in it is listed
+// with no error of the system: the look at the root's name alone tells it is
+// gone. A list with entries takes no such look, and is answered. A system that
+// refuses to move a folder held open leaves the root there, and the list is
+// empty. Planted failure: List that answers a walk that found nothing without
+// that look.
+func TestAnEmptyListOfARootMovedAwayIsAnError(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "root")
+	if err := os.MkdirAll(filepath.Join(dir, "empty"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	tr := newTree(t)
+	root, err := tr.Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	kept := os.Rename(dir, dir+".aside") != nil
+	got, err := tr.List(root, "empty", model.Every)
+	if e, ok := errors.AsType[*fs.PathError](err); !kept && (!ok || e.Path != "." || errors.Is(err, fs.ErrNotExist) || got != nil) {
+		t.Errorf("List(empty) of a root moved away = %v, %v, want a *fs.PathError of . that is no fs.ErrNotExist", got, err)
+	}
+	if kept && (err != nil || len(got) != 0) {
+		t.Errorf("List(empty) of a root the system kept = %v, %v, want an empty list", got, err)
+	}
+	if got, err := tr.List(root, "", model.Every); err != nil || len(got) != 1 || got[0].Path != "empty" {
+		t.Errorf("the control: List = %v, %v, want the folder empty", got, err)
+	}
+}
+
+// TestAViewOfAnOpenInRootWhoseFolderIsGoneOrReplacedIsAnError: a root OpenIn
+// made is held to the folder at its own name as one Open made is. With that
+// folder moved away it has no view and the error is fs.ErrNotExist; with
+// another folder at its name it has no view either, and the error is not that
+// one. A system that refuses to move a folder held open keeps the folder
+// there, nothing is put in its place, and the root still has its view. The
+// control: before the move the root has a view, and after it the root it was
+// opened in still has one. Planted failure: FS without its check of the folder
+// at the root's name.
+func TestAViewOfAnOpenInRootWhoseFolderIsGoneOrReplacedIsAnError(t *testing.T) {
+	t.Parallel()
+	for name, replaced := range map[string]bool{"gone": false, "replaced": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := filepath.Join(t.TempDir(), "root")
+			write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
+			tr := newTree(t)
+			root, err := tr.Open(dir)
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			sub, err := tr.OpenIn(root, "rules")
+			if err != nil {
+				t.Fatalf("OpenIn(rules): %v", err)
+			}
+			if _, err := tr.FS(sub); err != nil {
+				t.Fatalf("the control: FS before the move = %v", err)
+			}
+			below := filepath.Join(dir, "rules")
+			kept := os.Rename(below, below+".aside") != nil
+			if replaced && !kept {
+				write(t, dir, map[string]string{"rules/b.yaml": "b: 1\n"})
+			}
+			view, err := tr.FS(sub)
+			if !kept && (err == nil || view != nil || errors.Is(err, fs.ErrNotExist) == replaced) {
+				t.Errorf("FS = %v, %v, want no view, and fs.ErrNotExist only for a folder that is gone", view, err)
+			}
+			if kept && (err != nil || view == nil) {
+				t.Errorf("FS of a folder the system kept = %v, %v, want its view", view, err)
+			}
+			if _, err := tr.FS(root); err != nil {
+				t.Errorf("the control: FS of the root it was opened in = %v", err)
+			}
+		})
+	}
+}

@@ -25,7 +25,7 @@ func TestAListsTextTellsAStringWithACommaFromTwoItems(t *testing.T) {
 	if two[0].Text == one[0].Text {
 		t.Errorf("two items and one string with a comma both read %q, want two rows", two[0].Text)
 	}
-	if got := audit.CheckCounts(rules(), two, one); len(got) != 1 || !strings.Contains(got[0].Missing, "is a new loosening") {
+	if got := audit.CheckCounts(rules(), two, one, nil); len(got) != 1 || !strings.Contains(got[0].Missing, "is a new loosening") {
 		t.Errorf("two items rewritten as one string: %+v, want a new loosening", got)
 	}
 }

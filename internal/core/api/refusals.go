@@ -56,6 +56,31 @@ func projectPackages(p port.Ports, namesFile string, l project.Loaded, names pro
 	return out, maskedRefusal(p.Owned, namesFile, err)
 }
 
+// fetchNames reads the names list before fetch does anything: one that cannot
+// be read ends it, with nothing fetched and nothing written.
+func fetchNames(owned port.Owned, namesFile string) error {
+	names, _, err := readBookNames(owned, namesFile)
+	return maskErr(names, err)
+}
+
+// plannedFetch is project.FetchPlan, a refusal masked.
+func plannedFetch(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
+	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, fetchFrom(p).Readers, start, pinFile)
+	return got, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// fetchedProject is project.Fetch, a refusal masked.
+func fetchedProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
+	got, err := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p), start, pinFile)
+	return got, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// projectPlace is project.Place, a refusal masked.
+func projectPlace(p port.Ports, namesFile, start, pinFile string) (model.Root, string, error) {
+	root, folder, err := project.Place(p.Tree, p.FileNames, start, pinFile)
+	return root, folder, maskedRefusal(p.Owned, namesFile, err)
+}
+
 // parseState is project.ParseState, a refusal masked.
 func parseState(owned port.Owned, namesFile, file string, data []byte) (model.ProjectState, error) {
 	held, err := project.ParseState(file, data)
@@ -109,13 +134,20 @@ func apart(err error) (quotes []quoting, ready bool) {
 	return quotes, true
 }
 
-// said is what err says once its refusals are masked. An error of several says
-// its members and never its own text, which may hold their words made ready.
+// said is what err says once its refusals are masked. An error of several that
+// quotes a refusal says its members and never its own text, which may hold
+// their words made ready.
 func said(err error, mask func(string) string) string {
-	switch e := any(err).(type) {
-	case quoting:
+	if e, ok := any(err).(quoting); ok {
 		return e.Error()
-	case interface{ Unwrap() []error }:
+	}
+	// words that no refusal quotes are the error's own, an operation and a
+	// path say, and go over the list as they stand
+	if quotes, _ := apart(err); len(quotes) == 0 {
+		text, _ := hideLogins(err.Error())
+		return mask(text)
+	}
+	if e, ok := any(err).(interface{ Unwrap() []error }); ok {
 		var texts []string
 		for _, c := range e.Unwrap() {
 			texts = append(texts, said(c, mask))
@@ -129,19 +161,44 @@ func said(err error, mask func(string) string) string {
 // refusal keeps its type and its sentence, and only what it quotes is masked,
 // each word before it is escaped; an error that holds words of its own is
 // masked whole besides. With a list that cannot be read every quoted word is
-// hidden, and an error with words of its own gives way to that.
+// hidden, and an error with words of its own gives way to that. A refusal or
+// lines to type found beneath the error are made again in masked words, and with
+// an unreadable list give way to the list's own error.
 func maskedRefusal(owned port.Owned, namesFile string, err error) error {
+	out := maskedWords(owned, namesFile, err)
+	if _, refused := AsRefusal(out); !refused && model.StepsOf(out) == nil {
+		return out
+	}
+	names, _, unread := readBookNames(owned, namesFile)
+	if unread != nil {
+		return unread
+	}
+	return saidBeneath(out, names)
+}
+
+// maskedWords is err with its quoting refusals and its own words masked.
+func maskedWords(owned port.Owned, namesFile string, err error) error {
 	if err == nil {
 		return nil
 	}
-	names, _, unread := readBookNames(owned, namesFile)
 	quotes, ready := apart(err)
+	// a login does not hang on the list, so it is looked for before it
+	if len(quotes) == 0 {
+		if text, hid := hideLogins(err.Error()); hid {
+			err = &maskedError{err: err, text: text}
+		}
+	}
+	names, _, unread := readBookNames(owned, namesFile)
 	mask := func(string) string { return format.MaskedName }
 	switch {
 	case unread != nil && ready:
 		return unread
 	case unread == nil && names == nil:
-		return err
+		if _, several := any(err).(interface{ Unwrap() []error }); !several {
+			return err
+		}
+		// no list hides nothing, and a join's own words may hold a login
+		mask = func(word string) string { return word }
 	case unread == nil:
 		mask = names.Mask
 	}

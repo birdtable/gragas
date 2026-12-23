@@ -206,7 +206,7 @@ func TestOnlyOneWayLeadsToTheProjectReaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readers := []string{"Load", "LoadPin", "ReadRecords", "ParseState", "ParseBaselines", "ParseWaivers", "AtLock", "ScopeOf", "Packages"}
+	readers := []string{"Load", "LoadPin", "ReadRecords", "ParseState", "ParseBaselines", "ParseWaivers", "AtLock", "ScopeOf", "Packages", "Fetch", "FetchPlan", "Place"}
 	read := 0
 	for _, entry := range entries {
 		name := entry.Name()

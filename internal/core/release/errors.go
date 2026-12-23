@@ -1,9 +1,12 @@
 package release
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // Cause is why a fetched release, its digest list or a withdrawn list was
@@ -65,6 +68,9 @@ type Refused struct {
 	// Given says, of a HashMismatch, that the hash the tree does not have is
 	// the one Want gives, and not the one the tag's message states.
 	Given bool
+	// format and args are what Msg was made of, for Masked.
+	format string
+	args   []any
 }
 
 // MadeFirst is the next step over a release that does not show it was made
@@ -73,11 +79,88 @@ const MadeFirst = "a project is set up on a release made with gragas release, an
 
 func (e *Refused) Error() string { return e.Msg }
 
+// Masked is Msg with mask laid on each word it names before the word is cut
+// or quoted, and whether it can be said again so: refuse was given each word as
+// it was read, as a word, a value or a string. It cannot where a word was given cut, or
+// where the refusal carries the text of an error, whose words came ready made,
+// other than a syntax error's, which says its document's words apart.
+func (e *Refused) Masked(mask func(string) string) (string, bool) {
+	if e.format == "" {
+		return "", false
+	}
+	args := slices.Clone(e.args)
+	for i, a := range args {
+		switch a := a.(type) {
+		case cut:
+			args[i] = cut(mask(string(a)))
+		case word:
+			args[i] = word(mask(string(a)))
+		case value:
+			args[i] = clip(mask(ordered.Repr(maskedIn(a.read, mask))))
+		case string:
+			if clipped(a) {
+				return "", false
+			}
+			args[i] = mask(a)
+		case error:
+			syntax, ok := errors.AsType[*ordered.SyntaxError](a)
+			if !ok || !syntax.Apart() {
+				return "", false
+			}
+			args[i] = fmt.Sprintf("%v: %s", ordered.ErrSyntax, syntax.Said(mask))
+		case int, int64:
+		default:
+			return "", false
+		}
+	}
+	return fmt.Sprintf(e.format, args...), true
+}
+
+// word is a word a refusal names, given as it was read and said as Shown says
+// it, so that Masked finds it whole.
+type word string
+
+func (w word) String() string { return Shown(string(w)) }
+
+// cut is a free text a refusal names, given whole and said cut, so that Masked
+// finds a word the cut would fall inside.
+type cut string
+
+func (c cut) String() string { return clip(string(c)) }
+
+// value is a value a refusal names, of any shape, given as it was read and said
+// as its repr, cut. Masked masks each word in it before the repr escapes it, and
+// the repr once more, before the cut.
+type value struct{ read any }
+
+func (v value) String() string { return clip(ordered.Repr(v.read)) }
+
+// maskedIn is v with mask laid on each of its texts and keys.
+func maskedIn(v any, mask func(string) string) any {
+	switch v := v.(type) {
+	case string:
+		return mask(v)
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = maskedIn(x, mask)
+		}
+		return out
+	case *ordered.Map:
+		out := ordered.NewMap(0)
+		for _, k := range v.Keys() {
+			out.Set(mask(k), maskedIn(v.Val(k), mask), v.KeyLine(k))
+		}
+		return out
+	}
+	return v
+}
+
 // Word is the closing word a refused release ends on.
 func (e *Refused) Word() model.Word { return model.Refused }
 
 func refuse(c Cause, format string, args ...any) *Refused {
-	return &Refused{Cause: c, Msg: fmt.Sprintf(format, args...)}
+	return &Refused{Cause: c, Msg: fmt.Sprintf(format, args...), format: format, args: args}
 }
 
 // notBuilt refuses a release that does not show it was made with gragas

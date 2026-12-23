@@ -154,7 +154,7 @@ func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error
 	if err != nil {
 		return nil, err
 	}
-	lists, err := upstreamFiles(p.Tree, root, dir)
+	lists, err := upstreamFiles(p.Tree, root, dir, p.Schema)
 	if err != nil {
 		return nil, err
 	}

@@ -132,7 +132,7 @@ func keys() []Key {
 		Key{Name: "tool-paths", Default: "none", Holds: "a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path",
 			Refused: "a root or path that is not absolute and clean, or a name that is not tool@version", read: readToolPaths},
 		Key{Name: "mirrors", Default: "none", Holds: "a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL",
-			Refused: "a value that is neither, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash", read: readMirrors},
+			Refused: "a value that is neither, an https or ssh URL with no host, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash", read: readMirrors},
 		Key{Name: "keep", Default: "30d", Holds: "how long the closed runs of the journal and their copies are kept: a count of days (d) or hours (h)",
 			Refused: "not a whole number from 1 to 9999 followed by d or h", read: readKeep},
 		Key{Name: "withdrawn-age", Default: "7d", Holds: "how old a project's last fetch may be before check and status read the withdrawn list from the source again: a count of days (d)",
@@ -372,7 +372,6 @@ const addressRead = "it reads as an address that may hold a login"
 // answers the same. A share, as //server/share, is none, nor are the forms
 // //?/ and //./, whose UNC/ has a host's part after it.
 func addressed(s string) bool {
-	const slashes = "/\\"
 	if len(s)-len(strings.TrimLeft(s, slashes)) < 2 {
 		return false
 	}
@@ -498,11 +497,12 @@ func within(p place, m *ordered.Map, k string) place {
 }
 
 // keyName is key k under prefix as a refusal names it. A key may be a
-// rulebook's source: one that may hold a secret (maySecret, addressed) is not
-// shown, and the refusal's line finds it. The @ of a tool@version is no address's.
+// rulebook's source: one that may hold a secret (maySecret, addressed,
+// loginColon) is not shown, and the refusal's line finds it. The @ of a
+// tool@version is no address's.
 func keyName(prefix, k string) string {
 	tool := strings.HasPrefix(prefix, "tool") && !strings.ContainsAny(k, "/:")
-	if addressed(k) || maySecret(k) && !tool {
+	if addressed(k) || loginColon(k) || maySecret(k) && !tool {
 		return prefix + "(a key that is not shown)"
 	}
 	return prefix + k
@@ -634,9 +634,9 @@ func toolAt(s string) bool {
 func isAlnum(r rune) bool { return r < unicode.MaxASCII && (unicode.IsLetter(r) || unicode.IsDigit(r)) }
 
 func readMirrors(s *Settings, p place, v any) *Problem {
-	m, prob := table(p, v)
-	if prob != nil {
-		return prob
+	m, ok := v.(*ordered.Map)
+	if !ok {
+		return p.refuse("must be a table, and %s", sawSource(v))
 	}
 	out := map[string]string{}
 	for _, k := range m.Keys() {
@@ -647,8 +647,7 @@ func readMirrors(s *Settings, p place, v any) *Problem {
 		val, _ := m.Get(k)
 		str, ok := val.(string)
 		if !ok {
-			said := ordered.Repr(val)
-			return q.refuse("must be a path or a URL, and %s", shown(said, said))
+			return q.refuse("must be a path or a URL, and %s", sawSource(val))
 		}
 		if prob := where(q, str); prob != nil {
 			return prob
@@ -660,9 +659,9 @@ func readMirrors(s *Settings, p place, v any) *Problem {
 }
 
 // where holds a rulebook source or mirror, as parsed: an absolute, clean
-// path, or an https, ssh or file URL with a host or a path and no password,
-// where only ssh names a user, and no host or user starts with a dash, which
-// ssh would read as an option.
+// path, an https or ssh URL with a host, or a file URL with a host or a path.
+// None holds a password, only ssh names a user, and no host or user starts with
+// a dash, which ssh would read as an option.
 // A password in a URL would be a secret in the settings (supply.secrets.2).
 func where(p place, s string) *Problem {
 	if filepath.IsAbs(s) || addressed(s) {
@@ -670,17 +669,14 @@ func where(p place, s string) *Problem {
 		return prob
 	}
 	if strings.HasPrefix(s, "-") || strings.IndexFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) >= 0 {
-		return p.refuse("must be an absolute path or a URL, and %s", shown(s, strconv.Quote(s)))
+		return p.refuse("must be an absolute path or a URL, and %s", shownSource(s))
 	}
 	u, err := url.Parse(s)
 	switch {
 	case err != nil:
-		if maySecret(s) { // the error quotes s
-			return p.refuse("is not a URL, and %s", shown(s, ""))
-		}
-		return p.refuse("is not a URL: %v", err)
+		return notURL(p, s, err)
 	case !slices.Contains([]string{"https", "ssh", "file"}, u.Scheme):
-		return p.refuse("must be an absolute path or an https, ssh or file URL, and %s", shown(s, strconv.Quote(s)))
+		return p.refuse("must be an absolute path or an https, ssh or file URL, and %s", shownSource(s))
 	case u.User != nil && func() bool { _, has := u.User.Password(); return has }():
 		return p.refuse("holds a password: the settings name where a secret is, never the secret")
 	case u.User != nil && u.Scheme != "ssh":
@@ -701,6 +697,16 @@ func where(p place, s string) *Problem {
 			return p.refuse("names a host that is not shown, %s", option)
 		}
 		return p.refuse("names the host %q, %s", u.Hostname(), option)
+	}
+	return hosted(p, s, u)
+}
+
+// hosted refuses a source or a mirror that names nowhere to fetch from: an https
+// or ssh URL with no host, and a file URL with neither a host nor a path.
+func hosted(p place, s string, u *url.URL) *Problem {
+	switch {
+	case u.Scheme != "file" && u.Hostname() == "":
+		return p.refuse("names no host, and %s", shownSource(s))
 	case u.Host == "" && u.Path == "":
 		return p.refuse("names no host and no path")
 	}

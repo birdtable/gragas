@@ -35,14 +35,14 @@ func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 		return b
 	}
 	for _, kind := range []string{"bundle", "report", "changelog", "sarif", "plan", "proposal"} {
-		got, err := s.Check("v2/document-"+kind+".schema.json", read(kind))
+		got, err := s.Check("v2/document-"+kind+".schema.json", read(kind), nil)
 		if err != nil || len(got) != 0 {
 			t.Errorf("Check(minimal %s) = %v, %v, want none", kind, got, err)
 		}
 	}
 	// The SARIF core/contract's EncodeFindings is held to, with a result of
 	// each shape it writes (A34).
-	if got, err := s.Check("v2/document-sarif.schema.json", read("findings.sarif")); err != nil || len(got) != 0 {
+	if got, err := s.Check("v2/document-sarif.schema.json", read("findings.sarif"), nil); err != nil || len(got) != 0 {
 		t.Errorf("Check(EncodeFindings' golden) = %v, %v, want none", got, err)
 	}
 	bundle := read("bundle")
@@ -60,7 +60,7 @@ func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 		if bytes.Equal(doc, bundle) {
 			t.Fatalf("%s: the plant did not change the bundle", name)
 		}
-		if got, err := s.Check("v2/document-bundle.schema.json", doc); err != nil || len(got) == 0 {
+		if got, err := s.Check("v2/document-bundle.schema.json", doc, nil); err != nil || len(got) == 0 {
 			t.Errorf("Check(%s) = %v, %v, want problems", name, got, err)
 		}
 	}
@@ -81,7 +81,7 @@ func TestEachProposalGoldenPassesItsRealSchemaAndEvidenceNamesNoProject(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := s.Check(schema, b); err != nil || len(got) != 0 {
+		if got, err := s.Check(schema, b, nil); err != nil || len(got) != 0 {
 			t.Errorf("Check(proposal %s) = %v, %v, want none", state, got, err)
 		}
 		if state == "open" {
@@ -103,7 +103,7 @@ func TestEachProposalGoldenPassesItsRealSchemaAndEvidenceNamesNoProject(t *testi
 		if bytes.Equal(doc, open) {
 			t.Fatalf("%s: the plant did not change the proposal", name)
 		}
-		if got, err := s.Check(schema, doc); err != nil || len(got) == 0 {
+		if got, err := s.Check(schema, doc, nil); err != nil || len(got) == 0 {
 			t.Errorf("Check(%s) = %v, %v, want problems", name, got, err)
 		}
 	}
@@ -121,7 +121,7 @@ func TestValidateSARIFPassesTheRealSARIFSchema(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := s.Check("v2/document-sarif.schema.json", b); err != nil || len(got) != 0 {
+		if got, err := s.Check("v2/document-sarif.schema.json", b, nil); err != nil || len(got) != 0 {
 			t.Errorf("Check(%s) = %v, %v, want none", name, got, err)
 		}
 	}

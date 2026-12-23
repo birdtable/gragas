@@ -48,7 +48,7 @@ func TestACheckSaysTheLineOfTheProblem(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Check("d.schema.json", []byte("{\n\"a\": \"x\"\n}"))
+	got, err := s.Check("d.schema.json", []byte("{\n\"a\": \"x\"\n}"), nil)
 	if err != nil || len(got) != 1 || got[0].Line != 2 {
 		t.Errorf("Check = %v, %v, want one problem on line 2", got, err)
 	}

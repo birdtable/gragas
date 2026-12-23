@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  **A project folder deleted or replaced while gragas reads it is an error.** gragas says that the folder went
+  away while it was listed. A folder that is missing from a project that is there counts as empty.
+time: 2026-12-23T10:40:00.000000000+01:00

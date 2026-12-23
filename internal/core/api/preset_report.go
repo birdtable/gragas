@@ -1,5 +1,12 @@
 package coreapi
 
+import (
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/port"
+)
+
 // A PresetState is the answer of gragas preset under --json and the lines of
 // its screen: each file with whether it was, or would be, written, is the same
 // as the book makes, or differs.
@@ -41,5 +48,53 @@ type PresetReport struct {
 	// lists and listNotes are what ReadUpstreamLists read, for the change that
 	// writes them.
 	lists     []PresetFile
-	listNotes []string
+	listNotes []project.Said
+	// firsts is First of each file by its path, as a names list lets it be said.
+	firsts map[string]project.Said
+}
+
+// add adds f, one file compared, with what is said of it, nil for nothing.
+func (r *PresetReport) add(f PresetFileState, first project.Said) {
+	if first != nil {
+		f.First = first(asIs)
+		if r.firsts == nil {
+			r.firsts = map[string]project.Said{}
+		}
+		r.firsts[f.Path] = first
+	}
+	r.Files, r.Compared = append(r.Files, f), r.Compared+1
+}
+
+// join adds each file of more.
+func (r *PresetReport) join(more PresetReport) {
+	for _, f := range more.Files {
+		r.add(f, more.firsts[f.Path])
+	}
+}
+
+// MaskPreset is rep, and version, the release's its files are held to, as the
+// run's names list lets them be said: each word before it is cut or escaped. It
+// is for a screen and a document alone, since the change that writes the files
+// is made from rep itself. A list that cannot be read is an error that is not
+// ready.
+func MaskPreset(owned port.Owned, namesFile string, rep PresetReport, version string) (PresetReport, string, error) {
+	say, err := planWords(owned, namesFile)
+	if err != nil {
+		return PresetReport{}, "", err
+	}
+	out := PresetReport{Files: slices.Clone(rep.Files), Compared: rep.Compared, Owned: slices.Clone(rep.Owned),
+		HandWritten: slices.Clone(rep.HandWritten), Notes: eachSaid(rep.listNotes, say)}
+	for i, f := range out.Files {
+		out.Files[i].Path, out.Files[i].Tool = saidBy("/", f.Path, say), say(f.Tool)
+		if first := rep.firsts[f.Path]; first != nil {
+			out.Files[i].First = first(say)
+		}
+	}
+	for i, p := range out.Owned {
+		out.Owned[i] = saidBy("/", p, say)
+	}
+	for i, tool := range out.HandWritten {
+		out.HandWritten[i] = say(tool)
+	}
+	return out, say(version), nil
 }

@@ -115,6 +115,9 @@ func TestProjectInitRefusesWhatLiesWhereAFileIsPlaced(t *testing.T) {
 		"other bytes": {func(w *porttest.World) model.Root {
 			return w.Seed("taken", map[string]string{placedAt: "mine\n"})
 		}, `gragas did not place it, and what it holds that would go is "mine"`},
+		"a login": {func(w *porttest.World) model.Root {
+			return w.Seed("taken", map[string]string{placedAt: loginOverTheCut})
+		}, "gragas did not place it, and what it holds that would go is " + loginSaid},
 		"its lines and more": {func(w *porttest.World) model.Root {
 			return w.Seed("taken", map[string]string{placedAt: placedText + strings.Repeat("mine\n", 12)})
 		}, `would go is ` + strings.Repeat(`"mine", `, 9) + `"mine" and 2 more`},

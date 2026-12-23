@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The settings and a rulebook refuse, and do not show, an address whose host part has a colon with no port number after it.'
+time: 2026-12-23T00:20:00Z

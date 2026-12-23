@@ -32,27 +32,42 @@ const LocalSource = "local"
 // a file that is not regular is refused by the port or here, never followed.
 // The add approves nothing: the plan says so and names plugin approve.
 func PluginAddFrom(ctx context.Context, p port.Ports, dir string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
+	add, err := addAskFrom(p, dir, ask)
+	if err != nil {
+		return nil, nil, unreadNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
+	}
+	return PluginAdd(ctx, p, add)
+}
+
+// addAskFrom is the add of the bundle in the folder dir, read whole.
+func addAskFrom(p port.Ports, dir string, ask model.ChangeAsk) (PluginAddAsk, error) {
 	root, name, err := openTyped(p.Tree, "bundle", dir)
 	if err != nil {
-		return nil, nil, err
+		return PluginAddAsk{}, err
 	}
 	folder := path.Clean(string(root))
 	ref, err := refOfFolder(folder, dir, name)
 	if err != nil {
-		return nil, nil, err
+		return PluginAddAsk{}, err
+	}
+	// Any other name is said here as it was typed: the judge of the bundle
+	// says it escaped, and the names list does not find it there. A version
+	// with a leading zero is for the judge to refuse by name.
+	if !pluginbundle.NameFormed(ref.Name) || !pluginbundle.VersionShaped(ref.Version) {
+		return PluginAddAsk{}, noPluginsFolder(name)
 	}
 	in := p
 	in.Tree = typedTree{Tree: p.Tree, dir: dir}
 	source, err := bundleSource(in, ask.Root, folder, name)
 	if err != nil {
-		return nil, nil, err
+		return PluginAddAsk{}, err
 	}
 	bounds := pluginbundle.DefaultBounds().Held()
 	files, err := readBundleFolder(in, root, name, bounds)
 	if err != nil {
-		return nil, nil, err
+		return PluginAddAsk{}, err
 	}
-	return PluginAdd(ctx, p, PluginAddAsk{Ask: ask, Ref: ref, Source: source, Files: files, Bounds: bounds})
+	return PluginAddAsk{Ask: ask, Ref: ref, Source: source, Files: files, Bounds: bounds}, nil
 }
 
 // typedFolder opens the folder dir as a person typed it, and answers what a
@@ -118,9 +133,15 @@ func refOfFolder(folder, dir, shown string) (model.PluginRef, error) {
 	ref := model.PluginRef{Name: path.Base(path.Dir(folder)), Version: path.Base(folder)}
 	none := ref.Name == "." || ref.Name == "/" || ref.Version == "." || ref.Version == "/"
 	if none || model.SecretFault(dir) != "" && model.SecretFault(ref.Name+"/"+ref.Version) != "" {
-		return model.PluginRef{}, fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", shown)
+		return model.PluginRef{}, noPluginsFolder(shown)
 	}
 	return ref, nil
+}
+
+// noPluginsFolder is the refusal of a folder that is no plugin's, by its shown
+// name.
+func noPluginsFolder(shown string) error {
+	return fmt.Errorf("the folder %s is not <name>/<version>: name the version's folder of the plugin", shown)
 }
 
 // openTyped is typedFolder, its error a sentence in which what names the

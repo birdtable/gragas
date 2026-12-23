@@ -3,6 +3,7 @@ package release_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/release"
@@ -149,5 +150,72 @@ func TestAWithdrawnListThatDropsAKeptArchiveIsRefused(t *testing.T) {
 				t.Errorf("archive read = %+v, want %+v kept", got.List.Archived, kept)
 			}
 		})
+	}
+}
+
+// TestARefusalIsMaskedBeforeItIsQuoted: Masked lays the mask on each
+// word as it was read, not as the sentence shows it, and says it cannot for a
+// refusal that carries the parser's own text or a word already cut.
+//
+// Risk: a private name behind an escaped character, or cut short, is said.
+// Planted: the refusal keeps the quoted word; an error's text is masked as a
+// word is.
+func TestARefusalIsMaskedBeforeItIsQuoted(t *testing.T) {
+	t.Parallel()
+	read := "\u202e" + strings.Repeat("a", 80) + " zorbquux"
+	mask := func(s string) string {
+		if s == read {
+			return "<name>"
+		}
+		return s
+	}
+	refused := func(err error) *release.Refused {
+		t.Helper()
+		r, ok := errors.AsType[*release.Refused](err)
+		if !ok {
+			t.Fatalf("err = %v, want a refusal", err)
+		}
+		return r
+	}
+	_, unknownKey := release.ParseWithdrawn([]byte(oneWithdrawn + "\"" + read + "\": 1\n"))
+	kept := &model.StateArchive{Successor: read, Date: "2026-11-10"}
+	for name, err := range map[string]error{"a key": unknownKey, "a kept archive": release.StillArchived(kept, release.Withdrawn{})} {
+		r := refused(err)
+		want := strings.Replace(r.Msg, release.Shown(read), `"<name>"`, 1)
+		if got, ok := r.Masked(mask); !ok || got != want || want == r.Msg {
+			t.Errorf("%s: masked = %q, %v, want %q", name, got, ok, want)
+		}
+	}
+	hash := func(h string) *release.Refused {
+		return refused(release.WantForm(release.Want{Source: source, Version: "1.2.3", ContentHash: h}))
+	}
+	if got, ok := hash("zorbquux").Masked(strings.ToUpper); !ok || !strings.Contains(got, `is "ZORBQUUX"`) {
+		t.Errorf("a hash in no form: masked = %q, %v", got, ok)
+	}
+	_, twice := release.ParseWithdrawn([]byte(oneWithdrawn + "format: 1\n"))
+	if got, ok := refused(twice).Masked(strings.ToUpper); !ok || !strings.Contains(got, "the key FORMAT is written again") {
+		t.Errorf("a key written again: masked = %q, %v", got, ok)
+	}
+	listed := strings.NewReplacer("zorbquux", "<name>", "4711", "<name>").Replace
+	for data, want := range map[string]string{
+		"format: &zorbquux 1\n":             "the anchor &<name> lets",
+		"4711: 1\n":                         "a mapping key must be a string, got <name>",
+		"format: &bob:zq@example.com/x 1\n": "the anchor &bob lets",
+	} {
+		_, err := release.ParseWithdrawn([]byte(data))
+		if got, ok := refused(err).Masked(listed); !ok || !strings.Contains(got, want) || strings.Contains(got, "zq") {
+			t.Errorf("%q: masked = %q, %v, want %q", data, got, ok, want)
+		}
+	}
+	_, unread := release.ParseWithdrawn([]byte("format: [\n"))
+	for name, r := range map[string]*release.Refused{
+		"the parser's text": refused(unread),
+		"a word cut":        hash(strings.Repeat("a", 74) + " zorbquux"),
+		"one cut short":     hash("zorbquux" + strings.Repeat("\x80", 90)),
+		"one made whole":    {Cause: release.WithdrawnMalformed, Msg: "zorbquux"},
+	} {
+		if got, ok := r.Masked(mask); ok || got != "" {
+			t.Errorf("%s: masked = %q, %v, want none", name, got, ok)
+		}
 	}
 }

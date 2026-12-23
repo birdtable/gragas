@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -40,7 +41,7 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 	if !in.hasBook || len(in.rep.Findings) > 0 {
 		return nil // preset says so itself
 	}
-	have, err := readUpstream(p.Tree, root, in.rep.Dir)
+	have, err := readUpstream(p.Tree, root, in.rep.Dir, p.Schema)
 	if err != nil {
 		return err
 	}
@@ -57,10 +58,10 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 		case err != nil && tool == start:
 			return err
 		case err != nil:
-			rep.listNotes = append(rep.listNotes, file+": not read, so kept as it is: "+Reason(err))
+			rep.listNotes = append(rep.listNotes, listNote(file, "not read, so kept as it is: ", Reason(err)))
 			continue
 		case !full:
-			rep.listNotes = append(rep.listNotes, file+": not written: "+OnlyOnReason)
+			rep.listNotes = append(rep.listNotes, listNote(file, "not written: "+OnlyOnReason, ""))
 			continue
 		}
 		list.Sets = have[tool].Sets
@@ -69,15 +70,15 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 			return fmt.Errorf("write %s: %w", file, err)
 		}
 		if _, ok := have[tool]; !ok {
-			line, err := startLine(book, file, list)
+			line, err := startLine(book, list)
 			if err != nil {
 				return err
 			}
-			rep.listNotes = append(rep.listNotes, line)
+			rep.listNotes = append(rep.listNotes, listNote(file, line, ""))
 		}
 		rep.lists = append(rep.lists, PresetFile{Tool: tool, Path: file, Data: data})
 	}
-	rep.Notes = append(rep.Notes, rep.listNotes...)
+	rep.Notes = append(rep.Notes, eachSaid(rep.listNotes, asIs)...)
 	if len(rep.lists) == 0 {
 		return nil
 	}
@@ -85,20 +86,28 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 	if err != nil {
 		return err
 	}
-	rep.Files, rep.Compared = append(rep.Files, got.Files...), rep.Compared+got.Compared
+	rep.join(got)
 	return nil
+}
+
+// listNote is what is said of the list in file: what, in gragas's own words, and
+// why, in words that may be another's.
+func listNote(file, what, why string) project.Said {
+	return func(say func(string) string) string {
+		return saidBy("/", file, say) + ": " + what + saidWords(why, say)
+	}
 }
 
 // startLine says of a list about to be started how many of its entries no rule
 // covers, which is how many findings check will have for it.
-func startLine(book model.Book, file string, list model.Upstream) (string, error) {
+func startLine(book model.Book, list model.Upstream) (string, error) {
 	held, err := link.Derive(book, model.Grid{}, model.Chain{})
 	if err != nil {
 		return "", fmt.Errorf("derive what is held: %w", err)
 	}
 	c := link.Coverage(book, held, map[string]model.Upstream{list.Tool: list})
-	return fmt.Sprintf("%s: starts a list of %s, of which no rule covers %d; check reports each of those",
-		file, model.Plural(len(list.Observed), "entry"), len(c.Unmapped)), nil
+	return fmt.Sprintf("starts a list of %s, of which no rule covers %d; check reports each of those",
+		model.Plural(len(list.Observed), "entry"), len(c.Unmapped)), nil
 }
 
 // upstreamList is the list of tool as its plugin reads it with no config, at
@@ -140,9 +149,10 @@ func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool st
 	return list, full, nil
 }
 
-// planLists adds to m the targets of the lists that are new or differ.
-func (r PresetReport) planLists(p port.Ports, root model.Root, m *presetPlanned) error {
-	var lines []string
+// planLists adds to m the targets of the lists that are new or differ, their
+// lines shown as mask has them.
+func (r PresetReport) planLists(p port.Ports, root model.Root, mask func(string) string, m *presetPlanned) error {
+	var lines []project.Said
 	for _, f := range r.lists {
 		have, err := p.Tree.Read(root, f.Path)
 		in := model.Input{Path: f.Path}
@@ -153,11 +163,11 @@ func (r PresetReport) planLists(p port.Ports, root model.Root, m *presetPlanned)
 				m.inputs = append(m.inputs, in)
 				continue
 			}
-			lines = append(lines, f.Path+": differs")
-			m.wrote = append(m.wrote, "wrote "+f.Path+", which differed")
+			lines = append(lines, ofFile("", f.Path, ": differs"))
+			m.wrote = append(m.wrote, ofFile("wrote ", f.Path, ", which differed"))
 		case errors.Is(err, fs.ErrNotExist):
-			lines = append(lines, f.Path+": new")
-			m.wrote = append(m.wrote, "wrote "+f.Path+", which is new")
+			lines = append(lines, ofFile("", f.Path, ": new"))
+			m.wrote = append(m.wrote, ofFile("wrote ", f.Path, ", which is new"))
 		default:
 			return fmt.Errorf("%s could not be read: %w", f.Path, err)
 		}
@@ -167,7 +177,9 @@ func (r PresetReport) planLists(p port.Ports, root model.Root, m *presetPlanned)
 		m.delta.Changes = append(m.delta.Changes, model.Change{Entity: "file:" + f.Path, Field: "content", After: "the list of " + f.Tool + "'s own entries"})
 	}
 	if lines = append(lines, r.listNotes...); len(lines) > 0 {
-		m.sections = append(m.sections, model.Section{Title: "Upstream lists", Lines: lines})
+		m.sections = append(m.sections, inBothForms(mask, func(say func(string) string) []model.Section {
+			return []model.Section{{Title: "Upstream lists", Lines: eachSaid(lines, say)}}
+		})...)
 	}
 	return nil
 }

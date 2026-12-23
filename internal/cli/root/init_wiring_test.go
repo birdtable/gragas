@@ -1,6 +1,7 @@
 package root
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -72,6 +73,36 @@ func TestEveryKindAndTierOfTheWiringIsInTheGolden(t *testing.T) {
 	for _, tier := range model.WiringTiers() {
 		if !tiers[tier] {
 			t.Errorf("no hook of tier %s", tier)
+		}
+	}
+}
+
+// TestAWiringLineTheMaskWouldChangeIsNotGiven: a line to add that holds a
+// listed name keeps its label and place, and says in the text's place when it
+// comes whole, on the screen and in --json.
+//
+// Risk: a line with <name> in it is added to a project and does nothing.
+func TestAWiringLineTheMaskWouldChangeIsNotGiven(t *testing.T) {
+	t.Parallel()
+	const list = "/work/private/list.txt"
+	for _, more := range [][]string{nil, {"--json"}} {
+		args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}, more...)
+		j, _ := releasedInit(t, nil, args...)
+		j.sc.out.SeedOutside(list, "\\bcheck\\b\n")
+		j.p.Config.NamesFile = list
+		var out bytes.Buffer
+		if more != nil {
+			j.p.Stdout = &out
+		}
+		j.run()
+		told := j.told() + out.String()
+		for _, want := range []string{"hook", "comes whole when the command runs without that list"} {
+			if !strings.Contains(told, want) {
+				t.Errorf("%v: no %q in:\n%s", more, want, told)
+			}
+		}
+		if strings.Contains(told, "gragas <name>") || strings.Contains(told, `gragas \u003cname\u003e --fail-on`) {
+			t.Errorf("%v: a changed line is given:\n%s", more, told)
 		}
 	}
 }

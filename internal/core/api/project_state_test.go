@@ -121,6 +121,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 		tip              []string // nil: the source is not seeded, so a read fails the test
 		offline          bool     // the source is down, with the tip read once kept
 		down             bool     // the source is down, and no tip was ever kept
+		noNames          bool     // no names list is set, so a row says a reason that came ready made
 		recorded         []string
 		lastFetch        string
 		rows             []string // each a prefix of a row
@@ -133,7 +134,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 		{name: "recent and its own", state: stateOf("2026-11-21", "1.0.0"), withdrawnRelease: true},
 		{name: "recent but tracked", state: stateOf("2026-11-21"), tracked: true, tip: []string{"1.0.0"}, withdrawnRelease: true},
 		{name: "git not read", state: stateOf("2026-11-21"), noGit: true, tip: []string{}},
-		{name: "source down, no tip kept", state: stateOf("2026-11-01"), down: true,
+		{name: "source down, no tip kept", state: stateOf("2026-11-01"), down: true, noNames: true,
 			rows: []string{"withdrawn: not checked on this machine: the withdrawn list could not be read: "}},
 		{name: "kept tip, file too old", state: stateOf("2026-11-01", "0.9.0"), tip: []string{"0.9.0", "1.0.0"}, offline: true,
 			recorded: []string{"0.9.0", "1.0.0"}, lastFetch: "2026-11-01", withdrawnRelease: true,
@@ -177,6 +178,9 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			a := tracked(t, w, l, index)
 			if c.noGit {
 				a.OpenHistory = func() (port.History, error) { return nil, errors.New("no git here") }
+			}
+			if c.noNames {
+				a.NamesFile = ""
 			}
 			a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
 			got, err := checkIn(t, w, l, a)

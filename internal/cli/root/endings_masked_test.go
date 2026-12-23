@@ -1,7 +1,6 @@
 package root
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -65,9 +64,8 @@ func TestACheckThatEndsEarlyHidesAListedName(t *testing.T) {
 				t.Parallel()
 				j := c.project(t)
 				before := len(j.told() + sayOf(j))
-				names := filepath.Join(t.TempDir(), "names")
-				j.sc.out.SeedOutside(names, c.list)
-				j.p.Config.NamesFile = names
+				j.sc.out.SeedOutside(namesAt(), c.list)
+				j.p.Config.NamesFile = namesAt()
 				var out strings.Builder
 				j.p.Args, j.p.Stdout = args, &out
 				code := j.run()
@@ -87,9 +85,9 @@ func TestAnEndingHidesAPathTakenOutOfItsError(t *testing.T) {
 	t.Parallel()
 	const name = "zorbquux"
 	j := newJournal(t, nil, "check")
-	j.sc.out.SeedOutside("/names", endingsList)
-	j.p.Config.NamesFile = "/names"
-	err := coreapi.MaskRefusal(j.p.World.Owned, "/names", &coreapi.ParentError{Msg: name + "/a.yaml is written in a newer format"})
+	j.sc.out.SeedOutside(namesAt(), endingsList)
+	j.p.Config.NamesFile = namesAt()
+	err := coreapi.MaskRefusal(j.p.World.Owned, namesAt(), &coreapi.ParentError{Msg: name + "/a.yaml is written in a newer format"})
 	got := (&session{p: j.p}).masked(ending{what: coreapi.Reason(err), next: name, said: name, steps: []string{name}})
 	if all := got.what + got.next + got.said + strings.Join(got.steps, ""); strings.Contains(all, name) {
 		t.Errorf("ending = %+v", got)

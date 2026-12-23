@@ -37,7 +37,15 @@ func bindingOf(b mc.Binding) (model.RuleID, model.Binding) {
 		Options: options(b.Options), Severity: model.Severity(b.Severity), Rung: model.Rung(b.Rung),
 		RunPoint: model.RunPoint(b.RunPoint), Remedy: string(b.Remedy), Pair: number(b.Pair), PairPath: string(b.PairPath),
 		Tightens: tightens(b.Tightens), Reason: reasonOf(b.Reason), Checker: checkerOf(b.Checker),
+		Owner: ownerOf(b.Owner),
 	}
+}
+
+func ownerOf(o *mc.BindingOwner) *model.BindingOwner {
+	if o == nil {
+		return nil
+	}
+	return &model.BindingOwner{What: string(o.What), Place: string(o.Place), Per: string(o.Per)}
 }
 
 func checkerOf(c *mc.Slug) string {

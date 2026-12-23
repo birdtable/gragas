@@ -9,6 +9,7 @@
 // - anything else (no version, a malformed one) is an error value.
 import type * as z from "zod";
 
+import { SarifDocument } from "./document-sarif.gen.js";
 import { CURRENT_MAJOR, CURRENT_MINOR } from "./version.gen.js";
 
 export { CURRENT_MAJOR, CURRENT_MINOR };
@@ -94,7 +95,19 @@ export function parse<S extends z.ZodType>(
   if (!isRecord(input)) {
     return failure("not-a-document", "the document is not an object");
   }
-  const claimed = input["contract"];
+  // SARIF has no such member at the top: from 2.6 its property bag holds it,
+  // and a document of 2.5 and before holds it at the top.
+  const sarif = Object.is(schema, SarifDocument);
+  const bag = sarif ? input["properties"] : undefined;
+  const inBag = isRecord(bag) ? bag["contract"] : undefined;
+  const top = input["contract"];
+  if (top !== undefined && inBag !== undefined) {
+    return failure(
+      "bad-version",
+      "the document names its contract version twice",
+    );
+  }
+  const claimed = top ?? inBag;
   if (claimed === undefined) {
     return failure("no-version", "the document names no contract version");
   }
@@ -112,6 +125,12 @@ export function parse<S extends z.ZodType>(
       documentVersion: claimed,
       readerVersion: CONTRACT_VERSION,
     };
+  }
+  if (sarif && top !== undefined && minor > 5) {
+    return failure(
+      "bad-version",
+      "SARIF from 2.6 names it in properties.contract",
+    );
   }
   const toRead: unknown =
     minor > CURRENT_MINOR ? withoutUnknownFields(schema, input) : input;

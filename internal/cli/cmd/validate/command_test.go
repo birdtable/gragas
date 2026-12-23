@@ -53,8 +53,8 @@ func (s *session) Validate(context.Context) (model.Validation, error) {
 }
 func (s *session) ApplyFlag() *bool { return new(bool) }
 func (s *session) Applying() bool   { return false }
-func (s *session) TableRewrite(context.Context) (model.TableRewrite, error) {
-	return model.TableRewrite{}, nil
+func (s *session) TableRewrite(context.Context) (model.TableRewrite, []string, error) {
+	return model.TableRewrite{}, nil, nil
 }
 
 func (s *session) Coverage(context.Context) (model.Coverage, error) {

@@ -42,6 +42,8 @@ func shapeCases() []brokenRows {
 		extends  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `"}`
 		imports  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `","takes":["go"]}`
 	)
+	const ownerCheck = "a binding's owner says what its place is, a file or a folder, one in the repository"
+	owned := heldBinding + `"severity":"error","owner":{"what":"w","place":"file","per":"repository"}}`
 	dated := strings.Replace(heldRule, `}`, `,"review_by":"2026-01-02"}`, 1)
 	return append(append(concernCases(), positionCases()...), []brokenRows{
 		tagCase("no part is named "+model.EnginePart, "part", "go", model.EnginePart),
@@ -55,6 +57,11 @@ func shapeCases() []brokenRows {
 		spoiled("a term's id is a slug", "terms", term, "a-term", "a term"),
 		spoiled("a tool's id is a slug", "tools", tool, "a-tool", "a--tool"),
 		spoiled("a binding's checker is a slug", "bindings", binding, "a-check", "../check"),
+		spoiled(ownerCheck, "bindings", owned, `"what":"w",`, ""),
+		spoiled(ownerCheck, "bindings", owned, `"what":"w"`, `"what":" \t\n "`),
+		spoiled(ownerCheck, "bindings", owned, `"place":"file"`, `"place":"line"`),
+		spoiled(ownerCheck, "bindings", owned, `"per":"repository"`, `"per":"program"`),
+		spoiled(ownerCheck, "bindings", owned, `"per":"repository"`, `"par":"repository"`),
 		spoiled("a rule's review date is a date", "rules", dated, "2026-01-02", "soon"),
 		spoiled("a rule's zero-by date is a date", "rules", strings.Replace(dated, "review_by", "zero_by", 1), "2026-01-02", "soon"),
 		spoiled("a source's verified date is a date", "sources", source, "2026-01-02", "2026-1-2"),

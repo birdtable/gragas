@@ -116,7 +116,10 @@ func bindingCells(id string, b model.Binding) []any {
 		}
 		return string(data)
 	}
-	var options, pair any
+	var options, pair, owner any
+	if b.Owner != nil {
+		owner = asJSON(b.Owner)
+	}
 	if b.Options != nil {
 		options = asJSON(b.Options)
 	}
@@ -124,7 +127,7 @@ func bindingCells(id string, b model.Binding) []any {
 		pair = strconv.Itoa(b.Pair)
 	}
 	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason),
-		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), strconv.Itoa(cmp.Or(b.Place, 1))}
+		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), owner, strconv.Itoa(cmp.Or(b.Place, 1))}
 }
 
 func nullable(s string) any {
@@ -587,6 +590,21 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	}
 }
 
+// TestAnAddressWithAPortIsReadFromTheTables: a parent and an import whose address
+// has a port, after a name or an IPv6 address, are read as they are. Risk: a colon
+// alone is read as a login's.
+func TestAnAddressWithAPortIsReadFromTheTables(t *testing.T) {
+	t.Parallel()
+	for _, address := range []string{"https://host.example:443/r", "https://[::1]:8443/r"} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[extendsQuery].Rows[0][2], rows[importsQuery].Rows[0][2] = address, address
+		got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows)
+		if err != nil || got.Identity.Extends == nil || got.Identity.Extends.Source != address || len(got.Identity.Imports) != 1 || got.Identity.Imports[0].Source != address {
+			t.Errorf("a parent and an import at %q are read as %+v, %v, want them as they are", address, got.Identity, err)
+		}
+	}
+}
+
 // TestAnIdentityThatDoesNotReadIsRefused: tables that do not say who the
 // rulebook is are refused, naming why.
 func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
@@ -615,6 +633,13 @@ func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
 			return r
 		}, "rulebook_imports row 1: source holds "},
 		{"an import named by such an address", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "kumquat@host.example:org/r"; return r }, "rulebook_imports row 1: other_rulebook holds "},
+		{"a parent's address with two slashes first", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "//someone:kumquat/r"; return r }, "rulebook_extends row 1: source holds "},
+		{"a parent named by such an address", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "//someone:kumquat/r"; return r }, "rulebook_extends row 1: other_rulebook holds "},
+		{"an import's address with two slashes first", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "//someone:kumquat/r"; return r }, "rulebook_imports row 1: source holds "},
+		{"a parent's address with a colon and no port", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "https://someone:kumquat/r"; return r }, "rulebook_extends row 1: source holds "},
+		{"a parent named by an address with a colon and no port", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "https://bob:kumquat"; return r }, "rulebook_extends row 1: other_rulebook holds "},
+		{"an import's address with a colon and no port", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "https://someone:kumquat/r"; return r }, "rulebook_imports row 1: source holds "},
+		{"an import named by an address with a colon and no port", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "https://bob:kumquat"; return r }, "rulebook_imports row 1: other_rulebook holds "},
 		{"a take that is no part", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "layer:x"; return r }, `takes "layer:x" from "web", and only a part is taken`},
 		{"a take of no import", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "other"; return r }, "names no import"},
 		{"an owner who is no text", ownersQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = int64(1); return r }, "rulebook_owners row 1"},

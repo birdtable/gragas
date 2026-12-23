@@ -40,7 +40,9 @@ func bundlePresets(ctx context.Context, p port.Ports, ask BundleAsk, book model.
 		return nil, err
 	}
 	if ask.notes != nil {
-		*ask.notes = gen.Notes
+		for _, note := range gen.Said {
+			*ask.notes = append(*ask.notes, note)
+		}
 	}
 	by, _ := shippableBy(book, chain, served)
 	// a tool's files are listed as its manifest declares them

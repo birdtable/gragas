@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
@@ -49,7 +50,9 @@ type projectRead struct {
 	here string
 	// noProject says why a folder above the path asked is no nested project.
 	noProject string
-	book      func() (model.Book, error)
+	// names is the names list, nil for none, read before the project is.
+	names *format.Names
+	book  func() (model.Book, error)
 }
 
 // loadAtLock loads the project at start and reads it at the release its lock
@@ -74,11 +77,9 @@ func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 // explain index: the kept one where it still holds, else one built from the
 // book the pin names, and kept. A pin or a book that is not ready is
 // ErrNotReady.
-func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (*projectRead, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	l, err := loadAtLock(ctx, p, start, pinFile, ask)
+func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask listedAsk) (*projectRead, error) {
+	ask.Plugins.Plugins = maskingPlugins(ask.Plugins.Plugins, ask.names)
+	l, err := loadAtLock(ctx, p, start, pinFile, ask.ProjectAsk)
 	if err != nil {
 		return nil, err
 	}
@@ -86,13 +87,13 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask P
 	if err != nil {
 		return nil, err
 	}
-	r := &projectRead{p: p, l: l, ask: ask, here: here}
+	r := &projectRead{p: p, l: l, ask: ask.ProjectAsk, here: here, names: ask.names}
 	var held *model.Book
 	r.book = func() (model.Book, error) {
 		if held != nil {
 			return *held, nil
 		}
-		b, err := bookAtLock(ctx, p, l, ask)
+		b, err := bookAtLock(ctx, p, l, ask.ProjectAsk)
 		if err != nil {
 			return model.Book{}, err
 		}
@@ -104,7 +105,7 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask P
 		b, err := r.book()
 		if err == nil {
 			var idx project.Index
-			if idx, err = builtIndex(ctx, p, l, ask, b); err == nil {
+			if idx, err = builtIndex(ctx, p, l, ask.ProjectAsk, b); err == nil {
 				return idx, nil
 			}
 		}
@@ -260,24 +261,9 @@ func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectToo
 }
 
 // sayMasked gives seen what it quotes of the config, its reason and its
-// exceptions, with the names of the names list masked; a list that cannot be
-// read is said instead of what it might hide.
+// exceptions, each masked by the names list and then escaped.
 func (r *projectRead) sayMasked(seen *model.ObservedEntry, tracked audit.TrackedFiles, base, key string, entries []plugin.Entry) {
-	excepts := len(exceptLines(tracked, base, key, entries, plugin.Shown)) > 0
-	if !excepts && seen.Reason == "" {
-		return
-	}
-	names, _, err := readBookNames(r.p.Owned, r.ask.NamesFile)
-	if err != nil {
-		if seen.Reason != "" {
-			seen.Reason = "its reason is not shown: the names list was not read"
-		}
-		if excepts {
-			seen.Except = []string{"its exceptions are not shown: the names list was not read"}
-		}
-		return
-	}
-	show := maskedShown(names)
+	show := maskedShown(r.names)
 	seen.Reason = show(seen.Reason)
 	seen.Except = exceptLines(tracked, base, key, entries, show)
 }

@@ -16,6 +16,6 @@ governance:
 tested:
   tools:
     - {name: golangci-lint, version: 2.1.0}
-  min_engine: 0.5.0
+  min_engine: 0.6.0
 settings:
   agents_max_file_bytes: 8192

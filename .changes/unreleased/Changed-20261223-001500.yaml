@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A rulebook source or mirror that is an https or ssh URL with no host is refused.'
+time: 2026-12-23T00:15:00Z

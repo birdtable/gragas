@@ -488,7 +488,8 @@ var errNotFolder = errors.New("is not a folder")
 // cannot say which files a repository's history holds, so only model.Every
 // is served here; History answers the other scopes. It reads the folders
 // alone and opens no file, so every entry's Exec is false: Stat answers it.
-// A walk an entry went away under is thrown away whole and walked again.
+// A walk an entry went away under is thrown away whole and walked again. An
+// empty list is answered by nothingIn alone, once the root is seen to be there.
 func (t *Tree) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
 	if scope != model.Every {
 		return nil, fmt.Errorf("list %q: the disk lists only %s files, not %s ones", dir, model.Every, scope)
@@ -500,21 +501,58 @@ func (t *Tree) List(root model.Root, dir string, scope model.Scope) ([]model.Ent
 	for walk := 1; ; walk++ {
 		out, gone, err := t.walk(s, filepath.ToSlash(name), walk)
 		switch {
-		case err == nil:
+		case err == nil && len(out) > 0:
 			return out, nil
+		case err == nil:
+			return s.nothingIn(dir, name)
 		case name != "." && s.throughFile(name):
 			return nil, &fs.PathError{Op: "list", Path: dir, Err: errNotFolder}
-		case !errors.Is(err, fs.ErrNotExist) || gone == "" && walk == 1 && name == ".":
+		case !errors.Is(err, fs.ErrNotExist):
 			return nil, s.fail("list", dir, name, err)
 		case gone == "" && walk == 1:
 			// A folder that is not there has nothing in it.
-			return []model.Entry{}, nil
+			return s.nothingIn(dir, name)
 		case gone == "":
 			return nil, wentAway(dir)
 		case walk == mostWalks:
 			return nil, wentAway(gone)
 		}
 	}
+}
+
+// nothingIn is List's empty list of dir, name in s, once the root is seen to
+// stand: what is read through the handle of a folder that was removed is empty
+// too, or missing, by the system. A root that is gone or replaced went away.
+func (s *store) nothingIn(dir, name string) ([]model.Entry, error) {
+	err := s.stands()
+	switch {
+	case err == nil:
+		return []model.Entry{}, nil
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errReplaced):
+		return nil, wentAway("")
+	}
+	return nil, s.fail("list", dir, name, err)
+}
+
+// errReplaced is stands' error for a root with another folder at its name.
+var errReplaced = errors.New("the folder was replaced after it was opened")
+
+// stands is nil when the folder s holds open is the one at the root's name. A
+// folder that is gone from there matches fs.ErrNotExist, and one with another
+// in its place errReplaced.
+func (s *store) stands() error {
+	opened, err := s.root.Stat(".")
+	if err != nil {
+		return fmt.Errorf("root stat: %w", err)
+	}
+	there, err := os.Stat(s.root.Name())
+	if err != nil {
+		return fmt.Errorf("stat: %w", err)
+	}
+	if !os.SameFile(opened, there) {
+		return errReplaced
+	}
+	return nil
 }
 
 // wentAway is List's error for an entry it could not read a whole list around.
@@ -667,16 +705,12 @@ func (t *Tree) FS(root model.Root) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	opened, err := s.root.Stat(".")
+	err = s.stands()
+	if errors.Is(err, errReplaced) {
+		return nil, fmt.Errorf("view %s: %w", root, err)
+	}
 	if err != nil {
 		return nil, s.fail("view", string(root), ".", err)
-	}
-	there, err := os.Stat(s.root.Name())
-	if err != nil {
-		return nil, s.fail("view", string(root), ".", err)
-	}
-	if !os.SameFile(opened, there) {
-		return nil, fmt.Errorf("view %s: the folder was replaced after it was opened", root)
 	}
 	return view{Repo{root: s.root, fsys: s.root.FS()}}, nil
 }

@@ -182,6 +182,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | Binding.pair_path | `base/language/go/rules/errors.yaml` |
 | Binding.tightens | `base/language/go/rules/errors.yaml` |
 | Binding.checker | `base/language/go/rules/errors.yaml` |
+| Binding.owner | `base/language/go/rules/errors.yaml` |
 | Term.slug | `base/terms.yaml` |
 | Term.definition | `base/terms.yaml` |
 | Term.literal | `base/terms.yaml` |

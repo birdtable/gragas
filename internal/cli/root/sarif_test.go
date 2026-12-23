@@ -44,38 +44,54 @@ func TestJSONAndSARIFTogetherIsAUsageErrorWithStdoutEmpty(t *testing.T) {
 	}
 }
 
-// TestOnlyACommandThatListsFindingsTakesSARIF: --sarif is on validate and on
-// no command whose row does not list findings, and a command without it
-// refuses it as an unknown flag with stdout empty. Planted failure: the flag
-// registered on every command.
-func TestOnlyACommandThatListsFindingsTakesSARIF(t *testing.T) {
+// TestACommandTakesSARIFExactlyWhenItsHelpNamesIt: over every command, one
+// whose help names --sarif takes it and no other offers it, each is the command
+// or a verb of a row that lists findings, and a command without it refuses it
+// as an unknown flag with stdout empty. Planted failures: the flag registered
+// on every command, and on a family in place of its verb.
+func TestACommandTakesSARIFExactlyWhenItsHelpNamesIt(t *testing.T) {
 	t.Parallel()
-	takes := map[string]bool{}
+	lists := map[string]bool{}
 	for _, b := range built() {
-		takes[b.Row.Name] = b.Row.SARIF
+		lists[b.Row.Name] = b.Row.SARIF
 	}
 	s := &session{rec: &recorder{}}
-	var on []string
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		if c.Flags().Lookup("sarif") != nil {
-			on = append(on, c.Name())
-			if !takes[c.Name()] {
+	on := map[string]bool{}
+	var walk func(c *cobra.Command, row string)
+	walk = func(c *cobra.Command, row string) {
+		takes, names := c.Flags().Lookup("sarif") != nil, strings.Contains(c.Long, "--sarif")
+		if takes != names {
+			t.Errorf("%s: takes --sarif is %v and its help names it is %v", c.CommandPath(), takes, names)
+		}
+		if takes {
+			on[row] = true
+			if !lists[row] {
 				t.Errorf("%s takes --sarif, and its row does not list findings", c.CommandPath())
 			}
 		}
 		for _, k := range c.Commands() {
-			walk(k)
+			if c.HasParent() {
+				walk(k, row)
+			} else {
+				walk(k, k.Name())
+			}
 		}
 	}
-	walk(s.newRoot(t.Context()))
-	if !slices.Contains(on, "validate") {
-		t.Errorf("--sarif is on %v, want validate among them", on)
+	walk(s.newRoot(t.Context()), "")
+	for row, does := range lists {
+		if does && !on[row] {
+			t.Errorf("the row of %s lists findings, and no command of it takes --sarif", row)
+		}
 	}
-	p, out := process(t, world(t), "version", "--sarif")
-	code, sc := execute(t.Context(), t, p)
-	if code != exit.Usage || out.Len() != 0 || len(sc.diag.Said) == 0 || !strings.Contains(sc.diag.Said[0], "unknown flag: --sarif") {
-		t.Errorf("version --sarif: exit %d, stdout %q, diagnostics %q; want an unknown flag", code, out, sc.diag.Said)
+	if len(on) == 0 {
+		t.Error("no command takes --sarif")
+	}
+	for _, args := range [][]string{{"version", "--sarif"}, {"contract", "--sarif"}, {"contract", "fields", "rule", "--sarif"}} {
+		p, out := process(t, world(t), args...)
+		code, sc := execute(t.Context(), t, p)
+		if code != exit.Usage || out.Len() != 0 || len(sc.diag.Said) == 0 || !strings.Contains(sc.diag.Said[0], "unknown flag: --sarif") {
+			t.Errorf("%q: exit %d, stdout %q, diagnostics %q; want an unknown flag", args, code, out, sc.diag.Said)
+		}
 	}
 }
 

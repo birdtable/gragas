@@ -1,0 +1,204 @@
+package coreapi
+
+import (
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// fetchSaid is err as a rulebook's fetch and the read of a withdrawn list say
+// it: each login hidden and each name of the list at namesFile. A list that
+// cannot be read is the error instead, so nothing is said unmasked.
+func fetchSaid(owned port.Owned, namesFile string, err error) error {
+	if err == nil {
+		return nil
+	}
+	names, _, unread := readBookNames(owned, namesFile)
+	if unread != nil {
+		return unread
+	}
+	return saidBeneath(saidAgain(err, func(text string) (string, bool) {
+		out, hid := hideLogins(text)
+		if names == nil {
+			return out, hid
+		}
+		return names.Mask(out), true
+	}), names)
+}
+
+// saidBeneath is err with a refusal that AsRefusal finds in it made again with
+// no login and no name of the list: a command reads such a refusal from under
+// the masked error and prints its words. A refusal already masked comes out
+// the same.
+func saidBeneath(err error, names *format.Names) error {
+	ref, ok := AsRefusal(err)
+	if !ok {
+		return saidStepped(err, names)
+	}
+	out := &saidRefusal{err: err, word: ref.Word(), observed: memberSaid(names, ref.Observed()), steps: ref.Steps()}
+	changed := out.observed != ref.Observed()
+	for i, step := range out.steps {
+		out.steps[i] = memberSaid(names, step)
+		changed = changed || out.steps[i] != step
+	}
+	if !changed {
+		return err
+	}
+	return out
+}
+
+// saidStepped is err with the lines to type that model.StepsOf takes from it,
+// masked, when it is no refusal: everything else of it is kept.
+func saidStepped(err error, names *format.Names) error {
+	steps := model.StepsOf(err)
+	out, changed := &saidSteps{error: err, steps: slices.Clone(steps)}, false
+	for i, step := range steps {
+		out.steps[i] = memberSaid(names, step)
+		changed = changed || out.steps[i] != step
+	}
+	if !changed {
+		return err
+	}
+	return out
+}
+
+// saidSteps is an error over its own lines to type, in the words they may be
+// said in.
+type saidSteps struct {
+	error
+	steps []string
+}
+
+func (e *saidSteps) Unwrap() error   { return e.error }
+func (e *saidSteps) Steps() []string { return slices.Clone(e.steps) }
+
+// saidRefusal is a refusal in the words it may be said in, over the error that
+// held it, where errors.Is still looks.
+type saidRefusal struct {
+	err      error
+	word     model.Word
+	observed string
+	steps    []string
+}
+
+func (e *saidRefusal) Error() string    { return e.err.Error() }
+func (e *saidRefusal) Unwrap() error    { return e.err }
+func (e *saidRefusal) Word() model.Word { return e.word }
+func (e *saidRefusal) Observed() string { return e.observed }
+func (e *saidRefusal) Hint() string     { return strings.Join(e.steps, "\n") }
+func (e *saidRefusal) Steps() []string  { return slices.Clone(e.steps) }
+
+// notCheckedSaid is the note that the withdrawn list was not checked, and
+// why, as fetchSaid says it: the reason may say the pin's source.
+func notCheckedSaid(owned port.Owned, namesFile, why string) string {
+	return fetchSaid(owned, namesFile, errors.New(project.NotCheckedWithdrawn+": "+why)).Error()
+}
+
+// fetchShown is a fetch's answer as it is said, beside its error: a copy, in
+// which each login is hidden as an error's is and each name of the list at
+// namesFile. It is made last, so what was fetched and kept
+// is by the pin's own words. NotChecked is masked where it is made. A list
+// that cannot be read is the error instead.
+func fetchShown(owned port.Owned, namesFile string, f model.Fetch, err error) (model.Fetch, error) {
+	names, _, unread := readBookNames(owned, namesFile)
+	if unread != nil {
+		return model.Fetch{}, unread
+	}
+	shown := func(member *string) { *member = memberSaid(names, *member) }
+	for _, member := range []*string{&f.Pin, &f.Rulebook, &f.Version, &f.Source, &f.Why} {
+		shown(member)
+	}
+	if f.Withdrawn != nil && f.Withdrawn.Release != nil {
+		list, release := *f.Withdrawn, *f.Withdrawn.Release
+		shown(&release.Reason)
+		list.Release, f.Withdrawn = &release, &list
+	}
+	return f, err
+}
+
+// memberSaid is one member of an answer as it is said.
+func memberSaid(names *format.Names, member string) string {
+	out, _ := hideLogins(member)
+	return names.Mask(out)
+}
+
+// memberSay is memberSaid under names, as a finding's words are given to it.
+func memberSay(names *format.Names) func(string) string {
+	return func(text string) string { return memberSaid(names, text) }
+}
+
+// wholeSaid is v, a value a file holds, as a finding writes it out: a list or a
+// mapping whose words together tell a login is not shown, and else each of its
+// words is as say gives it.
+func wholeSaid(v any, say func(string) string) any {
+	switch v.(type) {
+	case []any, *ordered.Map:
+		if holdsLoginWord(ordered.Repr(v)) {
+			return loginNotShown
+		}
+	}
+	return project.MaskedWhole(v, say)
+}
+
+// refusedSaid is a new refusal of e's cause in the words say gives: each word
+// e names is said before it is cut or quoted, where e can be said again so.
+func refusedSaid(e *release.Refused, say func(string) (string, bool)) *release.Refused {
+	word := func(text string) string {
+		out, _ := say(text)
+		return out
+	}
+	msg, whole := e.Masked(word)
+	if !whole {
+		msg = e.Msg
+	}
+	return &release.Refused{Cause: e.Cause, Msg: word(msg), NotBuilt: e.NotBuilt, Given: e.Given}
+}
+
+// loginsSaid is refusedSaid's say where no names list is set.
+func loginsSaid(text string) (string, bool) {
+	said := memberSaid(nil, text)
+	return said, said != text
+}
+
+// saidAgain is err in the words say gives. A typed refusal is made again in
+// them: its reader takes its own words from under any wrapper.
+func saidAgain(err error, say func(string) (string, bool)) error {
+	if err == nil {
+		return nil
+	}
+	word := func(text string) string {
+		out, _ := say(text)
+		return out
+	}
+	if e, ok := errors.AsType[*parentRefused](err); ok {
+		return &parentRefused{msg: word(e.msg), hint: word(e.hint)}
+	}
+	if e, ok := errors.AsType[withdrawnRefused](err); ok {
+		return withdrawnRefused{refusedSaid(e.Refused, say)}
+	}
+	if e, ok := errors.AsType[*ParentError](err); ok {
+		out := *e
+		out.Msg, out.Why, out.Err = word(e.Msg), word(e.Why), saidAgain(e.Err, say)
+		return &out
+	}
+	if e, ok := errors.AsType[*release.Refused](err); ok {
+		return refusedSaid(e, say)
+	}
+	// a newer list's reader takes its sentence from under any wrapper
+	if e, ok := errors.AsType[*release.NotReady](err); ok {
+		out := *e
+		out.Msg = word(e.Msg)
+		return &maskedError{err: &out, text: word(err.Error())}
+	}
+	if text, masked := say(err.Error()); masked {
+		return &maskedError{err: err, text: text}
+	}
+	return err
+}

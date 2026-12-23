@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -63,7 +64,7 @@ type BundleAsk struct {
 	// aged, when not nil, is set to what the age of the grid's cells came to.
 	aged *proofAge
 	// notes, when not nil, is set to what the presets' generation noted.
-	notes *[]string
+	notes *[]project.Said
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -127,7 +128,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
 	}
-	up, err := readUpstream(p.Tree, ask.Root, rep.Dir)
+	up, err := readUpstream(p.Tree, ask.Root, rep.Dir, p.Schema)
 	if err != nil {
 		return model.Bundle{}, err
 	}

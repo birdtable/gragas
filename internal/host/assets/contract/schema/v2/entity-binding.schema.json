@@ -163,6 +163,45 @@
       "description": "the name of the rulebook's checker-code declaration the binding's entry comes from; null for a tool's own entry",
       "x-introduced": "1.0",
       "default": null
+    },
+    "owner": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "what"
+          ],
+          "properties": {
+            "what": {
+              "$ref": "common.schema.json#/$defs/text",
+              "x-introduced": "2.6"
+            },
+            "place": {
+              "enum": [
+                "file",
+                "folder"
+              ],
+              "x-introduced": "2.6",
+              "x-decides": "whether a project may name a folder"
+            },
+            "per": {
+              "enum": [
+                "repository"
+              ],
+              "x-introduced": "2.6",
+              "x-decides": "how many places a project may name"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "the rule itself gives what the entry bans to one place, which a project may name; null for a ban that holds everywhere",
+      "x-introduced": "2.6",
+      "x-decides": "which place a project may take the entry's ban off",
+      "default": null
     }
   }
 }

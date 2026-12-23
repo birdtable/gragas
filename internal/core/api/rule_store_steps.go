@@ -186,7 +186,7 @@ func (b *ruleStoreBook) nextStatus(ctx context.Context, p port.Ports, r model.St
 		if row.TrialReleases > 0 && shipped > row.TrialReleases {
 			return r.Status, &model.RuleRefused{
 				Msg:  fmt.Sprintf("the trial of %s is past its window of %d releases: %d have shipped it", r.RuleID, row.TrialReleases, shipped),
-				Hint: "retire it with gragas rule retire " + string(r.RuleID) + ", or raise trial_releases in rulebook.jsonl",
+				Hint: "retire it, or raise trial_releases in rulebook.jsonl",
 			}
 		}
 	}

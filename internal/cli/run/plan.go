@@ -103,6 +103,9 @@ type Plan struct {
 	Change          Changer
 	// Next is the command line with --apply, the line a declined run ends on.
 	Next string
+	// Held is whether a word of Next holds a listed name that Next, quoted, may
+	// not show to Mask.
+	Held bool
 	// Ask is whether a person can answer, so not under --json, in CI or off a
 	// terminal.
 	Ask bool
@@ -111,6 +114,9 @@ type Plan struct {
 	// by --confirm, whose words are Confirmed. What says what it is, as
 	// "release". "" for a plan a history entry reverses, which asks once.
 	Name, What, Confirmed string
+	// Mask hides the listed names in a text that is drawn; nil hides nothing.
+	// What is applied, digested or compared is never masked.
+	Mask func(string) string
 }
 
 // confirmer is a Changer that takes the name a person gave for what it
@@ -127,7 +133,8 @@ type confirmer interface{ Confirm(name string) }
 //   - at a terminal the form asks once. A yes applies the plan shown and no
 //     other: the plan is made again under the lock, and one that moved while
 //     the person read is shown again and asked of again. Anything else, or
-//     the end of the input, is "declined".
+//     the end of the input, is "declined". A plan with a line the names list
+//     hides is shown and not asked of: it ends "declined" too.
 //
 // No lock is held while a person reads: the change takes it inside Apply and
 // puts it back before it answers.
@@ -144,29 +151,34 @@ func Run(ctx context.Context, h Host, p Plan) int {
 	}
 	out, ok := p.Change.Preview(ctx)
 	if !ok {
-		return endOutcome(h, p.Change, out)
+		return endOutcome(h, p, out)
 	}
 	if !p.Ask {
-		h.SetChanges(wouldWrite(out.Plan))
-		return h.End(Ending{Word: model.Declined, What: "nothing was changed", Next: p.Next},
-			append(planBlocks(out.Plan), model.DryRunFooter{Flag: f.flag})...)
+		h.SetChanges(p.wouldWrite(out.Plan))
+		blocks, _ := p.planBlocks(out.Plan)
+		return h.End(p.declined("nothing was changed"), append(blocks, model.DryRunFooter{Flag: f.flag})...)
 	}
 	for {
-		show(h, planBlocks(out.Plan))
+		blocks, hidden := p.planBlocks(out.Plan)
+		show(h, blocks)
+		if why := p.unaskable(hidden); why != "" {
+			h.SetChanges(p.wouldWrite(out.Plan))
+			return h.End(p.declined(why), model.DryRunFooter{Flag: f.flag})
+		}
 		answer, err := h.Ask(ctx, f.Prompt())
 		if err != nil && !errors.Is(err, io.EOF) {
 			return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		if !yes(answer) || err != nil {
-			h.SetChanges(wouldWrite(out.Plan))
-			return h.End(Ending{Word: model.Declined, What: "nothing was changed", Next: p.Next}, model.DryRunFooter{Flag: f.flag})
+			h.SetChanges(p.wouldWrite(out.Plan))
+			return h.End(p.declined("nothing was changed"), model.DryRunFooter{Flag: f.flag})
 		}
 		if end, ok := typed(ctx, h, p, out.Plan); !ok {
 			return end
 		}
 		out = p.Change.Apply(ctx, out.Plan.Digest)
 		if !out.Moved {
-			return endApplied(h, p.Change, out)
+			return endApplied(h, p, out)
 		}
 		h.Say("The plan changed while you read it, and nothing was written. This is the plan now:")
 	}
@@ -179,7 +191,7 @@ func applying(ctx context.Context, h Host, p Plan) int {
 		return unconfirmed(ctx, h, p)
 	}
 	confirm(p, p.Confirmed)
-	return endApplied(h, p.Change, p.Change.Apply(ctx, ""))
+	return endApplied(h, p, p.Change.Apply(ctx, ""))
 }
 
 // typed asks for the name of what p removes, after the yes, and ends the run
@@ -194,8 +206,8 @@ func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
 		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)}), false
 	}
 	if strings.TrimSpace(answer) != p.Name || err != nil {
-		h.SetChanges(wouldWrite(shown))
-		return h.End(Ending{Word: model.Declined, What: "the name typed was not " + p.Name + " and nothing was changed", Next: p.Next}), false
+		h.SetChanges(p.wouldWrite(shown))
+		return h.End(p.declined("the name typed was not " + p.masked(p.Name) + " and nothing was changed")), false
 	}
 	confirm(p, p.Name)
 	return 0, true
@@ -207,14 +219,16 @@ func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
 func unconfirmed(ctx context.Context, h Host, p Plan) int {
 	out, ok := p.Change.Preview(ctx)
 	if !ok {
-		return endOutcome(h, p.Change, out)
+		return endOutcome(h, p, out)
 	}
-	what := "this cannot be taken back, and --confirm did not name the " + p.What + " " + p.Name + ": nothing was changed"
+	name := p.What + " " + p.masked(p.Name)
+	what := "this cannot be taken back, and --confirm did not name the " + name + ": nothing was changed"
 	if p.Confirmed != "" {
-		what = "this cannot be taken back, and --confirm named " + p.Confirmed + ", not the " + p.What + " " + p.Name + ": nothing was changed"
+		what = "this cannot be taken back, and --confirm named " + p.masked(p.Confirmed) + ", not the " + name + ": nothing was changed"
 	}
-	h.SetChanges(wouldWrite(out.Plan))
-	return h.End(Ending{Word: model.Declined, What: what, Next: p.Next}, planBlocks(out.Plan)...)
+	h.SetChanges(p.wouldWrite(out.Plan))
+	blocks, _ := p.planBlocks(out.Plan)
+	return h.End(p.declined(what), blocks...)
 }
 
 // confirm hands the change the name given for what it removes.
@@ -230,73 +244,10 @@ func yes(answer string) bool {
 	return a == "y" || a == "yes"
 }
 
-// show says the blocks of a plan as lines, before the question: a screen
-// ends on its closing word, and the plan at a terminal ends on the question.
-func show(h Host, blocks []model.Block) {
-	for _, b := range blocks {
-		switch x := b.(type) {
-		case model.Heading:
-			h.Say(x.Text)
-		case model.List:
-			for _, it := range x.Items {
-				h.Say("  " + it)
-			}
-		}
-	}
-}
-
-// planBlocks is the plan as a person reads it (15.3): each section under
-// its title, then what is written where, file by file, the record last.
-func planBlocks(p model.Plan) []model.Block {
-	var out []model.Block
-	for _, sec := range p.Sections {
-		out = append(out, model.Heading{Text: sec.Title}, model.List{Items: sec.Lines})
-	}
-	var files []string
-	for _, t := range append(p.Files, recordOf(p)...) {
-		files = append(files, verbOf(t)+" "+t.Path)
-	}
-	if slices.ContainsFunc(p.Sections, func(s model.Section) bool { return strings.EqualFold(s.Title, "what is written where") }) {
-		// the plan already says it, file by file, in its own words
-		return out
-	}
-	return append(out, model.Heading{Text: "what is written where"}, model.List{Items: files})
-}
-
-// wouldWrite is what the plan would write, a line a file, for the answer.
-func wouldWrite(p model.Plan) []string {
-	var out []string
-	for _, t := range append(p.Files, recordOf(p)...) {
-		out = append(out, "would "+verbOf(t)+" "+t.Path)
-	}
-	return out
-}
-
-func recordOf(p model.Plan) []model.Target {
-	if p.Record == nil {
-		return nil
-	}
-	return []model.Target{*p.Record}
-}
-
-// verbOf says what a target does to its file.
-func verbOf(t model.Target) string {
-	switch {
-	case t.Delete:
-		return "remove"
-	case t.Append:
-		return "append to"
-	case t.Before == "":
-		return "make"
-	default:
-		return "replace"
-	}
-}
-
 // endApplied ends a run that applied, or tried to. A file the plan removed is
 // recorded as removed, not written; a preset no plugin writes ends it not
 // ready, and otherwise a Closer's words follow the count.
-func endApplied(h Host, ch Changer, out coreapi.Outcome) int {
+func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 	if out.Word == model.Done && !out.Nothing {
 		h.MarkApplied()
 		removed := map[string]bool{}
@@ -307,13 +258,13 @@ func endApplied(h Host, ch Changer, out coreapi.Outcome) int {
 		}
 		var wrote []string
 		gone := 0
-		for _, p := range out.Changes {
-			if removed[p] {
-				wrote = append(wrote, "removed "+p)
+		for _, at := range out.Changes {
+			if removed[at] {
+				wrote = append(wrote, "removed "+p.maskedPath(at))
 				gone++
 				continue
 			}
-			wrote = append(wrote, "wrote "+p)
+			wrote = append(wrote, "wrote "+p.maskedPath(at))
 		}
 		h.AddChanges(wrote)
 		// a removal is counted apart from the writes: "3 files written, 2
@@ -323,25 +274,28 @@ func endApplied(h Host, ch Changer, out coreapi.Outcome) int {
 		if gone > 0 {
 			what += fmt.Sprintf(", %d removed", gone)
 		}
-		return h.End(appliedEnding(ch, what+", run "+out.Run))
+		return h.End(appliedEnding(p, what+", run "+out.Run))
 	}
-	return endOutcome(h, ch, out)
+	return endOutcome(h, p, out)
 }
 
 // appliedEnding is how a run that applied ends, what being the files it
 // wrote and its run: not ready when the change binds a tool no installed
 // plugin writes a preset for, and otherwise done, with a Closer's words after
 // the count.
-func appliedEnding(ch Changer, what string) Ending {
-	if u, ok := ch.(presetsUnwritten); ok {
-		if tools := u.PresetsUnwritten(); len(tools) > 0 {
+func appliedEnding(p Plan, what string) Ending {
+	if u, ok := p.Change.(presetsUnwritten); ok {
+		if tools := slices.Clone(u.PresetsUnwritten()); len(tools) > 0 {
+			for i, tool := range tools {
+				tools[i] = p.masked(tool)
+			}
 			// the record is written and the preset is not: not ready, as
 			// preset --check ends on it
 			return Ending{Word: model.NotReady, What: what + "; no installed plugin writes a preset for " + strings.Join(tools, ", "), Next: "gragas plugin add <folder>"}
 		}
 	}
 	e := Ending{Word: model.Done, What: what}
-	if cl, ok := ch.(Closer); ok {
+	if cl, ok := p.Change.(Closer); ok {
 		if said, next := cl.Closing(); said != "" {
 			e.What, e.Next = e.What+"; "+said, next
 		}
@@ -356,12 +310,12 @@ type namer interface{ Unchanged() string }
 // a refusal, or a failure, which names the run and says what was put back. A
 // failure over a release gragas refuses ends refused, and names the run and
 // what was put back too.
-func endOutcome(h Host, ch Changer, out coreapi.Outcome) int {
+func endOutcome(h Host, p Plan, out coreapi.Outcome) int {
 	switch {
 	case out.Word == model.Done:
 		what := "nothing to do"
-		if n, ok := ch.(namer); ok && n.Unchanged() != "" {
-			what += "; " + n.Unchanged()
+		if n, ok := p.Change.(namer); ok && n.Unchanged() != "" {
+			what += "; " + p.masked(n.Unchanged())
 		}
 		return h.End(Ending{Word: model.Done, What: what})
 	case out.Refusal != nil:

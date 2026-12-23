@@ -1,9 +1,7 @@
 package project
 
 import (
-	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -36,15 +34,17 @@ func (c Counted) Unchanged() bool { return c.Already }
 // BaselineRefused is a request baseline refuses before it plans: a field
 // missing or not what the baselines file holds, a rule the release does not
 // hold, a count above the recorded one, or a recorded field the request may
-// not change. Msg says what is wrong and Hint the line that mends it.
-type BaselineRefused struct {
-	Msg, Hint string
-	// Field says a field of the request is what is wrong (a usage of the
-	// command), not the project or the release.
-	Field bool
+// not change.
+type BaselineRefused struct{ askRefused }
+
+func baselineRefused(field bool, hint said, format string, args ...any) error {
+	return &BaselineRefused{refusedAsk(field, hint, said{format, args})}
 }
 
-func (e *BaselineRefused) Error() string { return e.Msg }
+// wrongCount refuses a field of a baseline's request.
+func wrongCount(format string, args ...any) error {
+	return baselineRefused(true, said{format: BaselineLine}, format, args...)
+}
 
 // The most bytes a baseline's id, tool or owner may hold.
 const (
@@ -102,9 +102,7 @@ func CountBaseline(b model.Baselines, req model.CountBaseline, rules []model.Rul
 // needs is CountBaseline's to say, since only the file says whether it is
 // new.
 func BaselineFields(req model.CountBaseline, today string) error {
-	refuse := func(format string, args ...any) error {
-		return &BaselineRefused{Msg: fmt.Sprintf(format, args...), Hint: BaselineLine, Field: true}
-	}
+	refuse := wrongCount
 	switch {
 	case req.ID == "":
 		return refuse("a baseline names its id, a slug")
@@ -136,7 +134,7 @@ func BaselineFields(req model.CountBaseline, today string) error {
 	case !isDate(today):
 		return refuse("the date is not known, so whether --zero-by %s is past is not", req.ZeroBy)
 	case req.ZeroBy < today:
-		return refuse("--zero-by %s is before today, %s: the baseline would be past its zero-by as it is written", req.ZeroBy, today)
+		return refuse("--zero-by %s is before today, %s: the baseline would be past its zero-by as it is written", req.ZeroBy, ownWord(today))
 	}
 	return nil
 }
@@ -145,9 +143,7 @@ func BaselineFields(req model.CountBaseline, today string) error {
 // hold: every field given, the rule one the release holds, the count above
 // zero.
 func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string) (model.Baseline, error) {
-	refuse := func(format string, args ...any) error {
-		return &BaselineRefused{Msg: fmt.Sprintf(format, args...), Hint: BaselineLine, Field: true}
-	}
+	refuse := wrongCount
 	var missing []string
 	for _, f := range []struct {
 		flag  string
@@ -163,14 +159,13 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 	switch {
 	case len(missing) > 0:
 		return model.Baseline{}, refuse("the baselines file holds no baseline %s, and a new one gives %s: %s missing",
-			req.ID, listOf([]string{"--rule", "--tool", "--count", "--baseline-owner", "--zero-by"}), listOf(missing))
+			req.ID, ownList([]string{"--rule", "--tool", "--count", "--baseline-owner", "--zero-by"}), ownList(missing))
 	case req.Count == 0:
 		return model.Baseline{}, refuse("a new baseline counts at least one finding: a count of 0 is no debt to record")
 	}
 	if _, ok := ruleNamed(rules, req.Rule); !ok {
-		return model.Baseline{}, &BaselineRefused{
-			Msg:  fmt.Sprintf("no rule of the release the lock names has the id or alias %s", req.Rule),
-			Hint: "gragas explain " + req.Rule}
+		return model.Baseline{}, baselineRefused(false, said{"gragas explain %s", []any{req.Rule}},
+			"no rule of the release the lock names has the id or alias %s", req.Rule)
 	}
 	stamp := model.Stamp{By: who, On: today}
 	return model.Baseline{
@@ -184,28 +179,28 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 // tool not was's own, a request that gives none of the three, and a baseline
 // the tool's own file counts are each a *BaselineRefused.
 func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, today, who string) (model.Baseline, error) {
-	says := "baseline " + was.ID + " for " + was.Rule + " (" + was.Tool + ")"
-	refuse := func(hint, format string, args ...any) error {
-		return &BaselineRefused{Msg: fmt.Sprintf(format, args...), Hint: hint}
+	says := said{"baseline %s for %s (%s)", []any{was.ID, was.Rule, was.Tool}}
+	refuse := func(hint said, format string, args ...any) error {
+		return baselineRefused(false, hint, format, args...)
 	}
 	switch {
 	case was.ToolFile != "":
-		return model.Baseline{}, refuse("leave its count as it stands: gragas check reports when it grows",
-			"%s points at %s, the tool's own baseline file, so gragas baseline takes no count for this record, and gragas check reads that file", says, was.ToolFile)
+		return model.Baseline{}, refuse(said{format: "leave its count as it stands: gragas check reports when it grows"},
+			"%s points at %s, the tool's own baseline file, so gragas baseline takes no count for this record, and gragas check reads that file", says, pathWord(was.ToolFile))
 	case req.Rule != "" && !sameRule(rules, req.Rule, was.Rule):
-		return model.Baseline{}, refuse("record "+req.Rule+"'s debt under an id of its own",
+		return model.Baseline{}, refuse(said{"record %s's debt under an id of its own", []any{req.Rule}},
 			"%s counts %s, not %s: a baseline's rule is its own", says, was.Rule, req.Rule)
 	case req.Tool != "" && req.Tool != was.Tool:
-		return model.Baseline{}, refuse("record "+req.Tool+"'s findings under an id of its own",
+		return model.Baseline{}, refuse(said{"record %s's findings under an id of its own", []any{req.Tool}},
 			"%s counts %s's findings, not %s's: a baseline's tool is its own", says, was.Tool, req.Tool)
 	case !req.Counted && req.Owner == "" && req.ZeroBy == "":
-		return model.Baseline{}, &BaselineRefused{Hint: "gragas baseline " + was.ID + " --count <n>", Field: true,
-			Msg: fmt.Sprintf("%s is recorded at %d: give --count to lower it, or --baseline-owner or --zero-by to change them", says, was.Count)}
+		return model.Baseline{}, baselineRefused(true, said{"gragas baseline %s --count <n>", []any{was.ID}},
+			"%s is recorded at %d: give --count to lower it, or --baseline-owner or --zero-by to change them", says, was.Count)
 	case req.Counted && req.Count > was.Count:
-		return model.Baseline{}, refuse("fix the new "+was.Tool+" findings rather than count them, and give a count of "+strconv.Itoa(was.Count)+" or less",
+		return model.Baseline{}, refuse(said{"fix the new %s findings rather than count them, and give a count of %d or less", []any{was.Tool, was.Count}},
 			"%s would grow from %d to %d; a count may only shrink", says, was.Count, req.Count)
 	case req.ZeroBy != "" && req.ZeroBy > was.ZeroBy:
-		return model.Baseline{}, refuse("write the later zero_by by hand in the baselines file, with its reason, where a reviewer reads it",
+		return model.Baseline{}, refuse(said{format: "write the later zero_by by hand in the baselines file, with its reason, where a reviewer reads it"},
 			"--zero-by %s is later than %s, the zero-by %s holds: a zero-by may only come earlier", req.ZeroBy, was.ZeroBy, says)
 	}
 	now := was
@@ -252,10 +247,7 @@ func BaselinesInForm(file string, data []byte, have model.Baselines) error {
 	if err != nil {
 		return err
 	}
-	if msg := offForm(file, data, want, "baseline", "baseline"); msg != "" {
-		return &BaselineRefused{Msg: msg, Hint: "move the file's own layout out of it, or change the baseline by hand"}
-	}
-	return nil
+	return ownForm{"baseline", "baseline", "change the baseline"}.refuses(file, data, want, baselineRefused)
 }
 
 // firstLineOff is the line, from 1, where got first differs from want, and

@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 type madeUpState string
@@ -39,6 +40,31 @@ func TestAQuoteThatCannotBeReadHidesTheWholeText(t *testing.T) {
 	f := finding("f", 1, "says %v", readError{errors.New(`member "zq1x\q" is refused`)})
 	if strings.Contains(f.Msg, "zq1x") {
 		t.Error(f.Msg)
+	}
+}
+
+// TestASyntaxRefusalWhoseWordsAreNotApartHidesALogin: a refusal whose words
+// are not known apart is hidden whole where one of them may hold a login or is a
+// listed name, and masked whole for a name of more than one word. Risk: a login
+// in the parser's own text is said.
+func TestASyntaxRefusalWhoseWordsAreNotApartHidesALogin(t *testing.T) {
+	t.Parallel()
+	const hidden = "what is wrong is not shown, since a word of it may be private"
+	mask := strings.NewReplacer("zorbquux", "<name>", "zorb quux", "<name>").Replace
+	for detail, want := range map[string]string{
+		"line 3: the word 'https://bob:zq1x@example.test/r' is refused": hidden,
+		"line 3: the word //bob'x:zq1x is refused":                      hidden,
+		"line 3: unknown anchor 'zorbquux' referenced":                  hidden,
+		"line 3: the words zorb quux are refused":                       "the words <name> are refused",
+		"line 3: did not find expected node content":                    "did not find expected node content",
+	} {
+		f := finding("f", 3, "%s", syntaxWord{&ordered.SyntaxError{Detail: detail, Line: 3}})
+		if strings.Contains(f.Msg, "zq1x") {
+			t.Errorf("unmasked: %q", f.Msg)
+		}
+		if f.Mask(mask); f.Msg != want {
+			t.Errorf("masked: %q, want %q", f.Msg, want)
+		}
 	}
 }
 

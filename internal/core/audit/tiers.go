@@ -33,6 +33,9 @@ type Member struct {
 	// LinuxOnly says a task that holds this member may be declared Linux-only by design (platformOnly), so its
 	// platforms: is no skip. A task that holds a member without it stays a finding.
 	LinuxOnly bool
+	// Unformatted says the member is the format check: only a command that ends
+	// red on an unformatted file holds it.
+	Unformatted *Unformatted
 }
 
 // Tier is one of the four tasks a repository's runner must have.
@@ -629,6 +632,9 @@ func (t *tierRun) member(tier Tier, m Member, cmds []command, task *ordered.Map)
 		if m.Flag != "" && !strings.Contains(c.text, m.Flag) {
 			t.add(m.FlagRule, tier.Name+" "+m.ID+" "+m.Flag, c.line, "the "+m.ID+" member of "+tier.Name+" runs without "+m.Flag)
 		}
+	}
+	if m.Unformatted != nil {
+		t.formatted(tier, m, have)
 	}
 	if m.PerSystem {
 		t.systems(tier, m, have, task)

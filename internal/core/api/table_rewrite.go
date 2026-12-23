@@ -68,3 +68,17 @@ func ApplyTableRewrite(ctx context.Context, p port.Ports, root model.Root, plan 
 	}
 	return applyWrites(ctx, p, root, journalled{kind: "rewrite", command: "gragas validate", plan: digest.Hex(all)}, plan.Writes)
 }
+
+// SaidPaths are the paths of plan's writes, each name of the list at namesFile
+// hidden, in their order. The writes' own paths stay as they are.
+func SaidPaths(owned port.Owned, namesFile string, plan model.TableRewrite) ([]string, error) {
+	mask, err := MaskWords(owned, namesFile)
+	if err != nil {
+		return nil, err
+	}
+	said := make([]string, len(plan.Writes))
+	for i, w := range plan.Writes {
+		said[i] = mask(w.Path)
+	}
+	return said, nil
+}

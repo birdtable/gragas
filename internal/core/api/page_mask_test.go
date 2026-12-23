@@ -38,6 +38,39 @@ func TestAFileHidesAListedNameHoweverItIsSpelled(t *testing.T) {
 			t.Errorf("%s with no name changed: %q", ext, out[2].Data)
 		}
 	}
+	// a page with a backslash far from a name keeps every other word
+	const bs = "\x5c"
+	page := "a " + bs + "| b" + "\n\n" + "the zorbquux file stays"
+	guide, err := maskedFiles([]model.File{{Path: "guide.md", Data: []byte(page)}}, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(guide[0].Data), strings.Replace(page, "zorbquux", format.MaskedName, 1); got != want {
+		t.Errorf("a page with a backslash: %q", got)
+	}
+	// a key given twice keeps one value, so only the text as written still holds
+	// the name behind its escape, here under an anchored line
+	anchored, err := format.ParseNames([]byte("^zorbquux$\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := maskedFiles([]model.File{{Path: "twice.json", Data: []byte(`{"a":"one zorb\u0071uux now","a":"x"}`)}}, anchored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(out[0].Data); strings.Contains(s, "zorb") {
+		t.Errorf("a key given twice: %s", s)
+	}
+	// the value a key given twice drops is read as any other
+	for _, first := range []string{"zorb" + bs + "u200bquux", "zorb%71uux"} {
+		out, err := maskedFiles([]model.File{{Path: "twice.json", Data: []byte(`{"a":"` + first + `","a":"x"}`)}}, anchored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := string(out[0].Data); strings.Contains(s, "zorb") {
+			t.Errorf("a key given twice, %s first: %s", first, s)
+		}
+	}
 	for said, files := range map[string][]model.File{
 		"two keys":  {{Path: "rules.jsonl", Data: []byte(`{"zorbquux":1,"blivet":2}`)}},
 		"two files": {{Path: "tests/zorbquux.txt"}, {Path: "tests/blivet.txt"}},

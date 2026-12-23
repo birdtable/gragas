@@ -2,6 +2,7 @@ package jsonschema_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/host/jsonschema"
@@ -22,16 +23,18 @@ func TestCheckParsedSaysWhatCheckSays(t *testing.T) {
 		"{\n  \"a\": \"1\",\n  \"b\": \"long\",\n  \"c\": null\n}\n",
 		"{\n  \"b\": \"2026-12-22\"\n}\n",
 	} {
-		want, err := s.Check("s.json", []byte(doc))
-		if err != nil {
-			t.Fatal(err)
-		}
 		parsed, err := ordered.ParseStrict([]byte(doc))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := s.CheckParsed("s.json", parsed); !slices.Equal(got, want) {
-			t.Errorf("%q: CheckParsed = %v, Check = %v", doc, got, want)
+		for _, say := range []func(string) string{nil, strings.ToUpper} {
+			want, err := s.Check("s.json", []byte(doc), say)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := s.CheckParsed("s.json", parsed, say); !slices.Equal(got, want) {
+				t.Errorf("%q: CheckParsed = %v, Check = %v", doc, got, want)
+			}
 		}
 	}
 }

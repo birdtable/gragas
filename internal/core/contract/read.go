@@ -21,6 +21,10 @@ type Schemas struct {
 	// Parsed is the document as ordered.ParseStrict read it from the very
 	// bytes given to be read, or nil: see checked.
 	Parsed any
+	// Say is a word of the document as a finding writes it out, given it as
+	// it was read, before it is escaped or cut. Where it is nil, a word that
+	// may hold a login is not shown.
+	Say func(word string) string
 	// Cap is the most bytes a document may hold, and it can only narrow: zero,
 	// or one over MaxDocument, is MaxDocument. A test sets it low to hold the
 	// cap at a size it can write.
@@ -87,7 +91,7 @@ func read(k Kind, data []byte, s Schemas) (canon.Object, Version, []model.Findin
 	if !isObject {
 		return nil, Version{}, []model.Finding{{Entity: string(k), Msg: fmt.Sprintf("the %s is not a JSON object", k)}}, nil
 	}
-	ver, bad := named(k, obj)
+	ver, bad := named(k, obj, s.say)
 	if bad != nil {
 		return nil, Version{}, []model.Finding{*bad}, nil
 	}
@@ -109,7 +113,7 @@ func read(k Kind, data []byte, s Schemas) (canon.Object, Version, []model.Findin
 	for _, p := range problems {
 		out = append(out, model.Finding{Entity: string(k), Msg: p.Msg})
 	}
-	old, err := deprecated(k, obj, ver, s.Files)
+	old, err := deprecated(k, obj, ver, s)
 	if err != nil {
 		return nil, ver, nil, err
 	}
@@ -121,21 +125,42 @@ func read(k Kind, data []byte, s Schemas) (canon.Object, Version, []model.Findin
 // parsed document is given it, so the same bytes are not parsed a second time.
 func checked(s Schemas, name string, data, body []byte) ([]model.Problem, error) {
 	v, ok := s.Check.(interface {
-		CheckParsed(name string, doc any) []model.Problem
+		CheckParsed(name string, doc any, say func(string) string) []model.Problem
 	})
 	if ok && s.Parsed != nil && bytes.Equal(data, body) {
-		return v.CheckParsed(name, s.Parsed), nil
+		return v.CheckParsed(name, s.Parsed, s.say), nil
 	}
-	return s.Check.Check(name, body)
+	return s.Check.Check(name, body, s.say)
 }
 
 // named is the contract version obj names in its contract field, or the
 // finding that says why it names none.
-func named(k Kind, obj canon.Object) (Version, *model.Finding) {
+func named(k Kind, obj canon.Object, say func(string) string) (Version, *model.Finding) {
 	f := &model.Finding{Entity: string(k), Fix: fmt.Sprintf("name the contract the %s is written in, such as \"contract\": %q", k, Current().String())}
 	raw, present := obj["contract"]
+	old := Version{} // set where only a document of an older contract may hold it so
+	if k == SARIF {
+		var in canon.Value
+		moved := false
+		if bag, isBag := obj["properties"].(canon.Object); isBag {
+			in, moved = bag["contract"]
+		}
+		f.Fix = fmt.Sprintf("name the contract the %s is written in once, as properties.contract, such as %q", k, Current().String())
+		switch {
+		case moved && present:
+			f.Msg = fmt.Sprintf("the %s names its contract version twice, at the top and in properties", k)
+			return Version{}, f
+		case moved:
+			raw, present = in, true
+		default:
+			old = Version{Major: 2, Minor: 6} // SARIF has no contract member at the top
+		}
+	}
 	if !present {
 		f.Msg = fmt.Sprintf("the %s names no contract version: it has no contract field", k)
+		if k == SARIF {
+			f.Msg = fmt.Sprintf("the %s names no contract version: it has no properties.contract", k)
+		}
 		return Version{}, f
 	}
 	text, isString := raw.(canon.String)
@@ -145,7 +170,11 @@ func named(k Kind, obj canon.Object) (Version, *model.Finding) {
 	}
 	ver, err := ParseVersion(string(text))
 	if err != nil {
-		f.Msg = fmt.Sprintf("the %s's contract field: %v", k, err)
+		f.Msg = fmt.Sprintf("the %s's contract field: %v", k, notAVersion(say(string(text))))
+		return Version{}, f
+	}
+	if old != (Version{}) && ver.Major == old.Major && ver.Minor >= old.Minor {
+		f.Msg = fmt.Sprintf("the %s names contract %s at the top, where a document from %d.%d names it in properties.contract", k, ver, old.Major, old.Minor)
 		return Version{}, f
 	}
 	return ver, nil

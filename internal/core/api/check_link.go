@@ -83,11 +83,11 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return out, fmt.Errorf("derive what is held: %w", err)
 	}
-	up, err := readUpstream(p.Tree, root, rep.Dir)
+	up, err := readUpstream(p.Tree, root, rep.Dir, p.Schema)
 	if err != nil {
 		return out, err
 	}
-	stale, n, err := stalePresets(ctx, p, root, book, chain, served)
+	stale, n, err := stalePresets(ctx, p, root, rep, chain, served)
 	var refused []link.PluginRefusal
 	if r, ok := errors.AsType[*presetsRefused](err); ok {
 		refused, err = r.Refused, nil
@@ -137,9 +137,11 @@ func outOfRange(tested *model.Tested, served map[string]port.Plugin) []link.Rang
 
 // stalePresets generates the presets of the tools of served and compares each
 // with the committed file, as preset --check does: the files that differ,
-// and how many were compared. A book that makes no file compares none.
-func stalePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.StalePreset, int, error) {
-	gen, err := generatePresets(ctx, p, root, book, chain, served)
+// and how many were compared. Where a file differs is said by the run's names
+// list here, before a line of it is cut and quoted; its path is the true one,
+// which the link sorts by. A book that makes no file compares none.
+func stalePresets(ctx context.Context, p port.Ports, root model.Root, rep BookReport, chain model.Chain, served map[string]port.Plugin) ([]link.StalePreset, int, error) {
+	gen, err := generatePresets(ctx, p, root, rep.Book, chain, served)
 	// a refusal leaves the files of the other tools, which are compared and
 	// answered with it
 	if _, refused := errors.AsType[*presetsRefused](err); err != nil && !refused || len(gen.Files) == 0 {
@@ -157,7 +159,7 @@ func stalePresets(ctx context.Context, p port.Ports, root model.Root, book model
 	var out []link.StalePreset
 	for _, f := range r.Files {
 		if f.State == PresetDiffers {
-			out = append(out, link.StalePreset{Tool: f.Tool, Path: f.Path, First: f.First})
+			out = append(out, link.StalePreset{Tool: f.Tool, Path: f.Path, First: r.firsts[f.Path](rep.names.Mask)})
 		}
 	}
 	return out, r.Compared, refused

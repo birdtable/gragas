@@ -61,6 +61,11 @@ type Target struct {
 type Section struct {
 	Title string
 	Lines []string
+	// Shown is the section as a screen may say it under the names list: its
+	// title, and its lines one for one with Lines. It is drawn and never
+	// decides: the plan digest leaves it out, so a plan is the same plan under
+	// every list. A title or a line that has none is masked when it is drawn.
+	Shown *Section
 }
 
 // A Goal is what must hold once the plan is applied: the digest each written

@@ -84,6 +84,7 @@ nothing. --sarif writes the findings as one SARIF document.
 		},
 	}
 	c.Flags().StringVar(&kind, "as", "", "Read the file as this document, when its fields do not tell")
+	c.Flags().Bool("sarif", false, "Answer in one SARIF document")
 	return c
 }
 
@@ -114,12 +115,7 @@ func runValidate(c *cobra.Command, s kit.Session, file, kind string) int {
 		return s.End(kit.Ending{Word: word, What: what})
 	}
 	if s.SARIF() {
-		doc, err := coreapi.ValidationSARIF(model.Validation{Findings: got.Findings}, s.Build().Version)
-		if err != nil {
-			return s.End(kit.Ending{Word: model.Failed, What: "the findings could not be written as SARIF: " + err.Error(), Steps: model.StepsOf(err)})
-		}
-		s.Encoded(doc)
-		return s.End(kit.Ending{Word: word, What: what})
+		return validateSARIF(c, s, file, got, kit.Ending{Word: word, What: what})
 	}
 	var lead []model.Block
 	if len(got.Findings) > 0 {
@@ -137,6 +133,21 @@ func runValidate(c *cobra.Command, s kit.Session, file, kind string) int {
 		}
 	}
 	return s.End(kit.Ending{Word: word, What: what, Lead: lead})
+}
+
+// validateSARIF answers got as one SARIF document and ends as done says, or
+// says why the document could not be written.
+func validateSARIF(c *cobra.Command, s kit.Session, file string, got model.ContractCheck, done kit.Ending) int {
+	doc, err := s.ContractSARIF(c.Context(), file, got)
+	if err != nil {
+		word := model.Failed
+		if errors.Is(err, coreapi.ErrNotReady) {
+			word = model.NotReady
+		}
+		return s.End(kit.Ending{Word: word, What: "the findings could not be written as SARIF: " + err.Error(), Steps: model.StepsOf(err)})
+	}
+	s.Encoded(doc)
+	return s.End(done)
 }
 
 func fields(s kit.Session) *cobra.Command {

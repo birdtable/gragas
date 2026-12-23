@@ -124,7 +124,7 @@ func problemsOf(t *testing.T, s port.Schema, schema string, l []any) []string {
 	t.Helper()
 	var out []string
 	for i, d := range l {
-		ps, err := s.Check(schema, encode(t, d))
+		ps, err := s.Check(schema, encode(t, d), nil)
 		if err != nil {
 			t.Fatalf("Check(%s) document %d: %v", schema, i, err)
 		}

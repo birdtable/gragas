@@ -29,10 +29,17 @@ func Encode(k Kind, v any) ([]byte, error) {
 		return nil, fmt.Errorf("encode the %s: the value is not a JSON object", k) // a nil pointer
 	}
 	cur := Current().String()
-	named, isString := obj["contract"].(canon.String)
+	holder := obj
+	if k == SARIF {
+		if _, top := obj["contract"]; top {
+			return nil, fmt.Errorf("encode the %s: it names its contract at the top, where SARIF has no such member", k)
+		}
+		holder = propertiesOf(obj)
+	}
+	named, isString := holder["contract"].(canon.String)
 	switch {
 	case !isString || named == "":
-		obj["contract"] = canon.String(cur)
+		holder["contract"] = canon.String(cur)
 	case named == canon.String(cur):
 	default:
 		return nil, fmt.Errorf("encode the %s: it names contract %q, and this engine writes contract %s", k, clip(string(named)), cur)
@@ -48,6 +55,16 @@ func Encode(k Kind, v any) ([]byte, error) {
 		return nil, fmt.Errorf("encode the document: %w", err)
 	}
 	return b, nil
+}
+
+// propertiesOf is the property bag of obj, made when it has none.
+func propertiesOf(obj canon.Object) canon.Object {
+	p, ok := obj["properties"].(canon.Object)
+	if !ok {
+		p = canon.Object{}
+		obj["properties"] = p
+	}
+	return p
 }
 
 // treeOf is v as canon's value tree, by its generated ToCanon, and the

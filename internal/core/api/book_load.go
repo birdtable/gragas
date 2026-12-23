@@ -171,6 +171,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 		r.add(f)
 	}
 	var held []model.Finding
+	code.Said = func(v any) any { return wholeSaid(v, memberSay(names)) }
 	r.Checkers, held = link.Checkers(p.Schema, code)
 	r.Carried = carried(code)
 	r.Findings = append(r.Findings, inDir(l.Dir, held)...)

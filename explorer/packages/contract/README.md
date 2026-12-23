@@ -20,7 +20,8 @@ these.
 ## Versions
 
 Every document names the version of the contract it was written in, as
-`major.minor` in its `contract` field. `CONTRACT_VERSION` is the one this
+`major.minor` in its `contract` field (a SARIF document from 2.6 in
+`properties.contract`). `CONTRACT_VERSION` is the one this
 package reads whole; it is not the package's own version.
 
 - A minor only adds. A document of a newer minor is read, without the fields

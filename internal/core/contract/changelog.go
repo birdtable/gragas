@@ -20,7 +20,7 @@ func ReadChangelog(data []byte, s Schemas) (model.Changelog, error) {
 	if err != nil {
 		return model.Changelog{}, err
 	}
-	if err := strict(Changelog, obj, &doc); err != nil {
+	if err := strict(Changelog, obj, &doc, s.say); err != nil {
 		return model.Changelog{}, err
 	}
 	return model.Changelog{Rulebook: string(doc.Rulebook), Releases: mapped(doc.Releases, changelogRelease)}, nil

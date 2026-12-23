@@ -121,7 +121,8 @@ func PluginApprove(ctx context.Context, p port.Ports, root model.Root, ref strin
 	if err != nil {
 		return got, err
 	}
-	if digest != got.Digest {
+	// an empty digest approves nothing, whatever the bundle's is
+	if digest == "" || digest != got.Digest {
 		if digest == "" {
 			return got, fmt.Errorf("%w: it is %s, and no digest was given", ErrDigestGiven, got.Digest)
 		}

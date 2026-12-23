@@ -260,12 +260,14 @@ layers:
       - math
       - path
       - regexp
+      - regexp/syntax
       - slices
       - strconv
       - strings
       - time
       - unicode
-    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+      - unicode/utf8
+    why: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes; regexp/syntax is the compiled form of a line of the names list, which format runs itself where the line asks about a place, and unicode/utf8 reads the text beside it a character at a time"
 
   - layer: asking
     kind: pure

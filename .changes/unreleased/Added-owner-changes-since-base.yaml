@@ -1,0 +1,5 @@
+kind: Added
+body: >-
+  `gragas check` says which owners are new or changed since the merge base, and
+  reports a new or changed folder.
+time: 2026-12-23T09:50:00.000000000Z

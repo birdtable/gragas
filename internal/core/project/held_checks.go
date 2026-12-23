@@ -100,11 +100,24 @@ func ParseHeldChecks(file string, data []byte) (model.HeldChecks, error) {
 		c.path(what, "wired.file", h.Wired.File)
 		switch kind := kindOfWired(h.Wired.File); {
 		case kind == wiredUnknown:
-			c.fail(what, "wired.file %s is not a package.json, a Taskfile, a lefthook file, a script in .husky or .githooks, or a workflow in the root's .github/workflows", h.Wired.File)
+			c.fail(what, "wired.file %s is not a package.json, a Taskfile, a lefthook file, a script in .husky or .githooks, or a workflow in the root's .github/workflows", plainWord(h.Wired.File))
 		case kind == wiredHook && h.Wired.Name != "":
 			c.fail(what, "has a wired.name, and a hook script holds no named entry: take it out")
 		case kind != wiredHook:
 			c.str(what, "wired.name", h.Wired.Name)
+		}
+	}
+	for _, f := range out.CheckFolders {
+		c.str("check_folders", "folder", f)
+		c.path("check_folders", "folder", f)
+	}
+	for i, u := range out.Uncalled {
+		what := named("uncalled row of", u.Path, i)
+		c.str(what, "path", u.Path)
+		c.path(what, "path", u.Path)
+		c.str(what, "reason", u.Reason)
+		if !isDate(u.Until) {
+			c.fail(what, "until is not a date (YYYY-MM-DD), so the row would never end")
 		}
 	}
 	if c.err != nil {

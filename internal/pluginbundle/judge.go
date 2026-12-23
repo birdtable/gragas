@@ -179,14 +179,19 @@ func overManifest(who string, n int) error {
 func readManifest(who string, data []byte) (plugin.Manifest, error) {
 	o, err := readObject(data)
 	if err != nil {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s %w", port.ErrManifest, ManifestFile, who, err)
+		return plugin.Manifest{}, quoting(fmt.Errorf("%w: %s of %s %w", port.ErrManifest, ManifestFile, who, err), func(mask func(string) string) string {
+			return fmt.Sprintf("%v: %s of %s %s", port.ErrManifest, ManifestFile, whose(who, mask), beneath(err, mask))
+		})
 	}
 	if n, ok := o["contract"].(canon.Int); ok && n != contract {
 		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s is of contract %d, and this gragas reads contract %d", port.ErrContract, ManifestFile, who, n, contract)
 	}
 	var m plugin.Manifest
 	if err := m.FromCanon(o); err != nil {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s: %w", port.ErrManifest, ManifestFile, who, err)
+		err = ofForm(err)
+		return plugin.Manifest{}, quoting(fmt.Errorf("%w: %s of %s: %w", port.ErrManifest, ManifestFile, who, err), func(mask func(string) string) string {
+			return fmt.Sprintf("%v: %s of %s: %s", port.ErrManifest, ManifestFile, whose(who, mask), beneath(err, mask))
+		})
 	}
 	return m, nil
 }
@@ -225,11 +230,15 @@ func filesOf(who string, b model.PluginBundle) ([]model.File, error) {
 	files := append([]model.File{{Path: ManifestFile, Data: b.Manifest}, {Path: ModuleFile, Data: b.Module}}, b.Other...)
 	for i, f := range files {
 		if !cleanPath(f.Path) {
-			return nil, fmt.Errorf("%w: the bundle of %s holds %s, which is not a clean path below its folder", port.ErrDigest, who, shownOr(f.Path, "a file of no path"))
+			return nil, quoting(port.ErrDigest, func(mask func(string) string) string {
+				return fmt.Sprintf("%v: the bundle of %s holds %s, which is not a clean path below its folder", port.ErrDigest, whose(who, mask), shownOr(eachStep(f.Path, mask), "a file of no path"))
+			})
 		}
 		for _, g := range files[:i] {
 			if clash(f.Path, g.Path) {
-				return nil, fmt.Errorf("%w: the bundle of %s holds %s and %s, which one folder cannot both hold", port.ErrDigest, who, plugin.Shown(g.Path), plugin.Shown(f.Path))
+				return nil, quoting(port.ErrDigest, func(mask func(string) string) string {
+					return fmt.Sprintf("%v: the bundle of %s holds %s and %s, which one folder cannot both hold", port.ErrDigest, whose(who, mask), plugin.Shown(eachStep(g.Path, mask)), plugin.Shown(eachStep(f.Path, mask)))
+				})
 			}
 		}
 	}
@@ -271,7 +280,9 @@ func shownOr(s, none string) string {
 func readObject(data []byte) (canon.Object, error) {
 	v, err := canon.Decode(data)
 	if err != nil {
-		return nil, fmt.Errorf("is not one JSON document: %s", plugin.Shown(err.Error()))
+		return nil, quoting(nil, func(mask func(string) string) string {
+			return "is not one JSON document: " + plugin.Shown(notJSON(err, data, mask))
+		})
 	}
 	o, ok := v.(canon.Object)
 	if !ok {

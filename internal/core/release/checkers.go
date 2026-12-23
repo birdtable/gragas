@@ -178,10 +178,10 @@ func CodeDigest(files []model.File) (string, error) {
 	var b strings.Builder
 	for i, f := range sorted {
 		if i > 0 && f.Path == sorted[i-1].Path {
-			return "", fmt.Errorf("it has two files at %s", f.Path)
+			return "", fmt.Errorf("it has two files at %s", model.ShownApart(f.Path))
 		}
 		if err := lastField(f.Path); err != nil {
-			return "", fmt.Errorf("the path %q: %w", f.Path, err)
+			return "", fmt.Errorf("the path \"%s\": %w", model.ShownApart(f.Path), err)
 		}
 		b.WriteString(digest.Prefixed(f.Data) + " " + f.Path + "\n")
 	}

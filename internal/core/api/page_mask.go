@@ -98,7 +98,7 @@ func spelt(data []byte, names *format.Names) bool {
 		if err != nil {
 			return false
 		}
-		if s, ok := token.(string); ok && names.Find(s) != "" {
+		if s, ok := token.(string); ok && names.Mask(s) != s {
 			return true
 		}
 	}

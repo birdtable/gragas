@@ -146,3 +146,29 @@ func TestValidateTablesReadsTheFolderThatHoldsTheRulebookTable(t *testing.T) {
 		t.Errorf("err %v, want the two folders named", err)
 	}
 }
+
+// TestValidateTablesSaysNoListedFolderInAFindingsFile: the file of a refused
+// table's finding is a path in the rulebook's folder.
+//
+// Risk: the message is masked and the path beside it is not. Planted:
+// maskTableFinding leaves File.
+func TestValidateTablesSaysNoListedFolderInAFindingsFile(t *testing.T) {
+	t.Parallel()
+	for how, refusal := range map[string]error{
+		"a check's rows": &model.BrokenChecks{Checks: []model.BrokenCheck{{Check: "c", More: 2}}},
+	} {
+		w := porttesting.NewWorld(t)
+		w.SeedOutside("/names", "zorbquux\n")
+		w.SeedStore(porttesting.StoreSeed{Refuses: refusal})
+		root := w.Seed("/book", map[string]string{"zorbquux/rulebook.jsonl": "{}\n"})
+		got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root, "/names")
+		if err != nil || len(got) == 0 {
+			t.Fatalf("%s: findings %v, err %v; want some", how, got, err)
+		}
+		for _, f := range got {
+			if all := f.Entity + f.File + f.Msg + f.Fix; strings.Contains(all, "zorbquux") || !strings.Contains(f.File, "<name>") {
+				t.Errorf("%s: finding %+v, want the folder hidden in its file", how, f)
+			}
+		}
+	}
+}

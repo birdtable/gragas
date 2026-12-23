@@ -123,6 +123,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 			}
 			res.Unjudged = addNew(res.Unjudged, got.Unjudged)
 			res.Unmatched = addNew(res.Unmatched, got.Unmatched)
+			res.Given = addNew(res.Given, got.Given)
 			res.Halt = errors.Join(res.Halt, got.Halt)
 		}
 	}
@@ -170,7 +171,7 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 	for i := range got.Exempt {
 		got.Exempt[i].File = path.Join(g.dir, got.Exempt[i].File)
 	}
-	for _, list := range [][]audit.Finding{got.Unjudged, got.Unmatched} {
+	for _, list := range [][]audit.Finding{got.Unjudged, got.Unmatched, got.Given} {
 		for i := range list {
 			list[i].File = path.Join(g.dir, list[i].File)
 		}

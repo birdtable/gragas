@@ -49,18 +49,35 @@ func TestAWaiverOfANestedProjectsPathIsRefused(t *testing.T) {
 	}
 }
 
-// Planted failure: a listed name in the path or the reason is printed back in
-// the line that records the waiver, or in the hint.
+// Planted failure: a listed name in the path, in the nested project's folder or
+// in the reason is printed back in the line that records the waiver, or in the
+// hint, also where it is one part of a path or one word of a sentence and the
+// list's line is anchored. The parts beside it stand.
 func TestAWaiverOfANestedProjectHidesAListedName(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ path, reason string }{{"x/zorbquux.go", "Old code."}, {"x/a.go", "Asked by zorbquux."}} {
-		t.Run(tc.path, func(t *testing.T) {
+	const anchored = "^" + madeUpName + "$\n"
+	help := []string{"gragas", "waive", "--help"}
+	inFolder := []string{"gragas", "waive", "std.errors.2", "--path", "a.go", "--reason", "Old code.", "--waiver-kind", string(model.WaiverKinds()[0]), "--waiver-owner", "team-a", "--expiry", "2027-01-01"}
+	for name, tc := range map[string]struct {
+		list, folder, path, reason, says string
+		line                             []string
+	}{
+		"a file":               {madeUpName + "\n", "x", "x/zorbquux.go", "Old code.", "", help},
+		"a reason":             {madeUpName + "\n", "x", "x/a.go", "Asked by zorbquux.", "x/a.go", help},
+		"a reason, anchored":   {anchored, "x", "x/a.go", "Asked by zorbquux.", "x/a.go", help},
+		"a reason, a hash":     {hashOf(madeUpName), "x", "x/a.go", "Asked by zorbquux.", "x/a.go", help},
+		"a part below":         {anchored, "x", "x/zorbquux/a.go", "Old code.", "x/<name>/a.go", help},
+		"a part below, a hash": {hashOf(madeUpName), "x", "x/zorbquux/a.go", "Old code.", "x/<name>/a.go", help},
+		"the folder":           {anchored, "x/zorbquux", "x/zorbquux/a.go", "Old code.", "x/<name>/a.go", inFolder},
+		"the folder, a hash":   {hashOf(madeUpName), "x/zorbquux", "x/zorbquux/a.go", "Old code.", "x/<name>/a.go", inFolder},
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			u, sum := parted(t)
-			u.files["x/.gragas/pin.json"] = nestedPin
+			u.files[tc.folder+"/.gragas/pin.json"] = nestedPin
 			w := upWorld(t, u)
 			fetchedInto(t, w, sum)
-			w.SeedOutside("/names", "zorbquux\n")
+			w.SeedOutside("/names", tc.list)
 			var words []string
 			_, r, err := coreapi.Waive(t.Context(), w.Ports(),
 				model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-1", NamesFile: "/names",
@@ -70,8 +87,8 @@ func TestAWaiverOfANestedProjectHidesAListedName(t *testing.T) {
 			if err != nil || r == nil {
 				t.Fatalf("refused %v, err %v; want a refusal", r, err)
 			}
-			if said := fmt.Sprintf("%+v %q", *r, words); strings.Contains(said, "zorbquux") || !slices.Equal(words, []string{"gragas", "waive", "--help"}) {
-				t.Fatalf("said %s; want the name hidden and the command's help", said)
+			if said := fmt.Sprintf("%+v %q", *r, words); strings.Contains(said, madeUpName) || !strings.Contains(r.Observed(), tc.says) || !slices.Equal(words, tc.line) {
+				t.Fatalf("said %s; want the name hidden, %q and the line %q", said, tc.says, tc.line)
 			}
 		})
 	}

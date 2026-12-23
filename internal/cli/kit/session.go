@@ -15,6 +15,8 @@ type Ending struct {
 	Word       model.Word
 	What, Next string
 	Steps      []string
+	// Prose says Next is advice and no line to type.
+	Prose bool
 	// Lead are the blocks drawn above the closing word: a table, a list, a note.
 	Lead []model.Block
 }

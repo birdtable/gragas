@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -77,8 +78,12 @@ func generatePresets(ctx context.Context, p port.Ports, root model.Root, book mo
 	slices.SortFunc(files, func(a, b link.PresetFile) int {
 		return canon.Compare(path.Join(a.Tool, a.File.Path), path.Join(b.Tool, b.File.Path))
 	})
-	slices.Sort(notes)
-	return link.Generated{Files: files, Notes: notes}, err
+	slices.SortFunc(notes, func(a, b project.Said) int { return strings.Compare(a(asIs), b(asIs)) })
+	out := link.Generated{Files: files, Notes: eachSaid(notes, asIs)}
+	for _, note := range notes {
+		out.Said = append(out.Said, note)
+	}
+	return out, err
 }
 
 // targetsOf answers the targets each manifest of served names, and whether the
@@ -133,8 +138,9 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 // answer is exactly the files the manifest declares (plugins.JudgePreset), each
 // written at presets/<tool>/<path>, copied once where the manifest does not
 // extend.
-func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
-	shipped, notes := shippableBy(book, chain, served)
+func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []project.Said, error) {
+	shipped, unshipped := shippableBy(book, chain, served)
+	notes := byWords(unshipped)
 	var out []link.PresetFile
 	asked := askPresets(ctx, p, root, served, shipped)
 	var refused presetsRefused
@@ -155,7 +161,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		// plugin was asked for one, holds a copy to these bytes while it is
 		// there
 		for _, note := range got.Notes {
-			notes = append(notes, tool+" says: "+plugin.Shown(note))
+			notes = append(notes, func(say func(string) string) string { return say(tool) + " says: " + plugin.Shown(say(note)) })
 		}
 		out = append(out, presetFilesOf(tool, m, got)...)
 	}

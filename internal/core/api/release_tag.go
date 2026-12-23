@@ -146,6 +146,7 @@ func tagThere(tag string) error {
 // for one of a contract this engine does not read.
 func tagRefusal(err error) error {
 	if r, ok := errors.AsType[*release.Refused](err); ok {
+		r = refusedSaid(r, loginsSaid)
 		if r.Cause == release.FileChanged {
 			return &release.Refusal{Msg: r.Msg, Hint: "run this again when nothing writes to the folder"}
 		}

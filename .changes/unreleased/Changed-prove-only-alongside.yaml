@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+  `gragas prove --only` says how many cases of other rules its plan runs too: they place examples in the same tool run
+  as the named rules'.
+time: 2026-12-23T15:00:00Z

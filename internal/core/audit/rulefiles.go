@@ -206,7 +206,7 @@ func readRuleFile(root fs.FS, f, name string, ask func(string) (plugin.EntriesRe
 	case errors.Is(err, port.ErrNotHeld):
 		return err
 	case err != nil:
-		out.unread = append(out.unread, f+" was not read: "+err.Error())
+		out.unread = append(out.unread, f+" was not read: "+err.Error()+sizeAfter(err, len(data)))
 		return nil
 	}
 	for _, e := range got.Entries {
@@ -217,6 +217,22 @@ func readRuleFile(root fs.FS, f, name string, ask func(string) (plugin.EntriesRe
 		out.found[e.Key] = append(out.found[e.Key], ruleEntry{file: name, entry: e})
 	}
 	return nil
+}
+
+// sizeAfter is, for a read that ran out of time, how large the file of n bytes
+// is, and "" for any other failure: a huge file and a slow machine end alike.
+func sizeAfter(err error, n int) string {
+	limit, ok := errors.AsType[*plugin.LimitError](err)
+	switch {
+	case !ok || limit.What != plugin.LimitTime:
+		return ""
+	case n >= 1<<20:
+		return fmt.Sprintf(" (the file is %.1f MiB)", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf(" (the file is %d KiB)", (n+1<<10-1)>>10)
+	default:
+		return fmt.Sprintf(" (the file is %d bytes)", n)
+	}
 }
 
 // ruleData is the content of the rule file f, refused unread when it is larger

@@ -250,7 +250,7 @@ func (w *bundleWriter) derived(doc *mc.BundleDocument) {
 // the reason it has none, never 0 for an absent one. A set that is not the
 // seven is refused, naming each number it is refused over.
 func (w *bundleWriter) health() *mc.Health {
-	if faults := healthFaults(w.b.Health); len(faults) > 0 {
+	if faults := healthFaults(w.b.Health, saidWord); len(faults) > 0 {
 		for _, f := range faults {
 			w.refuse("%s", f)
 		}
@@ -457,6 +457,7 @@ func (w *bundleWriter) binding(rule model.RuleID, x model.Binding) mc.Binding {
 		Remedy:     mc.TextOrEmpty(x.Remedy),
 		PairPath:   mc.PathOrEmpty(x.PairPath),
 		Checker:    slugOrNil(x.Checker),
+		Owner:      ownerOf(x.Owner),
 	}
 	if len(x.Options) > 0 {
 		o, err := objectOf(x.Options)
@@ -829,6 +830,13 @@ func listed[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+func ownerOf(o *model.BindingOwner) *mc.BindingOwner {
+	if o == nil {
+		return nil
+	}
+	return &mc.BindingOwner{What: mc.Text(o.What), Place: mc.BindingOwnerPlace(o.Place), Per: mc.BindingOwnerPer(o.Per)}
 }
 
 func slugOrNil(s string) *mc.Slug {

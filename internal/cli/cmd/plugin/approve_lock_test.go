@@ -146,3 +146,18 @@ func TestApproveFromLockReportsAPartialWriteThenFails(t *testing.T) {
 		t.Errorf("the screen lacks the approval written: %s", screen)
 	}
 }
+
+// TestAWithheldDigestLeavesNoApprovingLine: under --json a plan of the lock
+// whose approvals came without their digests ends on the plan's own line.
+//
+// Risk: the line approves what was not shown, since it needs no digest.
+// Planted: the apply line whatever the approvals hold.
+func TestAWithheldDigestLeavesNoApprovingLine(t *testing.T) {
+	t.Parallel()
+	s := &session{json: true, lock: lockOf("alpha", "beta")}
+	s.lock[1].Digest = ""
+	run(t, s, "approve", "--from-lock")
+	if want := "gragas plugin approve --from-lock"; s.ending == nil || s.ending.Next != want {
+		t.Errorf("ending %+v, want next %q", s.ending, want)
+	}
+}

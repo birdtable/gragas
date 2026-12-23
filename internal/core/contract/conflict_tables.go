@@ -16,7 +16,7 @@ func conflictTable() ddl.Table {
 			{Name: "tool", Type: ddl.Text, Comment: "the tool of the entry"},
 			{Name: "target", Type: ddl.Text, Comment: "the target of the entry, that of the first binding of it"},
 			{Name: "key", Type: ddl.Text, Comment: "the tool's entry"},
-			{Name: "differs", Type: ddl.List, Comment: "what the bindings differ in, of value, options and severity"},
+			{Name: "differs", Type: ddl.List, Comment: "what the bindings differ in, of value, options, severity and owner"},
 			{Name: "message", Type: ddl.Text, Comment: "the conflict as check's finding says it"},
 			{Name: "fix", Type: ddl.Text, Comment: "the command line check offers as the fix"},
 		},

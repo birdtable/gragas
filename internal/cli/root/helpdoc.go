@@ -108,6 +108,37 @@ func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args 
 	}
 }
 
+// helpWordsSaid is args with what help will say back held to the names list:
+// words that are no command and no topic are printed by the help command, so
+// they are given to it as one word with each listed name hidden. Words that
+// are a command or a topic, and words no line of the list holds, stay. Under a
+// list that cannot be read the words are not said.
+func (s *session) helpWordsSaid(tree *cobra.Command, args []string) []string {
+	at := positionalAt(tree, args)
+	if len(at) < 2 || args[at[0]] != "help" {
+		return args
+	}
+	words := make([]string, 0, len(at)-1)
+	for _, i := range at[1:] {
+		words = append(words, args[i])
+	}
+	if _, _, err := tree.Find(words); err == nil {
+		return args
+	}
+	joined := strings.Join(words, " ")
+	said := coreapi.HideLines(s.p.World.Owned, s.p.Config.NamesFile, []string{joined})[0]
+	if said == joined {
+		return args
+	}
+	var out []string
+	for i, a := range args {
+		if !slices.Contains(at[1:], i) {
+			out = append(out, a)
+		}
+	}
+	return append(out, said)
+}
+
 // helpAsJSON answers a help request under --json: the document on standard
 // output and nothing else. It returns the exit code.
 func (s *session) helpAsJSON(ctx context.Context, tree *cobra.Command, args []string) int {

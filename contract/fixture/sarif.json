@@ -1,6 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-  "contract": "2.5",
+  "properties": {
+    "contract": "2.6"
+  },
   "runs": [
     {
       "results": [
@@ -37,8 +39,7 @@
               "physicalLocation": {
                 "artifactLocation": {
                   "uri": ".golangci.yml"
-                },
-                "region": {}
+                }
               }
             }
           ],
@@ -84,8 +85,7 @@
               }
             },
             {
-              "id": "base.errors.1",
-              "shortDescription": null
+              "id": "base.errors.1"
             },
             {
               "id": "gragas.waiver.1",

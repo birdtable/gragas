@@ -199,10 +199,11 @@ func (a renderingAsk) unrecorded(file string, m *model.RenderingManifest, made m
 }
 
 // moved is what to do with an edited page before the line that exports again:
-// the path is the repository's, so it is quoted as the line is or not given.
+// the path is the repository's, so it is quoted as the line is, or not given: a
+// path with a listed name is not.
 func (a renderingAsk) moved(file string) string {
-	if a.line != nil {
-		if typed, err := a.line([]string{a.names.Mask(file)}); err == nil {
+	if a.line != nil && a.names.Mask(file) == file {
+		if typed, err := a.line([]string{file}); err == nil {
 			return "move " + typed + " away, then "
 		}
 	}
@@ -210,10 +211,11 @@ func (a renderingAsk) moved(file string) string {
 }
 
 // again is the line that exports into dir once more. Both values are the
-// repository's, so the program's line maker quotes them, after the names mask.
+// repository's, so the program's line maker quotes them; none is made of one the
+// names mask would change, since the line would name no real file.
 func (a renderingAsk) again(profile, dir string) string {
-	if a.line != nil {
-		typed, err := a.line([]string{"gragas", "docs", "--profile", a.names.Mask(profile), "--out", a.names.Mask(dir)})
+	if a.line != nil && a.names.Mask(profile) == profile && a.names.Mask(dir) == dir {
+		typed, err := a.line([]string{"gragas", "docs", "--profile", profile, "--out", dir})
 		if err == nil {
 			return typed
 		}

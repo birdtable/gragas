@@ -339,6 +339,42 @@ func TestAVersionRunThatCannotBeHeldStartsNothing(t *testing.T) {
 	}
 }
 
+// TestAVersionRunIsNotMadeWhenAFolderMadeForItIsAnother: the empty folder and
+// the Home made for a held version run are each compared before the start: a
+// run whose folder or Home is another by then is refused, naming which, and
+// the tool is not asked.
+// Risk: a version run that is granted another folder than the one made for it.
+func TestAVersionRunIsNotMadeWhenAFolderMadeForItIsAnother(t *testing.T) {
+	t.Parallel()
+	for _, what := range []string{"its folder", "its Home"} {
+		t.Run(what, func(t *testing.T) {
+			t.Parallel()
+			root, prog := private(t), private(t)+"/lint-a"
+			prog = program(t, prog, marking(prog))
+			tl := tool.New(blocked(t, root, prog))
+			parent, own := private(t), ""
+			tool.FreshIn(tl, func(apart []string, prefix string) (string, func() error, error) {
+				dir := filepath.Join(filepath.FromSlash(parent), prefix+"own")
+				switch {
+				case strings.HasPrefix(prefix, "gragas-version-"):
+					own = dir
+				case what == "its folder":
+					exchange(t, own)
+				default:
+					// The version run's folder is left out here, so its Home is first.
+					exchange(t, apart[0])
+				}
+				return dir, func() error { return os.RemoveAll(dir) }, os.Mkdir(dir, 0o700)
+			})
+			_, err := tl.Bind(t.Context(), scriptScope(t, root, stepManifest(), model.Isolated, &notes{}))
+			notMade(t, what, err, tl, 0, "no longer the folder it was")
+			if !strings.Contains(fmt.Sprint(err), what+" ") || asked(prog) {
+				t.Errorf("%v, asked %v; want %s named and the tool not asked", err, asked(prog), what)
+			}
+		})
+	}
+}
+
 // TestAHeldVersionRunThatFailsSaysItWasBehindTheBlock: a tool that runs behind
 // the block and exits non-zero, or prints no version, is refused with the
 // words that say where it was asked, since the same line typed by hand may

@@ -36,18 +36,21 @@ type session struct {
 	fixture      model.ContractFixture
 	err          error
 
-	asked  []string
-	json   bool
-	said   []string
-	doc    any
-	ending *kit.Ending
+	asked   []string
+	json    bool
+	sarif   bool
+	said    []string
+	doc     any
+	encoded string
+	sarifNo error // why ContractSARIF writes no document
+	ending  *kit.Ending
 }
 
-func (s *session) Say(line string) { s.said = append(s.said, line) }
-func (s *session) JSON() bool      { return s.json }
-func (s *session) Document(v any)  { s.doc = v }
-func (s *session) SARIF() bool     { return false }
-func (s *session) Encoded([]byte)  {}
+func (s *session) Say(line string)  { s.said = append(s.said, line) }
+func (s *session) JSON() bool       { return s.json }
+func (s *session) Document(v any)   { s.doc = v }
+func (s *session) SARIF() bool      { return s.sarif }
+func (s *session) Encoded(b []byte) { s.encoded += string(b) }
 func (s *session) Exit(code int) error {
 	if code == exit.Done {
 		return nil
@@ -99,6 +102,14 @@ func (s *session) Tools(context.Context) (model.ToolsListing, error) {
 func (s *session) ContractValidate(_ context.Context, file, kind string) (model.ContractCheck, error) {
 	s.asked = append(s.asked, "validate "+file+" "+kind)
 	return s.check, s.err
+}
+
+func (s *session) ContractSARIF(_ context.Context, file string, _ model.ContractCheck) ([]byte, error) {
+	s.asked = append(s.asked, "sarif "+file)
+	if s.sarifNo != nil {
+		return nil, s.sarifNo
+	}
+	return []byte("{}\n"), nil
 }
 
 func (s *session) ContractFields(_ context.Context, entity string) (model.ContractFields, error) {
@@ -166,6 +177,42 @@ func TestValidateEndsOnTheWordTheCheckGives(t *testing.T) {
 				if !strings.Contains(s.ending.What, w) {
 					t.Errorf("what = %q, want %q", s.ending.What, w)
 				}
+			}
+		})
+	}
+}
+
+// TestValidateSARIFAnswersTheDocumentAndEndsOnTheChecksWord: under --sarif the
+// document is asked for the file as typed and answered alone, and the run ends
+// on the check's word; one that could not be written answers nothing and ends
+// failed, or not ready where that is why. Risk: findings that end as done.
+func TestValidateSARIFAnswersTheDocumentAndEndsOnTheChecksWord(t *testing.T) {
+	t.Parallel()
+	found := model.ContractCheck{Kind: "bundle", Contract: "1.0", Findings: []model.Finding{{Msg: "bad"}}}
+	for _, tc := range []struct {
+		name  string
+		check model.ContractCheck
+		no    error
+		word  model.Word
+		doc   string
+	}{
+		{"valid", model.ContractCheck{Kind: "bundle", Contract: "1.0"}, nil, model.Done, "{}\n"},
+		{"findings", found, nil, model.Findings, "{}\n"},
+		{"not written", found, errors.New("no"), model.Failed, ""},
+		{"not ready", found, fmt.Errorf("names: %w", coreapi.ErrNotReady), model.NotReady, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := &session{check: tc.check, sarif: true, sarifNo: tc.no}
+			run(t, s, "validate", "../doc.json", "--sarif")
+			if s.ending == nil || s.ending.Word != tc.word || len(s.ending.Lead) != 0 {
+				t.Fatalf("ending = %+v, want %s with nothing above it", s.ending, tc.word)
+			}
+			if s.encoded != tc.doc || s.doc != nil || len(s.said) != 0 {
+				t.Errorf("answered %q, %v and %q, want %q alone", s.encoded, s.doc, s.said, tc.doc)
+			}
+			if !slices.Equal(s.asked, []string{"validate ../doc.json ", "sarif ../doc.json"}) {
+				t.Errorf("asked %q", s.asked)
 			}
 		})
 	}

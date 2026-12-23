@@ -107,12 +107,27 @@ keep: 14d
 | `netblock` | no options | the options of sandbox: netblock; this build has none | not a table, any key in it, or sandbox is not netblock |  |
 | `tools` | the config folder's tools.yaml | the per-machine tools file, held to the same owner and mode as this file | a path that is not absolute and clean |  |
 | `tool-paths` | none | a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path | a root or path that is not absolute and clean, or a name that is not tool@version |  |
-| `mirrors` | none | a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL | a value that is neither, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash |  |
+| `mirrors` | none | a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL | a value that is neither, an https or ssh URL with no host, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash |  |
 | `keep` | 30d | how long the closed runs of the journal and their copies are kept: a count of days (d) or hours (h) | not a whole number from 1 to 9999 followed by d or h |  |
 | `withdrawn-age` | 7d | how old a project's last fetch may be before check and status read the withdrawn list from the source again: a count of days (d) | not a whole number from 1 to 9999 followed by d |  |
 | `names-file` | none: the names check is skipped | the private file of names public text must not hold, one regular expression a line | a path that is not absolute and clean | `GRAGAS_NAMES_FILE` |
 | `base-ref` | none: check in a rulebook is not ready | the branch, tag or commit check in a rulebook holds HEAD's history against, by the merge base of the two, such as origin/main | a name git could read as an option or as more than one revision: empty, longer than 255 bytes, a space or control byte, one of \~^:?*[, a start of -, / or ., a .., @{, // or /., or an end of /, . or .lock | `GRAGAS_BASE_REF` |
 | `mounts` | none: a disk mounted nosuid, or noexec without nosuid, is refused | a list of the folders root mounted a disk on for this machine, each the root of a mount itself, no link, and below no folder an account but root can change; a folder on such a disk is judged by its owners in place of refused, on Linux. The settings and tools files are read with GRAGAS_MOUNTS alone | not a list, or an entry that is not an absolute, clean path | `GRAGAS_MOUNTS` |
+
+With a names list set, `<name>` stands for a listed name in what a command reports and says, and in
+the plan it shows; what a plan writes is the same with the list and without. This is no promise that
+each one is found: read a text before you publish it. A question gragas asks is said whole, as is
+what `gragas plugin approve` shows and ends done on: a person approves what they read.
+
+A line to type that would hold a listed name is not given: the command's help stands in its
+place. Where a line `gragas journal restore` prints would hold one, it prints none and ends
+without done; run without the list, they come whole. A line to add to a project that would hold
+one keeps its label and place, and says why it is not there.
+
+A `--json` document written while a names list is set says `"names_hidden": true` first: names on
+your private list are hidden in this document; where one stood, the word or the whole value says
+`<name>`. In a document that is a list, each entry says so. It does not say whether this one document was changed. With no list, or an empty one,
+there is no such member.
 
 `gragas check` reads `tools` and `tool-paths` to find the pinned linter it asks for the linter
 set. `programs.git` names the git gragas runs, `keep` sets how long the journal's copies are

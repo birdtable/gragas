@@ -243,6 +243,11 @@
     {
       "checker": "wrapcheck-plugin",
       "key": "staticcheck.SA4006",
+      "owner": {
+        "per": "repository",
+        "place": "file",
+        "what": "the one file that reads a key"
+      },
       "pair": 1,
       "pair_path": "pkg/b.go",
       "proof": {
@@ -446,7 +451,7 @@
       "rule": "go.errors.1"
     }
   ],
-  "contract": "2.5",
+  "contract": "2.6",
   "coverage": {
     "bindings_to_rules": [
       "container-lint/one-process",
@@ -988,7 +993,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "2.5",
+    "contract": "2.6",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -1038,7 +1043,7 @@
           "version": "0.2.0"
         }
       ],
-      "minimum_engine": "0.5.0",
+      "minimum_engine": "0.6.0",
       "plugins": [
         {
           "plugin": "wrapcheck-plugin",
@@ -1672,7 +1677,7 @@
         "version": "0.2.0"
       }
     ],
-    "minimum_engine": "0.5.0",
+    "minimum_engine": "0.6.0",
     "plugins": [
       {
         "plugin": "wrapcheck-plugin",
@@ -1691,7 +1696,7 @@
     ]
   },
   "versions": {
-    "contract": "2.5",
+    "contract": "2.6",
     "engine": "0.1.0"
   }
 }

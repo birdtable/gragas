@@ -38,7 +38,7 @@ func WriteState(tree port.Tree, w port.Writer, root model.Root, file string, nex
 // slash-separated and relative to the folder that holds .gragas/, as the
 // layer above gives them. An empty name is a file not read.
 type ProjectNames struct {
-	Lock, Waivers, Baselines, Checks, State string
+	Lock, Waivers, Baselines, Checks, Layout, Owners, State string
 	// Manifest is a package's manifest, relative to the package's folder.
 	Manifest string
 }

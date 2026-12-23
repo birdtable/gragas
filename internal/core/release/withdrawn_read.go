@@ -69,7 +69,7 @@ func StillArchived(kept *model.StateArchive, now Withdrawn) error {
 	}
 	if a := now.Archived; a == nil || a.Successor != kept.Successor || a.Date != kept.Date {
 		return refuse(WithdrawnRewritten, "%s no longer says the rulebook is archived with the successor %s of %s, which this machine's last read of it says: an archive is never taken back",
-			WithdrawnPath, Shown(kept.Successor), kept.Date)
+			WithdrawnPath, word(kept.Successor), kept.Date)
 	}
 	return nil
 }

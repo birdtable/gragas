@@ -43,6 +43,9 @@ type Generated struct {
 	// Notes name, in the engine's words, each binding not shipped. They hold no
 	// date.
 	Notes []string
+	// Said makes each of Notes from its words, each passed through say, for a
+	// screen that hides some.
+	Said []func(say func(string) string) string
 }
 
 // markGenerated is the text of the mark a generated preset carries: the

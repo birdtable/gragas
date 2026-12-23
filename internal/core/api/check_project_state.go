@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -14,10 +15,12 @@ import (
 )
 
 // stateRun is what the run knows of this machine: its date, YYYY-MM-DD, "" when
-// it is not known, and the tools it found.
+// it is not known, the tools it found, and the names list its rows are said
+// under, nil for none.
 type stateRun struct {
 	today string
 	tools []model.StateTool
+	names *format.Names
 }
 
 // stateChecks adds to out what the project's state file says of this machine,
@@ -46,7 +49,7 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 		if present && err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
 		} else {
-			out, taken = withdrawnChecks(ctx, p, l, stateAt{file, held, present, notOwn(file, tracked, trackErr), run.today}, ask, out)
+			out, taken = withdrawnChecks(ctx, p, l, stateAt{file: file, held: held, present: present, notOwn: notOwn(file, tracked, trackErr), today: run.today, names: run.names}, ask, out)
 		}
 	}
 	if why := notOwn(file, tracked, trackErr); why == "" {
@@ -91,13 +94,15 @@ func recordTools(p port.Ports, l project.Loaded, file string, tools []model.Stat
 // stateAt is the state file as the run found it: its path, what it holds,
 // whether it is there, and why it is not this machine's own, "" when git does
 // not track it (or it is not there), so its word on the withdrawn list is
-// taken; and the run's date, YYYY-MM-DD, "" when it is not known.
+// taken; and the run's date, YYYY-MM-DD, "" when it is not known. names is
+// the names list a reason is said under, nil for none.
 type stateAt struct {
 	file    string
 	held    model.ProjectState
 	present bool
 	notOwn  string
 	today   string
+	names   *format.Names
 }
 
 // notOwn is why the state file at file is not this machine's own: git tracks
@@ -136,7 +141,8 @@ type listRead struct {
 // a row says so. A file that is this machine's own, with the date known, is
 // made to hold the list (WriteState, which leaves a file that says the same
 // untouched). A list that names the release is a warning finding. The list
-// taken is answered too, so the release step reads the archive it names.
+// taken is answered too, so the release step reads the archive it names, with
+// the successor masked, since a finding quotes it.
 func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, listRead) {
 	version := l.Pin.Version
 	// the list of the pin's own source: the file holds one for each rulebook
@@ -155,6 +161,9 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 			out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+v, s.file, 0,
 				withdrawnWarning(v, got.asOf), "upgrade to a release the withdrawn list does not name"))
 		}
+	}
+	if a := got.archived; a != nil {
+		got.archived = &model.StateArchive{Successor: memberSaid(s.names, a.Successor), Date: a.Date}
 	}
 	return out, got
 }
@@ -177,11 +186,8 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 		day = ""
 	}
 	read, err := release.ReadWithdrawn(ctx, p.Medium, l.Pin.Source, kept)
-	if _, refused := errors.AsType[*release.Refused](err); refused {
-		return listRead{}, "the withdrawn list was refused: " + err.Error()
-	}
 	if err != nil {
-		return listRead{}, "the withdrawn list could not be read: " + err.Error()
+		return listRead{}, whyNoList(err, s.names)
 	}
 	got = listRead{taken: true, releases: release.Releases(read.List), archived: release.StateArchive(read.List)}
 	got.asOf = "as the list read on " + day + " says"
@@ -204,6 +210,32 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 		}
 	}
 	return got, ""
+}
+
+// whyNoList is why err, release.ReadWithdrawn's, left no withdrawn list. Under
+// a names list a refusal is said with its words masked before they are quoted,
+// and a list of a newer format by its two numbers. Any other reason is left
+// out: its words came ready made, and a listed name joined to an escape in one
+// of them is not found.
+func whyNoList(err error, names *format.Names) string {
+	const refused, unread = "the withdrawn list was refused: ", "the withdrawn list could not be read"
+	r, ok := errors.AsType[*release.Refused](err)
+	switch {
+	case names == nil && ok:
+		return refused + refusedSaid(r, loginsSaid).Msg
+	case names == nil:
+		return unread + ": " + memberSaid(nil, err.Error())
+	case ok:
+		if said, whole := r.Masked(memberSay(names)); whole {
+			return refused + said
+		}
+	}
+	if newer, is := errors.AsType[*release.NotReady](err); is {
+		if said, whole := newer.NewerList(); whole {
+			return unread + ": " + said
+		}
+	}
+	return unread
 }
 
 // notCheckedWithdrawn is out with the row that says the withdrawn list was

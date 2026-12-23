@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -37,12 +36,6 @@ type UpgradeAsk struct {
 // ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
 // whose pin names a folder: it ends done, saying why.
 var ErrNothingToUpgrade = errors.New("nothing to upgrade")
-
-// upToDate is ErrNothingToUpgrade with its words.
-type upToDate struct{ msg string }
-
-func (e *upToDate) Error() string { return e.msg }
-func (e *upToDate) Unwrap() error { return ErrNothingToUpgrade }
 
 // upgradeStop is a project an upgrade will not plan for: the word it ends on,
 // what it found, and the line to type.
@@ -89,13 +82,18 @@ type upgrading struct {
 // that is older, withdrawn or not listed, an installed build that is not the
 // release chosen, a release or an installed file that is not the one a record
 // holds, and a placed file someone changed or wrote are refused. A target the
-// lock holds, or a pin that names a folder, is ErrNothingToUpgrade.
+// lock holds, or a pin that names a folder, is ErrNothingToUpgrade. What the run
+// says is masked by the names list, and one that cannot be read ends it first.
 func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk) (*Change, *model.Refusal, error) {
 	who, err := recorded(ask.Who)
 	if err != nil {
 		return nil, nil, err
 	}
-	first, err := readUpgrade(ctx, p, who, ua)
+	names, _, err := readBookNames(p.Owned, ua.Project.NamesFile)
+	if err != nil {
+		return nil, nil, unreadNotReady(err)
+	}
+	first, err := readUpgrade(ctx, p, who, ua, names)
 	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
 		return nil, r, err
 	}
@@ -104,7 +102,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: append(upgradeScope(first.folder, ua), first.folders...),
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			u, err := readUpgrade(ctx, p, who, ua)
+			u, err := readUpgrade(ctx, p, who, ua, names)
 			if err != nil && !errors.Is(err, ErrNothingToUpgrade) {
 				return model.Plan{}, upgradePlanError(err)
 			}
@@ -129,9 +127,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		},
 	}
 	ch := NewChange(p, first.root, spec)
-	ch.closing = func() (string, string) {
-		return "the project is at release " + cur.in.To + " of " + cur.in.Rulebook + alsoLeft(cur.kept) + putBack(cur.lost, ch.ran), "gragas check"
-	}
+	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
 	return ch, nil, nil
 }
 
@@ -170,10 +166,12 @@ func upgradeEnding(err error) (*model.Refusal, bool, error) {
 }
 
 // readUpgrade is what readMove reads. Where it stops on what init would cure, in
-// a folder that holds a rulebook, the stop says so instead (notByInit).
-func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
-	u, err := readMove(ctx, p, who, ua)
-	return u, ua.notByInit(err)
+// a folder that holds a rulebook, the stop says so instead (notByInit). A stop
+// is said with the names of the list and each login hidden, and nothing to
+// upgrade with the names hidden.
+func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, names *format.Names) (upgrading, error) {
+	u, err := readMove(ctx, p, who, ua, func(word string) string { return upgradeWord(names, word) }, names.Mask)
+	return u, saidStop(p.Owned, ua.Project.NamesFile, names, ua.notByInit(upToDateBy(err, names.Mask)))
 }
 
 // readMove reads what an upgrade plans from: the project's pin and records,
@@ -182,7 +180,7 @@ func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (
 // and it makes the files the yes writes, by who. The pin's and the records'
 // digests are taken before the source is read, so a file changed during the
 // fetch is one the plan does not hold.
-func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upgrading, error) {
+func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said sayer, say func(string) string) (upgrading, error) {
 	if err := ctx.Err(); err != nil {
 		return upgrading{}, err
 	}
@@ -201,7 +199,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upg
 		return upgrading{}, projectNotReady(err)
 	}
 	lockFile := path.Join(l.Folder, pask.Files.Lock)
-	if err := upgradable(l, rec.Lock, lockFile, ua.Version); err != nil {
+	if err := upgradable(l, rec.Lock, lockFile, ua.Version, said); err != nil {
 		if errors.Is(err, errNoLock) {
 			err = unlocked(ctx, p, pask.Releases, l, err)
 		}
@@ -210,7 +208,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upg
 	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {
 		return upgrading{}, refusedUpgrade(carryOver(old, besidePin(l, pask.Files.Waivers)), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
 	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash}
+	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, said: said, say: say}
 	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}, waivers: rec.Waivers}
 	if err := w.read(); err != nil {
 		return upgrading{}, err
@@ -279,7 +277,7 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		Old: from.book.Rules, New: to.book.Rules,
 		OldCode: codeOf(from.code), NewCode: codeOf(to.code), Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
-		Chosen:    t.how, Newer: newer,
+		Chosen:    t.how.String(), ChosenSaid: t.how.said, Newer: newer, Say: r.say,
 	}
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash, By: project.BySource}
@@ -288,13 +286,4 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		}
 	}
 	return upgradeGot{in: in, src: src, to: to}, nil
-}
-
-// codeOf is the checker code a release ships, by name, publisher and digest.
-func codeOf(code []mc.CheckerCode) []project.CheckerCode {
-	out := make([]project.CheckerCode, 0, len(code))
-	for _, c := range code {
-		out = append(out, project.CheckerCode{Name: string(c.Name), Publisher: string(c.Publisher), Digest: string(c.Digest)})
-	}
-	return out
 }

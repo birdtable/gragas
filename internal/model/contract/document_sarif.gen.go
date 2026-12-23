@@ -6,9 +6,15 @@ import "github.com/birdtable/gragas/internal/canon"
 
 // SarifDocument is SARIF 2.1.0 with the engine's extension (document).
 type SarifDocument struct {
-	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
+	// Display only.
+	// Since contract 2.6.
+	// Absent means {}.
+	Properties *SarifDocumentProperties `json:"properties,omitempty"`
+	// where a document of contract 2.5 and before names its version; SARIF has no such member, so a later one names it in properties.
+	// Decides: which contract version's schema reads a document of 2.5 and before.
 	// Since contract 1.0.
-	Contract Contract `json:"contract"`
+	// Absent means null.
+	Contract *Contract `json:"contract,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Constraints: always 2.1.0.
@@ -25,7 +31,8 @@ type SarifDocument struct {
 // ToCanon is v as canon's value tree, as encoding/json wrote SarifDocument.
 func (v SarifDocument) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = v.Contract.ToCanon()
+	keepPtr(o, "properties", v.Properties, SarifDocumentProperties.ToCanon)
+	keepPtr(o, "contract", v.Contract, Contract.ToCanon)
 	o["version"] = textOf(v.Version)
 	keepPtr(o, "$schema", v.Schema, textOf)
 	o["runs"] = listOf(v.Runs, SarifDocumentRuns.ToCanon)
@@ -38,15 +45,46 @@ func (v *SarifDocument) FromCanon(c canon.Value) error { return v.fromAt(c, "") 
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *SarifDocument) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "contract", "version", "$schema", "runs")
+	o, err := objectAt(c, at, "properties", "contract", "version", "$schema", "runs")
 	if o == nil {
 		return err
 	}
 	return first(
-		field(o, at, "contract", &v.Contract, readVia[Contract]),
+		field(o, at, "properties", &v.Properties, ptrRead(readVia[SarifDocumentProperties])),
+		field(o, at, "contract", &v.Contract, ptrRead(readVia[Contract])),
 		field(o, at, "version", &v.Version, readText),
 		field(o, at, "$schema", &v.Schema, ptrRead(readText)),
 		field(o, at, "runs", &v.Runs, listRead(readVia[SarifDocumentRuns])),
+	)
+}
+
+// SarifDocumentProperties is has the shape the schema gives it.
+type SarifDocumentProperties struct {
+	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
+	// Since contract 2.6.
+	// Absent means null.
+	Contract *Contract `json:"contract,omitempty"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote SarifDocumentProperties.
+func (v SarifDocumentProperties) ToCanon() canon.Value {
+	o := canon.Object{}
+	keepPtr(o, "contract", v.Contract, Contract.ToCanon)
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member SarifDocumentProperties has no
+// field for, under its exact name, is refused.
+func (v *SarifDocumentProperties) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *SarifDocumentProperties) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "contract")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "contract", &v.Contract, ptrRead(readVia[Contract])),
 	)
 }
 

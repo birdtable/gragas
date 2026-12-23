@@ -18,6 +18,8 @@ func hiddenAddresses() map[string]string {
 		"no slash in it": "https://someone:kumquat-parsnip@host.example/r",
 		"a slash in it":  "https://someone:kumquat/parsnip@host.example/r",
 		"no scheme":      "kumquat-parsnip@host.example:org/r",
+		"slashes first":  "//someone:kumquat-parsnip/r",
+		"no @ in it":     "https://someone:kumquat-parsnip/r",
 	}
 }
 
@@ -64,7 +66,7 @@ func TestAnAddressNotShownStopsEveryReadOfThePins(t *testing.T) {
 					t.Errorf("validate finds %+v; want %s named with its line and what to write", rep.Findings, field)
 				}
 				plan, released := coreapi.PlanRelease(t.Context(), p, ask)
-				held, planned := coreapi.FetchParentPlan(t.Context(), p, ask.Root, rs)
+				held, planned := coreapi.FetchParentPlan(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
 				got, fetched := coreapi.FetchParent(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
 				for name, err := range map[string]error{"release": released, "fetch's plan": planned, "fetch": fetched} {
 					if err == nil || saysHidden(err.Error()) {

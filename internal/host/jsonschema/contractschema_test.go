@@ -95,11 +95,23 @@ func TestEveryContractDocumentNamesTheContractVersionAtItsTop(t *testing.T) {
 	all := loadContractSchemas(t)
 	for _, name := range docNames() {
 		sch := all[contractDocuments()[name]]
-		props, _ := sch["properties"].(map[string]any)
-		if _, ok := props["contract"]; !ok {
-			t.Errorf("%s has no top-level contract field", name)
+		at := sch
+		props, _ := at["properties"].(map[string]any)
+		if name == "sarif" { // SARIF has no such member: its own property bag holds it
+			at, _ = props["properties"].(map[string]any)
+			props, _ = at["properties"].(map[string]any)
 		}
-		req, _ := sch["required"].([]any)
+		if _, ok := props["contract"]; !ok {
+			t.Errorf("%s has no contract field", name)
+		}
+		req, _ := at["required"].([]any)
+		if name == "sarif" { // required of a document that has no top member
+			one, _ := sch["oneOf"].([]any)
+			branch, _ := one[len(one)-1].(map[string]any)
+			branch, _ = branch["properties"].(map[string]any)
+			branch, _ = branch["properties"].(map[string]any)
+			req, _ = branch["required"].([]any)
+		}
 		if !slices.Contains(req, any("contract")) {
 			t.Errorf("%s does not require its contract field", name)
 		}
@@ -112,6 +124,16 @@ func TestEveryContractDocumentNamesTheContractVersionAtItsTop(t *testing.T) {
 }
 
 var introduced = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+
+// constrains says p declares no field: it only narrows one declared elsewhere.
+func constrains(p map[string]any) bool {
+	for k := range p {
+		if k != "required" && k != "properties" && k != "$ref" {
+			return false
+		}
+	}
+	return true
+}
 
 // problemsOfMetadata walks every property of a schema and lists those that
 // lack the contract's version metadata: the version it was introduced in, a
@@ -131,6 +153,9 @@ func problemsOfMetadata(name string, node any, at string) []string {
 			for _, k := range keys {
 				p, _ := props[k].(map[string]any)
 				where := name + ": " + at + "/" + k
+				if strings.Contains(at+"/", "/oneOf/") && constrains(p) {
+					continue // an alternative saying which fields it holds declares none
+				}
 				if v, _ := p["x-introduced"].(string); !introduced.MatchString(v) {
 					out = append(out, where+" has no introduced version")
 				}
@@ -331,7 +356,7 @@ func defaultProblems(files map[string]map[string]any) []string {
 	var out []string
 	for i, c := range cases {
 		doc, _ := json.Marshal(c.defval)
-		probs, err := sch.Check(path.Join(path.Dir(c.file), probe(i)), doc)
+		probs, err := sch.Check(path.Join(path.Dir(c.file), probe(i)), doc, nil)
 		if err != nil {
 			out = append(out, c.where+": "+err.Error())
 			continue
@@ -409,7 +434,7 @@ func TestTheParentStandInHoldsTheBundleSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, name := contractSchema(t), contractDocuments()["bundle"]
-	if got, err := s.Check(name, data); err != nil || len(got) > 0 {
+	if got, err := s.Check(name, data, nil); err != nil || len(got) > 0 {
 		t.Fatalf("the parent's bundle: %v, %v; want it to hold the bundle schema", got, err)
 	}
 	var doc map[string]any
@@ -421,7 +446,7 @@ func TestTheParentStandInHoldsTheBundleSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.Check(name, planted); err != nil || len(got) == 0 {
+	if got, err := s.Check(name, planted, nil); err != nil || len(got) == 0 {
 		t.Errorf("a rule with no standing: %v, %v; want the schema to refuse it", got, err)
 	}
 }
@@ -456,7 +481,7 @@ func TestEveryContractFixtureDocumentHoldsItsRealSchema(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		problems, err := s.Check(schemas[doc], b)
+		problems, err := s.Check(schemas[doc], b, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}

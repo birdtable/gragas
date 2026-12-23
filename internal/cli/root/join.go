@@ -28,7 +28,7 @@ type kitSession struct{ s *session }
 
 var _ kit.Session = kitSession{}
 
-func (k kitSession) Say(line string)     { k.s.say(line) }
+func (k kitSession) Say(line string)     { k.s.sayReport(line) }
 func (k kitSession) JSON() bool          { return k.s.json }
 func (k kitSession) Document(v any)      { k.s.document(v) }
 func (k kitSession) SARIF() bool         { return k.s.sarif }
@@ -36,7 +36,7 @@ func (k kitSession) Encoded(doc []byte)  { k.s.encoded(doc) }
 func (k kitSession) Exit(code int) error { return exitErr(code) }
 
 func (k kitSession) End(e kit.Ending) int {
-	return k.s.end(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps}, e.Lead...)
+	return k.s.reported(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps, prose: e.Prose}, e.Lead...)
 }
 
 func (k kitSession) Line(argv []string) (string, error) { return k.s.line(argv) }
@@ -78,17 +78,21 @@ func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
 }
 
 // TableRewrite opens the working folder and asks the core for the canonical
-// form of its table files.
-func (k kitSession) TableRewrite(ctx context.Context) (model.TableRewrite, error) {
+// form of its table files, and for their paths as they are printed.
+func (k kitSession) TableRewrite(ctx context.Context) (model.TableRewrite, []string, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
-		return model.TableRewrite{}, fmt.Errorf("the working folder could not be opened: %w", err)
+		return model.TableRewrite{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
 	plan, err := coreapi.PlanTableRewrite(ctx, k.s.p.World, root)
-	if err != nil {
-		return plan, fmt.Errorf("validate: %w", coreapi.MaskRefusal(k.s.p.World.Owned, k.s.p.Config.NamesFile, err))
+	var said []string
+	if err == nil {
+		said, err = coreapi.SaidPaths(k.s.p.World.Owned, k.s.p.Config.NamesFile, plan)
 	}
-	return plan, nil
+	if err != nil {
+		return plan, nil, fmt.Errorf("validate: %w", coreapi.MaskRefusal(k.s.p.World.Owned, k.s.p.Config.NamesFile, err))
+	}
+	return plan, said, nil
 }
 
 // RewriteTables opens the working folder and asks the core to write plan.
@@ -277,9 +281,13 @@ func inProjectOf[T any](ctx context.Context, k kitSession, command string, op fu
 // the project around the working folder.
 func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 	if book, err := k.HoldsRulebook(ctx); err != nil || book {
-		return k.fetchParent(ctx, err, coreapi.FetchParentPlan)
+		return k.fetchParent(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
+			return coreapi.FetchParentPlan(ctx, p, r, rs, coreapi.FetchAsk{NamesFile: k.s.p.Config.NamesFile})
+		})
 	}
-	return k.fetch(ctx, coreapi.FetchPlanAt)
+	return k.fetch(ctx, func(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
+		return coreapi.FetchPlanAt(ctx, p, start, pinFile, coreapi.FetchAsk{NamesFile: k.s.p.Config.NamesFile})
+	})
 }
 
 // Fetch is fetch with --apply: the parent the rulebook of the working folder
@@ -287,7 +295,7 @@ func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 // of the project around the working folder, which reads the withdrawn list
 // into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
-	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today, WithdrawnDays: k.withdrawnDays()}
+	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today, WithdrawnDays: k.withdrawnDays(), NamesFile: k.s.p.Config.NamesFile}
 	if book, err := k.HoldsRulebook(ctx); err != nil || book {
 		return k.fetchParent(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
 			return coreapi.FetchParent(ctx, p, r, rs, ask)
@@ -411,6 +419,15 @@ func (k kitSession) ContractValidate(_ context.Context, file, kind string) (mode
 	return got, nil
 }
 
+// ContractSARIF is the check of one document as one SARIF document.
+func (k kitSession) ContractSARIF(_ context.Context, file string, got model.ContractCheck) ([]byte, error) {
+	doc, err := coreapi.ContractSARIF(k.s.p.World, got, filepath.ToSlash(file), k.s.p.Config.NamesFile, k.Build().Version)
+	if err != nil {
+		return nil, fmt.Errorf("contract validate: %w", err)
+	}
+	return doc, nil
+}
+
 // ContractFields lists one entity's fields with their versions.
 func (k kitSession) ContractFields(_ context.Context, entity string) (model.ContractFields, error) {
 	got, err := coreapi.ContractFields(k.s.p.World, entity)
@@ -460,7 +477,9 @@ func (k kitSession) PluginList(ctx context.Context) (model.PluginsListing, error
 
 // PluginApproval says what an approval of one installed plugin covers.
 func (k kitSession) PluginApproval(ctx context.Context, ref string) (model.PluginApproval, error) {
-	return listed(ctx, k, withRef(ref, coreapi.PluginApproval))
+	got, err := k.approval(ctx, ref)
+	k.s.withheld(got, &got)
+	return got, err
 }
 
 // withRef is f with its plugin reference given, in the shape listed takes.
@@ -474,6 +493,11 @@ func withRef[T any](ref string, f func(context.Context, port.Ports, model.Root, 
 // shown. While another run holds the state folder's lock, the run says it
 // waits, in the words an apply waiting on a project's lock uses.
 func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Digest) (model.PluginApproval, error) {
+	if k.s.json {
+		if err := k.s.unshown(k.approval(ctx, ref)); err != nil {
+			return model.PluginApproval{}, err
+		}
+	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.PluginApproval, error) {
 		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
 			w.OnWaiting(func() {
@@ -486,12 +510,17 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 
 // PluginLockApprovals says what approving every locked plugin covers.
 func (k kitSession) PluginLockApprovals(ctx context.Context) ([]model.PluginApproval, error) {
-	return listed(ctx, k, coreapi.PluginLockApprovals)
+	return k.s.each(listed(ctx, k, coreapi.PluginLockApprovals))
 }
 
 // PluginLockApprove records the approval of every locked plugin, or of none. It
 // waits for the state folder's lock as PluginApprove does.
 func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error) {
+	if k.s.json {
+		if err := k.lockUnshown(ctx); err != nil {
+			return nil, err
+		}
+	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
 		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
 			w.OnWaiting(func() {
@@ -515,7 +544,7 @@ func projectFiles() coreapi.ProjectNames {
 	return coreapi.ProjectNames{
 		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
 		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
-		Checks: config.ProjectPath(config.ProjectChecks, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
+		Checks: config.ProjectPath(config.ProjectChecks, ""), Layout: config.ProjectPath(config.ProjectLayout, ""), Owners: config.ProjectPath(config.ProjectOwners, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
 	}
 }
 

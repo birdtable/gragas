@@ -43,6 +43,8 @@ type planWorld struct {
 	// moved, when set, runs before the first question: another process
 	// changing the tree while the person reads.
 	moved func()
+	// names is the run's names file, "" for none.
+	names string
 }
 
 func newPlanWorld(t *testing.T, answers ...string) *planWorld {
@@ -122,7 +124,8 @@ func (pw *planWorld) run(apply, ask bool) int {
 	}
 	p := pw.w.Ports()
 	p.Terminal = &movingTerminal{Terminal: p.Terminal, moved: pw.moved}
-	s := &session{p: Process{World: p, Diagnostics: pw.diag.Ports().Terminal}, rec: &recorder{}}
+	s := &session{p: Process{World: p, Diagnostics: pw.diag.Ports().Terminal}, rec: &recorder{}, running: c}
+	s.p.Config.NamesFile = pw.names
 	return s.plan(pw.t.Context(), planRun{cmd: c, change: pw.change, next: "gragas test --apply", ask: ask})
 }
 

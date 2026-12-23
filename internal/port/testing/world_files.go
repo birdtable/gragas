@@ -267,13 +267,13 @@ func (t *tree) throughFile(dir string) bool {
 var errNotFolder = errors.New("is not a folder")
 
 // under is dir with its links followed, once it is a folder a walk can list:
-// "" for the root. The root too is there while something is below it, once a
-// walk was thrown away.
+// "" for the root. Nothing is below a root RemoveRoot took away, and any dir
+// of it is the error of the root.
 func (t *tree) under(dir string, walk int) (string, error) {
+	if t.gone {
+		return "", wentAway(".")
+	}
 	if dir == "" || dir == "." {
-		if walk > 1 && len(t.files) == 0 && len(t.links) == 0 {
-			return "", wentAway(".")
-		}
 		return "", nil
 	}
 	real, err := t.resolve("list", dir)
@@ -745,6 +745,9 @@ func (x treePort) FS(root model.Root) (fs.FS, error) {
 	t, err := x.w.rootOf("Tree.FS", root)
 	if err != nil {
 		return nil, err
+	}
+	if t.gone {
+		return nil, notExist("view", string(root))
 	}
 	view := fstest.MapFS{}
 	for p, c := range t.files {

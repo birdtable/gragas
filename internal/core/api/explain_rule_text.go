@@ -28,12 +28,12 @@ import (
 // content_hash, or removed again. It is the one fetch a reading command makes,
 // and it writes the releases cache alone. A path, a tool entry and every other
 // failure to read the project reach no network.
-func readForRule(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (*projectRead, error) {
+func readForRule(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask listedAsk) (*projectRead, error) {
 	r, err := readProject(ctx, p, start, pinFile, ask)
 	if !errors.Is(err, port.ErrNotFetched) || len(asked) != 1 || !ruleIDForm(asked[0]) {
 		return r, err
 	}
-	_, failed := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p), start, pinFile)
+	_, failed := fetchedProject(ctx, p, ask.NamesFile, start, pinFile)
 	if stopped := ctx.Err(); stopped != nil {
 		return nil, stopped
 	}
@@ -42,7 +42,8 @@ func readForRule(ctx context.Context, p port.Ports, start, pinFile string, asked
 		return nil, projectNotReady(&project.PinError{Finding: refused.Finding})
 	}
 	if failed != nil {
-		return nil, fmt.Errorf("%w; it could not be fetched: %w", err, failed)
+		// masked here, since the text of the two is made here
+		return nil, fmt.Errorf("%w; it could not be fetched: %w", maskedOut(err, ask.names), maskedOut(failed, ask.names))
 	}
 	return readProject(ctx, p, start, pinFile, ask)
 }

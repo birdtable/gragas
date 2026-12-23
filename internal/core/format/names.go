@@ -3,9 +3,9 @@ package format
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/digest"
@@ -20,12 +20,13 @@ import (
 // (arch.ports.8). BadNames is its typed error,
 // which names the line of a bad pattern.
 type Names struct {
-	patterns []*regexp.Regexp
+	patterns []name
 	// hashes are the names written as the SHA-256 of their words (names_hash.go).
 	hashes map[[digest.Size]byte]struct{}
 }
 
-// BadNames is a names file with a pattern that does not compile. It ends a
+// BadNames is a names file with a pattern that does not compile, or one that
+// is refused. It ends a
 // run not ready: the check cannot say what it would have found. Its line says
 // the line's number and nothing of Err, since regexp's error quotes the
 // pattern, and the pattern is the private list itself.
@@ -34,9 +35,29 @@ type BadNames struct {
 	Err  error
 }
 
+var errEmptyName = errors.New("the pattern matches the empty text")
+
 // Error says the line and no more, never the compiler's message, which quotes
 // the pattern and so a piece of the private list.
 func (e *BadNames) Error() string {
+	if errors.Is(e.Err, errFlag) {
+		return fmt.Sprintf("line %d of the names file sets a flag: take the flag out, since case is ignored in every line anyway", e.Line)
+	}
+	if errors.Is(e.Err, errBracket) {
+		return fmt.Sprintf("line %d of the names file holds a bare [ inside a set: write \\[ for the character, or the letters themselves", e.Line)
+	}
+	if errors.Is(e.Err, errClose) {
+		return fmt.Sprintf("line %d of the names file holds a ] that stands first in a set: write \\] for the character", e.Line)
+	}
+	if errors.Is(e.Err, errWord) {
+		return fmt.Sprintf("line %d of the names file holds \\w or \\W in a set beside characters gragas can't be sure of with it: write the characters themselves, or a line for each", e.Line)
+	}
+	if errors.Is(e.Err, errDash) {
+		return fmt.Sprintf("line %d of the names file holds an escaped - at the end of a range: write the - last in the set", e.Line)
+	}
+	if errors.Is(e.Err, errEmptyName) || errors.Is(e.Err, errUnread) {
+		return fmt.Sprintf("line %d of the names file cannot be read", e.Line)
+	}
 	return fmt.Sprintf("line %d of the names file is not a pattern that compiles", e.Line)
 }
 func (e *BadNames) Unwrap() error { return e.Err }
@@ -47,6 +68,7 @@ func (e *BadNames) Unwrap() error { return e.Err }
 // with # are skipped.
 func ParseNames(data []byte) (*Names, error) {
 	n := &Names{}
+	data = bytes.TrimPrefix(data, []byte("\ufeff")) // the mark some editors begin a file with
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(nil, len(data)+1)
 	line := 0
@@ -60,11 +82,11 @@ func ParseNames(data []byte) (*Names, error) {
 			n.addHash(text)
 			continue
 		}
-		re, err := regexp.Compile("(?i)" + text)
+		p, err := compileName(text)
 		if err != nil {
 			return nil, &BadNames{Line: line, Err: err}
 		}
-		n.patterns = append(n.patterns, re)
+		n.patterns = append(n.patterns, p)
 	}
 	return n, nil
 }
@@ -74,9 +96,9 @@ func (n *Names) Find(text string) string {
 	if n == nil {
 		return ""
 	}
-	for _, re := range n.patterns {
-		if m := re.FindString(text); m != "" {
-			return m
+	for _, p := range n.patterns {
+		if at := p.spans(text); len(at) > 0 {
+			return text[at[0][0]:at[0][1]]
 		}
 	}
 	if n.findHashed(text) {

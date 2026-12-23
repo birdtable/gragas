@@ -93,7 +93,7 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFil
 		}
 		found := refusedTables(dir, files, checks, err)
 		for i := range found {
-			found[i].Msg, found[i].Entity = names.Mask(found[i].Msg), names.Mask(found[i].Entity)
+			maskTableFinding(&found[i], names.Mask)
 		}
 		return found, nil
 	}
@@ -112,7 +112,13 @@ func savedQueryFindings(assets port.Assets, files []model.StoreFile, mask func(s
 		return nil, fmt.Errorf("validate: %w", err)
 	}
 	for i := range findings {
-		findings[i].Entity, findings[i].Msg = mask(findings[i].Entity), mask(findings[i].Msg)
+		maskTableFinding(&findings[i], mask)
 	}
 	return findings, nil
+}
+
+// maskTableFinding is f with mask over every member that holds text: the file
+// is a path of the rulebook's folder, and a fix may quote a row.
+func maskTableFinding(f *model.Finding, mask func(string) string) {
+	f.Entity, f.File, f.Msg, f.Fix = mask(f.Entity), mask(f.File), mask(f.Msg), mask(f.Fix)
 }

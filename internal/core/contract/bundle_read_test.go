@@ -43,7 +43,7 @@ func TestABundleThatListsEachPathAndKindOnItsOwnReadsBackOneToAnExemption(t *tes
 func TestABundlesParentIsReadWithoutAnAddressThatIsNotShown(t *testing.T) {
 	t.Parallel()
 	const kept = "ssh://git@host.example/r"
-	for _, hidden := range []string{"https://someone:made-up@host.example/r", "https://someone:made/up@host.example/r", "made-up@host.example/r"} {
+	for _, hidden := range []string{"https://someone:made-up@host.example/r", "https://someone:made/up@host.example/r", "made-up@host.example/r", "//someone:made-up/r", "https://someone:made-up/r", "https://bob:made"} {
 		for _, extends := range []mc.RulebookExtends{{Rulebook: mc.Text(hidden), Version: "1.0.0", Source: kept}, {Rulebook: "base", Version: "1.0.0", Source: mc.TextOrEmpty(hidden)}} {
 			doc := mc.BundleDocument{}
 			doc.Identity.Extends = &extends
@@ -55,5 +55,11 @@ func TestABundlesParentIsReadWithoutAnAddressThatIsNotShown(t *testing.T) {
 				t.Errorf("the parent of %+v is read as %+v, want the other field as it is", extends, got)
 			}
 		}
+	}
+	const ported = "https://host.example:443/r"
+	doc := mc.BundleDocument{}
+	doc.Identity.Extends = &mc.RulebookExtends{Rulebook: mc.Text(ported), Version: "1.0.0", Source: mc.TextOrEmpty(ported)}
+	if got := contract.BookOf(doc).Identity.Extends; got == nil || got.Rulebook != ported || got.Source != ported || got.SourceRefused {
+		t.Errorf("the parent at %q is read as %+v, want it as it is", ported, got)
 	}
 }

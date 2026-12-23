@@ -76,6 +76,19 @@ func TestAnIndexOutOfItsFormatIsRefusedWithItsLine(t *testing.T) {
 	}
 }
 
+// TestAHealthKeysRefusalSaysNoLogin: a health key is any text until it is
+// held to a name, and both refusals that quote it hide a login in it. Risk: a
+// credential written as a key is printed.
+func TestAHealthKeysRefusalSaysNoLogin(t *testing.T) {
+	t.Parallel()
+	for name, v := range map[string]string{"not a number": "high", "not a name": "1"} {
+		doc := strings.Replace(goodIndex, "rules-held: 0.98", "\"https://bob:zq@example.com/x\": "+v, 1)
+		if _, err := project.ParseRulebookIndex("index.yaml", []byte(doc)); err == nil || strings.Contains(err.Error(), "bob:zq") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // TestAShortNameResolvesAndAMissOffersTheNearest: the whole name resolves; a
 // miss names the nearest ones, closest first, and a tie is refused. Planted
 // failure: a prefix resolving, or a tie picking the first.

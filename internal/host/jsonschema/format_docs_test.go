@@ -90,7 +90,7 @@ func fenceProblems(t *testing.T, docs map[string]string) []string {
 				if err != nil {
 					t.Fatal(err)
 				}
-				ps, err := s.Check("v3/"+schema, b)
+				ps, err := s.Check("v3/"+schema, b, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

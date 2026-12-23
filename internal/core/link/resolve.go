@@ -20,7 +20,9 @@ import (
 // An overlay's standing exclusion of a parent's rule marks each of its entries
 // "excluded" with the decision, and they stay in the listing. An exclusion of
 // a rule no earlier layer holds is an error naming the layer, and the entries
-// beside it are for the report only.
+// beside it are for the report only. A binding that tightens a parent's entry
+// and gives it an owner it does not have is such an error too, and the parent's
+// entry stands.
 //
 // Each layer adds rules in its own prefix alone (S3, S4): a rule of one layer
 // in a part another layer holds, and one id defined by two layers, are errors
@@ -33,7 +35,7 @@ func Resolve(book model.Book, parents []model.ChainLayer) (model.Resolved, error
 	held := map[model.RuleID]bool{} // the rules of the layers before this one
 	for _, l := range layers {
 		out.Layers = append(out.Layers, l.Name)
-		setEntries(&out, l)
+		refused = append(refused, setEntries(&out, l)...)
 		for _, e := range l.Book.Exclusions {
 			if e.Lifted != nil || e.Overlay != l.Name {
 				continue
@@ -52,12 +54,19 @@ func Resolve(book model.Book, parents []model.ChainLayer) (model.Resolved, error
 }
 
 // setEntries adds the entries of the layer's own rules: each binding sets its
-// entry, and one that tightens a parent's replaces it.
-func setEntries(out *model.Resolved, l model.ChainLayer) {
+// entry, and one that tightens a parent's replaces it. The errors are of those
+// that would give a parent's entry an owner.
+func setEntries(out *model.Resolved, l model.ChainLayer) (refused []error) {
 	for _, r := range l.Book.Rules {
 		for _, b := range r.Bindings {
-			if b.Tightens != "" && change(out, b, l.Name, r.ID) {
-				continue
+			if b.Tightens != "" {
+				found, err := change(out, b, l.Name, r.ID)
+				if err != nil {
+					refused = append(refused, err)
+				}
+				if found {
+					continue
+				}
 			}
 			how := model.ResolvedSet
 			if b.Tightens != "" {
@@ -66,18 +75,23 @@ func setEntries(out *model.Resolved, l model.ChainLayer) {
 			out.Entries = append(out.Entries, model.ResolvedEntry{Rule: r.ID, Binding: b, Layer: l.Name, How: how})
 		}
 	}
+	return refused
 }
 
 // change replaces the entry the binding tightens and says whether it found
-// one.
-func change(out *model.Resolved, b model.Binding, layer string, by model.RuleID) bool {
+// one. An entry whose owner b would add to or change is found and left as it
+// is, with the error.
+func change(out *model.Resolved, b model.Binding, layer string, by model.RuleID) (bool, error) {
 	for i, e := range out.Entries {
 		if e.Rule == b.Tightens && sameKey(e.Binding, b) && e.How != model.ResolvedExcluded {
+			if addsOwner(e.Binding, b) {
+				return true, fmt.Errorf("layer %s: rule %s adds or changes the owner of rule %s at %s %s, and a borrowed ban holds in every file its own binding holds it in", layer, by, e.Rule, b.Tool, b.Key)
+			}
 			out.Entries[i] = model.ResolvedEntry{Rule: by, Binding: b, Layer: layer, How: model.ResolvedChanged}
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // exclude marks every entry of the rule and says whether the chain held it.

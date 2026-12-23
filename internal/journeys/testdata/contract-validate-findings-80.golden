@@ -9,5 +9,5 @@ bundle  schema at top: Additional properties are not allowed ('was' was
         unexpected)
 bundle  schema at adapters_used: 'none' is not of type 'array'
 
-  findings   bundle, contract 2.5, 2 findings
+  findings   bundle, contract 2.6, 2 findings
 --- stderr

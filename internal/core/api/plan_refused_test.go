@@ -217,6 +217,9 @@ func firstReads() map[string]func(t *testing.T, p port.Ports, ask coreapi.Projec
 			if !ok {
 				return nil, err
 			}
+			if line := strings.HasPrefix(stop.Next, "gragas "); line == stop.Advice {
+				t.Errorf("the stop says its way on is advice: %t, and it is %q", stop.Advice, stop.Next)
+			}
 			r, nerr := model.NewRefusal(stop.Word, stop.Why, nil, stop.Next)
 			if nerr != nil {
 				t.Fatal(nerr)

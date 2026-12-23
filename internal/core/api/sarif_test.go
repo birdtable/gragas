@@ -69,7 +69,7 @@ func where(r sarifResult) (string, int, bool) {
 }
 
 // TestValidationSARIFTakesThePlaceFromTheFieldsNeverTheEntity: a file named
-// x:12 with no line is that file and no line, and the names check, which is
+// x:12 with no line is that file, its colon encoded, and no line, and the names check, which is
 // about no file, has no location, whatever entity says for display. Planted
 // failure: the place read back out of entity.
 func TestValidationSARIFTakesThePlaceFromTheFieldsNeverTheEntity(t *testing.T) {
@@ -96,7 +96,7 @@ func TestValidationSARIFTakesThePlaceFromTheFieldsNeverTheEntity(t *testing.T) {
 		has   bool
 		level string
 	}{
-		{"a file named x:12 is that file with no line", "x:12", 0, true, ""},
+		{"a file named x:12 is that file with no line", "x%3A12", 0, true, ""},
 		{"a finding at a line is at that file and line", "rulebook.yaml", 3, true, ""},
 		{"the names check notice has no location", "", 0, false, "note"},
 	}

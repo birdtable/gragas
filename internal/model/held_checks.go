@@ -5,6 +5,18 @@ package model
 type HeldChecks struct {
 	Checks []HeldCheck `json:"checks"`
 	Format int         `json:"format"`
+	// CheckFolders are the folders whose files are each asked for a caller,
+	// and Uncalled those of them that none in the repository calls.
+	CheckFolders []string         `json:"check_folders,omitzero"`
+	Uncalled     []UncalledScript `json:"uncalled,omitzero"`
+}
+
+// UncalledScript is a file that only people or another system call: why, and
+// the last day the row holds.
+type UncalledScript struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+	Until  string `json:"until"`
 }
 
 // HeldCheck is one such check of one rule. A rule may have several.

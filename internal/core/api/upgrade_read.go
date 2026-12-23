@@ -38,6 +38,9 @@ type upgradeRead struct {
 	// given is the release the command gives, and givenHash the hash of its
 	// tree, each "" for none.
 	given, givenHash string
+	said             sayer // a word of a stop as it may be said, before it is quoted
+	// say is a word of the plan as the names list lets it be said.
+	say func(string) string
 }
 
 // upgradeSource is what the pin's source says now: the versions it lists, and
@@ -117,7 +120,7 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 }
 
 func (r upgradeRead) reach() string {
-	return "make " + release.Shown(r.l.Pin.Source) + " readable from here " + againLine
+	return "make " + release.Shown(r.said.say(r.l.Pin.Source)) + " readable from here " + againLine
 }
 
 // unlisted is the pin's source whose versions could not be listed, as err says.
@@ -129,7 +132,7 @@ func (r upgradeRead) unlisted(err error) error {
 	if why := UnlistedSSH(r.l.Pin.Source); why != "" {
 		mend := ListingMend(err)
 		if mend == "" {
-			mend = "make " + release.Shown(r.l.Pin.Source) + " readable from here"
+			mend = "make " + release.Shown(r.said.say(r.l.Pin.Source)) + " readable from here"
 		}
 		return notReadyUpgrade(mend+", or, if only your ssh agent holds the key, clone the rulebook's repository and name the clone's folder as source in "+r.l.PinPath+", "+againLine,
 			what+"; %s", r.l.Pin.Rulebook, err, why)

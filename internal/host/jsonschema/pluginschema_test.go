@@ -426,7 +426,7 @@ func TestTheShownClassRefusesWhatTheReaderOnlyTakesEscaped(t *testing.T) {
 		if doc == base {
 			t.Fatalf("%s: the valid manifest holds no %s to plant in", c.field, c.from)
 		}
-		ps, err := s.Check(pluginKinds()["manifest"], []byte(doc))
+		ps, err := s.Check(pluginKinds()["manifest"], []byte(doc), nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.field, err)
 		}
@@ -686,7 +686,7 @@ func TestTheShownClassRefusesEveryControlFormatAndSeparator(t *testing.T) {
 		{"U+202E, a right-to-left override", `"a\u202eb"`, true},
 		{"U+FEFF", `"a\ufeffb"`, true},
 	} {
-		ps, err := s.Check("contract/plugin/v2/check-shown.json", []byte(c.doc))
+		ps, err := s.Check("contract/plugin/v2/check-shown.json", []byte(c.doc), nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

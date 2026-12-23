@@ -13,7 +13,7 @@ import (
 // slash-separated and relative to the folder that holds .gragas/, as the
 // caller's one path function makes them. An empty name is a file not read.
 type Names struct {
-	Lock, Waivers, Baselines, Checks, State string
+	Lock, Waivers, Baselines, Checks, Layout, Owners, State string
 	// Manifest is a package's manifest, relative to the package's folder.
 	Manifest string
 }
@@ -28,9 +28,14 @@ type Records struct {
 	Baselines model.Baselines
 	// Checks is nil when the project has no checks file.
 	Checks *model.HeldChecks
+	// Layout is nil when the project has no layout file.
+	Layout *model.ProjectLayout
+	// Owners is nil when the project has no owners file.
+	Owners *model.ProjectOwners
 }
 
-// ReadRecords reads the lock, the waivers, the baselines and the checks beside l's pin.
+// ReadRecords reads the lock, the waivers, the baselines, the checks, the
+// layout and the owners beside l's pin.
 // A file that is there and refused is its parser's *FileError or
 // *NewerFile; one that cannot be read is a *FileError naming it.
 func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
@@ -58,6 +63,20 @@ func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
 			}
 			return err
 		}),
+		besideWithin(tree, l, names.Layout, maxLayoutFile, func(file string, data []byte) error {
+			layout, err := ParseLayout(file, data)
+			if err == nil {
+				out.Layout = &layout
+			}
+			return err
+		}),
+		besideWithin(tree, l, names.Owners, maxOwnerFile, func(file string, data []byte) error {
+			owners, err := ParseOwners(file, data)
+			if err == nil {
+				out.Owners = &owners
+			}
+			return err
+		}),
 	)
 	if err != nil {
 		return Records{}, err
@@ -68,11 +87,20 @@ func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
 // beside reads the file name beside l's pin and hands it to parse, when it is
 // named and there.
 func beside(tree port.Tree, l Loaded, name string, parse func(file string, data []byte) error) error {
+	return handed(l, name, func(file string) ([]byte, error) { return tree.Read(l.Root, file) }, parse)
+}
+
+// besideWithin is beside for a file of at most limit bytes.
+func besideWithin(tree port.Tree, l Loaded, name string, limit int64, parse func(file string, data []byte) error) error {
+	return handed(l, name, func(file string) ([]byte, error) { return tree.ReadWithin(l.Root, file, limit, port.AnyName) }, parse)
+}
+
+func handed(l Loaded, name string, read func(string) ([]byte, error), parse func(file string, data []byte) error) error {
 	if name == "" {
 		return nil
 	}
 	file := path.Join(l.Folder, name)
-	data, err := tree.Read(l.Root, file)
+	data, err := read(file)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil

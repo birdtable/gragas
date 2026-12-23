@@ -163,6 +163,10 @@ func testedRows(tested *model.Tested, old [][]byte) ([][]byte, error) {
 func rulebookAt(data []byte, version, minEngine string) ([]byte, error) {
 	v, err := canon.Decode(bytes.TrimSpace(data))
 	if err != nil {
+		// canon's detail can quote a key of the file, so it is not said
+		if ce, ok := errors.AsType[*canon.Error](err); ok {
+			err = &canon.Error{Kind: ce.Kind, Offset: ce.Offset}
+		}
 		return nil, fmt.Errorf("the one row is not read: %w", err)
 	}
 	row, ok := v.(canon.Object)

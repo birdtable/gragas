@@ -32,6 +32,8 @@ import (
 // (Binding.Tightens) wins over that rule's binding where it is tighter by S70's
 // words: a stricter value by the plugin's rank or a stricter severity, with
 // the same options and nothing looser (options carry no word).
+// One that gives an owner its parent does not is never tighter, and is in
+// conflict with it though they state the entry alike, with no winner.
 // Where it is not tighter, the two stay in conflict and the importer resolves.
 // So do a trial rule's binding and the active rule's it tightens: a trial takes
 // no active check's place.
@@ -135,7 +137,7 @@ func splitTightened(r Rank, hs []held) (live, tightened []held) {
 }
 
 // conflictOf is the conflict the bindings of one entry make, if they make one:
-// two or more that differ in value, options or severity.
+// two or more that differ in value, options, severity or owner.
 func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 	if len(hs) < 2 {
 		return model.Conflict{}, false
@@ -147,10 +149,17 @@ func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 			c.Differs = append(c.Differs, aspect)
 		}
 	}
+	owned := childAddsOwner(hs)
+	if owned {
+		c.Differs = append(c.Differs, model.DiffOwner)
+	}
 	if len(c.Differs) == 0 {
 		return model.Conflict{}, false
 	}
-	c.Winner, c.TrialNamed = winner(book, c.Entry, hs, r)
+	// no decision gives a parent's ban a place its own binding does not
+	if !owned {
+		c.Winner, c.TrialNamed = winner(book, c.Entry, hs, r)
+	}
 	stands := standing(hs, c.Winner, r)
 	for _, h := range hs {
 		s := model.ConflictSide{
@@ -163,6 +172,16 @@ func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 		c.Sides = append(c.Sides, s)
 	}
 	return c, true
+}
+
+// childAddsOwner is whether a binding of the entry gives an owner the binding
+// it tightens, at its target, does not.
+func childAddsOwner(hs []held) bool {
+	return slices.ContainsFunc(hs, func(c held) bool {
+		return slices.ContainsFunc(hs, func(p held) bool {
+			return p.rule.ID == c.b.Tightens && p.b.Target == c.b.Target && addsOwner(p.b, c.b)
+		})
+	})
 }
 
 // standing are the bindings whose one statement the presets hold of a conflict:
@@ -220,8 +239,11 @@ func sameAspect(r Rank, aspect string, a, b model.Binding) bool {
 
 // tightensBinding is whether the child's binding is the parent's tightened and
 // nothing looser (S70): each of value, options and severity the same or
-// tighter, and at least one not the same.
+// tighter, at least one not the same, and no owner added or changed.
 func tightensBinding(r Rank, child, parent model.Binding) bool {
+	if addsOwner(parent, child) {
+		return false
+	}
 	if sameAspect(r, model.DiffValue, child, parent) && sameAspect(r, model.DiffOptions, child, parent) &&
 		sameAspect(r, model.DiffSeverity, child, parent) {
 		return false

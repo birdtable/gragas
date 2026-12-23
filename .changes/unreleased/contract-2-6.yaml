@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+  The documents are contract 2.6: `gragas check` lists each file set it judged in `file_sets`, with
+  how many folders it matched. A release written by this gragas needs `min_engine` 0.6.0 or later.
+time: 2026-12-23T04:17:00Z

@@ -32,14 +32,14 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 	}
 	got, err := read(f, f.kinds)
 	if err != nil {
-		s.say("The release could not be read, so its parts are not listed: " + err.Error())
+		s.sayReport("The release could not be read, so its parts are not listed: " + err.Error())
 		return s.askPartList(ctx, cmd, typed)
 	}
 	if len(got.Layers) == 0 {
 		return s.askPartList(ctx, cmd, typed)
 	}
 	for _, line := range pickerLines(got.Layers) {
-		s.say(line)
+		s.sayReport(line)
 	}
 	for {
 		answer, ok := s.askFor(ctx, cmd, "The numbers of the parts to follow, comma separated; an empty answer keeps the ticked ones", "--parts")
@@ -54,7 +54,7 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 			}
 			bad = strconv.Itoa(outside)
 		}
-		s.say(bad + " is not a number of the list")
+		s.sayReport(bad + " is not a number of the list")
 	}
 }
 

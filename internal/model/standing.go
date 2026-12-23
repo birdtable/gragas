@@ -69,8 +69,13 @@ type BindingRef struct {
 
 // Ref is the reference to the binding b of the rule.
 func (b Binding) Ref(rule RuleID) BindingRef {
-	return BindingRef{Rule: rule, Binding: fmt.Sprintf("%q %q %q %#v %#v %q %d %q %d %q %q %q",
+	ref := BindingRef{Rule: rule, Binding: fmt.Sprintf("%q %q %q %#v %#v %q %d %q %d %q %q %q",
 		b.Tool, b.Target, b.Key, b.Value, b.Options, b.Severity, b.Rung, b.RunPoint, b.Pair, b.PairPath, b.Tightens, b.Checker)}
+	// written only where there is one, so every other reference stays as it was
+	if b.Owner != nil {
+		ref.Binding += fmt.Sprintf(" %#v", b.Owner.Filled())
+	}
+	return ref
 }
 
 // BindingPlace names one binding of a rule by its n, its place in the rule's

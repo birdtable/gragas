@@ -90,6 +90,10 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `bindings[].pair_path` | no | The path the pair stands at in the fixture it is run in |
 | `bindings[].tightens` | no | In an overlay or an importer, the id of the parent's or imported rule this binding tightens |
 | `bindings[].checker` | no | The name of the rulebook's checker-code declaration, `checkers/<name>/`, the binding's entry comes from: the rulebook's own plugin or analyzer, or an import's that the rulebook declares ([checkers](checkers.md)) |
+| `bindings[].owner` | no | The rule itself gives what the entry bans to one place. A ban that states none holds in every file. An importer or an overlay adds none and changes none. A project names the place in `.gragas/owners.json`; `check` lists what is given to it and says where that is new or changed since the merge base, and a new or changed folder is a finding until the base has it |
+| `bindings[].owner.what` | yes, with `owner` | What the place is, in words |
+| `bindings[].owner.place` | no | `file` (when left out) or `folder`: what the place may be |
+| `bindings[].owner.per` | no | `repository`, the only value yet: one place in the repository |
 | `replaced_by` | no | The id of the rule that replaced this one, on a retired rule |
 
 Authoring guidance, not held by the schema (a statement is a text of at least one character): S24 asks for a statement that is one sentence in the imperative, within the rulebook's `budgets.statement_words`, that uses defined terms as defined, and that names no tool, organisation or project except through the rulebook's own terms and no "we". The prose lint that holds this is designed.

@@ -5,15 +5,73 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "contract",
     "version",
     "runs"
   ],
+  "oneOf": [
+    {
+      "required": [
+        "contract"
+      ],
+      "properties": {
+        "contract": {
+          "$ref": "common.schema.json#/$defs/contract"
+        }
+      }
+    },
+    {
+      "required": [
+        "properties"
+      ],
+      "properties": {
+        "properties": {
+          "required": [
+            "contract"
+          ],
+          "properties": {
+            "contract": {
+              "$ref": "common.schema.json#/$defs/contract"
+            }
+          }
+        }
+      }
+    }
+  ],
   "properties": {
+    "properties": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/contract"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "x-introduced": "2.6",
+          "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major"
+        }
+      },
+      "default": {},
+      "x-introduced": "2.6"
+    },
     "contract": {
-      "$ref": "common.schema.json#/$defs/contract",
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/contract"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "where a document of contract 2.5 and before names its version; SARIF has no such member, so a later one names it in properties",
       "x-introduced": "1.0",
-      "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major"
+      "x-decides": "which contract version's schema reads a document of 2.5 and before"
     },
     "version": {
       "const": "2.1.0",

@@ -1,6 +1,14 @@
 package coreapi
 
-import "github.com/birdtable/gragas/internal/port"
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
 
 // MaskWords is the run's list as it hides names in the sentences a run ends
 // on, read as MaskRefusal reads it. With no list a text comes back as it is.
@@ -10,4 +18,147 @@ func MaskWords(owned port.Owned, namesFile string) (func(string) string, error) 
 		return nil, unread
 	}
 	return names.Mask, nil
+}
+
+// MaskSentences is MaskWords for the sentences a run ends on, which quote words
+// of others that are already in them: each word is said apart, so the sentence
+// around a listed name stands.
+func MaskSentences(owned port.Owned, namesFile string) (func(string) string, error) {
+	mask, err := MaskWords(owned, namesFile)
+	if err != nil {
+		return nil, err
+	}
+	return func(text string) string { return saidSentence(text, mask) }, nil
+}
+
+// planWords is MaskWords for a command that makes a plan: a list that cannot be
+// read, for whatever reason, ends the command not ready before there is one.
+func planWords(owned port.Owned, namesFile string) (func(string) string, error) {
+	mask, err := MaskWords(owned, namesFile)
+	return mask, unreadNotReady(err)
+}
+
+// unreadNotReady is err, not ready where it is a names list whose read failed:
+// readBookNames says so of a list that is refused or holds a bad line alone.
+// Every other error is as it is.
+func unreadNotReady(err error) error {
+	if _, unread := errors.AsType[*namesUnread](err); !unread || errors.Is(err, ErrNotReady) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrNotReady, err)
+}
+
+// inBothForms are a plan's sections as they are, which its digest names, and
+// beside each the one a screen shows, made by the same steps with each word
+// through mask. sections decides nothing by what say answers.
+func inBothForms(mask func(string) string, sections func(say func(string) string) []model.Section) []model.Section {
+	held, shown := sections(asIs), sections(mask)
+	for i := range held {
+		held[i].Shown = &model.Section{Title: shown[i].Title, Lines: shown[i].Lines}
+	}
+	return held
+}
+
+// ofFile is a line on the file at name, whose path is said part by part.
+func ofFile(before, name, after string) project.Said {
+	return func(say func(string) string) string { return before + saidBy("/", name, say) + after }
+}
+
+// byWords are sentences ready made, each said word by word.
+func byWords(lines []string) []project.Said {
+	out := make([]project.Said, len(lines))
+	for i, line := range lines {
+		out[i] = func(say func(string) string) string { return saidSentence(line, say) }
+	}
+	return out
+}
+
+// UnusedNames is why a names list that is set hides nothing, "" where it hides
+// or none is set: it is not there, or holds no name. A list that cannot be read
+// is MaskWords's error.
+func UnusedNames(owned port.Owned, namesFile string) string {
+	_, notice, err := readBookNames(owned, namesFile)
+	if err != nil {
+		return ""
+	}
+	return notice
+}
+
+// Unshown stands for a line of standard error where the list that would hide
+// its names cannot be read; it names the setting and never its value.
+const Unshown = "not shown: the names list of GRAGAS_NAMES_FILE cannot be read"
+
+// ErrHiddenName and ErrUnshown are why a restore gives no line: a path holds a
+// listed name, and a line with <name> in it names no file; or the list cannot
+// be read. Neither names a word or a path.
+var (
+	ErrHiddenName = errors.New("a path holds a listed name, so its lines are not shown; they come whole when the command runs without that list")
+	ErrUnshown    = errors.New(Unshown)
+)
+
+// ShownRestore is nil where every line and path of got may be given as it is.
+func ShownRestore(owned port.Owned, namesFile string, got model.Restoration) error {
+	mask, err := MaskWords(owned, namesFile)
+	if err != nil {
+		return ErrUnshown
+	}
+	words := slices.Clone(got.Lines)
+	for _, f := range got.Files {
+		words = append(words, f.Path, f.From)
+	}
+	for _, w := range words {
+		if mask(w) != w {
+			return ErrHiddenName
+		}
+	}
+	return nil
+}
+
+// HideLines is lines for standard error with each listed name hidden, or the
+// one line Unshown where the list cannot be read.
+func HideLines(owned port.Owned, namesFile string, lines []string) []string {
+	mask, err := MaskWords(owned, namesFile)
+	if err != nil {
+		return []string{Unshown}
+	}
+	out := slices.Clone(lines)
+	for i, line := range out {
+		out[i] = mask(line)
+	}
+	return out
+}
+
+// eachSaid is each of lines as say lets it be said.
+func eachSaid(lines []project.Said, say func(string) string) []string {
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = line(say)
+	}
+	return out
+}
+
+// heldWiring is said in place of a line to add that the names mask would change.
+const heldWiring = "(not given: it holds a listed name, and comes whole when the command runs without that list)"
+
+// shownWiring is a line to add as it may be given: the line itself, or, where
+// the mask would change it, the words that say why it is not.
+func shownWiring(mask func(string) string, line string) string {
+	if mask(line) != line {
+		return heldWiring
+	}
+	return line
+}
+
+// SaidWiring is w as it may be said. A list that cannot be read leaves w as it
+// is: nothing of such a run is said.
+func SaidWiring(owned port.Owned, namesFile string, w model.ProjectWiring) model.ProjectWiring {
+	mask, err := MaskWords(owned, namesFile)
+	if err != nil {
+		return w
+	}
+	w.Lines = slices.Clone(w.Lines)
+	for i := range w.Lines {
+		w.Lines[i].Text = shownWiring(mask, w.Lines[i].Text)
+	}
+	return w
 }

@@ -56,6 +56,9 @@ func bindingOf(b *ordered.Map) model.Binding {
 		Pair: intOf(b.Val("pair")), PairPath: b.Str("pair_path"), Tightens: model.RuleID(b.Str("tightens")),
 		Checker: b.Str("checker"),
 	}
+	if o := b.Sub("owner"); o != nil {
+		out.Owner = &model.BindingOwner{What: o.Str("what"), Place: o.Str("place"), Per: o.Str("per")}
+	}
 	// a binding with no options has none: Sub answers a nil map then, which
 	// Plain must not be handed
 	if opts := b.Sub("options"); opts != nil {

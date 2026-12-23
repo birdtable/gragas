@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -55,6 +56,12 @@ type RepoAudit struct {
 	// FileNames answers each tracked path's key, name by name: it is never nil in a run that reads the
 	// tracked files.
 	FileNames port.FileNames
+	// Sets are the file sets to hold, each with its rule; Folder is the
+	// project's, from the root, and Apart the folders below it that are projects
+	// of their own, by their paths from it.
+	Sets   []model.FolderSet
+	Folder string
+	Apart  []string
 	// Base is the revision whose merge base with HEAD the counts compare
 	// against; "" is DefaultBase. Range says the commit messages since that
 	// merge base are read for names too.
@@ -65,6 +72,12 @@ type RepoAudit struct {
 	// not be told.
 	TasksRead, Raced bool
 	RaceUnread       string
+	// CheckFolders and Uncalled are the checks file's, TaskFiles, Tiers and
+	// Hooks the tier table's names, and Today the day its rows are held to.
+	CheckFolders            []string
+	Uncalled                []model.UncalledScript
+	TaskFiles, Tiers, Hooks []string
+	Today                   string
 	// Rules say which rule each check reports under; Counting is what the
 	// count check reads of each tool (the readers table's, Countings).
 	Rules    map[string]string
@@ -91,12 +104,16 @@ type RepoFindings struct {
 	// model.ProjectKinds; Unjudged is each row that says a check was not made.
 	Gate     []model.GateFinding
 	Unjudged []model.NotChecked
+	// FileSets are the sets judged, each with how many folders it matched.
+	FileSets []model.FileSetRow
 }
 
 // repoRun is what the checks have found so far, under the rules they report
 // under, and which tracked paths there are.
 type repoRun struct {
 	rules    audit.RepoRules
+	sets     int
+	judged   []model.FileSetRow
 	tracked  map[string]bool
 	Findings []audit.Finding
 	Rows     []repoRow
@@ -106,31 +123,27 @@ type repoRun struct {
 // and whether a text holds one. The list readBookNames returns is one.
 type NameList interface {
 	Find(text string) string
+	Mask(text string) string
 	Len() int
 }
 
-// maskedText stands where a name was in a row that says a path or a reason.
-const maskedText = "<name>"
-
 // maskName is s with each name of the list in it hidden, so that no row of a
 // run, whatever check it comes from, says a name: the path of a tracked file
-// can hold one. A name found by its hash has no text to cut, so the whole of s
-// goes. With no list it is s.
+// can hold one. With no list it is s.
 func maskName(l NameList, s string) string {
-	for range 64 {
-		if l == nil || s == "" {
-			return s
-		}
-		m := l.Find(s)
-		if m == "" {
-			return s
-		}
-		if !strings.Contains(s, m) {
-			return maskedText
-		}
-		s = strings.ReplaceAll(s, m, maskedText)
+	if l == nil {
+		return s
 	}
-	return maskedText
+	return l.Mask(s)
+}
+
+// said is v, a value a config holds, as a row of this run writes it out: each
+// word without its login and then without a name of the list.
+func (a RepoAudit) said(v any) any {
+	return wholeSaid(v, func(word string) string {
+		out, _ := hideLogins(word)
+		return maskName(a.Names, out)
+	})
 }
 
 // matcher is the list as the names check asks of it.
@@ -148,21 +161,26 @@ func CheckRepo(ctx context.Context, a RepoAudit) RepoFindings {
 
 func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	out := repoRun{rules: audit.RepoRules(a.Rules), tracked: map[string]bool{}}
+	out.sets = len(a.Sets)
 	if a.NoGit {
 		out.cannotAll(model.CauseHistory, "git is not set up here, so the tracked files and the history cannot be read")
 		return out
 	}
-	files, err := indexFiles(ctx, a.History, a.Root)
+	listed, err := a.History.Files(ctx, a.Root, "")
+	files := slices.DeleteFunc(slices.Clone(listed), func(e model.Entry) bool { return e.Submodule })
 	if err != nil {
 		out.cannotAll(model.CauseHistory, "the tracked files could not be read: "+err.Error())
 		return out
 	}
 	if len(files) == 0 {
-		for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts, audit.KeyNodeMajor, audit.KeyRace} {
-			if (k == audit.KeyNodeMajor || k == audit.KeyRace) && !out.rules.Has(k) {
+		for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts, audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts} {
+			if (k == audit.KeyNodeMajor || k == audit.KeyRace || k == audit.KeyScripts) && !out.rules.Has(k) {
 				continue
 			}
-			out.row(k, "git answered an empty list of tracked files, so there is nothing to judge")
+			out.cannot(k, model.CauseNoFiles, "no file of its own is tracked by git yet, so there is nothing to judge: git add the project's files")
+		}
+		if out.sets > 0 {
+			out.cannot(audit.KeyLayout, model.CauseNoFiles, "no file of its own is tracked by git yet, so no file set was judged: git add the project's files")
 		}
 		return out
 	}
@@ -177,9 +195,11 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	}
 	out.nodeMajor(a, tracked)
 	out.race(a, tracked)
+	out.scripts(a, tracked)
 	found, unchecked := audit.CheckTracked(out.rules, tracked)
 	out.Findings = append(out.Findings, found...)
 	out.unfolded(unchecked)
+	out.layout(a, listed)
 
 	takes, skipped, unread, lost := a.readTracked(tracked)
 	for _, p := range skipped {
@@ -238,10 +258,16 @@ func (r RepoFindings) Document() map[string]any {
 // login may be on the list. A check a rule binds halts the run, as in
 // CheckRepo.
 func UnopenedRepo(l NameList, rules map[string]string, err error) RepoFindings {
+	return unopenedRepo(l, rules, 0, err)
+}
+
+// unopenedRepo is UnopenedRepo for a project with sets file sets, which are
+// not checked either.
+func unopenedRepo(l NameList, rules map[string]string, sets int, err error) RepoFindings {
 	if n, ok := l.(*format.Names); ok && n == nil {
 		l = nil
 	}
-	r := repoRun{rules: audit.RepoRules(rules)}
+	r := repoRun{rules: audit.RepoRules(rules), sets: sets}
 	r.cannotAll(model.CauseHistory, "the repository could not be opened: "+err.Error())
 	return r.masked(l)
 }

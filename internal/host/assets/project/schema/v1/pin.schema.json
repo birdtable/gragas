@@ -30,10 +30,13 @@
           "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
         },
         {
-          "pattern": "^(?:/(?:[^:/\\\\][^:]*)?|[A-Za-z]:[/\\\\](?:[^:/\\\\][^:]*)?|(?:[^:?#%][^:@?#%]*)?(?::[^@?#%]*)?|ssh://[^:/@?#%]*@[^@?#%]*)$"
+          "pattern": "^(?:/(?:[^:/\\\\][^:]*)?|[A-Za-z]:[/\\\\](?:[^:/\\\\][^:]*)?|(?:[^:?#%/\\\\][^:@?#%]*|[/\\\\](?:[^:@?#%/\\\\][^:@?#%]*)?)?(?::[^@?#%]*)?|[/\\\\]{2,}(?:[^:@?#%/\\\\]+(?:[/\\\\][^@?#%]*)?)?|ssh://[^:/@?#%]*@[^@?#%]*)$"
+        },
+        {
+          "pattern": "^(?:[^:]*(?::(?:[/\\\\]?(?:[^/\\\\][\\s\\S]*)?|[/\\\\]{2,}(?:(?:[^:/@]*@[^:@/\\\\]*|[^:@/\\\\]+|(?:[^:/@]*@)?(?:\\[[0-9A-Fa-f.]*:[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\\][^:@/\\\\]*(?::0*(?:[0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?|(?:[^:@/\\\\\\[][^:@/\\\\]*)?:0*(?:[0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])))(?:[/\\\\][^@]*)?)?))?|[Ff][Ii][Ll][Ee]:[/\\\\]{3}(?:[^/\\\\][\\s\\S]*)?)$"
         }
       ],
-      "description": "the rulebook's short name, not blank, and never an address that may hold a secret: no query, fragment or percent sign, and an @ only as its first character, after the user of an ssh:// URL or in an absolute path"
+      "description": "the rulebook's short name, not blank, and never an address that may hold a secret: no query, fragment or percent sign, an @ only as its first character, after the user of an ssh:// URL or in an absolute path, after two slashes at its start no colon before the next slash, and after a scheme and two slashes no colon before the next slash but an IPv6 address's in square brackets and the one before a port number, 0 to 65535 (a file: URL with three slashes has no host); a text in brackets that has an IPv6 address's characters and is none is refused by the reader alone"
     },
     "source": {
       "type": "string",

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -54,4 +55,22 @@ func bookReady(rep BookReport, l project.Loaded) error {
 		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
 	}
 	return nil
+}
+
+// partsLacking is the parts, in the pin's order, that the book's structure
+// does not hold.
+func partsLacking(b model.Book, parts []string) []string {
+	have := map[string]bool{}
+	for _, layer := range b.Structure.Layers {
+		for _, part := range layer.Parts {
+			have[part.Slug] = true
+		}
+	}
+	var out []string
+	for _, p := range parts {
+		if !have[p] {
+			out = append(out, p)
+		}
+	}
+	return out
 }
