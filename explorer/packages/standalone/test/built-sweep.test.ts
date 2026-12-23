@@ -257,19 +257,36 @@ afterAll(async () => {
     rmSync(folder, { recursive: true, force: true });
 });
 
+const FoundSchema = z.object({
+  id: z.string(),
+  nodes: z.array(z.object({ at: z.string(), why: z.string() })),
+});
 const ResultsSchema = z.object({
-  violations: z.array(z.string()),
-  incomplete: z.array(z.string()),
+  violations: z.array(FoundSchema),
+  incomplete: z.array(FoundSchema),
+  listed: z.array(z.string()),
 });
 
-/** The ids of the rules the drawn page breaks, and of those left undecided:
- * an undecided rule whose every element the list names is left out, and named
- * in `listed`. */
+/** One rule's line: its id, then the first three elements by axe's target
+ * (`>>` crosses into a shadow root), each with the message keys its checks
+ * gave, or their ids where they gave none, and how many elements more. */
+function said({ id, nodes }: z.infer<typeof FoundSchema>, note = ""): string {
+  const first = nodes.slice(0, 3).map((n) => `${n.at} [${n.why}]`);
+  const more =
+    nodes.length > first.length
+      ? ` and ${String(nodes.length - first.length)} more`
+      : "";
+  return `${id}${note}: ${first.join(", ")}${more}`;
+}
+
+/** The rules the drawn page breaks, and those left undecided: an undecided
+ * rule whose every element the list names is left out, and named in
+ * `listed`. */
 async function sweep(
   page: Page,
   view: View,
   whole: boolean,
-): Promise<z.infer<typeof ResultsSchema> & { listed: string[] }> {
+): Promise<z.infer<typeof ResultsSchema>> {
   await page.evaluate(axeSource);
   const excused = undecided.filter((u) => u.view === view);
   const off = whole
@@ -291,13 +308,24 @@ async function sweep(
           (u) => u.rule === v.id && v.nodes.every((n) => n.element.matches(u.only)),
         ),
       );
+      const told = (v) => ({
+        id: v.id,
+        nodes: v.nodes.map((n) => {
+          const checks = [...n.any, ...n.all, ...n.none];
+          const keys = checks.map((c) => c.data?.messageKey).filter(Boolean);
+          return {
+            at: n.target.flat().join(" >> "),
+            why: [...new Set(keys.length > 0 ? keys : checks.map((c) => c.id))].join(" "),
+          };
+        }),
+      });
       return {
-        violations: r.violations.map((v) => v.id),
-        incomplete: r.incomplete.filter((v) => !listed.includes(v)).map((v) => v.id),
+        violations: r.violations.map(told),
+        incomplete: r.incomplete.filter((v) => !listed.includes(v)).map(told),
         listed: listed.map((v) => v.id),
       };
     })`);
-  return ResultsSchema.extend({ listed: z.array(z.string()) }).parse(found);
+  return ResultsSchema.parse(found);
 }
 
 /** What one drawn view breaks: nothing, or a line for each thing. */
@@ -310,8 +338,8 @@ async function problems(
   const { violations, incomplete, listed } = await sweep(page, view, whole);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   return [
-    ...violations,
-    ...incomplete.map((rule) => `${rule} (incomplete)`),
+    ...violations.map((v) => said(v)),
+    ...incomplete.map((v) => said(v, " (incomplete)")),
     ...undecided
       .filter((u) => u.view === view && !listed.includes(u.rule))
       .map((u) => `gone, remove its row: ${u.rule}`),
@@ -388,7 +416,7 @@ describe.each(named)("the built outputs in %s", (_name, type) => {
         document.querySelector("#planted")?.remove();
         document.querySelector("#planted-wide")?.remove();
       });
-      expect(found).toContain("button-name");
+      expect(found).toContainEqual(expect.stringMatching(/^button-name: /));
       expect(found.join("\n")).toMatch(/the page is \d+ wide/);
     });
   });
