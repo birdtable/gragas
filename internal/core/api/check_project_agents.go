@@ -73,7 +73,20 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		unchecked(err)
 		return out
 	}
+	// what the release renders for the project is read over its tracked files
+	if p.History, err = historyOf(ask.OpenHistory); err != nil {
+		unchecked(err)
+		return out
+	}
 	return say.stale(ctx, p, src, l.Folder, named, out)
+}
+
+// historyOf is the history open makes; an error where the run can open none.
+func historyOf(open func() (port.History, error)) (port.History, error) {
+	if open == nil {
+		return nil, port.ErrUnavailable
+	}
+	return open()
 }
 
 // agentSay says what check found of the agent files. The plugin's name and the

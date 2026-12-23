@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/pflag"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -57,7 +58,11 @@ func (s *session) initAgents(ctx context.Context, cmd *cobra.Command, f initFlag
 	lines := coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}
 	s.applied = applyGiven(cmd)
 	if len(in) > 0 {
-		world, err := s.withRemote(s.p.World, run)
+		world, ok := s.withGit("list the project's tracked files")
+		if !ok {
+			return exit.NotReady
+		}
+		world, err := s.withRemote(world, run)
 		if err != nil {
 			return s.usage(err.Error(), helpLine(cmd))
 		}

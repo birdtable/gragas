@@ -773,3 +773,51 @@ func relock(t *testing.T, j *journalProcess, was, is string) {
 		t.Fatal(err)
 	}
 }
+
+// TestAgentFilesReadTheHistoryTheRunOpens: the World of the real program holds
+// no history, and a run that needs one opens its own. --agents reads the
+// project's tracked files, and check holds the agent files to the same ones.
+// Risk: a test World that already holds a history hides a command no real
+// project can run.
+func TestAgentFilesReadTheHistoryTheRunOpens(t *testing.T) {
+	t.Parallel()
+	j := withHarness(t, nil, "--agents", "helper", "--apply")
+	h := j.p.World.History
+	j.p.World.History = NoHistory{}
+	opens := func(string) (port.History, error) { return h, nil }
+	none := func(string) (port.History, error) { return nil, ErrNoGit }
+	said := func() (int, string) {
+		j.sc.out.Shown = nil
+		code := j.run()
+		return code, j.told() + sayOf(j)
+	}
+	j.p.History = none
+	if code, got := said(); code != exit.NotReady || !strings.Contains(got, "programs.git") || j.has(".helper/RULES.md") {
+		t.Fatalf("init --agents with no git: exit %d\n%s", code, got)
+	}
+	j.p.History = opens
+	if code, got := said(); code != exit.Done || j.file(".helper/RULES.md") == "" {
+		t.Fatalf("init --agents: exit %d\n%s", code, got)
+	}
+	// check looks above the project too
+	j.sc.out.Seed(filepath.FromSlash("/"), nil)
+	j.p.Args = []string{"check"}
+	if code, got := said(); code != exit.Done || strings.Contains(got, "agent files") || strings.Contains(got, "out of date") {
+		t.Errorf("check of fresh files: exit %d\n%s", code, got)
+	}
+	seed := agentStore(t)
+	for q, rows := range seed.Selects {
+		if len(rows.Columns) == 8 {
+			rows.Rows[0][6] = "Wrap every error."
+			seed.Selects[q] = rows
+		}
+	}
+	j.sc.out.SeedStore(seed)
+	if code, got := said(); !strings.Contains(got, "demo-base.md is out of date") {
+		t.Errorf("check of stale files: exit %d\n%s", code, got)
+	}
+	j.p.History = none
+	if code, got := said(); !strings.Contains(got, "the agent files were not held") || strings.Contains(got, "out of date") {
+		t.Errorf("check with no git: exit %d\n%s", code, got)
+	}
+}
