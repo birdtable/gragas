@@ -2,10 +2,10 @@
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
 | `gragas rule` | Add or change a rule, with its history. Takes new, edit, promote, demote, retire |
-| `gragas coverage` | List the rules tools hold and those none hold |
+| `gragas coverage` | List the rules bound to a tool and those bound to none |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
-| `gragas explain` | Explain a rule or a tool entry by what holds it |
+| `gragas explain` | Explain a rule or a tool entry by what is bound to it |
 | `gragas query` | Answer one question about the rules, asked in SQL |
 | `gragas schema` | List the tables and columns a query reads |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |

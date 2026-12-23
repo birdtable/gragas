@@ -1,5 +1,5 @@
-// Package explain is the explain command: in a rulebook it says what holds a
-// rule, by the id or an alias it had, or which rules hold a tool entry; in a
+// Package explain is the explain command: in a rulebook it says what a rule is
+// bound to, by the id or an alias it had, or which rules are bound to a tool entry; in a
 // project it says how a config line, a rule or a path stands against the
 // release the lock names. It reads nothing itself: it asks the session, which
 // asks the core, and draws what comes back. The form for a diagnostic is not
@@ -25,10 +25,10 @@ const Order = 230
 func Row() kit.Command {
 	return kit.Command{
 		Name: "explain", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsListing, State: kit.Built,
-		Summary: "Explain a rule or a tool entry by what holds it",
+		Summary: "Explain a rule or a tool entry by what is bound to it",
 		Examples: [2]kit.Example{
-			{Line: "gragas explain <id>", Does: "say what holds a rule"},
-			{Line: "gragas explain <tool> <key>", Does: "say which rules hold it"},
+			{Line: "gragas explain <id>", Does: "say what a rule is bound to"},
+			{Line: "gragas explain <tool> <key>", Does: "say which rules are bound to it"},
 		},
 		Exits:    []model.Word{model.Done},
 		JSONKind: "explain",
@@ -36,11 +36,11 @@ func Row() kit.Command {
 }
 
 // long is the help text of the command.
-const long = `Says what holds a rule: its standing and marks, each binding with
+const long = `Says what a rule is bound to: its standing and marks, each binding with
 the tool entry, severity, rung and run point, what the proof says
 of it and the preset file it is written to. The rule is asked for
 by its id or by an alias it had before it was renumbered. With a
-tool and an entry key it says which rules hold that entry, or that
+tool and an entry key it says which rules are bound to that entry, or that
 no rule explains it. The page and explorer links are printed where
 the rulebook's identity gives a base address, and never guessed. It
 reads and changes nothing.
@@ -50,7 +50,7 @@ effective config stands against the release the lock names: a tool
 and its entry key (a config line is named by its key), a rule by id
 or alias, or a path. A path names every rule that applies to the file by
 the pin's parts and kinds, enforced or not, and says for each which tool
-holds it by which keys, or that no tool does; the file need not exist yet,
+it is bound to by which keys, or that it is bound to none; the file need not exist yet,
 so a file can be asked about before it is written. A path no part covers
 answers with no rules. Each entry is as-set, tighter, weaker, absent, unmapped or excluded, with the
 layer, the decision and the switch behind it. An entry no rule
