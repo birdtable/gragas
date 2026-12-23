@@ -498,7 +498,8 @@ rules:
   - id: web.states.14
     status: proposed
     # The rules search and filters and the filters of tools and standing are
-    # walked. Not held: the filter links of attention and changelog.
+    # walked there, the filter links of attention and changelog in their own
+    # journeys (attention-journey.test.tsx, changelog-journey.test.tsx).
     check: explorer/packages/standalone/test/journey.test.tsx
   - id: web.states.15
     status: proposed

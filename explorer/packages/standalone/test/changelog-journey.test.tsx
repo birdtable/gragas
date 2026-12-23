@@ -7,6 +7,7 @@ import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { rowsOf } from "../../core/test/rows.ts";
 import { mount, unmount } from "./app.tsx";
+import { say } from "../src/say.ts";
 
 const blocks: HTMLScriptElement[] = [];
 const rejections: unknown[] = [];
@@ -52,6 +53,20 @@ afterEach(() => {
   delete document.documentElement.dataset["theme"];
 });
 
+const counts = (): string =>
+  document.querySelector('main [data-part="changelog-counts"]')?.textContent ??
+  "";
+
+/** Presses the link that clears the filters, found by its words. */
+async function clear(): Promise<void> {
+  const link = [...document.querySelectorAll<HTMLAnchorElement>("main a")].find(
+    (a) => a.textContent === say("changelog.filter.clear"),
+  );
+  link?.focus();
+  expect(document.activeElement).toBe(link);
+  await userEvent.keyboard("{Enter}");
+}
+
 const listed = (): number =>
   document.querySelectorAll('main [data-part="changelog-change"]').length;
 
@@ -62,6 +77,12 @@ async function press(href: string): Promise<void> {
   link?.focus();
   expect(document.activeElement).toBe(link);
   await userEvent.keyboard("{Enter}");
+}
+
+/** No console error and no unhandled rejection so far. */
+function quiet(): void {
+  expect(errors).not.toHaveBeenCalled();
+  expect(rejections).toEqual([]);
 }
 
 for (const theme of ["light", "dark"] as const) {
@@ -86,8 +107,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect.poll(listed).toBe(8);
       expect(window.location.hash).toBe("#/changelog");
 
-      expect(errors).not.toHaveBeenCalled();
-      expect(rejections).toEqual([]);
+      quiet();
     });
 
     test("applies and clears each filter by keyboard, and a reload finds the same state", async () => {
@@ -120,6 +140,26 @@ for (const theme of ["light", "dark"] as const) {
 
       expect(errors).not.toHaveBeenCalled();
       expect(rejections).toEqual([]);
+    });
+
+    test("says how many a filter shows, and the clear link undoes it", async () => {
+      document.documentElement.dataset["theme"] = theme;
+      const all = say("changelog.filter.shown", { count: 8, total: "8" });
+      const one = say("changelog.filter.shown", { count: 1, total: "8" });
+      open("#/changelog");
+      await expect.poll(counts).toContain(all);
+
+      await press("#/changelog?change=replaced");
+      await expect.poll(counts).toContain(one);
+      close();
+      open(window.location.hash);
+      await expect.poll(counts).toContain(one);
+
+      await clear();
+      await expect.poll(() => window.location.hash).toBe("#/changelog");
+      await expect.poll(counts).toContain(all);
+
+      quiet();
     });
   });
 }
