@@ -1,0 +1,41 @@
+{
+  "properties": {
+    "contract": "2.6"
+  },
+  "runs": [
+    {
+      "results": [
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "docs/a%20b%5B1%5D.json"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "the document holds a member its schema does not name"
+          },
+          "ruleId": "gragas.validate.1"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "gragas",
+          "rules": [
+            {
+              "id": "gragas.validate.1",
+              "shortDescription": {
+                "text": "The validate check: the rulebook's files are written as the format needs (not a rulebook rule)"
+              }
+            }
+          ],
+          "version": "1.0.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

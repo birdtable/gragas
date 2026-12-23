@@ -9,6 +9,7 @@ import {
   ChangelogDocument,
   RuleMap,
   ReportDocument,
+  SarifDocument,
   documentNames,
   parse,
 } from "../src/main.js";
@@ -148,5 +149,18 @@ describe("the README", () => {
     expect(list.toLowerCase().split(/,\s*|\s+and\s+/)).toEqual([
       ...documentNames,
     ]);
+  });
+});
+
+describe("where a SARIF document names its contract", () => {
+  const run = { version: "2.1.0", runs: [] };
+  it.each([
+    ["in the old place", { contract: "2.5" }, "ok"],
+    ["in the new place", { properties: { contract: "2.6" } }, "ok"],
+    ["in both", { contract: "2.5", properties: { contract: "2.6" } }, "error"],
+    ["in neither", {}, "error"],
+    ["at the top after it moved", { contract: "2.6" }, "error"],
+  ])("%s", (_, names, status) => {
+    expect(parse(SarifDocument, { ...run, ...names }).status).toBe(status);
   });
 });

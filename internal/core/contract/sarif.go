@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	mc "github.com/birdtable/gragas/internal/model/contract"
 )
@@ -36,7 +37,9 @@ type Result struct {
 	// Check is the id of the check or rule that says it, one of the tool's.
 	Check string
 	// File is the file it is about, slash-separated and relative, and ""
-	// when it is about none; Line is the line, 0 when there is none.
+	// when it is about none; Line is the line, 0 when there is none. It is
+	// the path itself: EncodeFindings writes it as a URI reference, so what
+	// is hidden in it is hidden before.
 	File string
 	Line int
 	// Msg is what is wrong, and Fix the fix when one is offered.
@@ -98,7 +101,7 @@ func result(r Result, ids []string) (mc.SarifDocumentRunsResults, error) {
 	out := mc.SarifDocumentRunsResults{RuleID: mc.ID(r.Check), Message: mc.SarifDocumentRunsResultsMessage{Text: mc.Text(r.Msg)}}
 	if r.File != "" {
 		loc := mc.SarifDocumentRunsResultsLocationsPhysicalLocation{
-			ArtifactLocation: mc.SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation{URI: mc.Path(r.File)},
+			ArtifactLocation: mc.SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation{URI: mc.Path(uriOf(r.File))},
 		}
 		if r.Line > 0 {
 			line := r.Line
@@ -116,4 +119,26 @@ func result(r Result, ids []string) (mc.SarifDocumentRunsResults, error) {
 		}
 	}
 	return out, nil
+}
+
+// uriOf is the relative path file as a URI reference (RFC 3986), which SARIF
+// has for a file's place (3.10.1): every byte that a path segment may not hold
+// is percent-encoded, and a colon too, which would read as a scheme's end in
+// the first segment. The slashes stay, and a plain path keeps its bytes. A
+// path that is not UTF-8 is answered as it is, for Encode to refuse by its
+// own name.
+func uriOf(file string) string {
+	const plain = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=@/"
+	if strings.ToValidUTF8(file, "") != file {
+		return file
+	}
+	var out strings.Builder
+	for _, b := range []byte(file) {
+		if strings.IndexByte(plain, b) >= 0 {
+			out.WriteByte(b)
+		} else {
+			fmt.Fprintf(&out, "%%%02X", b)
+		}
+	}
+	return out.String()
 }

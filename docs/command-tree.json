@@ -272,14 +272,7 @@
       "state": "built",
       "positionals": "",
       "context": "anywhere",
-      "flags": [
-        {
-          "name": "sarif",
-          "type": "bool",
-          "default": "false",
-          "usage": "Answer in one SARIF document"
-        }
-      ],
+      "flags": null,
       "exits": [
         {
           "word": "done",
@@ -388,6 +381,12 @@
           "type": "string",
           "default": "",
           "usage": "Read the file as this document, when its fields do not tell"
+        },
+        {
+          "name": "sarif",
+          "type": "bool",
+          "default": "false",
+          "usage": "Answer in one SARIF document"
         }
       ],
       "exits": [

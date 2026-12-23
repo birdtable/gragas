@@ -56,7 +56,8 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 	root.AddCommand(s.initCmd(ctx))
 	for _, b := range built() {
 		c := b.New(kitSession{s})
-		if b.Row.SARIF {
+		// A family's own verb takes the flag: the family alone lists nothing.
+		if b.Row.SARIF && !c.HasSubCommands() {
 			c.Flags().Bool("sarif", false, "Answer in one SARIF document")
 		}
 		root.AddCommand(c)

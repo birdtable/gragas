@@ -384,6 +384,12 @@
     "summary": "SARIF 2.1.0 with the engine's extension (document)"
   },
   {
+    "name": "SarifDocumentProperties",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "SarifDocumentRunsToolDriverRulesShortDescription",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

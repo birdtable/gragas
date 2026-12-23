@@ -1,0 +1,220 @@
+{
+  "properties": {
+    "contract": "2.6"
+  },
+  "runs": [
+    {
+      "results": [
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.proof.1"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.proof.1"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.proof.1"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.proof.2"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.proof.2"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.proof.2"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.proof.3"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.proof.3"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.proof.3"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.proof.4"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.proof.4"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.proof.4"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "gragas",
+          "rules": [
+            {
+              "id": "gragas.proof.1",
+              "shortDescription": {
+                "text": "A binding's proof failed under a tool version"
+              }
+            },
+            {
+              "id": "gragas.proof.2",
+              "shortDescription": {
+                "text": "A binding's proof was not run under a version of the tested set, with why"
+              }
+            },
+            {
+              "id": "gragas.proof.3",
+              "shortDescription": {
+                "text": "A binding has no example pair to be proven on"
+              }
+            },
+            {
+              "id": "gragas.proof.4",
+              "shortDescription": {
+                "text": "Checker code was proven below the proof level the governance requires"
+              }
+            }
+          ],
+          "version": "1.2.3"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

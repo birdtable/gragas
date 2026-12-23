@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:12ab12935ffcce0955fece1f7c52efd8a0ddd2efd5a7713796aef0abc3f74e5a`
+Listing digest: `sha256:9b133def2ade40741df939d2d9f6e607d506ed336897234956bb4933af746336`
 
-Listing sum: `d8df20089de64466bf4fb2d9cc25a7914963f2dd5dc6420de4d57614317ed1e0`
+Listing sum: `d6c25682ec7add007487270c02ae39476353e45e6b6cf88aacdeb05b523ad7c2`
 
 ## internal/port
 
@@ -354,7 +354,7 @@ Listing sum: `d8df20089de64466bf4fb2d9cc25a7914963f2dd5dc6420de4d57614317ed1e0`
 - `ContractFixture` (type) **internal**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **internal**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **internal**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **internal**: `= "2.5"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **internal**: `= "2.6"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **internal**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **internal**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **internal**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -410,7 +410,7 @@ Listing sum: `d8df20089de64466bf4fb2d9cc25a7914963f2dd5dc6420de4d57614317ed1e0`
 - `DocsProfile` (type) **internal**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string; Nav DocsNav}` - DocsProfile is how a docs host takes the exported pages.
 - `DocsRequest` (type) **internal**: `struct{Profile string; Out, Below string; Here Root; Pinned bool; PinFile string; NamesFile string; Engine, Run string}` - DocsRequest is the request of docs: the profile the pages are written for, the folder they go into, and where the command runs.
 - `DocsTarget` (type) **internal**: `struct{Rule string; Guide string; Anchor string; URL string; Explorer string}` - DocsTarget is where a rule's page, or a section of a guide, is published.
-- `DocumentsEngine` (const) **internal**: `= "0.5.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 2.5's.
+- `DocumentsEngine` (const) **internal**: `= "0.6.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 2.6's.
 - `Done` (const) **internal**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **internal**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
 - `DryRunFooter` (type) **internal**: `struct{Flag string}` - DryRunFooter ends a screen of a plan that was not applied.
@@ -1157,7 +1157,7 @@ Listing sum: `d8df20089de64466bf4fb2d9cc25a7914963f2dd5dc6420de4d57614317ed1e0`
 
 ## internal/model/contract
 
-651 exported names.
+654 exported names.
 
 - `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
 - `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
@@ -1613,9 +1613,12 @@ Listing sum: `d8df20089de64466bf4fb2d9cc25a7914963f2dd5dc6420de4d57614317ed1e0`
 - `Rung` (type) **experimental**: `int` - Rung is has the shape the schema gives it.
 - `Rung.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Rung has no field for, under its exact name, is refused.
 - `Rung.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Rung.
-- `SarifDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Version string `json:"version"`; Schema *string `json:"$schema,omitempty"`; Runs []SarifDocumentRuns `json:"runs"`} `` - SarifDocument is SARIF 2.1.0 with the engine's extension (document).
+- `SarifDocument` (type) **experimental**: `` struct{Properties *SarifDocumentProperties `json:"properties,omitempty"`; Contract *Contract `json:"contract,omitempty"`; Version string `json:"version"`; Schema *string `json:"$schema,omitempty"`; Runs []SarifDocumentRuns `json:"runs"`} `` - SarifDocument is SARIF 2.1.0 with the engine's extension (document).
 - `SarifDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member SarifDocument has no field for, under its exact name, is refused.
 - `SarifDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote SarifDocument.
+- `SarifDocumentProperties` (type) **experimental**: `` struct{Contract *Contract `json:"contract,omitempty"`} `` - SarifDocumentProperties is has the shape the schema gives it.
+- `SarifDocumentProperties.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member SarifDocumentProperties has no field for, under its exact name, is refused.
+- `SarifDocumentProperties.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote SarifDocumentProperties.
 - `SarifDocumentRuns` (type) **experimental**: `` struct{Tool SarifDocumentRunsTool `json:"tool"`; Results []SarifDocumentRunsResults `json:"results"`} `` - SarifDocumentRuns is has the shape the schema gives it.
 - `SarifDocumentRuns.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member SarifDocumentRuns has no field for, under its exact name, is refused.
 - `SarifDocumentRuns.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote SarifDocumentRuns.
@@ -1813,7 +1816,7 @@ Listing sum: `d8df20089de64466bf4fb2d9cc25a7914963f2dd5dc6420de4d57614317ed1e0`
 
 ## explorer/packages/contract
 
-160 exported names.
+161 exported names.
 
 - `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
@@ -1925,6 +1928,7 @@ Listing sum: `d8df20089de64466bf4fb2d9cc25a7914963f2dd5dc6420de4d57614317ed1e0`
 - `RunPoint` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Rung` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `SarifDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - SARIF 2.1.0 with the engine's extension (document)
+- `SarifDocumentProperties` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `SarifDocumentRuns` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `SarifDocumentRunsResults` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `SarifDocumentRunsResultsLevel` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2413,3 +2417,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a8232ca7d8cfaa550e89f6163cac36f5fb00f9e7f8519e99e0f45d6723e6e350` the join of the hook lines with 0.5.0: the exports of both sides together, no export of its own.
 - step `b6470aaeb6ffa1fdf5239716b777f0d9793a0ac0355462815a2dd55624c124c0` the move of the branch onto 0.5.0 as landed: the exports of both sides together, no export of its own.
 - step `8f17056d0da50e225ce2a0fe107469d7182d5ec45e606e19b9be9615cc99e3f6` model.PresetStop gains Advice: whether the way on it says is words to act on, and not a line to type. Internal.
+- step `fde3367a4e949899b5377432368891b619eff1810da6b67cc8093a4720bc05e2` contract 2.6: a SARIF document names its contract in properties, the new SarifDocumentProperties, and DocumentsEngine names 0.6.0, the first gragas of it. Experimental.

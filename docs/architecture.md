@@ -518,7 +518,7 @@ The contract has its own semantic version (section 9 of the spec). Its source is
 - the field reference skeleton the handbook completes with derivation rules
 - the list of fields the explorer reads, checked against the schema in a test (consumer-driven) [arch.ports.7, web.structure.11]
 
-The explorer's zod is generated, not hand-written, so there is one model and one schema library on the TypeScript side [ts.schema.1]. Every `--json` document names the contract version in one top-level field, `contract` [cli.output.1]. Documents are encoded by `canon` in the form of RFC 8785 (A59): keys sorted by their UTF-16 code units, the one number form of a binary64, LF, no map order leaks, so the same inputs give the same bytes (S57, section 13).
+The explorer's zod is generated, not hand-written, so there is one model and one schema library on the TypeScript side [ts.schema.1]. Every `--json` document names the contract version in one top-level field, `contract` [cli.output.1], but a SARIF document, which SARIF 2.1.0 lets name it only in `properties.contract`. Documents are encoded by `canon` in the form of RFC 8785 (A59): keys sorted by their UTF-16 code units, the one number form of a binary64, LF, no map order leaks, so the same inputs give the same bytes (S57, section 13).
 
 Compatibility: a minor adds fields and enum values with defaults; both shapes are emitted for two minors before a major removes one; the Go reader and the explorer read their own major only, and a document of any other major, older or newer, ends not ready, is never decoded, and names both versions, an older one as a contract this engine does not support; `contract validate` checks any document of the current major (S25, domain 10).
 

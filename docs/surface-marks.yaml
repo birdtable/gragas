@@ -896,3 +896,5 @@ changes:
     reason: "the move of the branch onto 0.5.0 as landed: the exports of both sides together, no export of its own."
   - step: "8f17056d0da50e225ce2a0fe107469d7182d5ec45e606e19b9be9615cc99e3f6"
     reason: "model.PresetStop gains Advice: whether the way on it says is words to act on, and not a line to type. Internal."
+  - step: "fde3367a4e949899b5377432368891b619eff1810da6b67cc8093a4720bc05e2"
+    reason: "contract 2.6: a SARIF document names its contract in properties, the new SarifDocumentProperties, and DocumentsEngine names 0.6.0, the first gragas of it. Experimental."

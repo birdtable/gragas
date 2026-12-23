@@ -95,11 +95,23 @@ func TestEveryContractDocumentNamesTheContractVersionAtItsTop(t *testing.T) {
 	all := loadContractSchemas(t)
 	for _, name := range docNames() {
 		sch := all[contractDocuments()[name]]
-		props, _ := sch["properties"].(map[string]any)
-		if _, ok := props["contract"]; !ok {
-			t.Errorf("%s has no top-level contract field", name)
+		at := sch
+		props, _ := at["properties"].(map[string]any)
+		if name == "sarif" { // SARIF has no such member: its own property bag holds it
+			at, _ = props["properties"].(map[string]any)
+			props, _ = at["properties"].(map[string]any)
 		}
-		req, _ := sch["required"].([]any)
+		if _, ok := props["contract"]; !ok {
+			t.Errorf("%s has no contract field", name)
+		}
+		req, _ := at["required"].([]any)
+		if name == "sarif" { // required of a document that has no top member
+			one, _ := sch["oneOf"].([]any)
+			branch, _ := one[len(one)-1].(map[string]any)
+			branch, _ = branch["properties"].(map[string]any)
+			branch, _ = branch["properties"].(map[string]any)
+			req, _ = branch["required"].([]any)
+		}
 		if !slices.Contains(req, any("contract")) {
 			t.Errorf("%s does not require its contract field", name)
 		}
@@ -112,6 +124,16 @@ func TestEveryContractDocumentNamesTheContractVersionAtItsTop(t *testing.T) {
 }
 
 var introduced = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+
+// constrains says p declares no field: it only narrows one declared elsewhere.
+func constrains(p map[string]any) bool {
+	for k := range p {
+		if k != "required" && k != "properties" && k != "$ref" {
+			return false
+		}
+	}
+	return true
+}
 
 // problemsOfMetadata walks every property of a schema and lists those that
 // lack the contract's version metadata: the version it was introduced in, a
@@ -131,6 +153,9 @@ func problemsOfMetadata(name string, node any, at string) []string {
 			for _, k := range keys {
 				p, _ := props[k].(map[string]any)
 				where := name + ": " + at + "/" + k
+				if strings.Contains(at+"/", "/oneOf/") && constrains(p) {
+					continue // an alternative saying which fields it holds declares none
+				}
 				if v, _ := p["x-introduced"].(string); !introduced.MatchString(v) {
 					out = append(out, where+" has no introduced version")
 				}

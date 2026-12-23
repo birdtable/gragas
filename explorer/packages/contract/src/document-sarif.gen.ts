@@ -3,6 +3,11 @@
 import { z } from "zod";
 import { Contract, Id, Path, Semver, Standing, Text, TextOrEmpty } from "./common.gen.js";
 
+export const SarifDocumentProperties = z.strictObject({
+  contract: Contract.nullable().default(null),
+});
+export type SarifDocumentProperties = z.infer<typeof SarifDocumentProperties>;
+
 export const SarifDocumentRunsToolDriverRulesShortDescription = z.strictObject({
   text: Text,
 });
@@ -84,7 +89,8 @@ export type SarifDocumentRuns = z.infer<typeof SarifDocumentRuns>;
 
 /** SARIF 2.1.0 with the engine's extension (document). */
 export const SarifDocument = z.strictObject({
-  contract: Contract,
+  properties: SarifDocumentProperties.prefault({}),
+  contract: Contract.nullable().default(null),
   version: z.literal("2.1.0"),
   $schema: z.string().nullable().default(null),
   runs: z.array(SarifDocumentRuns),

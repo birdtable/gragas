@@ -8,6 +8,8 @@ The words of the [spec](../docs/spec.md), section 9:
 
 > The contract has its own semantic version. A minor adds fields and enum values with defaults. Before a major removes or changes a meaning, both shapes are emitted for two minors. Consumers may pin; the engine and the explorer read their own major only, and a document of another major is not ready; a validator checks any document of the current major.
 
+One exception, in 2.6: a SARIF document names its contract version in `properties.contract`, because SARIF 2.1.0 has no such member at the top, so a document holding one is no valid SARIF; writing it in both places would keep that fault for two versions, and a new major would shut out every other document. It is an exception for this one member and no new rule.
+
 ## Schemas
 
 Each schema of a release is at
@@ -20,6 +22,7 @@ where `<tag>` is the release's tag, `<major>` the contract's major version, and 
 
 | Version | Change | What a consumer does |
 |---|---|---|
+| 2.6 | A SARIF document names its contract in `properties.contract`, where it had a `contract` member at the top that SARIF 2.1.0 does not allow. A document of 2.5 and before is still read. | Read `properties.contract` in a SARIF document, and the top `contract` in one of 2.5 and before. The bundle itself gains nothing, but a gragas of an earlier contract answers that it is not ready to read a 2.6 bundle: before releasing a rulebook with a gragas of contract 2.6, set the rulebook's `min_engine` to that gragas's version. |
 | 2.5 | A harness plugin is a kind of plugin: the documents of `plugin` name its folder, index and, where it has them, its file pattern and hook. `gragas init` and `upgrade` write a harness's agent files, and `.gragas/lock.json`, then of format 2, lists them. | A gragas of an earlier contract answers that it is not ready to read a 2.5 bundle: before releasing a rulebook with a gragas of contract 2.5, set the rulebook's `min_engine` to that gragas's version. |
 | 2.4 | An entry of the plugin protocol may say where it does not hold, `except`, and a read step may ask for the names of tracked files alone, `names`; a manifest asks for these with the features `entry-except` and `read-names`. `check` has a finding of the kind `not-judged` and lists an exception that matched nothing under `unmatched`. | A gragas of an earlier contract refuses a plugin that needs either feature, and answers that it is not ready to read a 2.4 bundle: before releasing a rulebook with a gragas of contract 2.4, set the rulebook's `min_engine` to that gragas's version. |
 | 2.3 | The document of `prove` has a new member, `unsaid`: the plugins whose pairs ran and that do not say which files their tool read. | A gragas of an earlier contract answers that it is not ready to read a 2.3 bundle: before releasing a rulebook with a gragas of contract 2.3, set the rulebook's `min_engine` to that gragas's version. |

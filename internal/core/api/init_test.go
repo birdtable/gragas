@@ -63,7 +63,7 @@ func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"rulebook.jsonl": `{"checker_proof":null,"checker_second_reviewer":false,"contract":2,"contribution":"proposals","decision_required":true,"docs_url":null,` +
-			`"kind":"base","language":"en","licence_checker_code":null,"licence_presets":"MIT","licence_rules":"CC-BY-4.0","min_engine":"0.5.0","name":"demo","reasoning_words":0,` +
+			`"kind":"base","language":"en","licence_checker_code":null,"licence_presets":"MIT","licence_rules":"CC-BY-4.0","min_engine":"0.6.0","name":"demo","reasoning_words":0,` +
 			`"review_days":90,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":3,"version":"1.0.0"}` + "\n",
 		"rulebook_owners.jsonl":  `{"checker_publishers":false,"owner_id":"team-a"}` + "\n",
 		"tags.jsonl":             `{"description":"Core","dimension_id":"layer","position":1,"tag_id":"core"}` + "\n" + `{"description":"Base","dimension_id":"part","position":1,"tag_id":"base"}` + "\n",
