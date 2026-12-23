@@ -1992,6 +1992,10 @@ const waits = [
   // A test that says a handler did not run waits a fixed time, in one helper:
   // no condition says that something did not happen.
   "browser/markup.test.ts: a sleep",
+  // WebKit scrolls to a focused element after focus() returns. A test that says
+  // nothing scrolled lets that moment pass, in one helper: no condition says that
+  // something did not happen.
+  "packages/core/test/focus-scroll.ts: a sleep",
   // The browser's own limit on history writes is a count in ten real seconds:
   // nothing on the page says when it has room again.
   "packages/core/test/history-limit.ts: a sleep",
