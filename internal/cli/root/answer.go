@@ -101,7 +101,11 @@ func (s *session) document(v any) {
 		s.die("the answer could not be rendered: %v", err)
 		return
 	}
-	b, ok := s.hidden(kindName(v), b)
+	var had coreapi.Result // stays zero for a document that ends on no word
+	if r, is := v.(coreapi.Result); is {
+		had = r
+	}
+	b, ok := s.hidden(kindName(v), b, had)
 	if !ok {
 		return
 	}
@@ -115,7 +119,7 @@ func (s *session) document(v any) {
 // encoder of its documents, so nothing here renders it again.
 func (s *session) encoded(doc []byte) {
 	s.printed = true
-	doc, ok := s.hidden(coreapi.Encoded, doc)
+	doc, ok := s.hidden(coreapi.Encoded, doc, coreapi.Result{})
 	if !ok {
 		return
 	}

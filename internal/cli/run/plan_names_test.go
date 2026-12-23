@@ -323,7 +323,7 @@ func TestAnEndingHidesTheNamesItIsMadeOf(t *testing.T) {
 	t.Parallel()
 	h := &host{}
 	run.Run(t.Context(), h, plan(&toolsUnwritten{planned{plans: []model.Plan{saying("d", "what changes", "one rule")}}}, func(p *run.Plan) { p.Applying, p.Mask = true, whole }))
-	if want := "1 file written, run r1; no installed plugin writes a preset for <name>, eslint"; h.ended.What != want {
+	if want := "1 file written, run r1; no installed plugin writes a preset for <name>, zorblint"; h.ended.What != want {
 		t.Errorf("ended %+v, want %q", h.ended, want)
 	}
 	h = &host{}
@@ -335,7 +335,7 @@ func TestAnEndingHidesTheNamesItIsMadeOf(t *testing.T) {
 
 type toolsUnwritten struct{ planned }
 
-func (*toolsUnwritten) PresetsUnwritten() []string { return []string{listed, "eslint"} }
+func (*toolsUnwritten) PresetsUnwritten() []string { return []string{listed, "zorblint"} }
 
 type namesOne struct{ nothingLeft }
 

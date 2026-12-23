@@ -29,6 +29,7 @@ func TestAnAddressTypedIsNamedByItsFlag(t *testing.T) {
 	}
 	for _, name := range links {
 		flag := "--" + name
+		refused[flag] = append(refused[flag], []string{flag, "//someone:made-up/r"})
 		for _, link := range []string{"https://host.example/x?id=3", "https://host.example/x#c4", "https://host.example/@team", "someone@host.example",
 			"https://host.example: the page is down", "https://host.example (ask a@b.example)", "https://localhost:3000, see", "https://localhost:3000.", "https://localhost:3000; and (https://localhost:3000)!"} {
 			taken = append(taken, []string{flag, link}, []string{flag + "=" + link})

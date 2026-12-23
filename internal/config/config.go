@@ -244,10 +244,19 @@ func Load(getenv func(string) string, flag string, read func(path string, mounts
 // NamesPathRefusal is what Load says of a names file's path it does not take,
 // "" for one it takes and for none. It holds no part of the path.
 func NamesPathRefusal(path string) string {
-	if why := uncleanNames(path); path != "" && why != "" {
-		return NamesFileVar + " " + why
+	if p := NamesPathProblem(path); p != nil {
+		return p.What
 	}
 	return ""
+}
+
+// NamesPathProblem is the whole of that refusal, its next line with it, nil
+// for a path Load takes and for none.
+func NamesPathProblem(path string) *Problem {
+	if why := uncleanNames(path); path != "" && why != "" {
+		return badVar(NamesFileVar, why, "an absolute, clean path")
+	}
+	return nil
 }
 
 // fromEnv is the Problem of what the environment set, before any file is
@@ -261,8 +270,8 @@ func (c *Config) fromEnv() *Problem {
 		}
 		return notReady("set "+c.homeKey+" to an absolute, clean path", "%s %s, so gragas's folders are not put under it", c.homeKey, c.home)
 	}
-	if why := uncleanNames(c.NamesFile); c.NamesFile != "" && why != "" {
-		return badVar(NamesFileVar, why, "an absolute, clean path")
+	if p := NamesPathProblem(c.NamesFile); p != nil {
+		return p
 	}
 	if why := badRev(c.BaseRef); c.BaseRef != "" && why != "" {
 		return badVar(BaseRefVar, why, "one revision's name, such as a branch or a commit id")
