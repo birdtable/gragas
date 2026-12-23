@@ -329,7 +329,12 @@ budgets:
   # of 17.5, 13.7 and 18.0: store-file-rules 292/368, 312/419 and 286/570; store-search-word 245/283, 265/363 and 246/387;
   # store-search-sentence 320/399, 353/543 and 329/521. The run at 506be2b3 ended just before the third, so the machine is a
   # small part of the rise at most. A fourth run at 0eb5537f, at 09:51Z, went to a load of 25.3 and does not count.
-  # store-file-rules is to be measured again: after those runs the view changed how an exemption by path lifts a rule.
+  # After those runs the view changed how an exemption by path lifts a rule, so store-file-rules was measured again: three runs
+  # at 95cc1ad3 on 2026-12-23, from 03:53:56Z to 03:55:23Z, under a load of 16.9, 15.0 and 17.1 before and 15.0, 17.1 and 16.6
+  # after. store-file-rules 338/459, 325/498 and 324/461; best alone, store-search-word 321, 291 and 297, and
+  # store-search-sentence 404, 360 and 391. Against the lowest best at 0eb5537f, file-rules is 13% higher, search-word 19% and
+  # search-sentence 13%. The searches don't ask the view and rose as much, so nothing shows that the view's change raised it,
+  # and all three floors stay.
   - id: store-file-rules
     kind: measure
     machine: i5-14500
