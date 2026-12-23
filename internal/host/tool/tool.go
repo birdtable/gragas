@@ -134,8 +134,8 @@ type Config struct {
 	// root and the root of the volume still are.
 	AccountHome string
 	// Block is that the sandbox setting is netblock: every run that asks a
-	// tool its version is then held behind the block, whatever the level of
-	// the step it is asked for, and one that cannot be held is refused and
+	// tool its version then has the block set for it, whatever the level of
+	// the step it is asked for, and one it can't be set for is refused and
 	// never run without it. A step's own level decides the step's run alone.
 	Block bool
 	// BlockWorks is nil once the start check of the sandboxed level passed in

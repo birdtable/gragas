@@ -302,7 +302,7 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // found. It reads no adapter table. Its fix lines
 // to paste are written for d, the run's dialect, and with the zero Dialect
 // are said in words. With the sandbox setting at netblock every run that asks a
-// tool its version is held behind the block, whatever its step's level, once
+// tool its version has the block set for it, whatever its step's level, once
 // the start check of box, the run's one Sandbox, passed.
 // report is told of a fault that fails no run.
 func tools(cfg config.Config, d shell.Dialect, report func(string), box port.Sandbox) *tool.Tool {

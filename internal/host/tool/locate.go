@@ -233,11 +233,11 @@ type versionAsk struct {
 // below root, is refused before anything starts (versionFolder). With no Home
 // in the config it is given one of its own, as a step is (runHome), kept apart
 // from root and its folder; a Home is judged against root either way, and
-// q.env is the PATH it is given. With Config.Block the run is held behind the
-// block, to that folder, that Home and its program's own folders
+// q.env is the PATH it is given. With Config.Block the block is set for the
+// run, with that folder, that Home and its program's own folders
 // (versionHolding), whatever the level of the step it is asked for, once the
-// start check passed (blockWorks): one that
-// cannot be held is refused, and no run without the block is made in its
+// start check passed (blockWorks): one it
+// can't be set for is refused, and no run without the block is made in its
 // place. pattern is the
 // version_pattern of a grant, nil for the first
 // major.minor.patch of the first line: with one, the version is what its one group holds at its first
