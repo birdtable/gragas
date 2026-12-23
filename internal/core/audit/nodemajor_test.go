@@ -123,6 +123,7 @@ func TestNodeMajorReadsImageNames(t *testing.T) {
 	}
 }
 
+// TestNodeMajorCapsAlternatives (boundary: maxAlternatives): 64 are read and 65 are not.
 func TestNodeMajorCapsAlternatives(t *testing.T) {
 	t.Parallel()
 	for n, read := range map[int]bool{64: true, 65: false} {
@@ -147,6 +148,7 @@ func TestNodeMajorQuotesNoPartOfALongValue(t *testing.T) {
 	}
 }
 
+// TestNodeMajorCapsDifferentRanges (boundary: maxRanges): 256 are compared and 257 give the row.
 func TestNodeMajorCapsDifferentRanges(t *testing.T) {
 	t.Parallel()
 	for n, over := range map[int]bool{256: false, 257: true} {
@@ -157,6 +159,21 @@ func TestNodeMajorCapsDifferentRanges(t *testing.T) {
 		got, why := nodeRun(files...)
 		if strings.Contains(why, "different ranges") != over || len(got) != 255 {
 			t.Errorf("%d ranges: found %d, rows %q", n, len(got), why)
+		}
+	}
+}
+
+// TestNodeMajorQuotesAValueUpToTheBound (boundary: maxQuoted): 60 bytes are
+// quoted and 61 are not.
+func TestNodeMajorQuotesAValueUpToTheBound(t *testing.T) {
+	t.Parallel()
+	for n, quoted := range map[int]bool{60: true, 61: false} {
+		value := "20.0.0-" + strings.Repeat("a", n-len("20.0.0-"))
+		fs, _ := audit.CheckNodeMajor(audit.RepoRules{audit.KeyNodeMajor: "x.y.1"}, []audit.NodeFile{
+			{Path: ".nvmrc", Text: "22\n"}, {Path: "package.json", Text: `{"engines": {"node": "` + value + `"}}`},
+		})
+		if len(fs) != 1 || strings.Contains(fs[0].Missing, value) != quoted {
+			t.Errorf("%d bytes: findings = %+v", n, fs)
 		}
 	}
 }
