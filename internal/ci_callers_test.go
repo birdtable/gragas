@@ -61,7 +61,7 @@ func mayCall(uses string) bool {
 // callerProblems is what is wrong with the workflow doc at path, called name, against the caller
 // contract: a workflow or action of birdtable/ci is called at main and every other remote one at a
 // full commit (40 hex), a call of a workflow of
-// this repository gives each input that workflow requires, a call of the shared Go setup passes scope: gragas, and a verdict job waits for every other job
+// this repository gives each input that workflow requires, a call of the shared Go setup passes scope: unit, and a verdict job waits for every other job
 // of its workflow, so a job it does not wait for can fail unseen. required says the required inputs of each
 // local workflow, by path.
 func callerProblems(t *testing.T, name, doc string, required map[string][]string) []string {
@@ -85,9 +85,10 @@ func callerProblems(t *testing.T, name, doc string, required map[string][]string
 		}
 		for _, c := range calls {
 			u := c.uses
-			// Every call of the shared Go setup names the one cache folder, so a system keeps one across the tiers.
-			if strings.Contains(u, "setup-go-lib") && c.with["scope"] != "gragas" {
-				out = append(out, name+": job "+job+" calls "+u+" without scope: gragas, so its cache folder is not the one every tier shares")
+			// The one direct call of the shared Go setup (long-runs.yml's release-parts) reads the cache entry that the night's
+			// Linux rows read, which go-nightly names unit; with another scope, or none, each job compiles from cold.
+			if strings.Contains(u, "setup-go-lib") && c.with["scope"] != "unit" {
+				out = append(out, name+": job "+job+" calls "+u+" without scope: unit, so it does not read the cache entry of the night's Linux rows")
 			}
 			if strings.HasPrefix(u, "./") {
 				continue
@@ -180,10 +181,10 @@ func TestEveryCallerGivesWhatItCallsItsContract(t *testing.T) {
 			"jobs:\n  a:\n    steps:\n" + pinned + "  b:\n    steps:\n" + pinned + "  verdict:\n    needs: [a]\n    steps:\n" + pinned, "does not need job b",
 		},
 		"a setup call with another scope": {
-			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@" + pin + "\n        with:\n          scope: other\n", "without scope: gragas",
+			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@" + pin + "\n        with:\n          scope: other\n", "without scope: unit",
 		},
 		"a setup call with no scope": {
-			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@" + pin + "\n", "without scope: gragas",
+			"jobs:\n  a:\n    steps:\n      - uses: o/setup-go-lib/.github/actions/x@" + pin + "\n", "without scope: unit",
 		},
 		"a call without its input": {
 			"jobs:\n  a:\n    uses: ./.github/workflows/x.yml\n", "required input need",
