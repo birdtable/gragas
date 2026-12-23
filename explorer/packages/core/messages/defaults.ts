@@ -74,12 +74,10 @@ export const defaultMessages = {
   "state.stale": "stale",
   "state.disconnected": "disconnected",
 
-  "absent.not-in-release": "not in the release",
   "absent.none-recorded": "none recorded",
   "absent.no-release": "There is no release yet.",
   "absent.not-on-page": "not on this page yet",
   "absent.not-proven": "no pass recorded",
-  "absent.not-run": "not run",
   "absent.contract-gap": "the contract has no field for it yet",
   "absent.structured": "a structured value, shown by the rule view",
 
