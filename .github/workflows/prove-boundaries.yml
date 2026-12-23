@@ -1,0 +1,43 @@
+# A trial, on this branch alone, which never lands. It runs the crash journey of prove, by name: once
+# killed at every boundary of the run, and once at the boundaries one fixed seed draws. It holds no
+# secret and can write nothing.
+name: prove-boundaries
+on:
+  push:
+    branches: [start/v061-prove-boundaries-2]
+permissions:
+  contents: read
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOWORK: "off"
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      # The journey builds the standin plugin with module downloads off, and this job has no cache.
+      - name: the modules
+        run: go mod download
+      - name: prove killed at every boundary
+        env:
+          CRASH_POINTS: "1000"
+        run: >-
+          go test -count=1 -v
+          -run '^TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter$/^prove$'
+          ./internal/journeys
+      - name: prove killed at the boundaries of one seed
+        if: ${{ !cancelled() }}
+        env:
+          CRASH_SEED: "800016954762531189"
+        run: >-
+          go test -count=1 -v
+          -run '^TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter$/^prove$'
+          ./internal/journeys
