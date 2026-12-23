@@ -556,9 +556,7 @@ func (r *reach) scriptCall(after []string, from string) {
 		return
 	}
 	if optioned(after) {
-		{
-			r.cannot("a line gives the package manager an option before the script's name, which is not followed")
-		}
+		r.cannot("a line gives the package manager an option before the script's name, which is not followed")
 		return
 	}
 	script, run := after[0], false

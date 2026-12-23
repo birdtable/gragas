@@ -277,6 +277,12 @@ func TestANameThatStandsInWhatWasReadIsNoFinding(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ file, script, text string }{
 		"a list in another language": {"gate/x.sh", "gate/run.mjs", `spawn("bash", ["gate/x.sh"])`},
+		"a package's init":           {"gate/lib/__init__.py", "gate/run.py", "from lib.helper import f"},
+		"a package's main":           {"gate/lib/__main__.py", "gate/run.sh", "python -m gate.lib"},
+		"a Go import":                {"gate/lib/lib.go", "gate/x/main.go", `import "example.com/m/gate/lib"`},
+		"require_relative":           {"gate/helper.rb", "gate/run.rb", `require_relative "helper"`},
+		"a tsx with no ending":       {"gate/Foo.tsx", "gate/run.mjs", `import "./Foo"`},
+		"an mjs name for an mts one": {"gate/x.mts", "gate/run.mjs", `import "./x.mjs"`},
 		"an import":                  {"gate/helper.py", "gate/run.py", "from helper import (a, b)"},
 		"a js name for a ts one":     {"gate/x.ts", "gate/run.mjs", `import "./x.js"`},
 	} {
@@ -304,5 +310,15 @@ func TestACdInASubshellEndsWithIt(t *testing.T) {
 		if len(got) != 0 || why != "" {
 			t.Errorf("%s: found %v, rows %q", name, got, why)
 		}
+	}
+}
+
+// TestProseThatIsReachedTurnsNothingOff: only a shell's file is read for the
+// calls of a runner. Risk: a bracket in prose ends the whole check.
+func TestProseThatIsReachedTurnsNothingOff(t *testing.T) {
+	t.Parallel()
+	got, why := scriptRun(nil, flow, runs("cat gate/notes.yaml"), "gate/notes.yaml", "why: (task no-such-task, in the full tier)\n", "gate/dead.sh", "true\n")
+	if !slices.Contains(got, "gate/dead.sh") || why != "" {
+		t.Errorf("found %v, rows %q", got, why)
 	}
 }

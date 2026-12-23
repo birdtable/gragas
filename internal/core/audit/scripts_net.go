@@ -15,8 +15,14 @@ type readText struct{ at, text string }
 func (r *reach) namedIn(p string) string {
 	base := path.Base(p)
 	names := []string{regexp.QuoteMeta(base)}
-	if ext := path.Ext(base); ext == ".py" || ext == ".ts" || ext == ".js" {
+	// an import leaves these endings out, or writes another one
+	ext := path.Ext(base)
+	if slices.Contains([]string{".py", ".ts", ".js", ".tsx", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".rb"}, ext) {
 		names = append(names, regexp.QuoteMeta(strings.TrimSuffix(base, ext)))
+	}
+	// a package is imported by its folder's name
+	if base == "__init__.py" || base == "__main__.py" || ext == ".go" {
+		names = append(names, regexp.QuoteMeta(path.Base(path.Dir(p))))
 	}
 	word := regexp.MustCompile(`(?:^|[^\w-])(?:` + strings.Join(names, "|") + `)(?:$|[^\w-])`)
 	i := slices.IndexFunc(r.kept, func(k readText) bool { return word.MatchString(k.text) })

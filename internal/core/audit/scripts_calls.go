@@ -25,9 +25,8 @@ func isShell(p, text string) bool {
 	if line := shebang.FindString(text); line != "" {
 		return strings.Contains(line+" ", "sh ")
 	}
-	// any other ending is read as a shell: a call followed too many only makes
-	// more scripts live
-	return !slices.Contains([]string{".js", ".mjs", ".cjs", ".ts", ".py", ".rb", ".go"}, path.Ext(p))
+	// any other ending may be prose or data, where a bracket is no command
+	return slices.Contains([]string{"", ".sh", ".bash", ".zsh", ".ksh", ".mk", ".ps1"}, path.Ext(p))
 }
 
 func isRunner(name string) bool {
