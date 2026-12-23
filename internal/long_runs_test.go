@@ -289,7 +289,9 @@ func longRunsProblems(w longRuns) []string {
 		if !maps.Equal(job.Permissions, want) {
 			out = append(out, "job "+name+" has permissions "+strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ",")+", not the ones it needs")
 		}
-		if name != "report" && !slices.Contains(report.Needs, name) {
+		// release-parts runs on a dispatch alone, which never reports; on the nightly it is skipped, which the report
+		// would count as red.
+		if name != "report" && name != "release-parts" && !slices.Contains(report.Needs, name) {
 			out = append(out, "the report does not read job "+name+", so its red is never reported")
 		}
 	}
@@ -612,6 +614,82 @@ func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 			continue
 		}
 		if len(releaseCallLimitProblems(plant.tf, plant.sh)) == 0 {
+			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
+}
+
+// linuxPartsProblems is what is wrong with the dispatch that runs the release tier's Linux parts alone: the job's matrix
+// is not the nightly's Linux release rows, a task reaches a shell line as text, or the dispatch would leave a run of
+// main without its vulnerability scan, which a tag reads.
+func linuxPartsProblems(t *testing.T, doc string) []string {
+	t.Helper()
+	var f struct {
+		Jobs map[string]struct {
+			If       string `json:"if"`
+			Strategy struct {
+				Matrix struct {
+					Task []string `json:"task"`
+				} `json:"matrix"`
+			} `json:"strategy"`
+			Steps []struct {
+				Run string `json:"run"`
+			} `json:"steps"`
+		} `json:"jobs"`
+	}
+	ciDocInto(t, doc, &f)
+	var want []string
+	// The heavy part and the history scan were green on the trial before this one, and nothing of theirs changed since.
+	green := []string{"ci-release-heavy", "ci-release-secrets"}
+	for _, e := range nightlyEntries(t, doc) {
+		if strings.HasPrefix(e.Task, "ci-release-") && !slices.Contains(green, e.Task) && (len(e.Systems) == 0 || slices.Contains(e.Systems, "ubuntu-latest")) {
+			want = append(want, e.Task)
+		}
+	}
+	got := slices.Clone(f.Jobs["release-parts"].Strategy.Matrix.Task)
+	slices.Sort(got)
+	slices.Sort(want)
+	var out []string
+	if len(want) == 0 || !slices.Equal(got, want) {
+		out = append(out, "release-parts runs "+strings.Join(got, ", ")+", not the nightly's Linux release rows "+strings.Join(want, ", "))
+	}
+	if f.Jobs["release-parts"].If != "${{ inputs.only == 'linux-release' && github.ref != 'refs/heads/main' }}" {
+		out = append(out, "release-parts is not held to the dispatch that asks for it, off main")
+	}
+	for _, name := range []string{"nightly", "release-dry-run"} {
+		if f.Jobs[name].If != "${{ inputs.only != 'linux-release' || github.ref == 'refs/heads/main' }}" {
+			out = append(out, name+" is skipped by more than a dispatch of the Linux parts off main")
+		}
+	}
+	for _, s := range f.Jobs["release-parts"].Steps {
+		if strings.Contains(s.Run, "${{") {
+			out = append(out, "release-parts puts an expression into a shell line: "+s.Run)
+		}
+	}
+	return out
+}
+
+// TestTheLinuxReleasePartsRunByDispatchAlone holds the dispatch input of long-runs.yml that runs the Linux parts of the
+// release tier and nothing else, so a branch proves them without a night. Plants: a part left out of the matrix, the job
+// or the night open to main's dispatch, and the task's name typed into a shell line.
+func TestTheLinuxReleasePartsRunByDispatchAlone(t *testing.T) {
+	t.Parallel()
+	text := read(t, longRunsFile)
+	for _, p := range linuxPartsProblems(t, text) {
+		t.Error(p)
+	}
+	for _, plant := range []struct{ name, from, to string }{
+		{"a part left out", "          - ci-release-gragas\n", ""},
+		{"the parts on main", "inputs.only == 'linux-release' && github.ref != 'refs/heads/main'", "inputs.only == 'linux-release'"},
+		{"main's night skipped", "inputs.only != 'linux-release' || github.ref == 'refs/heads/main'", "inputs.only != 'linux-release'"},
+		{"a name in the shell line", `task "$TASK"`, "task ${{ matrix.task }}"},
+	} {
+		planted := strings.Replace(text, plant.from, plant.to, 1)
+		if planted == text {
+			t.Errorf("plant %q changes nothing: its text is gone from %s", plant.name, longRunsFile)
+			continue
+		}
+		if len(linuxPartsProblems(t, planted)) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
 		}
 	}
