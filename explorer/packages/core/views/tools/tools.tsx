@@ -7,7 +7,7 @@
 import { standings } from "@gragas/tokens";
 import { Button } from "@base-ui/react/button";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
 import {
   destinationPath,
   freshness,
@@ -251,12 +251,20 @@ function Ready({
   readonly onBack: (() => void) | undefined;
 }): ReactElement {
   const sheet = useSheet(query, { onSearch: onQuery, onBack });
+  const list = useRef<HTMLDivElement>(null);
+  // Close goes with its panel: focus first goes back to the panel's opener.
+  const toOpener = (tool: string): void => {
+    [...(list.current?.querySelectorAll<HTMLElement>("[data-open]") ?? [])]
+      .find((button) => button.dataset["open"] === tool)
+      ?.focus();
+  };
   const rows: Row[] = view.tools.map((tool) => ({
     id: tool.tool,
     cells: {
       tool: (
         <Button
           className="gr-button gr-target"
+          data-open={tool.tool}
           aria-label={say("tools.open", { tool: tool.tool })}
           onClick={() => {
             onQuery(patched(query, { open: tool.tool }));
@@ -368,7 +376,7 @@ function Ready({
               total: format.number(view.total),
             })}
       </p>
-      <div data-region="tools">
+      <div data-region="tools" ref={list}>
         <ListTable
           caption={say("tools.list.caption")}
           columns={[
@@ -395,6 +403,7 @@ function Ready({
         <Panel
           tool={view.open}
           onClose={() => {
+            toOpener(query.open ?? "");
             onQuery(patched(query, { open: undefined }));
           }}
         />
