@@ -294,7 +294,7 @@ func cell(v any) any {
 // command that read one rulebook load it once, also when they read another in
 // between, as check reads a change and its base. What is asked for is the same
 // when every name is: of the tables, the checks and the definitions, and of
-// the files with their bytes. A changed byte is another load. A rulebook kept
+// the files with their bytes and the files they are joined from. A changed byte is another load. A rulebook kept
 // is closed when a third load takes its place and no caller holds it, and the
 // two left by the store's Close: without it their folders stay on disk.
 func Once(s port.Store) *OnceStore {
@@ -437,7 +437,7 @@ func askedOf(tables []ddl.Table, checks []port.TableCheck, definitions []port.De
 		a.tables = append(a.tables, t.Name)
 	}
 	for i, f := range files {
-		a.files[i] = model.StoreFile{Name: f.Name, Data: bytes.Clone(f.Data)}
+		a.files[i] = model.StoreFile{Name: f.Name, Data: bytes.Clone(f.Data), From: slices.Clone(f.From)}
 	}
 	slices.SortFunc(a.files, func(x, y model.StoreFile) int { return strings.Compare(x.Name, y.Name) })
 	return a
@@ -445,5 +445,7 @@ func askedOf(tables []ddl.Table, checks []port.TableCheck, definitions []port.De
 
 func (a asked) same(b asked) bool {
 	return slices.Equal(a.tables, b.tables) && slices.Equal(a.checks, b.checks) && slices.Equal(a.definitions, b.definitions) &&
-		slices.EqualFunc(a.files, b.files, func(x, y model.StoreFile) bool { return x.Name == y.Name && bytes.Equal(x.Data, y.Data) })
+		slices.EqualFunc(a.files, b.files, func(x, y model.StoreFile) bool {
+			return x.Name == y.Name && bytes.Equal(x.Data, y.Data) && slices.Equal(x.From, y.From)
+		})
 }

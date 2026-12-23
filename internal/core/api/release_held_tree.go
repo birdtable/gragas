@@ -38,11 +38,23 @@ func (h *heldTree) refuse(cause release.Cause, msg string) error {
 }
 
 func (h *heldTree) gone(at string) error {
-	return h.refuse(release.FileMissing, at+" is gone since the release was held to its fingerprint, and the release is not read")
+	r := goneSince(at)
+	return h.refuse(r.Cause, r.Msg)
 }
 
 func (h *heldTree) added(at string) error {
-	return h.refuse(release.FileChanged, at+" was put in the release after it was held to its fingerprint, and it is not read")
+	r := putIn(at)
+	return h.refuse(r.Cause, r.Msg)
+}
+
+// goneSince refuses the file at of a held release that is there no longer.
+func goneSince(at string) *release.Refused {
+	return &release.Refused{Cause: release.FileMissing, Msg: at + " is gone since the release was held to its fingerprint, and the release is not read"}
+}
+
+// putIn refuses the file at, which the held release did not have.
+func putIn(at string) *release.Refused {
+	return &release.Refused{Cause: release.FileChanged, Msg: at + " was put in the release after it was held to its fingerprint, and it is not read"}
 }
 
 func (h *heldTree) judge(at string, data []byte, err error) ([]byte, error) {

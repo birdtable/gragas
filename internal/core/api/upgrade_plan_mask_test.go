@@ -85,7 +85,7 @@ func TestAnUpgradesPlanHidesAListedName(t *testing.T) {
 			[]string{"the lock moves from release 1.0.0 to 1.2.0 of <name>: a minor release"}},
 		"a rule": {upMoved(t, waiversText(t, threeWaivers())), "errors", project.UpgradeRekeyed, []string{
 			"waiver w-1 of <name> for internal/legacy: redundant, and closed: <name> is retired in 1.2.0",
-			"waiver w-2 of <name> for internal/legacy: re-keyed: <name> is <name> in 1.2.0",
+			"waiver w-2 of <name> for internal/legacy: redundant, and closed: <name> is replaced by <name> in 1.2.0",
 		}},
 		"a waiver's path": {upMoved(t, waiversText(t, waived)), madeUpName, project.UpgradeRekeyed,
 			[]string{"waiver w-1 of std.errors.2 for internal/<name>/a.go: redundant, and closed: std.errors.2 is retired in 1.2.0"}},

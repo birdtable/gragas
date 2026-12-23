@@ -1,0 +1,17 @@
+{"description":"Core","dimension_id":"layer","position":1,"tag_id":"core"}
+{"description":"Base","dimension_id":"part","position":1,"tag_id":"base"}
+{"description":"Errors","dimension_id":"concern","position":1,"tag_id":"base.errors"}
+{"description":"Naming","dimension_id":"concern","position":2,"tag_id":"base.naming"}
+{"description":"Targets","dimension_id":"concern","position":3,"tag_id":"base.targets"}
+{"description":"Language","dimension_id":"layer","position":2,"tag_id":"language"}
+{"description":"Go","dimension_id":"part","position":1,"tag_id":"go"}
+{"description":"Errors","dimension_id":"concern","position":1,"tag_id":"go.errors"}
+{"description":"Layout","dimension_id":"concern","position":2,"tag_id":"go.layout"}
+{"description":"Web","dimension_id":"part","position":2,"tag_id":"web"}
+{"description":"Forms","dimension_id":"concern","position":1,"tag_id":"web.forms"}
+{"description":"A program that runs until it is stopped.","dimension_id":"kind","name":"Service","position":1,"tag_id":"kind.service"}
+{"description":"Code other programs import.","dimension_id":"kind","name":"Library","position":2,"tag_id":"kind.library"}
+{"description":"alex","dimension_id":"owner","tag_id":"owner.alex"}
+{"description":"errs","dimension_id":"concern","position":14,"tag_id":"go.errs"}
+{"description":"**/*.go","dimension_id":"path","tag_id":"path.s-1"}
+{"description":"testdata/**","dimension_id":"path","tag_id":"path.s-2"}

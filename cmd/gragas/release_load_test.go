@@ -70,7 +70,7 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	p.Medium = cachedMedium{dir: copied}
 	p.Remote = cachedRemote{sum: sum}
 	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.json", coreapi.ProjectAsk{})
-	if err == nil || !strings.Contains(err.Error(), "no rulebook.yaml here") {
+	if err == nil || !strings.Contains(err.Error(), "no rulebook.json here") {
 		t.Errorf("check in a project pinned to a release = %v, want the copy read through the Tree, saying it holds no rulebook.yaml", err)
 	}
 }

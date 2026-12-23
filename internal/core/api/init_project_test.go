@@ -95,7 +95,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Fatalf("the lock written does not read: %v", err)
 	}
 	if lock.Version != "0.9.0" || lock.Release != "fixture-parent" || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
-		return f.Path == format.RulebookFile && f.Digest == digest.Prefix+digest.Hex([]byte(followed(t)))
+		return f.Path == format.RulebookFile && f.Digest == digest.Prefix+digest.Hex([]byte(releaseJSON(followed(t))))
 	}) {
 		t.Errorf("the lock names %s %s and files %+v", lock.Release, lock.Version, lock.Files)
 	}

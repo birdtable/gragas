@@ -40,7 +40,7 @@ const pairsFolder = "pairs"
 func listed(dir string, entries []model.Entry, release []string) error {
 	layers := map[string]bool{}
 	for _, e := range entries {
-		if rest, under := Below(dir, e.Path); under && !e.Dir && (ruleFile(dir, e.Path) || path.Base(rest) == GuideFile && strings.Count(rest, "/") == 2) {
+		if rest, under := Below(dir, e.Path); under && !e.Dir && (ruleSteps(dir, e.Path) != nil || path.Base(rest) == GuideFile && strings.Count(rest, "/") == 2) {
 			layers[first(rest)] = true
 		}
 	}

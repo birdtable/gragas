@@ -2901,7 +2901,7 @@ func TestEveryToolPathOfTheTaskfileCarriesTheExeSuffix(t *testing.T) {
 // from the settings file and never from a variable. Only the operator's Mac holds the list, so a release on a lent
 // Linux or Windows session is not asked, and must say so rather than fail or pass without a word. It reads the
 // rulebook folder of the pinned release, which pin-check --print answers in the command (a red lookup stops it), never the root, which also holds the
-// testdata books, where more than one rulebook.yaml is not ready.
+// testdata books, where more than one rulebook.json is not ready.
 func namesTaskProblems(section string) []string {
 	const want = "      - cmd: book=$({{.GATE}} pin-check --print) && go run ./cmd/gragas-names -C \"$book/rulebook\"{{if .NAMES_NOT_ASKED}} -not-asked{{end}}\n"
 	var bad []string

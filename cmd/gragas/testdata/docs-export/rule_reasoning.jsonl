@@ -1,1 +1,0 @@
-{"rule_id":"go.errors.1","definition":"A wrapped error still answers errors.Is for its cause.","pros":["The cause is kept for the caller."],"cons":["The text grows with each wrap."]}

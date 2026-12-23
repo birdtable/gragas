@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	// exportFixture is the table rulebook the export goldens are made from, and
-	// the folder of the rows and the navigation already held for it.
+	// exportFixture holds the rows and the navigation already held for the
+	// export goldens' rulebook, which is in exportBook.
 	exportFixture = "../../cmd/gragas/testdata/docs-export"
+	exportBook    = exportFixture + "/book"
 	// exportGoldens holds every other file of the export, the manifest among them.
 	exportGoldens  = "testdata/docs-export"
 	exportManifest = "rendering-manifest.json"
@@ -43,24 +44,9 @@ func committedExport(name string) string {
 // Reason: the manifest is written only by the command's own write.
 func TestTheDocsExportOfTheFixtureIsTheGoldens(t *testing.T) {
 	t.Parallel()
-	tables, err := filepath.Glob(filepath.Join(filepath.FromSlash(exportFixture), "*.jsonl"))
-	if err != nil || len(tables) == 0 {
-		t.Fatalf("no tables in %s: %v", exportFixture, err)
-	}
-	files := map[string]string{}
-	for _, table := range tables {
-		files[filepath.Base(table)] = read(t, "", table)
-	}
-	pairs, err := filepath.Glob(filepath.Join(filepath.FromSlash(exportFixture), "pairs", "*", "*", "*"))
-	if err != nil || len(pairs) == 0 {
-		t.Fatalf("no pairs in %s: %v", exportFixture, err)
-	}
-	for _, pair := range pairs {
-		name, err := filepath.Rel(filepath.FromSlash(exportFixture), pair)
-		if err != nil {
-			t.Fatal(err)
-		}
-		files[filepath.ToSlash(name)] = read(t, "", pair)
+	files := tree(t, filepath.FromSlash(exportBook))
+	if len(files) == 0 {
+		t.Fatalf("no book in %s", exportBook)
 	}
 	dir := t.TempDir()
 	put(t, dir, files)

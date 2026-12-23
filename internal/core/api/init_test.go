@@ -52,7 +52,7 @@ func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out := newInit(t, w, root, initForm()).Apply(t.Context(), "")
-	if out.Word != model.Done || out.Nothing || len(out.Changes) != 6 {
+	if out.Word != model.Done || out.Nothing || len(out.Changes) != 7 {
 		t.Fatalf("outcome = %+v", out)
 	}
 	plan := string(out.Plan.Digest)
@@ -154,7 +154,7 @@ func TestInitDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out, ok := newInit(t, w, root, initForm()).Preview(t.Context())
-	if !ok || len(out.Plan.Files) != 5 || out.Plan.Digest == "" {
+	if !ok || len(out.Plan.Files) != 6 || out.Plan.Digest == "" {
 		t.Fatalf("preview = %+v, ok %v", out, ok)
 	}
 	if _, there := w.File(root, "rulebook.json"); there {

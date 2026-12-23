@@ -32,11 +32,19 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	if err != nil || len(tables) == 0 {
 		t.Fatalf("the fixture's tables: %v (%v)", tables, err)
 	}
+	rules, err := filepath.Glob(filepath.Join(release, "*", "*", "rules", "*.jsonl"))
+	if err != nil || len(rules) == 0 {
+		t.Fatalf("the fixture's rule files: %v (%v)", rules, err)
+	}
 	// that each digest is its file's is held below, by the file edited
-	for _, at := range tables {
-		entry := `"digest":"sha256:[0-9a-f]{64}","path":"` + regexp.QuoteMeta(filepath.Base(at)) + `"`
+	for _, at := range append(tables, rules...) {
+		name, err := filepath.Rel(release, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry := `"digest":"sha256:[0-9a-f]{64}","path":"` + regexp.QuoteMeta(filepath.ToSlash(name)) + `"`
 		if !regexp.MustCompile(entry).MatchString(lock) {
-			t.Errorf("the lock holds no digest for %s:\n%s", filepath.Base(at), lock)
+			t.Errorf("the lock holds no digest for %s:\n%s", name, lock)
 		}
 	}
 	if code, said := run("explain", "go.errors.1"); code != 0 || !strings.Contains(said, "A returned error is handled or passed on.") {
@@ -67,7 +75,7 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	if err := os.CopyFS(next, os.DirFS(release)); err != nil {
 		t.Fatal(err)
 	}
-	writeIn(t, next, "rulebook.jsonl", strings.Replace(readIn(t, next, "rulebook.jsonl"), `"version":"1.0.0"`, `"version":"1.1.0"`, 1))
+	edit(t, next, "rulebook.json", `"version": "1.0.0"`, `"version": "1.1.0"`)
 	pin := strings.Replace(readIn(t, dir, ".gragas/pin.json"), `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
 	writeIn(t, dir, ".gragas/pin.json", strings.Replace(pin, hash, wrong, 1))
 	_, said = run("fetch", "--apply")
@@ -79,7 +87,7 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	}
 	writeIn(t, dir, ".gragas/pin.json", strings.Replace(pin, hash, moved, 1))
 	code, said := run("explain", "go.errors.1")
-	if code == 0 || !strings.Contains(said, "rules.jsonl has the digest") || !strings.Contains(said, "lock holds") || strings.Contains(said, "ignored") {
+	if code == 0 || !strings.Contains(said, "rules/errors.jsonl has the digest") || !strings.Contains(said, "lock holds") || strings.Contains(said, "ignored") {
 		t.Errorf("gragas explain over an edited table: exit %d\n%s", code, said)
 	}
 }

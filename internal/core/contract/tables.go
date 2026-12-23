@@ -142,11 +142,11 @@ func tagRelations() ddl.Table {
 }
 
 // tagTerms are the words a search for a tag also matches: free text, one row a
-// word.
+// word. No file of a rulebook's folder fills the table.
 func tagTerms() ddl.Table {
 	return ddl.Table{
 		Name:    "tag_terms",
-		Comment: "tag_terms are the words a search for a tag also matches: free text, one row a word.",
+		Comment: "tag_terms are the words a search for a tag also matches: free text, one row a word. No file of a rulebook's folder fills it.",
 		Columns: []ddl.Column{
 			{Name: "tag_id", Type: ddl.Text, Comment: "the tag the word finds"},
 			required("term", "the word"),

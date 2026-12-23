@@ -41,7 +41,6 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | `part.concern.number`. Frozen at birth and never reused: a rule that moves or goes away is retired with `replaced_by`, and the id stays. Never starts with `gragas`, the word the engine's own check ids start with, whatever the rule's status (see [structure](structure.md)) |
-| `aliases` | no | Ids the rule had before it was renumbered. Never starts with `gragas`, as for `id` |
 | `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
 | `strength` | yes | `must`, `should` or `may` |
 | `status` | yes | `proposed`, `trial`, `active` or `retired`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a field |

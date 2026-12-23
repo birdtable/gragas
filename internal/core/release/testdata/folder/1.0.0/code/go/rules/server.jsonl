@@ -1,0 +1,1 @@
+{"id":"go.server.1","statement":"A server sets a timeout for reading a request.","strength":"should","status":"active","origin":"authored","scopes":["http-servers"],"tags":["go","go.server"],"reasoning":{"definition":"A server without a read timeout holds a connection for ever.","pros":["a slow caller cannot hold the server"],"cons":[]}}

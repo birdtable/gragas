@@ -1,0 +1,19 @@
+{
+  "contract": 3,
+  "contribution": "open",
+  "decision_required": false,
+  "checker_second_reviewer": false,
+  "docs_url": "https://example.com/fixture-base/",
+  "explorer_url": "https://example.org/fixture-base/explorer/",
+  "kind": "base",
+  "language": "en",
+  "licence_rules": "CC-BY-4.0",
+  "name": "fixture-base",
+  "reasoning_words": 0,
+  "review_days": 90,
+  "rule_file_dimensions": [],
+  "statement_words": 0,
+  "trial_releases": 1,
+  "version": "1.0.0",
+  "guides": [{"part": "errors", "source_id": "wrapping", "title": "Errors in Go", "tags": []}]
+}

@@ -154,7 +154,7 @@ func TestARefusedLineOfAJoinedFileIsSaidInItsOwnFile(t *testing.T) {
 	in := parentsData(db, data)
 	in.handed = map[string]model.StoreFile{"parents.jsonl": {Name: "parents.jsonl", Data: data, From: from}}
 	err := loadTwice(t.Context(), in, load.Bulk, load.Lines)
-	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `the file "b/two.jsonl": line 2 was not loaded`) {
+	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `the file "b/two.jsonl": the store refuses what it was handed: line 2 was not loaded`) {
 		t.Errorf("err %v, want line 2 of b/two.jsonl", err)
 	}
 	ends := []byte(strings.Replace(string(parents(6, 0)), `"p4"}`+"\n", `"p4"}`+"\r\n", 1))

@@ -1,0 +1,1 @@
+{"id":"go.errs.1","statement":"Wrap an error with what was being done.","strength":"must","status":"retired","replaced_by":"go.errors.1","origin":"authored","tags":["go","go.errs"]}

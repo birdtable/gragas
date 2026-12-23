@@ -55,6 +55,7 @@ func unmaskedPlaces() map[string]string {
 		"internal/core/api.PlanRelease: loads a book with no names list":           whyNoMessage,
 		"internal/core/api.bookAsRead: coreapi.BookReport with no say":             whyGivenLater,
 		"internal/core/api.loadTableBook: coreapi.BookReport with no say":          whyGivenLater,
+		"internal/core/api.refusedBook: coreapi.BookReport with no say":            whyOnError,
 		"cmd/gragas.callsOf: main.hostCalls with no say":                           whyGivenLater,
 		"cmd/gragas-names.load: coreapi.BookReport with no say":                    whyOnError,
 		"internal/core/api.proveBook: coreapi.BookReport with no say":              whyOnError,

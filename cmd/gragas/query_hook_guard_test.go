@@ -3,8 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,11 +27,7 @@ func TestAHooksPrintedAnswerIsHeldToTheSizeGuard(t *testing.T) {
 		{"book/rules.jsonl", `{"rule_id":"go.a.%","statement":"Say <which> & \"why\" of the case numbered %.","strength":"must","status":"active","origin":"authored"}`},
 		{"book/rule_sources.jsonl", `{"rule_id":"go.a.%","source_id":"s1","backs":"statement","n":1}`},
 	} {
-		had, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f.path)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		more[f.path] = string(had)
+		more[f.path] = readIn(t, dir, f.path)
 		for i := range 30 {
 			more[f.path] += strings.ReplaceAll(f.row, "%", strconv.Itoa(i+10)) + "\n"
 		}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -313,15 +314,33 @@ func judgeListing(dir string, read, all []model.Entry, release []string) error {
 const ruleLinesFile = "rule_lines.jsonl"
 
 func ruleFile(dir, p string) bool {
+	steps := ruleSteps(dir, p)
+	if steps == nil {
+		return false
+	}
+	concern := strings.TrimSuffix(steps[3], ".jsonl")
+	return !slices.ContainsFunc([]string{steps[0], steps[1], concern}, func(s string) bool { return !ruleSlug.MatchString(s) })
+}
+
+// ruleSlug is the form of the layer, the part and the concern a rule file's
+// path names, so that the path reads as one word wherever it is printed.
+var ruleSlug = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+// ruleSteps are the four steps of p under dir where it lies where a rule file
+// does, whatever its names, and nil elsewhere.
+func ruleSteps(dir, p string) []string {
 	if dir != "" && dir != "." {
 		rest, under := strings.CutPrefix(p, dir+"/")
 		if !under {
-			return false
+			return nil
 		}
 		p = rest
 	}
 	steps := strings.Split(p, "/")
-	return len(steps) == 4 && steps[2] == "rules" && path.Ext(steps[3]) == ".jsonl"
+	if len(steps) != 4 || steps[2] != "rules" || path.Ext(steps[3]) != ".jsonl" {
+		return nil
+	}
+	return steps
 }
 
 // ruleIndex is the rules read so far, in id order, and where each is.

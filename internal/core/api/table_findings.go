@@ -174,7 +174,8 @@ func refusedTables(dir string, files []model.StoreFile, sites map[string]format.
 			out = append(out, tableFinding("", at.File, at.Line, fmt.Sprintf("the check %q found this row: %s", b.Check, model.ShownRow(row)), ""))
 		}
 		if b.More > 0 && data[name] == nil {
-			out = append(out, model.Finding{Entity: TablesEntity, Msg: fmt.Sprintf("the check %q found %d more rows", b.Check, b.More)})
+			// no table file holds these rows: the rulebook's folder is what is said
+			out = append(out, model.Finding{Entity: TablesEntity, File: dir, Msg: fmt.Sprintf("the check %q found %d more rows", b.Check, b.More)})
 		} else if b.More > 0 {
 			out = append(out, tableFinding(dir, name, 0, fmt.Sprintf("the check %q found %d more rows", b.Check, b.More), ""))
 		}

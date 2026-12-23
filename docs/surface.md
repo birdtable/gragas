@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:26c869691c19c117593673b5352c666d1c3d04a2a060dc6623bb2444eecf8320`
+Listing digest: `sha256:151335f0f33fd7e7daa7c1a297bfb3e8d107988745cf2cfcfe88574adde0d7c9`
 
-Listing sum: `9d1e35ad85213ec193cc42f6b4442df96f3699c05c30981136a1583b099f00c3`
+Listing sum: `9bfb8ee9946620832fbfe018691e34ff7974d5b8dcd01188bdeebfc54c4b7e98`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `9d1e35ad85213ec193cc42f6b4442df96f3699c05c30981136a1583b099f00c3`
 
 ## internal/model
 
-963 exported names.
+965 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -500,6 +500,7 @@ Listing sum: `9d1e35ad85213ec193cc42f6b4442df96f3699c05c30981136a1583b099f00c3`
 - `Fields` (type) **internal**: `` struct{Key string `json:"key,omitempty"`; Message string `json:"message,omitempty"`; Path string `json:"path,omitempty"`; Line string `json:"line,omitempty"`; Column string `json:"column,omitempty"`; Severity string `json:"severity,omitempty"`; URL string `json:"url,omitempty"`} `` - Fields is where each named field is in one diagnostic of a JSON document, each a JSON pointer from the diagnostic, "" for a field it does not have.
 - `File` (type) **internal**: `struct{Path string; Data []byte}` - File is one file's path and whole content, for a port that is handed files: the fixtures a sandbox places, the schemas a schema port is given.
 - `FileKept` (type) **internal**: `struct{Path string; At string; Existed bool; Before string; After string}` - FileKept is one file of a run: where its old bytes are kept, and its SHA-256 either side of the run, in lower-case hex.
+- `FileLines` (type) **internal**: `struct{Path string; Lines int}` - FileLines is how many lines of a joined StoreFile one file gave it, and the file's path under the rulebook's folder.
 - `FileRead` (type) **internal**: `` struct{Config string `json:"config"`; Dirs string `json:"dirs"`; Ext []string `json:"ext"`} `` - FileRead is a config read of a tool that prints no effective config and keeps each entry in a file of its own, in folders its project config names ast-grep's rule files, which ruleDirs of sgconfig.yml names.
 - `FileRun` (type) **internal**: `struct{ID string; Outcome string; Began int64; Extra []byte; Kept []FileKept}` - FileRun is one run of writes as the file journal holds it.
 - `FileSetRow` (type) **internal**: `` struct{Rule string `json:"rule"`; In string `json:"in"`; Folders int `json:"folders"`} `` - FileSetRow is one set the project check judged, and how many folders its glob matched: none is a set that held nothing.
@@ -1053,7 +1054,8 @@ Listing sum: `9d1e35ad85213ec193cc42f6b4442df96f3699c05c30981136a1583b099f00c3`
 - `StatusWarningKind` (type) **internal**: `string` - StatusWarningKind is what a warning of status is about.
 - `Statuses` (func) **internal**: `func() []Status` - Statuses is the closed set.
 - `StepsOf` (func) **internal**: `func(err error) []string` - StepsOf is the lines to type that err carries and its words leave out: the steps of a fix that takes two or more, nil for any other error.
-- `StoreFile` (type) **internal**: `struct{Name string; Data []byte}` - StoreFile is one file of a rulebook as the store takes it: its name, which says which file a refusal is about and, as its base name before ".jsonl", the table its lines are rows of, and its bytes.
+- `StoreFile` (type) **internal**: `struct{Name string; Data []byte; From []FileLines}` - StoreFile is one file of a rulebook as the store takes it: its name, which says which file a refusal is about and, as its base name before ".jsonl", the table its lines are rows of, and its bytes.
+- `StoreFile.Place` (method) **internal**: `func(n int) (string, int)` - Place is the file and the line that line n of f, counted from 1, stands on.
 - `StoreRows` (type) **internal**: `struct{Columns []string; Rows [][]any}` - StoreRows is what a read of the store answers: the names of the columns, and each row's cells in their order.
 - `StoreRows.Check` (method) **internal**: `func() error` - Check answers nil when every row has a cell for each column and every cell is nil, a string, an int64, a float64 or a bool; otherwise an error naming the first row and cell that is not, and its type.
 - `StoredRule` (type) **internal**: `` struct{RuleID RuleID `json:"rule_id"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Origin Origin `json:"origin"`; ReplacedBy *RuleID `json:"replaced_by_rule_id"`; ReviewBy *string `json:"review_by,omitempty"`; ZeroBy *string `json:"zero_by,omitempty"`} `` - StoredRule is one row of the rules table, the row a rule is in the published tables: its id, its statement and strength, where it is in its life, and where it came from.
@@ -2467,3 +2469,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ec21c77d739f0b4e0fcd12af325fe2be188aa5fb2b66570ee43bf1610c6fb636` The join of the signs that show a part to the changes of the new rulebook format. Internal.
 - step `53e857091b8777b1cfc71ca6161d3a855c7b50b8237a325cb67b77da97b90af8` link.JoinOptions, the options of several bindings of one entry as one. Internal.
 - step `f323f60261de01a02bc48026a4be5a4b9986ffeb5441cdc3c7045b27d1417602` The joins of the new rulebook format: contract 3.0, the load query list and the store seeding of the testing port, the joined options and the signs of parts. Experimental.
+- step `fedd593c0f44e1c19bf39d21b4da07060a3e3bf8809f7977874d678a42ac7dd5` model.StoreFile gains From and Place, with model.FileLines: which file and line a line of a joined table stands on. Experimental.

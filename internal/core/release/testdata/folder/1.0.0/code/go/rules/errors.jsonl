@@ -1,0 +1,1 @@
+{"id":"go.errors.1","statement":"A returned error is handled or passed on.","strength":"must","status":"active","origin":"authored","scopes":["go-files"],"tags":["go","go.errors"],"reasoning":{"definition":"An error result is checked, or returned to the caller.","pros":["a failure is seen where it happens"],"cons":[]}}

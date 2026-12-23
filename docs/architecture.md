@@ -258,7 +258,6 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `bindings/` | a rulebook | a folder of the rulebook the engine works on |
 | `proof/grid.json` | a rulebook | a file of the rulebook the engine works on |
 | `release/` | a rulebook | retired: the layout of older releases; a release that has the folder is refused |
-| `bundle.json` | a rulebook | a file of the rulebook's release folder |
 | `changelog.json` | a rulebook | a file of the rulebook's release folder |
 | `health.json` | a rulebook | a file of the rulebook's release folder |
 | `proof.json` | a rulebook | a file of the rulebook's release folder |
