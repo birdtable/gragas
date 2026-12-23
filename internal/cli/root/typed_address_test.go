@@ -39,6 +39,7 @@ func needed() map[string][]string {
 	return map[string][]string{
 		"rule new":    {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
 		"rule demote": {"--reason", "It is not ready."},
+		"rule retire": {"--reason", "It is not ready."},
 	}
 }
 

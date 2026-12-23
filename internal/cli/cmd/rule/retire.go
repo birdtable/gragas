@@ -26,6 +26,11 @@ it records.
 		Annotations: map[string]string{"writes": "with --apply"},
 	}
 	c.RunE = func(cmd *cobra.Command, args []string) error {
+		// An empty value that was typed is refused as a blank one is: read
+		// as none, a script's empty variable would retire the rule unsaid.
+		if reason == "" && cmd.Flags().Changed("reason") {
+			reason = " "
+		}
 		return s.Exit(s.RuleRetire(cmd.Context(), cmd, model.RetireStoredRule{ID: model.RuleID(args[0]), ReplacedBy: model.RuleID(by), Reason: reason}))
 	}
 	f := c.Flags()

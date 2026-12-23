@@ -409,7 +409,8 @@ func TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing(t *testing.T) {
 
 // TestARetirementKeepsItsReason: rule retire keeps --reason in the command its
 // history line records, as rule demote does, and with none records the command
-// as before; --json says the same words.
+// as before; --json says the same words. A typed reason that is empty or blank
+// is refused and writes nothing.
 //
 // Risk: why a rule was retired stands in a commit alone, or an entry of a run
 // with no reason changes.
@@ -438,6 +439,19 @@ func TestARetirementKeepsItsReason(t *testing.T) {
 			told := out.String()
 			if said := strings.Contains(told, "no source holds"); said != (tc.args != nil) || !strings.Contains(told, "go.style.1") {
 				t.Errorf("--json says the reason %v:\n%s", said, told)
+			}
+		})
+	}
+	for name, typed := range map[string]string{"empty": "", "blank": "  "} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := ruleStoreRun(t, "retire", "go.style.1", "--reason", typed, "--apply")
+			code := j.run()
+			if told := j.told(); code == 0 || !strings.Contains(told, "a retirement's reason is on one line") {
+				t.Errorf("exit %d: %s", code, told)
+			}
+			if got := j.file("history.jsonl"); strings.Contains(got, "rule retire") {
+				t.Errorf("history.jsonl is %s", got)
 			}
 		})
 	}
