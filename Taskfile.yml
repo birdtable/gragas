@@ -1736,7 +1736,7 @@ tasks:
     cmds:
       # One package a command, one after another: side by side on a hosted Windows runner, all three went over their time.
       - for: {var: HEAVY}
-        cmd: go test -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}
+        cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}"
         timeout: 30m
 
   release-guard:

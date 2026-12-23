@@ -80,10 +80,25 @@ func armed(code *os.File, h exit.Held, environ []string, setenv Setenv, stderr i
 		err = errors.New("the block returned with no error, and the tool did not run")
 	}
 	if errors.Is(err, sandbox.ErrNoBlock) {
+		if !errors.Is(err, sandbox.ErrNoSystem) {
+			err = fmt.Errorf("%w; %s; %s", err, insideAnother, nullDevice)
+		}
 		return answer(code, stderr, exit.HeldNoBlock, err)
 	}
 	return answer(code, stderr, exit.HeldNotStarted, err)
 }
+
+// insideAnother follows the reason a system that gives the block did not set
+// it: a system may set no second block inside one of another go-proc, as
+// inside a sandboxed step of another gragas, and its own words don't name
+// the block around it. The run stays refused: no step is run without its block.
+const insideAnother = "one cause can be a block already set around gragas, as in a sandboxed step of another version: run gragas outside it"
+
+// nullDevice follows insideAnother: go-proc sets no block where the null device
+// is not the system's own. Its error's type doesn't tell that cause from
+// another, so the line names it as one. It is short, since the parent clips the
+// child's line.
+const nullDevice = "another is a " + os.DevNull + " that is missing, a file, a link or another device"
 
 // absClean is whether p is an absolute path in this system's clean form,
 // the one form the held argv takes.

@@ -93,7 +93,7 @@ func (b *bound) cacheEnv(id string) (stepCache, error) {
 	apart := []string{filepath.FromSlash(string(b.scope.Root)), filepath.FromSlash(made(b.scope.Scratch))}
 	cache := filepath.FromSlash(b.t.cfg.Cache)
 	what := "the tools cache " + hosttrust.Quote(b.t.cfg.Cache) + ": "
-	tools, err := cacheTools(cache, hosttrust.Who{Mounts: b.t.cfg.Mounts, Apart: apart})
+	tools, cache, err := cacheTools(cache, hosttrust.Who{Mounts: b.t.cfg.Mounts, Apart: apart})
 	if err != nil {
 		return stepCache{}, cacheRefusal(what, err)
 	}
@@ -117,23 +117,26 @@ func cacheSubject() hosttrust.Subject {
 // who and opened, or made private, by Private, then the Cache's own name made
 // or opened below it by handle, so a link at that name is refused
 // (ErrOutside), and walked as a name once there, so the project itself is
-// refused too.
-func cacheTools(cache string, who hosttrust.Who) (*os.Root, error) {
+// refused too. The walk's answer, the Cache with no link left in it, is what
+// every folder below it is then named by: the step's variables and the block's
+// grants take that one path, since go-proc's block takes a read-write folder
+// by its real path alone.
+func cacheTools(cache string, who hosttrust.Who) (tools *os.Root, real string, err error) {
 	above, err := hosttrust.Private(filepath.Dir(cache), cacheSubject(), who)
 	if err != nil {
-		return nil, fmt.Errorf("trust private: %w", err)
+		return nil, "", fmt.Errorf("trust private: %w", err)
 	}
-	tools, err := confine.MkdirPrivate(above, filepath.Base(cache))
+	tools, err = confine.MkdirPrivate(above, filepath.Base(cache))
 	if err = errors.Join(err, above.Close()); err != nil {
 		if tools != nil {
 			err = errors.Join(err, tools.Close())
 		}
-		return nil, err
+		return nil, "", err
 	}
-	if _, err := hosttrust.Walk(cacheSubject(), cache, who); err != nil {
-		return nil, errors.Join(err, tools.Close())
+	if real, err = hosttrust.Walk(cacheSubject(), cache, who); err != nil {
+		return nil, "", errors.Join(err, tools.Close())
 	}
-	return tools, nil
+	return tools, real, nil
 }
 
 // cacheFolders makes or opens the key folder below tools, the root of the

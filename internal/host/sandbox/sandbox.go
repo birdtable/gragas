@@ -247,18 +247,25 @@ func (s *Sandbox) Release(sc model.Scratch) (err error) {
 		return refused("the zero scratch folder names no folder, so nothing is removed")
 	}
 	dir := filepath.FromSlash(sc.Dir)
-	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || filepath.Dir(dir) != s.basePath() || !strings.HasPrefix(filepath.Base(dir), prefix) {
-		return refused(fmt.Sprintf("%q is no scratch folder this adapter makes, so nothing is removed", sc.Dir))
+	foreign := refused(fmt.Sprintf("%q is no scratch folder this adapter makes, so nothing is removed", sc.Dir))
+	if !filepath.IsAbs(dir) || filepath.Clean(dir) != dir || !strings.HasPrefix(filepath.Base(dir), prefix) {
+		return foreign
 	}
 	name := filepath.Base(dir)
 	base, err := s.base(false)
 	if errors.Is(err, fs.ErrNotExist) {
+		if at, rerr := confine.Resolve(s.basePath()); rerr != nil || filepath.Dir(dir) != at {
+			return errors.Join(foreign, rerr)
+		}
 		if err := s.let(name).Release(); err != nil {
 			return fmt.Errorf("release lock: %w", err)
 		}
 		return nil
 	} else if err != nil {
 		return err
+	}
+	if filepath.Dir(dir) != base {
+		return foreign
 	}
 	root, err := s.held(base)
 	if err != nil {
@@ -474,7 +481,8 @@ func inside(p string) error {
 	return nil
 }
 
-// basePath is the folder the scratch folders are made in.
+// basePath is the folder the scratch folders are made in, as the setting
+// names it; base answers its real path.
 func (s *Sandbox) basePath() string { return filepath.Join(filepath.Clean(s.cfg.Dir), Folder) }
 
 // base is basePath, made first when made is set. It must be a folder and
@@ -491,6 +499,11 @@ func (s *Sandbox) basePath() string { return filepath.Join(filepath.Clean(s.cfg.
 // junction the base's open and its Lstat both follow. With every folder
 // above it trusted, neither swap is open to another account, so the base's
 // Lstat-then-open needs nothing more.
+//
+// It answers the base by its real path, below the cache folder as the walk
+// answers it, with no link left in it: the one name of a scratch folder, which
+// a run's program is started in, its block is granted and Release takes back.
+// go-proc's block takes a read-write folder by its real path alone.
 func (s *Sandbox) base(made bool) (string, error) {
 	base := s.basePath()
 	if made {
@@ -498,9 +511,11 @@ func (s *Sandbox) base(made bool) (string, error) {
 			return "", err
 		}
 	}
-	if err := s.cache(); err != nil {
+	dir, err := s.cache()
+	if err != nil {
 		return "", err
 	}
+	base = filepath.Join(dir, Folder)
 	fi, err := os.Lstat(base)
 	switch {
 	case err != nil:
@@ -517,7 +532,7 @@ func (s *Sandbox) base(made bool) (string, error) {
 }
 
 // cache walks the cache folder the base is made in, and every folder up to
-// the root, as host/trust's walk does a program's: links
+// the root, as host/trust's walk does a program's, and answers its real path: links
 // followed, each name judged by its owner and who else may write it, the
 // configured mounts as its Who.Mounts. A cache folder that is not there
 // answers the read's error, which matches fs.ErrNotExist, so Release and
@@ -531,7 +546,7 @@ func (s *Sandbox) base(made bool) (string, error) {
 // hands go-files the admin group for a package manager's folders,
 // and an admin is root by sudo, so a cache folder its group
 // may write is refused for every group but that one.
-func (s *Sandbox) cache() error { return s.walk(filepath.Clean(s.cfg.Dir)) }
+func (s *Sandbox) cache() (string, error) { return s.walk(filepath.Clean(s.cfg.Dir)) }
 
 // cacheSubject names the cache folder in the walks of cache and make.
 func cacheSubject() hosttrust.Subject {
@@ -542,10 +557,10 @@ func cacheSubject() hosttrust.Subject {
 }
 
 // walk is cache's walk of the cache folder at, refused by its name.
-func (s *Sandbox) walk(at string) error {
+func (s *Sandbox) walk(at string) (string, error) {
 	dir := filepath.Clean(s.cfg.Dir)
-	_, err := hosttrust.Walk(cacheSubject(), at, hosttrust.Who{Mounts: s.cfg.Mounts})
-	return untrusted(dir, err)
+	real, err := hosttrust.Walk(cacheSubject(), at, hosttrust.Who{Mounts: s.cfg.Mounts})
+	return real, untrusted(dir, err)
 }
 
 // untrusted is the refusal of the cache folder dir that the walk refused
