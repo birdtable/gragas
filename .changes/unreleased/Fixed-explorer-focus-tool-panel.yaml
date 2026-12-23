@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  Closing a tool's panel puts the keyboard back on the button that opened it. It
+  fell back to the start of the page.
+time: 2026-12-23T04:37:00Z
