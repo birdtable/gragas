@@ -946,3 +946,5 @@ changes:
     reason: "The joins of the new rulebook format: contract 3.0, the load query list and the store seeding of the testing port, the joined options and the signs of parts. Experimental."
   - step: "fedd593c0f44e1c19bf39d21b4da07060a3e3bf8809f7977874d678a42ac7dd5"
     reason: "model.StoreFile gains From and Place, with model.FileLines: which file and line a line of a joined table stands on. Experimental."
+  - step: "d94902964b04cadb463cd44c33cfb7ff7d10ac2f8d3e58cbe81a958d4081246f"
+    reason: "model.RulebookIdentity gains NoGeneratedPresets (the key presets_in_tree) and model.RulebookCheck NoPresetsKept: a rulebook whose release makes the generated presets keeps none in its tree. Internal."

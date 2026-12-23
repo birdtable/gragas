@@ -23,6 +23,9 @@ const (
 	// PresetDropped is a placed file the lock holds and its release places no
 	// more. First says what --apply does to it.
 	PresetDropped PresetState = "dropped"
+	// PresetUnwanted is a generated preset that lies in the tree of a
+	// rulebook that keeps none.
+	PresetUnwanted PresetState = "unwanted"
 )
 
 // A PresetFileState is one file of the answer. First says, of a file that
@@ -45,6 +48,9 @@ type PresetReport struct {
 	HandWritten []string          `json:"hand_written,omitempty"`
 	// Notes say what of the upstream lists is not written, and why.
 	Notes []string `json:"notes,omitempty"`
+	// NoneKept says the rulebook keeps no generated preset in its tree
+	// (presets_in_tree is false): none is compared or written.
+	NoneKept bool `json:"none_kept,omitempty"`
 	// lists and listNotes are what ReadUpstreamLists read, for the change that
 	// writes them.
 	lists     []PresetFile
@@ -82,7 +88,7 @@ func MaskPreset(owned port.Owned, namesFile string, rep PresetReport, version st
 	if err != nil {
 		return PresetReport{}, "", err
 	}
-	out := PresetReport{Files: slices.Clone(rep.Files), Compared: rep.Compared, Owned: slices.Clone(rep.Owned),
+	out := PresetReport{Files: slices.Clone(rep.Files), Compared: rep.Compared, NoneKept: rep.NoneKept, Owned: slices.Clone(rep.Owned),
 		HandWritten: slices.Clone(rep.HandWritten), Notes: eachSaid(rep.listNotes, say)}
 	for i, f := range out.Files {
 		out.Files[i].Path, out.Files[i].Tool = saidBy("/", f.Path, say), say(f.Tool)
