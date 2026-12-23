@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -26,6 +27,18 @@ func changeMap(data []byte) (*ordered.Map, error) {
 		return nil, fmt.Errorf("not a mapping")
 	}
 	return m, nil
+}
+
+// scalarText is the text of a time as written, quoted or not, and "" for any
+// other value.
+func scalarText(v any) string {
+	switch v := v.(type) {
+	case string:
+		return v
+	case ordered.Timestamp:
+		return string(v)
+	}
+	return ""
 }
 
 // unreadEntries says what is wrong with each entry of .changes/unreleased, by
@@ -86,6 +99,10 @@ func unreadEntries(repo fs.FS) ([]string, error) {
 		if strings.TrimSpace(entry.Str("body")) == "" {
 			bad("the body is empty or is not text")
 		}
+		at, _ := entry.Get("time")
+		if _, err := time.Parse(time.RFC3339, scalarText(at)); err != nil {
+			bad("the time is missing or is no RFC 3339 time, as 2026-01-02T15:04:05Z")
+		}
 	}
 	return out, nil
 }
@@ -103,21 +120,26 @@ func TestEveryChangeEntryCanBeRead(t *testing.T) {
 	}
 
 	config := &fstest.MapFile{Data: []byte("kinds:\n  - label: Fixed\n")}
-	for _, plant := range []struct{ name, entry, want string }{
-		{"an unquoted colon", "kind: Fixed\nbody: a word: and more\n", "double quotes"},
-		{"an unknown kind", "kind: Mended\nbody: words\n", `the kind "Mended"`},
-		{"an empty body", "kind: Fixed\nbody: \"\"\n", "the body is empty"},
-		{"an unknown key", "kind: Fixed\nbody: words\nbdoy: words\n", `no key "bdoy"`},
-		{"a key twice", "kind: Fixed\nbody: words\nbody: more\n", "written twice"},
+	const at = "time: 2026-01-02T15:04:05.5Z\n"
+	for _, plant := range []struct{ file, name, entry, want string }{
+		{"made.yaml", "an unquoted colon", "kind: Fixed\nbody: a word: and more\n" + at, "double quotes"},
+		{"made.yaml", "an unknown kind", "kind: Mended\nbody: words\n" + at, `the kind "Mended"`},
+		{"made.yaml", "an empty body", "kind: Fixed\nbody: \"\"\n" + at, "the body is empty"},
+		{"made.yaml", "an unknown key", "kind: Fixed\nbody: words\nbdoy: words\n" + at, `no key "bdoy"`},
+		{"made.yaml", "a key twice", "kind: Fixed\nbody: words\nbody: more\n" + at, "written twice"},
+		{"made.yaml", "no time", "kind: Fixed\nbody: words\n", "RFC 3339"},
+		{"made.yaml", "a time with no clock", "kind: Fixed\nbody: words\ntime: 2026-01-02\n", "RFC 3339"},
+		{"made.yml", "another extension", "kind: Fixed\nbody: words\n" + at, "no file but a .yaml one"},
 	} {
+		name := ".changes/unreleased/" + plant.file
 		got, err := unreadEntries(fstest.MapFS{
-			".changie.yaml":                 config,
-			".changes/unreleased/made.yaml": {Data: []byte(plant.entry)},
+			".changie.yaml": config,
+			name:            {Data: []byte(plant.entry)},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(got) != 1 || !strings.HasPrefix(got[0], ".changes/unreleased/made.yaml: ") || !strings.Contains(got[0], plant.want) {
+		if len(got) != 1 || !strings.HasPrefix(got[0], name+": ") || !strings.Contains(got[0], plant.want) {
 			t.Errorf("%s: got %q, want one red with %q", plant.name, got, plant.want)
 		}
 	}
