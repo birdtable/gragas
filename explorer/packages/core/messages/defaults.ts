@@ -170,7 +170,7 @@ export const defaultMessages = {
   "health.set.own": "Its own rules",
   "health.set.resolved": "The resolved chain",
   "health.tiles": "The seven numbers",
-  "health.label.rules-held": "Rules held",
+  "health.label.rules-held": "Rules bound to a tool",
   "health.label.entries-explained": "Entries explained",
   "health.label.proof-pass-rate": "Proof pass rate",
   "health.label.completeness": "Completeness",
@@ -217,10 +217,10 @@ export const defaultMessages = {
 
   // The coverage view: rules to entries and entries to rules.
   "coverage.question":
-    "Rules to entries and entries to rules: what is held, what explains nothing, what is planned?",
+    "Rules to entries and entries to rules: what is bound to a tool, what explains nothing, what is planned?",
   "coverage.ratios": "The two ratios",
   "coverage.no-part": "No part has the short {part} in this rulebook.",
-  "coverage.held": "Rules held",
+  "coverage.held": "Rules bound to a tool",
   "coverage.held.of": "{n} of {m} live rules have an entry",
   "coverage.explained": "Entries explained",
   "coverage.explained.of": "{n} of {m} entries trace to a rule",
@@ -229,7 +229,7 @@ export const defaultMessages = {
   "coverage.by-part": "By part and layer",
   "coverage.by-tool": "By tool",
   "coverage.part.row": "{name} ({layer})",
-  "coverage.rules-held": "held {n} of {m}",
+  "coverage.rules-held": "bound {n} of {m}",
   "coverage.entries-traced": "traced {n} of {m}",
   "coverage.tool.row": "{tool}: traced {n} of {m}",
   "coverage.upstream": "Upstream set: {rulebook} {version}",
@@ -332,7 +332,7 @@ export const defaultMessages = {
 
   // The rule view (gragas#2396): one rule, its panels and the terms it uses.
   "rule.question":
-    "What does this rule say, why, how is it held, and how did it get here?",
+    "What does this rule say, why, what is it bound to, and how did it get here?",
   "rule.missing": "No rule goes by {id}.",
   "rule.anatomy": "What it says",
   "rule.reasoning": "Reasoning",
@@ -480,7 +480,7 @@ export const defaultMessages = {
 
   // The words of the rules view.
   "rules.question":
-    "Which rules apply to a program like mine, and what holds each?",
+    "Which rules apply to a program like mine, and what is each bound to?",
   "rules.scope": "The rules of the rulebook, as it states them.",
   "rules.filters": "Filter the rules",
   "rules.search": "Search the rules",
@@ -503,11 +503,11 @@ export const defaultMessages = {
   "rules.col.standing": "Standing",
   "rules.col.owner": "Owner",
   "rules.col.layer": "Layer",
-  "rules.col.holds": "What holds it",
+  "rules.col.holds": "Bound to",
   "rules.chip.tool": "Tool {tool}",
   "rules.chip.tier": "Tier {rung}",
   "rules.chip.fix": "Fix available",
-  "rules.none.tool": "no tool holds this rule",
+  "rules.none.tool": "no tool is bound to this rule",
   "rules.none.owner": "the rulebook names no owner",
   "rules.none.layer": "the structure does not place this rule's part",
   "rules.empty": "No rules match these filters.",
@@ -541,7 +541,7 @@ export const defaultMessages = {
   // The words of the tools view.
   "tools.heading": "Tools",
   "tools.intro":
-    "Each tool this rulebook configures, its entries and the rules that hold them.",
+    "Each tool this rulebook configures, its entries and the rules bound to them.",
   "tools.counts.tools": { one: "{count} tool", other: "{count} tools" },
   "tools.counts.entries": { one: "{count} entry", other: "{count} entries" },
   "tools.counts.rules": { one: "{count} rule", other: "{count} rules" },
@@ -566,7 +566,7 @@ export const defaultMessages = {
   "tools.col.entry": "Entry",
   "tools.col.kind": "Kind",
   "tools.col.value": "Value",
-  "tools.col.rules-holding": "Held by",
+  "tools.col.rules-holding": "Bound by",
   "tools.col.open": "Details",
   "tools.open": "Open {tool}",
   "tools.panel.title": "{tool}",

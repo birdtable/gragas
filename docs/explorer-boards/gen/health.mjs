@@ -12,7 +12,11 @@ import {
 } from "./kit.mjs";
 
 const NUMBERS = [
-  { n: "Rules held", v: "14 of 18", how: "Rules with an effective binding." },
+  {
+    n: "Rules bound to a tool",
+    v: "14 of 18",
+    how: "Rules with an effective binding.",
+  },
   {
     n: "Entries explained",
     v: "17 of 21",

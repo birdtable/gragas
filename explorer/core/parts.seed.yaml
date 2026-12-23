@@ -407,9 +407,9 @@ views:
   - view: coverage
     route: /coverage
     purpose: >-
-      A rulebook owner opens this view to see how far the rules and the tool configs agree, both ways. It answers: which rules are held by a tool, and which entries explain nothing?
+      A rulebook owner opens this view to see how far the rules and the tool configs agree, both ways. It answers: which rules are bound to a tool, and which entries explain nothing?
     conveys:
-      - "Rules held: how many rules have an effective binding, as a count and a bar, never colour alone."
+      - "Rules bound to a tool: how many rules have an effective binding, as a count and a bar, never colour alone."
       - "Entries explained: how many entries in an effective config a rule explains."
       - "The rules with no effective binding, each with its standing word and symbol and its marks."
       - "The entries no rule explains, as unmapped, and the upstream preset counted as one covered set."
