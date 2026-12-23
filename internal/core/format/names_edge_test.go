@@ -242,7 +242,7 @@ func TestALineWithATabOrAnUnseenSignIsWarnedOfByItsNumber(t *testing.T) {
 		"a mark inside":       {"zorb\ufeffquux", true},
 		"a plain line":        {"zorbquux", false},
 		"plain spaces":        {"  zorb quux ", false},
-		"an escape":           {`zorb\tquux`, false},
+		"an escape":           {`zorb` + `\tquux`, false},
 		"a comment":           {"# zorb\tquux", false},
 		"a line of tabs only": {"\t\t", false},
 		"a CRLF line end":     {"zorbquux\r", false},
@@ -300,7 +300,7 @@ func TestTheFirstThreeUnsureLinesAreSaidAndTheOthersCounted(t *testing.T) {
 func TestANameWrittenWithAnUnseenSignIsFoundByItsEscape(t *testing.T) {
 	t.Parallel()
 	const text = "a zorb\u200cquux b"
-	names := mustNames(t, `zorb\u200cquux`)
+	names := mustNames(t, `zorb`+`\u200cquux`)
 	if names.Find(text) != "zorb\u200cquux" || names.Mask(text) == text || len(names.Unsure()) != 0 {
 		t.Errorf("by its escape: found %q, warned of %q; want it found and not warned of", names.Find(text), names.Unsure())
 	}
