@@ -21,6 +21,7 @@ import { Dash } from "../../parts/dash/dash.tsx";
 import { ServerText } from "../../parts/server-text/server-text.tsx";
 import { usePortalHome } from "../../parts/portal-home.ts";
 import { EmptyFrame } from "../../parts/empty-frame/empty-frame.tsx";
+import { Identifier } from "../../parts/identifier/identifier.tsx";
 import { ErrorFrame } from "../../parts/error-frame/error-frame.tsx";
 import { FilterBar } from "../../parts/filter-bar/filter-bar.tsx";
 import { FilterSheet } from "../../parts/filter-sheet/filter-sheet.tsx";
@@ -221,7 +222,11 @@ function rowOf(
   parts: readonly Part[],
   ruleHref: (id: string) => string,
 ): Row {
-  const link = <a href={ruleHref(rule.id)}>{rule.id}</a>;
+  const link = (
+    <a href={ruleHref(rule.id)}>
+      <Identifier value={rule.id} />
+    </a>
+  );
   const standing = (
     <StandingMarks
       standing={rule.standing}

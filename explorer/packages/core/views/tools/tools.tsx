@@ -35,6 +35,7 @@ import {
   Tile,
   type Row,
   useSheet,
+  Identifier,
 } from "../../parts/index.ts";
 import { say } from "../../parts/say.ts";
 import type { Dashable } from "../../messages/index.ts";
@@ -96,12 +97,26 @@ function Shown({ value }: { readonly value: Dashable<string> }): ReactElement {
   );
 }
 
+function Version({
+  value,
+}: {
+  readonly value: Dashable<string>;
+}): ReactElement {
+  return value.kind === "value" ? (
+    <Identifier value={value.value} />
+  ) : (
+    <Dash reason={say(value.reason)} />
+  );
+}
+
 function Holders({ entry }: { readonly entry: EntryRow }): ReactElement {
   return (
     <ul className="gr-tools-holders">
       {entry.holders.map((h) => (
         <li key={`${h.rule}/${String(h.rung)}`}>
-          <Link href={href(h.rule)}>{h.rule}</Link>{" "}
+          <Link href={href(h.rule)}>
+            <Identifier value={h.rule} />
+          </Link>{" "}
           <span className="gr-tools-rung">
             {say("tools.rung", { rung: h.rung })}
           </span>
@@ -202,7 +217,7 @@ function Panel({
       <dl className="gr-tools-facts">
         <dt>{say("tools.col.version")}</dt>
         <dd>
-          <Shown value={tool.version} />
+          <Version value={tool.version} />
         </dd>
         <dt>{say("tools.col.adapter")}</dt>
         <dd>
@@ -290,7 +305,7 @@ function Ready({
             {tool.tool}
           </Button>
         ),
-        version: <Shown value={tool.version} />,
+        version: <Version value={tool.version} />,
         adapter: <Shown value={tool.adapter} />,
         entries: <Count value={tool.entries} />,
         rules: <Count value={tool.rules} />,

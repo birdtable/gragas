@@ -39,6 +39,7 @@ import {
   Link,
   StandingMarks,
   ServerText,
+  Identifier,
 } from "../../parts/index.ts";
 import { rowsRegion, termsUsedBy } from "../../selectors/index.ts";
 import {
@@ -279,7 +280,9 @@ function Relations({ view }: Readonly<{ view: RuleView }>): ReactElement {
           {view.relations.map((r) => (
             <li key={`${r.kind}-${r.rule}`}>
               {say("rule.relations.line", { kind: r.kind })}{" "}
-              <Link href={href(r.destination)}>{r.rule}</Link>
+              <Link href={href(r.destination)}>
+                <Identifier value={r.rule} />
+              </Link>
             </li>
           ))}
         </ul>
@@ -311,7 +314,9 @@ function Content({
   return (
     <article data-part="rule" data-status={view.status}>
       <header>
-        <h2 data-part="rule-id">{view.id}</h2>
+        <h2 data-part="rule-id">
+          <Identifier value={view.id} />
+        </h2>
         <p data-part="rule-standing">
           {view.strength}, {view.status},{" "}
           <StandingMarks
@@ -327,7 +332,7 @@ function Content({
               <Dash reason={say(view.retired.replacement.reason)} />
             ) : (
               <Link href={href(view.retired.replacement.value)}>
-                {view.retired.replacement.value.id}
+                <Identifier value={view.retired.replacement.value.id} />
               </Link>
             )}
           </p>

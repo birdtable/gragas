@@ -40,6 +40,7 @@ import {
   EmptyFrame,
   ErrorFrame,
   Link,
+  Identifier,
 } from "../../parts/index.ts";
 import {
   releaseTools,
@@ -175,7 +176,9 @@ function Entity({
       <span className="gr-relations-kind">
         {say(`relations.kind.${node.kind}`)}
       </span>{" "}
-      <Link href={hrefOf(node)}>{node.id}</Link>
+      <Link href={hrefOf(node)}>
+        <Identifier value={node.id} />
+      </Link>
       {node.known ? null : (
         <span className="gr-relations-note">
           {" "}
@@ -269,9 +272,13 @@ function Content({
               data-label={row.label}
               data-to={row.to.key}
             >
-              <Link href={hrefOf(row.from)}>{row.from.id}</Link>{" "}
+              <Link href={hrefOf(row.from)}>
+                <Identifier value={row.from.id} />
+              </Link>{" "}
               {say(`relations.edge.${row.label}`)}{" "}
-              <Link href={hrefOf(row.to)}>{row.to.id}</Link>
+              <Link href={hrefOf(row.to)}>
+                <Identifier value={row.to.id} />
+              </Link>
             </li>
           ))}
         </ul>

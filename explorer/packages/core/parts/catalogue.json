@@ -171,6 +171,19 @@
     }
   },
   {
+    "part": "identifier",
+    "component": "Identifier",
+    "file": "identifier/identifier.tsx",
+    "stack": ["react"],
+    "states": ["digest", "rule", "version"],
+    "props": {
+      "value": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
     "part": "link",
     "component": "Link",
     "file": "link/link.tsx",
