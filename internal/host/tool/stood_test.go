@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,9 +58,105 @@ func leave() int {
 // exchange puts another folder of this account's at dir.
 func exchange(t *testing.T, dir string) {
 	t.Helper()
-	dir = filepath.FromSlash(dir)
-	if err := errors.Join(os.Rename(dir, dir+"-was"), os.Mkdir(dir, 0o700)); err != nil {
+	if err := exchanged(t, dir); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// exchanged is exchange, answering its error. It changes nothing when the
+// folder at dir can't be moved.
+func exchanged(t *testing.T, dir string) error {
+	t.Helper()
+	dir = filepath.FromSlash(dir)
+	if err := os.Rename(dir, dir+"-was"); err != nil {
+		return err
+	}
+	return os.Mkdir(dir, 0o700)
+}
+
+// folderAt is the identity of the folder at dir, read from the open folder.
+func folderAt(t *testing.T, dir string) fs.FileInfo {
+	t.Helper()
+	f, err := os.Open(filepath.FromSlash(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := f.Stat()
+	if err = errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return info
+}
+
+// barsOpenFolder is whether this system lets no folder be moved while it is
+// open as a step opens its scratch folder. The same move has to go through once
+// the folder is closed, so a move that fails for another reason ends the test.
+func barsOpenFolder(t *testing.T) bool {
+	t.Helper()
+	dir := filepath.FromSlash(private(t))
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := os.Rename(dir, dir+"-was")
+	if err := root.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if moved == nil {
+		return false
+	}
+	if err := os.Rename(dir, dir+"-was"); err != nil {
+		t.Fatalf("the control: a folder that is closed can't be moved: %v; open, %v", err, moved)
+	}
+	return true
+}
+
+// scratchChanged runs a held step and tries change on its scratch folder once
+// the step's files are placed. The control says which of two ends is right on
+// this system. Where the change goes through, the step is refused. Where the
+// step's own handle bars it, the step is made in the folder it was bound to,
+// and the change goes through once the step has ended.
+func scratchChanged(t *testing.T, change func(t *testing.T, dir string) error) {
+	t.Helper()
+	bars := barsOpenFolder(t)
+	const ranHere = "ran-here"
+	root, mark := private(t), private(t)+"/ran"
+	prog := program(t, private(t)+"/lint-a", answering(fake.AppendArgs(mark), fake.WriteFile(ranHere, "tool ran\n"), fake.Out("tool ran\n")))
+	tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
+		VersionWait: versionWait, Self: self(t), Home: private(t)})
+	s := stepScope(t, root, false)
+	s.Floor, s.Scratch.Level = plugin.LevelSandboxed, model.Sandboxed
+	r, dir := bind(t, tl, s), s.Scratch.Dir
+
+	was, tries := folderAt(t, dir), 0
+	var barred error
+	onceFilesArePlaced(t, tl, func([]string) { tries, barred = tries+1, change(t, dir) })
+	before := len(tl.Ran())
+	_, err := stepRunOf(t, r)
+	if tries != 1 || (barred != nil) != bars {
+		t.Fatalf("the change was tried %d times and ended with %v; want one try, barred: %v", tries, barred, bars)
+	}
+	if !bars {
+		notMade(t, "the scratch folder", err, tl, before, "no longer the folder it was")
+		if fileThere(mark) {
+			t.Error("the scratch folder: the tool ran")
+		}
+		if !t.Failed() {
+			t.Log("the scratch folder: exchanged and refused")
+		}
+		return
+	}
+	if !os.SameFile(was, folderAt(t, dir)) {
+		t.Errorf("%s is another folder, and the change ended with %v", dir, barred)
+	}
+	if got := len(tl.Ran()) - before; err != nil || got != 1 || !fileThere(dir+"/"+ranHere) {
+		t.Errorf("the step: %v, %d runs, the tool ran in its folder: %v; want it made there, once", err, got, fileThere(dir+"/"+ranHere))
+	}
+	if err := change(t, dir); err != nil {
+		t.Errorf("the change once the step has ended: %v; want it to go through", err)
+	}
+	if !t.Failed() {
+		t.Log("the scratch folder: exchange barred by the step's own handle")
 	}
 }
 
@@ -138,75 +235,95 @@ func heldCached(t *testing.T) (port.StepRunner, *tool.Tool, plugin.Scope, string
 	return bind(t, tl, s), tl, s, filepath.Join(filepath.FromSlash(cache), key)
 }
 
+// TestAHeldStepIsNotMadeInAnotherScratchFolder: the scratch folder is compared
+// last before the start, so no step is made in another folder than the one it
+// was bound to.
+func TestAHeldStepIsNotMadeInAnotherScratchFolder(t *testing.T) {
+	t.Parallel()
+	scratchChanged(t, exchanged)
+}
+
 // TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAnother: each folder a held
-// step may write is compared last before the start, so one exchanged after the
-// step's files are placed refuses the step, whichever it is.
+// step may write beside its scratch folder is compared last before the start,
+// so one exchanged after the step's files are placed refuses the step,
+// whichever it is.
 // Planted: start that does not ask stillThere (every row red); housed or start
 // that does not keep the Home it grants (red: the step is refused for a folder
 // with no real path).
 func TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAnother(t *testing.T) {
 	t.Parallel()
-	for i, claim := range []string{"the scratch folder", "a cache folder", "another cache folder", "the Home's cache", "the step's own Home"} {
-		r, tl, _, _ := heldCached(t)
-		onceFilesArePlaced(t, tl, func(granted []string) {
-			// The Home is granted beside the scratch folder and before the caches.
-			at := []int{0, 2, 3, 4, 1}[i]
-			if len(granted) < 5 {
-				t.Fatalf("granted %q, want five folders to write", granted)
-			}
-			exchange(t, granted[at])
+	// The Home is granted beside the scratch folder and before the caches.
+	for at, claim := range []string{1: "the step's own Home", 2: "a cache folder", 3: "another cache folder", 4: "the Home's cache"} {
+		if claim == "" {
+			continue // the scratch folder has a test of its own
+		}
+		t.Run(claim, func(t *testing.T) {
+			t.Parallel()
+			r, tl, _, _ := heldCached(t)
+			onceFilesArePlaced(t, tl, func(granted []string) {
+				if len(granted) < 5 {
+					t.Fatalf("granted %q, want five folders to write", granted)
+				}
+				exchange(t, granted[at])
+			})
+			before := len(tl.Ran())
+			_, err := stepRunOf(t, r)
+			notMade(t, claim, err, tl, before, "no longer the folder it was")
 		})
+	}
+	t.Run("the config's Home", func(t *testing.T) {
+		t.Parallel()
+		home := private(t)
+		r, tl, _, _ := heldStep(t, home)
+		onceFilesArePlaced(t, tl, func([]string) { exchange(t, home) })
 		before := len(tl.Ran())
 		_, err := stepRunOf(t, r)
-		notMade(t, claim, err, tl, before, "no longer the folder it was")
-	}
-	home := private(t)
-	r, tl, _, _ := heldStep(t, home)
-	onceFilesArePlaced(t, tl, func([]string) { exchange(t, home) })
-	before := len(tl.Ran())
-	_, err := stepRunOf(t, r)
-	notMade(t, "the config's Home", err, tl, before, "no longer the folder it was")
+		notMade(t, "the config's Home", err, tl, before, "no longer the folder it was")
+	})
 }
 
 // behindLink moves the folder at dir beside itself and puts a link to it at dir,
-// so dir still leads to the same folder.
-func behindLink(t *testing.T, dir string) {
+// so dir still leads to the same folder. It changes nothing when the folder
+// can't be moved, and answers why.
+func behindLink(t *testing.T, dir string) error {
 	t.Helper()
 	dir = filepath.FromSlash(dir)
-	was, err := os.Stat(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
+	was := folderAt(t, dir)
 	if err := os.Rename(dir, dir+"-moved"); err != nil {
-		t.Fatal(err)
+		return err
 	}
 	testenv.Link(t, dir+"-moved", dir)
-	if now, err := os.Stat(dir); err != nil || !os.SameFile(was, now) {
-		t.Fatalf("the link at %s leads to another folder: %v", dir, err)
+	if !os.SameFile(was, folderAt(t, dir)) {
+		t.Fatalf("the link at %s leads to another folder", dir)
 	}
+	return nil
 }
 
 // TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAtAnotherRealPath: the real
 // path of a folder a held step may write is compared before the start, beside
-// its identity, so the same folder moved, with a link to it at its old path,
-// refuses the step.
+// its identity, so the same folder at another real path refuses the step.
 func TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAtAnotherRealPath(t *testing.T) {
 	t.Parallel()
-	for _, claim := range []string{"the scratch folder", "the config's Home"} {
+	t.Run("the scratch folder", func(t *testing.T) {
+		t.Parallel()
+		scratchChanged(t, behindLink)
+	})
+	t.Run("the config's Home", func(t *testing.T) {
+		t.Parallel()
 		home := private(t)
-		r, tl, s, mark := heldStep(t, home)
-		folder := s.Scratch.Dir
-		if claim == "the config's Home" {
-			folder = home
-		}
-		onceFilesArePlaced(t, tl, func([]string) { behindLink(t, folder) })
+		r, tl, _, mark := heldStep(t, home)
+		onceFilesArePlaced(t, tl, func([]string) {
+			if err := behindLink(t, home); err != nil {
+				t.Fatal(err)
+			}
+		})
 		before := len(tl.Ran())
 		_, err := stepRunOf(t, r)
-		notMade(t, claim, err, tl, before, "no longer the folder it was")
+		notMade(t, "the config's Home", err, tl, before, "no longer the folder it was")
 		if fileThere(mark) {
-			t.Errorf("%s: the tool ran", claim)
+			t.Error("the config's Home: the tool ran")
 		}
-	}
+	})
 }
 
 // TestAHeldRunIsNotMadeWithAFolderToWriteThatIsNotKept: a held run is made when
