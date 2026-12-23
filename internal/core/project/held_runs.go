@@ -39,6 +39,12 @@ func ReadHeld(read func(string) ([]byte, error), h model.HeldCheck) (HeldReading
 			return HeldReading{}, err
 		}
 	}
+	// of a package.json, the root's prepare alone gets this far
+	if kindOfWired(h.Wired.File) == wiredPackage {
+		if err := leftOut(read, data); err != nil {
+			return HeldReading{}, err
+		}
+	}
 	if why := passes(h.Command); why != "" {
 		return HeldReading{}, fmt.Errorf("the command %q %s", h.Command, why)
 	}

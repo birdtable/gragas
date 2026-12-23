@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	testenv "github.com/birdtable/go-testkit"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -106,6 +107,10 @@ func TestTheReadStoreMainWiresKeepsACopy(t *testing.T) {
 		name  string
 		wider bool
 	}{{name: "made private"}, {name: "read by others", wider: true}} {
+		// with no mode kept, a chmod widens no folder for another account
+		if c.wider && !testenv.KeepsModes(t) {
+			continue
+		}
 		cfg := lockConfig(t)
 		if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
 			t.Fatal(err)

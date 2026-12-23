@@ -362,6 +362,9 @@ type tierRun struct {
 	res  *Result
 	// timeoutSaid is set once the not-checked line about timeouts is made.
 	timeoutSaid bool
+	// unseen is set when an include's tasks could not be read, and varCall when a task is called by a
+	// name that holds a variable.
+	unseen, varCall bool
 	// fileNoexec is set when the file's own set: is noexec.
 	fileNoexec bool
 	// scopes are the Taskfile and the files it includes, by namespace ("" is the Taskfile).

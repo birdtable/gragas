@@ -41,9 +41,10 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 	rules := repoRules(rep.Book, l.Pin.Parts())
 	shipped, unread := shippedRows(ask.rulebook, ask.Readers.Rows)
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
-		Root: l.Root, Src: readFS{src}, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
+		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
+		Exempt: liveRowsAt(src, dateOf(ask.Today)),
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
 	if unread != nil {
@@ -88,9 +89,9 @@ func unjudgedKeys(rules map[string]string) []model.NotChecked {
 	return out
 }
 
-// repoKeys is the keys the three checks judge under.
+// repoKeys is the keys the repository checks judge under.
 func repoKeys() []string {
-	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyDebt, audit.KeyDirective}
+	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor, audit.KeyRace}
 }
 
 // repoRules is the rule each computed key of the program is checked under: the
@@ -170,4 +171,7 @@ func shippedRows(rulebook releaseAt, rows []Reader) ([]ShippedFile, error) {
 type repoAsk struct {
 	ProjectAsk
 	rulebook releaseAt
+	// tasksRead and race are what the tier contract's read said of -race.
+	tasksRead bool
+	race      audit.RaceRead
 }

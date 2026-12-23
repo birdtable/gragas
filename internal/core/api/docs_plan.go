@@ -67,7 +67,7 @@ func planDocs(p port.Ports, root model.Root, want docsWanted) (docsPlanned, erro
 		case err != nil:
 			return none, err
 		case !held:
-		case RenderingDigest(have) == listed[path].WrittenHash:
+		case standingDigest(path, have, listed[path].WrittenHash) == listed[path].WrittenHash:
 			d.targets = append(d.targets, model.Target{Path: path, Before: apply.DigestBytes(have), Delete: true})
 		default:
 			d.answer.Left = append(d.answer.Left, path)
@@ -131,12 +131,12 @@ func (d *docsPlanned) addPages(p port.Ports, root model.Root, want docsWanted, l
 		switch {
 		case held && !ours:
 			foreign = append(foreign, page.Path)
-		case held && bytes.Equal(have, page.Data):
+		case held && (bytes.Equal(have, page.Data) || bytes.Equal(asWritten(page.Path, have), page.Data)):
 		default:
 			t := model.Target{Path: page.Path, Data: page.Data}
 			if held {
 				t.Before = apply.DigestBytes(have)
-				if RenderingDigest(have) != was.WrittenHash {
+				if standingDigest(page.Path, have, was.WrittenHash) != was.WrittenHash {
 					d.answer.Edited = append(d.answer.Edited, page.Path)
 				}
 			}
@@ -157,7 +157,7 @@ func (d *docsPlanned) addManifest(p port.Ports, root model.Root, last *model.Ren
 		return err
 	}
 	have, held, err := docsHeld(p, root, RenderingManifestFile)
-	if err != nil || held && bytes.Equal(have, data) {
+	if err != nil || held && bytes.Equal(asWritten(RenderingManifestFile, have), data) {
 		return err
 	}
 	t := model.Target{Path: RenderingManifestFile, Data: data}

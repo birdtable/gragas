@@ -3,6 +3,7 @@ package root
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -252,7 +253,8 @@ func TestARulePlanShowsTheRowsThatChangeWithNoListedName(t *testing.T) {
 // private name is told.
 func TestANameThatQuotingSplitsIsHiddenInARulePlan(t *testing.T) {
 	t.Parallel()
-	const list = "/work/private/list.txt"
+	// absolute as this system spells it, or the path is refused before it is read
+	list := filepath.Join(t.TempDir(), "list.txt")
 	newRule := []string{"new", "--concern", "go.style", "--strength", "should", "--statement"}
 	editRule := []string{"edit", "go.style.1", "--statement"}
 	for _, tc := range []struct {
@@ -333,7 +335,8 @@ func TestANameThatQuotingSplitsIsHiddenInARulePlan(t *testing.T) {
 // shown with its names because the list that hides them could not be read.
 func TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing(t *testing.T) {
 	t.Parallel()
-	const list = "/work/private/list.txt"
+	// absolute as this system spells it, or the path is refused before it is read
+	list := filepath.Join(t.TempDir(), "list.txt")
 	for _, tc := range []struct {
 		name, statement string
 		seed            func(*journalProcess)

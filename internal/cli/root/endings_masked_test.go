@@ -1,6 +1,7 @@
 package root
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,8 +65,9 @@ func TestACheckThatEndsEarlyHidesAListedName(t *testing.T) {
 				t.Parallel()
 				j := c.project(t)
 				before := len(j.told() + sayOf(j))
-				j.sc.out.SeedOutside("/names", c.list)
-				j.p.Config.NamesFile = "/names"
+				names := filepath.Join(t.TempDir(), "names")
+				j.sc.out.SeedOutside(names, c.list)
+				j.p.Config.NamesFile = names
 				var out strings.Builder
 				j.p.Args, j.p.Stdout = args, &out
 				code := j.run()

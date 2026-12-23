@@ -42,6 +42,9 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return refuse(0, "the lock is empty: write it with gragas init")
 	}
+	if why := crlfFault(file, data); why != "" {
+		return refuse(1, "%s", why)
+	}
 	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.Canonical(), jsonl.MaxLine(lockLine),
 		jsonl.Decode(json.RejectUnknownMembers(true)))
 	var out model.LockRecord

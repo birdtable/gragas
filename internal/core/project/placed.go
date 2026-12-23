@@ -70,6 +70,19 @@ func Placed(at string) bool {
 	return ok && two && oneStep(tool) && oneStep(name)
 }
 
+// PlacedIn is the folder of the project that holds the file at, relative to the
+// root and "" for the root itself, where at is a file gragas placed.
+func PlacedIn(at string) (string, bool) {
+	if Placed(at) {
+		return "", true
+	}
+	i := strings.LastIndex(at, "/"+presetsFolder+"/")
+	if i < 0 || !Placed(at[i+1:]) {
+		return "", false
+	}
+	return at[:i], true
+}
+
 // AsPlaced says whether data is the file of digest want as gragas placed it: its
 // bytes, or those with the other line ends, as a checkout writes a text file.
 // Every other byte counts. The digest is of the release's own bytes.

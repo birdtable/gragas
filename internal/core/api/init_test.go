@@ -74,7 +74,7 @@ func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 			t.Errorf("%s = %q\nwant %q", name, got, want)
 		}
 	}
-	if got, _ := w.File(root, ".gitattributes"); got != "/history.jsonl merge=union\n" {
+	if got, _ := w.File(root, ".gitattributes"); !strings.HasPrefix(got, "/history.jsonl merge=union\n") {
 		t.Fatalf(".gitattributes = %q", got)
 	}
 }
@@ -111,12 +111,12 @@ func TestInitAddsTheUnionLineToAnAttributesFileAndKeepsItsLines(t *testing.T) {
 			if out.Word != model.Done {
 				t.Fatalf("outcome = %+v", out)
 			}
-			if got, _ := w.File(root, ".gitattributes"); got != c.want {
-				t.Fatalf(".gitattributes = %q\nwant           %q", got, c.want)
+			got, _ := w.File(root, ".gitattributes")
+			if !strings.HasPrefix(got, c.want) || !strings.Contains(got, "\n/rules.jsonl text eol=lf\n") {
+				t.Fatalf(".gitattributes = %q\nwant it to begin %q", got, c.want)
 			}
-			touched := slices.Contains(out.Changes, ".gitattributes")
-			if touched != (c.have != c.want) {
-				t.Fatalf("changes = %v", out.Changes)
+			if !slices.Contains(out.Changes, ".gitattributes") {
+				t.Errorf("changes = %v", out.Changes)
 			}
 		})
 	}
@@ -322,5 +322,27 @@ func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
 		f := initForm()
 		f.DocsURL = typed
 		check("--docs-url", typed, refused, f)
+	}
+}
+
+// TestInitLeavesALineThatGivesATableCRLFAndSaysSo: a held eol=crlf line is
+// kept, no eol=lf line is added after it, and the plan names the pattern.
+func TestInitLeavesALineThatGivesATableCRLFAndSaysSo(t *testing.T) {
+	t.Parallel()
+	w, root := initWorldWith(t, map[string]string{".gitattributes": "rules.jsonl text eol=crlf\n"})
+	out := newInit(t, w, root, initForm()).Apply(t.Context(), "")
+	if out.Word != model.Done {
+		t.Fatalf("outcome = %+v", out)
+	}
+	got, _ := w.File(root, ".gitattributes")
+	if strings.Contains(got, "/rules.jsonl text eol=lf") || !strings.Contains(got, "/sources.jsonl text eol=lf") {
+		t.Errorf(".gitattributes = %q", got)
+	}
+	said := ""
+	for _, s := range out.Plan.Sections {
+		said += strings.Join(s.Lines, "\n")
+	}
+	if !strings.Contains(said, "gives eol=crlf to /rules.jsonl") {
+		t.Errorf("the plan says %q", said)
 	}
 }

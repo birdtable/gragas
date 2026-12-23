@@ -41,6 +41,9 @@ func readFile(file, name string, reads int, data []byte, out any, judge ...func(
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, r.refuse(0, "is empty: %s is one JSON object on one line", name)
 	}
+	if why := crlfFault(file, data); why != "" {
+		return nil, r.refuse(1, "%s", why)
+	}
 	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.Canonical(), jsonl.MaxLine(maxFileLine))
 	var members map[string]any
 	if err := rd.Next(&members); err != nil {

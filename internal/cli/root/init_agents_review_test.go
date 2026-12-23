@@ -2,6 +2,7 @@ package root
 
 import (
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -89,7 +90,7 @@ func TestAReviewerHasItsReviewFileAndKeepsItCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	// check looks above the project too
-	w.Seed("/", nil)
+	w.Seed(filepath.FromSlash("/"), nil)
 	if said := run(exit.Done, "check"); !strings.Contains(said, file+" was edited since gragas wrote it") {
 		t.Errorf("check:\n%s", said)
 	}

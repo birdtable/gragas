@@ -2,6 +2,7 @@ package root
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestCheckStatusAndExplainSayTheSameOfAnEntryForATierRule(t *testing.T) {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
 				j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std", "--apply")
-				j.sc.out.Seed("/", nil)
+				j.sc.out.Seed(filepath.FromSlash("/"), nil)
 				j.run()
 				j.sc.out.Seed(".", map[string]string{
 					".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json"),

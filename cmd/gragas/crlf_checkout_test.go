@@ -20,13 +20,17 @@ func TestAProjectClonedWithCRLFEndsIsReadOnceItsRecordsAreCheckedOutAgain(t *tes
 		_, code, said := loadsOf(t, cfg, dir, "check")
 		return code, said
 	}
+	// a project of an earlier release holds no attributes of its records
+	if err := os.Remove(filepath.Join(dir, ".gragas", ".gitattributes")); err != nil {
+		t.Fatal(err)
+	}
 	commitAsWritten(t, dir)
 	wantCode, wantSaid := check()
 
 	crlfCheckout(t, dir)
 	code, said := check()
 	t.Logf("with autocrlf false: exit %d\n%s\nwith CR LF: exit %d\n%s", wantCode, wantSaid, code, said)
-	if code == wantCode || !strings.Contains(said, "carriage return") {
+	if code == wantCode || !strings.Contains(said, "ends its lines in CR LF") {
 		t.Fatalf("a checkout with CR LF ends: exit %d, not refused for them\n%s", code, said)
 	}
 
@@ -54,20 +58,4 @@ func commitAsWritten(t *testing.T, dir string) {
 	} {
 		configtest.MustGit(t, dir, nil, args...)
 	}
-}
-
-// crlfCheckout has git write every tracked file of dir anew with core.autocrlf
-// true, the bytes a clone made so would hold.
-func crlfCheckout(t *testing.T, dir string) {
-	t.Helper()
-	configtest.MustGit(t, dir, nil, "config", "core.autocrlf", "true")
-	for file := range strings.SplitSeq(string(configtest.MustGit(t, dir, nil, "ls-files", "-z")), "\x00") {
-		if file == "" {
-			continue
-		}
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(file))); err != nil {
-			t.Fatal(err)
-		}
-	}
-	configtest.MustGit(t, dir, nil, "checkout", "--", ".")
 }

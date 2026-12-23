@@ -65,10 +65,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		pl.Delta.Changes, pl.Sections = placed.Changes, placedSection(placed)
 		targets = placed.Targets
 	}
-	if t, c, ok := stateIgnoreWrite(o.tree, o.root, ""); ok {
-		targets = slices.Insert(targets, 0, t)
-		pl.Delta.Changes = append(pl.Delta.Changes, c)
-		pl.Inputs = append(pl.Inputs, model.Input{Path: t.Path})
+	for _, write := range ownWrites() {
+		if t, c, ok := write(o.tree, o.root, ""); ok {
+			targets = slices.Insert(targets, 0, t)
+			pl.Delta.Changes = append(pl.Delta.Changes, c)
+			pl.Inputs = append(pl.Inputs, model.Input{Path: t.Path})
+		}
 	}
 	return targets, pl, nil
 }

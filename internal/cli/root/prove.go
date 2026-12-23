@@ -46,7 +46,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveFailed(c, err)
 	}
 	s.data = coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
-		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Unsaid: got.Unsaid, Proposal: proposalOf(got.Proposal)}
+		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Unsaid: got.Unsaid, NotRun: s.notRun(got), Proposal: proposalOf(got.Proposal)}
 	return s.proveEnded(c, req, got)
 }
 
@@ -195,15 +195,34 @@ func raisedNotes(got coreapi.Proved) []model.Block {
 func (s *session) unserved(got coreapi.Proved) []model.Block {
 	var out []model.Block
 	for _, t := range got.Unserved {
-		why := "no plugin here runs it at a tested version"
-		if slices.Contains(got.Unversioned, t) {
-			why = "the sandboxed level needs a sandbox to find " + t + "'s version"
-		}
-		text := t + ": " + why + ", so its cells are kept as they stand"
-		if missing := got.Missing[t]; missing != "" {
-			text = t + ": its cells are kept as they stand: " + missing
-		}
-		out = append(out, model.Note{Text: text})
+		out = append(out, model.Note{Text: t + ": " + unservedWhy(got, t)})
+	}
+	return out
+}
+
+// unservedWhy is why tool t was not run, as its note says it after its name.
+func unservedWhy(got coreapi.Proved, t string) string {
+	if missing := got.Missing[t]; missing != "" {
+		return "its cells are kept as they stand: " + missing
+	}
+	why := "no plugin here runs it at a tested version"
+	if slices.Contains(got.Unversioned, t) {
+		why = "the sandboxed level needs a sandbox to find " + t + "'s version"
+	}
+	return why + ", so its cells are kept as they stand"
+}
+
+// notRun is the tools not run as the document lists them, each reason with
+// the names of the list hidden. A list that cannot be read hides nothing, so
+// no reason is given: the run's ending says why the list was not used.
+func (s *session) notRun(got coreapi.Proved) []coreapi.ProofUnrun {
+	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if err != nil {
+		return nil
+	}
+	var out []coreapi.ProofUnrun
+	for _, t := range got.Unserved {
+		out = append(out, coreapi.ProofUnrun{Tool: t, Reason: mask(unservedWhy(got, t))})
 	}
 	return out
 }

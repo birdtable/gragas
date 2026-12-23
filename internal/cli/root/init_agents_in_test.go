@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -449,7 +450,7 @@ func TestCheckReportsAStaleRendering(t *testing.T) {
 			}
 			c.change(j)
 			// check looks above the project too
-			j.sc.out.Seed("/", nil)
+			j.sc.out.Seed(filepath.FromSlash("/"), nil)
 			j.sc.out.Shown = nil
 			j.p.Args = []string{"check"}
 			code := j.run()
