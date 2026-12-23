@@ -636,6 +636,68 @@ func TestShapesPassesOnADetachedHeadBehindTheBase(t *testing.T) {
 	}
 }
 
+// TestShapesReadsARunsCheckoutOfADispatchedBranch is a run dispatched on a branch: its head by its sha, no branch, no
+// pushed ref, and the remote holding the branch. The branch's own commits are read, not left out as held.
+func TestShapesReadsARunsCheckoutOfADispatchedBranch(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	shapesRemote(t, dir)
+	git(t, dir, "push", "-q", "origin", "fine-branch")
+	git(t, dir, "switch", "-q", "--detach", "fine-branch")
+	run := func(mode ...string) (int, string) {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), shapesEnv(t, nil), append([]string{"-C", dir, "--tools", tools}, mode...), &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	file := filepath.Join(t.TempDir(), "texts.json")
+	code, out := run("--out", file)
+	if code != 0 {
+		t.Fatalf("a dispatched branch is red (%d): %s", code, out)
+	}
+	if b, err := os.ReadFile(file); err != nil || !strings.Contains(string(b), "Fine message") {
+		t.Errorf("the branch's commit was not read: %v, %s", err, b)
+	}
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Note about "+id)
+	git(t, dir, "push", "-q", "origin", "HEAD:refs/heads/fine-branch")
+	if code, out := run("--check"); code == 0 || !strings.Contains(out, "message") || strings.Contains(out, id) {
+		t.Errorf("a dispatched branch's message with a plan id is not red, or the text is printed (%d): %q", code, out)
+	}
+}
+
+// TestShapesReadsNothingOfMainInARunsCheckout is the nightly on main with a remote to ask: no commit is past the base,
+// so the check passes. Where the texts are wanted as a file, the same empty range is red.
+func TestShapesReadsNothingOfMainInARunsCheckout(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	shapesRemote(t, dir)
+	git(t, dir, "switch", "-q", "--detach", "origin/main")
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("main's checkout is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+	if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--out", filepath.Join(t.TempDir(), "texts.json")}, &stdout, &stderr); code == 0 {
+		t.Errorf("an empty range written as a file is green")
+	}
+}
+
+// TestShapesLeavesOutWhatThePushOfADetachedHeadFindsHeld is a push from a detached HEAD: the hook's refs make it a
+// push, so a commit the remote holds is not read again.
+func TestShapesLeavesOutWhatThePushOfADetachedHeadFindsHeld(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Note about "+"g"+"12.3")
+	shapesRemote(t, dir)
+	git(t, dir, "push", "-q", "origin", "fine-branch")
+	git(t, dir, "switch", "-q", "--detach", "fine-branch")
+	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Fine message")
+	head := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+	env := []string{"HATCH_HOOK_REFS=" + head + ":" + strings.Repeat("0", 40) + ":" + hex.EncodeToString([]byte("refs/heads/next"))}
+	var stdout, stderr strings.Builder
+	if code := runShapes(t.Context(), shapesEnv(t, env), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
+		t.Errorf("a push reads a commit the remote holds (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
 // TestShapesReadsTheMessageOfAPushedAnnotatedTag pushes an annotated tag whose own message holds a plan id, from a
 // checkout whose HEAD and commits are clean: the tag's message is published too, and is red without being printed.
 func TestShapesReadsTheMessageOfAPushedAnnotatedTag(t *testing.T) {
