@@ -28,7 +28,7 @@ func atSetting() []string {
 func namedRows(p model.ProjectCheck) []string {
 	var out []string
 	for _, n := range p.NotChecked {
-		if strings.Contains(n.Msg, "nothing loads") || strings.Contains(n.Msg, "is named in none") || strings.Contains(n.Msg, "is loaded is not known") || strings.Contains(n.Msg, "is named is not known") {
+		if strings.Contains(n.Msg, "nothing loads") || strings.Contains(n.Msg, "does not load") || strings.Contains(n.Msg, "no config of its own") || strings.Contains(n.Msg, "is named in none") || strings.Contains(n.Msg, "is loaded is not known") || strings.Contains(n.Msg, "is named is not known") {
 			if n.Tool != "" {
 				out = append(out, "A TOOL FIELD: "+n.Msg)
 			}
@@ -55,7 +55,9 @@ func readerOfStandin(t *testing.T) func(*port.Ports, *coreapi.ProjectAsk) {
 func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 	t.Parallel()
 	const unnamed = "standin: " + placedAt + " is named in none of the files check looks at ("
-	const unloaded = "standin: nothing loads " + placedAt + ", so none of its rules is in force here"
+	const untold = ", so check can't tell whether its rules are in force here; add to "
+	const unloaded = "standin: standin.yml at /ruleDirs does not load " + placedAt + ", and none of the files check looks at names it" + untold
+	const unconfigured = "standin: no config of its own was found (standin.yml, standin.yaml), and none of the files check looks at names " + placedAt + untold
 	for name, c := range map[string]struct {
 		at    bool
 		files map[string]string
@@ -74,13 +76,15 @@ func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 			want: []string{unnamed}},
 		"argv, another project's file": {files: map[string]string{wiredCI: "- run: standin --config packages/other/" + placedAt + "\n"},
 			want: []string{unnamed + wiredCI + ")"}},
-		"at, listed":                {at: true, files: map[string]string{"standin.yml": "ruleDirs:\n  - " + placedAt + "\n"}},
-		"at, its folder listed":     {at: true, files: map[string]string{"standin.yml": "ruleDirs:\n  - ./.gragas/presets/standin\n"}},
-		"at, the second file name":  {at: true, files: map[string]string{"standin.yaml": "ruleDirs: [.gragas/presets/standin]\n"}},
-		"at, run by a command":      {at: true, files: map[string]string{wiredCI: "- run: " + namedRun + "\n"}},
-		"at, no config":             {at: true, want: []string{unloaded, "standin.yml", "/ruleDirs", placedAt}},
-		"at, only in a comment":     {at: true, files: map[string]string{"standin.yml": "# " + placedAt + "\nruleDirs: [rules]\n"}, want: []string{unloaded}},
-		"at, a folder above hidden": {at: true, files: map[string]string{"standin.yml": "ruleDirs: [.]\n"}, want: []string{unloaded}},
+		"at, listed":                  {at: true, files: map[string]string{"standin.yml": "ruleDirs:\n  - " + placedAt + "\n"}},
+		"at, its folder listed":       {at: true, files: map[string]string{"standin.yml": "ruleDirs:\n  - ./.gragas/presets/standin\n"}},
+		"at, the second file name":    {at: true, files: map[string]string{"standin.yaml": "ruleDirs: [.gragas/presets/standin]\n"}},
+		"at, run by a command":        {at: true, files: map[string]string{wiredCI: "- run: " + namedRun + "\n"}},
+		"at, no config":               {at: true, want: []string{unconfigured}},
+		"at, in a Makefile":           {at: true, files: map[string]string{"Makefile": "lint:\n\t" + namedRun + "\n"}, want: []string{unconfigured}},
+		"argv, in a trailing comment": {files: map[string]string{wiredPreCommit: "true # " + namedRun + "\n"}, want: []string{unnamed}},
+		"at, only in a comment":       {at: true, files: map[string]string{"standin.yml": "# " + placedAt + "\nruleDirs: [rules]\n"}, want: []string{unloaded}},
+		"at, a folder above hidden":   {at: true, files: map[string]string{"standin.yml": "ruleDirs: [.]\n"}, want: []string{unloaded}},
 		"at, a config not read": {at: true, files: map[string]string{"standin.yml": "ruleDirs: [\n"},
 			want: []string{"standin: whether " + placedAt + " is loaded is not known: standin.yml"}},
 		"at, not a list": {at: true, files: map[string]string{"standin.yml": "ruleDirs: rules\n"},

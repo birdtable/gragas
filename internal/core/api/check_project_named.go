@@ -81,11 +81,11 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	}
 	paste := "; add to " + lines[0].Where + ": " + lines[0].Text
 	if s.At != nil {
-		c.loadedAt(repo, tool, s.At, at, paste)
+		c.loadedAt(repo, tool, s.At, at, unread, paste)
 		return
 	}
 	if len(unread) > 0 {
-		c.unchecked(tool + ": whether " + at + " is named is not known: " + strings.Join(unread, "; "))
+		c.unnamedUnknown(tool, at, unread)
 		return
 	}
 	looked := "no file it is looked for in is there"
@@ -96,9 +96,14 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 		"), so check can't tell whether its rules are in force here" + paste)
 }
 
-// placedNamedIn says whether a file of places holds the path rel of the project in
-// folder, a line that starts with # aside, with the files it read and why any
-// was not.
+// unnamedUnknown is the row for a placed file that no file read names, where
+// one could not be read.
+func (c *placedCheck) unnamedUnknown(tool, placed string, unread []string) {
+	c.unchecked(tool + ": whether " + placed + " is named is not known: " + strings.Join(unread, "; "))
+}
+
+// placedNamedIn says whether a file of places holds the path rel of the project
+// in folder, comments aside, with the files it read and why any was not.
 func placedNamedIn(repo fs.FS, folder string, places []string, rel string) (read, unread []string, named bool) {
 	files, unread := wiredFiles(repo, folder, places)
 	for _, file := range files {
@@ -118,15 +123,12 @@ func placedNamedIn(repo fs.FS, folder string, places []string, rel string) (read
 	return read, unread, false
 }
 
-// namesPath says whether a line of text, not a comment from its first
-// character, names rel for the project in folder. A path written under
-// another folder is another project's; one under a variable, an absolute path
-// or .. can't be told and counts.
+// namesPath says whether a line of text, up to its comment, names rel for the
+// project in folder. A path written under another folder is another project's;
+// one under a variable, an absolute path or .. can't be told and counts.
 func namesPath(text, folder, rel string) bool {
 	for l := range strings.SplitSeq(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "#") {
-			continue
-		}
+		l = uncommented(l)
 		for i := 0; ; {
 			j := strings.Index(l[i:], rel)
 			if j < 0 {
@@ -139,6 +141,17 @@ func namesPath(text, folder, rel string) bool {
 		}
 	}
 	return false
+}
+
+// uncommented is line up to its comment, which a # opens at the start of the
+// line or after a blank, as in a shell and in YAML.
+func uncommented(line string) string {
+	for i := range len(line) {
+		if line[i] == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t') {
+			return line[:i]
+		}
+	}
+	return line
 }
 
 // ownPrefix says whether what stands before a placed path leaves it this
@@ -164,9 +177,10 @@ func pathByte(b byte) bool {
 	return b == '/' || b == '.' || b == '_' || b == '-' || '0' <= b && b <= '9' || 'a' <= b && b <= 'z' || 'A' <= b && b <= 'Z'
 }
 
-// loadedAt reads the one place of tool's config that at names and adds a row
-// when it does not list the placed file, or cannot be read.
-func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, placed, paste string) {
+// loadedAt reads the one place of tool's config that at names, for a placed
+// file that no file read names, and adds a row when the place does not list it
+// or cannot be read. unread is why a file that may name it was not read.
+func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, placed string, unread []string, paste string) {
 	unknown := func(why string) {
 		c.unchecked(tool + ": whether " + placed + " is loaded is not known: " + why)
 	}
@@ -185,7 +199,7 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 		unknown(err.Error())
 		return
 	}
-	looked := strings.Join(names, ", ") + ", none of which is there"
+	found := "no config of its own was found (" + strings.Join(names, ", ") + "), and none of the files check looks at names " + placed
 	if config != "" {
 		items, why := valuesAt(data, at)
 		if why != "" {
@@ -197,9 +211,13 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 				return
 			}
 		}
-		looked = config + " at " + plugin.Shown(at.At)
+		found = config + " at " + plugin.Shown(at.At) + " does not load " + placed + ", and none of the files check looks at names it"
 	}
-	c.unchecked(tool + ": nothing loads " + placed + ", so none of its rules is in force here (looked at " + looked + ")" + paste)
+	if len(unread) > 0 {
+		c.unnamedUnknown(tool, placed, unread)
+		return
+	}
+	c.unchecked(tool + ": " + found + ", so check can't tell whether its rules are in force here" + paste)
 }
 
 // firstConfig is the first of names that is there, under folder and then the
