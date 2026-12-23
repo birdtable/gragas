@@ -46,7 +46,7 @@ import (
 // descriptor above stderr), so it holds none. What it could reach, its own
 // output and its exit code, are read only once the file says armed.
 
-// holding is the folders a held run's files are held to: absolute and
+// holding is the folders the block of a held run is set with: absolute and
 // clean, in this system's form, each named once (sandbox.Folders).
 type holding struct{ rw, ro []string }
 
@@ -254,8 +254,8 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
 	return refused(started+" (the held child answered "+said+"): "+childLine(res.Stderr)+why, fix)
 }
 
-// asksFor is how a refusal of l's held run begins: why the run is held, a
-// step by its level and a version run by the sandbox setting (Config.Block).
+// asksFor is how a refusal of l's held run begins: why the block is set, for a
+// step by its level and for a version run by the sandbox setting (Config.Block).
 func (l launch) asksFor() string {
 	if l.shape == shapeVersion {
 		return l.name + " is asked its version behind the block, as the sandbox setting says"
@@ -282,7 +282,8 @@ func (l launch) heldRun() string {
 }
 
 // orIsolated is the end of a fix that a step has and a version run has not:
-// the setting holds every version run, whatever the level of its step.
+// the setting has the block set for every version run, whatever the level of
+// its step.
 func (l launch) orIsolated() string {
 	if l.shape == shapeVersion {
 		return ""
@@ -307,7 +308,7 @@ func childLine(stderr []byte) string {
 	return hosttrust.Quote(s)
 }
 
-// noBlock is a held run this machine could not hold behind the block:
+// noBlock is a held run this machine could not set the block for:
 // its step is not ready, and the cell is "sandbox missing", told by
 // port.ErrUnavailable as the core tells it of Prepare.
 type noBlock struct{ StepNotReady }
@@ -365,7 +366,8 @@ func (t *Tool) blockWorks(ctx context.Context, name string) error {
 // blockFix is the fix line of a block this machine does not give.
 const blockFix = "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"
 
-// versionHolding is the folders the run that asks f its version is held to:
+// versionHolding is the folders the block of the run that asks f its version is
+// set with:
 // read-write, the empty folder made for it and its Home; read-only, the
 // folders of its program (programFolders). No folder of the step it is asked
 // for is among them, and no cache.
