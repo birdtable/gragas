@@ -778,22 +778,26 @@ func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures 
 // names no file is left out: it flags no binding, which names a path, and it
 // names nothing outside the folder.
 //
+// A backslash in dir or in a path is read as a slash, on every system: a tool
+// may print either, and no fixture's name holds one.
+//
 // The folder's own prefix is judged first, in whatever spelling dir has:
 // package path calls a folder with a drive letter relative, so asking IsAbs
 // first refused every finding inside such a folder. What is
 // left after the prefix, and any path without it, still goes through Confine,
-// which refuses a climb, a drive letter, a backslash and a rooted path.
+// which refuses a climb, a drive letter and a rooted path.
 func within(dir string, fs []plugin.Finding) ([]found, error) {
+	dir = strings.ReplaceAll(dir, `\`, "/")
 	out := make([]found, 0, len(fs))
 	for _, d := range fs {
 		if d.Path == nil {
 			continue
 		}
-		p := *d.Path
+		p := strings.ReplaceAll(*d.Path, `\`, "/")
 		if rel, ok := strings.CutPrefix(p, dir+"/"); ok && dir != "" {
 			p = rel
 		} else if path.IsAbs(p) {
-			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(p))
+			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(*d.Path))
 		}
 		p = strings.TrimPrefix(p, "./")
 		if err := Confine(p); err != nil {
