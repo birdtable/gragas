@@ -467,20 +467,20 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 // ExplainRule says what the rulebook of the working folder holds of a rule.
 func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explained, error) {
 	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainRule(ctx, p, r, asked, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract})
+		return coreapi.ExplainRule(ctx, p, r, asked, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say})
 	})
 }
 
 // ExplainEntry says which rules of the working folder's rulebook hold an entry.
 func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.Explained, error) {
 	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainEntry(ctx, p, r, tool, key, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract})
+		return coreapi.ExplainEntry(ctx, p, r, tool, key, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say})
 	})
 }
 
 // PluginTest holds one plugin bundle to checks C1 to C23 and C25 of the plugin design.
 func (k kitSession) PluginTest(ctx context.Context, dir string) (model.PluginTest, error) {
-	got, err := coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir))
+	got, err := coreapi.PluginTest(ctx, k.s.p.World, filepath.ToSlash(dir), k.s.releases(false, "").Say)
 	if err != nil {
 		return got, fmt.Errorf("plugin test: %w", err)
 	}

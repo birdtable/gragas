@@ -30,8 +30,9 @@ import (
 // PluginTest reads the bundle in dir, plugins/<name>/<version>, and runs the
 // checks over it. It reads and writes nothing else. An error is a folder that
 // cannot be opened or that refOfFolder refuses, or a file that cannot be read; a bundle that fails a check
-// is no error, it is the answer.
-func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTest, err error) {
+// is no error, it is the answer. say hides what the names list holds in an
+// answer a failure shows, before it is cut; nil says it as it is.
+func PluginTest(ctx context.Context, p port.Ports, dir string, say func(string) string) (_ model.PluginTest, err error) {
 	out := model.PluginTest{Schema: model.PluginTestSchema, Cases: []string{}, Checks: []model.PluginCheck{}}
 	root, name, err := openTyped(p.Tree, "bundle", dir)
 	if out.Bundle = name; err != nil {
@@ -76,7 +77,7 @@ func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTe
 		}
 	}
 	codec := wire.New(p.FileNames)
-	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec)}
+	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec), Say: say}
 	out.Checks = plugintest.Run(ctx, e, b)
 	if err := ctx.Err(); err != nil {
 		return out, err

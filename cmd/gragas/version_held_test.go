@@ -49,7 +49,7 @@ func TestTheSandboxSettingHoldsTheVersionRunBehindTheBlock(t *testing.T) {
 			VersionPattern: &pattern}}}}
 		cfg := config.Config{CacheDir: cache, ChildPath: filepath.Dir(bin), Settings: config.Settings{Sandbox: setting,
 			ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": filepath.ToSlash(bin)}}}}
-		_, err = tools(cfg, 0, nil, sandboxFor(cfg)).Bind(t.Context(), plugin.Scope{Manifest: grant, Root: model.Root(root), Floor: plugin.LevelIsolated,
+		_, err = tools(cfg, 0, nil, sandboxFor(cfg, nil), nil).Bind(t.Context(), plugin.Scope{Manifest: grant, Root: model.Root(root), Floor: plugin.LevelIsolated,
 			Note:    func(context.Context, plugin.Noted) error { return nil },
 			Scratch: model.Scratch{Dir: filepath.ToSlash(filestest.Private(t)), Level: model.Isolated, Seconds: 60}})
 		if err == nil {
@@ -97,7 +97,7 @@ func TestOneStartCheckServesEveryVersionRunAndTheSandboxedLevel(t *testing.T) {
 	cfg := config.Config{ChildPath: filepath.Dir(bin), Settings: config.Settings{Sandbox: netblock,
 		ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": at, "lint-b@1.0.0": at}}}}
 	box := sandbox.New(sandbox.Config{Dir: filestest.Private(t), Block: true, StartCheck: func(context.Context, string) error { checks++; return nil }})
-	steps := tools(cfg, 0, nil, box)
+	steps := tools(cfg, 0, nil, box, nil)
 	for _, id := range []string{"lint-a", "lint-b"} {
 		grant := plugin.Tool{Tool: id, Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: id, Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{exit.ProbeWord}}}}}
 		if _, err := steps.Bind(t.Context(), plugin.Scope{Manifest: grant, Root: model.Root(root), Floor: plugin.LevelIsolated,
@@ -126,7 +126,7 @@ func TestOneStartCheckServesEveryVersionRunAndTheSandboxedLevel(t *testing.T) {
 // own Sandbox says, nil where it gives one.
 func blockHere(t *testing.T) error {
 	t.Helper()
-	box := sandboxFor(config.Config{CacheDir: filestest.Private(t), Settings: config.Settings{Sandbox: netblock}})
+	box := sandboxFor(config.Config{CacheDir: filestest.Private(t), Settings: config.Settings{Sandbox: netblock}}, nil)
 	made, err := box.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
 	if err != nil {
 		if !errors.Is(err, port.ErrUnavailable) {

@@ -149,16 +149,20 @@ func wholeSaid(v any, say func(string) string) any {
 
 // refusedSaid is a new refusal of e's cause in the words say gives: each word
 // e names is said before it is cut or quoted, where e can be said again so.
+// Its sentence then gets the logins step alone, so its own words stand where
+// say answers the same for any text; the run's end lays the list on it.
 func refusedSaid(e *release.Refused, say func(string) (string, bool)) *release.Refused {
 	word := func(text string) string {
 		out, _ := say(text)
 		return out
 	}
 	msg, whole := e.Masked(word)
-	if !whole {
-		msg = e.Msg
+	if whole {
+		msg, _ = loginsSaid(msg)
+	} else {
+		msg = word(e.Msg)
 	}
-	return &release.Refused{Cause: e.Cause, Msg: word(msg), NotBuilt: e.NotBuilt, Given: e.Given}
+	return &release.Refused{Cause: e.Cause, Msg: msg, NotBuilt: e.NotBuilt, Given: e.Given}
 }
 
 // loginsSaid is refusedSaid's say where no names list is set.

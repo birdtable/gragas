@@ -30,7 +30,7 @@ func ListConflicts(ctx context.Context, p port.Ports, root model.Root) (model.Co
 	if err := ctx.Err(); err != nil {
 		return model.ConflictsListing{}, err
 	}
-	in, err := readBook(ctx, p, root)
+	in, err := readBook(ctx, p, root, nil)
 	if err != nil {
 		return model.ConflictsListing{}, err
 	}

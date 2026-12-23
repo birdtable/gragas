@@ -38,7 +38,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveShow(ctx, root)
 	}
 	s.applied = applyGiven(c)
-	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
+	ask := coreapi.ProveAsk{Root: root, Say: s.releases(false, "").Say, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
 		Hint: func(line string) { s.sayReport(line) }, Judged: s.proveProgress(), Reads: s.reads()}
 	got, err := coreapi.Prove(ctx, s.p.World, ask)
@@ -243,7 +243,7 @@ func (s *session) notRun(got coreapi.Proved) []coreapi.ProofUnrun {
 // proveShow prints the last grid: its cells and its word, done or findings,
 // or not ready when the rulebook has none yet.
 func (s *session) proveShow(ctx context.Context, root model.Root) int {
-	shown, err := coreapi.ProveShow(ctx, s.p.World, root)
+	shown, err := coreapi.ProveShow(ctx, s.p.World, root, s.releases(false, "").Say)
 	if err != nil {
 		return s.proveNotReady(err)
 	}

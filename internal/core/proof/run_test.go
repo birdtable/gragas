@@ -1062,7 +1062,7 @@ func TestAToolThatCannotRunDoesNotEndTheOthers(t *testing.T) {
 // Risk: one faulty example hides the result of fifteen others.
 func TestOneFaultyPairDoesNotFailItsBatch(t *testing.T) {
 	t.Parallel()
-	got, told, calls := provenAlone(t, func(paths []string) string {
+	got, told, calls := provenAlone(t, nil, func(paths []string) string {
 		if slices.ContainsFunc(paths, func(p string) bool { return strings.Contains(p, "d7/") }) {
 			return "src/d7/f.go does not compile"
 		}
@@ -1087,7 +1087,7 @@ func TestOneFaultyPairDoesNotFailItsBatch(t *testing.T) {
 // Risk: a broken install costs a run for every pair.
 func TestAToolThatAlwaysFailsIsNotRunForEveryPair(t *testing.T) {
 	t.Parallel()
-	got, told, calls := provenAlone(t, func([]string) string { return "no such flag" })
+	got, told, calls := provenAlone(t, nil, func([]string) string { return "no such flag" })
 	for i, c := range got {
 		if !notRun(c, model.ReasonToolFailed) {
 			t.Errorf("cell %d = %+v", i, c)
@@ -1098,6 +1098,79 @@ func TestAToolThatAlwaysFailsIsNotRunForEveryPair(t *testing.T) {
 	}
 	if calls != 4 {
 		t.Errorf("%d reads, want 4: the batch and three pairs", calls)
+	}
+}
+
+// The func that hides listed names and logins changes which faults are told
+// apart for no run: they are compared by the words as they came. What
+// is told of a fault holds no listed name.
+// Risk: what a message hides decides which cases run, or a listed name is
+// printed.
+func TestTheNamesListChangesNoRunOfAFault(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("a ", 300)
+	names := []string{"zorb", "quux", "blat", "frob"}
+	login := func(name string) string { return "https://someone:" + name + "@host.example/r" }
+	says := map[string]proof.Say{
+		"no func": nil,
+		"logins": func(s string) string {
+			for _, name := range names {
+				s = strings.ReplaceAll(s, login(name), "(not shown)")
+			}
+			return s
+		},
+		"a list": func(s string) string {
+			return strings.NewReplacer("zorbquuxblat", "<n>", "zorb", "<name>", "quux", "<name>", "blat", "<name>", "frob", "<name>").Replace(s)
+		},
+		"unreadable": func(string) string { return "(not shown)" },
+	}
+	for name, say := range says {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			noName := func(told []string) {
+				t.Helper()
+				if len(told) == 0 {
+					t.Error("no fault is told")
+				}
+				for _, line := range told {
+					if name == "a list" && slices.ContainsFunc(names, func(n string) bool { return strings.Contains(line, n) }) {
+						t.Errorf("told %q, want no listed name in it", line)
+					}
+				}
+			}
+			// Faults that differ in a name alone are each their own.
+			read := 0
+			_, told, calls := provenAlone(t, say, func([]string) string {
+				read++
+				return names[(read-1)%len(names)] + " " + long
+			})
+			noName(told)
+			if calls == 4 {
+				t.Errorf("%d reads: two faults that differ in a name are one", calls)
+			}
+			// So are faults that differ in the password of a login alone.
+			read = 0
+			_, told, calls = provenAlone(t, say, func([]string) string {
+				read++
+				return login(names[(read-1)%len(names)]) + " " + long
+			})
+			noName(told)
+			if calls == 4 {
+				t.Errorf("%d reads: two faults that differ in a login are one", calls)
+			}
+			// Faults the same up to the cut are one, whatever stands after. The
+			// name is longer than what stands for it, so the said cut falls
+			// later, on words that differ.
+			read = 0
+			_, told, calls = provenAlone(t, say, func([]string) string {
+				read++
+				return "zorbquuxblat " + strings.Repeat("a ", 194) + strings.Repeat("b ", read)
+			})
+			noName(told)
+			if calls != 4 {
+				t.Errorf("%d reads, want 4: two faults the same up to the cut are two", calls)
+			}
+		})
 	}
 }
 
@@ -1119,7 +1192,7 @@ func TestAFaultIsToldApartByItsFirstCharacters(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			read := 0
-			_, told, calls := provenAlone(t, func([]string) string {
+			_, told, calls := provenAlone(t, nil, func([]string) string {
 				read++
 				return c.faults[read%2]
 			})
@@ -1139,8 +1212,8 @@ func TestAFaultIsToldApartByItsFirstCharacters(t *testing.T) {
 }
 
 // provenAlone proves sixteen pairs of sixteen folders, which are one batch,
-// with a tool that does not run where fault says why. It answers the cells, what Failed was told and the reads.
-func provenAlone(t *testing.T, fault func(paths []string) string) (cells []model.Cell, told []string, calls int) {
+// with a tool that does not run where fault says why, under say. It answers the cells, what Failed was told and the reads.
+func provenAlone(t *testing.T, say proof.Say, fault func(paths []string) string) (cells []model.Cell, told []string, calls int) {
 	t.Helper()
 	r := newRig(t)
 	var cases []proof.Case
@@ -1148,6 +1221,7 @@ func provenAlone(t *testing.T, fault func(paths []string) string) (cells []model
 		cases = append(cases, theCase(3, fmt.Sprintf("src/d%d/f.go", i)))
 	}
 	req := r.request(model.Isolated, cases...)
+	req.Say = say
 	seen := map[string]int{}
 	req.Findings = func(_ context.Context, _ proof.Job, _ model.Scratch, paths []string) (proof.Side, error) {
 		calls++

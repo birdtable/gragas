@@ -36,7 +36,7 @@ func TestAFolderTypedAsAnAddressIsNotShown(t *testing.T) {
 			return refusedWith(r, err)
 		},
 		"plugin test": func(p port.Ports, _ model.Root) string {
-			got, err := coreapi.PluginTest(t.Context(), p, typed)
+			got, err := coreapi.PluginTest(t.Context(), p, typed, nil)
 			return told(t, got, err)
 		},
 		"release --previous": func(p port.Ports, root model.Root) string {
@@ -89,7 +89,7 @@ func TestATestedBundleIsNamedAsItMayBeShown(t *testing.T) {
 		w := porttest.NewWorld(t)
 		p := w.Ports()
 		p.Tree = typedAs{Tree: p.Tree, typed: typed, at: w.Seed(path.Join("/work", typed), bundleSeed())}
-		got, err := coreapi.PluginTest(t.Context(), p, typed)
+		got, err := coreapi.PluginTest(t.Context(), p, typed, nil)
 		data, jerr := json.Marshal(got)
 		if said := string(data) + refusedWith(nil, err); jerr != nil || !strings.Contains(said, want) || strings.Contains(said, "made-up@") {
 			t.Errorf("plugin test of %s: %s, want %s", typed, said, want)

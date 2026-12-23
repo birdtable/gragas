@@ -20,7 +20,10 @@ var ErrProveTargets = errors.New("the bindings of one tool name more than one ta
 // ProveAsk is what Prove is asked: the rulebook's folder, the run level, and
 // whether every cell is run again (Force) and the grid written (Apply).
 type ProveAsk struct {
-	Root    model.Root
+	Root model.Root
+	// Say is the run's SayBeforeCut, for the messages of proof that are cut;
+	// nil cuts them as they are.
+	Say     func(string) string
 	Command string
 	// Engine is the engine's build as the journal records it.
 	Engine string
@@ -146,7 +149,7 @@ type Proved struct {
 // held to some rules (Only) keeps every other rule's cells as they stand, but
 // for the placed cases run beside a chosen one (proveOnly).
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
-	rep, dir, err := proveBook(ctx, p, ask.Root, &out)
+	rep, dir, err := proveBook(ctx, p, ask.Root, ask.Say, &out)
 	if err != nil {
 		return out, err
 	}
@@ -160,12 +163,12 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 		out.Word, out.Nothing = model.Done, true
 		return out, nil
 	}
-	pairs, err := proof.LoadPairs(p.Tree, p.FileNames, dir, book.Rules)
+	pairs, err := proof.LoadPairs(rep.say, p.Tree, p.FileNames, dir, book.Rules)
 	if err != nil {
 		return out, fmt.Errorf("load the proof pairs: %w", err)
 	}
 	for _, f := range pairs.Findings {
-		out.PairFindings = append(out.PairFindings, f.String())
+		out.PairFindings = append(out.PairFindings, f.Said(rep.say))
 	}
 	release, held, err := holdApply(ctx, p, ask)
 	if err != nil {
@@ -206,9 +209,9 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	out.Unversioned, out.Missing = unversioned, missing
 	var tools []proof.Tool
 	tools, out.Unserved = proveTools(book, served, gen, versions)
-	runnable, unconfigured := withoutUnconfigurable(book, noPreset, chosen)
+	runnable, unconfigured := withoutUnconfigurable(rep.say, book, noPreset, chosen)
 	out.Unconfigured = unconfigured
-	jobs, err := proof.Jobs(runnable.Rules, pairs.Pairs, tools)
+	jobs, err := proof.Jobs(rep.say, runnable.Rules, pairs.Pairs, tools)
 	if err != nil {
 		return out, fmt.Errorf("plan the jobs: %w", err)
 	}
@@ -257,8 +260,8 @@ func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[mode
 // in the rulebook's own folder, opened as a root of its own, which it returns;
 // the grid is read and written by the root and its path there, and the lock
 // and the journal are the root's, as for every other write of the rulebook's.
-func proveBook(ctx context.Context, p port.Ports, root model.Root, out *Proved) (BookReport, model.Root, error) {
-	in, err := readBook(ctx, p, root)
+func proveBook(ctx context.Context, p port.Ports, root model.Root, say proof.Say, out *Proved) (BookReport, model.Root, error) {
+	in, err := readBook(ctx, p, root, say)
 	if err != nil {
 		return BookReport{}, "", err
 	}

@@ -66,7 +66,7 @@ func TestCheckerCodeChangesWithEveryFileOfItsFolderAndNoOther(t *testing.T) {
 	t.Parallel()
 	code := func(files map[string]string) map[string]model.Digest {
 		t.Helper()
-		got, err := proof.CheckerCode(checkerTree{files: files}, "r", checkerRules())
+		got, err := proof.CheckerCode(nil, checkerTree{files: files}, "r", checkerRules())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,12 +116,12 @@ func TestCheckerCodeChangesWithEveryFileOfItsFolderAndNoOther(t *testing.T) {
 func TestCheckerCodeRefusesAFileOverItsBoundAndANameThatIsNoFolder(t *testing.T) {
 	t.Parallel()
 	big := checkerTree{files: checkerFiles(), big: map[string]int64{"checkers/a/rule.yml": proof.MostCheckerFile + 1}}
-	if _, err := proof.CheckerCode(big, "r", checkerRules()); err == nil || !strings.Contains(err.Error(), "checkers/a/rule.yml is over") {
+	if _, err := proof.CheckerCode(nil, big, "r", checkerRules()); err == nil || !strings.Contains(err.Error(), "checkers/a/rule.yml is over") {
 		t.Errorf("a file over the bound: %v", err)
 	}
 	for _, name := range []string{"..", ".", "a/../../x", "a" + `\` + "b"} {
 		rules := []model.Rule{{ID: "go.errors.1", Bindings: []model.Binding{{Tool: "lint", Checker: name}}}}
-		if _, err := proof.CheckerCode(checkerTree{files: checkerFiles()}, "r", rules); err == nil {
+		if _, err := proof.CheckerCode(nil, checkerTree{files: checkerFiles()}, "r", rules); err == nil {
 			t.Errorf("the checker %q was listed", name)
 		}
 	}

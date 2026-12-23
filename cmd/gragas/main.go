@@ -85,8 +85,9 @@ func callLimitOf(stamp string) time.Duration {
 // subset build fills Assets with an adapter that answers ErrUnavailable (A61).
 //
 // tree is the one Tree of the run, which lets go of a release the git adapter
-// removes (gitFor).
-func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Ports {
+// removes (gitFor). say is the run's one func, which the plugin host lays on a
+// log before it cuts it.
+func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say wordSay) port.Ports {
 	a := assets.New()
 	writer := hostfs.Writer{Tree: tree}
 	// The approvals, the lock, the file journal and the digests of the kept
@@ -97,13 +98,15 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Por
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
-	plugins := pluginsOf(tree, trust, bundles, callsOf(tree, callLimit, callReport))
+	calls := callsOf(tree, callLimit, callReport)
+	calls.say = say
+	plugins := pluginsOf(tree, trust, bundles, calls)
 	return port.Ports{
 		Tree:      tree,
 		Owned:     tree,
 		Writer:    writer,
 		Lock:      lock,
-		Sandbox:   sandboxFor(cfg),
+		Sandbox:   sandboxFor(cfg, say),
 		Medium:    root.NoMedium{},
 		Remote:    root.NoRemote{},  // a run's own is made by remoteFor
 		History:   root.NoHistory{}, // a command that weighs the tracked files opens its own
@@ -229,6 +232,7 @@ func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, cal
 		TimeLimit: calls.limit,
 		CallDone:  calls.done,
 		Clock:     clock.Clock{},
+		Say:       calls.say,
 	})
 	if err != nil {
 		panic(err) // New refuses only a nil Judge or Codec, no reserved names or a negative limit, and none is so here
@@ -305,10 +309,10 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // tool its version has the block set for it, whatever its step's level, once
 // the start check of box, the run's one Sandbox, passed.
 // report is told of a fault that fails no run.
-func tools(cfg config.Config, d shell.Dialect, report func(string), box port.Sandbox) *tool.Tool {
+func tools(cfg config.Config, d shell.Dialect, report func(string), box port.Sandbox, say wordSay) *tool.Tool {
 	return tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
 		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome(),
-		Block: cfg.Settings.Sandbox == netblock, BlockWorks: box.Works, Report: report})
+		Block: cfg.Settings.Sandbox == netblock, BlockWorks: box.Works, Report: report, Say: say})
 }
 
 // netblock is the sandbox setting's value for go-proc's block.
@@ -319,8 +323,8 @@ const netblock = "netblock"
 // netblock, reached once the start check passed. The start check is the
 // Steps adapter's own (tool.StartCheck), the one importer of go-proc's proc,
 // given PATH, LANG and the mounts as every run is, and gragas's own binary.
-func sandboxFor(cfg config.Config) *sandbox.Sandbox {
-	check := tool.New(tool.Config{Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Self: self()})
+func sandboxFor(cfg config.Config, say wordSay) *sandbox.Sandbox {
+	check := tool.New(tool.Config{Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Self: self(), Say: say})
 	return sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts,
 		Block: cfg.Settings.Sandbox == netblock, StartCheck: check.StartCheck})
 }
@@ -425,14 +429,14 @@ func main() {
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
 	// one for the run: the adapters lay it on a word before they cut it
 	say := coreapi.SayBeforeCut(tree, cfg.NamesFile)
-	w := worldOver(tree, out, cfg)
+	w := worldOver(tree, out, cfg, say)
 	d, noQuoting := dialect(cfg)
 	steps := d
 	if noQuoting != nil {
 		steps = 0
 	}
 	report := func(msg string) { hiddenAside(os.Stderr, w.Owned, cfg.NamesFile, "gragas:", msg) }
-	w.Steps = tools(cfg, steps, report, w.Sandbox)
+	w.Steps = tools(cfg, steps, report, w.Sandbox, say)
 	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
 	code := runTree(ctx, root.Process{
 		ReadStore:   read,

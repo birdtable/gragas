@@ -134,7 +134,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		version = plan.Previous
 	}
 	base.Previous, base.First = prev, plan.First
-	bundleAsk := BundleAsk{Root: ask.Root, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts, Shipped: before.trial}
+	bundleAsk := BundleAsk{Root: ask.Root, Say: ask.Releases.Say, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts, Shipped: before.trial}
 	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Note}
 	draft, err := AssembleBundle(ctx, p, bundleAsk)
 	if err != nil {

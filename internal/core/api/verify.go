@@ -51,7 +51,7 @@ func verifyJobs(rules []model.Rule, pairs []proof.Pair, configs []link.VerifyCon
 		}
 		given = append(given, proof.Tool{Name: name, Version: t.Version, Adapter: t.Adapter, Config: lp.Config[name], ConfigPath: path})
 	}
-	out.Jobs, err = proof.Jobs(rules, pairs, given)
+	out.Jobs, err = proof.Jobs(nil, rules, pairs, given)
 	if err != nil {
 		return verifyPlan{}, fmt.Errorf("plan the jobs: %w", err)
 	}

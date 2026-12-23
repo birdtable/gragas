@@ -44,8 +44,8 @@ type ProofShown struct {
 // and writes nothing: no lock, no journal. A rulebook with findings is still
 // shown, since the grid is what the last run wrote, not what the book says
 // now. No rulebook is ErrNoBook.
-func ProveShow(ctx context.Context, p port.Ports, root model.Root) (ProofShown, error) {
-	in, err := readBook(ctx, p, root)
+func ProveShow(ctx context.Context, p port.Ports, root model.Root, say func(string) string) (ProofShown, error) {
+	in, err := readBook(ctx, p, root, say)
 	if err != nil {
 		return ProofShown{}, err
 	}

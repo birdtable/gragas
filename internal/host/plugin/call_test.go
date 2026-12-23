@@ -52,7 +52,7 @@ func callOf(t *testing.T, limit limited, m mod, stdin []byte) ([]byte, *memory, 
 		mem = got
 		return ctx, cancel, got
 	}
-	out, err := run(t.Context(), seen, rt, cm, least, stdin)
+	out, err := run(t.Context(), seen, rt, cm, least, input{stdin: stdin})
 	return out, mem, err
 }
 
@@ -182,23 +182,53 @@ func TestNothingSurvivesACall(t *testing.T) {
 
 // TestTheLogIsCutAt64KiB: what a module writes to stderr is a log, never the
 // answer, and only its first LogLimit bytes are kept: a crash's error shows
-// the end of what was kept, the 400 bytes of c before the cut, and none of the
-// b past it. A log past the limit does not fail a call that exits with code 0.
+// the end of what was kept, the words of c before the cut, and none of the b
+// past it. A log past the limit does not fail a call that exits with code 0.
 func TestTheLogIsCutAt64KiB(t *testing.T) {
 	t.Parallel()
-	log := slices.Concat(bytes.Repeat([]byte("a"), LogLimit-tailSize), bytes.Repeat([]byte("c"), tailSize), bytes.Repeat([]byte("b"), 1024))
+	words := strings.Repeat("ccc ", tailSize/4)
+	log := slices.Concat(bytes.Repeat([]byte("a"), LogLimit-tailSize-2), []byte(" "+words+"d"), bytes.Repeat([]byte("b"), 1024))
 	logged := func(end []byte) mod {
 		m := wasiMod(2, code(write(2, 0, int32(len(log)), int32(len(log))+16), end))
 		m.data = []segment{{offset: 0, data: log}}
 		return m
 	}
 	_, _, err := callOf(t, callContext, logged(op(opUnreachable)), nil)
-	if !errors.Is(err, port.ErrTrap) || !strings.HasSuffix(err.Error(), "its log ends "+strings.Repeat("c", tailSize)) {
+	if !errors.Is(err, port.ErrTrap) || !strings.HasSuffix(err.Error(), "its log ends "+strings.TrimSpace(words)) {
 		t.Errorf("a crash after a log of %d bytes = %v; want port.ErrTrap ending on the c before the cut", len(log), err)
 	}
 	out, _, err := callOf(t, callContext, logged(exit(0)), nil)
 	if err != nil || len(out) != 0 {
 		t.Errorf("an exit of 0 after a log of %d bytes = %q, %v; want an empty answer", len(log), out, err)
+	}
+}
+
+// TestTheEndOfACutLogHoldsWholeWords: what a crash shows of a log never
+// begins or ends inside a word where the log was cut there, and a log that was
+// not cut is shown byte for byte.
+// Risk: a listed name is shown in part.
+func TestTheEndOfACutLogHoldsWholeWords(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("y", tailSize)
+	for _, c := range []struct {
+		name, log, want string
+		limit           int
+	}{
+		{name: "not cut", log: " one two\n", limit: LogLimit, want: " one two\n"},
+		{name: "as long as the limit", log: "one two", limit: 7, want: "one two"},
+		{name: "the front", log: long + " two\tthree", limit: LogLimit, want: "two\tthree"},
+		{name: "the end", log: "one two three", limit: 10, want: "one two"},
+		{name: "both", log: "one " + long + " two three", limit: tailSize + 11, want: "two"},
+		{name: "no white space at the front", log: "one " + long, limit: LogLimit, want: ""},
+		{name: "no white space at the end", log: "onetwo", limit: 3, want: ""},
+	} {
+		log := &capped{limit: c.limit, cut: true}
+		if _, err := log.Write([]byte(c.log)); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(log.tail()); got != c.want {
+			t.Errorf("%s: the tail is %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 
@@ -345,7 +375,7 @@ func TestASpinEndsOnTime(t *testing.T) {
 		at := watchStart(limit)
 		rt, cm, least := compiledUnder(t, at.on(context.WithoutCancel(t.Context())), spin)
 		limitAtCall := limitFrom(t.Context(), limit)
-		_, err := run(t.Context(), callsWithin(limit), rt, cm, least, nil)
+		_, err := run(t.Context(), callsWithin(limit), rt, cm, least, input{})
 		if limitOf(err) != plugin.LimitTime {
 			t.Errorf("a spin = %v; want over the time limit of %s", err, limit)
 		}
@@ -356,7 +386,7 @@ func TestASpinEndsOnTime(t *testing.T) {
 		rt, cm, least := compiled(t, spin)
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		_, err := run(ctx, callContext, rt, cm, least, nil)
+		_, err := run(ctx, callContext, rt, cm, least, input{})
 		if !errors.Is(err, context.DeadlineExceeded) || limitOf(err) != "" {
 			t.Errorf("a spin whose caller ended = %v; want the caller's own error", err)
 		}
@@ -377,11 +407,11 @@ func TestCallsAtOnceGiveTheSameBytes(t *testing.T) {
 	got := make([][]byte, n)
 	errs := make([]error, n)
 	for i := range reqs {
-		wg.Go(func() { got[i], errs[i] = run(t.Context(), callContext, rt, cm, least, reqs[i]) })
+		wg.Go(func() { got[i], errs[i] = run(t.Context(), callContext, rt, cm, least, input{stdin: reqs[i]}) })
 	}
 	wg.Wait()
 	for i := range reqs {
-		alone, err := run(t.Context(), callContext, rt, cm, least, reqs[i])
+		alone, err := run(t.Context(), callContext, rt, cm, least, input{stdin: reqs[i]})
 		if errs[i] != nil || err != nil || !bytes.Equal(got[i], alone) || !bytes.Equal(alone, reqs[i]) {
 			t.Errorf("call %d at once = %d bytes, %v; alone %d bytes, %v; want the request each", i, len(got[i]), errs[i], len(alone), err)
 		}

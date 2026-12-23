@@ -35,7 +35,7 @@ func ResolveChain(ctx context.Context, p port.Ports, root model.Root, ask ChainA
 	if err := ctx.Err(); err != nil {
 		return model.ResolveReport{}, err
 	}
-	l, err := rulebookHere(ctx, p, root, false, nil)
+	l, err := rulebookHere(ctx, p, root, false, nil, nil)
 	if err != nil {
 		return model.ResolveReport{}, err
 	}

@@ -53,7 +53,7 @@ func TestABindingOnlyAConfigSaysIsNotRunWithNoPreset(t *testing.T) {
 		t.Errorf("word %s, cells %+v, unconfigured %q, unserved %q", got.Word, got.Cells, got.Unconfigured, got.Unserved)
 	}
 	says("prove", got.Findings)
-	shown, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root)
+	shown, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

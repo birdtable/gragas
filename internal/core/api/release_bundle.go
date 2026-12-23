@@ -37,6 +37,8 @@ type BundleWords struct {
 type BundleAsk struct {
 	// Root is the repository the rulebook is in.
 	Root model.Root
+	// Say is the run's SayBeforeCut, as ProveAsk's.
+	Say func(string) string
 	// Engine is this engine's version.
 	Engine string
 	// Release is the release's version, date and note.
@@ -82,6 +84,7 @@ type BundleAsk struct {
 // proven (agedCells); ask.aged is told which.
 func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bundle, error) {
 	rep, err := LoadBook(ctx, p, ask.Root)
+	rep = rep.saying(ask.Say)
 	if err != nil {
 		return model.Bundle{}, err
 	}

@@ -227,12 +227,12 @@ func (w *wrapper) answer() string {
 // machine could not set is the sandbox missing (noBlock), with the child's
 // line as the hint; any other answer is not run. The child's output is
 // read only as the hint: never as the answer.
-func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
+func (w *wrapper) verdict(l launch, said string, res proc.Result, say func(string) string) error {
 	switch said {
 	case HeldArmed:
 		return nil
 	case HeldNoBlock:
-		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(res.Stderr), Fix: blockFix}}
+		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(say, res.Stderr), Fix: blockFix}}
 	}
 	why, fix := "", "a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level"
 	if l.shape == shapeVersion {
@@ -251,7 +251,7 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
 	if l.shape == shapeVersion {
 		started = l.name + " was not started when it was asked its version behind the block"
 	}
-	return refused(started+" (the held child answered "+said+"): "+childLine(res.Stderr)+why, fix)
+	return refused(started+" (the held child answered "+said+"): "+childLine(say, res.Stderr)+why, fix)
 }
 
 // asksFor is how a refusal of l's held run begins: why the block is set, for a
@@ -292,9 +292,13 @@ func (l launch) orIsolated() string {
 }
 
 // childLine is the held child's last line on stderr, quoted and clipped,
-// or a word that says there was none.
-func childLine(stderr []byte) string {
+// or a word that says there was none. say, the adapter's Config.Say, is laid
+// on the text whole, before it is cut; nil says it as it is.
+func childLine(say func(string) string, stderr []byte) string {
 	s := strings.TrimSpace(string(stderr))
+	if say != nil {
+		s = say(s)
+	}
 	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
 		s = s[i+1:]
 	}
@@ -617,7 +621,7 @@ func (t *Tool) probe(ctx context.Context, l launch, ln *listener, met string, re
 	}
 	want := exit.ProbeLine(l.argv[1], met, met)
 	if out.Code != exit.Done || string(out.Stdout) != want+"\n" {
-		return fmt.Errorf("it exited %d and answered %s, not %s (%s)", out.Code, childLine(out.Stdout), hosttrust.Quote(want), childLine(out.Stderr))
+		return fmt.Errorf("it exited %d and answered %s, not %s (%s)", out.Code, childLine(t.cfg.Say, out.Stdout), hosttrust.Quote(want), childLine(t.cfg.Say, out.Stderr))
 	}
 	n, err := ln.reached(ctx)
 	if err != nil {

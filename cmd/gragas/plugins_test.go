@@ -214,7 +214,7 @@ func TestPluginTestReportsTheOpenersRefusal(t *testing.T) {
 	w.Seed("plugins/lint-a/2.0.0", map[string]string{"manifest.json": manifest})
 	ports := w.Ports()
 	ports.Plugins = host
-	got, err := coreapi.PluginTest(t.Context(), ports, "plugins/lint-a/2.0.0")
+	got, err := coreapi.PluginTest(t.Context(), ports, "plugins/lint-a/2.0.0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -69,7 +69,7 @@ type presetsMade struct {
 // answered by name; a book that binds a tool no plugin serves and the list
 // leaves out is refused, naming the tool and how to install a plugin of it.
 func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made presetsMade, err error) {
-	in, err := readBook(ctx, p, root)
+	in, err := readBook(ctx, p, root, nil)
 	if err != nil {
 		return presetsMade{}, err
 	}

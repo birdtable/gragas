@@ -74,7 +74,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return nil, nil, fmt.Errorf("the rulebook's folder could not be opened: %w", err)
 	}
-	pairs, err := proof.LoadPairs(p.Tree, p.FileNames, dir, book.Rules)
+	pairs, err := proof.LoadPairs(rep.say, p.Tree, p.FileNames, dir, book.Rules)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load the proof pairs: %w", err)
 	}
@@ -98,8 +98,8 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 		return nil, nil, err
 	}
 	tools, unserved := proveTools(book, served, gen, versions)
-	runnable, _ := withoutUnconfigurable(book, noPreset, nil)
-	jobs, err := proof.Jobs(runnable.Rules, pairs.Pairs, tools)
+	runnable, _ := withoutUnconfigurable(rep.say, book, noPreset, nil)
+	jobs, err := proof.Jobs(rep.say, runnable.Rules, pairs.Pairs, tools)
 	if err != nil {
 		return nil, nil, fmt.Errorf("plan the jobs: %w", err)
 	}
