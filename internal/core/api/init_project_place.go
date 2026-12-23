@@ -12,8 +12,8 @@ import (
 
 // initPlan is what a project init writes for the release got, and its plan:
 // the files the release places, with the project's own settings merged in, the
-// pin and the state file, and the lock last, which holds each placed file by
-// its digest. own is what is at the files init writes itself. A project init
+// pin and the state file, and the lock last, which holds each placed file and
+// each plugin of the release by its digest. own is what is at the files init writes itself. A project init
 // already set up is planned only for a placed file that is gone, and otherwise
 // for nothing. Either way the .gitignore of the state file is written where it
 // is missing. o says where the project is, what a refusal of a placed file says
@@ -43,7 +43,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
+	shipped, err := releasedPlugins(o.tree, got.held)
+	if err != nil {
+		return nil, model.Plan{}, err
+	}
 	lock := heldLock(o.tree, o.root)
+	lock.Plugins = lockedPlugins(shipped, lock)
 	locked := lock.Tools
 	if files, err = o.fill(ctx, files, book, f.pin().Places); err != nil {
 		return nil, model.Plan{}, err

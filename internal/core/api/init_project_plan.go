@@ -137,8 +137,8 @@ func (f ProjectInit) pinChange(c model.Change) model.Change {
 }
 
 // projectPlan is the files, those the release places first and the lock last,
-// and the plan for the release got. The harnesses of the lock was, and the
-// files written through them, stay: init writes neither.
+// and the plan for the release got. The lock holds the plugins of was, those of
+// the release and of the harnesses, and the files written through these stay.
 func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing, was model.LockRecord) ([]model.Target, model.Plan, error) {
 	var files []model.LockFile
 	var plugins []string
@@ -150,7 +150,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	lock := model.LockRecord{
 		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash,
-		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
+		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: was.Plugins, Written: was.Written,
 	}
 	targets := slices.Concat(placed.Targets, own)
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}

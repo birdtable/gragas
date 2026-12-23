@@ -44,6 +44,8 @@ type upgradeWrite struct {
 	pinAt, lockAt, waiverAt, state ledgerFile
 	placed                         project.Placing
 	placedFrom                     []model.Input
+	// shipped are the plugins of the release the upgrade moves to.
+	shipped []releasedPlugin
 	// agents is what becomes of the harnesses' files, agentSections what the
 	// plan says of them, and folders where they are written.
 	agents        agentFiles
@@ -98,6 +100,9 @@ func (w *upgradeWrite) read() error {
 func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
 	files, err := placesOf(r.p.Tree, to, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
+	if err == nil {
+		w.shipped, err = releasedPlugins(r.p.Tree, to.held)
+	}
 	if err != nil {
 		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
@@ -172,6 +177,7 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	if w.folders != nil {
 		next.Plugins, next.Written = w.agents.plugins, w.agents.written
 	}
+	next.Plugins = lockedPlugins(w.shipped, next)
 	data, err := project.WriteLockRecord(next)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
