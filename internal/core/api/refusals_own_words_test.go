@@ -72,7 +72,8 @@ func TestAnErrorHidesTheWordsThatMayHoldALogin(t *testing.T) {
 	for said, want := range map[string]string{
 		"git@host.example: Permission denied (publickey)": hidden + " Permission denied (publickey)",
 		"fetch " + hidden + " denied":                     "fetch " + hidden + " denied",
-		"no release tool@1.2.3 there":                     "no release " + hidden + " there",
+		"no release tool@host.example there":              "no release " + hidden + " there",
+		"no release tool@1.2.3 there":                     "no release tool@1.2.3 there",
 		"asked 'host/r?zq1x' twice":                       "asked '" + hidden + "' twice",
 		"read --token=madeupsecret: denied":               hidden,
 		"read --token madeupsecret: denied":               hidden,

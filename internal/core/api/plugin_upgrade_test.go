@@ -392,7 +392,7 @@ func TestPluginUpgradeRefusesAVersionThatIsNotSemver(t *testing.T) {
 	installed := w.Seed("/work/repo", map[string]string{"keep": "k"})
 	installUp(t, w, installed, "/work/src", "1.0.0")
 	refused(installed, "/work/both", "standin", "standin/02.0.0")
-	refused(installed, "/work/both", "standin@02.0.0", "standin@02.0.0")
+	refused(installed, "/work/both", "standin@02.0.0", "standin is to version 02.0.0")
 }
 
 // TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle: a grant that kept

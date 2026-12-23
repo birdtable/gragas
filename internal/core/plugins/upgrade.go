@@ -76,7 +76,7 @@ type UpgradePlan struct {
 // does not order is refused by name (ErrNotSemver).
 func UpgradeFrom(lock []byte, name, version string) (model.PluginRef, error) {
 	if !model.VersionOrdered(version) {
-		return model.PluginRef{}, fmt.Errorf("the upgrade is to %s@%s, which is %w, so it has no order against the version installed", plugin.Shown(name), plugin.Shown(version), ErrNotSemver)
+		return model.PluginRef{}, fmt.Errorf("the upgrade of %s is to version %s, which is %w, so it has no order against the version installed", plugin.Shown(name), plugin.Shown(version), ErrNotSemver)
 	}
 	var entries []pluginbundle.LockEntry
 	if lock != nil {
@@ -87,7 +87,7 @@ func UpgradeFrom(lock []byte, name, version string) (model.PluginRef, error) {
 	}
 	for _, e := range entries {
 		if e.Ref.Name == name && !model.VersionOrdered(e.Ref.Version) {
-			return model.PluginRef{}, fmt.Errorf("the lock holds %s@%s, which is %w, so the version an upgrade replaces cannot be told", plugin.Shown(name), plugin.Shown(e.Ref.Version), ErrNotSemver)
+			return model.PluginRef{}, fmt.Errorf("the lock holds %s at version %s, which is %w, so the version an upgrade replaces cannot be told", plugin.Shown(name), plugin.Shown(e.Ref.Version), ErrNotSemver)
 		}
 	}
 	var old model.PluginRef
