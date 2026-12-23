@@ -36,6 +36,9 @@ type RepoAudit struct {
 	Root model.Root
 	// TOML reads a linter config written in TOML; with none it is not read.
 	TOML func(data []byte) (map[string]any, error)
+	// Exempt answers the live exemption row of a rule over a file, nil for
+	// none.
+	Exempt func(rule, file string) (string, bool)
 	// Src reads the work tree by slash-separated paths relative to the root.
 	Src fs.ReadFileFS
 	// Names is the private list as readBookNames read it, nil for none. A list
@@ -164,6 +167,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 			out.tracked[f.Path] = true
 		}
 	}
+	out.nodeMajor(a, tracked)
 	found, unchecked := audit.CheckTracked(out.rules, tracked)
 	out.Findings = append(out.Findings, found...)
 	out.unfolded(unchecked)

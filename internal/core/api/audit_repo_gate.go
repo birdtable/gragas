@@ -72,7 +72,7 @@ func (r *repoRun) cannot(key string, cause model.GateCause, why string) {
 // tracked files (link, fold) and the counts (debt, directive).
 func bound(rules audit.RepoRules, check string) int {
 	keys := map[string][]string{audit.KeyNames: {audit.KeyNames}, audit.KeyTracked: {audit.KeyLink, audit.KeyFold},
-		audit.KeyCounts: {audit.KeyDebt, audit.KeyDirective}}[check]
+		audit.KeyCounts: {audit.KeyDebt, audit.KeyDirective}, audit.KeyNodeMajor: {audit.KeyNodeMajor}}[check]
 	n := 0
 	for _, k := range keys {
 		if rules.Has(k) {
@@ -122,6 +122,8 @@ func repoKind(key string) model.GateKind {
 		return model.GateNames
 	case audit.KeyLink, audit.KeyFold:
 		return model.GateTrackedFiles
+	case audit.KeyNodeMajor:
+		return model.GateToolConfig
 	}
 	return model.GateCounts
 }
@@ -135,6 +137,8 @@ func repoFix(key string) string {
 		return "track the file the link points at in its place"
 	case audit.KeyFold:
 		return "rename the paths so that no two differ only by case"
+	case audit.KeyNodeMajor:
+		return "name one Node major in each, or record an exemption for the folder meant to differ"
 	}
 	return "take the new line out, or take out an old one of its kind"
 }
@@ -158,7 +162,11 @@ func (r RepoFindings) AddTo(p model.ProjectCheck) model.ProjectCheck {
 
 // cannotAll says none of the three checks could be made, and why.
 func (r *repoRun) cannotAll(cause model.GateCause, why string) {
-	for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts} {
+	keys := []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts}
+	if r.rules.Has(audit.KeyNodeMajor) {
+		keys = append(keys, audit.KeyNodeMajor)
+	}
+	for _, k := range keys {
 		r.cannot(k, cause, why)
 	}
 }

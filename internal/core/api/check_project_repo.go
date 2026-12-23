@@ -44,6 +44,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		Root: l.Root, Src: readFS{src}, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
+		Exempt: liveRowsAt(src, dateOf(ask.Today)),
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
 	if unread != nil {
@@ -88,9 +89,9 @@ func unjudgedKeys(rules map[string]string) []model.NotChecked {
 	return out
 }
 
-// repoKeys is the keys the three checks judge under.
+// repoKeys is the keys the repository checks judge under.
 func repoKeys() []string {
-	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyDebt, audit.KeyDirective}
+	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor}
 }
 
 // repoRules is the rule each computed key of the program is checked under: the

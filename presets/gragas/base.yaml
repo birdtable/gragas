@@ -40,3 +40,5 @@ debt:
   computes: the counted lines of the work tree against the merge base's
 directive:
   computes: the disable directives of the work tree against the merge base's
+node-major:
+  computes: one Node major in the version files, package.json, the Node images and setup-node, where the tracked files declare it

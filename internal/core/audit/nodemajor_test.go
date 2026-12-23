@@ -1,0 +1,107 @@
+package audit_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+)
+
+func nodeRun(files ...string) (found []string, unread string) {
+	var in []audit.NodeFile
+	for i := 0; i+1 < len(files); i += 2 {
+		in = append(in, audit.NodeFile{Path: files[i], Text: files[i+1]})
+	}
+	fs, rows := audit.CheckNodeMajor(audit.RepoRules{audit.KeyNodeMajor: "x.y.1"}, in)
+	for _, f := range fs {
+		found = append(found, fmt.Sprintf("%s:%d %s", f.File, f.Line, f.Missing))
+	}
+	var why []string
+	for _, n := range rows {
+		why = append(why, n.Why)
+	}
+	return found, strings.Join(why, "; ")
+}
+
+func TestNodeMajorFindsTwoMajors(t *testing.T) {
+	t.Parallel()
+	workflow := "jobs:\n  a:\n    steps:\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 20\n"
+	for _, c := range []struct{ name, path, text, want string }{
+		{"nvmrc", "web/.nvmrc", "v20.11.1\n", "web/.nvmrc:1"},
+		{"node-version", ".node-version", "# pinned\n20\n", ".node-version:2"},
+		{"engines", "package.json", "{\n  \"engines\": {\n    \"node\": \"^20.1.0\"\n  }\n}\n", "package.json:3"},
+		{"types", "package.json", "{\"devDependencies\": {\"@types/node\": \"~20.4\"}}", "package.json:1"},
+		{"image", "svc/Dockerfile", "FROM --platform=linux/amd64 docker.io/library/node:20-alpine AS build\n", "svc/Dockerfile:1"},
+		{"workflow", ".github/workflows/ci.yml", workflow, ".github/workflows/ci.yml:6"},
+		{"range below", "package.json", "{\"engines\": {\"node\": \">=16 <22\"}}", "package.json:1"},
+		{"union", "package.json", "{\"engines\": {\"node\": \"^18 || 20.x\"}}", "package.json:1"},
+	} {
+		// The anchor sorts first, so the finding is at the other.
+		got, _ := nodeRun("-/.nvmrc", "22\n", c.path, c.text)
+		if len(got) != 1 || !strings.HasPrefix(got[0], c.want+" ") || !strings.Contains(got[0], "-/.nvmrc:1") {
+			t.Errorf("%s: found %q, want one at %s against -/.nvmrc:1", c.name, got, c.want)
+		}
+	}
+}
+
+func TestNodeMajorAgrees(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, engines string }{
+		{"open", ">=20"}, {"above", ">21"}, {"at most", "<=22"}, {"below a minor", "<22.5"},
+		{"caret", "^22.1.0"}, {"union", "^20 || ^22"}, {"hyphen", "18 - 22"}, {"any", "*"}, {"spaced", ">= 22.0.0"},
+	} {
+		got, _ := nodeRun(".nvmrc", "22.3.0\n", "package.json", `{"engines": {"node": "`+c.engines+`"}}`)
+		if len(got) != 0 {
+			t.Errorf("%s: %s with 22 found %q", c.name, c.engines, got)
+		}
+	}
+}
+
+func TestNodeMajorNamesWhatItDoesNotRead(t *testing.T) {
+	t.Parallel()
+	matrix := "jobs:\n  a:\n    steps:\n      - uses: actions/setup-node@v4\n        with:\n          node-version: ${{ matrix.node }}\n" +
+		"      - uses: actions/setup-node@v4\n        with:\n          node-version-file: .tool-versions\n"
+	for _, c := range []struct{ name, path, text, want string }{
+		{"lts", ".nvmrc", "lts/*\n", ".nvmrc"},
+		{"matrix", ".github/workflows/ci.yml", matrix, "matrix.node"},
+		{"version file", ".github/workflows/ci.yml", matrix, ".tool-versions"},
+		{"arg image", "Dockerfile", "ARG V=20\nFROM node:${V}\n", "Dockerfile"},
+		{"types latest", "package.json", `{"devDependencies": {"@types/node": "latest"}}`, "latest"},
+		{"not json", "package.json", "{", "package.json"},
+	} {
+		got, why := nodeRun("-/.nvmrc", "22\n", "-/.node-version", "22\n", c.path, c.text)
+		if len(got) != 0 || !strings.Contains(why, c.want) {
+			t.Errorf("%s: found %q, rows %q, want a row naming %q", c.name, got, why, c.want)
+		}
+	}
+	got, why := nodeRun(".nvmrc", "22\n", "package.json", `{"name": "a"}`)
+	if len(got) != 0 || !strings.Contains(why, "fewer than two") {
+		t.Errorf("one declaration: found %q, rows %q", got, why)
+	}
+}
+
+func TestNodeMajorFile(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{
+		".nvmrc": true, "a/.node-version": true, "a/package.json": true, "Dockerfile": true, "a/api.Dockerfile": true,
+		"Dockerfile.dev": true, "Containerfile": true, ".github/workflows/ci.yaml": true, "a/action.yml": true,
+		"a/ci.yml": false, "package-lock.json": false, "docs/Dockerfile.md": false,
+	} {
+		if got := audit.NodeMajorFile(p); got != want {
+			t.Errorf("NodeMajorFile(%q) = %v, want %v", p, got, want)
+		}
+	}
+}
+
+func TestNodeMajorReadsTabsAndBounds(t *testing.T) {
+	t.Parallel()
+	got, why := nodeRun(".nvmrc", "22\n", "package.json", "{\n\t\"engines\": {\n\t\t\"node\": \">22.0.0 <23\"\n\t}\n}\n")
+	if len(got) != 0 || why != "" {
+		t.Errorf("tabbed >22.0.0 <23 with 22: found %q, rows %q", got, why)
+	}
+	got, _ = nodeRun(".nvmrc", "22\n", "package.json", `{"engines": {"node": ">22"}}`)
+	if len(got) != 1 {
+		t.Errorf(">22 with 22: found %q, want one", got)
+	}
+}
