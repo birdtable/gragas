@@ -7,9 +7,14 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin, type Rolldown } from "vite";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+
+// The limit of a step that runs a whole library build, in setup or in the one
+// test that needs a build of its own. It is wide because a build takes seconds
+// on a slow machine that runs the other packages' tests beside it.
+const buildLimit = 30_000;
 
 // The here view's modules, by any path: a folder or a file named here.
 const herePath = /(^|[/\\])here([/\\]|\.[a-z]+$)/;
@@ -56,57 +61,77 @@ function plantHere(): Plugin {
 }
 
 describe("the element's build", () => {
-  it("writes one ES module and no stylesheet", async () => {
-    const output = await built();
-    expect(output.map((o) => o.fileName)).toEqual(["index.js", "NOTICES.md"]);
+  // The build as it ships, made once for the tests that only read it.
+  let shipped: readonly Output[];
+
+  beforeAll(async () => {
+    shipped = await built();
+  }, buildLimit);
+
+  it("writes one ES module and no stylesheet", () => {
+    expect(shipped.map((o) => o.fileName)).toEqual(["index.js", "NOTICES.md"]);
   });
 
-  it("inlines no CommonJS require of a library left to the host", async () => {
-    const output = await built();
-    const code = output.flatMap((o) => (o.type === "chunk" ? [o.code] : []));
+  it("inlines no CommonJS require of a library left to the host", () => {
+    const code = shipped.flatMap((o) => (o.type === "chunk" ? [o.code] : []));
     expect(code.filter((c) => c.includes("Calling `require`"))).toEqual([]);
   });
 
-  it("carries the program's version a build is given", async () => {
-    vi.stubEnv("VITE_GRAGAS_VERSION", "v9.8.7-planted");
-    try {
-      const output = await built();
-      const code = output.map((o) => (o.type === "chunk" ? o.code : ""));
-      expect(code.join("")).toContain("v9.8.7-planted");
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
+  // A build of its own: it is made under another setting.
+  it(
+    "carries the program's version a build is given",
+    { timeout: buildLimit },
+    async () => {
+      vi.stubEnv("VITE_GRAGAS_VERSION", "v9.8.7-planted");
+      try {
+        const output = await built();
+        const code = output.map((o) => (o.type === "chunk" ? o.code : ""));
+        expect(code.join("")).toContain("v9.8.7-planted");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
-  it("holds no here module", async () => {
-    const output = await built();
+  it("holds no here module", () => {
     expect(
-      output.some((o) => o.type === "chunk" && o.moduleIds.length > 10),
+      shipped.some((o) => o.type === "chunk" && o.moduleIds.length > 10),
     ).toBe(true);
-    expect(hereModules(output)).toEqual([]);
+    expect(hereModules(shipped)).toEqual([]);
   });
 
-  it("names a planted here module (the plant for the case above)", async () => {
-    const output = await built([plantHere()]);
-    expect(hereModules(output)).toEqual([
-      expect.stringMatching(/core[/\\]views[/\\]here[/\\]plant\.ts$/),
-    ]);
-  });
+  // A build of its own: the fault is planted in it.
+  it(
+    "names a planted here module (the plant for the case above)",
+    { timeout: buildLimit },
+    async () => {
+      const output = await built([plantHere()]);
+      expect(hereModules(output)).toEqual([
+        expect.stringMatching(/core[/\\]views[/\\]here[/\\]plant\.ts$/),
+      ]);
+    },
+  );
 });
 
 describe.each(["plugin-docs", "plugin-portal"])("the %s build", (name) => {
   const from = fileURLToPath(new URL(`../../${name}/`, import.meta.url));
 
-  it("holds no here module", async () => {
+  // Each of the two is the only test of its build: this plugin as it ships, and
+  // with the fault planted in it.
+  it("holds no here module", { timeout: buildLimit }, async () => {
     const output = await built([], from);
     const ids = output.flatMap((o) => (o.type === "chunk" ? o.moduleIds : []));
     expect(ids.some((id) => /[/\\]src[/\\]index\.ts$/.test(id))).toBe(true);
     expect(hereModules(output)).toEqual([]);
   });
 
-  it("names a planted here module (the plant for the case above)", async () => {
-    expect(hereModules(await built([plantHere()], from))).toEqual([
-      expect.stringMatching(/core[/\\]views[/\\]here[/\\]plant\.ts$/),
-    ]);
-  });
+  it(
+    "names a planted here module (the plant for the case above)",
+    { timeout: buildLimit },
+    async () => {
+      expect(hereModules(await built([plantHere()], from))).toEqual([
+        expect.stringMatching(/core[/\\]views[/\\]here[/\\]plant\.ts$/),
+      ]);
+    },
+  );
 });
