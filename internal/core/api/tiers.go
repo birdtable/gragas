@@ -265,3 +265,8 @@ func stagedOnlyForTheCommit(t audit.Tier) error {
 	}
 	return nil
 }
+
+// hookAndCIFiles are the files a hook or a CI line may be in.
+func (t TierTable) hookAndCIFiles() []string {
+	return slices.Concat(t.table.Hook, t.table.Wired["pre-commit"], t.table.Wired["pre-push"], t.table.Wired["ci"])
+}

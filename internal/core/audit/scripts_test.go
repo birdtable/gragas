@@ -16,7 +16,7 @@ import (
 func scriptRun(uncalled []model.UncalledScript, pairs ...string) ([]string, string) {
 	tree := fstest.MapFS{}
 	in := audit.ScriptInput{Folders: []string{"gate"}, Uncalled: uncalled, Src: tree, TaskFiles: []string{"Taskfile.yml"},
-		Tiers: []string{"commit", "full"}, Hooks: []string{"lefthook.yml"}, Today: "2026-06-01",
+		Tiers: []string{"commit", "full"}, Hooks: []string{"lefthook.yml", "hooks/pre-commit", ".lefthook.yaml", ".gitlab-ci.yml"}, Today: "2026-06-01",
 		Read: func(n string) (string, error) { b, err := fs.ReadFile(tree, n); return string(b), err }}
 	for pair := range slices.Chunk(pairs, 2) {
 		tree[pair[0]] = &fstest.MapFile{Data: []byte(strings.Join(pair[1:], ""))}
@@ -152,6 +152,66 @@ func TestAScriptReachedFromAFolderOrAValueIsNotFound(t *testing.T) {
 	} {
 		got, why := scriptRun(nil, append(tree, "gate/a.sh", "true\n")...)
 		if len(got) != 0 || !strings.Contains(why, "no script was judged") {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+}
+
+// TestACallThatIsNotFollowedSaysSo: a call the check can't follow gives a row,
+// and no script is judged.
+// Risk: a script that is run is reported as one that nothing calls.
+func TestACallThatIsNotFollowedSaysSo(t *testing.T) {
+	t.Parallel()
+	const pkg = `{"scripts": {"lint": "true"}}`
+	call := func(line string) []string { return []string{flow, runs(line)} }
+	for name, tree := range map[string][]string{
+		"another CI's file":      {".gitlab-ci.yml", "a: {script: [gate/a.sh]}\n"},
+		"a computed name":        {flow, runs("gate/all.sh"), "gate/all.sh", `for n in lint; do "$(dirname "$0")/$n.sh"; done` + "\n"},
+		"a name with no ending":  {flow, runs("gate/all.sh"), "gate/all.sh", `"$HERE/$n"` + "\n"},
+		"a cd":                   call("cd web && ../gate/a.sh"),
+		"a cd in a script":       {flow, runs("cd tools && ./x.sh"), "tools/x.sh", "true\n"},
+		"npm with a prefix":      {flow, runs("npm --prefix web run lint"), "package.json", pkg},
+		"npm with an option":     {flow, runs("npm -s run lint"), "package.json", pkg},
+		"pnpm in a folder":       {flow, runs("pnpm -C web lint"), "package.json", pkg},
+		"a shell's command":      call(`bash -c "task y"`),
+		"env":                    call("env A=1 task y"),
+		"time":                   call("time make lint"),
+		"an import":              {flow, runs("python gate/b.py"), "gate/b.py", "import helper\n", "gate/helper.py", "x = 1\n"},
+		"an import from":         {flow, runs("python gate/b.py"), "gate/b.py", "from helper import x\n", "gate/helper.py", "x = 1\n"},
+		"a js name for a ts one": {flow, runs("node gate/b.mjs"), "gate/b.mjs", `import "./x.js"` + "\n", "gate/x.ts", "1\n"},
+	} {
+		got, why := scriptRun(nil, append(tree, "gate/a.sh", "true\n")...)
+		if len(got) != 0 || !strings.Contains(why, "no script was judged") {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+}
+
+// TestAHookAndALanguageAreReadAsTheyRun: a hook runs at the root, another
+// language is no shell and a lone star names no file.
+func TestAHookAndALanguageAreReadAsTheyRun(t *testing.T) {
+	t.Parallel()
+	for name, tree := range map[string][]string{
+		"a pre-commit hook":   {"hooks/pre-commit", "gate/a.sh\n"},
+		"a hook runner":       {".lefthook.yaml", "pre-commit: {commands: {a: {run: gate/a.sh}}}\n"},
+		"make from a hook":    {".husky/pre-commit", "make lint\n", "Makefile", "lint:\n\tgate/a.sh\n"},
+		"a cd to the root":    {flow, runs("gate/b.sh"), "gate/b.sh", `cd "$(dirname "$0")/.." && gate/a.sh` + "\n"},
+		"a cd to the top":     {flow, runs("gate/b.sh"), "gate/b.sh", `cd "$(git rev-parse --show-toplevel)" && gate/a.sh` + "\n"},
+		"Go that says make":   {flow, runs("gate/a.sh; go run gate/m.go"), "gate/m.go", "x := append(make([]T, 0), y)\n"},
+		"Go that says task":   {flow, runs("gate/a.sh; go run gate/m.go"), "gate/m.go", "task := f()\nif task != nil {}\n"},
+		"an import of others": {flow, runs("gate/a.sh; python gate/b.py"), "gate/b.py", "import os\n"},
+	} {
+		got, why := scriptRun(nil, append(tree, "gate/a.sh", "true\n")...)
+		if len(got) != 0 || why != "" {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+	for name, script := range map[string]string{
+		"a case branch":  "case $1 in\n*) true ;;\nesac\n",
+		"a comment line": "/**\n * text\n */\n",
+	} {
+		got, why := scriptRun(nil, flow, runs("gate/b.sh"), "gate/b.sh", script, "gate/a.sh", "true\n")
+		if !slices.Equal(got, []string{"gate/a.sh"}) || why != "" {
 			t.Errorf("%s: found %v, rows %q", name, got, why)
 		}
 	}

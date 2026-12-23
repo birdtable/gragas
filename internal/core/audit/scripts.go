@@ -30,7 +30,7 @@ type ScriptInput struct {
 	Tracked  []string
 	Read     func(name string) (string, error)
 	// TaskFiles are the names the task runner looks for, Tiers the tasks that
-	// hold the tiers and Hooks the files a pre-push hook may be in.
+	// hold the tiers and Hooks the files a hook or a CI line may be in.
 	TaskFiles, Tiers, Hooks []string
 	Today                   string
 }
@@ -43,6 +43,8 @@ type reach struct {
 	scripts map[string]string
 	tasks   *tierRun
 	unread  []string
+	// hooks are the files a hook runs, each from the root.
+	hooks map[string]bool
 }
 
 // CheckScripts is the script check's findings and rows.
@@ -50,7 +52,7 @@ func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 	if len(in.Folders) == 0 {
 		return nil, []NotChecked{Unjudged(KeyScripts, "the checks file names no check_folders, so no script was asked for a caller")}
 	}
-	r := &reach{in: in, tracked: map[string]bool{}, dirs: map[string][]string{}, seen: map[string]bool{}}
+	r := &reach{in: in, tracked: map[string]bool{}, dirs: map[string][]string{}, seen: map[string]bool{}, hooks: map[string]bool{}}
 	for _, p := range in.Tracked {
 		r.tracked[p] = true
 		for d := path.Dir(p); d != "."; d = path.Dir(d) {
@@ -113,9 +115,12 @@ func (r *reach) entries() {
 		switch {
 		case path.Dir(p) == ".github/workflows" && (strings.HasSuffix(p, ".yml") || strings.HasSuffix(p, ".yaml")):
 			r.workflow(p)
-		case p == "lefthook.yml" || p == "lefthook.yaml" || p == ".lefthook.yml" || p == ".pre-commit-config.yaml":
+		case slices.Contains([]string{"lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml"}, p):
 			r.hookConfig(p)
+		case p == ".gitlab-ci.yml":
+			r.cannot(p + " is not read")
 		case top == ".husky" || top == ".githooks" || top == ".lefthook" || slices.Contains(r.in.Hooks, p):
+			r.hooks[p] = true
 			r.file(p)
 		}
 	}
@@ -385,7 +390,15 @@ func (r *reach) file(p string) {
 	if strings.ContainsRune(text, 0) {
 		return
 	}
-	r.text(text, path.Dir(p))
+	if path.Ext(p) == ".py" {
+		r.imports(p, text)
+	}
+	from := path.Dir(p)
+	at := from
+	if r.hooks[p] {
+		at = ""
+	}
+	r.scan(text, from, at, isShell(p, text))
 }
 
 var (
@@ -401,14 +414,27 @@ func scriptExt() []string {
 	return []string{".sh", ".bash", ".js", ".mjs", ".cjs", ".ts", ".py", ".rb", ".ps1"}
 }
 
-// text reads one command or script, at the folder from, for what it reaches.
-func (r *reach) text(s, from string) {
+// text reads one command, run in the folder from, for what it reaches.
+func (r *reach) text(s, from string) { r.scan(s, from, from, true) }
+
+// scan reads a command or a file for what it reaches: its words from the root
+// and from the folder from, and in a shell the calls of a runner, run in at.
+func (r *reach) scan(s, from, at string, shell bool) {
 	s = strings.NewReplacer(`"`, "", `'`, "", "\\\n", " ").Replace(taskExe.ReplaceAllString(s, "task"))
-	s = expression.ReplaceAllString(whereAt.ReplaceAllString(s, "$1"), "$$T")
+	s = strings.ReplaceAll(s, atTop, ".")
+	s = expression.ReplaceAllString(whereAt.ReplaceAllString(s, "${1}"+started), "$$T")
+	moved := false
 	for _, line := range strings.FieldsFunc(s, func(c rune) bool { return strings.ContainsRune("\n;|&()<>`", c) }) {
 		words := strings.Fields(line)
+		if shell && len(words) > 1 && words[0] == "cd" {
+			moved = cdLeaves(words[1], from)
+		} else if moved && r.calls(words) {
+			r.cannot("a line calls something after a cd, which is not followed")
+		}
 		for i, w := range words {
-			r.runner(words[:i], path.Base(w), words[i+1:], from)
+			if shell {
+				r.runner(words[:i], path.Base(strings.ReplaceAll(w, started, "")), words[i+1:], at)
+			}
 			for _, part := range strings.FieldsFunc(w, func(c rune) bool { return c == '=' || c == ',' }) {
 				r.word(strings.TrimRight(part, ":"), from)
 			}
@@ -419,6 +445,9 @@ func (r *reach) text(s, from string) {
 // runner follows a call of the task runner, of a package script or of make.
 func (r *reach) runner(before []string, name string, after []string, from string) {
 	if !starts(before) {
+		if isRunner(name) && wrapped(before) {
+			r.cannot("a line calls " + name + " through another command, which is not followed")
+		}
 		return
 	}
 	switch name {
@@ -477,6 +506,12 @@ func (r *reach) scriptCall(after []string, from string) {
 	if len(after) == 0 {
 		return
 	}
+	if strings.HasPrefix(after[0], "-") {
+		if r.runsScript(after) {
+			r.cannot("a line gives the package manager an option before the script's name, which is not followed")
+		}
+		return
+	}
 	script, run := after[0], false
 	if (script == "run" || script == "run-script") && len(after) > 1 {
 		script, run = after[1], true
@@ -508,8 +543,11 @@ func (r *reach) scriptCall(after []string, from string) {
 func (r *reach) word(w, from string) {
 	// a Go pattern names the folder it starts at
 	w = strings.TrimSuffix(w, "/...")
+	marked := strings.Contains(w, started)
+	w = strings.ReplaceAll(w, started, "")
 	if strings.Contains(w, "$") {
-		if strings.Contains(w, "/") && (isScript(w) || r.checked(path.Join(w))) {
+		beside := !strings.HasPrefix(w, "/") && r.checked(path.Join(from, w))
+		if (marked || strings.Contains(w, "/")) && (isScript(w) || r.checked(path.Join(w)) || beside) {
 			r.cannot("a path is computed, and what it names is not known")
 		}
 		return
@@ -528,13 +566,8 @@ func (r *reach) word(w, from string) {
 // named reaches what the path c, written as w, names.
 func (r *reach) named(c, w string) {
 	switch {
-	case strings.ContainsAny(c, "*?"):
-		for _, p := range r.in.Tracked {
-			// a word outside the grammar is no glob and names nothing
-			if ok, err := pathglob.Matches(c, p); err == nil && ok {
-				r.file(p)
-			}
-		}
+	case isGlob(c, w):
+		r.glob(c)
 	case r.tracked[c]:
 		r.file(c)
 	case r.dirs[c] != nil:
@@ -546,6 +579,7 @@ func (r *reach) named(c, w string) {
 			}
 		}
 	case strings.HasPrefix(w, "./") || strings.HasPrefix(w, "../"):
+		r.typed(c)
 		// An import may leave the ending out.
 		for _, ext := range scriptExt() {
 			if r.tracked[c+ext] {
@@ -556,3 +590,23 @@ func (r *reach) named(c, w string) {
 }
 
 func isScript(w string) bool { return slices.Contains(scriptExt(), path.Ext(w)) }
+
+// isGlob says whether c, written as w, is a glob: stars and slashes alone are a
+// case's branch or a comment's mark.
+func isGlob(c, w string) bool {
+	return strings.ContainsAny(c, "*?") && strings.Trim(w, "*/") != "" && (strings.Contains(w, "/") || path.Ext(w) != "")
+}
+
+// glob reaches the files the glob c names, once.
+func (r *reach) glob(c string) {
+	if r.seen["glob "+c] {
+		return
+	}
+	r.seen["glob "+c] = true
+	for _, p := range r.in.Tracked {
+		// a word outside the grammar is no glob and names nothing
+		if ok, err := pathglob.Matches(c, p); err == nil && ok {
+			r.file(p)
+		}
+	}
+}
