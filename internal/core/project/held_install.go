@@ -10,6 +10,8 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
+const pnpmWorkspace = "pnpm-workspace.yaml"
+
 // installSettings is each file at the root that can keep an install from
 // running the project's prepare. off says, from its bytes, why it does, and is
 // empty where it does not. Such a file can hold a token, so one key of it is
@@ -26,7 +28,7 @@ func installSettings() []struct {
 		{".yarnrc", yarnrcOff},
 		// a later Yarn's file, and by the omission in its page such a Yarn runs no prepare
 		{".yarnrc.yml", func([]byte) string { return "is a file of a Yarn after 1" }},
-		{"pnpm-workspace.yaml", pnpmOff},
+		{pnpmWorkspace, pnpmOff},
 		{"bunfig.toml", bunfigOff},
 	}
 }
@@ -56,6 +58,12 @@ func leftOut(read func(string) ([]byte, error), pkg []byte) error {
 		}
 		if why != "" {
 			return fmt.Errorf("%s %s, so gragas does not take it that an install runs prepare", s.file, why)
+		}
+	}
+	// pnpm's pages say this of a project in a workspace alone
+	if strings.HasPrefix(p.PackageManager, "pnpm@") {
+		if _, err := read(pnpmWorkspace); errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("the packageManager of %s is a pnpm, and with no %s gragas does not take it that its install runs prepare", packageJSON, pnpmWorkspace)
 		}
 	}
 	return nil
@@ -108,14 +116,15 @@ func npmrcOff(data []byte) string {
 	return ""
 }
 
-// yarnrcOff reads Yarn 1's ignore-scripts. A backslash can spell any key.
+// yarnrcOff reads Yarn 1's ignore-scripts, and its yarn-path, which hands the
+// install to another Yarn. A backslash can spell any key.
 func yarnrcOff(data []byte) string {
-	const why = "can have the key ignore-scripts not set to false"
+	const why = "can have the key ignore-scripts or yarn-path not set to false"
 	for _, line := range settingLines(data, "#") {
 		if strings.ContainsRune(line, '\\') {
 			return why
 		}
-		if !strings.Contains(line, "ignore-scripts") {
+		if !strings.Contains(line, "ignore-scripts") && !strings.Contains(line, "yarn-path") {
 			continue
 		}
 		f := strings.Fields(line)
@@ -127,9 +136,13 @@ func yarnrcOff(data []byte) string {
 }
 
 // bunfigOff reads Bun's ignoreScripts by its lines: a line that names it must
-// be the key set to false and nothing else, and a backslash can spell it.
+// be the key set to false and nothing else, and a backslash can spell it. A
+// string of three quotes can make a line that looks a comment part of a value.
 func bunfigOff(data []byte) string {
 	const why = "can have the key ignoreScripts not set to false"
+	if text := string(data); strings.Contains(text, `"""`) || strings.Contains(text, "'''") {
+		return why
+	}
 	for _, line := range settingLines(data, "#") {
 		if strings.ContainsRune(line, '\\') {
 			return why

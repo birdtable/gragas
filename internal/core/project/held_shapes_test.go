@@ -221,6 +221,8 @@ func TestPrepareReadsEveryFormThatTurnsScriptsOff(t *testing.T) {
 		{"Yarn 1 off, quoted", yarn, `"ignore-scripts" true`, "ignore-scripts"},
 		{"Yarn 1 off, two keys", yarn, "a, ignore-scripts true\n", "ignore-scripts"},
 		{"Yarn 1 off, escaped", yarn, `"ignore\u002dscripts" true`, "ignore-scripts"},
+		{"a path to another Yarn", yarn, "yarn-path \".yarn/releases/yarn-4.6.0.cjs\"\n", "yarn-path"},
+		{"no other Yarn", yarn, "yarn-path false\n", ""},
 		{"Yarn 1 on", yarn, "# ignore-scripts true\nignore-scripts false\nregistry \"https://registry.example\"\n", ""},
 		{"a later Yarn's file", ".yarnrc.yml", "nodeLinker: node-modules\n", ".yarnrc.yml"},
 		{"pnpm off", pnpm, "ignoreScripts: true\n", "ignoreScripts"},
@@ -232,6 +234,8 @@ func TestPrepareReadsEveryFormThatTurnsScriptsOff(t *testing.T) {
 		{"Bun off, dotted", bun, "install.ignoreScripts = true\n", "ignoreScripts"},
 		{"Bun off, inline", bun, `install = { registry = "a#b", ignoreScripts = true }`, "ignoreScripts"},
 		{"Bun off, escaped", bun, "[install]\n\"ignore\\u0053cripts\" = true\n", "ignoreScripts"},
+		{"Bun off, after a string of three quotes", bun, "install = { registry = \"\"\"\n# \"\"\", ignoreScripts = true }\n", "ignoreScripts"},
+		{"Bun off, after a literal string of three quotes", bun, "install = { registry = '''\n# ''', ignoreScripts = true }\n", "ignoreScripts"},
 		{"Bun on", bun, "# ignoreScripts = true\n[install]\nignoreScripts = false # kept\n", ""},
 	} {
 		files := map[string]string{"package.json": plain}
@@ -244,5 +248,24 @@ func TestPrepareReadsEveryFormThatTurnsScriptsOff(t *testing.T) {
 		case c.fault != "" && (len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, c.fault)):
 			t.Errorf("%s: %+v, want the fault %q", c.name, got, c.fault)
 		}
+	}
+}
+
+// TestPrepareOfPnpmNeedsAWorkspace: pnpm's pages say an install runs prepare of
+// each project in a workspace, the root among them, and of no other project.
+// Risk: a rule counted as held where no page says the script runs.
+func TestPrepareOfPnpmNeedsAWorkspace(t *testing.T) {
+	t.Parallel()
+	h := model.HeldCheck{Rule: "a.b.1", Command: "node hooks.js", Wired: model.HeldWired{File: "package.json", Name: "prepare"}}
+	files := map[string]string{"package.json": `{"packageManager": "pnpm@10.0.0", "scripts": {"prepare": "node hooks.js"}}`}
+	judge := func() project.HeldVerdict {
+		return project.JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+	}
+	if got := judge(); len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, "pnpm-workspace.yaml") {
+		t.Errorf("pnpm with no workspace: %+v, want the fault that names the file", got)
+	}
+	files["pnpm-workspace.yaml"] = "packages:\n  - web\n"
+	if got := judge(); len(got.Faults) != 0 || len(got.Held) != 1 {
+		t.Errorf("pnpm in a workspace: %+v, want the rule held", got)
 	}
 }
