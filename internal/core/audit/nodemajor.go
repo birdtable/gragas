@@ -76,10 +76,14 @@ func (r *nodeRead) declare(file string, line int, what, text string) {
 		r.skip(file, line, what+" names no major that can be read")
 		return
 	}
+	// A part of a value is never quoted: the names list goes over the finished
+	// line, and a name cut in two would pass it.
 	if len(text) > maxQuoted {
-		text = strings.ToValidUTF8(text[:maxQuoted], "") + "..."
+		what += fmt.Sprintf(", a range of more than %d bytes,", maxQuoted)
+	} else {
+		what += " " + strconv.Quote(text)
 	}
-	r.said = append(r.said, nodeSaid{path: file, line: line, what: what + " " + strconv.Quote(text), spans: spans})
+	r.said = append(r.said, nodeSaid{path: file, line: line, what: what, spans: spans})
 }
 
 const (
@@ -87,8 +91,8 @@ const (
 	// different ranges compared, so a file cannot make the comparison long.
 	maxAlternatives = 64
 	maxRanges       = 256
-	// maxQuoted bounds what a line repeats of a value that was read. A value
-	// that was not read is never repeated: it may be a login.
+	// maxQuoted is the longest value a line repeats, whole or not at all. A
+	// value that was not read is never repeated: it may be a login.
 	maxQuoted = 60
 )
 

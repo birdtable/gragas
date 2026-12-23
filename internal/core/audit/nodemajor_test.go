@@ -134,12 +134,29 @@ func TestNodeMajorCapsAlternatives(t *testing.T) {
 	}
 }
 
-func TestNodeMajorCutsAReadValue(t *testing.T) {
+// TestNodeMajorQuotesNoPartOfALongValue: the names list goes over the finished
+// line, so a name cut in two would pass it. A long value is not quoted at all.
+func TestNodeMajorQuotesNoPartOfALongValue(t *testing.T) {
 	t.Parallel()
+	long := strings.Repeat("20.0.0 || ", 4) + "20.0.0-aaaaaaa.MadeUpName"
 	fs, _ := audit.CheckNodeMajor(audit.RepoRules{audit.KeyNodeMajor: "x.y.1"}, []audit.NodeFile{
-		{Path: ".nvmrc", Text: "22\n"}, {Path: "package.json", Text: `{"engines": {"node": "20.0.0-` + strings.Repeat("a", 500) + `"}}`},
+		{Path: ".nvmrc", Text: "22\n"}, {Path: "package.json", Text: `{"engines": {"node": "` + long + `"}}`},
 	})
-	if len(fs) != 1 || len(fs[0].Missing) > 200 {
-		t.Errorf("findings = %+v, want one with its value cut", fs)
+	if len(fs) != 1 || strings.Contains(fs[0].Missing, "Made") || !strings.Contains(fs[0].Missing, "engines.node, a range of more than 60 bytes") {
+		t.Errorf("findings = %+v, want one naming the field alone", fs)
+	}
+}
+
+func TestNodeMajorCapsDifferentRanges(t *testing.T) {
+	t.Parallel()
+	for n, over := range map[int]bool{256: false, 257: true} {
+		var files []string
+		for i := range n {
+			files = append(files, fmt.Sprintf("%03d/.nvmrc", i), fmt.Sprintf("%d\n", i+1))
+		}
+		got, why := nodeRun(files...)
+		if strings.Contains(why, "different ranges") != over || len(got) != 255 {
+			t.Errorf("%d ranges: found %d, rows %q", n, len(got), why)
+		}
 	}
 }
