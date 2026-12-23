@@ -2,10 +2,12 @@
   "contract": 3,
   "features": [
     "cache-vars",
+    "entry-except",
     "files-read",
     "off-entries",
     "pair-trees",
     "preset-files",
+    "read-names",
     "refusal-list",
     "tool-baseline",
     "waive-rule"

@@ -1,6 +1,6 @@
 {
   "accepted": [],
-  "contract": "2.3",
+  "contract": "2.5",
   "profile": "docusaurus",
   "renderings": [
     {
@@ -221,8 +221,8 @@
       "omitted": [],
       "path": "handbook/releasing-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:a758229b82c1111da989c2c8b39f311b629aaf015e15d4e98860a330fff0a55e",
-      "written_hash": "sha256:a758229b82c1111da989c2c8b39f311b629aaf015e15d4e98860a330fff0a55e"
+      "source_hash": "sha256:210d74cfdfcf2b3951765f179f3808889c96fe44ab13ddfcbacf40c1f4817b89",
+      "written_hash": "sha256:210d74cfdfcf2b3951765f179f3808889c96fe44ab13ddfcbacf40c1f4817b89"
     },
     {
       "anchors": [

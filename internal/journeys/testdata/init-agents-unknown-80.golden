@@ -1,0 +1,9 @@
+$ gragas init --agents nosuch
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  no plugin nosuch is installed in this project: install it with
+  gragas plugin add <folder>
+    gragas plugin add <folder>
+--- stderr

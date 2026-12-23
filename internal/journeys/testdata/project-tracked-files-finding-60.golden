@@ -16,6 +16,9 @@ Not checked
   config was judged
   task: a member's timeout holds only from go-task 3.53.1;
   this check cannot see the go-task version
+  task: whether a CI job runs "task landing" before a change
+  is on main: .github/workflows/ci.yml cannot be read as a
+  mapping
 
-  findings   1 finding, 0 exempt, 2 not checked
+  findings   1 finding, 0 exempt, 3 not checked
 --- stderr

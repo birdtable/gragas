@@ -3,7 +3,7 @@ $ gragas schema files --json
 --- stdout
 {
   "schema": 1,
-  "contract": "2.3",
+  "contract": "2.5",
   "command": "schema",
   "tables": [
     {
