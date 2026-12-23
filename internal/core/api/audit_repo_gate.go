@@ -65,6 +65,9 @@ func (r *repoRun) gap(key string, cause model.GateCause, why string) {
 // that says what cures it. With none bound it is a row.
 func (r *repoRun) cannot(key string, cause model.GateCause, why string) {
 	n := bound(r.rules, key)
+	if key == audit.KeyLayout {
+		n = r.sets
+	}
 	r.Rows = append(r.Rows, repoRow{NotChecked: audit.Unjudged(key, why), halts: n > 0, cause: cause, bindings: n})
 }
 
@@ -87,6 +90,10 @@ func bound(rules audit.RepoRules, check string) int {
 // with the names of the list hidden.
 func (r repoRun) masked(l NameList) RepoFindings {
 	out := RepoFindings{}
+	for _, s := range r.judged {
+		s.Rule, s.In = setShown(l, s.Rule), setShown(l, s.In)
+		out.FileSets = append(out.FileSets, s)
+	}
 	for _, f := range r.Findings {
 		f.File, f.Missing = maskName(l, f.File), maskName(l, f.Missing)
 		c := ConfigFinding(f)
@@ -121,7 +128,7 @@ func repoKind(key string) model.GateKind {
 	switch key {
 	case audit.KeyNames:
 		return model.GateNames
-	case audit.KeyLink, audit.KeyFold:
+	case audit.KeyLink, audit.KeyFold, audit.KeyLayout:
 		return model.GateTrackedFiles
 	case audit.KeyNodeMajor, audit.KeyRace:
 		return model.GateToolConfig
@@ -142,6 +149,8 @@ func repoFix(key string) string {
 		return "run the tests with -race in the task full or release"
 	case audit.KeyNodeMajor:
 		return "name one Node major in each, or record an exemption for the folder meant to differ"
+	case audit.KeyLayout:
+		return "add what the set asks for, or take out what it does not allow"
 	}
 	return "take the new line out, or take out an old one of its kind"
 }
@@ -160,6 +169,7 @@ func (r RepoFindings) AddTo(p model.ProjectCheck) model.ProjectCheck {
 		}
 	}
 	p.NotChecked = append(p.NotChecked, r.Unjudged...)
+	p.FileSets = r.FileSets
 	return p
 }
 
@@ -170,6 +180,9 @@ func (r *repoRun) cannotAll(cause model.GateCause, why string) {
 		if r.rules.Has(k) {
 			keys = append(keys, k)
 		}
+	}
+	if r.sets > 0 {
+		keys = append(keys, audit.KeyLayout)
 	}
 	for _, k := range keys {
 		r.cannot(k, cause, why)

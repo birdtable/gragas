@@ -116,7 +116,10 @@ func bindingCells(id string, b model.Binding) []any {
 		}
 		return string(data)
 	}
-	var options, pair any
+	var options, pair, owner any
+	if b.Owner != nil {
+		owner = asJSON(b.Owner)
+	}
 	if b.Options != nil {
 		options = asJSON(b.Options)
 	}
@@ -124,7 +127,7 @@ func bindingCells(id string, b model.Binding) []any {
 		pair = strconv.Itoa(b.Pair)
 	}
 	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason),
-		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), strconv.Itoa(cmp.Or(b.Place, 1))}
+		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), owner, strconv.Itoa(cmp.Or(b.Place, 1))}
 }
 
 func nullable(s string) any {

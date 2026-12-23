@@ -59,7 +59,7 @@ func TestEveryFieldOfTheAuditResultIsConvertedToTheMirror(t *testing.T) {
 			t.Errorf("audit.Result.%s has no slice of the mirror in Conformance", f.Name)
 		}
 	}
-	if res.NumField() != 6 {
-		t.Errorf("audit.Result has %d fields, the conversion handles 6: Findings, Exempt, NotChecked, Unjudged, Unmatched, Halt", res.NumField())
+	if res.NumField() != 7 {
+		t.Errorf("audit.Result has %d fields, the conversion handles 7: Findings, Exempt, NotChecked, Unjudged, Unmatched, Given, Halt", res.NumField())
 	}
 }

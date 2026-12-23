@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -181,12 +182,17 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	default:
 		var rows []model.NotChecked
 		show := maskedShown(rep.names)
+		tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
+		owned, found, open := ownerChecks(repo, l, bs, tracked, ask.Files.Owners, show)
+		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
+		owned, found, open = ownersSinceBase(ctx, l, ask, owned, show)
+		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		judge, done := against(ctx, rep.Book, ask.Plugins, show)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, sources), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
-			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: trackedFiles(ctx, l.Root, ask.OpenHistory),
+			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, sc)
 		halt = errors.Join(tool.Halt, done())
 		showFiles(&tool, show)
@@ -246,6 +252,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
+	seat := heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout)
+	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), nil), rep.listed()}, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	installed, rows := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
@@ -254,7 +262,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	halt = errors.Join(halt, unheld)
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race}).AddTo(out)
+	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race, nested.Projects}).AddTo(out)
 	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
@@ -262,7 +270,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
-	out = heldChecks(p.Tree, l, ask, heldSeat(rep.Book, units, ask.Readers, ask.Tiers.holdsIn(repo)), rep.names, out)
+	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
 	out = wiringChecks(repo, l.Folder, ask.Tiers, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err

@@ -12,7 +12,7 @@ import (
 // Planted failure: DocumentsEngine left at an earlier contract's engine.
 func TestTheDocumentsEngineIsTheFirstToWriteThisContract(t *testing.T) {
 	t.Parallel()
-	first := map[string]string{"2.1": "0.3.0", "2.3": "0.4.0", "2.5": "0.5.0"}
+	first := map[string]string{"2.1": "0.3.0", "2.3": "0.4.0", "2.5": "0.5.0", "2.6": "0.6.0"}
 	want, ok := first[model.ContractVersion]
 	if !ok {
 		t.Fatalf("contract %s has no row naming the first gragas that writes it", model.ContractVersion)

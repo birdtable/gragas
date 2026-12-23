@@ -190,7 +190,7 @@ func TestEncodeRefusesAValueThatIsNotTheDocument(t *testing.T) {
 		{"another document", Bundle, &mc.PlanDocument{}, "encode a bundle: the value is a plan"},
 		{"no document", Plan, map[string]any{"contract": "2.0"}, "the value is not a document of the contract"},
 		{"an unknown kind", "memo", &mc.PlanDocument{}, `"memo" is not a document of the contract`},
-		{"another contract", Plan, &mc.PlanDocument{Contract: "3.0"}, `it names contract "3.0", and this engine writes contract 2.5`},
+		{"another contract", Plan, &mc.PlanDocument{Contract: "3.0"}, `it names contract "3.0", and this engine writes contract 2.6`},
 		{"a nil pointer", Plan, (*mc.PlanDocument)(nil), "the value is not a JSON object"},
 	}
 	for _, c := range cases {
@@ -218,7 +218,7 @@ func TestValidateNamesBothVersionsOfANewerMajorAndEndsNotReady(t *testing.T) {
 			}
 			msg := err.Error()
 			if nr.Found.String() != found || nr.Reads != Current() || !strings.Contains(msg, "contract "+found) ||
-				!strings.Contains(msg, "up to contract 2.5") || nr.Word() != model.NotReady || nr.Kind != k {
+				!strings.Contains(msg, "up to contract 2.6") || nr.Word() != model.NotReady || nr.Kind != k {
 				t.Errorf("Validate(%s, %s): %+v, %q, word %q", k, found, nr, msg, nr.Word())
 			}
 		}
@@ -335,7 +335,7 @@ func TestADeprecatedShapePastItsWindowIsAFinding(t *testing.T) {
 		{`{"contract": "2.1", "old": 1}`, nil},
 		{`{"contract": "2.2", "old": 1}`, []string{"plan /old"}},
 		{`{"contract": "2.2", "list": [{"was": 1}]}`, nil},
-		{`{"contract": "2.5", "list": [{"was": 1}, {"was": 2}, {}]}`, []string{"plan /list/0/was", "plan /list/1/was"}},
+		{`{"contract": "2.6", "list": [{"was": 1}, {"was": 2}, {}]}`, []string{"plan /list/0/was", "plan /list/1/was"}},
 		{`{"contract": "2.2", "map": {"a/b": {"gone": 1}, "c": {}}}`, []string{"plan /map/a~1b/gone"}},
 		{`{"contract": "2.2", "old": 1, "map": {"x": {"gone": 1}}}`, []string{"plan /map/x/gone", "plan /old"}},
 	}
@@ -417,7 +417,7 @@ func TestReadBundleReadsTheMinimalBundle(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	got, err := ReadBundle(golden(t, Bundle), s)
-	if err != nil || got.Contract != "2.5" || got.Identity.Name != "example" || len(got.Health.Numbers) != 7 || got.Rules == nil {
+	if err != nil || got.Contract != "2.6" || got.Identity.Name != "example" || len(got.Health.Numbers) != 7 || got.Rules == nil {
 		t.Fatalf("ReadBundle(minimal) = %+v, %v", got, err)
 	}
 	again, err := Encode(Bundle, got)
@@ -511,20 +511,20 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 			t.Errorf("%s (step %s): ReadBundle = %v, want refused with %q", c.name, c.step, err, c.want)
 		}
 	}
-	for _, found := range []string{"3.0", "2.6", "1.5"} {
+	for _, found := range []string{"3.0", "2.7", "1.5"} {
 		var nr *NotReady
-		_, err := ReadBundle(with(t, `"contract": "2.5",
+		_, err := ReadBundle(with(t, `"contract": "2.6",
   "decisions"`, `"contract": "`+found+`",
   "decisions"`), s)
 		if !errors.As(err, &nr) || nr.Found.String() != found || nr.Reads != Current() {
 			t.Errorf("ReadBundle of contract %s = %v, want not ready naming both versions", found, err)
 		}
 	}
-	// A later minor's new field fails the 2.5 schema, which closes every
+	// A later minor's new field fails the 2.6 schema, which closes every
 	// object; the bundle is still not ready, naming both versions, and not
 	// refused for the field it adds.
-	later := with(t, `"contract": "2.5",
-  "decisions"`, `"contract": "2.6",
+	later := with(t, `"contract": "2.6",
+  "decisions"`, `"contract": "2.7",
   "added_in_2_6": true,
   "decisions"`)
 	lv, err := canon.Decode(later)
@@ -540,12 +540,12 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 		t.Fatalf("Validate of the later minor's bundle = %+v, %v, want the planted finding", got, err)
 	}
 	var nr *NotReady
-	if _, err := ReadBundle(later, s); !errors.As(err, &nr) || nr.Found.String() != "2.6" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 2.6") || !strings.Contains(err.Error(), "contract 2.5") {
-		t.Errorf("ReadBundle of a 2.6 bundle with a field 2.5 lacks = %v, want not ready naming 2.6 and 2.5", err)
+	if _, err := ReadBundle(later, s); !errors.As(err, &nr) || nr.Found.String() != "2.7" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 2.7") || !strings.Contains(err.Error(), "contract 2.6") {
+		t.Errorf("ReadBundle of a 2.7 bundle with a field 2.6 lacks = %v, want not ready naming 2.7 and 2.6", err)
 	}
 	// Validate reads a newer minor against its major's schema.
-	if got, err := Validate(Changelog, []byte(`{"contract": "2.6", "releases": [], "rulebook": "example"}`), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "2.6" {
-		t.Errorf("Validate of a changelog in contract 2.6 =%+v, %v, want valid", got, err)
+	if got, err := Validate(Changelog, []byte(`{"contract": "2.7", "releases": [], "rulebook": "example"}`), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "2.7" {
+		t.Errorf("Validate of a changelog in contract 2.7 =%+v, %v, want valid", got, err)
 	}
 }
 

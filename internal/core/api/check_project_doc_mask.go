@@ -31,6 +31,7 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	}
 	p.Findings, p.Exempt = slices.Clone(p.Findings), slices.Clone(p.Exempt)
 	p.NotChecked, p.Own, p.ProjectChecks = slices.Clone(p.NotChecked), slices.Clone(p.Own), slices.Clone(p.ProjectChecks)
+	p.Given = slices.Clone(p.Given)
 	for i := range p.Findings {
 		f := &p.Findings[i]
 		// the id a file cites that no rule has is the file's own words
@@ -39,6 +40,9 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	}
 	for i := range p.Exempt {
 		text(&p.Exempt[i])
+	}
+	for i := range p.Given {
+		text(&p.Given[i])
 	}
 	for i := range p.NotChecked {
 		text(&p.NotChecked[i].Tool, &p.NotChecked[i].Msg)

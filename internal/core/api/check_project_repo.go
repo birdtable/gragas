@@ -39,14 +39,23 @@ import (
 // three judges is a row of its own after theirs (unjudgedKeys).
 func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookReport, src fs.FS, ask repoAsk) RepoFindings {
 	rules := repoRules(rep.Book, l.Pin.Parts())
+	sets, idle, refused := layoutSets(rep.Book, l.Pin.Parts(), l.Records.Layout)
 	shipped, unread := shippedRows(ask.rulebook, ask.Readers.Rows)
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
 		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 		Exempt: liveRowsAt(src, dateOf(ask.Today)),
+		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
+	for _, why := range idle {
+		out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: audit.Unjudged(audit.KeyLayout, model.Shown(maskName(rep.listed(), why))).String()})
+	}
+	for _, why := range refused {
+		// a set that cannot be held is no pass: the run ends not ready
+		out.Unjudged = append(out.Unjudged, model.NotChecked{Tool: audit.Program + " " + audit.KeyLayout, Bindings: 1, Cause: model.CauseConfig, Msg: model.Shown(maskName(rep.listed(), why))})
+	}
 	if unread != nil {
 		out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: "the files the release ships were not counted: " + unread.Error()})
 	}
@@ -56,18 +65,18 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 // repoJudged is what the three checks found in the run a describes, and their
 // rows: a's history is the one open opens, and only when a rule binds a check.
 func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAudit) RepoFindings {
-	if !slices.ContainsFunc(repoKeys(), func(k string) bool { return a.Rules[k] != "" }) {
+	if len(a.Sets) == 0 && !slices.ContainsFunc(repoKeys(), func(k string) bool { return a.Rules[k] != "" }) {
 		r := repoRun{}
 		r.row(audit.KeyNames, noNamesRule(a.Parts))
 		r.row(audit.KeyCounts, noCountRule(a.Parts))
 		return r.masked(nil)
 	}
 	if open == nil {
-		return CheckRepo(ctx, RepoAudit{NoGit: true, Names: a.Names, Rules: a.Rules})
+		return CheckRepo(ctx, RepoAudit{NoGit: true, Names: a.Names, Rules: a.Rules, Sets: a.Sets})
 	}
 	h, err := open()
 	if err != nil {
-		return UnopenedRepo(a.Names, a.Rules, err)
+		return unopenedRepo(a.Names, a.Rules, len(a.Sets), err)
 	}
 	a.History = h
 	return CheckRepo(ctx, a)
@@ -91,7 +100,7 @@ func unjudgedKeys(rules map[string]string) []model.NotChecked {
 
 // repoKeys is the keys the repository checks judge under.
 func repoKeys() []string {
-	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor, audit.KeyRace}
+	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyLayout, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor, audit.KeyRace}
 }
 
 // repoRules is the rule each computed key of the program is checked under: the
@@ -174,4 +183,14 @@ type repoAsk struct {
 	// tasksRead and race are what the tier contract's read said of -race.
 	tasksRead bool
 	race      audit.RaceRead
+	// apart are the projects of their own below this one.
+	apart []string
+}
+
+// listed is the names list the book's load read, nil for none.
+func (r BookReport) listed() NameList {
+	if r.names == nil {
+		return nil
+	}
+	return r.names
 }

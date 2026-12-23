@@ -171,9 +171,34 @@ func tierRow(row *ordered.Map, name string) (audit.Tier, error) {
 		if mem.ID == "" || !ruleID(mem.Rule) || len(mem.All)+len(mem.Any) == 0 || (mem.Flag != "") != (mem.FlagRule != "") || (mem.FlagRule != "" && !ruleID(mem.FlagRule)) {
 			return tier, fmt.Errorf("tier %s member %d needs an id, a rule and words to find (and a flag with its rule)", name, j+1)
 		}
+		var err error
+		if mem.Unformatted, err = unformattedRow(m.Sub("unformatted")); err != nil {
+			return tier, fmt.Errorf("tier %s member %s: %w", name, mem.ID, err)
+		}
 		tier.Members = append(tier.Members, mem)
 	}
 	return tier, nil
+}
+
+// unformattedRow is a member's unformatted mapping, nil where it has none:
+// the fix a finding names, and each formatter with a flag that ends it red.
+func unformattedRow(row *ordered.Map) (*audit.Unformatted, error) {
+	if row == nil {
+		return nil, nil
+	}
+	u := &audit.Unformatted{Fix: row.Str("fix")}
+	for _, f := range ordered.Maps(row.List("formatters")) {
+		x := audit.Formatter{Program: f.Str("program"), Command: f.Str("command"), Lists: f.Str("lists"), Since: f.Str("since"), NeedsPath: f.Val("needs_path") == true,
+			Diffs: ordered.Strings(f.List("diffs")), Writes: ordered.Strings(f.List("writes"))}
+		if x.Program == "" || len(x.Diffs) == 0 {
+			return nil, errors.New("a formatter needs a program and a flag that ends it red")
+		}
+		u.Formatters = append(u.Formatters, x)
+	}
+	if u.Fix == "" || len(u.Formatters) == 0 {
+		return nil, errors.New("unformatted needs a fix and a formatter")
+	}
+	return u, nil
 }
 
 // landCallsTiers refuses a land entry with no task, or whose calls are not tiers of the table, are named twice,

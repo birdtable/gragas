@@ -32,6 +32,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     pair_path: "VARCHAR",
     tightens: "VARCHAR",
     checker: "VARCHAR",
+    owner: "JSON",
   },
   blocked_bindings: {
     rule_id: "VARCHAR",

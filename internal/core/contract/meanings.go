@@ -75,7 +75,7 @@ func fieldMeanings() map[string]map[string]string {
 			"options": "further settings of the entry", "rung": "how strong the enforcement is, 0 to 6", "run_point": "when it runs",
 			"severity": "how the tool reports it", "pair": "the number of the example pair that proves it", "pair_path": "where the pair stands in the fixture it is run in",
 			"tightens": "the parent's or imported rule this binding tightens", "reason": "why the entry is switched off",
-			"remedy": "what to do about a finding", "checker": "the rulebook's checker code the entry comes from", "target_type": "the type of file the binding is for",
+			"remedy": "what to do about a finding", "checker": "the rulebook's checker code the entry comes from", "owner": "the one place the rule gives what the entry bans to", "target_type": "the type of file the binding is for",
 		},
 		"entity-decision": {
 			"slug": "the decision's id", "title": "its title", "date": "when it was made", "who": "who made it", "text": "what was decided and why",

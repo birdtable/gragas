@@ -89,5 +89,9 @@ rules:
         pair: 1
         pair_path: pkg/b.go
         checker: wrapcheck-plugin
+        owner:
+          what: the one file that reads a key
+          place: file
+          per: repository
     pairs:
       - {number: 1, target: source}

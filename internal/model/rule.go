@@ -356,6 +356,37 @@ type Binding struct {
 	// it is not the binding's position in the rule's list; 0 where it is.
 	// Display only.
 	Place int `json:"-"`
+	// Owner says the rule itself gives what the entry bans to one place, which
+	// a project may name; nil where it gives it to none. Decides.
+	Owner *BindingOwner `json:"owner,omitempty"`
+}
+
+// BindingOwner is the one place a ban does not hold, as the rulebook says it.
+type BindingOwner struct {
+	// What says what the place is, prose a reader acts on. Display only.
+	What string `json:"what"`
+	// Place is file or folder, "" read as file. Decides.
+	Place string `json:"place,omitempty"`
+	// Per is repository, "" read as that: one place in the repository. Decides.
+	Per string `json:"per,omitempty"`
+}
+
+// The values of a BindingOwner's Place and Per.
+const (
+	PlaceFile     = "file"
+	PlaceFolder   = "folder"
+	PerRepository = "repository"
+)
+
+// Filled is o with its place and per written out.
+func (o BindingOwner) Filled() BindingOwner {
+	if o.Place == "" {
+		o.Place = PlaceFile
+	}
+	if o.Per == "" {
+		o.Per = PerRepository
+	}
+	return o
 }
 
 // RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the

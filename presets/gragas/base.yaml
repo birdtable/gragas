@@ -44,3 +44,5 @@ node-major:
   computes: one Node major in the version files, package.json, the Node images and setup-node, where the tracked files declare it
 go-race:
   computes: a test run of the task full or release under -race, where a tracked Go file starts a goroutine
+layout:
+  computes: each folder that a file set of the rule names holds the files and folders the set says, among the tracked files

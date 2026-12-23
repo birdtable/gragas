@@ -1,4 +1,4 @@
 [
-  {"contract": "2.5", "trials": [{"rule_id": "base.errors.1", "release": "1.2.0"}]},
-  {"contract": "2.5", "trials": []}
+  {"contract": "2.6", "trials": [{"rule_id": "base.errors.1", "release": "1.2.0"}]},
+  {"contract": "2.6", "trials": []}
 ]

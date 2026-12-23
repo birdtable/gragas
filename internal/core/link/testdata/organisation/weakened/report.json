@@ -10,7 +10,7 @@
       "zero_by": "2026-10-01"
     }
   ],
-  "contract": "2.5",
+  "contract": "2.6",
   "drift": [
     {
       "entry": "errorlint",
@@ -62,7 +62,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "2.5",
+    "contract": "2.6",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -286,7 +286,7 @@
     "signature": "verified"
   },
   "versions": {
-    "contract": "2.5",
+    "contract": "2.6",
     "engine": "0.1.0"
   },
   "waivers": [

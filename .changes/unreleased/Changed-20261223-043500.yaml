@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+  `gragas check` asks that the format member of a tier can end red on an unformatted file:
+  `golangci-lint fmt --diff`, or a test of what `gofmt -l` prints.
+time: 2026-12-23T04:35:00.000000000Z

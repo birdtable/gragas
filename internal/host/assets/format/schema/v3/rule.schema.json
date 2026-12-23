@@ -118,7 +118,18 @@
         "pair": {"type": "integer", "minimum": 1, "description": "the number of the pair that proves the binding"},
         "pair_path": {"$ref": "common.schema.json#/$defs/text", "description": "the path the pair stands at in the fixture it is run in"},
         "tightens": {"$ref": "common.schema.json#/$defs/id", "description": "in an overlay or an importer, the parent's or imported rule this binding tightens"},
-        "checker": {"$ref": "common.schema.json#/$defs/slug", "description": "the name of the rulebook's checker-code declaration, checkers/<name>/, the binding's entry comes from"}
+        "checker": {"$ref": "common.schema.json#/$defs/slug", "description": "the name of the rulebook's checker-code declaration, checkers/<name>/, the binding's entry comes from"},
+        "owner": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["what"],
+          "description": "the rule itself gives what the entry bans to one place, which a project may name in .gragas/owners.json",
+          "properties": {
+            "what": {"$ref": "common.schema.json#/$defs/text", "description": "what the place is"},
+            "place": {"enum": ["file", "folder"], "description": "what the place may be; a file when left out"},
+            "per": {"enum": ["repository"], "description": "one place in the repository; program is not built"}
+          }
+        }
       }
     }
   }

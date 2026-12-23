@@ -93,10 +93,6 @@ func TestARowTheProjectChoseOrCannotCureLeavesTheEndingDone(t *testing.T) {
 			a.Rules = nil
 			return a
 		}},
-		{"an empty tracked list", "empty list of tracked files", func(t *testing.T) coreapi.RepoAudit {
-			t.Helper()
-			return trackedAudit(t, map[string]string{}, nil)
-		}},
 		{"a file with a NUL byte", "hold a NUL byte", func(t *testing.T) coreapi.RepoAudit {
 			t.Helper()
 			a := trackedAudit(t, map[string]string{"a.png": "\x89PNG\x00"}, nil)
@@ -114,6 +110,26 @@ func TestARowTheProjectChoseOrCannotCureLeavesTheEndingDone(t *testing.T) {
 				t.Errorf("ends %q with %+v; want done", p.Word(), p.Unjudged())
 			}
 		})
+	}
+}
+
+// TestAnEmptyListOfTrackedFilesIsNoPass: a check that found nothing to judge
+// ends not ready where a rule binds it, and is a row where none does.
+func TestAnEmptyListOfTrackedFilesIsNoPass(t *testing.T) {
+	t.Parallel()
+	for claim, c := range map[string]struct {
+		bound bool
+		want  model.Word
+	}{"a rule binds": {true, model.NotReady}, "no rule binds": {false, model.Done}} {
+		a := trackedAudit(t, map[string]string{}, nil)
+		if !c.bound {
+			a.Rules = nil
+		}
+		p := repoCheck(coreapi.CheckRepo(t.Context(), a))
+		other := slices.ContainsFunc(p.Unjudged(), func(n model.NotChecked) bool { return n.Cause != model.CauseNoFiles })
+		if len(rowSaying(p, "git add the project's files")) == 0 || p.Word() != c.want || other {
+			t.Errorf("%s: ends %q with %+v; want %q and the row", claim, p.Word(), p.NotChecked, c.want)
+		}
 	}
 }
 
