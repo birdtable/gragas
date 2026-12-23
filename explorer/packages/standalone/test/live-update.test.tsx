@@ -5,7 +5,7 @@
 // rendered and in rows whose DOM changed (react.performance.1). The same file
 // names every live list, and test/web-rules.test.ts fails a list it does not
 // name.
-import { rowsRendered } from "./rows-rendered.ts";
+import { rowsRendered } from "../../core/test/rows-rendered.ts";
 import { keys, type RowsDocumentValue } from "../../core/data/index.ts";
 import { createExplorerClient, type Loaded } from "@gragas/core";
 import { page, userEvent } from "vitest/browser";
