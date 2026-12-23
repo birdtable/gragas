@@ -110,15 +110,16 @@ func project(t *testing.T) *journalProcess {
 	}
 	j.sc.out.Seed("/", nil)
 	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json")})
-	unapproved(j)
+	unapproved(t, j)
 	return j
 }
 
-// unapproved installs in j's folder a plugin of golangci-lint, standin 1.0.0,
-// that nobody approved.
-func unapproved(j *journalProcess) {
+// unapproved installs in j's folder a plugin of the tool the rulebook binds,
+// standin 1.0.0, that nobody approved.
+func unapproved(t *testing.T, j *journalProcess) {
+	t.Helper()
 	p := porttest.NewStandinPlugin()
-	p.Facts.Name, p.Facts.Tool, p.OpenErr = "standin", "golangci-lint", port.ErrNotApproved
+	p.Facts.Name, p.Facts.Tool, p.OpenErr = "standin", boundTool(t), port.ErrNotApproved
 	j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 }
 
@@ -135,8 +136,9 @@ func under(j *journalProcess, list string) {
 // Risk: a private name in an error's text stays in a build's log.
 func TestAListingWhoseReadFailsHidesAListedName(t *testing.T) {
 	t.Parallel()
+	tool := boundTool(t)
 	for name, args := range map[string][]string{
-		"explain a rule": {"explain", "std.errors.1"}, "explain a path": {"explain", "a/x.go"}, "explain an entry": {"explain", "golangci-lint", "wrapcheck"},
+		"explain a rule": {"explain", "std.errors.1"}, "explain a path": {"explain", "a/x.go"}, "explain an entry": {"explain", tool, "wrapcheck"},
 		"tools": {"tools"}, "status": {"status"},
 	} {
 		for _, mode := range [][]string{nil, {"--json"}} {
@@ -182,6 +184,7 @@ func TestAListingWhoseReadFailsHidesAListedName(t *testing.T) {
 // Risk: a release's own words are taken for words anybody may read.
 func TestAListingHidesAListedNameOfTheRelease(t *testing.T) {
 	t.Parallel()
+	tool := boundTool(t)
 	inLock := func(t *testing.T) *journalProcess {
 		t.Helper()
 		const lock = ".gragas/lock.json"
@@ -203,9 +206,9 @@ func TestAListingHidesAListedNameOfTheRelease(t *testing.T) {
 		"explain, a rule's word":      {project, []string{"explain", "std.errors.1"}, "\\bprogram\\b\n", "program", exit.Done},
 		"status, a rule's word":       {project, []string{"status"}, "\\bprogram\\b\n", "program", exit.Done},
 		"status, the rulebook":        {project, []string{"status"}, "^demo$\n", "demo", exit.Done},
-		"explain, a rule's tool":      {project, []string{"explain", "std.errors.1"}, "^golangci-lint$\n", "golangci-lint", exit.Done},
-		"explain, a tool asked":       {project, []string{"explain", "golangci-lint", "wrapcheck"}, "^golangci-lint$\n", "golangci-lint", exit.Done},
-		"tools, a tool":               {project, []string{"tools"}, "^golangci-lint$\n", "golangci-lint", exit.Done},
+		"explain, a rule's tool":      {project, []string{"explain", "std.errors.1"}, "^" + tool + "$\n", tool, exit.Done},
+		"explain, a tool asked":       {project, []string{"explain", tool, "wrapcheck"}, "^" + tool + "$\n", tool, exit.Done},
+		"tools, a tool":               {project, []string{"tools"}, "^" + tool + "$\n", tool, exit.Done},
 		"explain, a plugin":           {project, []string{"explain", "std.errors.1"}, "^standin$\n", "standin", exit.Done},
 		"tools, a plugin":             {project, []string{"tools"}, "^standin$\n", "standin", exit.Done},
 		"check, a plugin":             {project, []string{"check"}, "^standin$\n", "standin", exit.Done},
@@ -237,13 +240,13 @@ func TestAListingHidesAListedNameOfTheRelease(t *testing.T) {
 // Risk: the reason hides the name and the line under it says it.
 func TestTheLineToApproveAPluginIsNotGivenWithAListedName(t *testing.T) {
 	t.Parallel()
-	for command, args := range map[string][]string{"check": {"check"}, "tools": {"tools"}, "explain": {"explain", "golangci-lint", "wrapcheck"}} {
+	for command, args := range map[string][]string{"check": {"check"}, "tools": {"tools"}, "explain": {"explain", boundTool(t), "wrapcheck"}} {
 		for _, mode := range [][]string{nil, {"--json"}} {
 			t.Run(strings.Join(append([]string{command}, mode...), " "), func(t *testing.T) {
 				t.Parallel()
 				for list, next := range map[string]string{"elsewhere\n": "gragas plugin approve standin@1.0.0", "^standin$\n": "gragas " + command + " --help"} {
 					r := provingOver(t, nil, slices.Concat(args, mode)...)
-					unapproved(r.journalProcess)
+					unapproved(t, r.journalProcess)
 					code, said := saidIn(t, r, list)
 					if code != exit.NotReady || !strings.Contains(said, next) || strings.Contains(said, "standin") != (list == "elsewhere\n") {
 						t.Errorf("list %q: exit %d, want %d on %q:\n%s", list, code, exit.NotReady, next, said)
