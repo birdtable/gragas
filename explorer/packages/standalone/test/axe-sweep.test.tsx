@@ -33,6 +33,7 @@ import { trapped } from "../../core/test/trapped.ts";
 import { HereUnavailablePage } from "../src/here-absent.tsx";
 import { addresses, close, draw, open, views } from "./open-view.tsx";
 import { overlays, reveal } from "./overlays.ts";
+import { realDay, realNow } from "../../core/test/real-day.ts";
 
 const widths = widthsOf("axe-sweep");
 
@@ -105,7 +106,7 @@ describe("the sweep", () => {
   });
 
   test("no row of the known list has passed its end", () => {
-    expect(expired(rows, new Date())).toEqual([]);
+    expect(expired(rows, realNow())).toEqual([]);
   });
 
   for (const view of views) {
@@ -565,6 +566,24 @@ describe("plants", () => {
     const ending = listed(`rows: [${row}]`);
     expect(expired(ending, new Date("2027-01-31T23:00:00Z"))).toEqual([]);
     expect(expired(ending, new Date("2027-02-01T00:00:00Z"))).toEqual([
+      "ended: rules dark 390: label",
+    ]);
+  });
+
+  test("a row's end is judged by the real day, not the setup's", () => {
+    const until = (end: string): Row[] => [
+      {
+        view: "rules",
+        theme: "dark",
+        width: 390,
+        rule: "label",
+        owner: "a plant",
+        ticket: "#1",
+        end: new Date(end),
+      },
+    ];
+    expect(expired(until(realDay(1)), realNow())).toEqual([]);
+    expect(expired(until(realDay(-1)), realNow())).toEqual([
       "ended: rules dark 390: label",
     ]);
   });
