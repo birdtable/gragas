@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas query` says the kind of an error without the words of the database where the SELECT or a value of `--param` holds a login as `user:password@host`, and does not repeat the command to type next. `gragas init` hides the path of the settings file where a folder of it holds a login, in the line on the network block. Consumer action: none.'
+time: 2026-12-23T19:35:00Z

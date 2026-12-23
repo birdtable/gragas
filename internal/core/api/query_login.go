@@ -23,7 +23,7 @@ func shownWhy(q model.QueryAsk, why string) string {
 		kind = ""
 	}
 	switch {
-	case !holdsLogin(why) && (kind == "" || !typedLogin(q)):
+	case !textLogin(why) && (kind == "" || !typedLogin(q)):
 		return why
 	case kind == "":
 		return wordsHidden
@@ -32,10 +32,16 @@ func shownWhy(q model.QueryAsk, why string) string {
 }
 
 // typedLogin says whether the SELECT of q, or a value given to it by name,
-// holds an address with a login.
+// holds a login, with a scheme before it or with none. A value is judged as one
+// word too.
 func typedLogin(q model.QueryAsk) bool {
-	return holdsLogin(q.SQL) || slices.ContainsFunc(q.Params, func(p model.QueryParam) bool { return holdsLogin(p.Value) })
+	return textLogin(q.SQL) || slices.ContainsFunc(q.Params, func(p model.QueryParam) bool { return textLogin(p.Value) || saysLogin(p.Value) })
 }
+
+// textLogin says whether a login stands in text, a SELECT or a sentence, with a
+// scheme before it or with none. One with none is known by its word alone, as
+// sayNoLogin knows it: a colon and an @ of two words are no login.
+func textLogin(text string) bool { return holdsLogin(text) || sayNoLogin(text) != text }
 
 // holdsLogin says whether an address with a user or a password before its host
 // stands anywhere in text. An address is known by the colon and the slash after

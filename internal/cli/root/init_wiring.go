@@ -45,7 +45,7 @@ func (s *session) sayBlock(ctx context.Context, behind []string) {
 	if s.json || s.cutBy != nil || len(behind) == 0 || c.Settings.SandboxSet || c.SettingsFile == "" || s.p.World.Sandbox.Works(ctx) != nil {
 		return
 	}
-	s.sayReport(blockLine(behind, c.SettingsFile))
+	s.sayQuoted(blockLine(behind, c.SettingsFile))
 }
 
 // blockLine names the setting, the file it goes in and what it allows. It says
