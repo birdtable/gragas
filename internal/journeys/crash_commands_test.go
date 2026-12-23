@@ -90,6 +90,9 @@ type commandRoot struct {
 	// judged is whether the last recovery's check found a run in the
 	// journal to judge.
 	judged bool
+	// readLeft is whether the last check found the kill had left a lone
+	// read's run open.
+	readLeft bool
 }
 
 // seeded is a root of w's seed with an environment of its own: the account's
@@ -417,19 +420,16 @@ func (r *commandRoot) hasJournal(t *testing.T) bool {
 	return found
 }
 
-// listed is each run of the root's journal and its state, open or the
-// outcome its close records, as journal list --json reads them through the
-// Journal port, run in the child over this root as cmd/gragas runs it. The
-// checker never reads the fields of a line, so a form of the line that moves
-// cannot blind it, and a journal the port refuses fails the test.
-func (r *commandRoot) listed(t *testing.T) map[string]string {
+// runs is each run of the root's journal as journal list --json reads them
+// through the Journal port, run in the child over this root as cmd/gragas
+// runs it. The checker never reads the fields of a line, so a form of the
+// line that moves cannot blind it, and a journal the port refuses fails the
+// test.
+func (r *commandRoot) runs(t *testing.T) []listedRun {
 	t.Helper()
 	res := r.runTo(t, nil, "journal", "list", "--json")
 	var l struct {
-		Runs []struct {
-			Run   string `json:"run"`
-			State string `json:"state"`
-		} `json:"runs"`
+		Runs []listedRun `json:"runs"`
 	}
 	if res.code != 0 {
 		t.Fatalf("journal list --json exited %d: the journal could not be read through the port\n%s%s", res.code, res.stdout, res.stderr)
@@ -437,24 +437,20 @@ func (r *commandRoot) listed(t *testing.T) map[string]string {
 	if err := json.Unmarshal([]byte(res.stdout), &l); err != nil {
 		t.Fatalf("journal list --json printed %q, not a listing: %v", res.stdout, err)
 	}
-	out := map[string]string{}
 	for _, run := range l.Runs {
 		if run.Run == "" || run.State == "" {
 			t.Fatalf("journal list --json listed %+v, not a run and its state", run)
 		}
-		out[run.Run] = run.State
 	}
-	return out
+	return l.Runs
 }
 
 // openRuns is the runs the root's journal holds with no close.
 func (r *commandRoot) openRuns(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for run, state := range r.listed(t) {
-		if state == "open" {
-			out = append(out, run)
-		}
+	for _, run := range openOf(r.runs(t)) {
+		out = append(out, run.Run)
 	}
 	slices.Sort(out)
 	return out
@@ -566,7 +562,9 @@ func killPoints(seed uint64, stages []string, points int, all bool) []int {
 // boundaries drawn from a seed over its stages (at least its points, every
 // boundary under task crash), then recovered by journal recover --apply,
 // the root is the root before the command or after a whole run of it, the
-// recovery ends done (so the kill left no lock held), and no run is open. A
+// recovery ends done (so the kill left no lock held), and no run is open.
+// Where the kill left a read's run, the next run of the command and its dry
+// run also clear it, each over a root killed the same way. A
 // failure names the seed and the boundary. Risk: a writing command that
 // leaves a root half written, or a run open, when it dies between two of
 // its effects.
@@ -606,6 +604,9 @@ func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter(t *testing.T) {
 							stage = "after-record"
 						}
 						bad := recovered(t, r, whole, stage)
+						if r.readLeft {
+							bad = append(bad, nextClears(t, w, whole, n, whole.stages[n])...)
+						}
 						judged[i], proved[i] = r.judged, r.judged && len(bad) == 0
 						if len(bad) > 0 {
 							t.Error(strings.Join(bad, "\n"))
@@ -656,8 +657,12 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 	case stage == "after-record" && len(held) > 1:
 		bad = append(bad, fmt.Sprintf("killed after the record, the journal holds %v open, want the run or none", held))
 	}
+	r.readLeft = false
 	if len(held) > 0 {
-		bad = append(bad, r.readRefused(t, stage, held)...)
+		open := openOf(r.runs(t))
+		r.readLeft = stage != "held" && readsRun(open)
+		t.Logf("%s: open at the kill: %v, a read's: %t", stage, held, r.readLeft)
+		bad = append(bad, judgeReader(stage, open, r.runTo(t, nil, reader))...)
 	}
 	rec := r.runTo(t, nil, "journal", "recover", "--apply")
 	if rec.code != 0 {
@@ -679,7 +684,10 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 	if end := endState(r.snapshot(t), w); end != "before" && end != "after" {
 		bad = append(bad, "after the kill and the recovery the root is neither before nor after the command: "+end)
 	}
-	after := r.listed(t)
+	after := map[string]string{}
+	for _, run := range r.runs(t) {
+		after[run.Run] = run.State
+	}
 	r.judged = len(after) > 0
 	if !r.judged && stage != "before-intent" {
 		// killed past the intent, the run was journalled: a journal that lists
@@ -698,27 +706,6 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 // after its recovery: validate reads the rulebook and its history file, which
 // every writing command's run may have left half written.
 const reader = "validate"
-
-// readRefused is what is wrong with a reading command over a root whose
-// journal holds the runs held open, none when it holds, and reads nothing
-// (A37, architecture 5.2). Killed, the run left no lock held: it was
-// interrupted, and the reader ends not ready (exit 4), naming the first run
-// and journal recover. Stopped with its lock still held (stage "held"), the
-// run is writing now, and the reader ends busy (exit 3) and names no
-// recovery.
-func (r *commandRoot) readRefused(t *testing.T, stage string, held []string) []string {
-	t.Helper()
-	read := r.runTo(t, nil, reader)
-	said := read.stdout + read.stderr
-	code, word, next, want := 4, "not ready", "gragas journal recover --apply", "not ready naming the run and journal recover"
-	if stage == "held" {
-		code, word, next, want = 3, "busy", "wait for the other run to end", "busy naming the run, and to wait"
-	}
-	if read.code == code && strings.Contains(said, word) && strings.Contains(said, held[0]) && strings.Contains(said, next) {
-		return nil
-	}
-	return []string{fmt.Sprintf("%s with %v open, gragas %s exited %d; want %s\n%s", stage, held, reader, read.code, want, said)}
-}
 
 // checkRecovered fails the test with what recovered finds.
 func checkRecovered(t *testing.T, r *commandRoot, w whole, stage string) {
