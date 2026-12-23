@@ -46,7 +46,8 @@ const (
 	MaxResponse = 16 << 20
 	// MaxEntriesInput is the most bytes of an entries request, encoded as the
 	// codec writes it: the room for a config and the files a plugin's reads
-	// gather for it. A call over it is refused before the plugin is reached.
+	// gather for it. A request over it is refused before the plugin is reached;
+	// one under it is still held to the call's time.
 	MaxEntriesInput = 256 << 10
 	// MaxStream, MaxStdin, MaxFile and MaxFiles are the step's caps, which
 	// host's step runner holds too, so they are the model's.
