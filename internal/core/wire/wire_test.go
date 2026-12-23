@@ -393,7 +393,7 @@ func TestTheResultsOfARequestAreHeldToTheContract(t *testing.T) {
 	}
 }
 
-// TestAnEntriesRequestIsCappedAt64KiBBeforeThePluginIsReached: an entries request that encodes to exactly 65536 bytes
+// TestAnEntriesRequestIsCappedAt256KiBBeforeThePluginIsReached: an entries request that encodes to exactly 262144 bytes
 // is taken, one byte over is refused with a *plugin.LimitError of entries that
 // names the cap and the size it was given, and a plan's request of that size is
 // not held to the entries cap. Planted red: with the check taken out, the byte
@@ -401,7 +401,7 @@ func TestTheResultsOfARequestAreHeldToTheContract(t *testing.T) {
 // boundary: MaxEntriesInput
 // Risk: a plugin is asked to read a megabyte of entries and runs out its
 // call's time, where it should have been refused at once.
-func TestAnEntriesRequestIsCappedAt64KiBBeforeThePluginIsReached(t *testing.T) {
+func TestAnEntriesRequestIsCappedAt256KiBBeforeThePluginIsReached(t *testing.T) {
 	t.Parallel()
 	c := codec(t)
 	sized := func(op plugin.Op, n int) plugin.Request {
@@ -413,18 +413,18 @@ func TestAnEntriesRequestIsCappedAt64KiBBeforeThePluginIsReached(t *testing.T) {
 	}
 	b, err := c.EncodeRequest(sized(plugin.OpEntries, MaxEntriesInput))
 	if err != nil || len(b) != MaxEntriesInput {
-		t.Fatalf("an entries request of 64 KiB: %d bytes, %v; want it taken", len(b), err)
+		t.Fatalf("an entries request of 256 KiB: %d bytes, %v; want it taken", len(b), err)
 	}
 	_, err = c.EncodeRequest(sized(plugin.OpEntries, MaxEntriesInput+1))
 	l, ok := errors.AsType[*plugin.LimitError](err)
 	if !ok || l.What != plugin.LimitEntries || l.Size != MaxEntriesInput+1 || l.Cap != MaxEntriesInput {
-		t.Fatalf("an entries request one byte over: %T %v; want a *plugin.LimitError of entries, 65537 over 65536", err, err)
+		t.Fatalf("an entries request one byte over: %T %v; want a *plugin.LimitError of entries, 262145 over 262144", err, err)
 	}
-	if want := "over its limit of entries: 65537 bytes, over 65536"; !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "make the config and its files smaller") {
+	if want := "over its limit of entries: 262145 bytes, over 262144"; !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "make the config and its files smaller") {
 		t.Errorf("the refusal says %q, want it to say %q", err, want)
 	}
 	if _, err := c.EncodeRequest(sized(plugin.OpPlan, MaxEntriesInput+1)); err != nil {
-		t.Errorf("a plan's request of 64 KiB and a byte: %v; want it taken, the cap is the entries call's", err)
+		t.Errorf("a plan's request of 256 KiB and a byte: %v; want it taken, the cap is the entries call's", err)
 	}
 }
 
