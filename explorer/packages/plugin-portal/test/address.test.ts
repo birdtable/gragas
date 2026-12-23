@@ -66,7 +66,13 @@ describe("the manifest", () => {
       : undefined;
 
   it("asks the portal for React alone, and installs only the element", () => {
-    expect(field("peerDependencies")).toEqual({ react: "^19" });
+    expect(field("peerDependencies")).toEqual({
+      "@types/react": "^19",
+      react: "^19",
+    });
+    expect(field("peerDependenciesMeta")).toEqual({
+      "@types/react": { optional: true },
+    });
     expect(field("dependencies")).toEqual({ "@gragas/element": "workspace:*" });
   });
 });

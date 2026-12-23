@@ -102,9 +102,11 @@ const lists = {
     "dist/types/element/src/define.d.ts",
     "dist/types/element/src/env.d.ts",
     "dist/types/element/src/explorer.d.ts",
+    "dist/types/element/src/folder.d.ts",
     "dist/types/element/src/hosted.d.ts",
     "dist/types/element/src/index.d.ts",
     "dist/types/element/src/location.d.ts",
+    "dist/types/element/src/notices.container.d.ts",
     "dist/types/element/src/view-ids.d.ts",
   ],
   "plugin-docs": [
