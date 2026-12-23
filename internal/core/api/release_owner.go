@@ -114,6 +114,12 @@ func packageFile(p port.Ports, pkg OwnerFile) (model.File, ReleaseInput, error) 
 			Hint: "give the package file's path; the release holds it at its root under its own name", Advice: true,
 		}
 	}
+	if strings.EqualFold(pkg.Name, release.PackageFile) {
+		return model.File{}, ReleaseInput{}, &release.Refusal{
+			Msg:  "gragas release writes the release's " + release.PackageFile + " itself, and takes none",
+			Hint: "leave the package file out; its name, version and licence are the rulebook's", Advice: true,
+		}
+	}
 	root, err := p.Tree.Open(pkg.Dir)
 	if err != nil {
 		return model.File{}, ReleaseInput{}, fmt.Errorf("open the folder of the package file %s: %w", called, cause(err))

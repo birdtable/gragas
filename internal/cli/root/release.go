@@ -54,16 +54,15 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	s.unwritten = s.applied // until the folder's write begins
 	ask := coreapi.ReleaseAsk{Root: root, Engine: model.EngineRelease(s.build.Version), Date: s.today(),
 		Releases: s.releases(s.applied, "gragas release --apply"), Actions: actions,
-		Previous: req.Previous, Inputs: inputs}
+		Previous: req.Previous, Inputs: inputs, NamesFile: s.p.Config.NamesFile}
 	world, err := s.withRemote(s.p.World, "release")
 	if err != nil {
 		return s.releaseFailed(err)
 	}
 	plan, err := coreapi.PlanRelease(ctx, world, ask)
 	if err != nil {
-		// A release loads the book with no names list, and its error quotes
-		// the first finding, which may quote a row.
-		return s.releaseFailed(coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err))
+		// the error may quote the first finding, which may quote a row
+		return s.releaseFailed(coreapi.MaskReleaseRefusal(s.p.World.Owned, s.p.Config.NamesFile, err))
 	}
 	return s.releaseEnded(ctx, c, world, req, plan)
 }
@@ -212,12 +211,16 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 	if len(inputs) == 0 {
 		inputs = []string{"none"}
 	}
+	files := []string{fmt.Sprintf("%s, %s", folder, model.Plural(len(plan.Files), "file"))}
+	if plan.Names != "" {
+		files = append(files, plan.Names)
+	}
 	blocks := []model.Block{
 		model.Heading{Text: "version"}, model.List{Items: []string{version}},
 		model.Heading{Text: "changelog"}, model.List{Items: changes},
 		model.Heading{Text: "proof"}, model.List{Items: proof},
 		model.Heading{Text: "owner inputs"}, model.List{Items: inputs},
-		model.Heading{Text: "folder"}, model.List{Items: []string{fmt.Sprintf("%s, %s", folder, model.Plural(len(plan.Files), "file"))}},
+		model.Heading{Text: "folder"}, model.List{Items: files},
 		model.Heading{Text: "records"}, model.List{Items: []string{
 			plan.Identity + ": version " + plan.Version + " and the tested set",
 			"history.jsonl: appends one entry (release)",

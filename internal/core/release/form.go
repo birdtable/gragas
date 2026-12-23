@@ -30,6 +30,8 @@ type rulebookLine struct {
 	// asks for none. Anything there but a text with a word in it is its repr,
 	// which is no version.
 	minEngine string
+	// license is the licence of the rules, "" where the line gives no text.
+	license string
 }
 
 // rulebookOf reads rulebook.json. Its other keys are the store's to judge,
@@ -51,6 +53,9 @@ func rulebookOf(table []byte) (rulebookLine, error) {
 	}
 	if version, ok := head.Val("version").(string); ok {
 		line.version = version
+	}
+	if license, ok := head.Val("licence_rules").(string); ok {
+		line.license = license
 	}
 	if asks := head.Val("min_engine"); asks != nil {
 		text, isText := asks.(string)

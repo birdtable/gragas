@@ -2,7 +2,6 @@ package release_test
 
 import (
 	"errors"
-	"maps"
 	"strings"
 	"testing"
 
@@ -45,7 +44,10 @@ func TestWriteTagMessageRefusesWhatNoTagCouldState(t *testing.T) {
 		names string
 	}{
 		"no name":                 {release.TagMessage{Version: version, Fingerprint: aSum}, "name"},
-		"a name with a space":     {release.TagMessage{Rulebook: "two words", Version: version, Fingerprint: aSum}, "two words"},
+		"a name with a space":     {release.TagMessage{Rulebook: "two words", Version: version, Fingerprint: aSum}, "name"},
+		"a name with a login":     {release.TagMessage{Rulebook: "https://someone:zorbquux@host.example/book", Version: version, Fingerprint: aSum}, "name"},
+		"a name in capitals":      {release.TagMessage{Rulebook: "Book", Version: version, Fingerprint: aSum}, "name"},
+		"a name with an end left": {release.TagMessage{Rulebook: "book-", Version: version, Fingerprint: aSum}, "name"},
 		"a name with a newline":   {release.TagMessage{Rulebook: "a\nfingerprint:", Version: version, Fingerprint: aSum}, "name"},
 		"a v on the version":      {release.TagMessage{Rulebook: name, Version: "v" + version, Fingerprint: aSum}, "v" + version},
 		"no version":              {release.TagMessage{Rulebook: name, Fingerprint: aSum}, "major.minor.patch"},
@@ -61,6 +63,9 @@ func TestWriteTagMessageRefusesWhatNoTagCouldState(t *testing.T) {
 				t.Errorf("WriteTagMessage = %q; want nothing written", got)
 			}
 			refusedAs(t, err, release.TagMessageBad, c.names)
+			if err != nil && strings.Contains(err.Error(), "zorbquux") {
+				t.Errorf("the refusal says the name: %v", err)
+			}
 		})
 	}
 }
@@ -99,7 +104,7 @@ func TestAWalkOfNoFileHoldsTheTagsFolderToNone(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	book := w.Seed("/releases/"+version, map[string]string{release.RulebookTable: aTable(name, version)})
-	got, err := release.PlanTag(w.Ports().Tree, book, model.TreeSum{Root: book, Fingerprint: aSum})
+	got, err := release.PlanTag(w.Ports().Tree, book, model.TreeSum{Root: book, Fingerprint: aSum}, nil)
 	r, ok := errors.AsType[*release.Refused](err)
 	if !ok || r.Cause != release.FileChanged || !strings.Contains(r.Msg, release.RulebookTable) {
 		t.Errorf("PlanTag = %+v, %v; want rulebook.json refused as changed", got, err)
@@ -124,9 +129,9 @@ func walkedAs(t *testing.T, w *porttest.World, book model.Root, fingerprint stri
 func TestATagIsPlannedFromTheRulebookAndTheFingerprintGiven(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	files := releaseFiles()
+	files := asPackage(t, releaseFiles(), name)
 	book := w.Seed("/releases/"+version, files)
-	plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
+	plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,13 +168,13 @@ func TestAFolderThatIsNotAReleaseIsNotTagged(t *testing.T) {
 		"no JSON":              {table("not json\n"), release.FileNotPlain, release.RulebookTable},
 		"no name":              {table(aTable("", version)), release.FileNotPlain, "no name or no version"},
 		"a version of no form": {table(aTable(name, "v1")), release.TagMessageBad, "v1"},
-		"a name of two words":  {table(aTable("two words", version)), release.TagMessageBad, "two words"},
+		"a name of two words":  {table(aTable("two words", version)), release.TagMessageBad, "the rulebook's name"},
 	} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			book := w.Seed("/releases/"+version, c.files)
-			plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
+			plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum), nil)
 			if plan.Message != "" {
 				t.Errorf("PlanTag = %+v; want no message", plan)
 			}
@@ -185,7 +190,7 @@ func TestAFolderOfAnotherContractMajorIsNotReadyToTag(t *testing.T) {
 	files := releaseFiles()
 	files[release.RulebookTable] = strings.Replace(aTable(name, version), major(), "99", 1)
 	book := w.Seed("/releases/"+version, files)
-	_, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
+	_, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum), nil)
 	if nr, ok := errors.AsType[*release.NotReady](err); !ok || nr.Theirs != "99.0" {
 		t.Fatalf("%v; want not ready on contract 99.0", err)
 	}
@@ -196,11 +201,11 @@ func TestAFolderOfAnotherContractMajorIsNotReadyToTag(t *testing.T) {
 func TestTheFingerprintIsTheCallersAndNoFileOfTheFolders(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	files := maps.Clone(releaseFiles())
+	files := asPackage(t, releaseFiles(), name)
 	other := release.TreeHash + strings.Repeat("f", 64)
 	files["fingerprint"] = other + "\n"
 	book := w.Seed("/releases/"+version, files)
-	plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
+	plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

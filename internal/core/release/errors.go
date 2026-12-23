@@ -45,6 +45,13 @@ const (
 	// PluginBad is a plugin in the release whose manifest is not one this
 	// engine takes, or not of the tool, version and module it lies with.
 	PluginBad Cause = "plugin-bad"
+	// NotInstallable is a release that is no package an installer takes as it
+	// stands: a name it leaves out, or a package.json or .gitattributes that is
+	// not the one gragas release writes.
+	NotInstallable Cause = "not-installable"
+	// ListedName is a release that holds a name on the names list, in a path
+	// or in the text of a file. Its words say neither which name nor where.
+	ListedName Cause = "listed-name"
 	// Outside is a fetched folder that is not below the releases cache.
 	Outside Cause = "outside"
 	// WithdrawnMalformed is a withdrawn list that breaks its format.

@@ -79,29 +79,30 @@ func TestARefusedWithdrawnListHidesANameAcrossTheCut(t *testing.T) {
 	}
 }
 
-// TestARefusedReleasesLongLoginIsNotSaid: a release's version that
+// TestARefusedReleasesLongLoginIsNotSaid: a release's name or version that
 // holds a login is not said with no names list set, also where the cut of a
 // long word falls before the @. Planted failure: the finished sentence hidden
 // after its words were cut.
 func TestARefusedReleasesLongLoginIsNotSaid(t *testing.T) {
 	t.Parallel()
 	long := "https://someone:madeupsecret" + strings.Repeat("q", 70) + "@example.test/r"
-	for name, member := range map[string]string{
-		"a version": "version",
+	for name, c := range map[string]struct{ member, says string }{
+		"a name":    {"name", "the rulebook's name is not"},
+		"a version": {"version", "may hold a login"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			w.Seed(string(tagBook), map[string]string{"rulebook.yaml": "rulebook: example\n"})
 			files := tagFolderFiles()
-			files["rulebook.json"] = regexp.MustCompile(`"`+member+`":"[^"]*"`).ReplaceAllString(files["rulebook.json"], `"`+member+`":"`+long+`"`)
+			files["rulebook.json"] = regexp.MustCompile(`"`+c.member+`":"[^"]*"`).ReplaceAllString(files["rulebook.json"], `"`+c.member+`":"`+long+`"`)
 			w.Seed(tagFolder, files)
 			w.SeedRepo(tagBook, aRepo())
 			_, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), coreapi.TagAsk{Root: tagBook, Folder: tagFolder})
 			if err == nil {
 				t.Fatal("no refusal")
 			}
-			if !strings.Contains(err.Error(), "may hold a login") {
+			if !strings.Contains(err.Error(), c.says) {
 				t.Errorf("said %q, which is not the refusal of the planted word", err.Error())
 			}
 			if strings.Contains(err.Error(), "madeupsecret") {
