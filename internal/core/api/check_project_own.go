@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -39,9 +40,10 @@ func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceF
 		own = append(own, found...)
 	}
 	slices.Sort(lost)
+	show := maskedShown(c.names)
 	for _, key := range slices.Compact(lost) {
-		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, merged.Tool+" "+plugin.Shown(key), merged.Own, 0,
-			merged.Own+" turns off "+plugin.Shown(key)+" of "+merged.Tool+", or leaves it out, and release "+c.l.Pin.Version+" has it on",
+		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, merged.Tool+" "+show(key), merged.Own, 0,
+			merged.Own+" turns off "+show(key)+" of "+merged.Tool+", or leaves it out, and release "+c.l.Pin.Version+" has it on",
 			"take out of "+merged.Own+" what turns it off, then type "+presetLine+"; a rule is turned off by an exemption in gragas"))
 	}
 	for _, e := range own {
@@ -58,7 +60,7 @@ func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceF
 // the check.
 func (c *placedCheck) own(ctx context.Context, merged project.PlaceFile, was, is []plugin.Entry) ([]model.OwnEntry, error) {
 	rk := newRankers(c.ask.Plugins.Plugins, c.ask.Plugins.Root).reading(c.book)
-	out := ownEntries(ownOf{merged.Own, merged.Tool, c.l.Pin.Version, rk.of(ctx)(merged.Tool)}, was, is)
+	out := ownEntries(ownOf{merged.Own, merged.Tool, c.l.Pin.Version, rk.of(ctx)(merged.Tool), c.names}, was, is)
 	if err := rk.close(); err != nil {
 		c.unchecked("what " + merged.Own + " has of " + merged.Tool + " was not ranked against release " + c.l.Pin.Version + "'s: " + err.Error())
 		return out, notHeld(err)
@@ -71,6 +73,7 @@ func (c *placedCheck) own(ctx context.Context, merged project.PlaceFile, was, is
 type ownOf struct {
 	file, tool, release string
 	rank                link.Rank
+	names               *format.Names
 }
 
 // both is the entries the tool's plugin reads at target of preset, the
@@ -157,10 +160,23 @@ func beyond(was, is []plugin.Entry) []plugin.Entry {
 }
 
 // sameEntry says whether a and b are one entry: the same key, on or off alike,
-// with equal severity, value and options.
+// with equal severity, value, options and exceptions.
 func sameEntry(a, b plugin.Entry) bool {
 	return a.Key == b.Key && a.On == b.On && severityOf(a) == severityOf(b) &&
-		canonText(a.Value) == canonText(b.Value) && canonText(a.Options) == canonText(b.Options)
+		canonText(a.Value) == canonText(b.Value) && canonText(a.Options) == canonText(b.Options) &&
+		exceptText(a) == exceptText(b)
+}
+
+// exceptText is e's exceptions in canonical form, in their order, "" for none.
+func exceptText(e plugin.Entry) string {
+	if len(e.Except) == 0 {
+		return ""
+	}
+	list := make(canon.Array, len(e.Except))
+	for i, x := range e.Except {
+		list[i] = x.ToCanon()
+	}
+	return canonText(list)
 }
 
 // ownEntries is what is has beyond was, in its order, as the project's own in
@@ -189,7 +205,7 @@ func ownEntries(o ownOf, was, is []plugin.Entry) []model.OwnEntry {
 				one.Word = model.OwnWeaker
 			}
 		}
-		one.Msg = ownSays(one, o.release)
+		one.Msg = ownSays(one, o.release, o.names)
 		out = append(out, one)
 	}
 	return out
@@ -219,14 +235,16 @@ func severityRank(e plugin.Entry) int {
 }
 
 // ownSays is e as a line for a person, with what a file or a plugin wrote
-// escaped.
-func ownSays(e model.OwnEntry, release string) string {
-	says := e.File + ": " + e.Tool + " " + plugin.Shown(e.Key) + ": added"
+// masked by names, then escaped. A value is masked inside its JSON first.
+func ownSays(e model.OwnEntry, release string, names *format.Names) string {
+	show := maskedShown(names)
+	e.Value, e.Options = maskedValue(names, e.Value), maskedValue(names, e.Options)
+	says := e.File + ": " + e.Tool + " " + show(e.Key) + ": added"
 	switch e.Word {
 	case model.OwnDiffers:
-		says = e.File + ": " + e.Tool + " " + plugin.Shown(e.Key) + ": differs from the release's"
+		says = e.File + ": " + e.Tool + " " + show(e.Key) + ": differs from the release's"
 	case model.OwnWeaker:
-		says = e.File + ": " + e.Tool + " " + plugin.Shown(e.Key) + ": weaker than release " + plugin.Shown(release) + "'s"
+		says = e.File + ": " + e.Tool + " " + show(e.Key) + ": weaker than release " + show(release) + "'s"
 	case model.OwnAdded:
 	}
 	if !e.On {
@@ -234,7 +252,7 @@ func ownSays(e model.OwnEntry, release string) string {
 	}
 	for _, p := range [][2]string{{"severity", e.Severity}, {"value", e.Value}, {"options", e.Options}} {
 		if p[1] != "" {
-			says += ", " + p[0] + " " + plugin.Shown(p[1])
+			says += ", " + p[0] + " " + show(p[1])
 		}
 	}
 	return says

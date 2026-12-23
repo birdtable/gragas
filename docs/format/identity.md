@@ -24,6 +24,8 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `docs_url` | no | The base URL of the published pages |
 | `explorer_url` | no | The base URL of an explorer the owner hosts |
 | `docs_profile` | no | The docs profile taken when none is asked for, a name as `gragas docs --profile` takes one |
+| `settings` | no | What the rulebook sets for the projects it judges, over gragas's own values; at least one member |
+| `settings.agents_max_file_bytes` | no | The most bytes of the agent index and of each rule file for agents, at least 1. Left out: gragas's own |
 | `extends` | no | The parent of an overlay, at a pin. Absent in a base |
 | `extends.rulebook` | yes | The parent's short name or a full location |
 | `extends.version` | yes | The pin: the parent's version |

@@ -1,0 +1,158 @@
+package coreapi
+
+// The one way in to the project's readers. A refusal of theirs quotes the
+// file's words, so it is handed on with each name of the list hidden. The list
+// is read only when there is an error.
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// loadProject is project.Load, a refusal masked.
+func loadProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (project.Loaded, error) {
+	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	return l, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// loadPin is project.LoadPin, a refusal masked.
+func loadPin(p port.Ports, namesFile, start, pinFile string) (project.Loaded, error) {
+	l, err := project.LoadPin(p.Tree, p.FileNames, start, pinFile)
+	return l, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// projectRecords is project.ReadRecords, a refusal masked.
+func projectRecords(p port.Ports, namesFile string, l project.Loaded, names ProjectNames) (project.Records, error) {
+	records, err := project.ReadRecords(p.Tree, l, project.Names(names))
+	return records, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// atLock is project.AtLock with the lock's own check, a refusal masked.
+func atLock(ctx context.Context, p port.Ports, namesFile string, l project.Loaded, lock *model.LockRecord) (project.Loaded, error) {
+	out, err := project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, heldToLock(p.Tree, lock))
+	return out, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// scopeOf is project.ScopeOf, a refusal masked. A path outside the project is
+// no refusal of a file, and its error is handed on as it is.
+func scopeOf(p port.Ports, namesFile string, l project.Loaded, names project.Names, rel string) (project.Scope, error) {
+	s, err := project.ScopeOf(p.Tree, l, names, rel)
+	if !errors.Is(err, port.ErrOutside) {
+		err = maskedRefusal(p.Owned, namesFile, err)
+	}
+	return s, err
+}
+
+// projectPackages is project.Packages, which reads each manifest, a refusal
+// masked.
+func projectPackages(p port.Ports, namesFile string, l project.Loaded, names project.Names, paths []string) ([]project.Package, error) {
+	out, err := project.Packages(p.Tree, l, names, paths)
+	return out, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// parseState is project.ParseState, a refusal masked.
+func parseState(owned port.Owned, namesFile, file string, data []byte) (model.ProjectState, error) {
+	held, err := project.ParseState(file, data)
+	return held, maskedRefusal(owned, namesFile, err)
+}
+
+// rewrittenState is a state file that is written whole again: one that is
+// refused holds nothing, and only a newer format, which quotes no word of the
+// file, is answered.
+func rewrittenState(file string, data []byte) (model.ProjectState, error) {
+	held, err := project.ParseState(file, data)
+	if newer, ok := errors.AsType[*project.NewerFile](err); ok {
+		return model.ProjectState{}, newer
+	}
+	if err != nil {
+		return model.ProjectState{}, nil
+	}
+	return held, nil
+}
+
+// parseBaselines is project.ParseBaselines, a refusal masked.
+func parseBaselines(owned port.Owned, namesFile, file string, data []byte) (model.Baselines, error) {
+	held, err := project.ParseBaselines(file, data)
+	return held, maskedRefusal(owned, namesFile, err)
+}
+
+// quoting is a refusal that says which words of its sentence it quotes.
+type quoting interface {
+	error
+	Mask(mask func(string) string)
+}
+
+// apart are the refusals in err that quote apart, through every wrapper and
+// join, and whether err also holds words that none of them says again.
+func apart(err error) (quotes []quoting, ready bool) {
+	// not errors.As, which stops at the first of a join
+	switch e := any(err).(type) {
+	case quoting:
+		return []quoting{e}, false
+	case interface{ Unwrap() []error }:
+		for _, c := range e.Unwrap() {
+			q, r := apart(c)
+			quotes, ready = append(quotes, q...), ready || r
+		}
+		return quotes, ready
+	case interface{ Unwrap() error }:
+		if c := e.Unwrap(); c != nil {
+			quotes, _ = apart(c)
+		}
+	}
+	return quotes, true
+}
+
+// said is what err says once its refusals are masked. An error of several says
+// its members and never its own text, which may hold their words made ready.
+func said(err error, mask func(string) string) string {
+	switch e := any(err).(type) {
+	case quoting:
+		return e.Error()
+	case interface{ Unwrap() []error }:
+		var texts []string
+		for _, c := range e.Unwrap() {
+			texts = append(texts, said(c, mask))
+		}
+		return strings.Join(texts, "\n")
+	}
+	return mask(err.Error())
+}
+
+// maskedRefusal is err with the names of the list at namesFile hidden. A
+// refusal keeps its type and its sentence, and only what it quotes is masked,
+// each word before it is escaped; an error that holds words of its own is
+// masked whole besides. With a list that cannot be read every quoted word is
+// hidden, and an error with words of its own gives way to that.
+func maskedRefusal(owned port.Owned, namesFile string, err error) error {
+	if err == nil {
+		return nil
+	}
+	names, _, unread := readBookNames(owned, namesFile)
+	quotes, ready := apart(err)
+	mask := func(string) string { return format.MaskedName }
+	switch {
+	case unread != nil && ready:
+		return unread
+	case unread == nil && names == nil:
+		return err
+	case unread == nil:
+		mask = names.Mask
+	}
+	for _, q := range quotes {
+		q.Mask(mask)
+	}
+	if _, several := any(err).(interface{ Unwrap() []error }); several {
+		return &maskedError{err: err, text: said(err, mask)}
+	}
+	if ready {
+		return maskErr(names, err)
+	}
+	return err
+}

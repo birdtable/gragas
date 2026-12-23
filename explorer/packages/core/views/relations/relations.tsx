@@ -39,7 +39,7 @@ import {
   relationsView,
   type RelationNode,
   type RelationsGraph,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./relations.css";
 

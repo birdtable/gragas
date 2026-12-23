@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "2.3",
+  "contract": "2.5",
   "command": "tools",
   "word": "done",
   "release": "1.2.0",

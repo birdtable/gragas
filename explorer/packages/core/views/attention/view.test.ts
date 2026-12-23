@@ -1,36 +1,47 @@
-// The attention view's selectors over the fixture bundle, in node:
+// The attention view's selectors over the fixture release, in node:
 // the seven kinds and what puts a rule in each, the clock moving a rule into
 // "overdue", the absence of "high override rate", the further lists, the clock
 // function.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { dayStart, setClock, today } from "../../data/index.ts";
-import { documents, type Bundle } from "../../test/support.ts";
-import { dataOf, earlyDay, lateDay } from "./fixture.ts";
+import * as z from "zod";
+import releaseText from "../../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import { keepRules } from "../../test/rows.ts";
+import { rowsOf, earlyDay, lateDay } from "./fixture.ts";
 import {
   attentionKinds,
   attentionView,
   type AttentionGroup,
   type AttentionView,
   type Filters,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
+const page = rowsOf();
+type Page = typeof page;
+
+/** The fixture with the governance's row changed. */
+function governed(change: {
+  decision_required?: boolean;
+  trial_releases?: number;
+}): Page {
+  return {
+    ...page,
+    rows: {
+      ...page.rows,
+      rulebook: page.rows.rulebook.map((r) => ({ ...r, ...change })),
+      identity: page.rows.identity.map((r) => ({ ...r, ...change })),
+    },
+  };
 }
 
-const bundle = fixture();
-
-// The view of a bundle, by its rows as the page's queries give them.
-function viewOf(of: Bundle, today: string, filters?: Filters): AttentionView {
-  return attentionView(dataOf(of).rows, today, filters);
+// The view of a page, by its rows as the page's queries give them.
+function viewOf(of: Page, today: string, filters?: Filters): AttentionView {
+  return attentionView(of.rows, today, filters);
 }
 
-const early = viewOf(bundle, earlyDay);
+const early = viewOf(page, earlyDay);
 
 const lackingDecision = (view: AttentionView): string[] =>
   view.groups
@@ -93,16 +104,7 @@ describe("the seven kinds", () => {
   });
 
   it("ask for no decision when the governance asks for none", () => {
-    const relaxed = {
-      ...bundle,
-      identity: {
-        ...bundle.identity,
-        governance: {
-          ...bundle.identity.governance,
-          decision_required: false,
-        },
-      },
-    };
+    const relaxed = governed({ decision_required: false });
     expect(lackingDecision(viewOf(relaxed, earlyDay))).toEqual([]);
   });
 
@@ -110,9 +112,17 @@ describe("the seven kinds", () => {
     expect(
       early.groups.flatMap((g) => g.items.map((i) => i.rule)),
     ).not.toContain("base.naming.2");
+    const other = <T extends { id: string }>(x: T): boolean =>
+      x.id !== "base.naming.1";
     const unbound = {
-      ...bundle,
-      bindings: bundle.bindings.filter((b) => b.rule !== "base.naming.1"),
+      ...page,
+      rows: {
+        ...page.rows,
+        bindings: page.rows.bindings.filter(other),
+        "rule-bindings": page.rows["rule-bindings"].filter(other),
+        "rule-tools": page.rows["rule-tools"].filter(other),
+        "coverage-entries": page.rows["coverage-entries"].filter(other),
+      },
     };
     const listed = early.groups
       .find((g) => g.kind === "missing")
@@ -149,7 +159,7 @@ describe("the seven kinds", () => {
 describe("the clock", () => {
   it("moves a rule into overdue when the day passes its review-by", () => {
     expect(rulesOf(early, "overdue")).toEqual([]);
-    const late = viewOf(bundle, lateDay);
+    const late = viewOf(page, lateDay);
     expect(rulesOf(late, "overdue")).toContain("go.layout.1");
     expect(rulesOf(late, "overdue")).toHaveLength(11);
     const item = late.groups
@@ -159,25 +169,25 @@ describe("the clock", () => {
   });
 
   it("does not call the day of the review-by overdue", () => {
-    expect(rulesOf(viewOf(bundle, "2027-03-01"), "overdue")).toEqual([]);
+    expect(rulesOf(viewOf(page, "2027-03-01"), "overdue")).toEqual([]);
   });
 
   it("moves a planned rule past its zero-by", () => {
-    expect(rulesOf(viewOf(bundle, "2027-06-01"), "past-zero-by")).toEqual([]);
-    expect(rulesOf(viewOf(bundle, "2027-06-02"), "past-zero-by")).toEqual([
+    expect(rulesOf(viewOf(page, "2027-06-01"), "past-zero-by")).toEqual([]);
+    expect(rulesOf(viewOf(page, "2027-06-02"), "past-zero-by")).toEqual([
       "go.errors.3",
     ]);
   });
 
-  it("reads the same list from the same bundle and day", () => {
-    expect(viewOf(bundle, lateDay)).toEqual(viewOf(bundle, lateDay));
+  it("reads the same list from the same rows and day", () => {
+    expect(viewOf(page, lateDay)).toEqual(viewOf(page, lateDay));
   });
 
   it("is one function a test replaces, and puts back", () => {
     const restore = setClock(() => Date.parse("2027-05-05T23:59:59Z"));
     try {
       expect(today()).toBe("2027-05-05");
-      expect(rulesOf(viewOf(bundle, today()), "overdue")).toHaveLength(11);
+      expect(rulesOf(viewOf(page, today()), "overdue")).toHaveLength(11);
     } finally {
       restore();
     }
@@ -189,13 +199,7 @@ describe("the clock", () => {
 describe("a trial past its window", () => {
   it("is one that shipped in at least as many releases as the governance allows", () => {
     expect(rulesOf(early, "trial-overrun")).toEqual([]);
-    const tight = {
-      ...bundle,
-      identity: {
-        ...bundle.identity,
-        governance: { ...bundle.identity.governance, trial_releases: 1 },
-      },
-    };
+    const tight = governed({ trial_releases: 1 });
     const view = viewOf(tight, earlyDay);
     expect(rulesOf(view, "trial-overrun")).toEqual(["go.errors.3"]);
     expect(
@@ -209,13 +213,7 @@ describe("a trial past its window", () => {
 
 describe("a trial whose releases were not counted", () => {
   const why = "the clone is cut short: run git fetch --unshallow --tags";
-  const rows = dataOf({
-    ...bundle,
-    identity: {
-      ...bundle.identity,
-      governance: { ...bundle.identity.governance, trial_releases: 1 },
-    },
-  }).rows;
+  const { rows } = governed({ trial_releases: 1 });
   const unread = [{ what: "rule-trials", why }];
   const overrun = (of: typeof rows): AttentionGroup | undefined =>
     attentionView(of, earlyDay).groups.find((g) => g.kind === "trial-overrun");
@@ -239,7 +237,7 @@ describe("a trial whose releases were not counted", () => {
 });
 
 describe("high override rate", () => {
-  it("is never computed: the bundle carries no batches, and the group says so", () => {
+  it("is never computed: the page carries no batches, and the group says so", () => {
     const group = early.groups.find((g) => g.kind === "override-rate");
     expect(group?.items).toEqual([]);
     expect(group?.needsBatches).toBe(true);
@@ -248,7 +246,7 @@ describe("high override rate", () => {
 
 describe("the further list", () => {
   it("holds one item a conflict, with every rule in it", () => {
-    const rows = dataOf(bundle).rows;
+    const rows = page.rows;
     const [first] = rows.conflicts;
     if (first === undefined) throw new Error("the fixture has no conflict");
     const two = [first, { ...first, id: "go.errors.2" }];
@@ -261,14 +259,14 @@ describe("the further list", () => {
   });
 
   it("is empty where no row is, as in a project and in a release", () => {
-    const rows = { ...dataOf(bundle).rows, conflicts: [] };
+    const rows = { ...page.rows, conflicts: [] };
     expect(attentionView(rows, earlyDay).conflicts).toEqual([]);
   });
 });
 
 describe("the filter", () => {
   it("leaves one group, and the counts stay the book's", () => {
-    const view = viewOf(bundle, earlyDay, { kind: "blocked" });
+    const view = viewOf(page, earlyDay, { kind: "blocked" });
     expect(view.shownGroups.map((g) => g.kind)).toEqual(["blocked"]);
     expect(view.itemCount).toBe(early.itemCount);
   });
@@ -276,12 +274,7 @@ describe("the filter", () => {
 
 describe("a book where every rule is proposed", () => {
   it("says so, so the whole book is read at once", () => {
-    const proposed = {
-      ...bundle,
-      rules: bundle.rules
-        .filter((r) => r.id === "go.errors.2")
-        .map((r) => ({ ...r })),
-    };
+    const proposed = keepRules(page, (id) => id === "go.errors.2");
     expect(viewOf(proposed, earlyDay).allProposed).toBe(true);
     expect(early.allProposed).toBe(false);
   });
@@ -289,7 +282,16 @@ describe("a book where every rule is proposed", () => {
 
 describe("no page of its own", () => {
   it("is in no rendering the release shipped: attention is computed on demand and would be stale tomorrow", () => {
-    const paths = bundle.rendering_manifest.flatMap((m) =>
+    // The manifest is not among the page's rows: it is read from the fixture
+    // release as the engine wrote it.
+    const { rendering_manifest } = z
+      .object({
+        rendering_manifest: z.array(
+          z.object({ renderings: z.array(z.object({ path: z.string() })) }),
+        ),
+      })
+      .parse(JSON.parse(releaseText));
+    const paths = rendering_manifest.flatMap((m) =>
       m.renderings.map((r) => r.path),
     );
     expect(paths.filter((p) => p.includes("attention"))).toEqual([]);

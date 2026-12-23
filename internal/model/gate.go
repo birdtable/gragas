@@ -165,7 +165,7 @@ type RulebookCheck struct {
 // the proof grid found one, otherwise done. A notice never changes it (S40),
 // and nor does a finding of an exported file.
 func (c RulebookCheck) Word() Word {
-	if slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return !f.Kind.Rendering() }) || len(c.Proof) > 0 {
+	if slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return !f.Kind.Rendering() && f.Kind != GateCitedRuleMissing }) || len(c.Proof) > 0 {
 		return Findings
 	}
 	return c.Validation.Word()
@@ -257,6 +257,12 @@ const (
 	// the lock's release with the project's own settings would now write
 	// another. --fail-on installed-file-differs takes it in.
 	GatePlacedOutOfDate GateKind = "placed-file-out-of-date"
+	// GateNotJudged is a setting of a tool's config that differs from the
+	// rulebook's where no direction is known, or that was not read whole.
+	GateNotJudged GateKind = "not-judged"
+	// GateCitedRuleMissing is a rule id a Markdown file cites that no rule
+	// has. A made-up concern is not seen, nor an id outside a code span.
+	GateCitedRuleMissing GateKind = "cited-rule-missing"
 )
 
 // Rendering is whether k is a kind of an exported file: check says one in a
@@ -274,7 +280,7 @@ func ProjectKinds() []GateKind {
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
 		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
-		GatePlacedOutOfDate}
+		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -388,9 +394,15 @@ type ProjectCheck struct {
 	// Own are the entries the project's own settings add to the files a release
 	// places, or change in them: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
+	// Names hides the listed names in a document made of this check, nil for
+	// none. The fields here keep the true text, which is what was judged.
+	Names interface{ Mask(string) string } `json:"-"`
 	// ProjectChecks are the entries of the project's checks file, nil when it
 	// has none.
 	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
+	// Unmatched are the exceptions of a tool's config that are weaker than the
+	// rulebook's, or not judged, and match no tracked file today.
+	Unmatched []string `json:"unmatched,omitempty"`
 	// Nested are the folders below the pin's that are projects of their own,
 	// which the check read no manifest or config set of. The document names
 	// each in a row of NotChecked; this is what the closing line counts.

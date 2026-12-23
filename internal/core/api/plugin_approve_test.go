@@ -33,7 +33,7 @@ func approveWorld(t *testing.T) (*porttest.World, *porttest.Bundles) {
 func TestShowPluginReadsTheGrantsFromTheManifestAlone(t *testing.T) {
 	t.Parallel()
 	w, b := approveWorld(t)
-	got, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, "r", "alpha")
+	got, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, nil, "r", "alpha")
 	if err != nil {
 		t.Fatalf("ShowPlugin = %v", err)
 	}
@@ -55,13 +55,13 @@ func TestShowPluginNeedsTheVersionWhenThereAreTwo(t *testing.T) {
 	t.Parallel()
 	w, b := approveWorld(t)
 	ctx := context.Background()
-	if _, err := coreapi.ShowPlugin(ctx, b, w.Ports().Trust, "r", "zed"); !errors.Is(err, coreapi.ErrManyVersions) || !strings.Contains(err.Error(), "zed@1.0.0, zed@2.0.0") {
+	if _, err := coreapi.ShowPlugin(ctx, b, w.Ports().Trust, nil, "r", "zed"); !errors.Is(err, coreapi.ErrManyVersions) || !strings.Contains(err.Error(), "zed@1.0.0, zed@2.0.0") {
 		t.Errorf("ShowPlugin(zed) = %v, want ErrManyVersions naming both", err)
 	}
-	if got, err := coreapi.ShowPlugin(ctx, b, w.Ports().Trust, "r", "zed@2.0.0"); err != nil || got.Version != "2.0.0" {
+	if got, err := coreapi.ShowPlugin(ctx, b, w.Ports().Trust, nil, "r", "zed@2.0.0"); err != nil || got.Version != "2.0.0" {
 		t.Errorf("ShowPlugin(zed@2.0.0) = %+v, %v, want version 2.0.0", got, err)
 	}
-	if _, err := coreapi.ShowPlugin(ctx, b, w.Ports().Trust, "r", "nope"); !errors.Is(err, coreapi.ErrNoSuchPlugin) {
+	if _, err := coreapi.ShowPlugin(ctx, b, w.Ports().Trust, nil, "r", "nope"); !errors.Is(err, coreapi.ErrNoSuchPlugin) {
 		t.Errorf("ShowPlugin(nope) = %v, want ErrNoSuchPlugin", err)
 	}
 }
@@ -74,7 +74,7 @@ func TestShowPluginNeverShowsABundleThatChanged(t *testing.T) {
 	if err := b.Change("r", model.PluginRef{Name: "alpha", Version: "1.0.0"}, append(listWasm(), 'x')); err != nil {
 		t.Fatal(err)
 	}
-	got, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, "r", "alpha")
+	got, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, nil, "r", "alpha")
 	if !errors.Is(err, port.ErrDigest) || len(got.Grants) != 0 {
 		t.Errorf("ShowPlugin of a changed bundle = %+v, %v; want ErrDigest and no grants", got, err)
 	}
@@ -89,21 +89,21 @@ func TestApprovePluginRecordsOnlyForTheDigestShown(t *testing.T) {
 	w, b := approveWorld(t)
 	ctx := context.Background()
 	p := w.Ports()
-	shown, err := coreapi.ShowPlugin(ctx, b, p.Trust, "r", "alpha")
+	shown, err := coreapi.ShowPlugin(ctx, b, p.Trust, nil, "r", "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range []model.Digest{"", shown.Digest[:len(shown.Digest)-1] + "0"} {
-		if _, err := coreapi.ApprovePlugin(ctx, b, p.Trust, "r", "alpha", d); !errors.Is(err, coreapi.ErrDigestGiven) {
-			t.Errorf("ApprovePlugin with digest %q = %v, want ErrDigestGiven", d, err)
+		if _, err := coreapi.PluginApprove(ctx, withBundles(p, b), "r", "alpha", d); !errors.Is(err, coreapi.ErrDigestGiven) {
+			t.Errorf("PluginApprove with digest %q = %v, want ErrDigestGiven", d, err)
 		}
 	}
 	if ok, _ := p.Trust.Approved(ctx, shown.Digest); ok {
 		t.Fatal("a refused approval recorded the bundle")
 	}
-	got, err := coreapi.ApprovePlugin(ctx, b, p.Trust, "r", "alpha", shown.Digest)
+	got, err := coreapi.PluginApprove(ctx, withBundles(p, b), "r", "alpha", shown.Digest)
 	if err != nil || !got.Recorded || !got.Approved {
-		t.Fatalf("ApprovePlugin = %+v, %v; want recorded", got, err)
+		t.Fatalf("PluginApprove = %+v, %v; want recorded", got, err)
 	}
 	if ok, err := p.Trust.Approved(ctx, shown.Digest); err != nil || !ok {
 		t.Errorf("Approved after = %v, %v; want yes", ok, err)
@@ -111,7 +111,7 @@ func TestApprovePluginRecordsOnlyForTheDigestShown(t *testing.T) {
 	if err := b.Change("r", model.PluginRef{Name: "alpha", Version: "1.0.0"}, append(listWasm(), 'x')); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := coreapi.ShowPlugin(ctx, b, p.Trust, "r", "alpha"); err == nil {
+	if _, err := coreapi.ShowPlugin(ctx, b, p.Trust, nil, "r", "alpha"); err == nil {
 		t.Error("a bundle changed after its approval was shown for a yes again")
 	}
 }
@@ -122,7 +122,7 @@ func TestShowPluginRefusesARecordItCannotRead(t *testing.T) {
 	t.Parallel()
 	w, b := approveWorld(t)
 	w.SeedTrustRefused(port.ErrNotOwned)
-	if _, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, "r", "alpha"); !errors.Is(err, port.ErrNotOwned) {
+	if _, err := coreapi.ShowPlugin(context.Background(), b, w.Ports().Trust, nil, "r", "alpha"); !errors.Is(err, port.ErrNotOwned) {
 		t.Errorf("ShowPlugin over a refused record = %v, want port.ErrNotOwned", err)
 	}
 }
@@ -151,18 +151,18 @@ func TestAGainedCacheVarIsNotApprovedByTheOldYes(t *testing.T) {
 	ctx := context.Background()
 	p := w.Ports()
 	b.Put("r", ref, cachedManifest("alpha", "1.0.0", "GOCACHE"), listWasm())
-	shown, err := coreapi.ShowPlugin(ctx, &b, p.Trust, "r", "alpha")
+	shown, err := coreapi.ShowPlugin(ctx, &b, p.Trust, nil, "r", "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := shown.Grants[0].CacheVars; len(got) != 1 || got[0] != "GOCACHE" {
 		t.Fatalf("the grant's cache vars = %q, want GOCACHE", got)
 	}
-	if _, err := coreapi.ApprovePlugin(ctx, &b, p.Trust, "r", "alpha", shown.Digest); err != nil {
+	if _, err := coreapi.PluginApprove(ctx, withBundles(p, &b), "r", "alpha", shown.Digest); err != nil {
 		t.Fatal(err)
 	}
 	b.Put("r", ref, cachedManifest("alpha", "1.0.0", "GOCACHE, GOMODCACHE"), listWasm())
-	again, err := coreapi.ShowPlugin(ctx, &b, p.Trust, "r", "alpha")
+	again, err := coreapi.ShowPlugin(ctx, &b, p.Trust, nil, "r", "alpha")
 	switch {
 	case err != nil:
 		t.Fatalf("ShowPlugin after the gain = %v", err)
@@ -187,7 +187,7 @@ func TestShowPluginNamesEveryPresetFile(t *testing.T) {
 	manifest := strings.Replace(string(listManifest("alpha", "1.0.0")), `"needs": [], `,
 		`"needs": ["preset-files"], "preset": {"path": "standin.conf", "inputs": [], "mark": true, "more": [{"path": "conf/library.conf"}, {"path": "conf/app.conf"}]}, `, 1)
 	b.Put("r", model.PluginRef{Name: "alpha", Version: "1.0.0"}, []byte(manifest), listWasm())
-	got, err := coreapi.ShowPlugin(context.Background(), &b, w.Ports().Trust, "r", "alpha")
+	got, err := coreapi.ShowPlugin(context.Background(), &b, w.Ports().Trust, nil, "r", "alpha")
 	if err != nil {
 		t.Fatalf("ShowPlugin = %v", err)
 	}

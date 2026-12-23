@@ -162,7 +162,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 		return l, nil
 	}
 	if lock.Release != l.Pin.Rulebook {
-		return Loaded{}, &PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, lock.Release, lock.Release)}}
+		return Loaded{}, &PinError{finding(l.PinPath, 0, "the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, lock.Release, lock.Release)}
 	}
 	if held == l.Pin.Version {
 		return l, nil
@@ -193,13 +193,13 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 		sum = model.TreeSum{}
 	}
 	if err := hold(root, sum); err != nil {
-		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}}
+		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{finding(l.PinPath, 0, "the cached release %s of %s is not held to the lock, and is not read: %v", held, l.Pin.Rulebook, err)}}
 	}
 	if sumErr != nil {
 		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, sumErr)
 	}
 	if sum.Fingerprint != lock.Fingerprint {
-		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{Finding{Path: l.PinPath, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum.Fingerprint, lock.Fingerprint)}}}
+		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{finding(l.PinPath, 0, "the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum.Fingerprint, lock.Fingerprint)}}
 	}
 	l.Bumped = l.Pin.Version
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook, l.Sum = held, sum.Fingerprint, root, sum
@@ -226,7 +226,7 @@ func readPin(tree port.Tree, start, pinFile string, r pinReader) (model.Root, st
 	}
 	data, err := tree.Read(root, pinPath)
 	if err != nil {
-		return "", "", "", model.Pin{}, r, &PinError{Finding{Path: pinPath, Msg: fmt.Sprintf("cannot be read: %v", err)}}
+		return "", "", "", model.Pin{}, r, &PinError{finding(pinPath, 0, "cannot be read: %v", err)}
 	}
 	r.file = pinPath
 	pin, r, err := r.parse(data)
@@ -268,7 +268,7 @@ func findPin(tree port.Tree, names port.FileNames, root model.Root, here, pinFil
 				return "", "", oldPin(tree, names, root, old, dir)
 			}
 		case err != nil:
-			return "", "", &PinError{Finding{Path: p, Msg: fmt.Sprintf("cannot be read: %v", err)}}
+			return "", "", &PinError{finding(p, 0, "cannot be read: %v", err)}
 		case e.Dir:
 			return "", "", &PinError{Finding{Path: p, Msg: "is a folder: a pin is a file"}}
 		default:
@@ -366,7 +366,7 @@ func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinRe
 		return none, fmt.Errorf("%s: sum the cached release %s of %s: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
 	if sum.Fingerprint != pin.ContentHash {
-		return none, &CopyRefused{PinError: PinError{Finding{Path: r.file, Line: r.at, Msg: fmt.Sprintf("the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read; if %s refuses the release too, the pin's content_hash is not that of the tree its source gives: hold it to the one the maintainer of %s gives", pin.Version, pin.Rulebook, sum.Fingerprint, pin.ContentHash, FetchLine, pin.Rulebook)}}}
+		return none, &CopyRefused{PinError: PinError{finding(r.file, r.at, "the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read; if %s refuses the release too, the pin's content_hash is not that of the tree its source gives: hold it to the one the maintainer of %s gives", pin.Version, pin.Rulebook, sum.Fingerprint, pin.ContentHash, FetchLine, pin.Rulebook)}}
 	}
 	return sum, nil
 }

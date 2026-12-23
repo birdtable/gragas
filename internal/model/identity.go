@@ -85,6 +85,9 @@ type RulebookIdentity struct {
 	Tested *Tested `json:"tested,omitempty"`
 	// Budgets are the length limits the prose lint holds statements to.
 	Budgets *Budgets `json:"budgets,omitempty"`
+	// Settings are what the rulebook sets for the projects it judges, over
+	// gragas's own values.
+	Settings *AuthoredSettings `json:"settings,omitempty"`
 	// HandWrittenPresets are the tools whose presets the owners write by hand.
 	// Decides: a read that ranks a value of a listed tool asks no plugin and
 	// is not ended for want of one; a listed tool a plugin also serves, or one
@@ -189,6 +192,13 @@ type Version struct {
 	Name string `json:"name"`
 	// Version is its version, as the thing itself writes it.
 	Version string `json:"version"`
+}
+
+// AuthoredSettings are the settings rulebook.yaml sets.
+type AuthoredSettings struct {
+	// AgentsMaxFileBytes is the most bytes of the agent index and of each rule
+	// file for agents; 0 is gragas's own. Decides.
+	AgentsMaxFileBytes int `json:"agents_max_file_bytes,omitempty"`
 }
 
 // Budgets are the length limits of the prose lint.

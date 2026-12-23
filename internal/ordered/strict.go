@@ -67,7 +67,7 @@ func plain(n *yaml.Node, depth int, aliases bool) error {
 	case n.Tag == "!!merge":
 		return syntaxAt(n.Line, "merge keys (<<) are not supported; write the keys out")
 	case n.Style&yaml.TaggedStyle != 0:
-		return syntaxAt(n.Line, "the tag %s is not read here; write the value without it", n.Tag)
+		return syntaxAt(n.Line, "the tag %s is not read here; write the value without it", docWord(n.Tag))
 	}
 	seen := map[string]int{}
 	for i, c := range n.Content {
@@ -78,7 +78,7 @@ func plain(n *yaml.Node, depth int, aliases bool) error {
 			continue
 		}
 		if first, again := seen[c.Value]; again {
-			return syntaxAt(c.Line, "the key %s is written again, first at line %d", c.Value, first)
+			return syntaxAt(c.Line, "the key %s is written again, first at line %d", docWord(c.Value), first)
 		}
 		seen[c.Value] = c.Line
 	}

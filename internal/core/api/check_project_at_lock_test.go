@@ -110,6 +110,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 		otherFingerprint bool // the lock's fingerprint is not the copy's sum: a file was added to the copy
 		otherBook        bool // the lock names another rulebook
 		config, behind   bool
+		listed           bool   // the rulebook's name is on the private names list
 		notReady         string // what a not ready names, "" for a run that ends
 	}{
 		{name: "a pin bumped past its lock", lock: "1.0.0", fetchLocked: true, behind: true},
@@ -118,6 +119,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 		{name: "a copy the lock's digest does not hold", lock: "1.0.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.0.0 of example is not held to the lock"},
 		{name: "a copy the lock's fingerprint does not hold", lock: "1.0.0", fetchLocked: true, otherFingerprint: true, notReady: "the lock's fingerprint is t2:0000"},
 		{name: "a lock at the pin whose digest does not hold its copy", lock: "1.1.0", fetchLocked: true, otherBundle: true, notReady: "the cached release 1.1.0 of example is not held to the lock"},
+		{name: "a listed rulebook whose copy is not held", lock: "1.1.0", fetchLocked: true, otherBundle: true, listed: true, notReady: ".gragas/pin.json: <name>"},
 		{name: "a lock of another rulebook at the pin's version", lock: "1.1.0", fetchLocked: true, otherBook: true, notReady: "the pin names the rulebook example, and the lock holds a release of other"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -146,6 +148,10 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 				files[".gragas/lock.json"] = lockJSON("other", c.lock, bundle, "", fingerprint)
 			}
 			w.Seed(string(l.Root), files)
+			if c.listed {
+				w.SeedOutside("/names", digest.Hex([]byte("example"))+"\n")
+				a.NamesFile = "/names"
+			}
 			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
 			if c.notReady != "" {
 				if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), c.notReady) {

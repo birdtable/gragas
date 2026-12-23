@@ -33,7 +33,14 @@ a yes.
 Without --apply it records nothing and ends on the line to type. With --apply
 it records the approval only when --digest is the digest shown, the installed
 bundle's: there is no default answer, and a digest that is not the bundle's
-changes nothing. The approval is of the bytes: a plugin whose module or grants
+changes nothing.
+
+A harness plugin has no tool and no grant: the screen says that it runs no
+program, the folder its files go to, and the line it will ask you to add to
+the harness's settings file. A folder behind a link or outside the project is
+refused.
+
+The approval is of the bytes: a plugin whose module or grants
 change by a byte has another digest and is not approved. A name the lock holds
 in more than one version takes name@version.
 
@@ -124,6 +131,9 @@ func approveEnding(s kit.Session, ref string, err error) int {
 
 // approvalScreen is what the approval covers, as blocks above the closing word.
 func approvalScreen(a model.PluginApproval) []model.Block {
+	if a.Harness != nil {
+		return harnessScreen(a)
+	}
 	facts := []string{
 		"plugin       " + a.Name + "@" + a.Version,
 		"digest       " + string(a.Digest),
@@ -174,6 +184,32 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 		out = append(out, model.Heading{Text: "grant " + g.ID}, model.List{Items: rows})
 	}
 	return out
+}
+
+// harnessScreen is what the approval of a harness covers: it runs no program,
+// where its files go, and the line a person will be asked to add on its word.
+func harnessScreen(a model.PluginApproval) []model.Block {
+	h := a.Harness
+	rows := []string{
+		"plugin       " + a.Name + "@" + a.Version,
+		"digest       " + string(a.Digest),
+		"programs     none: a harness plugin runs no program",
+		"folder       " + h.Folder,
+		"index        " + h.Index,
+	}
+	if h.FilePattern != nil {
+		rows = append(rows, "file pattern each rule file names its patterns in the field "+h.FilePattern.Field+", as a "+h.FilePattern.Form)
+	}
+	out := []model.Block{model.Heading{Text: "gragas plugin approve " + a.Name + "@" + a.Version}, model.List{Items: rows}}
+	if h.Hook == nil {
+		return out
+	}
+	hook := []string{"event    " + h.Hook.Event}
+	if h.Hook.Matcher != "" {
+		hook = append(hook, "matcher  "+h.Hook.Matcher)
+	}
+	hook = append(hook, "command  "+strings.Join(h.Hook.Argv, " "))
+	return append(out, model.Heading{Text: "it will ask you to add this line to " + h.Hook.File}, model.List{Items: hook})
 }
 
 // sinceLines says how the grants compare with the plugin's prior approval

@@ -1,7 +1,7 @@
 // The standing view in each state a data region has, over the fixture's rows. The body takes plain props, so each story is one state.
 import type { Meta, Story } from "../../parts/stories.ts";
 import { rowsOf } from "../../test/rows.ts";
-import { standingView } from "./selectors.ts";
+import { standingView } from "./model/selectors.ts";
 import { StandingBody, type StandingBodyProps } from "./standing.tsx";
 
 const view = standingView(rowsOf().rows);

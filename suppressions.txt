@@ -17,6 +17,7 @@ nolint internal/isolation_test.go gosec # go list of a package of this module
 nolint internal/isolation_test.go gosec # go test of a package of this module, with an overlay
 nolint internal/layers_test.go gosec,noctx # go list of this module, read only, once for the run from the first test that asks
 error-text internal/cli/root/errors.go # cobra types neither its unknown-command nor its unknown-flag error, so the usage message reads its text
+error-text internal/core/project/quoted.go # a refusal of the JSON reader quotes the names of a project file, and its text is read to make it safe to say; it decides no ending
 nolint internal/snapshot_test.go gochecknoglobals # the tree read once, from the body of the first test that asks, so its reads are in the test-cache key; nothing writes it after
 nolint internal/cli/root/menu_test.go paralleltest # the one test that sets os.Args, a variable of the whole process, to prove a nil argument list never reads it
 nolint internal/host/trust/bind_test.go paralleltest # the walk and Held plant, one of two Bind plants in one process; a host may hold only one root-made entry (docs/checks.md asks for /mnt or /srv), on which the second plant run at once would skip, and the caps line reads any skip as red

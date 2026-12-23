@@ -9,7 +9,8 @@ import * as z from "zod";
 import atlasText from "../../../conformance/atlas.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import { addresses, type View } from "./addresses.ts";
-import { bundleOf, fixtureDocuments } from "./rows.ts";
+import type { RowsDocumentValue } from "../data/index.ts";
+import { fixtureDocuments, keepRules, rowsOf } from "./rows.ts";
 
 // What this walk reads of the atlas; test/atlas.test.ts holds its whole shape.
 const lineSchema = z.looseObject({
@@ -42,34 +43,37 @@ const standings = [
   "retired",
 ];
 
-type Bundle = ReturnType<typeof bundleOf>;
+type Rows = RowsDocumentValue;
 
 // The document sets a case can ask for, by name: the fixture, and the fixture
 // with one thing changed.
 const sets = {
-  fixture: (b: Bundle): Bundle => b,
-  unreleased: (b: Bundle): Bundle => ({ ...b, released: false }),
-  "no-rules": (b: Bundle): Bundle => ({
-    ...b,
-    rules: [],
-    bindings: [],
-    coverage: { bindings_to_rules: [], rules_to_bindings: [] },
-    proof_grid: [],
-    history: [],
-    health: {
-      ...b.health,
-      numbers: b.health.numbers.map((n) => ({
+  fixture: (p: Rows): Rows => p,
+  unreleased: (p: Rows): Rows => ({ ...p, released: false }),
+  "no-rules": (p: Rows): Rows => ({
+    ...p,
+    documents: {
+      ...p.documents,
+      proof: [],
+      health: p.documents.health.map((n) => ({
         name: n.name,
         value: null,
         reason: "no rules",
       })),
     },
+    rows: {
+      ...keepRules(p, () => false).rows,
+      bindings: [],
+      "rules-held": [],
+      "coverage-entries": [],
+      "rule-history": [],
+    },
   }),
-  "no-proof": (b: Bundle): Bundle => ({
-    ...b,
-    health: {
-      ...b.health,
-      numbers: b.health.numbers.map((n) =>
+  "no-proof": (p: Rows): Rows => ({
+    ...p,
+    documents: {
+      ...p.documents,
+      health: p.documents.health.map((n) =>
         n.name === "proof-pass-rate"
           ? { name: n.name, value: null, reason: "no proof ran" }
           : n,
@@ -78,25 +82,43 @@ const sets = {
   }),
   // The stylelint preset "base" adopted whole: one rung-0 binding under its
   // name, however many entries the preset holds.
-  preset: (b: Bundle): Bundle => ({
-    ...b,
-    bindings: [
-      ...b.bindings.filter((x) => x.tool !== "stylelint"),
-      ...b.bindings.slice(0, 1).map((x) => ({
-        ...x,
-        tool: "stylelint",
-        key: "base",
-        rung: 0,
-      })),
-    ],
-    coverage: {
-      ...b.coverage,
-      bindings_to_rules: [...b.coverage.bindings_to_rules, "stylelint/base"],
-    },
-    presets: b.presets.map((x) =>
-      x.name === "base" ? { ...x, entries: 5 } : x,
-    ),
-  }),
+  preset: (p: Rows): Rows => {
+    const [first] = p.rows.bindings;
+    if (first === undefined) throw new Error("the fixture holds bindings");
+    const its = (x: { id: string; tool: string }): boolean =>
+      x.id === first.id && x.tool === first.tool;
+    const bound = p.rows["rule-bindings"].find(
+      (x) => its(x) && x.key === first.entry,
+    );
+    if (bound === undefined) throw new Error("the fixture binds its rule");
+    const other = <T extends { tool: string }>(x: T): boolean =>
+      x.tool !== "stylelint";
+    const entry = { id: first.id, tool: "stylelint", entry: "base" };
+    return {
+      ...p,
+      rows: {
+        ...p.rows,
+        bindings: [...p.rows.bindings.filter(other), entry],
+        "coverage-entries": [
+          ...p.rows["coverage-entries"].filter(other),
+          { ...entry, traced: true },
+        ],
+        "rule-bindings": [
+          ...p.rows["rule-bindings"].filter(other),
+          { ...bound, tool: "stylelint", key: "base", rung: 0 },
+        ],
+        "rule-tools": [
+          ...p.rows["rule-tools"].filter(other),
+          {
+            id: first.id,
+            tool: "stylelint",
+            rung: 0,
+            fix: bound.remedy !== "",
+          },
+        ],
+      },
+    };
+  },
 };
 type SetName = keyof typeof sets;
 
@@ -112,7 +134,7 @@ export interface Given {
 export interface Loaded extends Given {
   readonly address: string;
   readonly set: SetName;
-  /** The documents the set's page reads: bundle.json and rows.json. */
+  /** The documents the set's page reads: rows.json. */
   readonly documents: readonly { file: string; text: string }[];
 }
 
@@ -143,7 +165,7 @@ function load(host: Host, given: Given): Promise<Page> {
     ...given,
     address: given.address ?? "#/rules",
     set,
-    documents: fixtureDocuments(JSON.stringify(sets[set](bundleOf()))),
+    documents: fixtureDocuments(sets[set](rowsOf())),
   });
 }
 
@@ -594,7 +616,7 @@ const every: Readonly<
     run: async (p, v) => {
       const page = await open(p, v, { set: "unreleased" });
       expect(page.text()).toContain(
-        "Unreleased bundle: not a published release.",
+        "Unreleased rulebook: not a published release.",
       );
     },
   },

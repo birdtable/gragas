@@ -34,13 +34,6 @@ exemptions:
     exit: internal/cli/root/init.go
     owner: engine-gate
     expires: "2027-06-30"
-  - id: pages-cycle-3-boards
-    rule: pages.cycle.3
-    path: docs/explorer-boards/
-    reason: "the boards' shots are review aids and not baselines (web.testing.9), and no browser run holds a rendered golden, a narrow-width overflow property or the accessibility engine over the pages; retired when the accessibility sweeps run on every view and its packaging, which gives each page its run"
-    exit: docs/architecture.md
-    owner: engine-gate
-    expires: "2027-06-30"
   - id: self-gates-command-1-build-linux-amd64
     rule: gates.command.1
     path: Taskfile.yml
@@ -107,14 +100,14 @@ exemptions:
   - id: self-gates-command-1-land-pre-push
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the landing runs no push tier, since full holds what the push tier left; gragas check finds it in gragas (the full tier's self-check member, which runs nothing while the row self-check-waits-for-contract-3 lives); retired when the land rule asks for the full tier alone where full holds the rest; the exit is .gragas/pin.json, since a change to the rule reaches gragas by a re-pin"
+    reason: "the landing runs no push tier: full, which it runs, holds each push member but leak, which reads what is pushed against the private names list and which the push alone runs; gragas check finds it in gragas (the full tier's self-check member, which runs nothing while the row self-check-waits-for-contract-3 lives); retired when the land rule takes a landing that runs full alone, where the one push member full lacks reads what is pushed; the exit is .gragas/pin.json, since a change to the rule reaches gragas by a re-pin"
     exit: .gragas/pin.json
     owner: gate
     expires: "2027-06-30"
   - id: self-gates-command-1-land-full
     rule: gates.command.1
     path: Taskfile.yml
-    reason: "the landing runs full by gragas-dev landing members, past a red member, and not as a task call; gragas check finds it in gragas (the full tier's self-check member, which runs nothing while the row self-check-waits-for-contract-3 lives); retired when the land rule holds a member runner that runs every member past a red one and ends red; the exit is .gragas/pin.json, since a change to the rule reaches gragas by a re-pin"
+    reason: "the landing runs full by gragas-dev landing members, past a red member, and not as a task call, so gragas check finds that it does not call full, and that its three cmds, gate-build, landing begin and landing members, are ones no tier names: the first two build that runner and name the base the tree is merged with, and prove nothing of the change; the row covers the whole of Taskfile.yml, so it would hide a fourth such command too; gragas check finds it in gragas (the full tier's self-check member, which runs nothing while the row self-check-waits-for-contract-3 lives); retired when the land rule holds a member runner that runs every member past a red one and ends red; the exit is .gragas/pin.json, since a change to the rule reaches gragas by a re-pin"
     exit: .gragas/pin.json
     owner: gate
     expires: "2027-06-30"

@@ -16,6 +16,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -35,6 +36,8 @@ type placedCheck struct {
 	read *pinnedRelease
 	// book is that release's identity, whose tested set a value is ranked at
 	book model.RulebookIdentity
+	// names is the list a listed name is masked by
+	names *format.Names
 }
 
 // placedChecks adds to out what is wrong with the files the lock's release

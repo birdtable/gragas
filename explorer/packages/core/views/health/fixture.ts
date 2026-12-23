@@ -1,5 +1,5 @@
-// The fixture bundle's page, for this view's stories and browser journey; no
-// hand-written document.
+// The page's rows of the fixture release, for this view's stories and
+// browser journey; no hand-written document.
 import type { LoadFailure, RowsDocumentValue } from "../../data/index.ts";
 import { rowsOf } from "../../test/rows.ts";
 

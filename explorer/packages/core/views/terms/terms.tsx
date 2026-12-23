@@ -32,7 +32,7 @@ import {
   ServerText,
 } from "../../parts/index.ts";
 import { rowsRegion } from "../../selectors/index.ts";
-import { termsView, type TermRow } from "./selectors.ts";
+import { termsView, type TermRow } from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./terms.css";
 

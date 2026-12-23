@@ -95,6 +95,14 @@ func (c *Codec) checkResult(res plugin.Result, at string) error {
 	if total > MaxFiles {
 		return &RequestError{Path: at + "/files", Msg: "hold more than " + strconv.Itoa(MaxFiles) + " bytes in all"}
 	}
+	if len(res.Paths) > plugin.MaxNames {
+		return &RequestError{Path: at + "/paths", Msg: "has more than " + strconv.Itoa(plugin.MaxNames) + " paths"}
+	}
+	for j, p := range res.Paths {
+		if why := c.rules.pathFault(p); why != "" {
+			return &RequestError{Path: at + "/paths/" + strconv.Itoa(j), Msg: why}
+		}
+	}
 	return nil
 }
 

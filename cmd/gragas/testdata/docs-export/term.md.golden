@@ -1,0 +1,11 @@
+---
+title: "cause"
+---
+
+- Status: active
+
+The error underneath.
+
+## Rules that use it
+
+- [go.errors.1](../rules/go.errors.1.md): o planned

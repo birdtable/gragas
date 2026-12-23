@@ -125,8 +125,51 @@ func (c *Codec) DecodeEntries(data []byte) (plugin.EntriesResponse, error) {
 		if why := valueFault(e.Options); why != "" {
 			return out, &plugin.AnswerError{Path: at + "/options", Why: why}
 		}
+		for j, x := range e.Except {
+			if err := c.checkExcept(x, at+"/except/"+strconv.Itoa(j)); err != nil {
+				return out, err
+			}
+		}
 	}
 	return out, nil
+}
+
+// checkExcept holds one exception of an entry to its form: its files by files
+// or by outside, one of the two, and on. A partial one, which the core does
+// not judge, may say neither, and says at, the setting's place.
+func (c *Codec) checkExcept(x plugin.Except, at string) error {
+	partial := x.Partial != nil && *x.Partial
+	said := 0
+	for name, globs := range map[string][]string{"files": x.Files, "outside": x.Outside} {
+		if globs != nil {
+			said++
+		}
+		for i, g := range globs {
+			why := c.rules.globFault(g)
+			if why == "" && strings.HasPrefix(g, "!") {
+				why = "starts with !, which a path glob does not read as not: say the paths by outside"
+			}
+			if why != "" {
+				return &plugin.AnswerError{Path: at + "/" + name + "/" + strconv.Itoa(i), Why: why}
+			}
+		}
+	}
+	switch {
+	case said > 1:
+		return &plugin.AnswerError{Path: at, Why: "holds files and outside: an exception says its files by one of the two"}
+	case said == 0 && !partial:
+		return &plugin.AnswerError{Path: at, Why: "holds neither files nor outside, and is not partial"}
+	case x.On == nil && !partial:
+		return &plugin.AnswerError{Path: at, Why: "holds no on, and is not partial"}
+	case partial && x.At == nil:
+		return &plugin.AnswerError{Path: at, Why: "is partial and holds no at, the setting's place"}
+	}
+	for name, v := range map[string]canon.Value{"value": x.Value, "options": x.Options} {
+		if why := valueFault(v); why != "" {
+			return &plugin.AnswerError{Path: at + "/" + name, Why: why}
+		}
+	}
+	return nil
 }
 
 // DecodeFindings reads the answer to a findings request: the findings sorted
@@ -290,6 +333,11 @@ func (c *Codec) envelope(data []byte, op plugin.Op, round int) (canon.Object, er
 	}
 	v, err := canon.Decode(data)
 	if err != nil {
+		// A doubled key is the plugin's text, and canon quotes it, which would
+		// hide a listed name from the mask: its kind and place say enough.
+		if ce, ok := errors.AsType[*canon.Error](err); ok && ce.Kind == canon.DuplicateKey {
+			err = &canon.Error{Kind: ce.Kind, Offset: ce.Offset}
+		}
 		return nil, &plugin.AnswerError{Why: "is not JSON the engine reads: " + err.Error()}
 	}
 	var r plugin.Response

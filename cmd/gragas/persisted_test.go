@@ -167,12 +167,7 @@ func TestEveryLockFileIsInThePersistedFilesTable(t *testing.T) {
 func TestEveryDigestOfAKeptFileIsInThePersistedFilesTable(t *testing.T) {
 	t.Parallel()
 	state := filepath.Join(t.TempDir(), "state")
-	tree := &hostfs.Tree{}
-	t.Cleanup(func() {
-		if err := tree.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	tree := newTree(t)
 	s := hostfs.Seals{Tree: tree, Dir: state}
 	for _, name := range []string{config.ExplainFolder + "/0123abcd", config.ConfigFolder + "/0123abcd"} {
 		if err := s.Seal(name, apply.DigestBytes([]byte("a kept file"))); err != nil {

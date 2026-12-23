@@ -31,9 +31,13 @@ func AgentIndex(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 			return model.AgentFile{}, fmt.Errorf("the agent index: %w", err)
 		}
 	}
+	budget, err := agentFileBudget(ctx, rb, project.AgentIndexBudget)
+	if err != nil {
+		return model.AgentFile{}, fmt.Errorf("the agent index: %w", err)
+	}
 	return model.AgentFile{
 		Path: path.Join(harness.Folder, harness.Index),
-		Text: project.AgentIndex(subjects, project.AgentIndexBudget),
+		Text: project.AgentIndex(subjects, budget),
 	}, nil
 }
 
@@ -69,7 +73,30 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 		g := &groups[len(groups)-1]
 		g.Rules = append(g.Rules, model.GroupRule{ID: c[5], Statement: c[6], Page: model.RulePage(c[7], model.RuleID(c[5]))})
 	}
-	return project.AgentRules(groups, harness, project.AgentRulesBudget), nil
+	budget, err := agentFileBudget(ctx, rb, project.AgentRulesBudget)
+	if err != nil {
+		return nil, fmt.Errorf("the agent rule files: %w", err)
+	}
+	files, err := project.AgentRules(groups, harness, budget)
+	if err != nil {
+		return nil, fmt.Errorf("the agent rule files: %w", err)
+	}
+	return files, nil
+}
+
+// agentFileBudget is the most bytes of one file written for agents: what rb's
+// rulebook sets, else own.
+func agentFileBudget(ctx context.Context, rb port.Rulebook, own int) (int, error) {
+	got, err := rb.Select(ctx, "SELECT agents_max_file_bytes FROM rulebook")
+	if err != nil {
+		return 0, fmt.Errorf("read the rulebook's settings: %w", err)
+	}
+	for _, row := range got.Rows {
+		if n, ok := row[0].(int64); ok && n > 0 {
+			return int(n), nil
+		}
+	}
+	return own, nil
 }
 
 // ReviewFile is the review file of a reviewer's harness: each rule in force

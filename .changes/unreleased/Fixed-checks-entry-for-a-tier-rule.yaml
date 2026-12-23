@@ -1,0 +1,3 @@
+kind: Fixed
+body: "In a repository where the tier contract is in play, an entry in `.gragas/checks.json` for a rule the contract holds, such as gates.command.1, no longer counts the rule as held by the project's own check. `gragas check`, `gragas status` and `gragas explain` list the entry as one with no effect, as they do for a rule a tool holds, and the contract's own finding says whether the rule is met. In a repository with no `go.mod` at its root the entry counts."
+time: 2026-12-22T23:50:00Z

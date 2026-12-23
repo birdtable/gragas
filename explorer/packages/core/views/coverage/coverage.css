@@ -41,23 +41,27 @@
 .gr-coverage-meter {
   inline-size: 100%;
   block-size: 0.75rem;
-  accent-color: var(--gr-standing-slate);
+  /* Every standing counted: no standing's colour. */
+  accent-color: var(--gr-text-muted);
 }
 
-.gr-coverage-meter[data-standing="enforced"] {
+.gr-coverage-meter[data-role="violet"] {
   accent-color: var(--gr-standing-violet);
 }
-.gr-coverage-meter[data-standing="reviewed"] {
+.gr-coverage-meter[data-role="green"] {
   accent-color: var(--gr-standing-green);
 }
-.gr-coverage-meter[data-standing="planned"] {
+.gr-coverage-meter[data-role="blue"] {
   accent-color: var(--gr-standing-blue);
 }
-.gr-coverage-meter[data-standing="advisory"] {
+.gr-coverage-meter[data-role="amber"] {
   accent-color: var(--gr-standing-amber);
 }
-.gr-coverage-meter[data-standing="proposed"] {
+.gr-coverage-meter[data-role="grey"] {
   accent-color: var(--gr-standing-grey);
+}
+.gr-coverage-meter[data-role="slate"] {
+  accent-color: var(--gr-standing-slate);
 }
 
 [data-view="coverage"] p {

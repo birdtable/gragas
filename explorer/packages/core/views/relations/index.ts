@@ -6,4 +6,4 @@ export {
   RelationsRegion,
   type RelationsRegionProps,
 } from "./relations.tsx";
-export { releaseTools, relationsView } from "./selectors.ts";
+export { releaseTools, relationsView } from "./model/selectors.ts";

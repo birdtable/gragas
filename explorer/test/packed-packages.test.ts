@@ -37,7 +37,6 @@ const rootLicence = fileURLToPath(new URL("../../LICENSE", import.meta.url));
 
 const contractModules = [
   "common.gen",
-  "document-bundle.gen",
   "document-changelog.gen",
   "document-grid.gen",
   "document-plan.gen",
@@ -79,6 +78,7 @@ const contractModules = [
   "main",
   "parse",
   "unions",
+  "version.gen",
 ];
 
 // lists is every file each package's archive holds.

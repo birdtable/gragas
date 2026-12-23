@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas check` finds a command or a dependency of the `landing` task that is not a call of `pre-push` or `full`, such as a script only the landing runs: `the landing runs ./scripts/slow-check.sh, which no tier names: put it in a tier`. Before, it passed without a word, so a check no push and no full run holds looked like part of the contract. A repository with such an entry gets a new `tier-contract` finding."
+time: 2026-12-23T00:05:00Z

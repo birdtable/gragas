@@ -1,28 +1,19 @@
-// The relations view's selectors over the fixture bundle, in node:
+// The relations view's selectors over the fixture release, in node:
 // the graph one hop around an entity, one more hop around an expanded node, the
 // list that carries the same edges as the graph, the cap on a huge
 // neighbourhood, and the kinds the route takes.
-import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { relationKinds, type RelationKind } from "../../data/index.ts";
 import { rowsOf } from "../../test/rows.ts";
-import { documents, type Bundle } from "../../test/support.ts";
 import {
   defaultCap,
   releaseTools,
   relationsView,
   type RelationsGraph,
   type RelationsOptions,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
-
-const bundle = fixture();
-const page = rowsOf(bundle);
+const page = rowsOf();
 const rows = page.rows;
 const tools = releaseTools(page);
 
@@ -91,7 +82,7 @@ describe("expanding a node", () => {
 });
 
 describe("the list for assistive technology", () => {
-  it("carries the same edges as the graph, for every entity of the bundle", () => {
+  it("carries the same edges as the graph, for every entity of the fixture", () => {
     const ends: [RelationKind, string][] = [
       ["rule", "go.errors.1"],
       ["decision", "wrap-errors"],
@@ -161,9 +152,9 @@ describe("a tool, a binding and a term", () => {
     );
   });
 
-  it("a term lists the rules that use it, as the bundle's prose does", () => {
+  it("a term lists the rules that use it, as its prose does", () => {
     const g = graph("term", "wrap");
-    const using = bundle.rules
+    const using = page.rows["rule-prose"]
       .filter((r) =>
         /(?<![A-Za-z0-9])wrap(?![A-Za-z0-9])/i.test(
           `${r.statement} ${r.reasoning}`,
@@ -202,8 +193,8 @@ describe("the kinds the route takes", () => {
 describe("what the view reads", () => {
   it("takes the release's preset tools and the checkers' tools", () => {
     expect(releaseTools(page)).toEqual([
-      ...bundle.presets.map((p) => p.tool),
-      ...bundle.checker_code.map((c) => c.tool),
+      ...page.documents.presets.map((p) => p.tool),
+      ...page.rows["checker-tools"].map((c) => c.tool),
     ]);
   });
 
@@ -222,7 +213,7 @@ describe("what the view reads", () => {
 });
 
 describe("the direction of each edge label", () => {
-  // Every edge of the bundle, by one big expansion around each kind of entity.
+  // Every edge of the fixture, by one big expansion around each kind of entity.
   const all = (): Set<string> => {
     const seen = new Set<string>();
     for (const [kind, id] of [

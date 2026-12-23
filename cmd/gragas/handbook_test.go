@@ -143,7 +143,7 @@ var (
 // would run when it builds, or fail on: the export writes a chapter as it is.
 func mdxFaults(source string) []string {
 	text := frontMatter.ReplaceAllString(source, "")
-	text = strings.NewReplacer("{{closing-words}}", "1", "{{standings}}", "1").Replace(text)
+	text = strings.NewReplacer("{{closing-words}}", "1", "{{standings}}", "1", "{{inline-data-limit}}", "1").Replace(text)
 	return mdxSyntax.FindAllString(codeSpans.ReplaceAllString(text, ""), -1)
 }
 

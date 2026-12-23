@@ -10,7 +10,7 @@ func trialTable() ddl.Table {
 		Name: "rule_trials",
 		Comment: "rule_trials holds one row for each release that shipped a rule that is on trial now: " +
 			"in a rulebook's folder, each release tag of the clone whose history left the rule on trial; " +
-			"in a project, what the pinned release's bundle.json lists, so it is empty where the release lists none, " +
+			"in a project, what the pinned release's trials.json lists, or its bundle.json where it has none, so it is empty where the release lists none, " +
 			"and where the project pins a folder. Where a rulebook's releases cannot be counted, a query that reads it says why.",
 		Columns: []ddl.Column{
 			{Name: "rule_id", Type: ddl.Text, Comment: "a rule on trial"},

@@ -299,7 +299,7 @@ func TestTheRequestIsCanonical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"body":{"a":2,"z":1},"contract":3,"features":["cache-vars","files-read","off-entries","pair-trees","preset-files","refusal-list","tool-baseline","waive-rule"],"op":"entries"}`
+	const want = `{"body":{"a":2,"z":1},"contract":3,"features":["cache-vars","entry-except","files-read","off-entries","pair-trees","preset-files","read-names","refusal-list","tool-baseline","waive-rule"],"op":"entries"}`
 	if string(b) != want {
 		t.Errorf("got %s\nwant %s", b, want)
 	}
@@ -374,6 +374,9 @@ func TestTheResultsOfARequestAreHeldToTheContract(t *testing.T) {
 		{"base64 of valid UTF-8", haveOf(res(0, 0, `,"stdout":{"base64":"YQ=="}`))},
 		{"more than 256 files", haveOf(res(0, 0, `,"files":[`+strings.Join(many, ",")+`]`))},
 		{"files over 8 MiB in all", haveOf(res(0, 0, `,"files":[`+strings.Join(eight, ",")+`]`))},
+		{"a path outside the project", haveOf(res(0, 0, `,"paths":["../x"]`))},
+		{"a path under .git", haveOf(res(0, 0, `,"paths":[".git/x"]`))},
+		{"more than 10000 paths", haveOf(res(0, 0, `,"paths":[`+strings.Repeat(`"a",`, plugin.MaxNames)+`"a"]`))},
 	}
 	for _, r := range bad {
 		t.Run(r.name, func(t *testing.T) {

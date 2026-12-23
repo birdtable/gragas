@@ -22,6 +22,9 @@ type depLinks struct {
 	// two folders or more hold dependencies, when the scratch folder is laid
 	// out as the project is, so the tool's own search finds each of them.
 	under string
+	// missing is the folder looked at first, set where no folder up to the
+	// root holds a resolve_from.
+	missing string
 }
 
 // linksFor are the links for a config in dir, one function for a check's read
@@ -29,7 +32,7 @@ type depLinks struct {
 // plugin that names no resolve_from. err is a folder of the walk that cannot
 // be listed.
 func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLinks, bool, error) {
-	at, err := depsAt(tree, m, root, dir)
+	at, held, err := depsAt(tree, m, root, dir)
 	if err != nil {
 		return depLinks{}, false, err
 	}
@@ -38,6 +41,9 @@ func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLi
 		return depLinks{}, false, nil
 	}
 	out := depLinks{resolve: l}
+	if !held {
+		out.missing = path.Join(dir, l.Path)
+	}
 	if len(at) == 1 {
 		return out, true, nil
 	}
@@ -53,19 +59,20 @@ func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLi
 
 // depsAt are the folders whose resolve_from is linked for a config in dir: dir
 // and each folder above it, up to the root, that holds one, nearest first, and
-// dir alone where none does, so the sandbox refuses naming it. The walk goes
+// dir alone where none does, so the sandbox refuses it, and held is false. The
+// walk goes
 // down from the root and enters folders alone, so it takes no step through a
 // link; a dir behind one counts as the folder above the link. A folder of the
 // walk, or on the way to a resolve_from, that cannot be listed is an error, and
 // so is a name that differs from the disk's by case alone: what stands there is
 // not known, and the config must not be judged by another folder's packages.
-func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]string, error) {
+func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) (found []string, held bool, err error) {
 	if m.ResolveFrom == nil || tree == nil {
-		return []string{dir}, nil
+		return []string{dir}, true, nil
 	}
 	view, err := tree.FS(root)
 	if err != nil {
-		return nil, fmt.Errorf("the project's folders cannot be listed for %s: %w", *m.ResolveFrom, err)
+		return nil, false, fmt.Errorf("the project's folders cannot be listed for %s: %w", *m.ResolveFrom, err)
 	}
 	var steps []string
 	if dir != "" {
@@ -75,7 +82,7 @@ func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]strin
 	for i := 0; ; i++ {
 		here, err := stands(view, at, *m.ResolveFrom)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if here {
 			holds = append(holds, path.Join(at))
@@ -85,7 +92,7 @@ func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]strin
 		}
 		e, err := namedIn(view, at, steps[i], *m.ResolveFrom)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if e == nil || !e.IsDir() {
 			break
@@ -95,11 +102,11 @@ func depsAt(tree port.Tree, m plugin.Tool, root model.Root, dir string) ([]strin
 	switch {
 	case len(holds) > 0:
 		slices.Reverse(holds)
-		return holds, nil
+		return holds, true, nil
 	case at == path.Join(".", dir):
-		return []string{dir}, nil
+		return []string{dir}, false, nil
 	}
-	return []string{path.Join(at)}, nil
+	return []string{path.Join(at)}, false, nil
 }
 
 // stands is whether something stands at p below the folder at, reached through
@@ -211,4 +218,26 @@ func (d depLinks) saidOf(tree port.Tree, root model.Root, err error) error {
 		return fmt.Errorf("%w; %s is a link into the project's own files, which a sandboxed read does not reach, and that may be why", err, to)
 	}
 	return err
+}
+
+// notInstalled is a read or a record whose packages are in no folder, from the
+// config's own up to the root.
+type notInstalled struct {
+	at  string
+	err error
+}
+
+func (e *notInstalled) Error() string {
+	return fmt.Sprintf("packages not installed: there is no folder %q, nor one in a folder above it up to the project's root", e.at)
+}
+
+func (e *notInstalled) Unwrap() error { return e.err }
+
+// unmade is err, a scratch folder that could not be made, said as packages not
+// installed where that is why.
+func (d depLinks) unmade(err error) error {
+	if d.missing == "" || !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return &notInstalled{at: d.missing, err: err}
 }

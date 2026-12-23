@@ -43,7 +43,7 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 		{"markdown", "nav.md", "rows-markdown.json"},
 		{"docusaurus", "sidebar.json", "rows.json"},
 	} {
-		profile, bad, err := coreapi.LoadDocsProfile(t.Context(), world(nil, config.Config{}), rb, c.profile, "", "")
+		profile, bad, err := coreapi.LoadDocsProfile(t.Context(), world(t, nil, config.Config{}), rb, c.profile, "", "")
 		if err != nil || len(bad) != 0 {
 			t.Fatalf("%s: %v %v", c.profile, bad, err)
 		}
@@ -71,7 +71,7 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(closing(t, rb))
-	profile, bad, err := coreapi.LoadDocsProfile(t.Context(), world(nil, config.Config{}), rb, "docusaurus", "", "")
+	profile, bad, err := coreapi.LoadDocsProfile(t.Context(), world(t, nil, config.Config{}), rb, "docusaurus", "", "")
 	if err != nil || len(bad) != 0 {
 		t.Fatal(bad, err)
 	}
@@ -99,7 +99,7 @@ func closing(t *testing.T, rb io.Closer) func() {
 // one out.
 func TestShippedDocsProfilesAreTheAssetsProfiles(t *testing.T) {
 	t.Parallel()
-	files, err := world(nil, config.Config{}).Assets.List("profiles")
+	files, err := world(t, nil, config.Config{}).Assets.List("profiles")
 	if err != nil {
 		t.Fatal(err)
 	}

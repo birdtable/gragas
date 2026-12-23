@@ -23,12 +23,12 @@ import { RulesView } from "./rules/rules-view.tsx";
 import * as rules from "./rules/rules-view.stories.tsx";
 import * as standing from "./standing/standing.stories.tsx";
 import * as terms from "./terms/terms.stories.tsx";
-import { bundleOf, snapshot, rowsOf } from "./terms/fixture.ts";
-import { toolsView } from "./tools/selectors.ts";
+import { snapshot, rowsOf } from "./terms/fixture.ts";
+import { toolsView } from "./tools/model/selectors.ts";
 import { ToolsBody } from "./tools/tools.tsx";
 import * as tools from "./tools/tools.stories.tsx";
 
-type Bundle = ReturnType<typeof bundleOf>;
+type Page = ReturnType<typeof rowsOf>;
 type Case = Readonly<{ name: string; ui: () => ReactElement }>;
 
 /** Each story of a view, as a case drawn from its component and its args. */
@@ -43,7 +43,7 @@ function storied<P extends object>(
 }
 
 const none = (): void => undefined;
-const file = "bundle.json";
+const file = "rows.json";
 
 /** Each state a data region has, over `value` where it holds one. */
 function regions<T>(value: T): readonly (readonly [string, DataState<T>])[] {
@@ -69,10 +69,10 @@ function regions<T>(value: T): readonly (readonly [string, DataState<T>])[] {
 }
 
 // The one rule of the fixture every case of the rule page draws.
-const ruleId = bundleOf().rules[0]?.id ?? "";
+const ruleId = rowsOf().rows.rules[0]?.id ?? "";
 
-function rulePage(bundle: Bundle): Case[] {
-  return regions(rowsOf(bundle)).map(([name, region]) => ({
+function rulePage(page: Page): Case[] {
+  return regions(page).map(([name, region]) => ({
     name,
     ui: () =>
       createElement(RuleRegion, {
@@ -92,12 +92,27 @@ const longWords = Array.from(
 const longRun = `settings.${"linters-settings.errorlint.".repeat(6)}comparison`;
 
 /** The fixture with every rule statement and every tool entry key at length. */
-function long(): Bundle {
-  const bundle = bundleOf();
+function long(): Page {
+  const page = rowsOf();
+  const { rows } = page;
   return {
-    ...bundle,
-    rules: bundle.rules.map((r) => ({ ...r, statement: longWords })),
-    bindings: bundle.bindings.map((b) => ({ ...b, key: longRun })),
+    ...page,
+    rows: {
+      ...rows,
+      "rule-prose": rows["rule-prose"].map((r) => ({
+        ...r,
+        statement: longWords,
+      })),
+      bindings: rows.bindings.map((b) => ({ ...b, entry: longRun })),
+      "rule-bindings": rows["rule-bindings"].map((b) => ({
+        ...b,
+        key: longRun,
+      })),
+      "coverage-entries": rows["coverage-entries"].map((b) => ({
+        ...b,
+        entry: longRun,
+      })),
+    },
   };
 }
 
@@ -118,7 +133,7 @@ const views: readonly (readonly [string, Case[]])[] = [
   ["coverage", storied(coverageMeta, coverageStories)],
   ["health", storied(healthMeta, healthStories)],
   ["relations", storied(relationsMeta, relationsStories)],
-  ["rule", rulePage(bundleOf())],
+  ["rule", rulePage(rowsOf())],
   ["rulebooks", storied(rulebooksMeta, rulebooksStories)],
   ["rules", storied(rulesMeta, rulesStories)],
   ["standing", storied(standingMeta, standingStories)],
@@ -131,7 +146,7 @@ const longCases: readonly (readonly [string, Case[]])[] = [
   ["rule", rulePage(long())],
   [
     "rules",
-    regions(rowsOf(long()).rows).map(([name, region]) => ({
+    regions(long().rows).map(([name, region]) => ({
       name,
       ui: () =>
         createElement(RulesView, {
@@ -144,7 +159,7 @@ const longCases: readonly (readonly [string, Case[]])[] = [
   ],
   [
     "tools",
-    regions(toolsView(rowsOf(long()))).map(([name, state]) => ({
+    regions(toolsView(long())).map(([name, state]) => ({
       name,
       ui: () =>
         createElement(ToolsBody, {

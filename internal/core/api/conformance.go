@@ -80,6 +80,8 @@ type Conformance struct {
 	Findings   []ConfigFinding
 	Exempt     []ConfigExempt
 	NotChecked []ConfigNotChecked
+	Unjudged   []ConfigFinding
+	Unmatched  []ConfigFinding
 	Halt       error
 }
 
@@ -130,6 +132,12 @@ func conformanceOf(parts []string, res audit.Result) Conformance {
 	}
 	for _, n := range res.NotChecked {
 		out.NotChecked = append(out.NotChecked, ConfigNotChecked(n))
+	}
+	for _, f := range res.Unjudged {
+		out.Unjudged = append(out.Unjudged, ConfigFinding(f))
+	}
+	for _, f := range res.Unmatched {
+		out.Unmatched = append(out.Unmatched, ConfigFinding(f))
 	}
 	return out
 }
@@ -234,10 +242,11 @@ func declaredSystems(src fs.FS) []audit.Declared {
 // TierContract is the tier contract of the repository src alone, against the
 // tier table and the readers table, in this layer's own types: what
 // CheckConformance adds to its report, without the part rules. It runs no tool
-// and writes no file.
+// and writes no file. It has no names list, so its rows hide none: what a
+// person is told goes by CheckProjectAt.
 func TierContract(src fs.FS, rs []Reader, t TierTable, today string) Conformance {
 	return conformanceOf(nil, audit.CheckTiers(audit.TierInput{
 		Repo: src, Sources: sourcesOf(rs), Tiers: t.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(src), Exempt: liveRows(src, today),
+		Systems: declaredSystems(src), Exempt: liveRows(src, today), CI: ciRuns(src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
 	}))
 }

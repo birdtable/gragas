@@ -73,7 +73,7 @@ func fixtureBundleDoc(t *testing.T) mc.BundleDocument {
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v2", name)] = body
 	}
-	w.SeedSchemas("v2/document-bundle.schema.json")
+	w.SeedSchemas("v2/document-bundle.schema.json", "v2/document-trials.schema.json")
 	w.SeedAssets(assets)
 	data, err := os.ReadFile(filepath.FromSlash(fixtureBundle))
 	if err != nil {

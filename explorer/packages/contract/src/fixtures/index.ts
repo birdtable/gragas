@@ -1,5 +1,5 @@
 // The test-only entry `@gragas/contract/fixtures`: request
-// handlers built from the fixture bundle's own documents, so no test writes a
+// handlers built from the fixture release's own documents, so no test writes a
 // network stub by hand (react.testing.2, tests.doubles.6). The library build
 // and the published exports leave this folder out, and a test proves it.
 //
@@ -29,7 +29,7 @@ function findFixtures(from: string): string {
   }
 }
 
-/** Each document of the fixture bundle, by file name without its extension. */
+/** Each document of the fixture release, by file name without its extension. */
 export function fixtureDocuments(
   folder: string = findFixtures(dirname(fileURLToPath(import.meta.url))),
 ): ReadonlyMap<string, Json> {

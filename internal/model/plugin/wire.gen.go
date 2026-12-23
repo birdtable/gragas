@@ -401,6 +401,8 @@ func (x *Run) read(v canon.Value, p string) error {
 // Read is a message or part of one of plugin contract 2.
 type Read struct {
 	Glob string `json:"glob"`
+	// Names is with the feature read-names: ask for the names of the tracked files the glob matches, and no content. The engine places each as an empty file at its path and the result lists the paths; links and special files are left out, and no path is past the project's root.
+	Names *bool `json:"names"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -409,6 +411,9 @@ func (x Read) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["kind"] = canon.String("read")
 	o["glob"] = canon.String(x.Glob)
+	if x.Names != nil {
+		o["names"] = canon.Bool((*x.Names))
+	}
 	return o
 }
 
@@ -424,7 +429,7 @@ func (x *Read) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "kind", "glob"); err != nil {
+	if err := known(o, p, "kind", "glob", "names"); err != nil {
 		return err
 	}
 	{
@@ -446,6 +451,18 @@ func (x *Read) read(v canon.Value, p string) error {
 			return err
 		}
 		x.Glob = s1
+	}
+	{
+		m, ok := o["names"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "names"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.Names = &s
+		}
 	}
 	return nil
 }
@@ -469,6 +486,61 @@ func (e Kind) Valid() bool {
 	return false
 }
 
+// LeftOut is of a read with names that matched more than paths holds: how many it left out, in how many folders.
+type LeftOut struct {
+	Paths   int `json:"paths"`
+	Folders int `json:"folders"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x LeftOut) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["paths"] = canon.Int(x.Paths)
+	o["folders"] = canon.Int(x.Folders)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *LeftOut) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *LeftOut) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "paths", "folders"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["paths"]
+		if !ok {
+			return fault(p, "has no member paths")
+		}
+		n1, err := whole(m, pointer(p, "paths"), 1, 9007199254740991)
+		if err != nil {
+			return err
+		}
+		x.Paths = n1
+	}
+	{
+		m, ok := o["folders"]
+		if !ok {
+			return fault(p, "has no member folders")
+		}
+		n1, err := whole(m, pointer(p, "folders"), 1, 9007199254740991)
+		if err != nil {
+			return err
+		}
+		x.Folders = n1
+	}
+	return nil
+}
+
 // Result is a message or part of one of plugin contract 2.
 type Result struct {
 	Round  int    `json:"round"`
@@ -479,6 +551,10 @@ type Result struct {
 	Stderr *Bytes `json:"stderr"`
 	Cut    *bool  `json:"cut"`
 	Files  []File `json:"files"`
+	// Paths is of a read with names: the tracked files the glob matches, each now an empty file at its path.
+	Paths []string `json:"paths"`
+	// LeftOut is of a read with names that matched more than paths holds: how many it left out, in how many folders.
+	LeftOut *LeftOut `json:"left_out"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -501,6 +577,12 @@ func (x Result) ToCanon() canon.Value {
 		o["cut"] = canon.Bool((*x.Cut))
 	}
 	o["files"] = listOf(x.Files, func(x0 File) canon.Value { return x0.ToCanon() })
+	if x.Paths != nil {
+		o["paths"] = listOf(x.Paths, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	if x.LeftOut != nil {
+		o["left_out"] = (*x.LeftOut).ToCanon()
+	}
 	return o
 }
 
@@ -613,6 +695,33 @@ func (x *Result) read(v canon.Value, p string) error {
 			if err := x.Files[i1].read(e1, index(pointer(p, "files"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["paths"]
+		if ok {
+			a1, err := array(m, pointer(p, "paths"), 0, 10000)
+			if err != nil {
+				return err
+			}
+			x.Paths = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "paths"), i1), 1, 4096, nil)
+				if err != nil {
+					return err
+				}
+				x.Paths[i1] = s2
+			}
+		}
+	}
+	{
+		m, ok := o["left_out"]
+		if ok {
+			var s LeftOut
+			if err := s.read(m, pointer(p, "left_out")); err != nil {
+				return err
+			}
+			x.LeftOut = &s
 		}
 	}
 	return nil
@@ -1146,6 +1255,173 @@ func (x *EntriesRequest) read(v canon.Value, p string) error {
 	return nil
 }
 
+// Except is a message or part of one of plugin contract 2.
+type Except struct {
+	// Files is the exception holds for these: path globs from the config's folder.
+	Files []string `json:"files"`
+	// Outside is the exception holds for every path but these: path globs from the config's folder.
+	Outside  []string    `json:"outside"`
+	On       *bool       `json:"on"`
+	Severity *Severity   `json:"severity"`
+	Value    canon.Value `json:"value"`
+	Options  canon.Value `json:"options"`
+	Partial  *bool       `json:"partial"`
+	// At is the setting's own place in the config, as a person would look for it; with partial.
+	At *string `json:"at"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Except) ToCanon() canon.Value {
+	o := canon.Object{}
+	if x.Files != nil {
+		o["files"] = listOf(x.Files, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	if x.Outside != nil {
+		o["outside"] = listOf(x.Outside, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	if x.On != nil {
+		o["on"] = canon.Bool((*x.On))
+	}
+	if x.Severity != nil {
+		o["severity"] = canon.String((*x.Severity))
+	}
+	if x.Value != nil {
+		o["value"] = x.Value
+	}
+	if x.Options != nil {
+		o["options"] = x.Options
+	}
+	if x.Partial != nil {
+		o["partial"] = canon.Bool((*x.Partial))
+	}
+	if x.At != nil {
+		o["at"] = canon.String((*x.At))
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Except) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Except) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "files", "outside", "on", "severity", "value", "options", "partial", "at"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["files"]
+		if ok {
+			a1, err := array(m, pointer(p, "files"), 1, 1024)
+			if err != nil {
+				return err
+			}
+			x.Files = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "files"), i1), 1, 1024, nil)
+				if err != nil {
+					return err
+				}
+				x.Files[i1] = s2
+			}
+			if err := distinct(x.Files, pointer(p, "files")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["outside"]
+		if ok {
+			a1, err := array(m, pointer(p, "outside"), 1, 1024)
+			if err != nil {
+				return err
+			}
+			x.Outside = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "outside"), i1), 1, 1024, nil)
+				if err != nil {
+					return err
+				}
+				x.Outside[i1] = s2
+			}
+			if err := distinct(x.Outside, pointer(p, "outside")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["on"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "on"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.On = &s
+		}
+	}
+	{
+		m, ok := o["severity"]
+		if ok {
+			var s Severity
+			s1, err := text(m, pointer(p, "severity"), 0, -1, nil)
+			if err != nil {
+				return err
+			}
+			if !Severity(s1).Valid() {
+				return fault(pointer(p, "severity"), "is not one of error, warning, info")
+			}
+			s = Severity(s1)
+			x.Severity = &s
+		}
+	}
+	{
+		m, ok := o["value"]
+		if ok {
+			x.Value = m
+		}
+	}
+	{
+		m, ok := o["options"]
+		if ok {
+			x.Options = m
+		}
+	}
+	{
+		m, ok := o["partial"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "partial"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.Partial = &s
+		}
+	}
+	{
+		m, ok := o["at"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "at"), 1, 1024, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.At = &s
+		}
+	}
+	return nil
+}
+
 // Entry is a message or part of one of plugin contract 2.
 type Entry struct {
 	Key      string      `json:"key"`
@@ -1153,6 +1429,8 @@ type Entry struct {
 	Severity *Severity   `json:"severity"`
 	Value    canon.Value `json:"value"`
 	Options  canon.Value `json:"options"`
+	// Except is where the entry does not hold as the members above say. With the feature entry-except; a plugin without it does not send it, and a plugin with it sends it in every entry, [] where there is none. Each exception is judged by itself, and any that weakens counts, so their order hides nothing. A severity, value or options an exception leaves out is the entry's own; a plugin sends each that differs. A plugin that has more than 1024 exceptions, or globs in one, sends one partial in their place, never a cut list; after a result with left_out, its exceptions on the entry are partial. No glob starts with !. A path the tool does not look at at all is on: false. An exception says its files by files or by outside, exactly one of the two, and on. A setting the plugin cannot put in globs for certain, or one that spares only some findings of the rule, is sent with partial: true and at, and may then say neither: it is counted as not judged, never as held.
+	Except []Except `json:"except"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1170,6 +1448,9 @@ func (x Entry) ToCanon() canon.Value {
 	if x.Options != nil {
 		o["options"] = x.Options
 	}
+	if x.Except != nil {
+		o["except"] = listOf(x.Except, func(x0 Except) canon.Value { return x0.ToCanon() })
+	}
 	return o
 }
 
@@ -1185,7 +1466,7 @@ func (x *Entry) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "key", "on", "severity", "value", "options"); err != nil {
+	if err := known(o, p, "key", "on", "severity", "value", "options", "except"); err != nil {
 		return err
 	}
 	{
@@ -1235,6 +1516,21 @@ func (x *Entry) read(v canon.Value, p string) error {
 		m, ok := o["options"]
 		if ok {
 			x.Options = m
+		}
+	}
+	{
+		m, ok := o["except"]
+		if ok {
+			a1, err := array(m, pointer(p, "except"), 0, 1024)
+			if err != nil {
+				return err
+			}
+			x.Except = make([]Except, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.Except[i1].read(e1, index(pointer(p, "except"), i1)); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil

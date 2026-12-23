@@ -28,6 +28,7 @@ func BookOf(doc mc.BundleDocument) model.Book {
 			DocsProfile: slugText(doc.Identity.DocsProfile),
 			Tested:      testedOf(&doc.TestedSet),
 			Extends:     extendsOf(doc.Identity.Extends),
+			Settings:    settingsOf(doc.Identity.Settings),
 
 			HandWrittenPresets: mapped(doc.Identity.HandWrittenPresets, func(v mc.Slug) string { return string(v) }),
 		},
@@ -37,6 +38,27 @@ func BookOf(doc mc.BundleDocument) model.Book {
 		Terms:      mapped(doc.Terms, termRead),
 		Decisions:  mapped(doc.Decisions, decisionRead),
 	}
+}
+
+// settingsOf are the settings of the authored ones the bundle carries, nil for
+// none.
+func settingsOf(s *mc.RulebookSettings) *model.AuthoredSettings {
+	if s == nil {
+		return nil
+	}
+	n := countOf(s.AgentsMaxFileBytes)
+	if n == 0 {
+		return nil
+	}
+	return &model.AuthoredSettings{AgentsMaxFileBytes: n}
+}
+
+// countOf is the count n holds, or 0 for none: the schema takes 1 and more.
+func countOf(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
 }
 
 // urlText is the url u names, or "" for none.

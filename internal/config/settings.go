@@ -339,11 +339,14 @@ func pathAt(p place, v any) (string, *Problem) {
 
 // unclean says why s is not a path a setting may name, "" when it is one:
 // absolute and clean, with no control character, so it never starts with a
-// dash, never climbs with .., and prints on one line.
+// dash, never climbs with .., and prints on one line, and no address
+// (addressed).
 func unclean(s string) string {
 	switch {
 	case strings.IndexFunc(s, unicode.IsControl) >= 0:
 		return "holds a control character"
+	case addressed(s):
+		return addressWords + ", so it is not shown"
 	case !filepath.IsAbs(s) || strings.HasPrefix(s, "-"):
 		return "must be an absolute path, and " + shown(s, strconv.Quote(s))
 	case filepath.Clean(s) != s && filepath.ToSlash(filepath.Clean(s)) != s:
@@ -357,17 +360,45 @@ func unclean(s string) string {
 	return ""
 }
 
+// addressWords is why a value that addressed finds is refused, with no part of it.
+const addressWords = "must be a path, and " + addressRead
+
+// addressRead is what a refusal says of such a value in place of the value.
+const addressRead = "it reads as an address that may hold a login"
+
+// addressed is whether s is written as an address with no scheme: two slashes
+// of either kind, and then a host's part that holds an @, a colon or a ?, or
+// a ? in a part after it. It is judged by the text alone, so every system
+// answers the same. A share, as //server/share, is none, nor are the forms
+// //?/ and //./, whose UNC/ has a host's part after it.
+func addressed(s string) bool {
+	const slashes = "/\\"
+	if len(s)-len(strings.TrimLeft(s, slashes)) < 2 {
+		return false
+	}
+	parts := strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(slashes, r) })
+	if len(parts) > 0 && (parts[0] == "?" || parts[0] == ".") {
+		if len(parts) < 3 || !strings.EqualFold(parts[1], "UNC") {
+			return strings.Contains(strings.Join(parts[1:], ""), "?")
+		}
+		parts = parts[2:]
+	}
+	return len(parts) > 0 && (strings.ContainsAny(parts[0], "@:") || strings.Contains(strings.Join(parts, ""), "?"))
+}
+
 // unshown ends a refusal of the names file's path, which says why from a
 // closed set and never the path: the path can hold a login, and the
 // login can be on the list.
 const unshown = " (the path is not shown: it can hold a name on the list)"
 
-// uncleanNames is unclean for the names file's path: the same three reasons,
-// in words that hold no part of s.
+// uncleanNames is unclean for the names file's path: the same reasons, in
+// words that hold no part of s.
 func uncleanNames(s string) string {
 	switch {
 	case strings.IndexFunc(s, unicode.IsControl) >= 0:
 		return "holds a control character" + unshown
+	case addressed(s):
+		return addressWords + unshown
 	case !filepath.IsAbs(s) || strings.HasPrefix(s, "-"):
 		return "must be an absolute path" + unshown
 	case filepath.Clean(s) != s && filepath.ToSlash(filepath.Clean(s)) != s:
@@ -467,11 +498,11 @@ func within(p place, m *ordered.Map, k string) place {
 }
 
 // keyName is key k under prefix as a refusal names it. A key may be a
-// rulebook's source: one that may hold a secret (maySecret) is not shown, and
-// the refusal's line finds it. The @ of a tool@version is no address's.
+// rulebook's source: one that may hold a secret (maySecret, addressed) is not
+// shown, and the refusal's line finds it. The @ of a tool@version is no address's.
 func keyName(prefix, k string) string {
 	tool := strings.HasPrefix(prefix, "tool") && !strings.ContainsAny(k, "/:")
-	if maySecret(k) && !tool {
+	if addressed(k) || maySecret(k) && !tool {
 		return prefix + "(a key that is not shown)"
 	}
 	return prefix + k
@@ -484,8 +515,15 @@ func keyName(prefix, k string) string {
 func maySecret(text string) bool { return strings.ContainsAny(text, "@?#%") }
 
 // shown is the end of a refusal that says what a setting is: text as said,
-// or, for one that may hold a secret, only that it may.
+// or, for one that may hold a secret, only that it may. An address (addressed)
+// is looked for at the start of text and after each quote in it, where a value
+// written out by ordered.Repr has its strings.
 func shown(text, said string) string {
+	for at, r := range "'" + text {
+		if (r == '\'' || r == '"') && addressed(text[at:]) {
+			return addressRead + ", so it is not shown"
+		}
+	}
 	if maySecret(text) {
 		return "it is not shown, since it holds an @, a query, a fragment or a percent sign and may hold a secret"
 	}
@@ -627,7 +665,7 @@ func readMirrors(s *Settings, p place, v any) *Problem {
 // ssh would read as an option.
 // A password in a URL would be a secret in the settings (supply.secrets.2).
 func where(p place, s string) *Problem {
-	if filepath.IsAbs(s) {
+	if filepath.IsAbs(s) || addressed(s) {
 		_, prob := pathAt(p, s)
 		return prob
 	}

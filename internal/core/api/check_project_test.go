@@ -361,7 +361,7 @@ func TestExemptionsWithNoDateMakeNoRowLive(t *testing.T) {
 // Taskfile and its row is the one that must end the run.
 func TestCheckProjectATaskfileTheTiersCannotReadEndsNotReady(t *testing.T) {
 	t.Parallel()
-	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), map[string]string{"Taskfile.yml": "- not a mapping\n"}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), map[string]string{"go.mod": "module example.org/p\n", "Taskfile.yml": "- not a mapping\n"}, "go")
 	tt := coreapi.LoadTiers(embedded(t).Ports().Assets)
 	if tt.Refused != "" {
 		t.Fatalf("the embedded tier table is refused: %q", tt.Refused)

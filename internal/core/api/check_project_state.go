@@ -35,7 +35,7 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 	present := !errors.Is(err, fs.ErrNotExist)
 	var held model.ProjectState
 	if present && err == nil {
-		held, err = project.ParseState(file, data)
+		held, err = parseState(p.Owned, ask.NamesFile, file, data)
 	}
 	var taken listRead
 	tracked, trackErr := false, error(nil)
@@ -78,7 +78,7 @@ func recordTools(p port.Ports, l project.Loaded, file string, tools []model.Stat
 	var held model.ProjectState
 	if data, err := p.Tree.Read(l.Root, file); err == nil {
 		// a file that does not parse is replaced whole, as WriteState does
-		if s, perr := project.ParseState(file, data); perr == nil {
+		if s, perr := rewrittenState(file, data); perr == nil {
 			held = s
 		}
 	}

@@ -6,11 +6,14 @@
 # To mark one stable or internal, add a row with the reason (at least three
 # words), then add a step to changes: for the change. `task generated-files` fails
 # until the record holds the listing, saying the step to add, and fails on a row
-# for a name the code does not export.
+# for a name the code does not export. A row with no name marks the whole
+# package, and a row for one of its names wins over it.
 #
 # marks:
 #   - {package: internal/port, name: Clock, mark: stable, reason: "the port is held to its contract from the first release"}
-marks: []
+marks:
+  - {package: internal/port, mark: internal, reason: "Go lets no other module import the package"}
+  - {package: internal/model, mark: internal, reason: "Go lets no other module import the package"}
 
 # Newest last. The record moved to sums at its base line.
 #
@@ -827,6 +830,8 @@ changes:
     reason: "contract 2.3: ContractVersion moves for the unsaid member of prove's document; the files a tool did not read are named and judging is raised. Experimental."
   - step: "a29d937d4affced44a86002ac82fad6f64f9e876fe906c6df56193f1fb0ac033"
     reason: "model.GateWiringMissing, the finding kind of a hook or CI line init prints that the project's files do not hold. Experimental."
+  - step: "9c2f8c9295ad0a422457e3901bd1ca45999193441e7a0f99ccd71f02c6cfedaa"
+    reason: "contract 2.4: an entry of the plugin protocol may say where it does not hold (except), and a read step may ask for names alone; model.ContractVersion moves. Added only. Experimental."
   - step: "62d8c253d32996c1e01ba7f9a89796a8cb2de3831de7a03760885aa48fa5a898"
     reason: "model.RuleFiles, the reading of a tool that keeps each rule in a file of its own, moved to the model so that a readers row carries it. Experimental."
   - step: "dbf1d1dbd4873b87050c9f662e07b8ee0e004cba85c2f0ecd11e8a29cfc83fbf"
@@ -835,3 +840,45 @@ changes:
     reason: "model gains GatePlacedOutOfDate, the finding of a placed file that is as placed and not what the release and the project's settings make now, which --fail-on installed-file-differs takes in, and OwnWeaker, the word of a project's own entry weaker than the release's; experimental"
   - step: "240e2e242b78c478faf36099d1f84711f1ffb3457a3d0f132ee175d63037c041"
     reason: "model.RuleFiles, model.GatePlacedOutOfDate and model.OwnWeaker listed together with the rest of this release's changes; each is experimental and said in its step above."
+  - step: "56bb1aec59d6f453e1a55e9f3f8856e6a39109a4bed9537c6a992eb6d88b08c7"
+    reason: "model gains GateNotJudged, the kind of a tool setting with no known direction or not read whole, which --fail-on can name; ProjectCheck gains unmatched and ObservedEntry gains except, both left out when empty. Experimental."
+  - step: "af8f07079062bee8fdfc690f50d7ffc3b2c0d89caf038f1f86546d924f1d35e3"
+    reason: "model gains PluginHarness and PluginHook, what a harness plugin's approval shows, carried by PluginApproval.Harness, and PluginRow.Harness marks one in the list; experimental."
+  - step: "dcba3d23200406d2b5acaa3bad397ca802170b11ec5d9514db2b2b2b5f1d8de2"
+    reason: "model.PluginHarness gains FilePattern, the field and form a harness takes rule file patterns in, shown by the approval; experimental."
+  - step: "665fa1e28b6393dc6a1e80fdf79153c107bfb43ec2741b1b4a82723a3e0969ca"
+    reason: "model.PluginHarness.FilePattern and Hook are pointers, nil for a harness of one file, which has neither; experimental."
+  - step: "7708e89b67b37accf1dd04584cb6ca68f7cd8e431984e7b274e2b25591488753"
+    reason: "the rule files and the whole printed wiring of a plugin, joined. Experimental."
+  - step: "04ac7e7d75541f129eaf1baa454d011e01ee0789d53d7da0bb9dd262499299a6"
+    reason: "the plan of a harness's files against the list of those written: model.WrittenFile, model.AgentPlan and project.PlanAgentFiles. Experimental."
+  - step: "2d6907a74c5d352c1b3fcd9f36a63cddb7763f4b99115a145b0bbe27aff1698b"
+    reason: "contract 2.1: ContractVersion, contract.Trials, model.HealthStaleProof and the fields of the 2.1 schemas in the generated types, with preset.more and config_path in the plugin types. Experimental."
+  - step: "4731bc656b0ff786b4e4ff7ebf8c704f43590e95aac9ae3bec400674be1c4db6"
+    reason: "model.FormatEngine gives way to model.DocumentsEngine, the oldest gragas that reads contract 2.1: init writes it as a new rulebook's min_engine and release refuses one below it. Experimental."
+  - step: "2932be0455c2da1e4f96bf9bf3db8d232a13dd6b81f394a005eb76da55fe2a0c"
+    reason: "the refresh plan of a harness files (coreapi.AgentFresh and PlanAgentRefresh) and the setting rulebook.yaml authors: model.AuthoredSettings and RulebookIdentity.Settings. Experimental."
+  - step: "99b4be11b427649e0fd99f998c65511c81ceab8d9a67c0d059845c5b079b91e6"
+    reason: "model.WrittenFile and LockRecord.Written are the lock's form 2, and RulebookIdentity gains DocsProfile. Experimental."
+  - step: "a31ca78636c953a6671fdb04c11d03f0dc09d063a217f3bd757d997652a69cf4"
+    reason: "The branch holds both the settings for the files for agents and docs_profile. Experimental."
+  - step: "3685d7330aac3b82e28c0315d3b5b93ac6c3d17ab14b7fabd208a4e65c37556a"
+    reason: "a project's own checks: model.HeldRow and HeldState, ProjectCheck.ProjectChecks and HeldByOwnCheck, the gate kind project-check-missing and config.ProjectChecks, the checks file. Experimental."
+  - step: "9c706b3de48c8cc356656c34a6b33e78678feab414c277b687744460c595060a"
+    reason: "model.PluginApproval.PresetMore, the further preset files an approval covers. Experimental."
+  - step: "6c8d8dd587f339d84c11c60947297c41ff621acdc7fc593b6d93af973e13e930"
+    reason: "model.GateRenderingStale, GateRenderingEdited and GateRenderingMissing, the finding kinds of exported files. Experimental."
+  - step: "e557e3dd11c1b612e3e45675022c9c6593373172b8f9de5df588e8b9e6d5fdec"
+    reason: "model.AgentPlan gains Left, and Edited files are named and no longer written or removed. Experimental."
+  - step: "f58118ba6b93a003c2e909254cdbc3d810022111c802c01d8ddf545937743a4b"
+    reason: "the lock's format 2 is now written, by the agent-files commands, and carried over by each command that rewrites the lock: model.AgentPlan gains Cased, the listed files apart from a fresh one in case only, and model.DeviceName, the one rule for a device's name in a path. Experimental."
+  - step: "6d1a9275d2e2623420400efc45363bdc457e52fefa902f16541a24662cab3a1d"
+    reason: "model.GateCitedRuleMissing, the finding kind of a cited rule id no rule has. Experimental."
+  - step: "cf17864e2d5b8a68ccbcb56f75a3941e5be5964f9a095f546a46ba2601fd7718"
+    reason: "contract 2.5: ContractVersion only; a harness plugin and its agent files are in the documents."
+  - step: "05280457d6e4e304311abebd9855eecdc16b21e1c805be51e9c5f0b0bc2c9326"
+    reason: "internal/port and internal/model are marked internal as whole packages, since Go lets no other module import them"
+  - step: "d34c8c9682031ad115ee7094642c70d4e5ccb3164ac82871bcc56b5ed6f1132b"
+    reason: "contract 2.5 joined: not-judged and cited-rule-missing both listed, and DocumentsEngine at 0.5.0, the first gragas of it."
+  - step: "7cddc2782dc814dfc18cc0a67dc322d16ee364c6691ee23009d13b993ecf1ba9"
+    reason: "model.ProjectCheck has the field Names, internal and in no document."

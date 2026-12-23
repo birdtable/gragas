@@ -184,6 +184,12 @@ describe("the accessibility sweep in the sample docs site", () => {
           for (const rule of await findings("view", measured)) {
             found.push(`${theme} ${String(width)}: ${rule}`);
           }
+          const wide = document.documentElement.scrollWidth;
+          if (wide > width) {
+            found.push(
+              `${theme} ${String(width)}: the page is ${String(wide)} wide`,
+            );
+          }
         }
       }
       expect(found).toEqual([]);

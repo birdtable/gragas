@@ -4,30 +4,23 @@
 // agreement with the figures the Markdown page states.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
-import { documents, type Bundle } from "../../test/support.ts";
-import { rowsOf } from "../../test/rows.ts";
-import { standingOrder, standingView } from "./selectors.ts";
+import { keepRules, rowsOf } from "../../test/rows.ts";
+import { standingOrder, standingView } from "./model/selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
-
-const bundle = fixture();
+const page = rowsOf();
+const { rows } = page;
 const viewOf = (
-  of: Bundle,
+  of: ReturnType<typeof rowsOf>,
   query?: Parameters<typeof standingView>[1],
-): ReturnType<typeof standingView> => standingView(rowsOf(of).rows, query);
+): ReturnType<typeof standingView> => standingView(of.rows, query);
 const countOf = (
   segments: readonly { standing: string; count: number }[],
   standing: string,
 ): number => segments.find((s) => s.standing === standing)?.count ?? -1;
 
-describe("the standings of the fixture bundle", () => {
-  const view = viewOf(bundle);
+describe("the standings of the fixture release", () => {
+  const view = viewOf(page);
 
   it("sums the rules of each standing, in the order of the tokens, zero kept", () => {
     expect(view.chain.segments.map((s) => s.standing)).toEqual([
@@ -35,12 +28,12 @@ describe("the standings of the fixture bundle", () => {
     ]);
     for (const standing of standingOrder) {
       expect(countOf(view.chain.segments, standing)).toBe(
-        bundle.rules.filter((r) => r.standing === standing).length,
+        rows.rules.filter((r) => r.standing === standing).length,
       );
     }
-    expect(view.chain.total).toBe(bundle.rules.length);
+    expect(view.chain.total).toBe(rows.rules.length);
     expect(view.chain.segments.reduce((n, s) => n + s.count, 0)).toBe(
-      bundle.rules.length,
+      rows.rules.length,
     );
   });
 
@@ -51,19 +44,25 @@ describe("the standings of the fixture bundle", () => {
     expect(planned("trial")).toBe(2);
     expect(planned("blocked")).toBe(1);
     expect(planned("unproven")).toBe(
-      bundle.rules.filter(
-        (r) => r.standing === "planned" && r.marks.includes("unproven"),
+      rows.rules.filter(
+        (r) =>
+          r.standing === "planned" &&
+          rows.marks.some((m) => m.id === r.id && m.mark === "unproven"),
       ).length,
     );
     expect(countOf(view.chain.segments, "planned")).toBe(9);
   });
 
   it("shows a trial binding on an enforced rule as an enforced, trial segment", () => {
-    const trial: Bundle = {
-      ...bundle,
-      rules: bundle.rules.map((r) =>
-        r.id === "web.forms.1" ? { ...r, marks: ["trial"] } : r,
-      ),
+    const trial: ReturnType<typeof rowsOf> = {
+      ...page,
+      rows: {
+        ...rows,
+        marks: [
+          ...rows.marks.filter((m) => m.id !== "web.forms.1"),
+          { id: "web.forms.1", mark: "trial" },
+        ],
+      },
     };
     const marked = viewOf(trial).chain.marked;
     expect(marked).toContainEqual({
@@ -86,26 +85,27 @@ describe("the standings of the fixture bundle", () => {
 
 describe("the kinds and the filters", () => {
   it("groups by kind and keeps the rules that name none in a dash group with its reason", () => {
-    const view = viewOf(bundle, { by: "kind" });
+    const view = viewOf(page, { by: "kind" });
     const dashed = view.groups.find((g) => g.key.kind === "dash");
     expect(dashed?.key).toEqual({
       kind: "dash",
       reason: "absent.none-recorded",
     });
     expect(dashed?.total).toBe(
-      bundle.rules.filter((r) => r.scope.kinds.length === 0).length,
+      rows.rules.filter((r) => !rows["rule-kinds"].some((k) => k.id === r.id))
+        .length,
     );
     expect(view.groups.find((g) => g.id === "service")?.total).toBe(1);
   });
 
   it("filters by part and by kind, and says what it applied", () => {
-    const go = viewOf(bundle, { part: "go" });
+    const go = viewOf(page, { part: "go" });
     expect(go.chain.total).toBe(6);
     expect(go.applied).toEqual([{ name: "part", value: "go" }]);
-    const service = viewOf(bundle, { kind: "service" });
+    const service = viewOf(page, { kind: "service" });
     expect(service.chain.total).toBe(1);
     expect(service.groups.map((g) => g.id)).toEqual(["go"]);
-    expect(viewOf(bundle, { part: "web", kind: "service" }).groups).toEqual([]);
+    expect(viewOf(page, { part: "web", kind: "service" }).groups).toEqual([]);
   });
 });
 
@@ -134,10 +134,7 @@ describe("agreement with the Markdown page", () => {
         );
       }
     }
-    const only: Bundle = {
-      ...bundle,
-      rules: bundle.rules.filter((r) => r.id.startsWith("go.errors.")),
-    };
+    const only = keepRules(rowsOf(), (id) => id.startsWith("go.errors."));
     const view = viewOf(only);
     for (const standing of standingOrder) {
       expect(countOf(view.chain.segments, standing)).toBe(

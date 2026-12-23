@@ -3,10 +3,12 @@ package coreapi
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
@@ -37,6 +39,14 @@ type TierTable struct {
 // Count is the number of tiers the table holds; none when it is refused.
 func (t TierTable) Count() int { return len(t.table.Tiers) }
 
+// holdsIn answers the rules the tier contract holds in the tree repo: those the table cites, where it is in play, and
+// none in any other tree. The contract's own finding says whether such a rule is met, so a project's check of it adds
+// nothing.
+func (t TierTable) holdsIn(repo fs.FS) func(rule string) bool {
+	plays := t.Count() > 0 && t.table.PlaysIn(repo)
+	return func(rule string) bool { return plays && t.table.Cites(rule) }
+}
+
 // LoadTiers reads the tier table from the Assets port.
 func LoadTiers(a port.Assets) TierTable {
 	data, err := a.Read(TiersFile)
@@ -60,10 +70,11 @@ func LoadTiers(a port.Assets) TierTable {
 	return TierTable{table: t}
 }
 
-// tierRows is the table of the document, held to its shape: four tiers named
-// pre-commit, pre-push, full and release in that order, each row with an id, a
-// rule and a way to be held, every rule a rule id, and a land entry whose task
-// calls tiers of the table, the hook's among them.
+// tierRows is the table of the document, held to its shape: the files that put
+// it in play, four tiers named pre-commit, pre-push, full and release in that
+// order, each row with an id, a rule and a way to be held, every rule a rule
+// id, and a land entry whose task calls tiers of the table, the hook's among
+// them.
 func tierRows(data []byte) (audit.Tiers, error) {
 	v, err := ordered.ParseStrict(data)
 	doc, ok := v.(*ordered.Map)
@@ -74,8 +85,20 @@ func tierRows(data []byte) (audit.Tiers, error) {
 	if t.Rules, err = tierRules(doc.Sub("rules")); err != nil {
 		return t, err
 	}
+	if p := doc.Sub("in_play"); p != nil {
+		t.InPlay = ordered.Strings(p.List("files"))
+	}
+	if len(t.InPlay) == 0 {
+		return t, errors.New("it has no in_play files: the files of which one is at the root of a tree it is held against")
+	}
 	if h := doc.Sub("hook"); h != nil {
 		t.Hook, t.HookCalls = ordered.Strings(h.List("files")), ordered.Strings(h.List("calls"))
+		wrappers := project.HookWrappers{
+			Names:  ordered.Strings(h.List("wrappers")),
+			Alone:  ordered.Strings(h.List("wrapper_words")),
+			Valued: ordered.Strings(h.List("wrapper_options")),
+		}
+		t.HookRuns = func(text, call string) (bool, string, string) { return project.HookRuns(text, call, wrappers) }
 	}
 	if w := doc.Sub("wired"); w != nil {
 		t.Wired = map[string][]string{}

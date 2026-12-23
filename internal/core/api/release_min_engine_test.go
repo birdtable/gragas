@@ -18,7 +18,7 @@ import (
 // the book's own, is one that reads them. A build that names no release
 // proposes 0.0.0, which is let through where such a build releases, and
 // nowhere else.
-// Planted failure: a grid proven by 0.2.0.
+// Planted failure: a grid proven by 0.4.0.
 func TestAReleaseNamesNoEngineTooOldToReadIt(t *testing.T) {
 	t.Parallel()
 	named := regexp.MustCompile(`("minimum_engine": ?)"[^"]*"`)
@@ -26,10 +26,10 @@ func TestAReleaseNamesNoEngineTooOldToReadIt(t *testing.T) {
 		found, engine string
 		refused       bool
 	}{
-		"older":                        {"0.2.0", "0.3.0", true},
-		"unnamed, by a release":        {"0.0.0", "0.3.0", true},
+		"older":                        {"0.4.0", "0.5.0", true},
+		"unnamed, by a release":        {"0.0.0", "0.5.0", true},
 		"unnamed, by an unnamed build": {"0.0.0", "0.0.0", false},
-		"the floor":                    {model.DocumentsEngine, "0.3.0", false},
+		"the floor":                    {model.DocumentsEngine, "0.5.0", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

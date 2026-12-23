@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -27,7 +28,7 @@ type rules struct {
 func (r rules) pathFault(p string) string {
 	for part := range strings.SplitSeq(p, "/") {
 		if _, err := r.names.Portable(part); err != nil {
-			return fmt.Sprintf("is not a path: %q is refused: %v", part, err)
+			return partFault("path", part, part, err)
 		}
 	}
 	return ""
@@ -39,15 +40,33 @@ func (r rules) pathFault(p string) string {
 // asked here is the port's table, that each part could be one file's name.
 func (r rules) globFault(g string) string {
 	if _, err := pathglob.Parse(g); err != nil {
+		if !quotesPlainly(g) {
+			return `is not a glob: "` + g + `" is outside the grammar`
+		}
 		return err.Error()
 	}
 	for part := range strings.SplitSeq(g, "/") {
 		sample := strings.NewReplacer("**", "x", "*", "x", "?", "x").Replace(part)
 		if _, err := r.names.Portable(sample); err != nil {
-			return fmt.Sprintf("is not a glob: %q is refused: %v", part, err)
+			return partFault("glob", part, sample, err)
 		}
 	}
 	return ""
+}
+
+// quotesPlainly says whether quoting s escapes nothing in it. A refusal is
+// escaped where it is shown, and a listed name in it is masked before that, so
+// a text that would be escaped here is put in as it was sent, and an error that
+// quotes it is left out.
+func quotesPlainly(s string) bool { return strconv.Quote(s) == `"`+s+`"` }
+
+// partFault says that part of a path or a glob is refused. asked is the name
+// the port was asked, which err quotes.
+func partFault(what, part, asked string, err error) string {
+	if !quotesPlainly(part) || !quotesPlainly(asked) {
+		return `is not a ` + what + `: "` + part + `" is refused: it is not a portable name`
+	}
+	return fmt.Sprintf("is not a %s: %q is refused: %v", what, part, err)
 }
 
 // wordFault says why w is not a word of an argv: it is literal, except the

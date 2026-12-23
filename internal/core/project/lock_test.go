@@ -129,6 +129,17 @@ func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
 		}
 		lockRefused(t, []byte(in))
 	}
+	with := aLock()
+	with.Format, with.Written = 2, []model.WrittenFile{{Path: ".helper/rules.md", Digest: model.Digest(lockSum("w")), Plugin: "docs"}}
+	held, err := project.WriteLockRecord(with)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := strings.Replace(string(held), `"written":[{`, `"written":[{"aaa":1,`, 1)
+	if in == string(held) {
+		t.Fatalf("the lock lists no written file: %s", held)
+	}
+	lockRefused(t, []byte(in))
 }
 
 // TestTheLockRefusesAYes: a project's yes is a line of its history, never a
@@ -353,6 +364,7 @@ func TestTheLockRefusesAWrongListOfFilesWritten(t *testing.T) {
 		"an unnamed plugin":             {change(`"plugin":"docs"`, `"plugin":"other"`), "none of plugins"},
 		"an unknown member of an entry": {change(`"path":"AGENTS.md"`, `"kind":"link","path":"AGENTS.md"`), `"kind"`},
 		"an unknown member of the lock": {change(`]}`+"\n", `],"zz":1}`+"\n"), `"zz"`},
+		"two cases of one":              {strings.Replace(change(".claude/rules/a.md", ".claude/rules/A.md"), `"AGENTS.md"`, `".claude/rules/a.md"`, 1), "one path on a disk"},
 		"a repeated path":               {change(`"AGENTS.md"`, `".claude/rules/a.md"`), "once, in byte order"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -362,4 +374,55 @@ func TestTheLockRefusesAWrongListOfFilesWritten(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestTheWrittenListNamesNothingOfGragasOrGit: a written path with a step
+// .gragas or .git, at any depth and however a disk folds it, is no lock's,
+// since a refresh would remove it. Control: a name that only begins so.
+func TestTheWrittenListNamesNothingOfGragasOrGit(t *testing.T) {
+	t.Parallel()
+	listing := func(p string) []byte {
+		out, err := project.WriteLockRecord(aLockWritten())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []byte(strings.Replace(string(out), "PATH.md", p, 1))
+	}
+	for _, p := range []string{".gragas/pin.json", ".GRAGAS/lock.json", "sub/.gragas/x", ".git/hooks/pre-commit", ".Git./config", ".gragas /pin.json"} {
+		if why := lockRefused(t, listing(p)).Error(); !strings.Contains(why, p) {
+			t.Errorf("%q is refused as %q, which does not name it", p, why)
+		}
+	}
+	if _, err := project.ReadLockRecord(project.LockPath, listing(".gragas-notes.md")); err != nil {
+		t.Errorf("control: .gragas-notes.md: %v", err)
+	}
+}
+
+// TestTheWrittenListNamesOnlyWhatAHarnessMayWrite: a written path that does
+// not end as a harness's files do, or has a step Windows opens a device by, is
+// no lock's. Control: a name that only begins as a device's.
+func TestTheWrittenListNamesOnlyWhatAHarnessMayWrite(t *testing.T) {
+	t.Parallel()
+	listing := func(p string) []byte {
+		out, err := project.WriteLockRecord(aLockWritten())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []byte(strings.Replace(string(out), "PATH.md", p, 1))
+	}
+	for name, p := range map[string]string{"no markdown": "ci.yml", "a device's name": "docs/nul.md", "a folder of a device's name": "Com1.d/a.md"} {
+		if why := lockRefused(t, listing(p)).Error(); !strings.Contains(why, p) {
+			t.Errorf("%s: refused as %q, which does not name %q", name, why, p)
+		}
+	}
+	if _, err := project.ReadLockRecord(project.LockPath, listing("console.md")); err != nil {
+		t.Errorf("control: console.md: %v", err)
+	}
+}
+
+// aLockWritten is a lock of format 2 listing the one written file PATH.
+func aLockWritten() model.LockRecord {
+	l := aLock()
+	l.Format, l.Written = 2, []model.WrittenFile{{Path: "PATH.md", Digest: model.Digest(lockSum("w")), Plugin: "docs"}}
+	return l
 }

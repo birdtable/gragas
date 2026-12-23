@@ -1,9 +1,8 @@
 // The rules view's selectors and filters, in node over the fixture
-// bundle: counts agree with the Markdown part page, the eight filter names are
+// release: counts agree with the Markdown part page, the eight filter names are
 // the spec's eight, and the selectors read fields and compute nothing.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import {
   applied,
@@ -11,7 +10,7 @@ import {
   filtersSchema,
   searchNames,
   without,
-} from "../views/rules/filters.ts";
+} from "../views/rules/model/filters.ts";
 import {
   countsFor,
   filterRules,
@@ -19,15 +18,8 @@ import {
   layerOf,
   partOf,
   rulesOf,
-} from "../views/rules/selectors.ts";
+} from "../views/rules/model/selectors.ts";
 import { rowsOf } from "./rows.ts";
-import { documents, type Bundle } from "./support.js";
-
-function bundle(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
 
 const here = (relative: string): string =>
   fileURLToPath(new URL(relative, import.meta.url));
@@ -82,8 +74,7 @@ describe("the filter names", () => {
   });
 });
 
-const rowsFixture = (): ReturnType<typeof rowsOf>["rows"] =>
-  rowsOf(bundle()).rows;
+const rowsFixture = (): ReturnType<typeof rowsOf>["rows"] => rowsOf().rows;
 
 describe("filterRules and countsFor", () => {
   const rows = rowsFixture();
@@ -153,7 +144,9 @@ describe("rulesOf, groupByPart and layerOf", () => {
 
   it("groups in the structure's order and loses no rule", () => {
     const groups = groupByPart(rules, rows.parts);
-    expect(groups.flatMap((g) => g.rules)).toHaveLength(bundle().rules.length);
+    expect(groups.flatMap((g) => g.rules)).toHaveLength(
+      rowsOf().rows.rules.length,
+    );
     const order = rows.parts.map((p) => p.slug);
     const seen = groups.map((g) => g.slug).filter((s) => order.includes(s));
     expect(seen).toEqual(order.filter((s) => seen.includes(s)));

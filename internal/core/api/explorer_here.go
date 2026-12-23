@@ -33,7 +33,7 @@ func hereReport(tree port.Tree, root model.Root, folder, file string, names *for
 	case err != nil:
 		return nil, maskErr(names, docsNotReady("read %s: %w", at, err))
 	case !json.Valid(data):
-		return nil, docsNotReady("%s is not JSON: remove the file, and the page is made with no report", at)
+		return nil, maskErr(names, docsNotReady("%s is not JSON: remove the file, and the page is made with no report", at))
 	}
 	shown, err := shownFiles([]model.File{{Path: at, Data: data}}, names)
 	if err != nil {

@@ -9,7 +9,8 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./attention.stories.tsx";
 import { AttentionRegion, type AttentionRegionProps } from "./attention.tsx";
-import { bundleOf, dataOf, earlyDay } from "./fixture.ts";
+import { rowsOf, earlyDay } from "./fixture.ts";
+import { keepRules } from "../../test/rows.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -238,12 +239,16 @@ describe("the other states", () => {
   });
 
   test("a rulebook with nothing to look at says so and still names the day", () => {
+    const quiet = rowsOf();
     shown = render(
       draw({
         region: {
           state: "ready",
           file: "rows.json",
-          value: dataOf({ ...bundleOf(), rules: [], conflicts: [] }),
+          value: keepRules(
+            { ...quiet, rows: { ...quiet.rows, conflicts: [] } },
+            () => false,
+          ),
         },
         today: earlyDay,
         onRetry: () => undefined,
@@ -255,7 +260,8 @@ describe("the other states", () => {
 
   test("a trial not counted shows its reason, and no all-clear", () => {
     const why = "the clone is cut short: run git fetch --unshallow --tags";
-    const value = dataOf({ ...bundleOf(), conflicts: [] });
+    const page = rowsOf();
+    const value = { ...page, rows: { ...page.rows, conflicts: [] } };
     shown = render(
       draw({
         region: {

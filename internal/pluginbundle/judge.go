@@ -191,16 +191,16 @@ func readManifest(who string, data []byte) (plugin.Manifest, error) {
 	return m, nil
 }
 
-// Judge is JudgeManifest for a host that installs tools: it answers the tool
-// manifest of b, and refuses the bundle of a harness plugin, which this gragas
-// does not install, with port.ErrManifest.
+// Judge is JudgeManifest for what runs or proves a tool: it answers the tool
+// manifest of b, and refuses the bundle of a harness plugin, which runs no
+// program and serves no tool, with port.ErrManifest and ErrHarness.
 func Judge(ref model.PluginRef, b model.PluginBundle) (plugin.Tool, error) {
 	m, err := JudgeManifest(ref, b)
 	if err != nil {
 		return plugin.Tool{}, err
 	}
 	if m.Tool == nil {
-		return plugin.Tool{}, fmt.Errorf("%w: %s of %s %s is of a harness plugin, which this gragas does not install", port.ErrManifest, ManifestFile, plugin.Shown(ref.Name), plugin.Shown(ref.Version))
+		return plugin.Tool{}, fmt.Errorf("%w: %s of %s %s is of %w, which runs no program and serves no tool", port.ErrManifest, ManifestFile, plugin.Shown(ref.Name), plugin.Shown(ref.Version), ErrHarness)
 	}
 	return *m.Tool, nil
 }

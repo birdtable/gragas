@@ -1,9 +1,8 @@
 // The terms view through the shell in a real browser: opened from a hash URL,
-// in light and in dark, with the fixture bundle and the rows made from it; and a
+// in light and in dark, with the fixture release and the rows made from it; and a
 // console error or an unhandled rejection fails it.
 import { documentBlocks, type DataSource } from "@gragas/core";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import { rowsOf } from "../../core/views/terms/fixture.ts";
 import { mount, unmount } from "./app.tsx";
 
@@ -14,10 +13,7 @@ const onRejection = (e: PromiseRejectionEvent): void => {
 };
 
 function open(hash: string): void {
-  blocks = [
-    ["bundle.json", bundleText],
-    ["rows.json", JSON.stringify(rowsOf())],
-  ].map(([file, text]) => {
+  blocks = [["rows.json", JSON.stringify(rowsOf())]].map(([file, text]) => {
     const block = document.createElement("script");
     block.type = "application/json";
     block.dataset["file"] = file;

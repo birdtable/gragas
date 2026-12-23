@@ -410,8 +410,7 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.structure.4
     status: active
-    # Nothing reads that a page's own rules sit in a model folder.
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.structure.5
     status: active
     check: explorer/packages/core/test/purity.test.ts
@@ -462,8 +461,7 @@ rules:
     task: on the private tracker
   - id: web.testing.9
     status: active
-    # Nothing counts changed picture or snapshot files against what a ticket allows.
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.testing.10
     status: proposed
     check: explorer/packages/standalone/test/file-journey.test.ts

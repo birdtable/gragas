@@ -27,11 +27,11 @@ const initProject = "gragas init --kind project"
 // up again.
 func (s *session) alreadyPinned() int {
 	if here, err := s.p.World.Tree.Open(""); err == nil {
-		if old := coreapi.OldPin(s.p.World, string(here)); old != nil {
+		if old := coreapi.OldPin(s.p.World, s.p.Config.NamesFile, string(here)); old != nil {
 			return s.end(ending{word: model.NotReady, what: coreapi.Reason(old), next: cmp.Or(coreapi.OldPinNext(old, "gragas check", s.line), "gragas status")})
 		}
 	}
-	return s.end(ending{word: model.NotReady, what: "already pinned: this folder follows a rulebook", next: "gragas status"})
+	return s.end(ending{word: model.NotReady, what: "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out", next: "gragas status"})
 }
 
 // overPin sets what no flag gave of f, in a folder that has a pin: one init

@@ -44,6 +44,11 @@ type upgradeWrite struct {
 	pinAt, lockAt, waiverAt, state ledgerFile
 	placed                         project.Placing
 	placedFrom                     []model.Input
+	// agents is what becomes of the harnesses' files, agentSections what the
+	// plan says of them, and folders where they are written.
+	agents        agentFiles
+	agentSections model.Plan
+	folders, kept []string
 }
 
 // projectFile reads file in root, which may be absent.
@@ -116,7 +121,8 @@ func besidePin(l project.Loaded, name string) string {
 // files it depends on and the files it writes, the lock last.
 func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	l := w.r.l
-	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom)}
+	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
+	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
 	u.in.Files = project.UpgradeFiles{Waivers: w.waiverAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
 	if w.waiverAt.file != "" {
@@ -159,11 +165,12 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		}
 		u.targets = append(u.targets, w.pinAt.target(data))
 	}
-	u.targets = append(u.targets, w.placed.Targets...)
-	if why := laterLock(w.r.lockFile, w.r.lock); why != "" {
-		return upgrading{}, refusedUpgrade(laterHint, "%s", why)
+	u.targets = append(append(u.targets, w.placed.Targets...), w.agents.targets...)
+	next := w.nextLock(u.in, got.to.held)
+	if w.folders != nil {
+		next.Plugins, next.Written = w.agents.plugins, w.agents.written
 	}
-	data, err := project.WriteLockRecord(w.nextLock(u.in, got.to.held))
+	data, err := project.WriteLockRecord(next)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
@@ -179,7 +186,7 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 // nextLock is the lock moved to the release held: its commit, its fingerprint
 // and the digest of each of its files, and of each file it places. The other
 // tool files and the plugins the lock names stay, since an upgrade installs
-// neither.
+// neither; the entry and the list of a harness are files' to set.
 func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) model.LockRecord {
 	next := *w.r.lock
 	next.Release, next.Version, next.Commit, next.Fingerprint = in.Rulebook, in.To, held.Commit, held.Hash

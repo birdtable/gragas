@@ -47,7 +47,7 @@ func (e *UnapprovedPlugin) Unwrap() error { return e.Err }
 // entries its rules hold, each with the rules that hold it. A tool the tested
 // set names that no rule binds to is listed with no entry, and a tool a rule
 // binds to that the tested set does not name has no tested version. This is
-// the rulebook form; the project form comes later. A folder with no rulebook
+// the rulebook form; ToolsProject is the project form. A folder with no rulebook
 // is ErrNoBook, a rulebook with findings is FindingsError, and an open run and
 // a newer format are as for the other listings. It reads no adapter: the
 // plugin of a tool is the one chosenPlugins chooses, and a plugin that is refused or fails to open ends the

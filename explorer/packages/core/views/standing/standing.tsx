@@ -32,14 +32,14 @@ import {
 } from "../../parts/index.ts";
 import { say } from "../../parts/say.ts";
 import { rowsRegion } from "../../selectors/index.ts";
-import type { StandingSearch } from "./search.ts";
+import type { StandingSearch } from "./model/search.ts";
 import {
   standingView,
   type Bar,
   type Group,
   type StandingQuery,
   type StandingView,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./standing.css";
 

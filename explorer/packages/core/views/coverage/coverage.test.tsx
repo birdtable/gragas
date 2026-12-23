@@ -11,7 +11,8 @@ import { measure, targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import * as stories from "./coverage.stories.tsx";
 import { CoverageRegion, type CoverageRegionProps } from "./coverage.tsx";
-import { bundleOf, rowsOf } from "./fixture.ts";
+import { rowsOf } from "./fixture.ts";
+import { keepRules } from "../../test/rows.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -117,6 +118,15 @@ describe("the default story", () => {
     expect(shown.container.textContent).toContain("web.forms.3");
   });
 
+  test("paints the chosen standing's bars with that standing's role", () => {
+    shown = render(draw(args("Phone390")));
+    const meters = [...shown.container.querySelectorAll("meter")];
+    expect(meters.length).toBeGreaterThan(0);
+    expect(new Set(meters.map((m) => m.dataset["role"]))).toEqual(
+      new Set(["green"]),
+    );
+  });
+
   test("reads the chosen standing with word and symbol, not colour", () => {
     shown = render(draw(args("Phone390")));
     const current = shown.container.querySelector('[aria-current="true"]');
@@ -125,16 +135,12 @@ describe("the default story", () => {
   });
 
   test("gives a part with nothing to count a dash and its reason, never zero", () => {
-    const bundle = bundleOf();
     shown = render(
       draw({
         region: {
           state: "ready",
           file: "rows.json",
-          value: rowsOf({
-            ...bundle,
-            rules: bundle.rules.filter((r) => !r.id.startsWith("web.")),
-          }),
+          value: keepRules(rowsOf(), (id) => !id.startsWith("web.")),
         },
         chosen: null,
         onRetry: () => undefined,

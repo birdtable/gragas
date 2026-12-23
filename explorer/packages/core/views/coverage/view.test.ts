@@ -1,42 +1,39 @@
-// The coverage view's selectors over rows made from the fixture bundle, in node:
-// the ratios equal the bundle's numerators and denominators and agree with the
+// The coverage view's selectors over the fixture release's rows, in node:
+// the ratios equal the rows' numerators and denominators and agree with the
 // health numbers the release claims; the parts and tools group what the rows
 // state; a standing narrows both; the upstream set is one unit that expands to
 // its rules; a part with nothing to count is a dash, never a zero.
-import { BundleDocument, parse } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
-import { rowsOf } from "../../test/rows.ts";
-import { documents, type Bundle } from "../../test/support.ts";
-import { coverageView } from "./selectors.ts";
+import { keepRules, rowsOf } from "../../test/rows.ts";
+import { coverageView } from "./model/selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
-
-const bundle = fixture();
-const { rows } = rowsOf(bundle);
+const page = rowsOf();
+const { rows } = page;
+const traced = new Set(
+  rows["coverage-entries"]
+    .filter((e) => e.traced)
+    .map((e) => `${e.tool}/${e.entry}`),
+).size;
 const view = coverageView(rows, null);
 
 describe("the fixture", () => {
-  it("counts rules held over live rules, as the bundle's list says", () => {
+  it("counts rules held over live rules, as the rows' list says", () => {
     expect(view.held).toEqual({
-      n: bundle.coverage.rules_to_bindings.length,
+      n: rows["rules-held"].length,
       of: 13,
     });
   });
 
   it("counts entries traced over the entries the bindings name", () => {
     expect(view.explained).toEqual({
-      n: bundle.coverage.bindings_to_rules.length,
-      of: bundle.coverage.bindings_to_rules.length,
+      n: traced,
+      of: traced,
     });
   });
 
   it("agrees with the health numbers the release claims", () => {
     const claimed = (name: string): number | null | undefined =>
-      bundle.health.numbers.find((n) => n.name === name)?.value;
+      page.documents.health.find((n) => n.name === name)?.value;
     expect(Number((view.held.n / view.held.of).toFixed(4))).toBe(
       claimed("rules-held"),
     );
@@ -52,7 +49,7 @@ describe("the fixture", () => {
     expect(web?.segments.map((s) => s.standing)).toHaveLength(6);
     expect(
       view.parts.flatMap((p) => p.segments).reduce((n, s) => n + s.count, 0),
-    ).toBe(bundle.rules.length);
+    ).toBe(rows.rules.length);
   });
 
   it("groups the entries by tool and sums to all of them", () => {
@@ -100,7 +97,11 @@ describe("a chosen standing", () => {
 describe("a rulebook with no rules", () => {
   it("has nothing held and nothing explained", () => {
     const none = coverageView(
-      rowsOf({ ...bundle, rules: [], bindings: [] }).rows,
+      {
+        ...keepRules(page, () => false).rows,
+        bindings: [],
+        "coverage-entries": [],
+      },
       null,
     );
     expect(none.held).toEqual({ n: 0, of: 0 });

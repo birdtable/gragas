@@ -9,7 +9,7 @@ import (
 
 // restartOfBase is the finding of a history that begins at the restart r in
 // place of the merge base's lines: none when r names the merge base's last
-// entry, as gragas history restart writes it over the merge base's history,
+// entry, as a restart writes it over the merge base's history,
 // and one when it names another, so the lines it replaced are not the merge
 // base's.
 func restartOfBase(in GateIn, r HistoryEntry) []model.GateFinding {

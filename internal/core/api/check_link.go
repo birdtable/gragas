@@ -51,6 +51,9 @@ func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport
 // generated and compared. A plugin that is refused, fails to open or fails to
 // rank or write ends the run on the error, naming it (fail closed).
 func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport) (out linkChecked, err error) {
+	// a refusal is escaped as it is made into a finding, so a listed name in
+	// what a plugin said is masked before that
+	p.Plugins = maskingPlugins(p.Plugins, rep.names)
 	book := rep.Book
 	rk := newRankers(p.Plugins, root).reading(book.Identity)
 	chain := link.ChainOf(book, rk.of(ctx))

@@ -22,7 +22,7 @@ func TestRestoreNamesTheCopyTheFileJournalStored(t *testing.T) {
 	t.Parallel()
 	dir, state := t.TempDir(), filepath.Join(t.TempDir(), "state")
 	filestest.WriteFile(t, filepath.Join(dir, "a.txt"), []byte("old"))
-	ports := world(nil, config.Config{StateDir: state})
+	ports := world(t, nil, config.Config{StateDir: state})
 	root := opened(t, ports, dir)
 	c, err := ports.FileJournal.Begin(root, "r1", nil)
 	if err != nil {

@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  A release's commit that was merged into the branch, or that `HEAD` stands on, no
+  longer stops `gragas check`, `gragas query`'s trials or `gragas rule promote`.
+  That release is not counted for a rule's trial.
+time: 2026-12-23T00:00:00.00000Z

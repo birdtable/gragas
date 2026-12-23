@@ -219,7 +219,7 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 	if err != nil {
 		return model.ProjectStatus{}, err
 	}
-	ask := coreapi.StatusAsk{Files: projectFiles(), Readers: k.s.p.Readers, WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract,
+	ask := coreapi.StatusAsk{Files: projectFiles(), NamesFile: k.s.p.Config.NamesFile, Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract,
 		OpenHistory: func() (port.History, error) { return k.s.p.History("status") }, Releases: k.s.releases(false, "")}
 	got, err := coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
 	if err != nil {

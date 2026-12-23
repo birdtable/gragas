@@ -8,6 +8,8 @@ type PluginRow struct {
 	// Tool is the manifest's tool, "" when the manifest was not read whole
 	// (Note says why). Display only.
 	Tool string `json:"tool"`
+	// Harness is true for a harness plugin, which serves no tool. Display only.
+	Harness bool `json:"harness,omitempty"`
 	// Digest is the digest of the bundle as it lies on disk now. Decides:
 	// approval, which is by this digest alone.
 	Digest Digest `json:"digest"`

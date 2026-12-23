@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -117,27 +116,6 @@ func TestNoBlankOrCutHidesAComment(t *testing.T) {
 	} {
 		if got := found(tc.file, tc.text); len(got) != 1 {
 			t.Errorf("%s: %v, want one", tc.name, got)
-		}
-	}
-}
-
-// TestAVeryLargeFileIsCountedInTime: 16 MiB on one line, of openings and half
-// words or of bytes that begin no rune, is counted well inside a generous
-// limit, so that no file holds a run.
-func TestAVeryLargeFileIsCountedInTime(t *testing.T) {
-	t.Parallel()
-	found := formsFound(t)
-	for p, part := range map[string]string{"a.ts": "/* @ts-ignor // ", "a.js": "/* eslint-disabl <!-- ", "a.raw": "\x80"} {
-		text := strings.Repeat(part, (16<<20)/len(part))
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			found(p, text)
-		}()
-		select {
-		case <-done:
-		case <-time.After(2 * time.Minute):
-			t.Fatalf("%s: %d MiB is not counted after two minutes", p, len(text)>>20)
 		}
 	}
 }

@@ -117,7 +117,7 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json",
-		"v2/document-changelog.schema.json")
+		"v2/document-changelog.schema.json", "v2/document-trials.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v2", name)] = body
@@ -283,10 +283,14 @@ func TestABundleWithAGapIsRefusedNamingEach(t *testing.T) {
 
 // shippedAssembled is the base fixture's bundle with shipped as the versions
 // the previous release's bundle lists for each rule shipped on trial.
-func shippedAssembled(t *testing.T, shipped map[model.RuleID][]string) model.Bundle {
+func shippedAssembled(t *testing.T, shipped map[model.RuleID][]string, change ...map[string]string) model.Bundle {
 	t.Helper()
 	golden := fixtureBundleDoc(t)
-	p, root := fixtureWorldIn(t, "repo", nil, porttest.Repo{})
+	over := map[string]string{}
+	for _, c := range change {
+		maps.Copy(over, c)
+	}
+	p, root := fixtureWorldIn(t, "repo", over, porttest.Repo{})
 	b, err := coreapi.AssembleBundle(t.Context(), p, coreapi.BundleAsk{
 		Root:      root,
 		Engine:    string(golden.Versions.Engine),
@@ -339,6 +343,23 @@ func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
 	alone, _ := fixtureAssembled(t, "repo", true)
 	if got, want := alone.TrialShipped["go.errors.3"], []string{"1.2.0"}; !slices.Equal(got, want) {
 		t.Errorf("control: with no previous list go.errors.3 shipped on trial in %q; want %q", got, want)
+	}
+}
+
+// TestARenumberedRuleOnTrialKeepsItsCount: the releases the previous bundle
+// lists under an id the rule had before are counted with its own, each once
+// and in release order. Risk: a project told a rule's trial has just begun.
+func TestARenumberedRuleOnTrialKeepsItsCount(t *testing.T) {
+	t.Parallel()
+	const file, id = "language/go/rules/errors.yaml", "  - id: go.errors.3\n"
+	rules := filesBelow(t, fixtureBase)[file]
+	if !strings.Contains(rules, id) {
+		t.Fatalf("%s no longer holds go.errors.3", file)
+	}
+	b := shippedAssembled(t, map[model.RuleID][]string{"go.errs.3": {"1.0.0", "1.1.0"}, "go.errors.3": {"1.1.0"}},
+		map[string]string{file: strings.Replace(rules, id, id+"    aliases: [go.errs.3]\n", 1)})
+	if got, want := b.TrialShipped["go.errors.3"], []string{"1.0.0", "1.1.0", "1.2.0"}; !slices.Equal(got, want) {
+		t.Errorf("go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 }
 

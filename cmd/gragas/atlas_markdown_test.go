@@ -202,7 +202,7 @@ func markdownPages(t *testing.T) map[string]string {
 	if code, said := run("validate", "--apply"); code != 0 {
 		t.Fatalf("validate: exit %d\n%s", code, said)
 	}
-	w := worldOver(&hostfs.Tree{Mounts: cfg.Mounts}, nil, cfg)
+	w := world(t, nil, cfg)
 	t.Cleanup(func() {
 		if err := w.Store.(io.Closer).Close(); err != nil {
 			t.Errorf("close the store: %v", err)

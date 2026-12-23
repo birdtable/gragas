@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import * as z from "zod";
 import { ReportDocumentSectionsPerRuleObservation } from "@gragas/contract";
-import { hereView, openedFrom } from "../src/here/selectors.ts";
+import { hereView, openedFrom } from "../src/here/model/selectors.ts";
 import type { ReportValue } from "@gragas/core";
 import { buildPage, read } from "./page-checks.ts";
 

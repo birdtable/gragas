@@ -12,14 +12,14 @@ import (
 // changed since it was locked, or whose manifest is refused, is that error and
 // no answer, so nothing past it is shown for a yes. A root with no lock, or a
 // lock that names none, is a nil list and no error.
-func ShowLock(ctx context.Context, b port.Bundles, t port.Trust, root model.Root) ([]model.PluginApproval, error) {
+func ShowLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root) ([]model.PluginApproval, error) {
 	refs, err := b.List(ctx, string(root))
 	if err != nil {
 		return nil, err
 	}
 	var out []model.PluginApproval
 	for _, r := range refs {
-		got, err := ShowPlugin(ctx, b, t, root, r.Name+"@"+r.Version)
+		got, err := ShowPlugin(ctx, b, t, tree, root, r.Name+"@"+r.Version)
 		if err != nil {
 			return nil, err
 		}
@@ -33,8 +33,8 @@ func ShowLock(ctx context.Context, b port.Bundles, t port.Trust, root model.Root
 // the lock's. All are judged before one is recorded, so a lock with one bundle
 // that differs from it, or one that is refused, approves nothing. It answers
 // what ShowLock does, with Recorded and Approved true.
-func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, root model.Root) ([]model.PluginApproval, error) {
-	shown, err := ShowLock(ctx, b, t, root)
+func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root) ([]model.PluginApproval, error) {
+	shown, err := ShowLock(ctx, b, t, tree, root)
 	if err != nil {
 		return nil, err
 	}
@@ -50,10 +50,10 @@ func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, root model.R
 
 // PluginLockApprovals is ShowLock over the ports the run was handed.
 func PluginLockApprovals(ctx context.Context, p port.Ports, root model.Root) ([]model.PluginApproval, error) {
-	return ShowLock(ctx, p.Bundles, p.Trust, root)
+	return ShowLock(ctx, p.Bundles, p.Trust, p.Tree, root)
 }
 
 // PluginLockApprove is ApproveLock over the ports the run was handed.
 func PluginLockApprove(ctx context.Context, p port.Ports, root model.Root) ([]model.PluginApproval, error) {
-	return ApproveLock(ctx, p.Bundles, p.Trust, root)
+	return ApproveLock(ctx, p.Bundles, p.Trust, p.Tree, root)
 }

@@ -42,7 +42,15 @@ type ExplorerExport struct {
 	// Why and Hint say why a run that did not write ended as it did.
 	Why  string `json:"why,omitempty"`
 	Hint string `json:"hint,omitempty"`
+	// OverInline says a standalone page was written with more data in it than
+	// InlineDataLimit. The closing line says so, the document does not.
+	OverInline bool `json:"-"`
 }
+
+// InlineDataLimit is the size in bytes of the data a standalone page holds
+// before the command names the forms that keep it beside the page. It is
+// page-inline-data of gate/budgets.yaml, which a test holds it to.
+const InlineDataLimit = 8 << 20
 
 // ExplorerExportSchema is the schema number of ExplorerExport.
 const ExplorerExportSchema = 1

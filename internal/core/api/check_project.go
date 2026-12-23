@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -60,18 +59,18 @@ type ProjectAsk struct {
 // at the pin's own where the lock holds it (heldAtPin), are each ErrNotReady,
 // in the project's own words: the caller ends the run on not ready.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
+	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	if l, err = project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, l.Records.Lock, heldToLock(p.Tree, l.Records.Lock)); err != nil {
+	if l, err = atLock(ctx, p, ask.NamesFile, l, l.Records.Lock); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if err := heldAtPin(p.Tree, l); err != nil {
-		return model.ProjectCheck{}, projectNotReady(err)
+		return model.ProjectCheck{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
 	}
 	ask.start, ask.pinFile = start, pinFile
 	out, got, err := checkProject(ctx, p, l, ask)
@@ -95,29 +94,6 @@ func movedTagWarning(l project.Loaded, got *pinnedRelease) string {
 		return ""
 	}
 	return fmt.Sprintf("warning: the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", l.Pin.Version, got.moved.Locked, got.moved.Now)
-}
-
-// bookReady is ErrNotReady when the rulebook the pin names cannot judge the
-// project: it has findings or no rule, lacks a part or a kind the pin names,
-// or a rule of the pinned parts gives a path that is not a glob it reads
-// (globsUnread).
-func bookReady(rep BookReport, l project.Loaded) error {
-	if len(rep.Findings) > 0 {
-		return fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
-	}
-	if len(rep.Book.Rules) == 0 {
-		return fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
-	}
-	if lacking := partsLacking(rep.Book, l.Pin.Parts()); len(lacking) > 0 {
-		return fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
-	}
-	if lacking := kindsLacking(rep.Book, l.Pin.Kinds()); len(lacking) > 0 {
-		return fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
-	}
-	if rule, why := globsUnread(rep.Book, l.Pin.Parts()); why != nil {
-		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
-	}
-	return nil
 }
 
 // dateOf is the day today names, "" with no clock.
@@ -185,23 +161,25 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: engineRow})
 	}
 	var halt error
-
 	tool := audit.Result{}
 	found := &FoundTools{}
-	ask.Plugins.Found = found
+	ask.Plugins.Found, ask.Plugins.Plugins = found, maskingPlugins(ask.Plugins.Plugins, rep.names)
 	sources := sourcesOf(ask.Readers.Rows)
 	switch {
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
 	default:
 		var rows []model.NotChecked
+		show := maskedShown(rep.names)
+		judge, done := against(ctx, rep.Book, ask.Plugins, show)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, sources), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
-			Weigh: weigh(rep.Book),
+			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: trackedFiles(ctx, l.Root, ask.OpenHistory),
 		}, units, sc)
-		halt = tool.Halt
+		halt = errors.Join(tool.Halt, done())
+		showFiles(&tool, show)
 		out.NotChecked = append(out.NotChecked, rows...)
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, sources, "no reader is held for this tool, so its rules were not checked")...)
 	}
@@ -212,6 +190,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		cf := ConfigFinding(f)
 		out.Findings = append(out.Findings, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, toolFix(toolKind(sources, f.Tool), f)))
 	}
+	notJudged(&out, tool)
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
@@ -228,7 +207,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	default:
 		tiers = audit.CheckTiers(audit.TierInput{
 			Repo: repo, Sources: sources, Tiers: ask.Tiers.table, SystemsFile: SystemsFile,
-			Systems: declaredSystems(repo), Exempt: liveRows(repo, date),
+			Systems: declaredSystems(repo), Exempt: liveRows(repo, date), CI: ciRuns(repo, rep.names), PushHook: pushHook(repo, rep.names), Say: sayBy(rep.names),
 		})
 		halt = errors.Join(halt, tiers.Halt)
 	}
@@ -252,27 +231,30 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
-	out = baselineChecks(ctx, l, ask.Files.Baselines, date, ask, out)
+	out = baselineChecks(ctx, p, l, date, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	installed, rows := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got})
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got, names: rep.names})
 	halt = errors.Join(halt, unheld)
+	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook}).AddTo(out)
-	if err := addRenderings(ctx, p, l, ask, rep.names, &out); err != nil {
+	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
-	out = heldChecks(p.Tree, l, ask, rep.Book, units, out)
+	out = heldChecks(p.Tree, l, ask, heldSeat(rep.Book, units, ask.Readers, ask.Tiers.holdsIn(repo)), rep.names, out)
 	out = wiringChecks(repo, l.Folder, ask.Tiers, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
+	showRows(out.NotChecked, maskedShown(rep.names))
+	out.Names = rep.names
 	return out, got, halt
 }
 

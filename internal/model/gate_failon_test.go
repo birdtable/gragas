@@ -1,6 +1,7 @@
 package model_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -8,7 +9,8 @@ import (
 
 // TestFailOnAnInstalledFileThatDiffersTakesInAPlacedFileOutOfDate: the kind a
 // CI line already names still fails on a placed file that is out of date, the
-// new kind names that alone, and it stands last, so no id already written moves.
+// new kind names that alone, and only a later kind stands after it, so no id
+// already written moves.
 // Risk: a pipeline that failed on a placed file and now passes.
 func TestFailOnAnInstalledFileThatDiffersTakesInAPlacedFileOutOfDate(t *testing.T) {
 	t.Parallel()
@@ -27,7 +29,7 @@ func TestFailOnAnInstalledFileThatDiffersTakesInAPlacedFileOutOfDate(t *testing.
 		}
 	}
 	kinds := model.ProjectKinds()
-	if last := kinds[len(kinds)-1]; last != model.GatePlacedOutOfDate {
-		t.Errorf("the last kind is %s, want %s", last, model.GatePlacedOutOfDate)
+	if !slices.Contains(kinds, model.GatePlacedOutOfDate) {
+		t.Errorf("the project kinds %q lack %s", kinds, model.GatePlacedOutOfDate)
 	}
 }

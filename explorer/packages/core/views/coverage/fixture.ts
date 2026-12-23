@@ -1,8 +1,8 @@
-// The page's rows made from the fixture bundle, for this view's stories and
+// The page's rows of the fixture release, for this view's stories and
 // browser tests, and the failure they show.
 import type { LoadFailure } from "../../data/index.ts";
 
-export { bundleOf, rowsOf } from "../../test/rows.ts";
+export { rowsOf } from "../../test/rows.ts";
 
 /** The failure the Error and Stale stories show. */
 export function snapshot(): LoadFailure {

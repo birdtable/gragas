@@ -81,6 +81,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | RulebookIdentity.governance | `base/rulebook.yaml` |
 | RulebookIdentity.tested | `base/rulebook.yaml` |
 | RulebookIdentity.budgets | `base/rulebook.yaml` |
+| RulebookIdentity.settings | `other/rulebook.yaml` |
 | RulebookIdentity.hand_written_presets | `base/rulebook.yaml` |
 | RulebookIdentity.committed_generated | `base/rulebook.yaml` |
 | Licences.rules | `base/rulebook.yaml` |
@@ -123,6 +124,7 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | Part.aliases | `base/structure.yaml` |
 | Part.owners | `base/structure.yaml` |
 | Part.concerns | `base/structure.yaml` |
+| AuthoredSettings.agents_max_file_bytes | `other/rulebook.yaml` |
 | Concern.slug | `base/structure.yaml` |
 | Concern.name | `base/structure.yaml` |
 | Concern.aliases | `base/structure.yaml` |

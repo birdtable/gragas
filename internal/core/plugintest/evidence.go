@@ -365,12 +365,15 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 type readbackRule struct {
 	severity bool
 	defaults map[string]bool
+	// except is whether the manifest needs entry-except, and so says except
+	// in every entry.
+	except bool
 }
 
 // readbackOf reads the declaration from the manifest; a manifest with none
 // compares severity and excuses no default.
 func readbackOf(o canon.Object) readbackRule {
-	rule := readbackRule{severity: true}
+	rule := readbackRule{severity: true, except: slices.Contains(list(o["needs"]), plugin.FeatureEntryExcept)}
 	p, ok := o["preset"].(canon.Object)
 	if !ok || p["readback"] == nil {
 		return rule
@@ -501,8 +504,8 @@ func (rec recording) globs(ctx context.Context, p Caller, version string, t plug
 	}
 	var out []pathglob.Glob
 	for _, s := range plan.Steps {
-		if s.Read == nil {
-			continue
+		if s.Read == nil || s.Read.Names != nil && *s.Read.Names {
+			continue // a read of names takes no file's content
 		}
 		if g, err := pathglob.Parse(s.Read.Glob); err == nil {
 			out = append(out, g)
@@ -598,6 +601,7 @@ func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.
 	if !rb.severity {
 		what = severityNotPlaced(name, t, got)
 	}
+	what = append(what, exceptRead(name, t, got, rb.except)...)
 	for _, w := range want {
 		g, ok := on[w.Key]
 		switch {
@@ -619,5 +623,27 @@ func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.
 		what = append(what, fmt.Sprintf("case %s: %s of %s is read back and not in the preset", name, k, t))
 	}
 	sort.Strings(what)
+	return what
+}
+
+// exceptRead is what is wrong with the except members of entries read back
+// from a preset, which holds everywhere: each says except where the manifest
+// needs entry-except, as a read by check demands, and none names an exception.
+func exceptRead(name string, t plugin.Target, got []plugin.Entry, needed bool) []string {
+	var what []string
+	for _, e := range got {
+		why := ""
+		switch {
+		case needed && e.Except == nil:
+			why = "says no except, which a manifest that needs entry-except says in every entry"
+		case !needed && e.Except != nil:
+			why = "says except, and the manifest's needs does not name entry-except"
+		case len(e.Except) > 0:
+			why = "reads back with an exception, and the preset holds everywhere"
+		}
+		if why != "" {
+			what = append(what, fmt.Sprintf("case %s: %s of %s %s", name, plugin.Shown(e.Key), t, why))
+		}
+	}
 	return what
 }

@@ -40,7 +40,7 @@ import {
   type ChainBox,
   type RuleMapRow,
   type RulebooksView,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./rulebooks.css";
 

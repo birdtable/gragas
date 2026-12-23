@@ -34,7 +34,7 @@ func indexedBook(subject string) []model.StoreFile {
 					`{"description":"d","dimension_id":"concern","tag_id":"concern:held"}`+"\n")...)
 		case "rules.jsonl":
 			book[i].Data = append(book[i].Data, []byte(
-				`{"rule_id":"go.errors.3","statement":"name an error","strength":"must","status":"active","origin":"authored"}`+"\n"+
+				`{"rule_id":"go.errors.3","statement":"name\nan error","strength":"must","status":"active","origin":"authored"}`+"\n"+
 					`{"rule_id":"go.errors.4","statement":"say which error","strength":"should","status":"active","origin":"authored"}`+"\n"+
 					`{"rule_id":"go.errors.5","statement":"log it once","strength":"should","status":"active","origin":"authored"}`+"\n"+
 					`{"rule_id":"go.errors.6","statement":"keep the cause","strength":"should","status":"active","origin":"authored"}`+"\n")...)
@@ -90,7 +90,7 @@ func TestTheAgentIndexListsEverySubjectWithWhatNoToolChecks(t *testing.T) {
 				"go.mod":                "module example.com/a\n\ngo 1.27\n",
 				"main.go":               "package main\n",
 			})
-			p := world(nil, config.Config{})
+			p := world(t, nil, config.Config{})
 			p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
 			// the store keeps the last rulebook until it is closed itself.
 			t.Cleanup(func() {

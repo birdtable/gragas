@@ -52,6 +52,9 @@ func identityOf(m *ordered.Map) model.RulebookIdentity {
 			MinEngine: t.Str("min_engine"),
 		}
 	}
+	if s := m.Sub("settings"); s != nil {
+		id.Settings = &model.AuthoredSettings{AgentsMaxFileBytes: intOf(s.Val("agents_max_file_bytes"))}
+	}
 	if b := m.Sub("budgets"); b != nil {
 		id.Budgets = &model.Budgets{StatementWords: intOf(b.Val("statement_words")), ReasoningWords: intOf(b.Val("reasoning_words"))}
 	}

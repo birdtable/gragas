@@ -62,6 +62,9 @@ type PluginApproval struct {
 	PresetMore  []string `json:"preset_more,omitempty"`
 	ResolveFrom string   `json:"resolve_from"`
 	Install     []string `json:"install"`
+	// Harness is set for a harness plugin alone, which has no tool, grant,
+	// preset or install words.
+	Harness *PluginHarness `json:"harness,omitempty"`
 	// Approved is whether Digest is approved on this machine now. Recorded is
 	// true on the answer of a run that wrote the approval.
 	Approved bool `json:"approved"`
@@ -99,4 +102,35 @@ type GrantsSince struct {
 	// Changes is the grants added, removed or changed, sorted by id; empty
 	// when Recorded and nothing changed, and always empty when not Recorded.
 	Changes []GrantChange `json:"changes"`
+}
+
+// PluginHarness is what a harness plugin's approval covers, which runs no
+// program: where its files go, and the hook a person will be asked to add.
+// Every text is the manifest's own, as shown text.
+type PluginHarness struct {
+	// Folder is the folder below the project its index and rule files go to,
+	// and Index the index's file name in it.
+	Folder string `json:"folder"`
+	Index  string `json:"index"`
+	// FilePattern is the field and its form that attach a rule file by the
+	// file patterns of its rules, written at the head of each.
+	FilePattern *PluginFilePattern `json:"file_pattern,omitempty"`
+	// Hook is the line gragas prints and never writes.
+	Hook *PluginHook `json:"hook,omitempty"`
+}
+
+// PluginFilePattern is a harness's field for a rule file's patterns, and the
+// form it takes them in, "list" or "string".
+type PluginFilePattern struct {
+	Field string `json:"field"`
+	Form  string `json:"form"`
+}
+
+// PluginHook is a harness's before-edit hook: the settings file the line is
+// added to, the event, the matcher ("" for none) and the words of its command.
+type PluginHook struct {
+	File    string   `json:"file"`
+	Event   string   `json:"event"`
+	Matcher string   `json:"matcher"`
+	Argv    []string `json:"argv"`
 }

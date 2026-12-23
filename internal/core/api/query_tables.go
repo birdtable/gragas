@@ -63,32 +63,44 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return "", nil, unheld, err
 	}
-	files, err := releaseTables(p.Tree, got.held, l.Pin)
+	files, unheld, err := bookOfRelease(p, got, book, l.Pin, ask.Releases.Contracts)
+	return "", files, unheld, err
+}
+
+// bookOfRelease are the table files a project is judged by over the release
+// got, whose book is book: those it lists at its root, with the standing facts,
+// the trials and the history it holds, and what it does not hold.
+func bookOfRelease(p port.Ports, got pinnedRelease, book model.Book, pin model.Pin, contracts port.Schema) ([]model.StoreFile, model.QueryUnheld, error) {
+	var unheld model.QueryUnheld
+	files, err := releaseTables(p.Tree, got.held, pin)
 	if err != nil {
-		return "", nil, unheld, err
+		return nil, unheld, err
 	}
-	g, _, err := releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Releases.Contracts))
+	g, _, err := releaseGrid(p.Tree, got.held, gridDecoder(p, contracts))
 	if err != nil {
-		return "", nil, unheld, err
+		return nil, unheld, err
 	}
 	if err := placeBindings(book.Rules, files); err != nil {
-		return "", nil, unheld, err
+		return nil, unheld, err
 	}
 	facts, err := standingFiles(book, proof.Truths(book, g.Cells), model.Chain{})
 	if err != nil {
-		return "", nil, unheld, err
+		return nil, unheld, err
 	}
-	counted := releaseTrials(got.releaseContent, book.Rules)
+	counted, err := releaseTrials(p, &got, contracts, book.Rules)
+	if err != nil {
+		return nil, unheld, err
+	}
 	trials, err := trialFiles(counted.Releases)
 	if err != nil {
-		return "", nil, unheld, err
+		return nil, unheld, err
 	}
 	facts = append(facts, trials...)
 	// A release lists no history.jsonl: its bundle holds the history.
 	history, err := historyFiles(got.history)
 	unheld.History = got.fromTables
 	unheld.Trials = counted.NotCounted
-	return "", append(append(files, facts...), history...), unheld, err
+	return append(append(files, facts...), history...), unheld, err
 }
 
 // placeBindings gives each binding of rules, read from a release's bundle, the

@@ -1,5 +1,5 @@
 import type { Meta, Story } from "../../parts/stories.ts";
-import { dataOf, earlyDay, lateDay, snapshot } from "./fixture.ts";
+import { rowsOf, earlyDay, lateDay, snapshot } from "./fixture.ts";
 import {
   AttentionRegion,
   states,
@@ -20,7 +20,7 @@ const retry = (): void => undefined;
 const ready = {
   state: "ready",
   file: "rows.json",
-  value: dataOf(),
+  value: rowsOf(),
 } as const;
 
 export const Default: S = {
@@ -68,7 +68,7 @@ export const Stale: S = {
     region: {
       state: "stale",
       file: "rows.json",
-      value: dataOf(),
+      value: rowsOf(),
       ageMs: 120_000,
       cause: snapshot(),
       retry: true,

@@ -136,8 +136,11 @@ type pinReader struct {
 	names port.FileNames
 }
 
+// refuse is a refusal of the file at line. What it quotes of the file's own
+// words is written with each character a screen does not show escaped
+// (model.Shown).
 func (r pinReader) refuse(line int, format string, args ...any) error {
-	return &PinError{Finding{Path: r.file, Line: line, Msg: fmt.Sprintf(format, args...)}}
+	return &PinError{finding(r.file, line, format, args...)}
 }
 
 // parse reads data as a pin, with r's file and its first-pin leave.
@@ -172,7 +175,7 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 func (r pinReader) lineFault(err error) error {
 	le, ok := errors.AsType[*jsonl.LineError](err)
 	if !ok {
-		return r.refuse(0, "%v", err)
+		return r.refuse(0, "%v", readError{err})
 	}
 	switch {
 	case errors.Is(le.Err, jsonl.ErrBlankLine):
@@ -180,13 +183,13 @@ func (r pinReader) lineFault(err error) error {
 	case errors.Is(le.Err, jsonl.ErrNotObject):
 		return r.refuse(le.Line, "is not a JSON object: a pin holds %s", keyList())
 	case errors.Is(le.Err, jsonl.ErrDuplicateName):
-		return r.refuse(le.Line, "names a member twice (%v): a pin names each once", le.Err)
+		return r.refuse(le.Line, "names a member twice (%v): a pin names each once", readError{le.Err})
 	case errors.Is(le.Err, jsonl.ErrLineTooLong):
 		return r.refuse(le.Line, "is longer than %d bytes, which no pin is: a pin holds %s", maxPinLine, keyList())
 	case errors.Is(le.Err, jsonl.ErrNotCanonical):
-		return r.refuse(le.Line, "is not in the form gragas writes (%v): write the pin as one line, no space outside its strings, its members in byte order and a newline at its end", le.Err)
+		return r.refuse(le.Line, "is not in the form gragas writes (%v): write the pin as one line, no space outside its strings, its members in byte order and a newline at its end", readError{le.Err})
 	}
-	return r.refuse(le.Line, "is not one JSON object (%v): a pin is one JSON object on one line, and holds %s", le.Err, keyList())
+	return r.refuse(le.Line, "is not one JSON object (%v): a pin is one JSON object on one line, and holds %s", readError{le.Err}, keyList())
 }
 
 // kindOf is the kind of JSON value v is, as jsonl reads a member into an any,
@@ -210,13 +213,17 @@ func kindOf(v any) string {
 }
 
 // asJSON is v as JSON, in the canonical form the pin is read in: the value of
-// the one member of the line jsonl writes of {"v": v}.
-func asJSON(v any) string {
+// the one member of the line jsonl writes of {"v": v}, and each character a
+// screen does not show, which JSON may leave as it is, escaped (model.Shown).
+func asJSON(v any) jsonWord { return jsonWord{v} }
+
+// asJSONText is asJSON's text.
+func asJSONText(v any) string {
 	b, err := jsonl.Marshal(map[string]any{"v": v})
 	if err != nil {
 		return kindOf(v)
 	}
-	return strings.TrimSuffix(strings.TrimPrefix(string(b), `{"v":`), "}\n")
+	return model.Shown(strings.TrimSuffix(strings.TrimPrefix(string(b), `{"v":`), "}\n"))
 }
 
 // plainOrJSON is a word of the pin's line as it stands when each of its
@@ -225,7 +232,7 @@ func plainOrJSON(s string) string {
 	if strings.IndexFunc(s, func(c rune) bool { return !unicode.IsPrint(c) }) < 0 {
 		return s
 	}
-	return asJSON(s)
+	return asJSONText(s)
 }
 
 // keys judges a present format, then the members beside a pin's, then a
@@ -252,7 +259,7 @@ func (r pinReader) keys() error {
 	slices.Sort(names)
 	for _, k := range names {
 		if !slices.Contains(allKeys(), k) {
-			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, %s, and %s", plainOrJSON(k), PinFormat, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
+			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, %s, and %s", memberWord(k), PinFormat, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
 		}
 	}
 	for _, k := range pinKeys() {
@@ -272,23 +279,23 @@ func (r pinReader) str(k string) (string, bool) {
 // nameList is member k as a list of names, nil when it is not a list: what is
 // wrong with it is told by bad, which is "" when each is a name, none blank,
 // and names it by what, its kind of name. The first of each name is kept.
-func (r pinReader) nameList(k, what string) (list []string, bad string) {
+func (r pinReader) nameList(k, what string) (list []string, bad *said) {
 	items, ok := r.doc[k].([]any)
 	if !ok {
-		return nil, fmt.Sprintf("%s must be a list of %s names, and it is %s", k, what, asJSON(r.doc[k]))
+		return nil, &said{"%s must be a list of %s names, and it is %s", []any{k, what, asJSON(r.doc[k])}}
 	}
 	list = make([]string, 0, len(items))
 	for i, v := range items {
 		name, ok := v.(string)
 		switch {
 		case !ok:
-			return nil, fmt.Sprintf("%s %d must be a %s's name, a string, and it is %s", what, i+1, what, asJSON(v))
+			return nil, &said{"%s %d must be a %s's name, a string, and it is %s", []any{what, i + 1, what, asJSON(v)}}
 		case strings.TrimSpace(name) == "":
-			return nil, fmt.Sprintf("%s %d is empty: write the %s's name", what, i+1, what)
+			return nil, &said{"%s %d is empty: write the %s's name", []any{what, i + 1, what}}
 		}
 		list = append(list, name)
 	}
-	return list, ""
+	return list, nil
 }
 
 // values judges each member's value, once keys has passed: format is then a
@@ -332,8 +339,8 @@ func (r pinReader) values() (model.Pin, error) {
 // blank, none twice, and at least one of the part dimension.
 func (r pinReader) tags() ([]string, error) {
 	tags, bad := r.nameList("tags", "tag")
-	if bad != "" {
-		return nil, r.refuse(r.at, "%s", bad)
+	if bad != nil {
+		return nil, r.refuse(r.at, bad.format, bad.args...)
 	}
 	for i, t := range tags {
 		dimension, name, _ := strings.Cut(t, ":")
@@ -400,7 +407,7 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 		return "", "", r.refuse(r.at, "has content_hash and no version: write the version of the release the hash is of")
 	case !hasVersion:
 		if why := sourceFault(source); why != "" {
-			return "", "", r.refuse(r.at, "source %q %s", source, why)
+			return "", "", r.refuse(r.at, "source %q %s", plainWord(source), why)
 		}
 		return "", "", nil
 	}
@@ -409,9 +416,9 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 	case !ok:
 		return "", "", r.refuse(r.at, "version must be a semantic version, a string, and it is %s", asJSON(r.doc["version"]))
 	case strings.HasPrefix(version, "v"):
-		return "", "", r.refuse(r.at, "version %q starts with v: write the version alone, as %s; its tag is v and the version", version, versionAlone(version))
+		return "", "", r.refuse(r.at, "version %q starts with v: write the version alone, as %s; its tag is v and the version", plainWord(version), plainWord(versionAlone(version)))
 	case !model.VersionWhole(version):
-		return "", "", r.refuse(r.at, "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", version)
+		return "", "", r.refuse(r.at, "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", plainWord(version))
 	}
 	if hasHash {
 		hash, ok = r.str("content_hash")
@@ -419,18 +426,18 @@ func (r pinReader) releaseValues(source string) (version, hash string, err error
 			return "", "", r.refuse(r.at, "content_hash must be %s and 64 hex digits, a string, and it is %s", hashPrefix, asJSON(r.doc["content_hash"]))
 		}
 		if !contentHash(hash) {
-			return "", "", r.refuse(r.at, "content_hash %q is not %s and 64 lowercase hex digits", hash, hashPrefix)
+			return "", "", r.refuse(r.at, "content_hash %q is not %s and 64 lowercase hex digits", plainWord(hash), hashPrefix)
 		}
 	}
 	switch {
 	case source == "":
 		return "", "", r.refuse(r.at, "source is empty: write where the release is fetched from, a git host, a mirror or a path")
 	case sourceFault(source) == "":
-		return "", "", r.refuse(r.at, "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", source)
+		return "", "", r.refuse(r.at, "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", plainWord(source))
 	case r.slashesWanted(source):
-		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write it with forward slashes, as %q", source, strings.ReplaceAll(source, `\`, "/"))
+		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write it with forward slashes, as %q", plainWord(source), plainWord(strings.ReplaceAll(source, `\`, "/")))
 	case !r.releaseSource(source):
-		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", source)
+		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", plainWord(source))
 	}
 	return version, hash, nil
 }
