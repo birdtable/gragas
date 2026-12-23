@@ -89,14 +89,18 @@ func maskedBlock(mask func(string) string, b model.Block) model.Block {
 }
 
 // unhidden says on standard error, once in a run, that the list that is set
-// hides nothing.
+// hides nothing, or which of its lines may not find their name.
 func (s *session) unhidden() {
 	if s.saidUnhidden {
 		return
 	}
-	if why := coreapi.UnusedNames(s.p.World.Owned, s.p.Config.NamesFile); why != "" {
+	why := coreapi.UnsureNames(s.p.World.Owned, s.p.Config.NamesFile)
+	if unused := coreapi.UnusedNames(s.p.World.Owned, s.p.Config.NamesFile); unused != "" {
+		why = []string{unused}
+	}
+	for _, w := range why {
 		s.saidUnhidden = true
-		s.diag("warning: ", why)
+		s.diag("warning: ", w)
 	}
 }
 

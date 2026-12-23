@@ -220,3 +220,47 @@ func TestAMarkAtTheStartOfTheListIsNoPartOfItsFirstLine(t *testing.T) {
 		}
 	}
 }
+
+// TestALineWithATabOrAnUnseenSignIsWarnedOfByItsNumber: a line of the list with
+// a tab, or a space or sign that does not show, is taken, and warned of by its
+// number alone. A plain line, a comment, a blank line, an escape written out, a
+// CRLF line end and a byte order mark that starts the file are not warned of.
+//
+// Risk: a name is written with a sign nobody sees, is never found, and
+// nothing says so; or the warning quotes the private list.
+func TestALineWithATabOrAnUnseenSignIsWarnedOfByItsNumber(t *testing.T) {
+	t.Parallel()
+	for what, tc := range map[string]struct {
+		line string
+		warn bool
+	}{
+		"a tab before":        {"\tzorbquux", true},
+		"a tab after":         {"zorbquux\t", true},
+		"a tab inside":        {"zorb\tquux", true},
+		"a no-break space":    {"zorb\u00a0quux", true},
+		"a zero-width sign":   {"zorb\u200bquux", true},
+		"a mark inside":       {"zorb\ufeffquux", true},
+		"a plain line":        {"zorbquux", false},
+		"plain spaces":        {"  zorb quux ", false},
+		"an escape":           {`zorb\tquux`, false},
+		"a comment":           {"# zorb\tquux", false},
+		"a line of tabs only": {"\t\t", false},
+		"a CRLF line end":     {"zorbquux\r", false},
+	} {
+		names, err := ParseNames([]byte("\ufeff# first\nplain\n" + tc.line + "\nlast\n"))
+		if err != nil {
+			t.Errorf("%s: refused: %v", what, err)
+			continue
+		}
+		got := names.Unsure()
+		if !tc.warn {
+			if len(got) != 0 {
+				t.Errorf("%s: warned of: %q", what, got)
+			}
+			continue
+		}
+		if len(got) != 1 || !strings.HasPrefix(got[0], "line 3 of the names file holds ") || strings.Contains(got[0], "zorb") || strings.Contains(got[0], "quux") {
+			t.Errorf("%s: %q; want one warning that names line 3 and nothing of the line", what, got)
+		}
+	}
+}

@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // Names is a list of names that rule text must not hold, such as the names of
@@ -23,6 +25,8 @@ type Names struct {
 	patterns []name
 	// hashes are the names written as the SHA-256 of their words (names_hash.go).
 	hashes map[[digest.Size]byte]struct{}
+	// unsure is the numbers of the lines Unsure warns of.
+	unsure []int
 }
 
 // BadNames is a names file with a pattern that does not compile, or one that
@@ -78,6 +82,13 @@ func ParseNames(data []byte) (*Names, error) {
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
 		}
+		given := sc.Text()
+		if line == 1 {
+			given = strings.TrimPrefix(given, "\ufeff") // the mark an editor starts a file with
+		}
+		if strings.ContainsFunc(given, unsureSign) {
+			n.unsure = append(n.unsure, line)
+		}
 		if isHashLine(text) {
 			n.addHash(text)
 			continue
@@ -115,6 +126,23 @@ func (n *Names) Len() int {
 	}
 	return len(n.patterns) + len(n.hashes)
 }
+
+// Unsure is the warning of each line that holds a tab, or a space or sign that
+// does not show, by the line's number and with nothing of the line.
+func (n *Names) Unsure() []string {
+	if n == nil {
+		return nil
+	}
+	out := make([]string, len(n.unsure))
+	for i, line := range n.unsure {
+		out[i] = fmt.Sprintf("line %d of the names file holds a tab, or a space or sign that does not show: take it out, or write a plain space, since a name may not be found with it", line)
+	}
+	return out
+}
+
+// unsureSign is whether r is a tab, or a space or sign that does not show, the
+// plain space aside.
+func unsureSign(r rune) bool { return r != ' ' && (unicode.IsSpace(r) || model.Unshowable(r)) }
 
 // ReadNames is ParseNames over a reader, for a caller that holds the file
 // open and not its bytes.
