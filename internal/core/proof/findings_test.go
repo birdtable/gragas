@@ -283,6 +283,7 @@ func TestClassifyCallsAFailOfAnUnheldRuleNotRun(t *testing.T) {
 	for name, tc := range map[string]struct {
 		status model.Status
 		beside model.Status
+		bare   bool // the tool's plugin writes no preset
 		want   model.GateKind
 		says   string
 		fix    string
@@ -294,6 +295,8 @@ func TestClassifyCallsAFailOfAnUnheldRuleNotRun(t *testing.T) {
 		"proposed beside an active": {status: model.Proposed, beside: model.Active, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
 		"retired beside a trial":    {status: model.Retired, beside: model.Trial, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
 		"proposed beside retired":   {status: model.Proposed, beside: model.Retired, want: model.GateProofNotRun, says: "the rule is proposed", fix: "make the rule trial"},
+		"proposed, no preset":       {status: model.Proposed, bare: true, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
+		"retired, no preset":        {status: model.Retired, bare: true, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
 	} {
 		b := paired()
 		b.Rules = b.Rules[:1]
@@ -306,7 +309,8 @@ func TestClassifyCallsAFailOfAnUnheldRuleNotRun(t *testing.T) {
 			b.Rules = append(b.Rules, other)
 		}
 		var got []model.GateFinding
-		for _, f := range proof.Classify(b, cells) {
+		noPreset := map[string]bool{b.Rules[0].Bindings[0].Tool: tc.bare}
+		for _, f := range proof.ClassifyAged(b, cells, nil, noPreset) {
 			if f.Entity == "rule:"+string(b.Rules[0].ID) {
 				got = append(got, f)
 			}

@@ -13,9 +13,9 @@ import (
 // a rulebook lists them, and prove judges its own grid with the same call.
 //
 //   - Failing: a cell of the binding that failed, one finding a version.
-//   - Not run: a failed cell of a rule no tool config holds (proposed or
-//     retired, with no active or trial rule binding the same tool and key), a
-//     cell not run with its reason (no pair aside), a cell whose
+//   - Not run: a failed cell, of a tool whose plugin writes a preset, of a rule
+//     no tool config holds (proposed or retired, with no active or trial rule
+//     binding the same tool and key), a cell not run with its reason (no pair aside), a cell whose
 //     rung is not the binding's, a version of the tested set with no cell, and
 //     a tested set that names no version of the binding's tool. These are the
 //     not runs Truths reads, each with what made it.
@@ -59,7 +59,7 @@ func ClassifyAged(book model.Book, cells []model.Cell, stale map[model.CellKey]b
 				held.add(model.GateProofNotRun, NoConfigSays(b.Tool), "bind the entry with no value, options or severity off, or use a plugin of "+clip(b.Tool)+" that writes a preset")
 				out = append(out, held.out...)
 			default:
-				out = append(out, ofBinding(book, byText, stale, asked[b.Tool], r, b)...)
+				out = append(out, ofBinding(book, byText, stale, toolIs{asked: asked[b.Tool], bare: noPreset[b.Tool]}, r, b)...)
 			}
 		}
 	}
@@ -98,9 +98,13 @@ func configHolds(book model.Book, b model.Binding) bool {
 	})
 }
 
-// ofBinding is the findings of the binding b of the rule r, asked for a pair
-// where asked.
-func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.CellKey]bool, asked bool, r model.Rule, b model.Binding) []model.GateFinding {
+// toolIs is what a binding's findings turn on in its tool: whether its
+// bindings are asked for a pair, and whether its plugin writes no preset, so
+// that a proof of it runs no tool config and fails of any rule alike.
+type toolIs struct{ asked, bare bool }
+
+// ofBinding is the findings of the binding b of the rule r.
+func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.CellKey]bool, tool toolIs, r model.Rule, b model.Binding) []model.GateFinding {
 	got, _ := behind(book, byText, r, b)
 	f := finder{rule: r.ID, b: b}
 	noPair := b.Pair == 0 || b.PairPath == ""
@@ -113,10 +117,10 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 				"prove the binding again, so its cell is of its own rung")
 		case stale[c.Key()]:
 			f.add(model.GateProofNotRun, "its proof under "+at+" is older than what it was proven on", "gragas prove --apply")
-		case c.Result == model.TruthFail && !configHolds(book, b) && r.Status == model.Proposed:
+		case c.Result == model.TruthFail && !tool.bare && !configHolds(book, b) && r.Status == model.Proposed:
 			f.add(model.GateProofNotRun, "not proven: the rule is proposed, so no tool config holds it",
 				"make the rule trial or active, then gragas prove --apply")
-		case c.Result == model.TruthFail && !configHolds(book, b) && r.Status == model.Retired:
+		case c.Result == model.TruthFail && !tool.bare && !configHolds(book, b) && r.Status == model.Retired:
 			f.add(model.GateProofNotRun, "not proven: the rule is retired, so no tool config holds it",
 				"take the binding out of the rule")
 		case c.Result == model.TruthFail:
@@ -141,7 +145,7 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 		f.add(model.GateProofNotRun, "the tested set names no version of "+clip(b.Tool)+", so nothing it was proven on is tested",
 			"add the versions of "+clip(b.Tool)+" the rulebook is tested on to the tested set, then prove the binding")
 	}
-	if noPair && asked {
+	if noPair && tool.asked {
 		f.add(model.GateProofNoPair, "it has no example pair to be proven on",
 			"add a pair under "+PairsDir+"/"+clip(string(r.ID))+"/<n>/ and name it, with its pair_path, in the binding")
 	}

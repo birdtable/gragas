@@ -880,7 +880,7 @@ func TestTheProofGridsSumFollowsTheGridAlone(t *testing.T) {
 	// what tells the findings from it. The stand-in's rule is proposed, so the
 	// finding says it is not proven.
 	res := planted.runTo(t, nil, w.Args...)
-	if res.code != 1 || !strings.Contains(res.stdout, "not proven: the rule is proposed") {
+	if res.code != 1 || !strings.Contains(strings.Join(strings.Fields(res.stdout), " "), "not proven: the rule is proposed") {
 		t.Fatalf("prove over a pair the stand-in does not judge exited %d, want findings (1) naming the failed proof\n%s%s", res.code, res.stdout, res.stderr)
 	}
 	got, ok := planted.snapshot(t)[proofGrid]
