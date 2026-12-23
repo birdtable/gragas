@@ -20,8 +20,9 @@ type uncompared struct {
 }
 
 // uncomparedRules counts b's rules in units. A binding of gragas's own, or one
-// at the review rung, binds no tool here. A rule with a rung 0 config binding
-// is compared (configBindings).
+// at the review rung, binds no tool here. A rule is compared only where each
+// of its tools has a rung 0 config binding (configBindings); else it counts
+// once, and under each tool that has none.
 func uncomparedRules(b model.Book, units []unit) uncompared {
 	out := uncompared{byTool: map[string]int{}}
 	for _, r := range b.Rules {
@@ -40,7 +41,11 @@ func uncomparedRules(b model.Book, units []unit) uncompared {
 			continue
 		}
 		out.bound++
-		if slices.ContainsFunc(configBindings(r), func(c audit.Binding) bool { return c.Tool != audit.Program }) {
+		compared := configBindings(r)
+		tools = slices.DeleteFunc(tools, func(t string) bool {
+			return slices.ContainsFunc(compared, func(c audit.Binding) bool { return c.Tool == t })
+		})
+		if len(tools) == 0 {
 			continue
 		}
 		out.not++
