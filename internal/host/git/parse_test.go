@@ -67,7 +67,7 @@ func FuzzParseTree(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, out []byte) {
-		files, err := parseTree(out)
+		files, err := parseTree(nil, out)
 		if err != nil {
 			if files != nil {
 				t.Fatalf("files %+v beside %v", files, err)
@@ -124,20 +124,20 @@ func FuzzParsePath(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		v, err := parsePath(s)
+		v, err := parsePath(nil, s)
 		if err != nil {
 			if !errors.Is(err, errBadPath) {
-				t.Fatalf("parsePath(%q) refused with %v, not a bad path", s, err)
+				t.Fatalf("parsePath(nil, %q) refused with %v, not a bad path", s, err)
 			}
 			return
 		}
 		if v.text != s || v.kind != kindPath || !slotTakes(v) {
-			t.Fatalf("parsePath(%q) = %+v", s, v)
+			t.Fatalf("parsePath(nil, %q) = %+v", s, v)
 		}
 		if !filepath.IsAbs(s) || filepath.Clean(s) != s || !utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl) {
 			t.Fatalf("the path %q passed and is not absolute, clean, UTF-8 and free of control characters", s)
 		}
-		if again, err := parsePath(v.text); err != nil || again.text != v.text {
+		if again, err := parsePath(nil, v.text); err != nil || again.text != v.text {
 			t.Fatalf("the path %q passed once and not again: %v", s, err)
 		}
 	})
@@ -214,11 +214,11 @@ func FuzzParseSource(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		v, err := parseSource(s)
+		v, err := parseSource(nil, s)
 		if strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "ssh://") {
 			if err != nil {
 				if !errors.Is(err, errBadURL) {
-					t.Fatalf("parseSource(%q): %v, want refused as no host URL", s, err)
+					t.Fatalf("parseSource(nil, %q): %v, want refused as no host URL", s, err)
 				}
 				return
 			}
@@ -230,7 +230,7 @@ func FuzzParseSource(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if p, perr := parsePath(filepath.FromSlash(s)); perr != nil || p.text != v.text || strings.Contains(s, "::") || !strings.Contains(s, "/") || strings.HasPrefix(s, "//") {
+		if p, perr := parsePath(nil, filepath.FromSlash(s)); perr != nil || p.text != v.text || strings.Contains(s, "::") || !strings.Contains(s, "/") || strings.HasPrefix(s, "//") {
 			t.Fatalf("the source %q passed as %+v, and is no clean path or holds ::", s, v)
 		}
 	})
@@ -264,12 +264,12 @@ func TestASourceInSlashFormIsTheFolderThisSystemNames(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "book.git")
 	slash := filepath.ToSlash(dir)
-	if v, err := parseSource(slash); err != nil || v.kind != kindPath || v.text != dir {
-		t.Errorf("parseSource(%q) = %+v, %v, want the path %q", slash, v, err, dir)
+	if v, err := parseSource(nil, slash); err != nil || v.kind != kindPath || v.text != dir {
+		t.Errorf("parseSource(nil, %q) = %+v, %v, want the path %q", slash, v, err, dir)
 	}
 	_, rest, _ := strings.Cut(slash, "/")
 	for _, s := range []string{slash + "/../book.git", "//" + rest} {
-		if v, err := parseSource(s); err == nil {
+		if v, err := parseSource(nil, s); err == nil {
 			t.Errorf("the source %q passed as %+v", s, v)
 		}
 	}

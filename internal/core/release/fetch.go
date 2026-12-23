@@ -41,6 +41,9 @@ type Want struct {
 	// used only when its tree has it. With none, the tag's message must state
 	// the fingerprint, and the tree must have that.
 	ContentHash string
+	// Say is laid on the source and the version before a message cuts them,
+	// and hides what the names list holds; nil says them as they are.
+	Say func(word string) string
 	// Field is where the hash was read, as a person finds it: the file and
 	// key, such as "--content-hash". Display only.
 	Field string
@@ -201,6 +204,14 @@ func warn(out *Fetched, list *Withdrawn, version string) {
 	}
 }
 
+// cutSaid is word as a message of this want names it: said first, then cut.
+func (w Want) cutSaid(word string) string {
+	if w.Say != nil {
+		word = w.Say(word)
+	}
+	return clip(word)
+}
+
 // WantForm refuses a hash that is empty or in no form this engine reads,
 // before anything is fetched. Fetch asks it first; Held asks it once the
 // cache holds the release, so a command that only plans asks it itself.
@@ -210,7 +221,7 @@ func WantForm(want Want) error {
 		field = "the content hash"
 	}
 	if want.Source == "" || !semverRE.MatchString(want.Version) {
-		return fmt.Errorf("%s: a release is fetched by its source and a version major.minor.patch, and %q of %q is not one", field, clip(want.Version), clip(want.Source))
+		return fmt.Errorf("%s: a release is fetched by its source and a version major.minor.patch, and %q of %q is not one", field, want.cutSaid(want.Version), want.cutSaid(want.Source))
 	}
 	h := want.ContentHash
 	if h == "" {
@@ -230,9 +241,9 @@ func WantForm(want Want) error {
 // said as it is, with the release named.
 func unready(err error, want Want) error {
 	if errors.Is(err, port.ErrUnavailable) {
-		return &NotReady{What: "git", Msg: "release " + want.Version + " of " + clip(want.Source) + " is fetched by git, and this run has none: not ready", Err: err}
+		return &NotReady{What: "git", Msg: "release " + want.Version + " of " + want.cutSaid(want.Source) + " is fetched by git, and this run has none: not ready", Err: err}
 	}
-	return fmt.Errorf("fetch release %s of %s: %w", want.Version, clip(want.Source), err)
+	return fmt.Errorf("fetch release %s of %s: %w", want.Version, want.cutSaid(want.Source), err)
 }
 
 // verify holds the folder root to every check Fetch names, in order.

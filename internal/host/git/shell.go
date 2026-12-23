@@ -34,12 +34,12 @@ const maxURL = 2048
 // more names of letters, digits and . _ ~ + -, none of them . or .., and no
 // query, fragment or percent sign, so git and the host read the same path. A
 // refusal quotes s only when it may be shown (model.SecretFault).
-func parseURL(s string) (value, error) {
+func parseURL(say func(string) string, s string) (value, error) {
 	bad := func(why string) (value, error) {
 		if fault := model.SecretFault(s); fault != "" {
 			return value{}, fmt.Errorf("%w: %s", errBadURL, notShown(fault))
 		}
-		return value{}, fmt.Errorf("%w: %s %s", errBadURL, strconv.Quote(clip([]byte(s))), why)
+		return value{}, fmt.Errorf("%w: %s %s", errBadURL, strconv.Quote(clip(say, []byte(s))), why)
 	}
 	if len(s) > maxURL {
 		return bad("is longer than " + strconv.Itoa(maxURL) + " bytes")
@@ -108,11 +108,11 @@ func pathRune(r rune) bool { return isAlnum(r) || strings.ContainsRune("._~+-", 
 // backtick or ; reaches the program unchanged. A path that holds a single
 // quote, which would end them, or a control character, or that is no
 // absolute, clean path, is refused.
-func quoted(p string) (string, error) {
+func quoted(say func(string) string, p string) (string, error) {
 	if unquotable(p) {
 		return "", fmt.Errorf("%w: %q", errNoQuote, p)
 	}
-	if _, err := parsePath(p); err != nil {
+	if _, err := parsePath(say, p); err != nil {
 		return "", err
 	}
 	return "'" + p + "'", nil
@@ -127,8 +127,8 @@ func unquotable(p string) bool {
 // helperLine is the credential.helper line of the helper at the checked
 // path: git runs a helper that starts with ! as a shell line, with get
 // after it, and the path is in one pair of single quotes.
-func helperLine(helper string) (value, error) {
-	q, err := quoted(helper)
+func helperLine(say func(string) string, helper string) (value, error) {
+	q, err := quoted(say, helper)
 	if err != nil {
 		return value{}, err
 	}
@@ -144,7 +144,7 @@ func helperOK(line string) bool {
 	if p, ok = strings.CutSuffix(p, "'"); !ok {
 		return false
 	}
-	v, err := helperLine(p)
+	v, err := helperLine(nil, p)
 	return err == nil && v.text == line
 }
 
@@ -175,12 +175,12 @@ func sshOptions(knownHosts string) []string {
 // words with %-tokens and ${} variables, so kh goes to it in double quotes
 // with \, " and % escaped, inside the shell's single quotes; a kh that holds
 // ${, which ssh cannot read as it is, is refused.
-func sshLine(ssh, kh string) (value, error) {
-	q, err := quoted(ssh)
+func sshLine(say func(string) string, ssh, kh string) (value, error) {
+	q, err := quoted(say, ssh)
 	if err != nil {
 		return value{}, err
 	}
-	if _, err := quoted(kh); err != nil {
+	if _, err := quoted(say, kh); err != nil {
 		return value{}, err
 	}
 	if strings.Contains(kh, "${") {
@@ -215,7 +215,7 @@ func sshOK(line string) bool {
 			i++
 			b.WriteByte('%')
 		case kh[i] == '"':
-			v, err := sshLine(ssh, b.String())
+			v, err := sshLine(nil, ssh, b.String())
 			return err == nil && v.text == line
 		default:
 			b.WriteByte(kh[i])

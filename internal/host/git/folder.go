@@ -33,26 +33,26 @@ const treePrefix = "tree-"
 // not a URL, that is a folder holding no .git and no HEAD, so it is no git dir
 // and no work tree, asked for a tag that names a version. A path that is not there is not one, and Fetch refuses it
 // as a git source is refused.
-func versionsFolder(from string, src, tag value) (bool, error) {
+func versionsFolder(say func(string) string, from string, src, tag value) (bool, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
 		return false, nil
 	}
-	if _, err := versionOf(tag); err != nil {
+	if _, err := versionOf(nil, tag); err != nil {
 		// a tag that names no version is a git tag, and git's refusals answer it
 		return false, nil
 	}
-	return folderSource(from, src)
+	return folderSource(say, from, src)
 }
 
 // folderSource says whether the path at src, not a URL, is a folder holding no
 // .git and no HEAD, so a versions folder and no git dir or work tree.
-func folderSource(from string, src value) (bool, error) {
+func folderSource(say func(string) string, from string, src value) (bool, error) {
 	info, err := os.Lstat(src.text)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return false, nil
 	case err != nil:
-		return false, fmt.Errorf("the source %s could not be read: %w", clip([]byte(from)), err)
+		return false, fmt.Errorf("the source %s could not be read: %w", clip(say, []byte(from)), err)
 	case !info.IsDir():
 		return false, nil
 	}
@@ -61,7 +61,7 @@ func folderSource(from string, src value) (bool, error) {
 		case err == nil:
 			return false, nil
 		case !errors.Is(err, fs.ErrNotExist):
-			return false, fmt.Errorf("the source %s could not be read: %w", clip([]byte(from)), err)
+			return false, fmt.Errorf("the source %s could not be read: %w", clip(say, []byte(from)), err)
 		}
 	}
 	return true, nil
@@ -69,13 +69,13 @@ func folderSource(from string, src value) (bool, error) {
 
 // versionOf is the version a tag names, the tag "v" and major.minor.patch as
 // model.ParseReleaseVersion reads it.
-func versionOf(tag value) (string, error) {
+func versionOf(say func(string) string, tag value) (string, error) {
 	v, ok := strings.CutPrefix(tag.text, "v")
 	if !ok {
-		return "", fmt.Errorf("a release of a versions folder is named v and a version major.minor.patch, and %q is not", clip([]byte(tag.text)))
+		return "", fmt.Errorf("a release of a versions folder is named v and a version major.minor.patch, and %q is not", clip(say, []byte(tag.text)))
 	}
 	if _, err := model.ParseReleaseVersion(v); err != nil {
-		return "", fmt.Errorf("a release of a versions folder is named v and a version major.minor.patch, and %q is not", clip([]byte(tag.text)))
+		return "", fmt.Errorf("a release of a versions folder is named v and a version major.minor.patch, and %q is not", clip(say, []byte(tag.text)))
 	}
 	return v, nil
 }
@@ -86,7 +86,7 @@ func (g *Git) treeFolder(src value, version string) (folder, rels string, err er
 	if g.cfg.Releases == "" {
 		return "", "", errors.New("the adapter was made with no releases cache, so nothing can be fetched")
 	}
-	r, err := parsePath(g.cfg.Releases)
+	r, err := parsePath(g.cfg.Say, g.cfg.Releases)
 	if err != nil {
 		return "", "", fmt.Errorf("the releases cache: %w", err)
 	}
@@ -101,7 +101,7 @@ func (g *Git) treeFolder(src value, version string) (folder, rels string, err er
 // when the version's folder is a link; what it holds is copied with no link
 // followed, and each link in it is made again as it is, for the caller to refuse.
 func (g *Git) fetchFolder(_ context.Context, from string, src value, tag value) (_ model.Root, err error) {
-	version, err := versionOf(tag)
+	version, err := versionOf(g.cfg.Say, tag)
 	if err != nil {
 		return "", err
 	}
@@ -111,14 +111,14 @@ func (g *Git) fetchFolder(_ context.Context, from string, src value, tag value) 
 	}
 	switch _, err := os.Lstat(filepath.Join(src.text, "bundle.json")); {
 	case err == nil:
-		return "", fmt.Errorf("%s is itself one release, and a release is named by the path of a versions folder and a version: give the folder that holds %s/", clip([]byte(from)), version)
+		return "", fmt.Errorf("%s is itself one release, and a release is named by the path of a versions folder and a version: give the folder that holds %s/", clip(g.cfg.Say, []byte(from)), version)
 	case !errors.Is(err, fs.ErrNotExist):
 		return "", g.failed("the source "+from+" could not be read", err)
 	}
 	at := filepath.Join(src.text, version)
 	switch info, err := os.Lstat(at); {
 	case errors.Is(err, fs.ErrNotExist):
-		return "", fmt.Errorf("%s holds no folder %s: a versions folder holds one folder for each release, named by its version", clip([]byte(from)), version)
+		return "", fmt.Errorf("%s holds no folder %s: a versions folder holds one folder for each release, named by its version", clip(g.cfg.Say, []byte(from)), version)
 	case err != nil:
 		return "", g.failed("the folder "+at+" could not be read", err)
 	case !info.IsDir():
@@ -145,7 +145,7 @@ func (g *Git) fetchFolder(_ context.Context, from string, src value, tag value) 
 // the releases cache alone, and port.ErrNotFetched when it placed none or the
 // folder is empty.
 func (g *Git) fetchedFolder(from string, src value, tag value) (model.Root, error) {
-	version, err := versionOf(tag)
+	version, err := versionOf(g.cfg.Say, tag)
 	if err != nil {
 		return "", err
 	}
@@ -156,7 +156,7 @@ func (g *Git) fetchedFolder(from string, src value, tag value) (model.Root, erro
 	if there, err := g.filled(folder); err != nil {
 		return "", err
 	} else if !there {
-		return "", fmt.Errorf("%w: the release %s of %s has no folder in the cache", port.ErrNotFetched, version, clip([]byte(from)))
+		return "", fmt.Errorf("%w: the release %s of %s has no folder in the cache", port.ErrNotFetched, version, clip(g.cfg.Say, []byte(from)))
 	}
 	return model.Root(folder), nil
 }
@@ -168,7 +168,7 @@ func placedTree(name string) bool {
 	if !ok {
 		return false
 	}
-	_, err := versionOf(value{text: "v" + v})
+	_, err := versionOf(nil, value{text: "v" + v})
 	return err == nil
 }
 
@@ -177,7 +177,7 @@ func placedTree(name string) bool {
 // not fetched is port.ErrNotFetched, as a tag that is not fetched is, and a
 // source that is not one is never answered here.
 func (g *Git) cachedFolder(from string, src value, tag value) (model.Root, bool, error) {
-	folder, err := versionsFolder(from, src, tag)
+	folder, err := versionsFolder(g.cfg.Say, from, src, tag)
 	if err != nil || !folder {
 		return "", false, err
 	}
@@ -191,7 +191,7 @@ func (g *Git) cachedFolder(from string, src value, tag value) (model.Root, bool,
 // fetchedFolderSource is fetchFolder for a source that is a versions folder,
 // and false for any other, which the git transport fetches.
 func (g *Git) fetchedFolderSource(ctx context.Context, from string, src value, tag value) (model.Root, bool, error) {
-	folder, err := versionsFolder(from, src, tag)
+	folder, err := versionsFolder(g.cfg.Say, from, src, tag)
 	if err != nil || !folder {
 		return "", false, err
 	}

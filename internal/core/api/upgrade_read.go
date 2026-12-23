@@ -196,7 +196,13 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 		return upgradeSource{}, ctx.Err()
 	}
 	if refused, ok := errors.AsType[*release.Refused](err); ok {
-		return upgradeSource{}, refusedOver(refused, advise(r.maintainer("to mend "+release.WithdrawnPath)), "the withdrawn list of %s is refused: %s", r.l.Pin.Rulebook, refused.Msg)
+		msg := refused.Msg
+		if say := r.ask.Releases.Say; say != nil {
+			if said, whole := refused.Masked(say); whole {
+				msg = said
+			}
+		}
+		return upgradeSource{}, refusedOver(refused, advise(r.maintainer("to mend "+release.WithdrawnPath)), "the withdrawn list of %s is refused: %s", r.l.Pin.Rulebook, msg)
 	}
 	if newer, ok := errors.AsType[*release.NotReady](err); ok {
 		return upgradeSource{}, notReadyUpgrade(advise("install a gragas that reads this list "+againLine), "the withdrawn list of %s: %s", r.l.Pin.Rulebook, newer.Msg)

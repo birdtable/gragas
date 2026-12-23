@@ -48,6 +48,10 @@ const deadline = 10 * time.Second
 // Config is what the adapter is made from. Every field comes from config,
 // never from a literal and never from the environment directly.
 type Config struct {
+	// Say hides what the names list holds in a word that an error or a note of
+	// Versions cuts, before it is cut; nil says it as it is. No version, path,
+	// commit or file the adapter answers goes through it.
+	Say func(word string) string
 	// Git is the absolute path the settings file gives programs.git, "" when
 	// it names none.
 	Git string

@@ -447,7 +447,7 @@ func (k kitSession) ContractSARIF(_ context.Context, file string, got model.Cont
 
 // ContractFields lists one entity's fields with their versions.
 func (k kitSession) ContractFields(_ context.Context, entity string) (model.ContractFields, error) {
-	got, err := coreapi.ContractFields(k.s.p.World, entity)
+	got, err := coreapi.ContractFields(k.s.p.World, k.s.p.Config.NamesFile, entity)
 	if err != nil {
 		return got, fmt.Errorf("contract fields: %w", err)
 	}

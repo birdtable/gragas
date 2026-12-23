@@ -41,7 +41,7 @@ func TestANameAskedForByAnAddressIsNotShown(t *testing.T) {
 		says["plugin approve --digest"] = refusedWith(nil, err)
 
 		w.SeedAssets(map[string]string{path.Join(contract.SchemaDir, "v2", "entity-rule.schema.json"): "{}"})
-		got, err := coreapi.ContractFields(w.Ports(), word)
+		got, err := coreapi.ContractFields(w.Ports(), "", word)
 		if err != nil || got.Usage == "" || got.Entity != want {
 			t.Errorf("contract fields of %s: %+v, %v, want a usage of the entity %s", word, got, err, want)
 		}

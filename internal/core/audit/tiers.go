@@ -297,7 +297,7 @@ func (t *tierRun) landRuns(rule, key, runs string, line int) {
 	case slices.Contains(tierNames(t.in.Tiers), runs):
 		why = ", a tier the land job does not call: it runs " + strings.Join(t.in.Tiers.Land.Calls, " then ")
 	}
-	t.add(rule, key+" "+short(runs), line, "the landing runs "+short(runs)+why)
+	t.add(rule, key+" "+t.quoted(runs), line, "the landing runs "+t.quoted(runs)+why)
 }
 
 // landEntry is all an entry of deps or cmds names to run, its task and its command, those under defer too, "" alone
@@ -488,11 +488,11 @@ func (t *tierRun) tier(tier Tier) {
 		}
 		if c.skip != "" {
 			t.add(t.in.Tiers.Rules.Runs, tier.Name+" member "+c.skip, c.line,
-				"a member of "+tier.Name+" is not run by go-task on every host, or its failure does not fail the tier ("+c.skip+"): "+short(c.text))
+				"a member of "+tier.Name+" is not run by go-task on every host, or its failure does not fail the tier ("+c.skip+"): "+t.quoted(c.text))
 			continue
 		}
 		if hasBackground(c.text) {
-			t.add(t.in.Tiers.Rules.Background, tier.Name+" &", c.line, "a member of "+tier.Name+" runs a command in the background with &: "+short(c.text))
+			t.add(t.in.Tiers.Rules.Background, tier.Name+" &", c.line, "a member of "+tier.Name+" runs a command in the background with &: "+t.quoted(c.text))
 		}
 		t.canFail(tier, c)
 	}
@@ -748,6 +748,14 @@ func (t *tierRun) said(text string) string {
 		text = t.in.Say(text)
 	}
 	return short(text)
+}
+
+// quoted is said for a sentence that must name the text: where it is not quoted, the words that say so.
+func (t *tierRun) quoted(text string) string {
+	if said := t.said(text); said != "" || text == "" {
+		return said
+	}
+	return "(not shown: it may hold a login)"
 }
 
 // addAt is add with the file named, for a finding that is not in the Taskfile.

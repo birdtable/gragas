@@ -35,7 +35,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 	if !ok {
 		return code
 	}
-	plan, err := coreapi.PlanReleaseTag(ctx, world, coreapi.TagAsk{Root: root, Folder: folder})
+	plan, err := coreapi.PlanReleaseTag(ctx, world, coreapi.TagAsk{Root: root, Folder: folder, Say: s.releases(false, "").Say})
 	if err != nil {
 		return s.tagFailed(err)
 	}

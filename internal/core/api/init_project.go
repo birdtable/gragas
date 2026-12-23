@@ -37,6 +37,9 @@ type ProjectInit struct {
 	Wiring model.ProjectWiring
 	// replaced is the pin the plan replaces, nil when there is none.
 	replaced *model.Pin
+	// say hides what the names list holds in the drawn form of a line that cuts
+	// a word; nil draws it as it is. Nothing written or digested goes through it.
+	say func(string) string
 	// kept says the project has the pin this form says, of a built release and
 	// with no lock: it stays as it is, and the files beside it are made.
 	kept bool
@@ -191,6 +194,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
+		f.say = say
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command)

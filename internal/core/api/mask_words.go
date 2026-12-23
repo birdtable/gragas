@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -18,6 +19,25 @@ func MaskWords(owned port.Owned, namesFile string) (func(string) string, error) 
 		return nil, unread
 	}
 	return names.Mask, nil
+}
+
+// wordUnread stands for a word a message would name where the list that would
+// hide its names cannot be read.
+const wordUnread = "(not shown: the names list cannot be read)"
+
+// SayBeforeCut is MaskWords for a word a message cuts to a length: it is laid
+// on the whole word before the cut, so a listed name of several words is found
+// whole. The list is read once, at the first word said, and where it cannot be
+// read every word is hidden. The answer goes into the text of a message alone.
+func SayBeforeCut(owned port.Owned, namesFile string) func(string) string {
+	read := sync.OnceValue(func() func(string) string {
+		mask, err := MaskWords(owned, namesFile)
+		if err != nil {
+			return func(string) string { return wordUnread }
+		}
+		return mask
+	})
+	return func(word string) string { return read()(word) }
 }
 
 // MaskSentences is MaskWords for the sentences a run ends on, which quote words

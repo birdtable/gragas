@@ -69,6 +69,7 @@ func OpenNext(err error) string {
 // not the error. namesFile, when not empty, turns the names check on. No
 // parent or import is read, so each pin is a not-fetched notice.
 func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile string) (model.Validation, error) {
+	// no cache, so no release is read and there is no cut word to hide: no Say
 	return ValidateReleased(ctx, p, root, namesFile, Releases{})
 }
 

@@ -28,6 +28,9 @@ import (
 type TagAsk struct {
 	Root   model.Root
 	Folder string
+	// Say hides what the names list holds in a refusal before its words are
+	// cut; nil hides logins alone. The plan does not go through it.
+	Say func(word string) string
 }
 
 // TagPlan is a release folder read for its tag: the repository, the
@@ -82,7 +85,7 @@ func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, err
 	}
 	plan, err := release.PlanTag(typedTree{Tree: p.Tree, dir: ask.Folder}, folder, walked)
 	if err != nil {
-		return TagPlan{}, tagRefusal(err)
+		return TagPlan{}, tagRefusal(err, ask.Say)
 	}
 	tags, err := p.History.Tags(ctx, ask.Root)
 	if err != nil {
@@ -144,9 +147,17 @@ func tagThere(tag string) error {
 // tagRefusal is release.PlanTag's refusal as the run ends on it: refused for
 // a folder that is not a release or that changed while it was read, not ready
 // for one of a contract this engine does not read.
-func tagRefusal(err error) error {
+func tagRefusal(err error, say func(word string) string) error {
+	mask := loginsSaid
+	if say != nil {
+		mask = func(text string) (string, bool) {
+			said, _ := loginsSaid(text)
+			said = say(said)
+			return said, said != text
+		}
+	}
 	if r, ok := errors.AsType[*release.Refused](err); ok {
-		r = refusedSaid(r, loginsSaid)
+		r = refusedSaid(r, mask)
 		if r.Cause == release.FileChanged {
 			return &release.Refusal{Msg: r.Msg, Hint: "run this again when nothing writes to the folder", Advice: true}
 		}

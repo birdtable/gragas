@@ -119,7 +119,15 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
 	if f.replaced != nil {
-		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedLines(f.replaced)...)
+		// the true lines are raw, so the plan is one plan under every list;
+		// the pin's line has a drawn form too, said before its source is cut
+		at := len(pl.Sections[0].Lines)
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedLines(f.replaced, nil)...)
+		if f.say != nil {
+			shown := make([]string, at+1)
+			shown[at] = replacedLines(f.replaced, f.say)[0]
+			pl.Sections[0].Shown = &model.Section{Lines: shown}
+		}
 	}
 	if f.kept {
 		made := lockPath()

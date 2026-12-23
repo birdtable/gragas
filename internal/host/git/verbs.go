@@ -31,7 +31,7 @@ const (
 
 // slotURL is a host source's URL.
 func slotURL() gitrun.Kind {
-	return gitrun.NewKind("url", func(s string) error { _, err := parseURL(s); return err }, nil)
+	return gitrun.NewKind("url", func(s string) error { _, err := parseURL(nil, s); return err }, nil)
 }
 
 // slotHelper is the credential helper the settings name.

@@ -21,6 +21,8 @@ type ChainAsk struct {
 	Fetch bool
 	// Again is the line that reads the parent again, "" for the caller's.
 	Again string
+	// Say is as in Releases.
+	Say func(word string) string
 }
 
 // ResolveChain is the effective rulebook of the rulebook at root: a rulebook

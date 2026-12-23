@@ -33,10 +33,10 @@ type renderingAsk struct {
 	nested project.Nested
 }
 
-func rulebookRenderings(ctx context.Context, p port.Ports, ask CheckAsk, names *format.Names) ([]model.GateFinding, []model.Notice, error) {
+func rulebookRenderings(ctx context.Context, p port.Ports, ask CheckAsk, names *format.Names, say func(string) string) ([]model.GateFinding, []model.Notice, error) {
 	return renderingFindings(ctx, p, renderingAsk{root: ask.Root, open: ask.OpenHistory, names: names, line: ask.Line,
 		docs: docsAsk{Here: ask.Root, NamesFile: ask.NamesFile,
-			releases: Releases{Cache: ask.Cache, Contracts: ask.Contracts}, contracts: ask.Contracts}})
+			releases: Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say}, contracts: ask.Contracts}})
 }
 
 // addRenderings adds to out what the project's exports hold: the findings, and

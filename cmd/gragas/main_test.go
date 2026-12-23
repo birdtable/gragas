@@ -174,7 +174,7 @@ func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 	}
 	var cfg config.Config
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	h, err := historyFor(cfg)("dry-run")
+	h, err := historyFor(cfg, nil)("dry-run")
 	if err != nil {
 		t.Fatalf("historyFor = %v", err)
 	}
@@ -189,7 +189,7 @@ func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 // Planted failure: a LookPath fallback, which would answer a port here.
 func TestHistoryForWithNoGitInTheSettingsIsErrNoGit(t *testing.T) {
 	t.Parallel()
-	if h, err := historyFor(config.Config{})("dry-run"); !errors.Is(err, root.ErrNoGit) || h != nil {
+	if h, err := historyFor(config.Config{}, nil)("dry-run"); !errors.Is(err, root.ErrNoGit) || h != nil {
 		t.Errorf("historyFor = %v, %v; want root.ErrNoGit", h, err)
 	}
 }
@@ -216,7 +216,7 @@ func TestARelativeHomeGivesGitNoAccountConfig(t *testing.T) {
 	t.Setenv(config.HomeVar, "planted")
 	var cfg config.Config
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	h, err := historyFor(cfg)("dry-run")
+	h, err := historyFor(cfg, nil)("dry-run")
 	if err != nil {
 		t.Fatalf("historyFor = %v", err)
 	}

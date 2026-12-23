@@ -61,11 +61,11 @@ func tipOf(v verb) verb {
 // owner points it elsewhere, is read there; that owner could change the
 // file itself as well.
 func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, err error) {
-	src, err := parseSource(from)
+	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
 		return model.TipFile{}, err
 	}
-	if err := checkPath(path); err != nil {
+	if err := checkPath(g.cfg.Say, path); err != nil {
 		return model.TipFile{}, err
 	}
 	fetch, vals, reach := g.transport(ctx, src)
@@ -75,7 +75,7 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 	if g.cfg.Releases == "" {
 		return model.TipFile{}, errors.New("the adapter was made with no releases cache, so nothing can be fetched")
 	}
-	rels, err := parsePath(g.cfg.Releases)
+	rels, err := parsePath(g.cfg.Say, g.cfg.Releases)
 	if err != nil {
 		return model.TipFile{}, fmt.Errorf("the releases cache: %w", err)
 	}
@@ -122,7 +122,7 @@ func (g *Git) tipAnswer(ctx context.Context, repo, path, from string, reach erro
 	}
 	if _, ok := errors.AsType[*Missing](err); ok {
 		return model.TipFile{}, errors.Join(reach,
-			fmt.Errorf("%w: %s could not be reached, and the cache kept no tip of it", port.ErrNotFetched, clip([]byte(from))))
+			fmt.Errorf("%w: %s could not be reached, and the cache kept no tip of it", port.ErrNotFetched, clip(g.cfg.Say, []byte(from))))
 	}
 	if err != nil && errors.Is(err, fs.ErrNotExist) && f.Commit != "" {
 		return model.TipFile{Commit: f.Commit, Cached: true}, errors.Join(reach, err)
@@ -172,7 +172,7 @@ func (g *Git) tipRead(ctx context.Context, repo, path string) (model.TipFile, er
 	if !found || files[i].link || files[i].gitlink {
 		// the commit is named beside the error, so a read at a kept tip can
 		// say which tip held no file
-		return model.TipFile{Commit: commit.text}, fmt.Errorf("%q is no file at the tip %s: %w", clip([]byte(path)), commit.text, fs.ErrNotExist)
+		return model.TipFile{Commit: commit.text}, fmt.Errorf("%q is no file at the tip %s: %w", clip(g.cfg.Say, []byte(path)), commit.text, fs.ErrNotExist)
 	}
 	e := files[i]
 	if e.size > maxListing {

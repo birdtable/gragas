@@ -155,7 +155,7 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 		Plugins: fake.Plugins, Steps: fake.Steps, Sandbox: folderSandbox{dir: t.TempDir()},
 		FileJournal: p.FileJournal, Clock: p.Clock, Tree: p.Tree, Writer: p.Writer,
 		Root: root, Command: "check", Engine: "v0.0.0-test",
-		OpenHistory: func() (port.History, error) { return historyFor(cfg)("check") },
+		OpenHistory: func() (port.History, error) { return historyFor(cfg, nil)("check") },
 	}
 	checked, err := coreapi.CheckProjectAt(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectAsk{
 		Readers: coreapi.LoadReaders(p.Assets), Today: func() string { return "2026-11-22" }, Plugins: plugins,

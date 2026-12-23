@@ -324,3 +324,39 @@ func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOthe
 		t.Errorf("a format 1 file is %q; want it written again as format 2 with the parent's list", now)
 	}
 }
+
+// TestTheFetchPlanOfAChangedCopySaysNoPartOfAListedName: the plan that finds
+// the cached parent is not the release the pin holds names its source with a
+// listed name hidden before it is cut, and shows no word of it under a list that
+// cannot be read.
+// Risk: a listed name is shown in part.
+func TestTheFetchPlanOfAChangedCopySaysNoPartOfAListedName(t *testing.T) {
+	t.Parallel()
+	source := strings.Repeat("x", 72) + " zorb quux"
+	tag, _ := parentRelease(standIn(t))
+	hide := func(s string) string { return strings.ReplaceAll(s, "zorb quux", "<name>") }
+	unread := func(string) string { return "(not shown: the names list cannot be read)" }
+	for _, c := range []struct {
+		say   func(string) string
+		holds string
+	}{{hide, "<name>"}, {nil, "zorb..."}, {unread, "(not shown: the names list cannot be read)"}} {
+		w, root := completed(t)
+		w.SeedRelease(source, parentTag, tag)
+		// fetched and held under the pin's hash, which then changes
+		pinTo := func(hash string) {
+			identity := strings.Replace(overlayIdentity(hash), "  version: 0.9.0\n", "  version: 0.9.0\n  source: "+source+"\n", 1)
+			w.Seed("book", map[string]string{"rulebook.yaml": identity})
+		}
+		pinTo(standInHash(t))
+		if _, err := coreapi.FetchParent(t.Context(), w.Ports(), root, parentReleases(w), coreapi.FetchAsk{}); err != nil {
+			t.Fatal(err)
+		}
+		pinTo(porttest.TreeSum(map[string]string{"other": "tree"}))
+		rs := parentReleases(w)
+		rs.Say = c.say
+		plan, err := coreapi.FetchParentPlan(t.Context(), w.Ports(), root, rs, coreapi.FetchAsk{})
+		if err != nil || plan.State != model.FetchChanged || !strings.Contains(plan.Why, c.holds) || c.say != nil && strings.Contains(plan.Why, "zorb") {
+			t.Errorf("want %q in %+v, %v", c.holds, plan, err)
+		}
+	}
+}

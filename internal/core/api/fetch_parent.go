@@ -48,6 +48,11 @@ func fetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Rele
 		out.State = model.FetchMissing
 	case refused && r.Cause != release.HashEmpty && r.Cause != release.HashForm && r.Cause != release.Outside:
 		out.State, out.Why = model.FetchChanged, fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg)
+		// the same sentence as readPinned said it, its words hidden before
+		// they were cut
+		if said, ok := errors.AsType[*ParentError](err); ok {
+			out.Why = said.Why
+		}
 	default:
 		return model.Fetch{}, fetchSaid(p.Owned, ask.NamesFile, fetchRefusal(err, pin))
 	}
