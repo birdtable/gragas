@@ -590,10 +590,14 @@ rules:
     retired: nothing owed
   - id: web.testing.4
     status: proposed
-    # The config fixes one locale, zone and scale, and no test takes a
-    # screenshot of its own, so the only picture is the runner's of a failure,
-    # which hides the caret by the browser driver's default. Not held: its
-    # clock, animation and fonts.
+    # The config fixes one locale, zone and scale, and one setup of every
+    # browser project (standalone/test/preset-setup.ts) starts the clock at one
+    # instant, asks for reduced motion and loads the product's fonts
+    # (core/test/preset.test.tsx). No test takes a screenshot of its own, so the
+    # only picture is the runner's of a failure, which hides the caret by the
+    # browser driver's default. Not held: a test that asks for motion back, or
+    # fakes or restores the clock itself, and text no token gives a family,
+    # drawn in the machine's own font.
     check: explorer/test/web-rules.test.ts
   - id: web.testing.5
     status: active
