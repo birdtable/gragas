@@ -59,34 +59,62 @@ func TestEverySystemOfThePerSystemLegsIsCoveredByAnEngineRow(t *testing.T) {
 	}
 }
 
+// cgoLeg is gate/cgo-system.sh asked by one leg that calls it.
+func cgoLeg(t *testing.T, leg string) *exec.Cmd {
+	t.Helper()
+	switch leg {
+	case "cross":
+		return exec.CommandContext(t.Context(), "sh", "gate/cgo-system.sh", "cross")
+	case "licences":
+		return exec.CommandContext(t.Context(), "sh", "gate/cgo-system.sh", "licences")
+	case "vet":
+		return exec.CommandContext(t.Context(), "sh", "gate/cgo-system.sh", "vet")
+	case "vuln":
+		return exec.CommandContext(t.Context(), "sh", "gate/cgo-system.sh", "vuln")
+	}
+	t.Fatalf("no leg %s", leg)
+	return nil
+}
+
 // TestACgoLegRunsOnTheHostAndNamesTheRowForAForeignSystemAndIsRedForAnUncovered
-// runs gate/cgo-system.sh with a planted host: the host's system runs, a
-// covered foreign one is skipped with its engine row named, and one no row
-// covers is red.
+// runs gate/cgo-system.sh with a planted host, for each leg that calls it: the
+// host's system runs, a covered foreign one is skipped with its engine row
+// named, one no row covers is red, and on a host no row covers the skip says
+// the leg is not run. No host with a row is ever told that.
 func TestACgoLegRunsOnTheHostAndNamesTheRowForAForeignSystemAndIsRedForAnUncovered(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		system, out, stderr string
-		red                 bool
-	}{
-		{"linux/amd64", "run", "", false},
-		{"darwin/arm64", "skip", "engine row darwin_arm64", false},
-		{"plan9/mips", "", "no row of gate/cgo-covered.txt covers it", true},
-	} {
-		cmd := exec.CommandContext(t.Context(), "sh", "gate/cgo-system.sh", "vet")
-		cmd.Dir = ".."
-		cmd.Env = append(configtest.Inherited(), "CGO_HOST_SYSTEM=linux/amd64", "CGO_SYSTEM="+c.system)
-		var stderr strings.Builder
-		cmd.Stderr = &stderr
-		out, err := cmd.Output()
-		if (err != nil) != c.red {
-			t.Errorf("%s: error %v, want red %v", c.system, err, c.red)
-		}
-		if strings.TrimSpace(string(out)) != c.out {
-			t.Errorf("%s: printed %q, want %q", c.system, out, c.out)
-		}
-		if !strings.Contains(stderr.String(), c.stderr) {
-			t.Errorf("%s: said %q, want %q in it", c.system, stderr.String(), c.stderr)
+	type planted struct {
+		host, system, out, stderr string
+		red, notRun               bool
+	}
+	cases := []planted{
+		{"linux/amd64", "darwin/arm64", "skip", "engine row darwin_arm64", false, false},
+		{"linux/amd64", "plan9/mips", "", "no row of gate/cgo-covered.txt covers it", true, false},
+		{"plan9/mips", "linux/amd64", "skip", "not run:", false, true},
+	}
+	for system := range coveredRows(t) {
+		cases = append(cases, planted{system, system, "run", "", false, false})
+	}
+	for _, leg := range []string{"cross", "licences", "vet", "vuln"} {
+		for _, c := range cases {
+			cmd := cgoLeg(t, leg)
+			cmd.Dir = ".."
+			cmd.Env = append(configtest.Inherited(), "CGO_HOST_SYSTEM="+c.host, "CGO_SYSTEM="+c.system)
+			var stderr strings.Builder
+			cmd.Stderr = &stderr
+			out, err := cmd.Output()
+			if (err != nil) != c.red {
+				t.Errorf("%s: %s on %s: error %v, want red %v\n%s", leg, c.system, c.host, err, c.red, stderr.String())
+			}
+			if got := strings.TrimSpace(string(out)); got != c.out {
+				t.Errorf("%s: %s on %s: printed %q, want %q", leg, c.system, c.host, got, c.out)
+			}
+			if !strings.Contains(stderr.String(), c.stderr) {
+				t.Errorf("%s: %s on %s: said %q, want %q in it", leg, c.system, c.host, stderr.String(), c.stderr)
+			}
+			if strings.Contains(stderr.String(), leg+": not run:") != c.notRun {
+				t.Errorf("%s: %s on %s: said %q, want a not run line %v", leg, c.system, c.host, stderr.String(), c.notRun)
+			}
 		}
 	}
 }
