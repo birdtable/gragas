@@ -1,0 +1,38 @@
+# A trial, on this branch alone, which never lands. It runs on Windows, by name, the rows of the
+# folder lock and of the file journal, and those of a check that waits for another run or rolls
+# back the run of a read that ended. It holds no secret and can write nothing.
+name: lock-rows-windows
+on:
+  push:
+    branches: [start/v061-lock-rows-2]
+permissions:
+  contents: read
+jobs:
+  rows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: go1.27.5
+      GOWORK: "off"
+      GOFLAGS: -mod=readonly
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - name: the lock and the file journal of this system
+        shell: bash
+        run: >-
+          go test -count=1 -v
+          -run '^Test(TheLockAdapterPassesTheLockSuite|AWriteUnderTheLock|AHeldLock|ALock|AStateFolderThatCannotBeMade|TheStartTimeIsReadBack|TheHelperRunsOnlyWhenRerun|Wait|TheFileJournal|RunsOfARootWithNoJournal|AFileJournal)'
+          ./internal/host/fs
+      - name: a check beside another run
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: >-
+          go test -count=1 -v
+          -run '^Test(AKilledRead|ACheckWaits|ACheckLeaves|TheWaitIsTheCommands|AReadingCommandPasses|ARewriteOverARun|ProveApplyOverAReads|ProveApplyAndCacheClearWait|AProveDryRunWaits|TheContractFixtureWaits|ARunThatCannotBeRolledBack|TwoChecksOfThreeReads|AReadWhoseNameIsHeld|AReadWaitsForALiveRead)'
+          ./internal/core/api
