@@ -195,9 +195,9 @@ type conditioned struct {
 }
 
 // entryTexts are the command texts that git runs at the entry w names in data,
-// and apart from them those it runs only under a condition. A package script
-// and a task are started by nothing, so an entry there is a fault. A workflow
-// is jobTexts' to read.
+// and apart from them those it runs only under a condition. A task and a
+// package script are started by nothing, so an entry there is a fault, but for
+// the root's prepare, which an install runs. A workflow is jobTexts' to read.
 func entryTexts(w model.HeldWired, data []byte) (hookReading, error) {
 	var r hookReading
 	switch kindOfWired(w.File) {
@@ -208,14 +208,7 @@ func entryTexts(w model.HeldWired, data []byte) (hookReading, error) {
 		r.texts = []string{string(data)}
 		return r, nil
 	case wiredPackage:
-		scripts, err := packageScripts(w.File, data)
-		if err != nil {
-			return r, err
-		}
-		if _, ok := scripts[w.Name]; !ok {
-			return r, fmt.Errorf("%s has no script %s", w.File, w.Name)
-		}
-		return r, notStarted("script", w)
+		return packageEntry(w, data)
 	case wiredTaskfile, wiredLefthook:
 	case wiredWorkflow, wiredUnknown:
 		return r, fmt.Errorf("%s is no file gragas reads wiring in", w.File)
@@ -248,6 +241,24 @@ func entryTexts(w model.HeldWired, data []byte) (hookReading, error) {
 	if m, ok := entry.(*ordered.Map); ok {
 		r.group(m, "", false)
 	}
+	return r, nil
+}
+
+// packageEntry is entryTexts of a package.json's script.
+func packageEntry(w model.HeldWired, data []byte) (hookReading, error) {
+	var r hookReading
+	scripts, err := packageScripts(w.File, data)
+	if err != nil {
+		return r, err
+	}
+	text, ok := scripts[w.Name]
+	switch {
+	case !ok:
+		return r, fmt.Errorf("%s has no script %s", w.File, w.Name)
+	case w.File != packageJSON || w.Name != "prepare":
+		return r, notStarted("script", w)
+	}
+	r.texts = []string{text}
 	return r, nil
 }
 

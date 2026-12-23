@@ -1,0 +1,140 @@
+package project_test
+
+import (
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// shapeFlow is a workflow whose one job, of the id job, runs the command.
+func shapeFlow(job, run string) string {
+	return "on: [push, pull_request]\njobs:\n  " + job + ":\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: " + run + "\n"
+}
+
+// TestTheShapesAProjectWiresItsChecksInHold: each way a project's own checks
+// are commonly wired holds its rule, and stops holding it when any one of its
+// places lets the command fail and passes.
+// Risk: a change to the reading that drops a shape projects write today.
+func TestTheShapesAProjectWiresItsChecksInHold(t *testing.T) {
+	t.Parallel()
+	const (
+		hook   = ".githooks/pre-push"
+		lef    = "lefthook.yml"
+		flow   = ".github/workflows/ci.yml"
+		gateSh = "./scripts/gate.sh"
+	)
+	entry := func(command, file, name string) model.HeldCheck {
+		return model.HeldCheck{Rule: "a.b.1", Command: command, Wired: model.HeldWired{File: file, Name: name}}
+	}
+	for name, c := range map[string]struct {
+		files  map[string]string
+		checks []model.HeldCheck
+		// follows is a text of the script the command calls, where it calls one
+		follows string
+	}{
+		"one command in a hook and in a job": {
+			files:   map[string]string{lef: "pre-commit:\n  commands:\n    gate:\n      run: npm run gate\n", flow: shapeFlow("gate", "npm run gate"), "package.json": `{"scripts": {"gate": "node gate.js"}}`},
+			checks:  []model.HeldCheck{entry("npm run gate", lef, "pre-commit"), entry("npm run gate", flow, "gate")},
+			follows: "node gate.js",
+		},
+		"a job of lefthook before a push": {
+			files:   map[string]string{lef: "pre-push:\n  jobs:\n    - run: npm run gate\n", "package.json": `{"scripts": {"gate": "node gate.js"}}`},
+			checks:  []model.HeldCheck{entry("npm run gate", lef, "pre-push")},
+			follows: "node gate.js",
+		},
+		"a hook that hands on to a script of the package": {
+			files:   map[string]string{hook: "#!/bin/sh\nnpm run gate\n", "package.json": `{"scripts": {"gate": "node gate.js"}}`},
+			checks:  []model.HeldCheck{entry("npm run gate", hook, "")},
+			follows: "node gate.js",
+		},
+		"a control script that a job calls": {
+			files:   map[string]string{flow: shapeFlow("controls", "npm run controls"), "package.json": `{"scripts": {"controls": "node expiry.js"}}`},
+			checks:  []model.HeldCheck{entry("npm run controls", flow, "controls")},
+			follows: "node expiry.js",
+		},
+		"a tool and its subcommand in a job": {
+			files:  map[string]string{flow: shapeFlow("sg", "scanner scan")},
+			checks: []model.HeldCheck{entry("scanner scan", flow, "sg")},
+		},
+		"a job that runs the tests": {
+			files:   map[string]string{flow: shapeFlow("tests", "npm run tests"), "package.json": `{"scripts": {"tests": "node run-tests.js"}}`},
+			checks:  []model.HeldCheck{entry("npm run tests", flow, "tests")},
+			follows: "node run-tests.js",
+		},
+		"one gate script, fast in the hook and full in a job": {
+			files:  map[string]string{hook: "#!/bin/sh\n" + gateSh + " fast\n", flow: shapeFlow("full", gateSh+" full")},
+			checks: []model.HeldCheck{entry(gateSh+" fast", hook, ""), entry(gateSh+" full", flow, "full")},
+		},
+		"a fast gate before a push, in a strict shell": {
+			files:  map[string]string{hook: "#!/usr/bin/env bash\nset -euo pipefail\n" + gateSh + " fast\necho pushed\n"},
+			checks: []model.HeldCheck{entry(gateSh+" fast", hook, "")},
+		},
+	} {
+		judge := func(files map[string]string) project.HeldVerdict {
+			return project.JudgeHeld(heldFiles(files), c.checks, func(string) project.Seat { return project.Seat{} })
+		}
+		if got := judge(c.files); len(got.Faults) != 0 || !slices.Equal(got.Held, []string{"a.b.1"}) {
+			t.Errorf("%s: %+v, want the rule held", name, got)
+		}
+		for _, h := range c.checks {
+			broken := maps.Clone(c.files)
+			broken[h.Wired.File] = strings.Replace(broken[h.Wired.File], h.Command, h.Command+" || true", 1)
+			if got := judge(broken); len(got.Held) != 0 || len(got.Faults) != 1 {
+				t.Errorf("%s, %s letting it fail: %+v, want one fault and no rule held", name, h.Wired.File, got)
+			}
+		}
+		if c.follows == "" {
+			continue
+		}
+		read, err := project.ReadHeld(heldFiles(c.files), c.checks[0])
+		if err != nil || !slices.Equal(read.Followed, []string{c.follows}) {
+			t.Errorf("%s: followed %q, %v; want %q", name, read.Followed, err, c.follows)
+		}
+		broken := maps.Clone(c.files)
+		broken["package.json"] = strings.Replace(broken["package.json"], c.follows, c.follows+" || true", 1)
+		if got := judge(broken); len(got.Held) != 0 {
+			t.Errorf("%s, its script letting it fail: %+v, want no rule held", name, got)
+		}
+	}
+}
+
+// TestThePrepareScriptIsAStartForAnEntryThatNamesIt: the root package.json's
+// prepare holds an entry that names it, where its failing counts on the line.
+// Risk: a rule counted as held by a script nothing starts, or by one that
+// passes when the command fails.
+func TestThePrepareScriptIsAStartForAnEntryThatNamesIt(t *testing.T) {
+	t.Parallel()
+	const command = "npm run hooks"
+	pkg := func(file, name, line string) map[string]string {
+		scripts := `{"scripts": {"hooks": "node hooks.js", "` + name + `": "` + line + `"}}`
+		return map[string]string{"package.json": `{"scripts": {"hooks": "node hooks.js"}}`, file: scripts}
+	}
+	for _, c := range []struct{ name, file, script, line, fault string }{
+		{"the command", "package.json", "prepare", command, ""},
+		{"after another command", "package.json", "prepare", "node first.js && " + command, "start of a line"},
+		{"before a command that must pass too", "package.json", "prepare", command + " && node last.js", ""},
+		{"a failing that is passed over", "package.json", "prepare", command + " || true", "hides its failing"},
+		{"a later command after ;", "package.json", "prepare", command + "; node last.js", "hides its failing"},
+		{"a later command after ; and exit", "package.json", "prepare", command + "; exit 0", "hides its failing"},
+		{"a pipe", "package.json", "prepare", command + " | tee log", "hides its failing"},
+		{"in the background", "package.json", "prepare", command + " &", "hides its failing"},
+		{"under if", "package.json", "prepare", "if [ -d .git ]; then " + command + "; fi", "does not run"},
+		{"after a command that may fail", "package.json", "prepare", "node first.js || " + command, "does not run"},
+		{"another script", "package.json", "postinstall", command, "nothing starts script postinstall"},
+		{"the script before it", "package.json", "preprepare", command, "nothing starts script preprepare"},
+		{"below the root", "web/package.json", "prepare", command, "nothing starts script prepare"},
+	} {
+		h := model.HeldCheck{Rule: "a.b.1", Command: command, Wired: model.HeldWired{File: c.file, Name: c.script}}
+		got := project.JudgeHeld(heldFiles(pkg(c.file, c.script, c.line)), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		switch {
+		case c.fault == "" && (len(got.Faults) != 0 || !slices.Equal(got.Held, []string{"a.b.1"})):
+			t.Errorf("%s: %+v, want the rule held", c.name, got)
+		case c.fault != "" && (len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, c.fault)):
+			t.Errorf("%s: %+v, want the fault %q", c.name, got, c.fault)
+		}
+	}
+}

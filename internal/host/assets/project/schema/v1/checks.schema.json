@@ -22,7 +22,7 @@
             "additionalProperties": false,
             "required": ["file"],
             "properties": {
-              "file": {"type": "string", "minLength": 1, "description": "The file that runs the command: a lefthook file or a hook script in .husky or .githooks, at the root, or a workflow in the root's .github/workflows. A package.json or a Taskfile is read, and holds nothing, since nothing starts what it names."},
+              "file": {"type": "string", "minLength": 1, "description": "The file that runs the command: a lefthook file or a hook script in .husky or .githooks, at the root, a workflow in the root's .github/workflows, or the root's package.json for its prepare script. Any other script of a package.json, and a Taskfile, is read and holds nothing, since nothing starts what it names."},
               "name": {"type": "string", "minLength": 1, "description": "The hook in a lefthook file, the job in a workflow (by its id), or the script or task in a package.json or a Taskfile; a hook script has none."}
             }
           }
