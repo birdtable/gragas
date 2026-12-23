@@ -39,7 +39,7 @@ func TestTheEnvironmentOfARunIsThisSystemsTable(t *testing.T) {
 		"path and lang":    {tool.Config{Lang: "C"}, pathFolder(), append([]string{"PATH=" + pathFolder(), "LANG=C"}, system...)},
 		"no path, no lang": {tool.Config{}, "", system},
 		"a home": {tool.Config{Lang: "C", Home: home}, pathFolder(), append(append(append([]string{"PATH=" + pathFolder(), "LANG=C"}, system...),
-			proc.HomeEnv(filepath.FromSlash(home))...), "GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-modcacherw")},
+			proc.HomeEnv(filepath.FromSlash(home))...), "GOENV=off", "GOTOOLCHAIN=local", "GOFLAGS=-modcacherw", "GOWORK=off")},
 	} {
 		got := tool.Env(tool.New(tc.cfg), tc.path)
 		if !slices.Equal(got, tc.want) || got == nil {
@@ -57,7 +57,7 @@ func reservedHas(name string) bool {
 // TestReservedHoldsEveryNameTheEnvironmentSets: every name a
 // run with a Home, a PATH and a LANG is given is on the one list the plugin
 // host refuses a grant's cache_vars by, and each kind of name is there by
-// itself: env's own (PATH, LANG and the three of the go command), the one a run
+// itself: env's own (PATH, LANG and the four of the go command), the one a run
 // behind the block is given (openSSLConf), go-proc's
 // Needed, its HomeEnv (homeCacheName, the one name a cache_vars pattern
 // lets through, among them) and its SystemEnv, empty off Windows. Planted
@@ -73,7 +73,7 @@ func TestReservedHoldsEveryNameTheEnvironmentSets(t *testing.T) {
 		}
 	}
 	kinds := map[string][]string{
-		"env's own":         {"PATH", "LANG", "GOENV", "GOTOOLCHAIN", "GOFLAGS"},
+		"env's own":         {"PATH", "LANG", "GOENV", "GOTOOLCHAIN", "GOFLAGS", "GOWORK"},
 		"a held run's":      {openSSLConf},
 		"go-proc's Needed":  proc.Needed(),
 		"go-proc's HomeEnv": append(namesOf(proc.HomeEnv(filepath.FromSlash(home))), homeCacheName(t)),

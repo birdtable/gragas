@@ -1,8 +1,10 @@
 package coreapi_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
+	"path"
 	"strconv"
 	"strings"
 	"testing"
@@ -181,6 +183,71 @@ func TestAFolderChangedWhileTaggedFailsNamingTheTagToRemove(t *testing.T) {
 	_, err = coreapi.TagRelease(t.Context(), w.Ports(), plan)
 	if !errors.Is(err, coreapi.ErrTagMoved) || !strings.Contains(err.Error(), "git tag -d v"+tagVersion) {
 		t.Errorf("%v; want ErrTagMoved naming git tag -d v%s", err, tagVersion)
+	}
+}
+
+// tagFails is a Remote whose TagFolder, or whose Sum, fails as a system does,
+// by the path it was asked for.
+type tagFails struct {
+	port.Remote
+	step string
+}
+
+func (f tagFails) TagFolder(ctx context.Context, root model.Root, folder, tag, message string) (model.FolderTag, error) {
+	if f.step == "tag" {
+		return model.FolderTag{}, &fs.PathError{Op: "open", Path: folder, Err: fs.ErrPermission}
+	}
+	return f.Remote.TagFolder(ctx, root, folder, tag, message)
+}
+
+func (f tagFails) Sum(ctx context.Context, root model.Root) (string, error) {
+	if f.step == "sum again" {
+		return "", &fs.PathError{Op: "read", Path: string(root), Err: fs.ErrPermission}
+	}
+	return f.Remote.Sum(ctx, root)
+}
+
+// TestAReleaseFolderToTagIsNamedAsItMayBeShown: a release folder that opened is
+// named by its path in the plan and in every error, and where it was typed as
+// an address that holds a login, by neither: the plan says why, and the error
+// its cause alone. Planted failures: the opened folder in the plan's name, and
+// each step's error printed as it came.
+func TestAReleaseFolderToTagIsNamedAsItMayBeShown(t *testing.T) {
+	t.Parallel()
+	for typed, shown := range map[string]bool{"https://someone:made-up@host.example/r": false, "someone:made-up@host.example/r": false, "/out/made-up": true} {
+		for _, step := range []string{"none", "list 1", "read within", "sum", "tag", "open again", "sum again", "changed"} {
+			w := tagWorld(t, aRepo())
+			at := w.Seed(path.Join("/out", typed), tagFolderFiles())
+			p := w.Ports()
+			f := &failsBelow{Tree: p.Tree, Remote: p.Remote, typed: typed, step: step, at: at}
+			p.Tree, p.Remote = f, f
+			plan, err := coreapi.PlanReleaseTag(t.Context(), p, coreapi.TagAsk{Root: tagBook, Folder: typed})
+			if err == nil {
+				if strings.Contains(plan.Named, "made-up") != shown || plan.Folder != string(at) {
+					t.Errorf("the plan of %s names it %q, at %q, want it named by its path: %t", typed, plan.Named, plan.Folder, shown)
+				}
+				q := w.Ports()
+				q.Remote = tagFails{Remote: q.Remote, step: step}
+				switch step {
+				case "open again":
+					q.Tree = typedAs{Tree: q.Tree, typed: string(at)}
+				case "changed":
+					if err := q.Writer.Replace(at, "changelog.json", []byte("{}\n")); err != nil {
+						t.Fatal(err)
+					}
+				}
+				_, err = coreapi.TagRelease(t.Context(), q, plan)
+			}
+			if step == "none" {
+				if err != nil {
+					t.Errorf("%s: %v, want it tagged", typed, err)
+				}
+				continue
+			}
+			if err == nil || strings.Contains(err.Error(), "made-up") != shown {
+				t.Errorf("%s fails for %s: %v, want the cause, and the folder named: %t", step, typed, err, shown)
+			}
+		}
 	}
 }
 

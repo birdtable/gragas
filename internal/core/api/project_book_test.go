@@ -38,7 +38,7 @@ func TestABrokenBundleIsRefusedAndTheSourceIsNotRead(t *testing.T) {
 	}
 	t.Run("not a bundle", func(t *testing.T) {
 		t.Parallel()
-		w, l, ask := releasePin(t, parentless, map[string]string{coreapi.BundlePath: `{"contract":"2.2"}` + "\n"})
+		w, l, ask := releasePin(t, parentless, map[string]string{coreapi.BundlePath: `{"contract":"2.3"}` + "\n"})
 		refused(t, w, l, ask)
 	})
 	t.Run("not a plain file", func(t *testing.T) {

@@ -99,7 +99,7 @@ type QueryCut struct {
 	// Tokens is the estimate of the whole answer and Limit the guard.
 	Tokens, Limit int
 	// NextHidden says the command that gives the next rows would hold a
-	// listed name, so no command is to be written.
+	// listed name or a login, so no command is to be written.
 	NextHidden bool
 }
 

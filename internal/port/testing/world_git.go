@@ -39,6 +39,9 @@ type Repo struct {
 	// Index is the files of the index, the rev "", and IndexLinks its
 	// symbolic links, as a Rev's Links are.
 	Index, IndexLinks map[string]string
+	// IndexSubmodules are the index's submodules, by path, each with the full
+	// object name of the commit it names.
+	IndexSubmodules map[string]string
 	// Who is the configured identity; nil is none configured.
 	Who *model.Identity
 	// Bases are the merge bases the test seeded, by the pair of revs in
@@ -283,6 +286,11 @@ func (x historyPort) Files(_ context.Context, root model.Root, rev string) ([]mo
 	for p, to := range at.Links {
 		out = append(out, model.Entry{Path: p, Size: int64(len(to)), Link: true, Object: objectOf(to)})
 	}
+	if rev == "" {
+		for p, commit := range r.IndexSubmodules {
+			out = append(out, model.Entry{Path: p, Submodule: true, Object: commit})
+		}
+	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out, nil
 }
@@ -330,9 +338,20 @@ func (x historyPort) Blob(_ context.Context, root model.Root, rev, p string) ([]
 		return nil, fmt.Errorf("the revision %q does not exist: %w", rev, port.ErrNoRev)
 	}
 	if c, ok := files[p]; ok {
-		return []byte(c), nil
+		return blobOf(p, c)
 	}
 	return nil, r.lacked(rev, p)
+}
+
+// maxBlob is the most one blob read hands back, as the git adapter's is.
+const maxBlob = 4 << 20
+
+// blobOf is the content c of p as a blob read answers it.
+func blobOf(p, c string) ([]byte, error) {
+	if len(c) > maxBlob {
+		return nil, fmt.Errorf("%q: %w", p, port.ErrPastCap)
+	}
+	return []byte(c), nil
 }
 
 func (x historyPort) Blobs(_ context.Context, root model.Root, rev string, paths []string) ([][]byte, error) {
@@ -352,7 +371,11 @@ func (x historyPort) Blobs(_ context.Context, root model.Root, rev string, paths
 		if !ok {
 			return nil, r.lacked(rev, p)
 		}
-		out = append(out, []byte(c))
+		b, err := blobOf(p, c)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
 	}
 	return out, nil
 }
@@ -948,6 +971,16 @@ func (x sandboxPort) Release(s model.Scratch) error {
 	delete(x.w.roots, model.Root(s.Dir))
 	delete(x.w.stopped, model.Root(s.Dir))
 	return nil
+}
+
+// Works is whether the test left the sandboxed level there.
+func (x sandboxPort) Works(ctx context.Context) error {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if x.w.missing[model.Sandboxed] {
+		return fmt.Errorf("no %s level here: %w", model.Sandboxed, port.ErrUnavailable)
+	}
+	return ctx.Err()
 }
 
 // Sweep removes every folder Prepare made whose run StopScratch stopped, as

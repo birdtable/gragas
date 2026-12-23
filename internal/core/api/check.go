@@ -157,7 +157,8 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.Rulebook
 // releases are the repository's release tags, each with the digests of the
 // entries history.jsonl holds at it, and how many release tags it read. A tag
 // that is not of the release form (release.IsReleaseTag) is no release and
-// is not read; a release tag with no history.jsonl at that path shipped no
+// is not read; a tag of a release folder is read at its commit's parent
+// (parentHistory); any other with no history.jsonl at that path shipped no
 // entry, and is read but left out of the list.
 func releases(ctx context.Context, p port.Ports, root model.Root, hist string) ([]release.Release, int, error) {
 	tags, err := p.History.Tags(ctx, root)
@@ -172,6 +173,9 @@ func releases(ctx context.Context, p port.Ports, root model.Root, hist string) (
 		}
 		read++
 		b, err := p.History.Blob(ctx, root, t.Commit, hist)
+		if errors.Is(err, fs.ErrNotExist) {
+			b, err = parentHistory(ctx, p, root, t, hist)
+		}
 		if errors.Is(err, port.ErrLinked) {
 			return nil, 0, fmt.Errorf("the tag %s has a symbolic link at %s, so its history cannot be read: %w", t.Name, linkPath(err, hist), err)
 		}

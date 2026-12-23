@@ -139,8 +139,8 @@ func TestAnExampleWithAToolsConfigNameIsNotRunWithoutASandbox(t *testing.T) {
 	if i < 0 || got.Cells[i].Result != model.TruthNotRun || got.Cells[i].Reason != model.ReasonSandboxMissing || got.Cells[i].Reached != "" {
 		t.Errorf("the cells are %+v, want go.errors.1 not run, sandbox missing", got.Cells)
 	}
-	if r, _ := cellOf(got.Cells, "go.errors.3"); r != model.TruthPass || got.Word != model.Findings || len(told) != 1 {
-		t.Errorf("go.errors.3 is %q, the word %s and %q was told, want pass, findings and one line", r, got.Word, told)
+	if r, _ := cellOf(got.Cells, "go.errors.3"); r != model.TruthPass || got.Word != model.Findings || len(told) != 2 {
+		t.Errorf("go.errors.3 is %q, the word %s and %q was told, want pass, findings and two lines, the plugin's and the sandbox's", r, got.Word, told)
 	}
 }
 

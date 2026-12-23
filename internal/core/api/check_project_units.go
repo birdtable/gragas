@@ -183,7 +183,7 @@ func trackedPaths(ctx context.Context, root model.Root, open func() (port.Histor
 	if err != nil {
 		return nil, false
 	}
-	entries, err := h.Files(ctx, root, "")
+	entries, err := indexFiles(ctx, h, root)
 	if err != nil {
 		return nil, false
 	}

@@ -1,3 +1,0 @@
-kind: Added
-body: '**`gragas handbook` reads gragas''s handbook.** It lists the chapters, or prints the one named, in any folder, plain when piped and as one document under `--json`. `gragas docs` writes the chapters under `handbook/` beside the rulebook''s pages and lists them in the navigation.'
-time: 2026-12-22T17:00:00.000000000+01:00

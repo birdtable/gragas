@@ -2,6 +2,7 @@
   "contract": 3,
   "features": [
     "cache-vars",
+    "files-read",
     "off-entries",
     "pair-trees",
     "preset-files",

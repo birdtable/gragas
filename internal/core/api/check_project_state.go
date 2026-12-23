@@ -153,7 +153,7 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 	for _, v := range []string{version, l.Bumped} {
 		if v != "" && slices.Contains(got.releases, v) {
 			out.Findings = append(out.Findings, gateFinding(model.GateWithdrawn, "release "+v, s.file, 0,
-				"warning: release "+v+" is withdrawn, "+got.asOf, "upgrade to a release the withdrawn list does not name"))
+				withdrawnWarning(v, got.asOf), "upgrade to a release the withdrawn list does not name"))
 		}
 	}
 	return out, got
@@ -192,7 +192,7 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 	case !read.Cached:
 		got.asOf = "as the list read on this run says"
 	case s.notOwn != "":
-		got.asOf = "as the cached list says, its date not known"
+		got.asOf = asOfCachedList
 		*out = notCheckedWithdrawn(*out, "the source could not be reached and "+s.notOwn+", so the list is the cache's and its date is not known")
 	case stale != "":
 		*out = notCheckedWithdrawn(*out, stale)
@@ -222,7 +222,7 @@ func trackedAt(ctx context.Context, root model.Root, file string, open func() (p
 	if err != nil {
 		return false, err
 	}
-	entries, err := h.Files(ctx, root, "")
+	entries, err := indexFiles(ctx, h, root)
 	if err != nil {
 		return false, err
 	}

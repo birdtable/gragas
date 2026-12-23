@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -158,6 +159,19 @@ type Source struct {
 	Host     string
 	Slots    []string
 	SlotKind string
+	// RuleFiles, for the entries kind, says Files is a project config that
+	// names the folders of the tool's rule files, and each rule is compared
+	// with its binding (Input.Weigh), not only looked for.
+	RuleFiles *model.RuleFiles
+	// Project, for the entries kind, says the tool's plugin reads files of
+	// the project beside the config, its policy rules: they are read with or
+	// without a config, at the sandboxed level, and an entry is one of them.
+	Project bool
+	// Beside are files at the root that the tool may read for its config in
+	// place of Files: with one there, the tool's rules are not checked.
+	Beside []string
+	// Target is what the plugin's read is told it reads, source when empty.
+	Target string
 }
 
 // Takes is whether b is one of the source's bindings: one of its tool, and,
@@ -218,6 +232,12 @@ type Input struct {
 	Kinds    []string
 	KindsAt  func(file string) []string
 	UnitOf   func(rule, file string) Unit
+	// Weigh compares a rule file's rule with its binding, and is asked only
+	// by a Source with RuleFiles.
+	Weigh Weigh
+	// Root is the repository Repo is the folder Dir of, set where Repo is a
+	// package's folder: its project config may name folders above.
+	Root fs.FS
 }
 
 // unitOf is what the book makes of rule in the unit of file: judged when in
@@ -328,6 +348,14 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: c.Unread})
 		return
 	}
+	if why := besideThere(in.Repo, src); why != "" {
+		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: why})
+		return
+	}
+	if src.RuleFiles != nil {
+		judgeRuleFiles(ctx, in, c, bs, res)
+		return
+	}
 	judge, why, halt := read(ctx, in, c)
 	if halt != nil {
 		res.Halt = errors.Join(res.Halt, halt)
@@ -384,6 +412,44 @@ func find(repo fs.FS, src Source) config {
 		name = src.Files[0]
 	}
 	return config{Source: src, File: name}
+}
+
+// besideThere is why src's rules are not checked: a file the tool may read in
+// place of the one the check reads is at the root, or one whose name differs
+// from such a file's by case alone, which a disk that folds case gives the
+// tool. "" where none is.
+func besideThere(repo fs.FS, src Source) string {
+	if len(src.Beside) == 0 {
+		return ""
+	}
+	listed := names(repo)
+	if listed == nil {
+		return "the root cannot be listed, so which config " + src.Tool + " reads is not known"
+	}
+	for _, n := range src.Beside {
+		if listed[n] {
+			return n + " is there, which " + src.Tool + " may read for its config, and only " + src.Files[0] + " is read, so its rules are not checked"
+		}
+	}
+	return inAnotherCase(listed, src)
+}
+
+// inAnotherCase is why src's rules are not checked where a name at the root is
+// a config's name of the tool in another case. "" where none is.
+func inAnotherCase(listed map[string]bool, src Source) string {
+	names := make([]string, 0, len(listed))
+	for n := range listed {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	for _, want := range slices.Concat(src.Files, src.Beside) {
+		for _, n := range names {
+			if n != want && model.SameName(n, want) {
+				return n + " differs from " + want + " by case alone, and a disk that folds case gives it to " + src.Tool + ", so its rules are not checked"
+			}
+		}
+	}
+	return ""
 }
 
 // names is the entries of the repository's root by their exact names, nil when

@@ -58,7 +58,7 @@ function plantHere(): Plugin {
 describe("the element's build", () => {
   it("writes one ES module and no stylesheet", async () => {
     const output = await built();
-    expect(output.map((o) => o.fileName)).toEqual(["index.js"]);
+    expect(output.map((o) => o.fileName)).toEqual(["index.js", "NOTICES.md"]);
   });
 
   it("inlines no CommonJS require of a library left to the host", async () => {

@@ -117,9 +117,10 @@ func (g *Git) Bases(ctx context.Context, root model.Root, a, b string) ([]string
 
 // Files answers the regular files and the links of the tree at rev, or of
 // the index when rev is "", sorted by path, a link marked by git's own mode
-// field. A submodule is not a file and is left out. A rev the repository
-// does not have is a *Missing; an index with a merge in progress is not
-// ready, and so is a root below the top of its repository.
+// field. The index's listing also holds its submodules, each marked so; a
+// submodule is not a file, and a tree's listing leaves it out. A rev the
+// repository does not have is a *Missing; an index with a merge in progress
+// is not ready, and so is a root below the top of its repository.
 func (g *Git) Files(ctx context.Context, root model.Root, rev string) ([]model.Entry, error) {
 	dir, err := dirOf(root)
 	if err != nil {
@@ -134,7 +135,11 @@ func (g *Git) Files(ctx context.Context, root model.Root, rev string) ([]model.E
 	if err != nil {
 		return nil, err
 	}
-	files, err := r.Files(ctx, dir, rev)
+	list := r.Files
+	if rev == "" {
+		list = r.Entries // the files and the submodules
+	}
+	files, err := list(ctx, dir, rev)
 	if err != nil {
 		return nil, g.answer("git could not list the files", err)
 	}
@@ -184,6 +189,9 @@ func blobAnswer[T any](g *Git, out T, err error) (T, error) {
 	var none T
 	if pe, ok := errors.AsType[*fs.PathError](err); ok && errors.Is(pe, fs.ErrNotExist) {
 		return none, &fs.PathError{Op: "blob", Path: pe.Path, Err: fs.ErrNotExist}
+	}
+	if errors.Is(err, gitrun.ErrPastCap) {
+		return none, fmt.Errorf("%w: %w", port.ErrPastCap, g.answer("git cat-file failed", err))
 	}
 	if err != nil {
 		return none, g.answer("git cat-file failed", err)

@@ -375,6 +375,7 @@ const libraries: Libraries = {
     "@gragas/contract": contract,
     "@r2wc/react-to-web-component": "wraps the views as a custom element",
     "@tanstack/react-query": query,
+    "@types/react": "the framework's types, which the package publishes",
     react,
     "react-dom": react,
     "use-sync-external-store": "a dependency of the framework's older hosts",
@@ -382,10 +383,12 @@ const libraries: Libraries = {
   },
   "packages/plugin-docs/package.json": {
     "@gragas/element": "the views it embeds",
+    "@types/react": "the framework's types, which the package publishes",
     react,
   },
   "packages/plugin-portal/package.json": {
     "@gragas/element": "the views it embeds",
+    "@types/react": "the framework's types, which the package publishes",
     react,
   },
   "packages/standalone/package.json": {
@@ -1074,7 +1077,7 @@ describe("each check fails its plant", () => {
   it("a library with no reason, and a reason left behind", () => {
     const at = "packages/plugin-docs/package.json";
     const text = JSON.stringify({
-      dependencies: { react: "1", "chart.js": "1" },
+      dependencies: { react: "1", "@types/react": "1", "chart.js": "1" },
     });
     expect(unlisted(plant(text, at))).toEqual([
       `${at}: chart.js has no reason`,

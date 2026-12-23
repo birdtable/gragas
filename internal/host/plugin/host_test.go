@@ -271,6 +271,9 @@ func TestOpenHoldsCacheVarsToTheFeatureAndTheStepsOwnNames(t *testing.T) {
 		{name: "an engine without cache-vars", features: []string{}, replace: cached("GOCACHE"), want: port.ErrFeature, says: "it needs cache-vars"},
 		{name: "a name the step sets itself, by another case", features: []string{plugin.FeatureCacheVars}, replace: cached("GOCACHE, XDG_CACHE_HOME"), want: port.ErrManifest,
 			says: "/programs/0/cache_vars/1: XDG_CACHE_HOME is a variable the step's environment sets itself (Xdg_Cache_Home)"},
+		// The schema's name of a cache holds CACHE, so the bundle judge refuses
+		// GOWORK before the reserved list is read.
+		{name: "GOWORK, which is no cache name", features: []string{plugin.FeatureCacheVars}, replace: cached("GOWORK"), want: port.ErrManifest, says: "/programs/0 is not exactly one of"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()

@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "The contract's types and zod schemas, generated from the schemas by gragas-generate, and the hand-written layer beside them (ids, closed unions, parse, the field list); the generated files are never edited.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/birdtable/gragas.git",
+    "directory": "explorer/packages/contract"
+  },
   "engines": {
     "node": "24.22.3"
   },
@@ -19,11 +25,13 @@
   },
   "files": [
     "dist",
-    "!dist/fixtures"
+    "!dist/fixtures",
+    "!dist/.tsbuildinfo"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit --composite false --incremental false --listFiles -p tsconfig.json",
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.fixtures.json",
+    "prepack": "node ../../scripts/pack-licence.ts",
     "test": "vitest run"
   },
   "dependencies": {

@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,6 +48,7 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 	for name, body := range repoBook() {
 		files["book/"+name] = body
 	}
+	maps.Copy(files, followedWiring())
 	put(t, dir, files)
 	list := filepath.Join(filestest.Private(t), "list.txt")
 	filestest.WriteFile(t, list, []byte("zorbquux\n"))

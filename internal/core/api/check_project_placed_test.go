@@ -201,6 +201,7 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 	t.Parallel()
 	const differs = "installed-file-differs " + placedAt + ": the placed file " + placedAt
 	const again = " | type gragas preset to place it again"
+	const stale = "placed-file-out-of-date " + placedAt + ": the placed file " + placedAt + " is out of date: "
 	for name, c := range map[string]struct {
 		in    placedProject
 		want  []string // what the one line said holds, none for no line
@@ -209,12 +210,12 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 		"as placed, with no settings":        {},
 		"as placed, with settings":           {in: placedProject{own: "d on\n"}, calls: 1},
 		"as placed, with other line ends":    {in: placedProject{have: strings.ReplaceAll(presetKeys, "\n", "\r\n"), held: presetKeys}},
-		"settings changed since":             {in: placedProject{own: "d on\n", have: presetKeys + "e on\n"}, calls: 1, want: []string{differs, "is not release 1.0.0's with " + ownAt + " merged in", "line 4", again}},
-		"settings written since":             {in: placedProject{own: "d on\n", have: presetKeys}, calls: 1, want: []string{differs, " merged in: ", again}},
-		"settings taken away since":          {in: placedProject{have: presetKeys + "d on\n"}, want: []string{differs, "is not release 1.0.0's: ", again}},
+		"settings changed since":             {in: placedProject{own: "d on\n", have: presetKeys + "e on\n"}, calls: 1, want: []string{stale, "the merge writes another: ", "line 4", again}},
+		"settings written since":             {in: placedProject{own: "d on\n", have: presetKeys}, calls: 1, want: []string{stale, "the merge writes another: ", again}},
+		"settings taken away since":          {in: placedProject{have: presetKeys + "d on\n"}, want: []string{stale, "release 1.0.0 writes another: ", again}},
 		"edited":                             {in: placedProject{have: "a off\n", held: presetKeys}, want: []string{differs, "move it away, then type gragas preset"}},
 		"edited, and the settings changed":   {in: placedProject{own: "d on\n", have: "a off\n", held: presetKeys}, calls: 1, want: []string{differs, "move it away, then type gragas preset"}},
-		"edited, and the lock changed to it": {in: placedProject{have: "a off\n"}, want: []string{differs, "is not release 1.0.0's: ", again}},
+		"edited, and the lock changed to it": {in: placedProject{have: "a off\n"}, want: []string{stale, "release 1.0.0 writes another: ", again}},
 		"gone":                               {in: placedProject{gone: true, held: presetKeys}, want: []string{differs, "is gone", again}},
 		"not in the lock, and the release's": {in: placedProject{bare: true}},
 		"not in the lock, and a person's":    {in: placedProject{bare: true, have: "mine\n"}, want: []string{differs, "is not release 1.0.0's: ", "move it away"}},
@@ -475,6 +476,64 @@ func TestAnOffTheReleaseHasItselfLosesNothing(t *testing.T) {
 			}
 			if !slices.Equal(own, c.own) {
 				t.Errorf("the project's own are %q, want %q", own, c.own)
+			}
+		})
+	}
+}
+
+// TestCheckSaysWhatTheProjectMadeWeaker: an entry the release has on that the
+// project's own settings leave on with a lower severity, or with a value the
+// plugin ranks weaker than the release's, is listed as weaker and ends nothing.
+// A value the plugin cannot rank, or ranks tighter, is listed as differing.
+// Risk: a rule loosened by a number no one compares.
+func TestCheckSaysWhatTheProjectMadeWeaker(t *testing.T) {
+	t.Parallel()
+	entry := func(severity plugin.Severity, value string) plugin.Entry {
+		v, err := canon.Decode([]byte(value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plugin.Entry{Key: "a", On: true, Severity: &severity, Value: v}
+	}
+	const release = `{"max":3}`
+	for name, c := range map[string]struct {
+		was, is plugin.Entry
+		word    plugin.Word
+		want    model.OwnWord
+	}{
+		"a lower severity":       {entry(plugin.SeverityError, release), entry(plugin.SeverityInfo, release), plugin.WordSame, model.OwnWeaker},
+		"a higher severity":      {entry(plugin.SeverityInfo, release), entry(plugin.SeverityError, release), plugin.WordWeaker, model.OwnDiffers},
+		"a value ranked weaker":  {entry(plugin.SeverityError, release), entry(plugin.SeverityError, `{"max":5}`), plugin.WordWeaker, model.OwnWeaker},
+		"a value ranked tighter": {entry(plugin.SeverityError, release), entry(plugin.SeverityError, `{"max":2}`), plugin.WordTighter, model.OwnDiffers},
+		"a value not ranked":     {entry(plugin.SeverityError, release), entry(plugin.SeverityError, `{"max":5}`), plugin.WordUnknown, model.OwnDiffers},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _, err := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.Facts.Provides = append(p.Facts.Provides, plugin.OpRank)
+				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+					if strings.Contains(*in.Config[0].Data.Text, "d on") {
+						return plugin.EntriesResponse{Entries: []plugin.Entry{c.is}}, nil
+					}
+					return plugin.EntriesResponse{Entries: []plugin.Entry{c.was}}, nil
+				}
+				p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
+					return plugin.RankResponse{Words: []plugin.Word{c.word}}, nil
+				}
+				return p
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Own) != 1 || got.Own[0].Word != c.want {
+				t.Fatalf("the project's own are %+v, want one %q", got.Own, c.want)
+			}
+			if weaker := strings.Contains(got.Own[0].Msg, ": standin a: weaker than release "); weaker != (c.want == model.OwnWeaker) {
+				t.Errorf("check says %q", got.Own[0].Msg)
+			}
+			if said := placedSaid(got); said != "" {
+				t.Errorf("check says %s, want nothing of the placed files", said)
 			}
 		})
 	}

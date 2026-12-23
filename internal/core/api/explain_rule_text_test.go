@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -382,5 +383,29 @@ func TestExplainNeverShowsAPairFileChangedAfterTheBuildWasHeld(t *testing.T) {
 	}
 	if reads != 2 || got.Says == nil || got.Says.Pair != nil || !strings.Contains(got.Says.NoPair, goodFile+" is not the file the lock holds") {
 		t.Errorf("%d reads, says = %+v; want two reads and the swapped file named, not shown", reads, got.Says)
+	}
+}
+
+// TestExplainSaysItDoesNotReadRuleFiles: the config of a tool that keeps each
+// rule in a file of its own is not given to its plugin, and no entry of it is
+// said to be absent.
+// Risk: explain calls every rule of a project that has them all missing.
+func TestExplainSaysItDoesNotReadRuleFiles(t *testing.T) {
+	t.Parallel()
+	e := explainWorld(t, nil)
+	for _, b := range fixtureBundleDoc(t).Bindings {
+		e.ask.Readers.Rows = append(e.ask.Readers.Rows, coreapi.Reader{Tool: string(b.Tool), RuleFiles: &model.RuleFiles{}})
+	}
+	got, err := e.explain(t, "", "go.layout.2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.NotRead) == 0 {
+		t.Fatalf("NotRead is empty: %+v", got)
+	}
+	for _, n := range got.NotRead {
+		if s := fmt.Sprint(n); !strings.Contains(s, "explain does not read yet") {
+			t.Errorf("not read = %q, want the rule files said", s)
+		}
 	}
 }

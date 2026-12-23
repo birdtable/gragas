@@ -9,8 +9,7 @@ golangci-lint config: errorlint  error     1     fail   not shipped
 entry                            version  result  level  rung  reason
 golangci-lint config: errorlint  2.1.0    fail    pair   1     age not compared:
                                                                no plugin here
-                                                               writes a preset
-                                                               for it
+                                                               serves it
 
   done       go.errors.1: planned, unproven
 --- stderr

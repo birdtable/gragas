@@ -12,9 +12,13 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// changeFile is the name of a change file: <issue>-<kind>, with the extension
-// the tool writes.
-var changeFile = regexp.MustCompile(`^[0-9]+-[a-z][a-z0-9-]*\.ya?ml$`)
+// changeForms is how a change file may be named, as the findings say it.
+const changeForms = "<issue>-<kind> or <Kind>-<timestamp>"
+
+// changeFile is the name of a change file, with the extension the tool writes:
+// <issue>-<kind>, or <Kind>-<timestamp> as changie itself names one, for a
+// project whose issues are not public.
+var changeFile = regexp.MustCompile(`^([0-9]+-[a-z][a-z0-9-]*|[A-Za-z][A-Za-z-]*-[0-9]{8}-[0-9]{6})\.ya?ml$`)
 
 // noticeFiles are the files each archive of a release must carry.
 func noticeFiles() []string { return []string{"LICENSE", "NOTICE"} }
@@ -22,8 +26,8 @@ func noticeFiles() []string { return []string{"LICENSE", "NOTICE"} }
 // readYAMLKeys holds a release tool's YAML config to its bindings. Three keys
 // are known: archives (every archive carries LICENSE and NOTICE,
 // supply.licences.6), changelog.disable (the tool's own changelog is not turned
-// off, supply.release.5) and unreleasedDir (a change file is named
-// <issue>-<kind>, supply.release.5). Any other key is a finding that the reader
+// off, supply.release.5) and unreleasedDir (a change file's name
+// is one of changeForms, supply.release.5). Any other key is a finding that the reader
 // does not know it, so a binding is never passed over in silence.
 //
 // A tool is chosen per repository: with no config file there is nothing to
@@ -123,7 +127,7 @@ func judgeChangelog(doc *ordered.Map, file string) string {
 }
 
 // judgeChangeFiles is the finding of the first change file of the repository
-// not named <issue>-<kind>. The folder is the config's changesDir and
+// named neither way of changeForms. The folder is the config's changesDir and
 // unreleasedDir, each a path inside the repository written with slashes: one
 // that is not is not read, and a folder that is not there holds no change file.
 func judgeChangeFiles(repo fs.FS, doc *ordered.Map, file string) string {
@@ -144,7 +148,7 @@ func judgeChangeFiles(repo fs.FS, doc *ordered.Map, file string) string {
 			continue
 		}
 		if !changeFile.MatchString(n) {
-			return fmt.Sprintf("the change file %s is not named <issue>-<kind>", path.Join(dir, n))
+			return fmt.Sprintf("the change file %s is not named %s", path.Join(dir, n), changeForms)
 		}
 	}
 	return ""

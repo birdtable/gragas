@@ -73,7 +73,9 @@ func evidence(ctx context.Context, b Bundle, o canon.Object) []model.PluginCheck
 	}
 	return []model.PluginCheck{
 		run(18, plugin.OpEntries, func() []string { return recordings(b, read(b, plugin.OpEntries)) }),
-		run(19, plugin.OpFindings, func() []string { return findings(read(b, plugin.OpFindings)) }),
+		run(19, plugin.OpFindings, func() []string {
+			return findings(read(b, plugin.OpFindings), slices.Contains(list(o["needs"]), plugin.FeatureFilesRead))
+		}),
 		run(20, plugin.OpPlan, func() []string { return plans(read(b, plugin.OpPlan)) }),
 		run(21, plugin.OpPreset, func() []string { return presets(read(b, plugin.OpPreset), presetMarked(o)) }),
 		run(22, plugin.OpRank, func() []string { return ranks(read(b, plugin.OpRank)) }),
@@ -107,10 +109,23 @@ func recordings(b Bundle, cases []kase) []string {
 	return what
 }
 
+// leavesOut is whether the case's answer ran, holds read, and names not every
+// fixture of its request.
+func leavesOut(c kase, r plugin.FindingsResponse) bool {
+	q, ok := c.req.(*plugin.FindingsRequest)
+	if !ok || !r.Ran || r.Read == nil {
+		return false
+	}
+	return slices.ContainsFunc(q.Fixtures, func(f string) bool { return !slices.Contains(r.Read, f) })
+}
+
 // findings is C19: a case whose output holds a finding, one whose output is
-// clean, and one where the tool did not run.
-func findings(cases []kase) []string {
+// clean, and one where the tool did not run; and of a plugin that says which
+// files its tool read, one where read leaves a fixture out, so a plugin that
+// writes the request's list back as read does not pass.
+func findings(cases []kase, saysRead bool) []string {
 	var planted, clean, failed bool
+	passedOver := !saysRead
 	for _, c := range cases {
 		if c.resp.Ok == nil {
 			continue
@@ -119,6 +134,7 @@ func findings(cases []kase) []string {
 		if r.FromCanon(c.resp.Ok) != nil {
 			continue
 		}
+		passedOver = passedOver || leavesOut(c, r)
 		switch {
 		case !r.Ran:
 			failed = failed || r.Why != nil
@@ -136,6 +152,7 @@ func findings(cases []kase) []string {
 		{planted, "no findings case whose planted output answers a finding"},
 		{clean, "no findings case whose clean control answers none"},
 		{failed, "no findings case where the tool failed and the answer says ran false and why"},
+		{passedOver, "no findings case where read leaves out a fixture the tool passed over"},
 	} {
 		if !w.ok {
 			what = append(what, w.said)

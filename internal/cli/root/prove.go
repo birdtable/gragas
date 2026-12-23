@@ -46,7 +46,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 		return s.proveFailed(c, err)
 	}
 	s.data = coreapi.ProofReport{File: got.File, Run: got.Run, Kept: got.Kept, Planned: got.Planned,
-		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Proposal: proposalOf(got.Proposal)}
+		Unserved: got.Unserved, Cells: coreapi.ProofRows(got.Cells, got.Names), Findings: append([]model.GateFinding{}, got.Findings...), Wrote: got.Wrote, Unsaid: got.Unsaid, Proposal: proposalOf(got.Proposal)}
 	return s.proveEnded(c, req, got)
 }
 
@@ -111,7 +111,16 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 // proveLead is what the plan and the end of a run each say first: the linked
 // tools, the raised examples and the tools this machine cannot run.
 func (s *session) proveLead(got coreapi.Proved) []model.Block {
-	return slices.Concat(s.linked(got), raisedNotes(got), s.unserved(got))
+	return slices.Concat(s.linked(got), raisedNotes(got), s.unserved(got), unconfigured(got))
+}
+
+// unconfigured notes each binding that was not run for want of a config.
+func unconfigured(got coreapi.Proved) []model.Block {
+	var out []model.Block
+	for _, text := range got.Unconfigured {
+		out = append(out, model.Note{Text: text})
+	}
+	return out
 }
 
 // linked notes each tool that is run at the isolated level only when the

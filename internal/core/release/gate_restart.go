@@ -24,7 +24,7 @@ func restartOfBase(in GateIn, r HistoryEntry) []model.GateFinding {
 	return []model.GateFinding{gateFinding(model.GateRewritten, in.HistoryFile, r.Line, "history:"+in.HistoryFile,
 		fmt.Sprintf("line %d of %s begins the history again at a restart that names the entry %s, and %s: a restart replaces the history of the merge base, and names its last entry",
 			r.Line, in.HistoryFile, short(r.Restarts), base),
-		"put back the merge base's lines as they are, then run gragas history restart over them")}
+		"put back the merge base's lines as they are")}
 }
 
 // restartedSince is the finding of a branch made before the base ref's

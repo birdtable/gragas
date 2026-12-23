@@ -12,7 +12,8 @@ import (
 // adapter is host/plugin, the one owner of the wasm runtime; the core is tested
 // with the in-memory stand-in of internal/port/testing. The port names no tool:
 // a plugin is its manifest and its five operations, and which tool it serves is
-// the manifest's.
+// the manifest's. Open may be called from several goroutines at once, each
+// plugin it answers as if it had been opened alone.
 type Plugins interface {
 	// List is the plugins installed under root, in the order of their name
 	// and then their version as bytes; none is a nil list and no error.

@@ -937,7 +937,7 @@ linters:
           files: ["**/internal/core/api/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the bundle a parent's rules are read from, turned into the context's argument here; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows"
+              desc: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the bundle a parent's rules are read from, turned into the context's argument here; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows; runtime and sync are for sideBySide alone, which asks the installed plugins side by side"
           allow:
             - github.com/birdtable/gragas/internal/answer$
             - github.com/birdtable/gragas/internal/apply$
@@ -3097,9 +3097,11 @@ linters:
             - io/fs$
             - maps$
             - path$
+            - runtime$
             - slices$
             - strconv$
             - strings$
+            - sync$
             - time$
             - unicode/utf8$
             - github.com/birdtable/gragas
@@ -5876,6 +5878,12 @@ linters:
       # a buffer fail only on a malformed token sequence, which its one switch
       # cannot produce: a failure is a programmer error.
       - path: ^internal/ordered/encode\.go$
+        linters: [forbidigo]
+        text: "go\\.errors\\.3:"
+      # go.errors.3: sideBySide raises a job's panic again on its caller's
+      # goroutine, for the program's one recover to answer: a programmer error
+      # that was already one.
+      - path: ^internal/core/api/side_by_side\.go$
         linters: [forbidigo]
         text: "go\\.errors\\.3:"
       # cli.config.3, cli.errors.3: the test isolation reads and sets the

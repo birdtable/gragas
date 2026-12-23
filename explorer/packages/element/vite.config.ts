@@ -43,6 +43,9 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: false,
     target: "es2022",
+    // The licences of the libraries this bundle inlines, each with its text
+    // (supply.licences.6), from the modules the bundle holds.
+    license: { fileName: "NOTICES.md" },
     lib: { entry: "src/index.ts", formats: ["es"], fileName: "index" },
     rolldownOptions: {
       external: (id) =>

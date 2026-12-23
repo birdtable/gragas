@@ -33,6 +33,8 @@ type placedCheck struct {
 	// read is the release the check read and verified, nil where the book was
 	// read from source files
 	read *pinnedRelease
+	// book is that release's identity, whose tested set a value is ranked at
+	book model.RulebookIdentity
 }
 
 // placedChecks adds to out what is wrong with the files the lock's release
@@ -75,6 +77,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		read = &got
 	}
 	if err == nil {
+		c.book = read.book.Identity
 		c.from, err = placesOf(p.Tree, *read)
 	}
 	if err != nil {
@@ -128,6 +131,12 @@ func (c *placedCheck) unchecked(msg string) {
 // into it, at the path at from the root.
 func (c *placedCheck) differs(at, msg, fix string) {
 	c.out.Findings = append(c.out.Findings, gateFinding(model.GateInstalledFileDiffers, "file "+at, at, 0, msg, fix))
+}
+
+// outOfDate adds the finding of the placed file at at, which no person changed
+// and which placing again mends.
+func (c *placedCheck) outOfDate(at, msg string) {
+	c.out.Findings = append(c.out.Findings, gateFinding(model.GatePlacedOutOfDate, "file "+at, at, 0, msg, placeAgain))
 }
 
 // unread adds a row for each file of kept that why gives a reason for.
@@ -239,8 +248,8 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 	if f.Own != "" {
 		makes, whose = "the merge", whose+" with "+f.Own+" merged in"
 	}
-	fix := placeAgain
-	if !c.holds(f.Path()) {
+	fix, held := placeAgain, c.holds(f.Path())
+	if !held {
 		fix = takeRelease
 	}
 	have, there, why, err := readPlaced(c.tree, c.l.Root, at)
@@ -251,7 +260,13 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 		c.differs(at, "the placed file "+at+" "+why, takeRelease)
 	case !there:
 		c.differs(at, "the placed file "+at+" is not there, and release "+c.l.Pin.Version+" places it", placeAgain)
-	case !bytes.Equal(project.OneLineEnd(have), project.OneLineEnd(f.Data)):
+	case bytes.Equal(project.OneLineEnd(have), project.OneLineEnd(f.Data)):
+	case held:
+		// it is as the lock holds it, or it would be named already: gragas
+		// placed it, and would now write another
+		c.outOfDate(at, "the placed file "+at+" is out of date: "+makes+" writes another: "+
+			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has"))
+	default:
 		c.differs(at, "the placed file "+at+" is not "+whose+": "+
 			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has"), fix)
 	}

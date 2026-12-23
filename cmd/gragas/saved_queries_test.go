@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -18,12 +19,9 @@ func rowsFile(table string, rows ...string) model.StoreFile {
 	return model.StoreFile{Name: contract.TableFiles()[table], Data: []byte(strings.Join(rows, "\n") + "\n")}
 }
 
-// scopedBook is factsBook with rules: a scope of a file's language and one of a
-// package's kind, a rule in both, a rule with no scope, a proposed rule, and a
-// saved query of its own.
-func scopedBook() []model.StoreFile {
-	// A rule applies only where its own part, the first word of its id, is a
-	// tag of the package, so the book names the part.
+// partedBook is factsBook with the part of go: a rule applies only where its
+// own part, the first word of its id, is a tag of the package.
+func partedBook() []model.StoreFile {
 	book := factsBook()
 	for i := range book {
 		switch book[i].Name {
@@ -35,7 +33,14 @@ func scopedBook() []model.StoreFile {
 			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","tag_id":"go"}`+"\n"...)
 		}
 	}
-	return append(book,
+	return book
+}
+
+// scopedBook is factsBook with rules: a scope of a file's language and one of a
+// package's kind, a rule in both, a rule with no scope, a proposed rule, and a
+// saved query of its own.
+func scopedBook() []model.StoreFile {
+	return append(partedBook(),
 		rowsFile("scopes",
 			`{"scope_id":"go-files","description":"Go source"}`,
 			`{"scope_id":"cli","description":"a command line program"}`),
@@ -142,5 +147,81 @@ func TestARulebooksQueryWithAShippedNameIsAFinding(t *testing.T) {
 	}
 	if !slices.Equal(names, []string{"agent-index", "agent-rules", "document", "find", "mine", "review-rules", "rules-for-files", "section", "sections"}) {
 		t.Errorf("queries = %q", names)
+	}
+}
+
+// TestTheRulesForTheRealPathAreGroupedInFull: cmd/tool/root.go with as many
+// rules as the real rulebook holds for it, 155 by its language and 124 by its
+// package's kind, is answered in one group per scope with every rule, and a
+// rule held by both is in both.
+func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
+	t.Parallel()
+	const byFile, byPackage, byBoth = 155, 124, 7
+	rules := []string{}
+	held := []string{}
+	for i := range byFile + byPackage - byBoth {
+		id := fmt.Sprintf("go.style.%03d", i+1)
+		rules = append(rules, `{"rule_id":"`+id+`","statement":"one rule","strength":"must","status":"active","origin":"authored"}`)
+		if i < byFile {
+			held = append(held, `{"rule_id":"`+id+`","scope_id":"go-files"}`)
+		}
+		if i >= byFile-byBoth {
+			held = append(held, `{"rule_id":"`+id+`","scope_id":"cli"}`)
+		}
+	}
+	book := append(partedBook(),
+		rowsFile("scopes",
+			`{"scope_id":"go-files","description":"Go source"}`,
+			`{"scope_id":"cli","description":"a command line program"}`),
+		rowsFile("scope_tags",
+			`{"scope_id":"go-files","tag_id":"language:go","is_excluded":false}`,
+			`{"scope_id":"cli","tag_id":"kind:cli","is_excluded":false}`),
+		rowsFile("rules", rules...),
+		rowsFile("rule_scopes", held...))
+	const root = "cmd/tool/root.go"
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".git/HEAD":             "ref: refs/heads/main\n",
+		".gragas/pin.json":      `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
+		"book/README.md":        "a rulebook\n",
+		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
+		"go.mod":                "module example.com/a\n\ngo 1.27\n",
+		root:                    "package main\n",
+	})
+	p := shutWorld(t)
+	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", root, "go.mod"}}
+	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
+	if err != nil {
+		t.Fatalf("LoadFacts: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	got, err := coreapi.RulesForFiles(t.Context(), p.Assets, rb, []string{root}, false)
+	if err != nil {
+		t.Fatalf("RulesForFiles: %v", err)
+	}
+	var groups []string
+	in := map[string]int{}
+	for _, g := range got.Groups {
+		groups = append(groups, fmt.Sprintf("%s|%s|%d", g.ID, g.Level, len(g.Rows)))
+		for _, r := range g.Rows {
+			in[r.ID]++
+		}
+	}
+	if want := []string{fmt.Sprintf("cli|package|%d", byPackage), fmt.Sprintf("go-files|file|%d", byFile)}; !slices.Equal(groups, want) {
+		t.Errorf("groups = %q, want %q", groups, want)
+	}
+	twice := 0
+	for _, n := range in {
+		if n == 2 {
+			twice++
+		}
+	}
+	if len(in) != byFile+byPackage-byBoth || twice != byBoth {
+		t.Errorf("%d rules of which %d are in both groups, want %d and %d", len(in), twice, byFile+byPackage-byBoth, byBoth)
 	}
 }

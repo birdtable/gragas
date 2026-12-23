@@ -112,8 +112,10 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 		rows = append(rows, r...)
 		for _, g := range groups {
 			got := checkGroup(ctx, in, src, g)
-			res.Findings = append(res.Findings, got.Findings...)
-			res.Exempt = append(res.Exempt, got.Exempt...)
+			// Two packages' configs may name one rule file, and what is said
+			// of it is said once.
+			res.Findings = addNew(res.Findings, got.Findings)
+			res.Exempt = addNew(res.Exempt, got.Exempt)
 			for _, n := range got.NotChecked {
 				if !slices.Contains(res.NotChecked, n) {
 					res.NotChecked = append(res.NotChecked, n)
@@ -123,6 +125,16 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 		}
 	}
 	return res, rows
+}
+
+// addNew is all and each of more it does not hold.
+func addNew[T comparable](all, more []T) []T {
+	for _, m := range more {
+		if !slices.Contains(all, m) {
+			all = append(all, m)
+		}
+	}
+	return all
 }
 
 // checkGroup judges src's config file in g's folder against g's bindings. A
@@ -137,7 +149,7 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 		if err != nil {
 			return audit.Result{NotChecked: []audit.NotChecked{{Tool: src.Tool, Why: "the folder " + g.dir + " could not be read: " + err.Error()}}}
 		}
-		one.Repo, one.Dir = sub, g.dir
+		one.Repo, one.Root, one.Dir = sub, in.Repo, g.dir
 		dir := g.dir
 		if at := in.ExemptAt; at != nil {
 			one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }

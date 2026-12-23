@@ -212,12 +212,18 @@ func parseListed(data string) (lines, bad []string) {
 // serial so its calls, each held to the host's five-second limit, have the
 // machine to themselves. The one it held before, the nolint of
 // internal/cli/root/commands.go, went with its line and its suppression when
-// the kit's name for a signal's stop came in. An entry here
+// the kit's name for a signal's stop came in. It admits the one nolint of
+// internal/config/testing/draw.go: a ruling of 2026-12-15 lets the seeded
+// draw of property tests be the standard library's PCG, with this one gosec
+// suppression (G404), in place of a generator written out by hand. That nolint
+// and this entry both go when the lint config scopes G404 out of
+// internal/config/testing by path. An entry here
 // that the list no longer holds is red. The exec-args lines
 // the list takes as that kind comes in are admitted apart, by admitting.
 func admitted() []string {
 	return []string{
 		"nolint cmd/gragas/standin_module_test.go paralleltest",
+		"nolint internal/config/testing/draw.go gosec",
 		"nolint internal/port/runs.go iface",
 		"nolint internal/port/runs.go iface",
 		"nolint internal/core/link/version.go wrapcheck",

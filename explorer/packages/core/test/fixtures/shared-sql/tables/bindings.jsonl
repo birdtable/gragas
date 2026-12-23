@@ -1,1 +1,2 @@
 {"rule_id":"ts.errors.1","n":1,"tool_id":"review","target":"ts","entry":"Does the error keep its cause?","entry_value":"a change that wraps an error","severity":"error","rung":6,"run_point":"review","pair":1}
+{"rule_id":"ts.naming.2","n":1,"tool_id":"lint","target":"ts","entry":"one-script","severity":"error","rung":1,"run_point":"commit"}

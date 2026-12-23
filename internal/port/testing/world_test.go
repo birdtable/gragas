@@ -717,6 +717,10 @@ func repoOf(f contracttest.HistoryFixture) porttest.Repo {
 		Tags: map[string]porttest.Rev{}, Heads: map[string]porttest.Rev{}, Index: f.Index, IndexLinks: f.IndexLinks,
 		Bases: map[[2]string]string{}, Many: map[[2]string][]string{}, Logs: map[[2]string][]model.Message{}, Encodings: map[string]string{},
 	}
+	r.IndexSubmodules = map[string]string{}
+	for p, name := range f.IndexSubmodules {
+		r.IndexSubmodules[p] = byName[name].ID
+	}
 	revs := map[string]string{} // every rev, as the name of its commit
 	for _, tag := range f.Tags {
 		c := byName[tag.Commit]
@@ -905,6 +909,21 @@ type mergeBases interface {
 	Bases(ctx context.Context, root model.Root, a, b string) ([]string, error)
 }
 
+// TestTheSandboxWorksUnlessTheTestTookItAway: Works follows SandboxMissing of
+// the sandboxed level, as the adapter's follows its start check.
+func TestTheSandboxWorksUnlessTheTestTookItAway(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	p := w.Ports()
+	if err := p.Sandbox.Works(t.Context()); err != nil {
+		t.Errorf("Works = %v, want nil", err)
+	}
+	w.SandboxMissing(model.Sandboxed)
+	if err := p.Sandbox.Works(t.Context()); !errors.Is(err, port.ErrUnavailable) {
+		t.Errorf("Works without the level = %v, want ErrUnavailable", err)
+	}
+}
+
 // TestAListThroughAFileIsRefusedAsNotAFolder: the fake gives a path through a
 // file its own reason, held by value, as host/fs does.
 func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
@@ -915,5 +934,18 @@ func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
 		if got, err := w.Ports().Tree.List(root, p, model.Every); !errors.Is(err, porttest.ErrNotFolder) {
 			t.Errorf("List(%q) = %+v, %v, want the not-a-folder refusal", p, got, err)
 		}
+	}
+}
+
+// TestAHeldLockWithoutItsFolderDoesNotNameIt: the world's refusal says so too.
+// Planted failure: the root is kept.
+func TestAHeldLockWithoutItsFolderDoesNotNameIt(t *testing.T) {
+	t.Parallel()
+	held := &porttest.HeldError{Root: "/work/made-up", Which: model.RootLock, Since: 1794100000}
+	if said := held.Error(); !strings.Contains(said, "made-up") {
+		t.Errorf("a held lock says %q, want its folder", said)
+	}
+	if said := held.WithoutFolder().Error(); strings.Contains(said, "made-up") || !strings.Contains(said, "since 1794100000") {
+		t.Errorf("a held lock without its folder says %q, want since when and no folder", said)
 	}
 }

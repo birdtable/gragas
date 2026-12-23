@@ -50,7 +50,7 @@ func ranReading(ctx context.Context, t *testing.T, cfg config.Config, dir string
 	var out, diag bytes.Buffer
 	o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
 	w := world(o, cfg)
-	w.Steps = tools(cfg, 0)
+	w.Steps = tools(cfg, 0, nil)
 	host := w.Tree.(*hostfs.Tree)
 	// A run holds its folders until it ends, as the program does until it
 	// exits: Windows refuses to remove one held open, and a test removes some

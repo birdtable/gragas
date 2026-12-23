@@ -1,6 +1,6 @@
 {
   "schema": 3,
-  "contract": "2.2",
+  "contract": "2.3",
   "command": "explain",
   "word": "done",
   "asked": "go.errors.9",

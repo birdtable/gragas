@@ -19,3 +19,18 @@ func installPlace(tool string, programs []modelplugin.Program) string {
 	return "a shell in the project, run once, to get " + tool + " for your own runs. gragas starts no program below the project: " +
 		"install one outside it too, and name it under tool-paths in the settings file or in the tools file"
 }
+
+// buildName is what {build} stands for in an extends line: the module of a go
+// tool, or the package the release is published as. A release that was not
+// read leaves words a person fills in.
+func buildName(l *modelplugin.Locate, named func(modelplugin.LocateNpm) (string, error)) string {
+	switch {
+	case l != nil && l.GoTool != nil:
+		return l.GoTool.Module
+	case l != nil && l.Npm != nil && named != nil:
+		if name, err := named(*l.Npm); err == nil {
+			return name
+		}
+	}
+	return "<the release's package>"
+}

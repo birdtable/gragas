@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -32,6 +33,9 @@ type AuditPlugins struct {
 	// folder; with neither, a read mirrors nothing.
 	Tree   port.Tree
 	Writer port.Writer
+	// OpenHistory opens what lists the tracked files a mirror takes. It is
+	// asked only when a plugin's plan asks a read step.
+	OpenHistory func() (port.History, error)
 	// Root is the repository the plugins are installed under.
 	Root model.Root
 	// Command and Engine name the run in the journal.
@@ -44,13 +48,14 @@ type AuditPlugins struct {
 // is one, and the refusal ErrNoPlugin gives where there is none. tested is the
 // tested set of the book the check reads, which picks the plugin of a tool as it
 // picks it for the rank and the preset; nil where there is none.
-func (a AuditPlugins) entries(tested *model.Tested) audit.Entries {
+func (a AuditPlugins) entries(tested *model.Tested, sources []audit.Source) audit.Entries {
 	if a.Root == "" {
 		return func(tool string) (audit.EntriesCall, string, string) {
 			return nil, "", noPlugin(tool).Error()
 		}
 	}
 	return func(tool string) (audit.EntriesCall, string, string) {
+		project := slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Tool == tool && s.Project })
 		return func(ctx context.Context, in plugin.PlanRequest) (plugin.EntriesResponse, error) {
 			p, found, err := pluginOf(ctx, a.Plugins, a.Root, tool, tested)
 			if err != nil {
@@ -59,7 +64,7 @@ func (a AuditPlugins) entries(tested *model.Tested) audit.Entries {
 			if !found {
 				return plugin.EntriesResponse{}, noPlugin(tool)
 			}
-			return a.read(ctx, p, tool, in)
+			return a.read(ctx, p, tool, project, in)
 		}, "", ""
 	}
 }
@@ -76,7 +81,7 @@ func configTarget(m plugin.Tool) plugin.Target {
 
 // read is the plugin's entries over the request's config, in a read run of its
 // own whose close is written whatever ends the read. The plugin is closed after.
-func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in plugin.PlanRequest) (out plugin.EntriesResponse, err error) {
+func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, project bool, in plugin.PlanRequest) (out plugin.EntriesResponse, err error) {
 	defer func() {
 		if cerr := p.Close(); cerr != nil && err == nil {
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the plugin of %s could not be closed: %w", tool, cerr)
@@ -102,7 +107,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, in p
 			out, err = plugin.EntriesResponse{}, cerr
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Steps, note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer}
+	read := pluginRead{sandbox: a.Sandbox, steps: a.Steps, note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}

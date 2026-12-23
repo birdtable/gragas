@@ -1,0 +1,446 @@
+// What each of the four packages other code imports would hold on a registry:
+// each is built by its own build script and packed by pnpm, and every file of
+// its archive is on the list below, by name. A file that is on no list, a
+// source, a test, a build's own notes, turns this red, and so does a listed
+// file the archive lacks. A new module of the contract is a new line here.
+//
+// Nothing is published and no network is used. The build and the archives are
+// written to a copy of the workspace under the system's temp folder, since a
+// member that writes under explorer/ while the typecheck's write-nothing guard
+// runs beside it makes that guard red.
+import { execFile } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import ts from "typescript";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as z from "zod";
+import { pnpmEnv } from "../scripts/pnpm-env.ts";
+import { readUstar } from "../scripts/ustar.ts";
+
+const run = promisify(execFile);
+const explorer = fileURLToPath(new URL("..", import.meta.url));
+const rootLicence = fileURLToPath(new URL("../../LICENSE", import.meta.url));
+
+const contractModules = [
+  "common.gen",
+  "document-bundle.gen",
+  "document-changelog.gen",
+  "document-grid.gen",
+  "document-plan.gen",
+  "document-proposal.gen",
+  "document-rendering-manifest.gen",
+  "document-report.gen",
+  "document-sarif.gen",
+  "document-trials.gen",
+  "documents",
+  "entity-baseline.gen",
+  "entity-binding.gen",
+  "entity-changelog-entry.gen",
+  "entity-checker-code.gen",
+  "entity-decision.gen",
+  "entity-exclusion.gen",
+  "entity-finding.gen",
+  "entity-health.gen",
+  "entity-history-entry.gen",
+  "entity-plan.gen",
+  "entity-preset.gen",
+  "entity-proof-result.gen",
+  "entity-proposal.gen",
+  "entity-release.gen",
+  "entity-rendering-manifest.gen",
+  "entity-rule-map.gen",
+  "entity-rule.gen",
+  "entity-rulebook.gen",
+  "entity-source.gen",
+  "entity-structure.gen",
+  "entity-term.gen",
+  "entity-tested-set.gen",
+  "entity-translation.gen",
+  "entity-upstream-set.gen",
+  "entity-waiver.gen",
+  "explorer-reads.gen",
+  "fields",
+  "ids",
+  "index",
+  "main",
+  "parse",
+  "unions",
+];
+
+// lists is every file each package's archive holds.
+const lists = {
+  contract: [
+    "LICENSE",
+    "README.md",
+    "package.json",
+    ...contractModules.flatMap((name) => [
+      `dist/${name}.d.ts`,
+      `dist/${name}.js`,
+    ]),
+  ],
+  element: [
+    "LICENSE",
+    "README.md",
+    "package.json",
+    "dist/NOTICES.md",
+    "dist/index.js",
+    "dist/types/element/src/compose.d.ts",
+    "dist/types/element/src/define.d.ts",
+    "dist/types/element/src/env.d.ts",
+    "dist/types/element/src/explorer.d.ts",
+    "dist/types/element/src/folder.d.ts",
+    "dist/types/element/src/hosted.d.ts",
+    "dist/types/element/src/index.d.ts",
+    "dist/types/element/src/location.d.ts",
+    "dist/types/element/src/notices.container.d.ts",
+    "dist/types/element/src/view-ids.d.ts",
+  ],
+  "plugin-docs": [
+    "LICENSE",
+    "README.md",
+    "package.json",
+    "dist/index.js",
+    "dist/types/plugin-docs/src/docs-explorer.d.ts",
+    "dist/types/plugin-docs/src/index.d.ts",
+  ],
+  "plugin-portal": [
+    "LICENSE",
+    "README.md",
+    "package.json",
+    "dist/index.js",
+    "dist/types/plugin-portal/src/index.d.ts",
+    "dist/types/plugin-portal/src/portal-explorer.d.ts",
+  ],
+};
+type Package = keyof typeof lists;
+const names: Package[] = [
+  "contract",
+  "element",
+  "plugin-docs",
+  "plugin-portal",
+];
+
+// offList says how an archive's files and its list differ, each file by name.
+function offList(files: Iterable<string>, list: readonly string[]): string[] {
+  const held = new Set(files);
+  return [
+    ...[...held]
+      .filter((file) => !list.includes(file))
+      .map((file) => `${file} is packed and is not on the list`),
+    ...list
+      .filter((file) => !held.has(file))
+      .map((file) => `${file} is on the list and is not packed`),
+  ];
+}
+
+const ManifestSchema = z.object({
+  private: z.boolean().optional(),
+  version: z.string(),
+  license: z.string().optional(),
+  repository: z.unknown(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+  peerDependencies: z.record(z.string(), z.string()).optional(),
+  peerDependenciesMeta: z
+    .record(z.string(), z.object({ optional: z.boolean() }))
+    .optional(),
+});
+
+let scratch = "";
+let workspace = "";
+const archives = new Map<Package, Map<string, Buffer>>();
+
+// linkModules gives the copy the installed packages of one node_modules, a link
+// for each, in a folder of the copy's own, since vite writes there. A package of
+// this workspace is linked to its copy.
+function linkModules(from: string, to: string): void {
+  mkdirSync(to);
+  for (const entry of readdirSync(from)) {
+    if (entry.startsWith(".vite")) continue;
+    if (entry !== "@gragas") {
+      symlinkSync(join(from, entry), join(to, entry), "junction");
+      continue;
+    }
+    mkdirSync(join(to, entry));
+    for (const name of readdirSync(join(from, entry))) {
+      symlinkSync(
+        join(workspace, "packages", name),
+        join(to, entry, name),
+        "junction",
+      );
+    }
+  }
+}
+
+// needed is what the packages' builds and pnpm read of the workspace, and all
+// that the copy holds: a file someone keeps in the checkout is not copied.
+const needed = [
+  "package.json",
+  "packages",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "scripts",
+  "tsconfig.base.json",
+  "tsconfig.bundler.json",
+  "tsconfig.library.json",
+];
+
+function copyWorkspace(): void {
+  mkdirSync(workspace);
+  const made = ["node_modules", "dist", "dist-embed"];
+  for (const entry of needed) {
+    cpSync(join(explorer, entry), join(workspace, entry), {
+      recursive: true,
+      filter: (path) => !made.includes(basename(path)),
+    });
+  }
+  cpSync(rootLicence, join(scratch, "LICENSE"));
+  linkModules(join(explorer, "node_modules"), join(workspace, "node_modules"));
+  for (const name of readdirSync(join(explorer, "packages"))) {
+    linkModules(
+      join(explorer, "packages", name, "node_modules"),
+      join(workspace, "packages", name, "node_modules"),
+    );
+  }
+}
+
+async function pnpm(name: Package, args: string[]): Promise<void> {
+  await run("pnpm", args, {
+    cwd: join(workspace, "packages", name),
+    env: { ...pnpmEnv(explorer), pnpm_config_offline: "true" },
+  });
+}
+
+// pack is the files of the package's archive as pnpm packs it now, by their
+// paths in the package.
+async function pack(name: Package): Promise<Map<string, Buffer>> {
+  const out = mkdtempSync(join(scratch, "archive-"));
+  await pnpm(name, ["pack", "--pack-destination", out]);
+  const made = readdirSync(out);
+  const { version } = ManifestSchema.parse(
+    JSON.parse(
+      readFileSync(join(workspace, "packages", name, "package.json"), "utf8"),
+    ),
+  );
+  expect(made).toEqual([`gragas-${name}-${version}.tgz`]);
+  const files = readUstar(readFileSync(join(out, made.join(""))));
+  return new Map(
+    [...files].map(([path, data]) => [path.replace(/^package\//, ""), data]),
+  );
+}
+
+function archive(name: Package): Map<string, Buffer> {
+  const files = archives.get(name);
+  if (files === undefined) throw new Error(`${name} was not packed`);
+  return files;
+}
+
+function manifestOf(name: Package): z.infer<typeof ManifestSchema> {
+  const text = archive(name).get("package.json")?.toString("utf8") ?? "";
+  return ManifestSchema.parse(JSON.parse(text));
+}
+
+// inlined is each library whose code the package's modules hold, as name and
+// version: the build marks each module it inlines with a comment that names the
+// module's folder in pnpm's store.
+function inlined(name: Package): string[] {
+  const found = new Set<string>();
+  for (const [path, data] of archive(name)) {
+    if (!path.endsWith(".js")) continue;
+    for (const [, library = "", version = ""] of data
+      .toString("utf8")
+      .matchAll(/\.pnpm[\\/]((?:@[^+\\/]+\+)?[^@\\/]+)@([^_(\\/]+)/g))
+      found.add(`${library.replace("+", "/")} - ${version}`);
+  }
+  return [...found].sort();
+}
+
+// install lays out a project that has installed the packed packages: each
+// archive unpacked under node_modules, and beside them the libraries their
+// manifests declare, the optional ones too.
+function install(): string {
+  const project = mkdtempSync(join(scratch, "consumer-"));
+  const modules = join(project, "node_modules");
+  writeFileSync(
+    join(project, "package.json"),
+    JSON.stringify({ type: "module" }),
+  );
+  for (const name of names) {
+    for (const [path, data] of archive(name)) {
+      const at = join(modules, "@gragas", name, path);
+      mkdirSync(dirname(at), { recursive: true });
+      writeFileSync(at, data);
+    }
+    const { dependencies, peerDependencies } = manifestOf(name);
+    for (const library of Object.keys({
+      ...dependencies,
+      ...peerDependencies,
+    })) {
+      const at = join(modules, library);
+      if (library.startsWith("@gragas/") || existsSync(at)) continue;
+      mkdirSync(dirname(at), { recursive: true });
+      symlinkSync(
+        join(explorer, "packages", name, "node_modules", library),
+        at,
+        "junction",
+      );
+    }
+  }
+  return project;
+}
+
+// typecheck is what the compiler says of one file of the project that imports
+// the package, its declarations checked too, under nodenext.
+function typecheck(project: string, name: Package): string[] {
+  const file = join(project, `${name}.ts`);
+  writeFileSync(
+    file,
+    `import * as all from "@gragas/${name}";\nexport default all;\n`,
+  );
+  const program = ts.createProgram([file], {
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    target: ts.ScriptTarget.ES2023,
+    lib: ["lib.es2023.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+    types: [],
+    strict: true,
+    skipLibCheck: false,
+    noEmit: true,
+  });
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map(
+      (d) =>
+        `${basename(d.file?.fileName ?? "")}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`,
+    );
+}
+
+beforeAll(async () => {
+  scratch = mkdtempSync(join(realpathSync(tmpdir()), "gragas-packed-"));
+  workspace = join(scratch, "explorer");
+  copyWorkspace();
+  await Promise.all(names.map((name) => pnpm(name, ["run", "build"])));
+  for (const name of names) archives.set(name, await pack(name));
+}, 300_000);
+
+afterAll(() => {
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+describe.each(names)("the packed %s", (name) => {
+  it("holds the files on its list and no other", () => {
+    expect(offList(archive(name).keys(), lists[name])).toEqual([]);
+  });
+
+  it("names the repository it is published from, stays private and leaves no workspace range", () => {
+    const manifest = manifestOf(name);
+    // npm holds this to the publishing repository letter for letter.
+    expect(manifest.repository).toEqual({
+      type: "git",
+      url: "git+https://github.com/birdtable/gragas.git",
+      directory: `explorer/packages/${name}`,
+    });
+    expect(manifest.private).toBe(true);
+    expect(manifest.license).toBe("Apache-2.0");
+    expect(Object.values(manifest.dependencies ?? {})).not.toContainEqual(
+      expect.stringContaining("workspace:"),
+    );
+  });
+});
+
+describe("what the packed packages owe others", () => {
+  it.each(names)("%s holds the repository's licence, byte for byte", (name) => {
+    expect(archive(name).get("LICENSE")?.toString("utf8")).toBe(
+      readFileSync(rootLicence, "utf8"),
+    );
+  });
+
+  // supply.licences.6. A package that comes to inline a library turns this red
+  // until its build writes the notices and its list names them.
+  it("is a notice, with its text, for each library a package inlines", () => {
+    const missing = names.flatMap((name) => {
+      const notices = archive(name).get("dist/NOTICES.md")?.toString("utf8");
+      const sections = (notices ?? "").split(/^## /m);
+      return inlined(name)
+        .filter(
+          (library) =>
+            !sections.some(
+              (section) =>
+                section.startsWith(`${library} (`) &&
+                section.includes("Copyright"),
+            ),
+        )
+        .map((library) => `${name}: ${library}`);
+    });
+    expect(missing).toEqual([]);
+    expect(names.filter((name) => inlined(name).length > 0)).toEqual([
+      "element",
+    ]);
+  });
+
+  it("is no font's licence, since the element inlines no font", () => {
+    const code = archive("element").get("dist/index.js")?.toString("utf8");
+    expect(code).not.toMatch(/@font-face|data:font/);
+  });
+
+  it("is React's types as an optional peer where declarations import them", () => {
+    const importing = names.filter((name) =>
+      [...archive(name)].some(
+        ([path, data]) =>
+          path.endsWith(".d.ts") &&
+          data.toString("utf8").includes('from "react"'),
+      ),
+    );
+    expect(importing).toEqual(["element", "plugin-docs", "plugin-portal"]);
+    for (const name of importing) {
+      const manifest = manifestOf(name);
+      expect(manifest.peerDependencies?.["@types/react"]).toBe("^19");
+      expect(manifest.peerDependenciesMeta?.["@types/react"]).toEqual({
+        optional: true,
+      });
+    }
+  });
+});
+
+describe("a planted file", () => {
+  it("is refused by name, and so is a listed file that is gone", async () => {
+    const dir = join(workspace, "packages", "plugin-docs");
+    writeFileSync(join(dir, "dist", "planted.txt"), "planted\n");
+    rmSync(join(dir, "dist", "index.js"));
+    const files = await pack("plugin-docs");
+    expect(offList(files.keys(), lists["plugin-docs"])).toEqual([
+      "dist/planted.txt is packed and is not on the list",
+      "dist/index.js is on the list and is not packed",
+    ]);
+  });
+});
+
+describe("a project that installed the packed packages", () => {
+  it.each(names)("typechecks a file that imports %s under nodenext", (name) => {
+    expect(typecheck(install(), name)).toEqual([]);
+  });
+
+  it("is told of a declaration the archive lacks", () => {
+    const project = install();
+    rmSync(
+      join(
+        project,
+        "node_modules/@gragas/element/dist/types/element/src/define.d.ts",
+      ),
+    );
+    expect(typecheck(project, "element").join("\n")).toContain("./define.ts");
+  });
+});

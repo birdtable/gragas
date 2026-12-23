@@ -2,6 +2,9 @@ package coreapi_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestAFolderTypedAsAnAddressIsNotShown: a person may type an address with a
@@ -54,8 +58,8 @@ func TestAFolderTypedAsAnAddressIsNotShown(t *testing.T) {
 		w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil })
 		w.SeedAssets(map[string]string{contract.FixtureDir + "/a.json": "{}", "fixture/a.json": "{}", "format/schema/a.json": "{}", "project/schema/a.json": "{}"})
 		for _, at := range []model.Root{"", w.Seed("/none", map[string]string{"keep": "k"})} {
-			if at != "" && (name == "plugin test" || strings.HasPrefix(name, "contract")) {
-				continue // a folder that is there is tested, or written into, by its name
+			if at != "" && strings.HasPrefix(name, "contract") {
+				continue // TestAFolderWrittenIntoIsNamedAsItMayBeShown
 			}
 			p := w.Ports()
 			p.Tree = typedAs{Tree: p.Tree, typed: typed, at: at}
@@ -66,6 +70,29 @@ func TestAFolderTypedAsAnAddressIsNotShown(t *testing.T) {
 			if at == "" && !strings.Contains(said, "name a folder here, never an address") {
 				t.Errorf("%s says %q, want what to name instead", name, said)
 			}
+		}
+	}
+}
+
+// TestATestedBundleIsNamedAsItMayBeShown: plugin test's answer names the bundle
+// by its path and, where that was typed as an address with a login, says why
+// not; one whose last two names hold the login is refused, as plugin add
+// refuses it. Planted failure: the answer names the folder as typed.
+func TestATestedBundleIsNamedAsItMayBeShown(t *testing.T) {
+	t.Parallel()
+	for typed, want := range map[string]string{
+		"/none/made-up/standin/1.0.0":                             `"bundle":"/none/made-up/standin/1.0.0"`,
+		"https://someone:made-up@host.example/standin/1.0.0":      `"bundle":"(not shown: it holds a password in its URL's user part`,
+		"https://someone:made-up@host.example":                    "is not \u003cname\u003e/\u003cversion\u003e",
+		"https://host.example/someone:made-up@standin/1.0.0?made": "is not <name>/<version>",
+	} {
+		w := porttest.NewWorld(t)
+		p := w.Ports()
+		p.Tree = typedAs{Tree: p.Tree, typed: typed, at: w.Seed(path.Join("/work", typed), bundleSeed())}
+		got, err := coreapi.PluginTest(t.Context(), p, typed)
+		data, jerr := json.Marshal(got)
+		if said := string(data) + refusedWith(nil, err); jerr != nil || !strings.Contains(said, want) || strings.Contains(said, "made-up@") {
+			t.Errorf("plugin test of %s: %s, want %s", typed, said, want)
 		}
 	}
 }
@@ -134,4 +161,80 @@ func told(t *testing.T, doc any, err error) string {
 		return ""
 	}
 	return err.Error() + " " + string(data)
+}
+
+// TestAFolderIsJudgedAsWhatItIs: a word known to be a folder is judged with no
+// scheme before it, for a line and for a record, and a flag given twice is
+// judged twice. Planted failure: the word judged as one of any kind.
+func TestAFolderIsJudgedAsWhatItIs(t *testing.T) {
+	t.Parallel()
+	for typed, want := range map[string]struct{ line, record bool }{
+		"../out/1.0.0": {true, true}, "vendor/@team/p/1.0.0": {false, true}, "/a:b/c": {true, true},
+		"someone:made-up@host.example/r": {}, "made-up@host.example/r": {}, "https://some:made-up@host.example/r": {},
+	} {
+		name, line := coreapi.FolderTyped(typed)
+		if line != want.line || (name == typed) != want.line || strings.Contains(name, "made-up") {
+			t.Errorf("%s: a line may hold it: %t, want %t, and it is called %q", typed, line, want.line, name)
+		}
+		if why := coreapi.FolderUnkept(typed); (why == "") != want.record || strings.Contains(why, "made-up") {
+			t.Errorf("%s: a record may hold it: %t, want %t: %q", typed, why == "", want.record, why)
+		}
+		argv := []string{"gragas", typed, "--out", typed, "--out=" + typed, "--reason", "x " + typed}
+		kept, left := coreapi.KeptArgs(argv, []string{"--out"}, []string{typed})
+		if !want.record {
+			argv = []string{"gragas", "(not shown)", "--out", "(not shown)", "--out=(not shown)", "--reason", "x " + typed}
+		}
+		if left == want.record || !slices.Equal(kept, argv) {
+			t.Errorf("%s: kept as %q, want %q", typed, kept, argv)
+		}
+	}
+}
+
+// unplain is a tree whose reads for a caller that wants a plain file answer err.
+type unplain struct {
+	port.Tree
+	err error
+}
+
+func (u unplain) ReadWithin(_ model.Root, p string, _ int64, _ port.Names) ([]byte, error) {
+	return nil, fmt.Errorf("read %s: %w", p, u.err)
+}
+
+// TestAReleasesFileThatIsNotPlainIsSaidForAnyFolder: a file of a release that is
+// a link, or has two names, is refused as that, also where its folder is not
+// shown, and where the link leads is not said. Planted failure: a kind that
+// project.CauseOf drops.
+func TestAReleasesFileThatIsNotPlainIsSaidForAnyFolder(t *testing.T) {
+	t.Parallel()
+	for want, err := range map[string]error{
+		"is reached through a link": &model.LinkedError{To: "leads/there", Err: port.ErrLinked},
+		"has more than one name":    port.ErrManyNames,
+	} {
+		for _, typed := range []string{"/out/1.0.0", "someone:made-up@host.example/r"} {
+			w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil })
+			p := w.Ports()
+			p.Tree = typedAs{Tree: unplain{p.Tree, err}, typed: typed, at: w.Seed("/folder", map[string]string{"rulebook.jsonl": "{}\n"})}
+			_, got := coreapi.PlanReleaseTag(t.Context(), p, coreapi.TagAsk{Root: root, Folder: typed})
+			r, ok, _ := coreapi.RefusalOf(got)
+			if !ok {
+				t.Errorf("%s: %v, want a refusal", typed, got)
+				continue
+			}
+			if said := refusedWith(r, nil); !strings.Contains(said, want) || strings.Contains(said, "made-up") || strings.Contains(said, "leads/there") {
+				t.Errorf("%s says %q, want that it %s", typed, said, want)
+			}
+		}
+	}
+}
+
+// TestABrokenBuildsFixtureShowsNoTypedAddress: a build that holds no fixture
+// answers with its document, and the address typed as the folder is not in it.
+// Risk: the typed password ends in a log.
+func TestABrokenBuildsFixtureShowsNoTypedAddress(t *testing.T) {
+	t.Parallel()
+	const typed = "https://someone:made-up@host.example/r"
+	got, err := coreapi.ContractFixture(t.Context(), porttest.NewWorld(t).Ports(), typed, false)
+	if err == nil || strings.Contains(got.Out, "made-up") {
+		t.Errorf("out %q, %v; want an error and no address", got.Out, err)
+	}
 }

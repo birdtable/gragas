@@ -35,6 +35,9 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 		ToolVersion: version, Config: []plugin.Config{}, Have: []plugin.Result{},
 		For: plugin.ForConfig,
 	}
+	if c.Target != "" {
+		req.Target = plugin.Target(c.Target)
+	}
 	if c.Present {
 		text := string(c.Data)
 		if strings.ToValidUTF8(text, "") != text {
@@ -70,6 +73,8 @@ func judgeEntry(on map[string]bool, c config, b Binding) string {
 		return ""
 	case held:
 		return b.Key + " is off"
+	case c.Project:
+		return "no rule " + b.Key + " is in the policy folders"
 	case !c.Present:
 		return "there is no " + c.File + ", so " + b.Key + " is not set"
 	}

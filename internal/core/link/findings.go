@@ -112,7 +112,7 @@ func conflictFindings(cs []model.Conflict) []model.GateFinding {
 		}
 		first, e := c.Sides[0].Rule, c.Entry
 		out = append(out, gateFinding(model.GateConflict, first, entityOf(e), "",
-			openLine(c), "gragas rebind "+string(first)))
+			openLine(c), "change the bindings list of "+string(first)+", or record a decision in decisions.yaml"))
 	}
 	return out
 }
@@ -209,7 +209,7 @@ func zeroByFindings(b model.Book, c model.Coverage, today string) []model.GateFi
 		}
 		out = append(out, gateFinding(model.GateZeroBy, r.Rule, string(r.Rule), "",
 			string(r.Rule)+" is a "+string(s)+" rule no effective binding holds, and its zero-by "+r.ZeroBy+" has passed",
-			"gragas bind "+string(r.Rule)))
+			"add a binding under bindings in the rule "+string(r.Rule)))
 	}
 	return out
 }
@@ -220,7 +220,7 @@ func unmappedFindings(c model.Coverage) []model.GateFinding {
 	for _, u := range c.Unmapped {
 		out = append(out, gateFinding(model.GateUnmapped, "", u.Tool+": "+u.Entry, "",
 			u.Tool+"'s upstream set holds "+u.Entry+", which no rule explains",
-			"gragas bind <id>, with a binding to "+u.Tool+" "+u.Entry))
+			"add a binding to "+u.Tool+" "+u.Entry+" under bindings in the rule that explains it"))
 	}
 	return out
 }
@@ -263,7 +263,7 @@ func noTargetFindings(us []UnservedTarget) []model.GateFinding {
 		id, at := string(u.Rule), string(u.Target)
 		out = append(out, gateFinding(model.GateNoAdapter, u.Rule, id, "",
 			id+" binds "+u.Tool+" at "+at+", which its installed plugin does not serve, so its entries there reach no preset",
-			"gragas rebind "+id+", to a target the plugin of "+u.Tool+" serves"))
+			"in the bindings of "+id+", name a target the plugin of "+u.Tool+" serves"))
 	}
 	return out
 }
@@ -333,7 +333,7 @@ func refusedFindings(rs []PluginRefusal) []model.GateFinding {
 			says += " (its first refusal: a call gives one, and others may follow once this one is mended)"
 		}
 		out = append(out, gateFinding(model.GateRefused, first, entityOf(model.EntryRef{Tool: r.Tool, Target: b.Target, Key: b.Key}), "",
-			says, "gragas rebind "+string(first)))
+			says, "mend that binding under bindings in the rule "+string(first)))
 	}
 	return out
 }

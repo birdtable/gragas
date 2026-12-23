@@ -37,6 +37,34 @@ AND c = $files AND d = $$ $no $$ AND e = $t$ $nor $$ $t$ AND a$b = c$$d`
 	}
 }
 
+// TestAParameterIsReadWhereTheStoreReadsOne: a comment inside a comment does not
+// end the outer one, a letter outside ASCII is a letter of a tag and of a name,
+// and a space outside ASCII is none. The store answers each of these with the
+// names wanted here and no other.
+// Risk: a query asks for a value that stands in a comment or a text.
+func TestAParameterIsReadWhereTheStoreReadsOne(t *testing.T) {
+	t.Parallel()
+	for sql, want := range map[string][]string{
+		"SELECT /* /* */ $x */ $s":            {"s"},
+		"SELECT /* /* /* */ */ $x */ $s":      {"s"},
+		"SELECT /*/ $x */ $s":                 {"s"},
+		"SELECT /* a **/ $s":                  {"s"},
+		"SELECT /* /* */ $x":                  nil,
+		"SELECT $\u00e9$ $x $\u00e9$, $s":     {"s"},
+		"SELECT $\u00e9$ $x $e$ $\u00e9$, $s": {"s"},
+		"SELECT 1 AS \u00e9$x, $s":            {"s"},
+		"SELECT $na\u00efve, $s":              {"na\u00efve", "s"},
+		"SELECT\u00a0$x,\u3000$s":             {"x", "s"},
+		"SELECT\u2003$x,\u200b$s":             {"x", "s"},
+		"SELECT\ufeff$x, $s":                  {"x", "s"},
+		"SELECT 1 AS \u0085$x, $s":            {"s"},
+	} {
+		if got := Params(sql); !slices.Equal(got, want) {
+			t.Errorf("Params(%q) = %q, want %q", sql, got, want)
+		}
+	}
+}
+
 // TestAWrongNameIsAnsweredWithTheNearestAndTheNames: a name two letters away or
 // less is offered, and of many names ten are listed and the rest counted.
 // Risk: a slip answered with another query's name, or a list without an end.

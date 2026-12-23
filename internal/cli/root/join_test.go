@@ -140,7 +140,7 @@ func TestTheCheckIsHandedTheWorldsPluginsAndTheFoldersRoot(t *testing.T) {
 		if got.Plugins != world.Plugins || got.Steps != world.Steps || got.Sandbox != world.Sandbox || got.FileJournal != world.FileJournal || got.Clock != world.Clock {
 			t.Errorf("%s: %+v, want the world's own ports", who, got)
 		}
-		if got.Plugins == nil || got.Steps == nil || got.Sandbox == nil || got.FileJournal == nil || got.Clock == nil {
+		if got.Plugins == nil || got.Steps == nil || got.Sandbox == nil || got.FileJournal == nil || got.Clock == nil || got.OpenHistory == nil {
 			t.Errorf("%s: %+v, want every port the read runs through", who, got)
 		}
 		if got.Root == "" || got.Command != "check" || got.Engine == "" {

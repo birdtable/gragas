@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -215,6 +216,28 @@ func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generat
 	return tools, unserved
 }
 
+// saysRead is whether pl says which fixtures its tool read.
+func saysRead(pl port.Plugin) bool {
+	return slices.Contains(pl.Manifest().Needs, plugin.FeatureFilesRead)
+}
+
+// unsaid is the plugins whose pairs a run runs and that do not say which files
+// their tool read, each once, in the jobs' order: those pairs stay counted, and
+// the unknown is shown.
+func unsaid(jobs []proof.Job, served map[string]port.Plugin) []string {
+	var names []string
+	for _, j := range jobs {
+		pl, ok := served[j.Tool]
+		if !ok || saysRead(pl) {
+			continue
+		}
+		if name := pl.Manifest().Name; !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // proveRead is the read of one side of a proof batch: the job's plugin's
 // findings read over the fixtures, its steps bound to the batch's scratch
 // folder at the job's level and journalled under the prove run.
@@ -254,7 +277,7 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 	if err != nil {
 		return proof.Side{}, fmt.Errorf("run the plugin findings: %w", err)
 	}
-	side := proof.Side{ToolVersion: tool, Ran: got.Ran, Findings: got.Findings, Steps: ran}
+	side := proof.Side{ToolVersion: tool, Ran: got.Ran, SaysRead: saysRead(pl), Read: got.Read, Findings: got.Findings, Steps: ran}
 	if got.Why != nil {
 		side.Why = *got.Why
 	}

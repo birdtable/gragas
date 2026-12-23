@@ -50,7 +50,8 @@ in, it checks the project: its tool configs held to the
 bindings of the rulebook the pin names, its tier contract
 and its exemptions. It ends done with the findings listed;
 --fail-on names the kinds of finding that end it on
-findings. A tool with bindings that could not be asked
+findings; installed-file-differs takes
+placed-file-out-of-date in. A tool with bindings that could not be asked
 ends it not ready. --sarif writes every finding, whatever
 --fail-on names, as one SARIF document.`
 

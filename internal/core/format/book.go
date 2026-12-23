@@ -108,7 +108,7 @@ func doubled[T any](r reader, what, name string, conv func(*ordered.Map) T) func
 		}
 		fix := "keep one " + what + " " + slug + ", or give the later one a slug of its own and change what names it to match"
 		if generated(slug) {
-			fix = "once the merge is committed, renumber the later rule that took the id with gragas rule renumber <id>: it gives that rule's " + what + " a slug of its new id"
+			fix = "once the merge is committed, give the later rule that took the id an id no other rule has, and give its " + what + " a slug of that id"
 		}
 		r.out.Findings = append(r.out.Findings, Finding{File: file, Line: m.Line,
 			Msg: fmt.Sprintf("the %s %s is written twice (first on line %d); a slug is used once", what, slug, line), Fix: fix})

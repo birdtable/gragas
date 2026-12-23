@@ -50,7 +50,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 		return s.tagFailed(err)
 	}
 	s.change("make", "the tag "+made.Tag+" at the commit "+made.Commit)
-	return s.end(ending{word: model.Done, what: fmt.Sprintf("tagged %s as %s at %s", plan.Folder, made.Tag, plan.Fingerprint),
+	return s.end(ending{word: model.Done, what: fmt.Sprintf("tagged %s as %s at %s", plan.Named, made.Tag, plan.Fingerprint),
 		next: "git push origin " + made.Tag}, blocks...)
 }
 
@@ -85,7 +85,7 @@ func tagBlocks(plan coreapi.TagPlan) []model.Block {
 	return []model.Block{
 		model.Heading{Text: "tag"}, model.List{Items: []string{plan.Tag + ", annotated, in " + string(plan.Root)}},
 		model.Heading{Text: "commit"}, model.List{Items: []string{
-			fmt.Sprintf("the tree of %s, %s", plan.Folder, model.Plural(plan.Files, "file")),
+			fmt.Sprintf("the tree of %s, %s", plan.Named, model.Plural(plan.Files, "file")),
 			"its parent the commit HEAD names, or none when there is no commit",
 			"no branch, work tree or HEAD moves, no hook runs, nothing is pushed",
 		}},
@@ -96,10 +96,11 @@ func tagBlocks(plan coreapi.TagPlan) []model.Block {
 	}
 }
 
-// tagApplyLine is the dry run's line to type: the same run with --apply.
+// tagApplyLine is the dry run's line to type: the same run with --apply, or the
+// command's help where no line may hold the folder.
 func (s *session) tagApplyLine(c *cobra.Command, folder string) string {
 	line, err := s.line([]string{"gragas", "release", "tag", folder, applyFlag})
-	if err != nil {
+	if _, typed := coreapi.FolderTyped(folder); err != nil || !typed {
 		return helpLine(c)
 	}
 	return line

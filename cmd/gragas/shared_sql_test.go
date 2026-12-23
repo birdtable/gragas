@@ -168,6 +168,7 @@ func TestTheSharedQueriesGiveTheExplorersRowsOnTheEnginesStore(t *testing.T) {
 	}
 	named := contract.TableFiles()
 	maps.Copy(named, contract.ProjectTableFiles())
+	// binding_proofs says which rule a tool checks: no file of a rulebook.
 	maps.Copy(named, contract.StandingTableFiles())
 	// words is derived at a load, and here it is read from a file as the
 	// browser's side reads it.

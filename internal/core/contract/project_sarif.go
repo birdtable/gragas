@@ -40,6 +40,8 @@ func projectText(k model.GateKind) string {
 		return "A baseline's count is above the one the merge base holds"
 	case model.GateNoBuildInstalled:
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
+	case model.GatePlacedOutOfDate:
+		return "A placed file is as gragas placed it, and the lock's release would now write another"
 	case model.GateUnreadRecord:
 		return "A waivers or baselines file of an earlier gragas is no longer read"
 	case model.GateProjectCheckMissing:
@@ -50,6 +52,8 @@ func projectText(k model.GateKind) string {
 		return "An exported file is not what was written, or its manifest lists what no export writes"
 	case model.GateRenderingMissing:
 		return "A file a rendering manifest lists is gone"
+	case model.GateWiringMissing:
+		return "A hook or CI line that init prints is in none of the files it is looked for in"
 	default:
 		return ""
 	}

@@ -1,4 +1,4 @@
-# gragas#1723: the findings of `gragas check` on gragas, golangci-lint asked: rule, tool and key, file, one a line.
+# The findings of `gragas check` on gragas, golangci-lint asked: rule, tool and key, file, one a line.
 # A finding not here is red; a line with no finding is not, so a fix need not touch this list.
 gates.command.1 task pre-push build linux/amd64 Taskfile.yml
 gates.command.1 task pre-push build linux/arm64 Taskfile.yml

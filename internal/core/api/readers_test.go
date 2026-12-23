@@ -78,6 +78,10 @@ func TestAReadersFileThatIsNotWholeRefusesEveryTool(t *testing.T) {
 		"a no-config host":   {"readers:\n  - {tool: a, kind: no-config, host: h}\n", "names no file"},
 		"no rows":            {"readers: []\n", "holds no readers"},
 		"not a mapping":      {"- a\n", "no mapping"},
+		"project elsewhere":  {"readers:\n  - {tool: a, files: [a.yml], kind: k, project: true}\n", "project is for the kind entries"},
+		"project no bool":    {"readers:\n  - {tool: a, files: [a.yml], kind: entries, project: yes please}\n", "true or false"},
+		"a path beside":      {"readers:\n  - {tool: a, files: [a.yml], kind: entries, beside: [../b]}\n", "not a name at the root"},
+		"beside no name":     {"readers:\n  - {tool: a, files: [a.yml], kind: entries, beside: [3]}\n", "beside is not a name"},
 		"a file that is not": {"readers:\n  - {tool: a, files: [3], kind: k}\n", "is not a name"},
 	} {
 		r := readersFrom(t, tc.doc)

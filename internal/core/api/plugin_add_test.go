@@ -261,15 +261,29 @@ func TestPluginAddReadsTheLockAndEachFileAtTheirBoundAndNoMore(t *testing.T) {
 	}
 }
 
+// colonsWithin is a Tree that tells a path with a colon in a root as any other,
+// which the world's, for Windows, calls outside it.
+type colonsWithin struct{ port.Tree }
+
+func (t colonsWithin) Within(root model.Root, abs string) (string, error) {
+	if rel, ok := strings.CutPrefix(abs, string(root)+"/"); ok {
+		return rel, nil
+	}
+	return t.Tree.Within(root, abs)
+}
+
 // TestNoLockPluginAddWritesCarriesAnAbsolutePath: a folder in the project is
-// recorded relative and in slash form, one outside it as local, and none of
-// the locks written holds the folder the person typed. Planted: the folder
-// recorded as typed.
+// recorded relative and in slash form, one outside it, or whose path may not be
+// shown, as local, and none of the locks written holds the folder the person
+// typed. Planted: the folder recorded as typed.
 func TestNoLockPluginAddWritesCarriesAnAbsolutePath(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, dir, want string }{
 		{"inside", "/work/repo/vendor/standin/1.0.0", "file:vendor/standin/1.0.0"},
 		{"outside", "/elsewhere/person/src/standin/1.0.0", coreapi.LocalSource},
+		{"inside, an address's text", "/work/repo/https:/someone:made-up@host.example/standin/1.0.0", `"` + coreapi.LocalSource + `"`},
+		{"inside, a login's text", "/work/repo/someone@host.example/standin/1.0.0", `"` + coreapi.LocalSource + `"`},
+		{"inside, a folder that starts with an @", "/work/repo/vendor/@team/standin/1.0.0", "file:vendor/@team/standin/1.0.0"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -278,7 +292,9 @@ func TestNoLockPluginAddWritesCarriesAnAbsolutePath(t *testing.T) {
 			w.Seed(c.dir, bundleSeed())
 			root := w.Seed("/work/repo", nil)
 			ctx := context.Background()
-			ch, ref, err := coreapi.PluginAddFrom(ctx, w.Ports(), c.dir, addAsk(root, "run-a").Ask)
+			p := w.Ports()
+			p.Tree = colonsWithin{p.Tree}
+			ch, ref, err := coreapi.PluginAddFrom(ctx, p, c.dir, addAsk(root, "run-a").Ask)
 			if err != nil || ref != nil {
 				t.Fatal(ref, err)
 			}
@@ -289,7 +305,7 @@ func TestNoLockPluginAddWritesCarriesAnAbsolutePath(t *testing.T) {
 			if !strings.Contains(lock, c.want) {
 				t.Errorf("the lock records %q, want %q", lock, c.want)
 			}
-			if strings.Contains(lock, "/work/") || strings.Contains(lock, "/elsewhere/") {
+			if strings.Contains(lock, "/work/") || strings.Contains(lock, "/elsewhere/") || strings.Contains(lock, "made-up") {
 				t.Errorf("the lock carries an absolute path: %q", lock)
 			}
 		})

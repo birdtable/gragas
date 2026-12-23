@@ -29,7 +29,7 @@ func TestAToolFindingsFixNamesSomethingTheProjectCanEdit(t *testing.T) {
 		},
 		"change files": {
 			audit.KindYAMLKeys, audit.Finding{Rule: "supply.release.5", Tool: "changie", Key: "unreleasedDir", File: ".changie.yaml"},
-			[]string{"gate/exemptions.yaml", "rule: supply.release.5", "<issue>-<kind>", "expires: "},
+			[]string{"gate/exemptions.yaml", "rule: supply.release.5", "<issue>-<kind> or <Kind>-<timestamp>", "expires: "},
 			[]string{"set unreleasedDir", "path: "},
 		},
 		"a key of the tool's file": {

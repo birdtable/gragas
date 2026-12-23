@@ -170,6 +170,9 @@ func makeHistory(t *testing.T, f contracttest.HistoryFixture) (home string, root
 		blob := story(t, home, dir, "hash-object", "-w", file(t, home, "index-link", to))
 		story(t, home, dir, "update-index", "--add", "--cacheinfo", "120000,"+blob+","+p)
 	}
+	for p, name := range f.IndexSubmodules {
+		story(t, home, dir, "update-index", "--add", "--cacheinfo", "160000,"+ids[name]+","+p)
+	}
 	if f.Work != nil {
 		write(t, dir, f.Work)
 	}
@@ -500,9 +503,10 @@ func TestTwoMergeBasesAreAnErrorAndNoneIsPicked(t *testing.T) {
 }
 
 // TestALinkIsMarkedAndASubmoduleIsNotAFile: a tree's link is in Files with
-// Link set, from git's mode field, and its submodule is left out; Blob of
-// either matches fs.ErrNotExist; an executable file is Exec. Planted
-// failure: the modes not read.
+// Link set, from git's mode field, and its submodule is left out, while the
+// index's listing holds it marked Submodule; Blob of either matches
+// fs.ErrNotExist; an executable file is Exec. Planted failures: the modes not
+// read; the index listed without its submodules.
 func TestALinkIsMarkedAndASubmoduleIsNotAFile(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
@@ -520,16 +524,20 @@ func TestALinkIsMarkedAndASubmoduleIsNotAFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		var paths, links []string
-		exec := false
+		exec, sub := false, false
 		for _, f := range files {
+			sub = sub || f.Path == "sub" && f.Submodule
 			paths = append(paths, f.Path)
 			exec = exec || f.Path == "run.sh" && f.Exec
 			if f.Link {
 				links = append(links, f.Path)
 			}
 		}
-		if slices.Contains(paths, "sub") || !slices.Contains(paths, "run.sh") || testenv.KeepsModes(t) && !exec {
-			t.Errorf("Files(%q) = %q, want run.sh, executable, and no sub", rev, paths)
+		if !slices.Contains(paths, "run.sh") || testenv.KeepsModes(t) && !exec {
+			t.Errorf("Files(%q) = %q, want run.sh, executable", rev, paths)
+		}
+		if index := rev == ""; slices.Contains(paths, "sub") != index || sub != index {
+			t.Errorf("Files(%q) = %q, sub marked %t, want sub, marked, from the index alone", rev, paths, sub)
 		}
 		// ln is the link the fixture's index stages
 		if !slices.Equal(links, []string{"link", "ln"}) {

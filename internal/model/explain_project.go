@@ -96,6 +96,8 @@ type RuleText struct {
 	// HeldBy are the tools that hold the rule and the entry keys each holds
 	// it by; none when no tool holds it.
 	HeldBy []HeldBy `json:"held_by"`
+	// ProjectChecks are the project's own checks of the rule.
+	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
 	// Pair is the first whole example pair the rule lists, nil for none, and
 	// NoPair then says why.
 	Pair   *RulePair `json:"pair,omitempty"`
@@ -130,6 +132,8 @@ type PathRule struct {
 	// HeldBy are the tools that hold the rule and the entry keys each holds
 	// it by; none when no tool holds it.
 	HeldBy []HeldBy `json:"held_by"`
+	// ProjectChecks are the project's own checks of the rule.
+	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
 }
 
 // HeldBy is a tool and the entry keys of it that hold a rule.

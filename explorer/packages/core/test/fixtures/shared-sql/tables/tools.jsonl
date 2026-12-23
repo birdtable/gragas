@@ -1,1 +1,2 @@
 {"tool_id":"review","description":"a person","hand_written_presets":false}
+{"tool_id":"lint","description":"A linter.","hand_written_presets":false}

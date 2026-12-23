@@ -613,7 +613,7 @@ func TestAHeldStepInAFolderOfTheMadeOneWritesThatFolderAlone(t *testing.T) {
 func TestARunFolderOutsideTheMadeOneIsRefused(t *testing.T) {
 	t.Parallel()
 	_, tl, s, _ := heldStep(t, private(t), private(t))
-	for _, made := range []string{filepath.ToSlash(private(t)), s.Scratch.Dir, s.Scratch.Dir + "-"} {
+	for _, made := range []string{filepath.ToSlash(private(t)), s.Scratch.Dir, s.Scratch.Dir + "-", s.Scratch.Dir + "/.."} {
 		s.Scratch.Made = made
 		if _, err := tl.Bind(t.Context(), s); err == nil || !strings.Contains(err.Error(), "does not lie in") {
 			t.Errorf("bound with the made folder %s: %v", made, err)

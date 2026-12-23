@@ -171,6 +171,24 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 	}, nil
 }
 
+// Works runs the start check in a scratch folder of its own, whatever the
+// sandbox setting is (port.Sandbox), and removes the folder. The setting is not
+// changed by a pass: check still refuses a sandboxed Prepare without it.
+func (s *Sandbox) Works(ctx context.Context) error {
+	if s.cfg.StartCheck == nil {
+		return fmt.Errorf("the sandboxed level needs its start check, and this build wires none: %w", port.ErrUnavailable)
+	}
+	// a system with no block is answered before a folder is made
+	if err := s.given(); err != nil {
+		return err
+	}
+	sc, err := s.Prepare(ctx, model.Prepare{Level: model.Isolated})
+	if err != nil {
+		return err
+	}
+	return errors.Join(s.startCheck(ctx, filepath.FromSlash(sc.Dir)), s.Release(sc))
+}
+
 // startCheck is the start check of the sandboxed level, run in dir until
 // one passes: StartCheck's answer, which is port.ErrUnavailable on every
 // answer but a pass, held so here too, and the caller's cancel as it is.

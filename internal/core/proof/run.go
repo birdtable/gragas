@@ -46,8 +46,13 @@ type Side struct {
 	ToolVersion string
 	Ran         bool
 	Why         string
-	Findings    []plugin.Finding
-	Steps       []plugin.Result
+	// SaysRead is whether the plugin says which fixtures its tool read (the
+	// feature files-read), and Read is what it said: such a side is counted
+	// only when Read holds every fixture sent (unread).
+	SaysRead bool
+	Read     []string
+	Findings []plugin.Finding
+	Steps    []plugin.Result
 }
 
 // Case is one binding to prove with the pair that proves it.
@@ -614,6 +619,9 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	if err := held(side); err != nil {
 		return nil, "", err
 	}
+	if err := unread(side, paths); err != nil {
+		return nil, "", err
+	}
 	got, err := within(sc.Dir, side.Findings)
 	return got, "", err
 }
@@ -682,6 +690,36 @@ func quoted(why string) string {
 		return plugin.Shown(string(runes[:mostQuoted])) + fmt.Sprintf("... (cut at %d characters)", mostQuoted)
 	}
 	return plugin.Shown(why)
+}
+
+// unreadNamed is how many of the files a tool did not read a refusal names.
+const unreadNamed = 5
+
+// unread refuses the side (ErrOutput) whose plugin says which files its tool
+// read and does not name every fixture sent: a file passed over reports
+// nothing, which reads as clean. A plugin that does not say is not held.
+func unread(s Side, sent []string) error {
+	if !s.SaysRead {
+		return nil
+	}
+	read := make(map[string]bool, len(s.Read))
+	for _, f := range s.Read {
+		read[f] = true
+	}
+	var missed []string
+	for _, f := range sent {
+		if !read[f] {
+			missed = append(missed, plugin.Shown(f))
+		}
+	}
+	if len(missed) == 0 {
+		return nil
+	}
+	named := strings.Join(missed[:min(len(missed), unreadNamed)], ", ")
+	if more := len(missed) - unreadNamed; more > 0 {
+		named += fmt.Sprintf(" and %d more", more)
+	}
+	return uncounted("the tool did not read %s", named)
 }
 
 // fixturesOf is the files of one side of a batch, those of the config set left

@@ -52,6 +52,20 @@ func TestTheLockAdapterPassesTheLockSuite(t *testing.T) {
 	})
 }
 
+// TestAHeldLockWithoutItsFolderDoesNotNameIt: the refusal says which lock and
+// since when, and no folder. Planted failure: the root is kept.
+func TestAHeldLockWithoutItsFolderDoesNotNameIt(t *testing.T) {
+	t.Parallel()
+	held := &hostfs.HeldError{Root: "/work/made-up", Which: model.RootLock, Since: 1794100000}
+	if said := held.Error(); !strings.Contains(said, "made-up") {
+		t.Errorf("a held lock says %q, want its folder", said)
+	}
+	const want = "the root lock is held by another run since 2026-11-08T01:06:40Z"
+	if said := held.WithoutFolder().Error(); said != want {
+		t.Errorf("a held lock without its folder says %q, want %q", said, want)
+	}
+}
+
 // TestALockHoldsItsHoldersStartTimeAndNothingElse: the lock file and its
 // note, <name>.holder, are all the state folder holds; the note says the
 // holder's process and the second it took the lock, as go-files writes them,

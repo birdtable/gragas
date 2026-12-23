@@ -47,13 +47,13 @@ func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, in namedAsk, judg
 	return a, nil
 }
 
-// holdNext marks a cut whose next command would hold a listed name: the
-// command repeats what was typed, and one with a name hidden would not run.
+// holdNext marks a cut whose next command would hold a listed name or a login:
+// the command repeats what was typed, and one with either hidden would not run.
 func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut) {
-	if names == nil || cut == nil {
+	if cut == nil {
 		return
 	}
-	cut.NextHidden = holdsName(names, q)
+	cut.NextHidden = typedLogin(q) || names != nil && holdsName(names, q)
 }
 
 // holdsName says whether what was typed of q holds a listed name.

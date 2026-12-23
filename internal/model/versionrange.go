@@ -8,10 +8,12 @@ package model
 import (
 	"errors"
 	"fmt"
-	"regexp"
+	"math"
+	"strconv"
 	"strings"
 
-	"golang.org/x/mod/semver"
+	"github.com/Masterminds/semver/v3"
+	xsemver "golang.org/x/mod/semver"
 )
 
 // The grammar of a tool version range is closed and small: one comparator,
@@ -22,9 +24,6 @@ import (
 
 // ErrRange is a tool version range that does not parse or holds no version.
 var ErrRange = errors.New("not a version range")
-
-// plainVersion is a version major.minor.patch, with no zero before a digit.
-var plainVersion = regexp.MustCompile(`^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$`)
 
 // ParseRange parses a tool version range. An error matches ErrRange and says
 // why.
@@ -72,13 +71,26 @@ func ParseRange(s string) (VersionRange, error) {
 func comparator(p string) (op, version string, err error) {
 	for _, o := range []string{">=", "<=", ">", "<", "="} {
 		if v, ok := strings.CutPrefix(p, o); ok {
-			if !plainVersion.MatchString(v) {
-				return "", "", fmt.Errorf("%w: %q is no version major.minor.patch", ErrRange, v)
+			if err := checkBound(v); err != nil {
+				return "", "", err
 			}
 			return o, v, nil
 		}
 	}
 	return "", "", fmt.Errorf("%w: %q starts with none of >=, >, <=, <, =", ErrRange, p)
+}
+
+// checkBound refuses a bound that is no release's version. A number past a
+// uint64 is named as too large, since the form is right.
+func checkBound(v string) error {
+	_, err := ParseReleaseVersion(v)
+	switch {
+	case errors.Is(err, strconv.ErrRange):
+		return fmt.Errorf("%w: the bound %q is too large: each number is at most %d", ErrRange, v, uint64(math.MaxUint64))
+	case err != nil:
+		return fmt.Errorf("%w: %q is no version major.minor.patch", ErrRange, v)
+	}
+	return nil
 }
 
 // holdsAny is whether a range with both bounds holds a version.
@@ -87,19 +99,34 @@ func holdsAny(vr VersionRange) bool {
 	return c < 0 || c == 0 && vr.Lower.Included && vr.Upper.Included
 }
 
-// InRange is whether version, major.minor.patch, is in vr. A version of
-// another form is an error matching ErrRange.
+// InRange is whether version, major.minor.patch, is in vr. It asks semver's
+// constraints, one a bound. A version of another form, or a bound of one, is
+// an error matching ErrRange.
 func InRange(vr VersionRange, version string) (bool, error) {
-	if !plainVersion.MatchString(version) {
+	v, err := semver.StrictNewVersion(version)
+	if _, plain := ParseReleaseVersion(version); err != nil || plain != nil {
 		return false, fmt.Errorf("%w: %q is no version major.minor.patch", ErrRange, version)
 	}
-	if b := vr.Lower; b.Version != "" {
-		if c := CompareVersions(version, b.Version); c < 0 || c == 0 && !b.Included {
-			return false, nil
+	for _, b := range []struct {
+		VersionBound
+		closed, open string
+	}{{vr.Lower, ">=", ">"}, {vr.Upper, "<=", "<"}} {
+		if b.Version == "" {
+			continue
 		}
-	}
-	if b := vr.Upper; b.Version != "" {
-		if c := CompareVersions(version, b.Version); c > 0 || c == 0 && !b.Included {
+		// a constraint takes more forms than a bound has, such as 1.x
+		if err := checkBound(b.Version); err != nil {
+			return false, err
+		}
+		op := b.open
+		if b.Included {
+			op = b.closed
+		}
+		c, err := semver.NewConstraint(op + b.Version)
+		if err != nil {
+			return false, fmt.Errorf("%w: the bound %s%s: %w", ErrRange, op, b.Version, err)
+		}
+		if !c.Check(v) {
 			return false, nil
 		}
 	}
@@ -110,7 +137,7 @@ func InRange(vr VersionRange, version string) (bool, error) {
 // 1, each part as a number, so 1.10.0 comes after 1.9.0. The order is
 // semver's, golang.org/x/mod/semver's.
 func CompareVersions(a, b string) int {
-	return semver.Compare("v"+a, "v"+b)
+	return xsemver.Compare("v"+a, "v"+b)
 }
 
 // VersionOrdered is whether CompareVersions orders v: a semver version, so no
@@ -118,14 +145,14 @@ func CompareVersions(a, b string) int {
 // and ties with every other one that is not, so an order taken over it is no
 // order: 02.0.0 would rank below 1.0.0.
 func VersionOrdered(v string) bool {
-	return semver.IsValid("v" + v)
+	return xsemver.IsValid("v" + v)
 }
 
 // VersionWhole is whether v is a semver version written whole, as
 // major.minor.patch with any prerelease and no build: what semver's
 // shorthand 1.0 or 1 is not, so one release has one spelling.
 func VersionWhole(v string) bool {
-	return VersionOrdered(v) && semver.Canonical("v"+v) == "v"+v
+	return VersionOrdered(v) && xsemver.Canonical("v"+v) == "v"+v
 }
 
 // EngineRelease is the release a build's version names, as a tested set's
@@ -133,9 +160,9 @@ func VersionWhole(v string) bool {
 // or the build. An untagged build, v0.0.0-…, is 0.0.0, and so is a version
 // that is not a semver: it claims no engine newer than any.
 func EngineRelease(version string) string {
-	c := semver.Canonical(version)
+	c := xsemver.Canonical(version)
 	if c == "" {
 		return "0.0.0"
 	}
-	return strings.TrimPrefix(strings.TrimSuffix(c, semver.Prerelease(c)), "v")
+	return strings.TrimPrefix(strings.TrimSuffix(c, xsemver.Prerelease(c)), "v")
 }

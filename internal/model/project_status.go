@@ -30,6 +30,9 @@ type ProjectStatus struct {
 	LastFetch Told `json:"last_fetch"`
 	// Warnings are what is wrong with the pin as it stands.
 	Warnings []StatusWarning `json:"warnings"`
+	// ProjectChecks are the entries of the project's checks file, nil when it
+	// has none.
+	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
 	// NotChecked is each thing this machine could not check, in a sentence.
 	NotChecked []string `json:"not_checked"`
 }

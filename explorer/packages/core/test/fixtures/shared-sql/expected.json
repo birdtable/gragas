@@ -6,7 +6,7 @@
       {
         "dimension": "",
         "tag": "",
-        "rules": 2,
+        "rules": 3,
         "unchecked": 2,
         "guide": false,
         "repository": false,
@@ -117,6 +117,18 @@
       },
       {
         "path": "src/app.ts",
+        "rule_id": "ts.naming.2",
+        "statement": "Keep one script to a file.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts",
+        "proposed": "",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "src/app.ts",
         "rule_id": "ts.errors.2",
         "statement": "Name the thrown type.",
         "scope_id": "web-packages",
@@ -191,6 +203,18 @@
         "path": "tools/run.ts",
         "rule_id": "ts.naming.1",
         "statement": "Name a script for what it does.",
+        "scope_id": "ts-files",
+        "level": "file",
+        "description": "Every TypeScript file.",
+        "tags": "lang-ts",
+        "proposed": "",
+        "except_in": "",
+        "because": ""
+      },
+      {
+        "path": "tools/run.ts",
+        "rule_id": "ts.naming.2",
+        "statement": "Keep one script to a file.",
         "scope_id": "ts-files",
         "level": "file",
         "description": "Every TypeScript file.",

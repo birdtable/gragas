@@ -1555,7 +1555,9 @@ func (x *Finding) read(v canon.Value, p string) error {
 
 // FindingsResponse is a message or part of one of plugin contract 2.
 type FindingsResponse struct {
-	Ran      bool      `json:"ran"`
+	Ran bool `json:"ran"`
+	// Read is the fixtures the tool read, each spelled as in the request's fixtures; a path that was not asked is refused. With the feature files-read: every answer with ran true holds it, an empty list saying that the tool read none, and an answer with ran false does not. A plugin without the feature does not send it. A proof counts a side of a plugin with the feature only where it holds every fixture of the side. It holds each fixture the tool took in, judged or not. A supporting file the tool needs and does not judge (a go.mod beside a .go file) is named only from a closed list of file names in the plugin, those its tool reads by name, and only when the run ended well; any other file the plugin cannot show as read is not named, so an example with an ending the tool does not know never counts as clean.
+	Read     []string  `json:"read"`
 	Why      *string   `json:"why"`
 	Findings []Finding `json:"findings"`
 }
@@ -1565,6 +1567,9 @@ type FindingsResponse struct {
 func (x FindingsResponse) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["ran"] = canon.Bool(x.Ran)
+	if x.Read != nil {
+		o["read"] = listOf(x.Read, func(x0 string) canon.Value { return canon.String(x0) })
+	}
 	if x.Why != nil {
 		o["why"] = canon.String((*x.Why))
 	}
@@ -1584,7 +1589,7 @@ func (x *FindingsResponse) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "ran", "why", "findings"); err != nil {
+	if err := known(o, p, "ran", "read", "why", "findings"); err != nil {
 		return err
 	}
 	{
@@ -1597,6 +1602,26 @@ func (x *FindingsResponse) read(v canon.Value, p string) error {
 			return err
 		}
 		x.Ran = t1
+	}
+	{
+		m, ok := o["read"]
+		if ok {
+			a1, err := array(m, pointer(p, "read"), 0, 1024)
+			if err != nil {
+				return err
+			}
+			x.Read = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "read"), i1), 1, 4096, nil)
+				if err != nil {
+					return err
+				}
+				x.Read[i1] = s2
+			}
+			if err := distinct(x.Read, pointer(p, "read")); err != nil {
+				return err
+			}
+		}
 	}
 	{
 		m, ok := o["why"]

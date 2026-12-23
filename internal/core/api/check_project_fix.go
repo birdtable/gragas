@@ -33,16 +33,25 @@ func toolFix(kind string, f audit.Finding) string {
 	switch {
 	case kind == audit.KindOSFiles:
 		return "reach what differs between systems through go-proc or go-files in each Go file the finding names, or " + add + exemptionRow(f.Rule, "<the file or folder>")
+	case kind == kindRuleFiles:
+		return "give " + f.Key + " the rulebook's rule in a rule file of a folder ruleDirs of the tool's config names"
 	case kind == audit.KindYAMLKeys && f.Key == "unreleasedDir":
-		return "rename each change file the finding names to <issue>-<kind>, or " + add + exemptionRow(f.Rule, "")
+		return "rename each change file the finding names to <issue>-<kind> or <Kind>-<timestamp>, or " + add + exemptionRow(f.Rule, "")
 	}
 	return "set " + f.Key + " in " + f.File + " as the rule says"
 }
+
+// kindRuleFiles is toolKind's word for a tool that keeps its rules in files of
+// their own, whose fix is in a rule file and not a key of its config.
+const kindRuleFiles = "rule-files"
 
 // toolKind is the kind of read of the tool among sources, "" when none is.
 func toolKind(sources []audit.Source, tool string) string {
 	for _, s := range sources {
 		if s.Tool == tool {
+			if s.RuleFiles != nil {
+				return kindRuleFiles
+			}
 			return s.Kind
 		}
 	}

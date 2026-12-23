@@ -105,7 +105,7 @@ type entry struct {
 }
 
 func (e entry) model() model.Entry {
-	return model.Entry{Path: e.path, Size: e.size, Exec: e.exec, Link: e.link, Object: e.oid.text}
+	return model.Entry{Path: e.path, Size: e.size, Exec: e.exec, Link: e.link, Submodule: e.gitlink, Object: e.oid.text}
 }
 
 // fileMode is the tree's mode field of e, as git writes it: 160000 for a

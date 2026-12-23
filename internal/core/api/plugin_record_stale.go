@@ -43,9 +43,9 @@ func recordingPrefix(tool, name string) string {
 
 // staleRecordings are the files the case name recorded at the tool version
 // that writes does not hold, each at its path and with its digest, sorted.
-func staleRecordings(p port.Ports, root model.Root, tool, name string, writes []string) ([]model.Target, error) {
+func staleRecordings(tree port.Tree, root model.Root, tool, name string, writes []string) ([]model.Target, error) {
 	dir := "testdata/recordings/" + tool
-	entries, err := p.Tree.List(root, dir, model.Every)
+	entries, err := tree.List(root, dir, model.Every)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -58,7 +58,7 @@ func staleRecordings(p port.Ports, root model.Root, tool, name string, writes []
 		if e.Dir || !ours || !isRecorderName(rel) || slices.Contains(writes, e.Path) {
 			continue
 		}
-		data, err := p.Tree.Read(root, e.Path)
+		data, err := tree.Read(root, e.Path)
 		if err != nil {
 			return nil, fmt.Errorf("%s could not be read: %w", e.Path, err)
 		}

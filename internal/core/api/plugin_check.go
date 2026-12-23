@@ -29,7 +29,7 @@ import (
 
 // PluginTest reads the bundle in dir, plugins/<name>/<version>, and runs the
 // checks over it. It reads and writes nothing else. An error is a folder that
-// cannot be opened or a file that cannot be read; a bundle that fails a check
+// cannot be opened or that refOfFolder refuses, or a file that cannot be read; a bundle that fails a check
 // is no error, it is the answer.
 func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTest, err error) {
 	out := model.PluginTest{Schema: model.PluginTestSchema, Cases: []string{}, Checks: []model.PluginCheck{}}
@@ -37,10 +37,17 @@ func PluginTest(ctx context.Context, p port.Ports, dir string) (_ model.PluginTe
 	if out.Bundle = name; err != nil {
 		return out, err
 	}
+	// A folder whose two names hold a login is no plugin's, as plugin add and
+	// plugin record say, and one typed with a login keeps its shown name.
+	ref, err := refOfFolder(path.Clean(string(root)), dir, name)
+	if err != nil {
+		return out, err
+	}
 	p.Tree = typedTree{Tree: p.Tree, dir: dir}
-	dir = path.Clean(dir)
-	out.Bundle = dir
-	b := plugintest.Bundle{Version: path.Base(dir), Name: path.Base(path.Dir(dir))}
+	if name == dir { // as typed
+		out.Bundle = path.Clean(dir)
+	}
+	b := plugintest.Bundle{Version: ref.Version, Name: ref.Name}
 	if b.Manifest, err = readOptional(p, root, pluginbundle.ManifestFile); err != nil {
 		return out, err
 	}

@@ -22,7 +22,7 @@ func TestEachRefusalOfAListIsItsOwnFindingAndPromisesNoMore(t *testing.T) {
 		msgs = append(msgs, string(f.Rule)+"|"+f.Msg+"|"+f.Fix)
 	}
 	want := []string{
-		"x.a.1|the plugin of zq-tool refused e1 of x.a.1 at /entries/0/value: no|gragas rebind x.a.1",
+		"x.a.1|the plugin of zq-tool refused e1 of x.a.1 at /entries/0/value: no|mend that binding under bindings in the rule x.a.1",
 		"|the plugin of zq-tool refused its preset at /mark: nor this|gragas preset",
 	}
 	if !slices.Equal(msgs, want) {

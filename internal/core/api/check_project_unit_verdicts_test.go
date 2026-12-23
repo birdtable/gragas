@@ -104,6 +104,18 @@ func TestABindingNoReaderOfItsToolTakesIsARow(t *testing.T) {
 	}
 }
 
+// TestACountOnlyRowIsNoReaderOfARule: a row that holds a tool's ignore
+// comments alone reads none of its rules, so a binding of one gets the plain
+// words of a tool with no reader. Planted failure: the row is a source.
+func TestACountOnlyRowIsNoReaderOfARule(t *testing.T) {
+	t.Parallel()
+	sources := sourcesOf([]Reader{{Tool: "g", Kind: kindCountOnly}})
+	rows := unjudgedTools([]audit.Binding{{Rule: "go.style.1", Tool: "g", Key: "k"}}, sources, "no reader")
+	if len(rows) != 1 || rows[0].Msg != "g: no reader" {
+		t.Errorf("unjudgedTools = %+v, want one row saying g: no reader", rows)
+	}
+}
+
 // TestAGroupInAFolderLooksUpUnitsAndKindsByRootPaths: a package's own config
 // file is read with the repository set to its folder, and the unit and the
 // kinds of each file it reads are looked up by the file's path from the

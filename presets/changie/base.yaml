@@ -2,7 +2,8 @@
 # .changie.yaml to. Written by hand; a repository copies it and extends it.
 changesDir: .changes
 
-# supply.release.5: a change file in this folder is named <issue>-<kind>.
+# supply.release.5: a change file in this folder is named <issue>-<kind>, as
+# here, or <Kind>-<timestamp>, as changie names one by default.
 unreleasedDir: unreleased
 
 # changie will not load a config without versionExt.

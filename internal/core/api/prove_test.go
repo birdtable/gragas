@@ -601,3 +601,53 @@ func TestProveOfAToolThatCannotRunSaysSoAndIsNotDone(t *testing.T) {
 		t.Errorf("findings %+v, want one of lint-a that says it did not run and why", got.Findings)
 	}
 }
+
+// TestProveSaysOnceThatAPluginDoesNotSayWhatItsToolRead: the pairs of such a
+// plugin stay counted, and the unknown is shown, one line for the plugin.
+func TestProveSaysOnceThatAPluginDoesNotSayWhatItsToolRead(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	ask := proveAsk(pw.root, true)
+	var said []string
+	ask.Hint = func(line string) { said = append(said, line) }
+	got, err := coreapi.Prove(t.Context(), pw.ports, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Word != model.Done || len(got.Cells) != 1 || got.Cells[0].Result != model.TruthPass {
+		t.Fatalf("got %+v, want done with the cell still passing", got)
+	}
+	if len(said) != 1 || !strings.HasSuffix(said[0], " does not say which files its tool read") {
+		t.Errorf("said %q, want the one line", said)
+	}
+	if len(got.Unsaid) != 1 || len(said) == 1 && !strings.HasPrefix(said[0], got.Unsaid[0]+" ") {
+		t.Errorf("Unsaid = %q, want the plugin the line names, for --json", got.Unsaid)
+	}
+}
+
+// TestProveHandsTheReadOnToTheProof: a plugin with files-read whose tool read
+// nothing gives a cell not run, tool failed, with the file named, never a
+// pass or a fail.
+func TestProveHandsTheReadOnToTheProof(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorld(t, proveRules(), nil)
+	pw.standin.Facts.Needs = []string{plugin.FeatureFilesRead}
+	findings := pw.standin.OnFindings
+	pw.standin.OnFindings = func(in plugin.FindingsRequest) (plugin.FindingsResponse, error) {
+		out, err := findings(in)
+		out.Read = []string{}
+		return out, err
+	}
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Cells) != 1 || got.Cells[0].Result != model.TruthNotRun || got.Cells[0].Reason != model.ReasonToolFailed {
+		t.Fatalf("got %+v, want the cell not run, tool failed", got.Cells)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool {
+		return strings.Contains(f.Msg, "did not read") && strings.Contains(f.Msg, ".go")
+	}) {
+		t.Errorf("findings = %+v, want one naming the file not read", got.Findings)
+	}
+}

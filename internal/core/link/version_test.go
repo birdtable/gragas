@@ -15,15 +15,15 @@ func TestParseRangeReadsTheClosedGrammarAndRefusesTheRest(t *testing.T) {
 	t.Parallel()
 	b := func(v string, in bool) model.VersionBound { return model.VersionBound{Version: v, Included: in} }
 	good := map[string]model.VersionRange{
-		">=1.2.3":                            {Lower: b("1.2.3", true)},
-		">1.2.3":                             {Lower: b("1.2.3", false)},
-		"<=2.0.0":                            {Upper: b("2.0.0", true)},
-		"<2.0.0":                             {Upper: b("2.0.0", false)},
-		"=1.0.0":                             {Lower: b("1.0.0", true), Upper: b("1.0.0", true)},
-		">=1.0.0 <2.0.0":                     {Lower: b("1.0.0", true), Upper: b("2.0.0", false)},
-		"<2.0.0 >=1.0.0":                     {Lower: b("1.0.0", true), Upper: b("2.0.0", false)},
-		">=1.0.0 <=1.0.0":                    {Lower: b("1.0.0", true), Upper: b("1.0.0", true)},
-		">=0.0.0 <100000000000000000000.0.0": {Lower: b("0.0.0", true), Upper: b("100000000000000000000.0.0", false)},
+		">=1.2.3":                           {Lower: b("1.2.3", true)},
+		">1.2.3":                            {Lower: b("1.2.3", false)},
+		"<=2.0.0":                           {Upper: b("2.0.0", true)},
+		"<2.0.0":                            {Upper: b("2.0.0", false)},
+		"=1.0.0":                            {Lower: b("1.0.0", true), Upper: b("1.0.0", true)},
+		">=1.0.0 <2.0.0":                    {Lower: b("1.0.0", true), Upper: b("2.0.0", false)},
+		"<2.0.0 >=1.0.0":                    {Lower: b("1.0.0", true), Upper: b("2.0.0", false)},
+		">=1.0.0 <=1.0.0":                   {Lower: b("1.0.0", true), Upper: b("1.0.0", true)},
+		">=0.0.0 <18446744073709551615.0.0": {Lower: b("0.0.0", true), Upper: b("18446744073709551615.0.0", false)},
 	}
 	for s, want := range good {
 		if got, err := link.ParseRange(s); err != nil || got != want {
@@ -32,7 +32,8 @@ func TestParseRangeReadsTheClosedGrammarAndRefusesTheRest(t *testing.T) {
 	}
 	for _, s := range []string{"", " ", "1.2.3", "^1.2.3", "~1.2.3", "1.x", ">=1.2", ">=1.2.3.4", ">=01.2.3", ">=1.2.3-rc.1",
 		">=1.0.0  <2.0.0", ">=1.0.0 <2.0.0 <3.0.0", ">=1.0.0 >=2.0.0", "<1.0.0 <2.0.0", "=1.0.0 <2.0.0", ">=1.0.0 || <0.5.0",
-		">=2.0.0 <1.0.0", ">1.0.0 <1.0.0", ">=1.0.0 <1.0.0", ">1.0.0 <=1.0.0", "> 1.0.0", "==1.0.0", ">=v1.0.0"} {
+		">=2.0.0 <1.0.0", ">1.0.0 <1.0.0", ">=1.0.0 <1.0.0", ">1.0.0 <=1.0.0", "> 1.0.0", "==1.0.0", ">=v1.0.0",
+		">=0.0.0 <18446744073709551616.0.0"} {
 		if got, err := link.ParseRange(s); !errors.Is(err, link.ErrRange) {
 			t.Errorf("ParseRange(%q) = %+v, %v; want ErrRange", s, got, err)
 		}

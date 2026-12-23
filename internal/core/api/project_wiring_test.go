@@ -268,6 +268,36 @@ func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
 	}
 }
 
+// TestProjectWiringTellsTheToolsThatRunOnlyBehindTheBlock: a tool whose config
+// may load code, said or left out, and one that reads the project's dependency
+// folder, are told in the order of their names; a tool whose manifest says its
+// config loads none is not, and nor is a tool with no plugin.
+// Risk: init names the block for a tool that runs without it, or keeps quiet
+// about one that is refused.
+func TestProjectWiringTellsTheToolsThatRunOnlyBehindTheBlock(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("proj", map[string]string{})
+	for tool, set := range map[string]func(*plugin.Tool){
+		"says": func(m *plugin.Tool) { m.ConfigLoadsCode = new(true) },
+		"left": func(m *plugin.Tool) { m.ConfigLoadsCode = nil },
+		"deps": func(m *plugin.Tool) { m.ConfigLoadsCode, m.ResolveFrom = new(false), new("node_modules") },
+		"data": func(m *plugin.Tool) { m.ConfigLoadsCode = new(false) },
+	} {
+		p := wiringPlugin(tool, nil)
+		set(&p.Facts)
+		w.PluginsOf().Install(string(root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
+	}
+	var got []string
+	_, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+		Root: root, Tools: []string{"says", "none", "left", "deps", "data"}, Ignore: ".gragas/state.json", Line: markedLine,
+		Behind: func(tool string) { got = append(got, tool) },
+	})
+	if want := []string{"deps", "left", "says"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("told %q, %v; want %q", got, err, want)
+	}
+}
+
 // TestAnInstallStepWithAnAddressIsSaidWithoutIt: a plugin whose install words
 // hold an address that may hold a login gets its step said in words, naming the
 // tool and nothing of the address, and every other line is there. Planted

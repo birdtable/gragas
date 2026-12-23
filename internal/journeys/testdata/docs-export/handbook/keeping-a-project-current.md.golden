@@ -30,7 +30,7 @@ gragas waive <rule-id> --path internal/legacy --reason "old code, rewritten in s
   --waiver-kind planned-fix --waiver-owner platform --expiry 2027-03-31 --apply
 ```
 
-gragas writes no suppression into your code. The plan prints what each bound tool needs, for you to write.
+No suppression is ever written into your code. The plan prints what each bound tool needs, for you to write.
 
 ## Count a debt down
 

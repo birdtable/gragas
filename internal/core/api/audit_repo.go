@@ -144,7 +144,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 		out.cannotAll(model.CauseHistory, "git is not set up here, so the tracked files and the history cannot be read")
 		return out
 	}
-	files, err := a.History.Files(ctx, a.Root, "")
+	files, err := indexFiles(ctx, a.History, a.Root)
 	if err != nil {
 		out.cannotAll(model.CauseHistory, "the tracked files could not be read: "+err.Error())
 		return out

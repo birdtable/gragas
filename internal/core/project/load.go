@@ -323,10 +323,17 @@ func openSource(tree port.Tree, root model.Root, pinPath, dir string) (model.Roo
 	return "", fmt.Errorf("%s: open the rulebook's source%s: %w", pinPath, name, err)
 }
 
-// CauseOf is what err, a tree's answer for a folder, says without the
-// folder's name.
+// CauseOf is what err, a port's answer for a folder, says without the folder's
+// name. An error a caller of the port asks for by errors.Is keeps its kind, and
+// a held lock's keeps since when it is held.
 func CauseOf(err error) error {
-	for _, known := range []error{port.ErrOutside, fs.ErrNotExist} {
+	if held, ok := errors.AsType[interface {
+		error
+		WithoutFolder() error
+	}](err); ok {
+		return errors.Join(held.WithoutFolder())
+	}
+	for _, known := range []error{port.ErrOutside, port.ErrLinked, port.ErrManyNames, port.ErrHeld, port.ErrNotOwner, port.ErrCarried, port.ErrRunOpen, port.ErrFileChanged, fs.ErrNotExist, fs.ErrExist, context.Canceled, context.DeadlineExceeded} {
 		if errors.Is(err, known) {
 			return known
 		}
@@ -334,7 +341,7 @@ func CauseOf(err error) error {
 	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return pe.Err
 	}
-	return errors.New("it could not be opened")
+	return errors.New("its error may name the folder, so it is not repeated")
 }
 
 // FetchLine is the command that fetches the release a pin names into the

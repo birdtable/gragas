@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -18,6 +19,7 @@ import (
 func pluginsPlants() map[string]string {
 	return map[string]string{
 		"a list in the order installed":                "List = ",
+		"an Open that fails beside another":            "of 8 at once = an Open beside another",
 		"a root with none listed as an empty slice":    "want a nil list and no error",
 		"an Open that ignores its ctx":                 "Open = <nil>, want an error matching context deadline exceeded",
 		"a call that ignores its ctx":                  "Plan = the plugin answered unsupported at /target: the standin serves source only, want an error matching context deadline exceeded",
@@ -41,6 +43,11 @@ type plantedPlugins struct {
 	port.Plugins
 	label string
 	ran   *atomic.Int32
+	// under counts the Opens under way; the first waits for came, sent by one
+	// that found it under way
+	under  *atomic.Int32
+	waited *atomic.Bool
+	came   chan struct{}
 }
 
 func (p plantedPlugins) List(ctx context.Context, root string) ([]model.PluginRef, error) {
@@ -59,6 +66,25 @@ func (p plantedPlugins) List(ctx context.Context, root string) ([]model.PluginRe
 func (p plantedPlugins) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {
 	if p.label == "an Open that ignores its ctx" {
 		ctx = context.WithoutCancel(ctx)
+	}
+	if p.label == "an Open that fails beside another" {
+		n := p.under.Add(1)
+		defer p.under.Add(-1)
+		if n > 1 {
+			select {
+			case p.came <- struct{}{}:
+			default:
+			}
+			return nil, errors.New("an Open beside another")
+		}
+		// the first one stays under way until another comes, where the suite
+		// opens at once; where it does not, the wait runs out
+		if p.waited.CompareAndSwap(false, true) {
+			select {
+			case <-p.came:
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
 	}
 	got, err := p.Plugins.Open(ctx, root, ref)
 	if p.label == "a refusal that ran the plugin's code" && err != nil {
@@ -126,7 +152,10 @@ func secondOfThePair(r model.PluginRef) bool { return r.Version == "1.0.2" }
 // fixture's own count taken out or made to see a run of code.
 func plantFixture(f contracttest.PluginsFixture, label string) contracttest.PluginsFixture {
 	ran := new(atomic.Int32)
-	f.Plugins = plantedPlugins{Plugins: f.Plugins, label: label, ran: ran}
+	f.Plugins = plantedPlugins{
+		Plugins: f.Plugins, label: label, ran: ran,
+		under: new(atomic.Int32), waited: new(atomic.Bool), came: make(chan struct{}, 1),
+	}
 	switch label {
 	case "a fixture with no pair that sorts two ways":
 		f.Installed = slices.DeleteFunc(slices.Clone(f.Installed), secondOfThePair)

@@ -3,9 +3,8 @@ $ gragas coverage
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-nothing is bound: 0 rules held, 0 entries explained. Bind a rule to a tool entry
-with `gragas bind`.
+nothing is bound: 0 rules held, 0 entries explained. Add a binding under
+bindings in a rule to bind it to a tool entry.
 
   done       0 rules held, 0 entries explained
-    gragas bind
 --- stderr

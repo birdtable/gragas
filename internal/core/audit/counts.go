@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -44,6 +45,8 @@ type Counted struct {
 	File string
 	Line int
 	Text string
+	// AsText says the line was found in the file's text with no lexer.
+	AsText bool
 }
 
 // Counting is what the count reads of one tool, as the tool's plugin gives it
@@ -57,6 +60,7 @@ type Counting struct {
 	Exclusions [][]string
 	Loosening  []Loosening
 	Directive  string
+	Forms      []model.CommentForm
 	// FoldKeys says the tool's reader takes a config's keys without their
 	// case: each step of a path then matches a key in any case,
 	// and two keys of one mapping that differ only in case, which the tool
@@ -154,7 +158,10 @@ func NewCounter(tools []Counting) func(f Doc) []Counted {
 			kinds = append(kinds, DirectiveKind(c.Directive))
 		}
 	}
-	return func(f Doc) []Counted { return countedBy(f, tools, directives, kinds) }
+	forms := compileForms(tools)
+	return func(f Doc) []Counted {
+		return append(countedBy(f, tools, directives, kinds), formCounted(f, forms)...)
+	}
 }
 
 // countedBy is the counted lines of f, with the directives of the tools
@@ -189,7 +196,7 @@ func goCounted(f Doc, test bool, directives []*regexp.Regexp, kinds []string) []
 		line := fset.Position(pos).Line
 		// A copy: the row outlives the file text, and a substring of it would hold
 		// the whole text for as long as the row is kept.
-		out = append(out, Counted{kind, f.Path, line, strings.Clone(strings.TrimSpace(lines[line-1]))})
+		out = append(out, Counted{kind, f.Path, line, strings.Clone(strings.TrimSpace(lines[line-1])), false})
 	}
 	var prev, prev2 token.Token
 	var prevLit string
@@ -240,7 +247,7 @@ func exclusionRows(f Doc, c Counting) []Counted {
 	for _, l := range c.Loosening {
 		for _, at := range walk(root, l.At, c.FoldKeys) {
 			if text, ok := l.loosens(at.v); ok {
-				out = append(out, Counted{KindLoosening, f.Path, at.line, strings.Join(l.At, ".") + ": " + strings.Clone(text)})
+				out = append(out, Counted{KindLoosening, f.Path, at.line, strings.Join(l.At, ".") + ": " + strings.Clone(text), false})
 			}
 		}
 	}
@@ -273,7 +280,7 @@ func itemRows(file string, items []any, key int, scalars []ordered.Scalar) []Cou
 			line, next = scalarLine(scalars, next, key, s)
 		}
 		// A copy, as goCounted's rows are: the yaml parse may hand back a piece of the text.
-		out = append(out, Counted{KindExclusion, file, line, strings.Clone(text)})
+		out = append(out, Counted{KindExclusion, file, line, strings.Clone(text), false})
 	}
 	return out
 }
@@ -285,8 +292,9 @@ type reached struct {
 }
 
 // walk is each value the keys p reach below root, with its key's line, none
-// when the path reaches nothing. Read as written, a step matches its key alone,
-// so there is one value at most. With fold, a step matches every key of its
+// when the path reaches nothing. A step below a list is taken in each of its
+// items. Read as written, a step matches its key alone, so there is one value
+// at most in each mapping. With fold, a step matches every key of its
 // mapping in any case, and every match is followed: viper 1.12.0 keeps one of
 // two case twins by a map's range, so either may be the one the tool reads,
 // and the count reads both.
@@ -294,11 +302,7 @@ func walk(root any, p []string, fold bool) []reached {
 	here := []reached{{root, 0}}
 	for _, step := range p {
 		var next []reached
-		for _, h := range here {
-			m, ok := h.v.(*ordered.Map)
-			if !ok {
-				continue
-			}
+		for _, m := range mappings(here) {
 			for _, k := range m.Keys() {
 				if k == step || fold && strings.ToLower(k) == step {
 					v, _ := m.Get(k)
@@ -309,6 +313,27 @@ func walk(root any, p []string, fold bool) []reached {
 		here = next
 	}
 	return here
+}
+
+// mappings is each value that is a mapping, and each mapping a list among them
+// holds, at any depth.
+func mappings(values []reached) []*ordered.Map {
+	var out []*ordered.Map
+	var add func(v any)
+	add = func(v any) {
+		switch x := v.(type) {
+		case *ordered.Map:
+			out = append(out, x)
+		case []any:
+			for _, it := range x {
+				add(it)
+			}
+		}
+	}
+	for _, r := range values {
+		add(r.v)
+	}
+	return out
 }
 
 // caseTwins is a loosening row for each two keys of one mapping, anywhere
@@ -325,7 +350,7 @@ func caseTwins(file string, v any, at []string) []Counted {
 			low := strings.ToLower(k)
 			here := append(slices.Clone(at), low)
 			if was, twice := first[low]; twice {
-				out = append(out, Counted{KindLoosening, file, x.KeyLine(k), strings.Join(here, ".") + ": keys of one name to the tool, " + strings.Clone(was) + " and " + strings.Clone(k)})
+				out = append(out, Counted{KindLoosening, file, x.KeyLine(k), strings.Join(here, ".") + ": keys of one name to the tool, " + strings.Clone(was) + " and " + strings.Clone(k), false})
 			} else {
 				first[low] = k
 			}
@@ -389,6 +414,9 @@ func CheckCounts(rules RepoRules, base, head []Counted) []Finding {
 			continue
 		}
 		msg := fmt.Sprintf("is a new %s (%d against %d at the merge base)", c.Kind, now[c.Kind], total[c.Kind])
+		if c.AsText {
+			msg += "; it is counted as text, so in a string or an example too"
+		}
 		if c.Kind == KindExclusion || c.Kind == KindLoosening {
 			msg += ": " + c.Text
 		}

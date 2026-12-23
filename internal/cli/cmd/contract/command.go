@@ -231,7 +231,10 @@ func runFixture(c *cobra.Command, s kit.Session, out string, apply bool) int {
 		lead = []model.Block{model.List{Items: got.Files}}
 	}
 	if !got.Wrote {
-		next, why := nextLine(s.Line, []string{"gragas", "contract", "fixture", "--out"}, out, "--apply")
+		next, why := "gragas help contract fixture", ""
+		if _, typed := coreapi.FolderTyped(out); typed {
+			next, why = nextLine(s.Line, []string{"gragas", "contract", "fixture", "--out"}, out, "--apply")
+		}
 		return s.End(kit.Ending{Word: model.Declined, What: what + why, Next: next, Lead: lead})
 	}
 	return s.End(kit.Ending{Word: model.Done, What: what, Lead: lead})

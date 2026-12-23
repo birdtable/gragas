@@ -1,6 +1,7 @@
 package audit_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -96,5 +97,28 @@ func TestEveryCaseTwinsSubtreeIsRead(t *testing.T) {
 	rules := foldRows(true, "linters:\n  settings: {}\nLinters:\n  exclusions:\n    rules:\n      - {path: x}\n")
 	if !slices.Contains(rules, "linter exclusion: {'path': 'x'}") {
 		t.Errorf("Linters.exclusions.rules under the second twin: %q, want it counted", rules)
+	}
+}
+
+// TestAPathStepsIntoEachItemOfAList: a step of a counted path below a list is
+// taken in each mapping the list holds, in any case with FoldKeys.
+// Risk: the first counted path through a list counts nothing, and a loosening
+// under Skip in one of its items passes unseen.
+func TestAPathStepsIntoEachItemOfAList(t *testing.T) {
+	t.Parallel()
+	tools := []audit.Counting{{
+		Configs:    []string{".golangci.yml"},
+		Exclusions: [][]string{{"overrides", "drop"}},
+		Loosening:  []audit.Loosening{{At: []string{"overrides", "skip"}, Unless: new("false")}},
+		FoldKeys:   true,
+	}}
+	yml := "overrides:\n  - skip: true\n  - [{Skip: 1}]\n  - Drop: [x]\n  - skip\n"
+	var got []string
+	for _, c := range audit.CountOf(audit.Doc{Path: ".golangci.yml", Text: yml}, tools) {
+		got = append(got, fmt.Sprintf("%d %s: %s", c.Line, c.Kind, c.Text))
+	}
+	want := []string{"2 loosening: overrides.skip: true", "3 loosening: overrides.skip: 1", "4 linter exclusion: x"}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows %q, want %q", got, want)
 	}
 }

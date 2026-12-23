@@ -556,11 +556,21 @@ net/rpc/jsonrpc.* ban arch.ports.24
 os..Close allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..Mode allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..Name allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..Read allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..Size allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..Stat allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..Type allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..Write allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..exited allow a child's exit status: zero is success and another code is the child's own on every system
+os..pread allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..pwrite allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..read allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..readFrom allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os..readdir allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..setDeadline allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..setReadDeadline allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..setWriteDeadline allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os..success allow a child's exit status: zero is success and another code is the child's own on every system
 os..writeTo allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.Chdir ban arch.ports.24
 os.Chmod ban arch.ports.24
@@ -576,11 +586,14 @@ os.Exit ban go.errors.4
 os.ExpandEnv ban arch.ports.24
 os.File.Chdir ban arch.ports.24
 os.File.Chmod ban arch.ports.24
+os.File.Chown ban arch.ports.24
 os.File.Close allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.File.Fd allow a raw descriptor, usable only through syscall, which is banned
 os.File.Seek allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.File.Stat allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
+os.File.Sync allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.File.SyscallConn allow a raw descriptor, usable only through syscall, which is banned
+os.File.Truncate allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.File.Write allow the file API: a file's operations mean the same on every system, and its modes are decided by the lines that set them
 os.FindProcess later a platform call by which a process ends itself
 os.Getegid ban arch.ports.24
@@ -629,6 +642,7 @@ os.Process.Signal ban arch.ports.24
 os.Process.Wait ban arch.ports.24
 os.Process.WithHandle ban arch.ports.24
 os.ProcessState ban arch.ports.24
+os.ProcessState.ExitCode allow a child's exit status: zero is success and another code is the child's own on every system
 os.ProcessState.String ban arch.ports.24
 os.ProcessState.Sys ban arch.ports.24
 os.ProcessState.SysUsage ban arch.ports.24

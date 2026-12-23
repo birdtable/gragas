@@ -9,8 +9,9 @@
 #
 # A word that is also an ordinary word is no spelling. TypeScript is the language gragas generates the
 # explorer's types in, not the compiler, so it is not one; node, which ESLint and tsc run under, is no
-# tool's name. prettier is an ordinary word too, and counts: gragas's Go has no other use for it. Every tool
-# of internal/host/assets/adapters has a line here while that folder exists.
+# tool's name. prettier is an ordinary word too, and counts: gragas's Go has no other use for it. The folder
+# of adapters has left the tree, and the check that held each of its tools to a line here reads nothing
+# without it.
 #
 # A tool, for this file, is a program the product runs, whose config it reads or whose answer it reads, or
 # one it could come to. A tool with no place today has its line, so its

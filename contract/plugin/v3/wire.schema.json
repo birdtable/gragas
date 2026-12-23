@@ -407,6 +407,15 @@
     "ran": {
      "type": "boolean"
     },
+    "read": {
+     "type": "array",
+     "maxItems": 1024,
+     "uniqueItems": true,
+     "description": "the fixtures the tool read, each spelled as in the request's fixtures; a path that was not asked is refused. With the feature files-read: every answer with ran true holds it, an empty list saying that the tool read none, and an answer with ran false does not. A plugin without the feature does not send it. A proof counts a side of a plugin with the feature only where it holds every fixture of the side. It holds each fixture the tool took in, judged or not. A supporting file the tool needs and does not judge (a go.mod beside a .go file) is named only from a closed list of file names in the plugin, those its tool reads by name, and only when the run ended well; any other file the plugin cannot show as read is not named, so an example with an ending the tool does not know never counts as clean",
+     "items": {
+      "$ref": "#/$defs/path"
+     }
+    },
     "why": {
      "type": "string",
      "maxLength": 2048

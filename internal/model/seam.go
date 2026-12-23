@@ -42,6 +42,10 @@ type Entry struct {
 	// prints it: two entries with the same Object hold the same bytes. It is
 	// "" where the listing is not git's. Only History.Files sets it.
 	Object string
+	// Submodule is true for a submodule the index holds, read from git's own
+	// mode field (160000): no file, its Size 0 and its Object the commit it
+	// names. Only History.Files of the index sets it.
+	Submodule bool
 }
 
 // File is one file's path and whole content, for a port that is handed files:

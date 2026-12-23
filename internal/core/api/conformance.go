@@ -108,9 +108,12 @@ func partsIn(raw string) []string {
 
 // sourcesOf is the readers table in the audit context's terms.
 func sourcesOf(rs []Reader) []audit.Source {
-	out := make([]audit.Source, len(rs))
-	for i, r := range rs {
-		out[i] = audit.Source{Tool: r.Tool, Files: r.Files, Kind: r.Kind, Host: r.Host, Slots: r.Slots, SlotKind: r.SlotKind}
+	var out []audit.Source
+	for _, r := range rs {
+		if r.Kind == kindCountOnly {
+			continue
+		}
+		out = append(out, audit.Source{Tool: r.Tool, Files: r.Files, Kind: r.Kind, Host: r.Host, Slots: r.Slots, SlotKind: r.SlotKind, RuleFiles: r.RuleFiles, Project: r.Project, Beside: r.Beside, Target: r.Target})
 	}
 	return out
 }

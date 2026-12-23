@@ -64,7 +64,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 	w.old = old
 	w.planned = proof.Plan(held, grid.Cells, w.ask.Force)
 	w.planned.Jobs = w.links(w.planned.Jobs, grid.Cells, out)
-	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.rep.Book, jobs, grid.Cells)...)
+	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.runnable, jobs, grid.Cells)...)
 	w.planned.Kept = append(w.planned.Kept, cellsAt(grid.Cells, outside)...)
 	for _, j := range w.planned.Jobs {
 		out.Run += len(j.Cases)
@@ -93,10 +93,14 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 // the book it was made from, the plugins that serve its tools, and the bytes
 // of the grid the plan read.
 type proveWriting struct {
-	p      port.Ports
-	ask    ProveAsk
-	rep    BookReport
-	served map[string]port.Plugin
+	p   port.Ports
+	ask ProveAsk
+	rep BookReport
+	// runnable is the book without the bindings no plugin can configure, and
+	// noPreset the tools whose plugin writes no preset.
+	runnable model.Book
+	noPreset map[string]bool
+	served   map[string]port.Plugin
 	// stuck is why each tool cannot be run beside the folder it loads from,
 	// by the tool's name.
 	stuck   map[string]string
@@ -123,7 +127,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 			return out, err
 		}
 		if bytes.Equal(w.old, data) {
-			out.Word, out.Why, out.Findings = proveWord(w.rep, cells)
+			out.Word, out.Why, out.Findings = proveWord(w.rep, cells, w.noPreset)
 			return out, nil
 		}
 	}
@@ -135,6 +139,12 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	var failed []model.GateFinding
 	tell := func(j proof.Job, err error) {
 		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), "mend what it says, then gragas prove --apply"))
+	}
+	out.Unsaid = unsaid(w.planned.Jobs, w.served)
+	for _, name := range out.Unsaid {
+		if w.ask.Hint != nil {
+			w.ask.Hint(name + " does not say which files its tool read")
+		}
 	}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
 		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell})
@@ -154,7 +164,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	} else if err := goalHolds(w.p, w.ask.Root, out.File, data); err != nil {
 		return out, err
 	}
-	out.Word, out.Why, out.Findings = proveWord(w.rep, cells)
+	out.Word, out.Why, out.Findings = proveWord(w.rep, cells, w.noPreset)
 	if len(failed) > 0 {
 		out.Findings = append(out.Findings, failed...)
 		out.Word, out.Why = model.Findings, model.Plural(len(out.Findings), "proof finding")

@@ -219,14 +219,14 @@ func TestAStoppedQuerySaysWhy(t *testing.T) {
 		"an error of no type": {errors.New("have 0 want 1"), "each $name in it has a value"},
 		"a closed store":      {port.ErrClosed, ""},
 	} {
-		got, ok := errors.AsType[*model.QueryRefused](notAnswered(t.Context(), c.err))
+		got, ok := errors.AsType[*model.QueryRefused](notAnswered(t.Context(), model.QueryAsk{}, c.err))
 		if ok != (c.want != "") || ok && !strings.Contains(got.Msg, c.want) {
 			t.Errorf("%s: %+v, want a refusal with %q", name, got, c.want)
 		}
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
-	if err := notAnswered(ctx, port.ErrNotSelect); !errors.Is(err, context.Canceled) {
+	if err := notAnswered(ctx, model.QueryAsk{}, port.ErrNotSelect); !errors.Is(err, context.Canceled) {
 		t.Errorf("a run that was stopped = %v, want it stopped", err)
 	}
 }

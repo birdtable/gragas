@@ -102,3 +102,10 @@ func bundleNames(bundle []byte) (name, version string, err error) {
 	}
 	return name, version, nil
 }
+
+// BundleVersion is the version a release folder's bundle states, read as the
+// tag step reads it (bundleNames); false where the bundle states no one.
+func BundleVersion(bundle []byte) (string, bool) {
+	_, version, err := bundleNames(bundle)
+	return version, err == nil
+}

@@ -36,6 +36,9 @@ type ProjectWiringAsk struct {
 	// Package is the name the release is published under, as a plugin's npm
 	// locate reads it, nil or an error when no release was read.
 	Package func(modelplugin.LocateNpm) (string, error)
+	// Behind, when set, is told each tool of Tools that runs only behind the
+	// network block, in the order of their names.
+	Behind func(tool string)
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
@@ -69,6 +72,9 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 			return model.ProjectWiring{}, errors.Join(lerr, closePresetPlugins(by))
 		}
 		out.Lines = append(out.Lines, lines...)
+		if ask.Behind != nil && onlyBehind(pl.Manifest()) {
+			ask.Behind(tool)
+		}
 	}
 	if len(out.Without) > 0 {
 		out.Without = ShownPieces(out.Without, tools)
@@ -155,21 +161,6 @@ func importLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model
 		})
 	}
 	return out, nil
-}
-
-// buildName is what {build} stands for in an extends line: the module of a go
-// tool, or the package the release is published as. A release that was not
-// read leaves words a person fills in.
-func buildName(l *modelplugin.Locate, named func(modelplugin.LocateNpm) (string, error)) string {
-	switch {
-	case l != nil && l.GoTool != nil:
-		return l.GoTool.Module
-	case l != nil && l.Npm != nil && named != nil:
-		if name, err := named(*l.Npm); err == nil {
-			return name
-		}
-	}
-	return "<the release's package>"
 }
 
 // settingLines is the line that points tool at its placed file, none when its

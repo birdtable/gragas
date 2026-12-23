@@ -3,9 +3,9 @@
 // four packages other code imports until the rulebook can scope a rule by path.
 // What it holds today: an exports map and no legacy entry field, each entry's
 // files inside the package's "files", and a version of the package's own.
-// What it cannot hold yet, because no package has a unit or a build: one
-// subpath per unit with no root barrel, and every entry resolving in the packed
-// tarball. Both come with the first unit of each package.
+// What it cannot hold yet, because no package has a unit: one subpath per unit
+// with no root barrel. packed-packages.test.ts holds what the packed archive
+// has, and that each entry's types resolve in it.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";

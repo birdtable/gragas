@@ -136,15 +136,11 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []string, error) {
 	shipped, notes := shippableBy(book, chain, served)
 	var out []link.PresetFile
+	asked := askPresets(ctx, p, root, served, shipped)
 	var refused presetsRefused
-	for _, tool := range canon.SortedKeys(shipped) {
-		pl, m := served[tool], served[tool].Manifest()
-		req, err := presetRequest(p, root, tool, m, shipped[tool])
-		if err != nil {
-			return nil, nil, err
-		}
-		got, err := pl.Preset(ctx, req)
-		if err != nil {
+	for i, got := range asked.answers {
+		tool, m := asked.tools[i], served[asked.tools[i]].Manifest()
+		if err := asked.failed[i]; err != nil {
 			failed := presetFailed(tool, shipped[tool], err)
 			if !refused.add(tool, shipped[tool], err, failed) {
 				return nil, nil, failed
@@ -162,6 +158,9 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 			notes = append(notes, tool+" says: "+plugin.Shown(note))
 		}
 		out = append(out, presetFilesOf(tool, m, got)...)
+	}
+	if asked.unasked != nil {
+		return nil, nil, asked.unasked
 	}
 	if len(refused.Refused) > 0 {
 		return out, notes, &refused

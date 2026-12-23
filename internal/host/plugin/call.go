@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sync/atomic"
 	"time"
 
@@ -71,8 +70,10 @@ func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.Pr
 // where it lists its refusals and the request did not say refusal-list.
 func (o *opened) onlyAListItWasToldOf(res plugin.PresetResponse, err error) (plugin.PresetResponse, error) {
 	ce, ok := errors.AsType[*plugin.CallError](err)
-	if ok && ce.Refusals != nil && !slices.Contains(o.host.cfg.Features, plugin.FeatureRefusalList) {
-		return res, &plugin.AnswerError{Path: "/error/refusals", Why: "is a list, and the request did not say " + plugin.FeatureRefusalList}
+	if ok {
+		if fault, untold := ce.Untold(o.host.cfg.Features); untold {
+			return res, &fault
+		}
 	}
 	return res, err
 }

@@ -16,9 +16,11 @@
 //     func, var, const or method that differs, of its own package or of
 //     another std package, internal and vendored ones included, to a fixed
 //     point. A method is followed by
-//     its name, as .<name>, across the package's types; a selector off a
-//     value of another package's type is not followed, and neither are
-//     runtime's unexported names and methods (the ruling of 11:01Z);
+//     its name, as .<name>, across the package's types; in os, a selector
+//     through a struct field of another package's type is followed into that
+//     package, and no other selector off a value of another package's type
+//     is, nor are runtime's unexported names and methods (the ruling of
+//     11:01Z);
 //   - syscall reach: its declaration names the file's import of syscall;
 //   - the doc text: a sentence of its doc comment names a GOOS any port of
 //     the list has, or says the behaviour depends on the system.

@@ -49,3 +49,8 @@ func (x Program) CacheVars() []string {
 	}
 	return nil
 }
+
+// FeatureFilesRead is the feature a manifest needs for its findings answers to
+// say which fixtures the tool read (FindingsResponse.Read): an answer of such a
+// plugin with ran true holds read, and no other answer does.
+const FeatureFilesRead = "files-read"

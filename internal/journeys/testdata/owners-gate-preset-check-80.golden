@@ -3,6 +3,7 @@ $ gragas preset --check
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  not ready  the rulebook makes no preset file, so there is nothing to compare
-    gragas bind
+  not ready  the rulebook makes no preset file, so there is nothing to compare:
+  no rule has a binding
+    gragas validate
 --- stderr

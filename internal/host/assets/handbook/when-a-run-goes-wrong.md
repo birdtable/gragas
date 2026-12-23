@@ -10,7 +10,7 @@ This page is for a person whose run stopped, or who wants to undo one, or to rep
 
 ## Undo a run
 
-gragas keeps a copy of every file it replaces.
+A copy of every file that gragas replaces is kept.
 
 ```text
 gragas journal --help               what the record is

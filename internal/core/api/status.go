@@ -48,6 +48,8 @@ type StatusAsk struct {
 	// the state file; nil asks nothing, and the file is then not taken as this
 	// machine's own.
 	OpenHistory func() (port.History, error)
+	// Readers are check's, which say what rule a tool holds already.
+	Readers Readers
 	// Releases reads a release pin's bundle from the cache.
 	Releases Releases
 }
@@ -113,7 +115,12 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	if l.Pin.Version != "" {
 		in = withdrawnFor(ctx, p, l, in, ask)
 	}
-	return project.Status(in), nil
+	out := project.Status(in)
+	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, OpenHistory: ask.OpenHistory}
+	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
+		return none, err
+	}
+	return out, nil
 }
 
 // withdrawnFor is in with what the withdrawn list says of the pinned release,

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -33,7 +34,9 @@ func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceF
 		was, is, err := c.both(ctx, preset, merged, target)
 		halt = errors.Join(halt, err)
 		lost = append(lost, lostEntries(was, is)...)
-		own = append(own, ownEntries(merged.Own, merged.Tool, was, is)...)
+		found, err := c.own(ctx, merged, was, is)
+		halt = errors.Join(halt, err)
+		own = append(own, found...)
 	}
 	slices.Sort(lost)
 	for _, key := range slices.Compact(lost) {
@@ -47,6 +50,27 @@ func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceF
 		}
 	}
 	return halt
+}
+
+// own is the project's own entries of merged, ranked by the tool's plugin
+// where one differs from the release's. A plugin that fails a rank is a row,
+// and the entries are then listed as differing; the error is a run that halts
+// the check.
+func (c *placedCheck) own(ctx context.Context, merged project.PlaceFile, was, is []plugin.Entry) ([]model.OwnEntry, error) {
+	rk := newRankers(c.ask.Plugins.Plugins, c.ask.Plugins.Root).reading(c.book)
+	out := ownEntries(ownOf{merged.Own, merged.Tool, c.l.Pin.Version, rk.of(ctx)(merged.Tool)}, was, is)
+	if err := rk.close(); err != nil {
+		c.unchecked("what " + merged.Own + " has of " + merged.Tool + " was not ranked against release " + c.l.Pin.Version + "'s: " + err.Error())
+		return out, notHeld(err)
+	}
+	return out, nil
+}
+
+// ownOf is whose entries ownEntries lists, the release they are held to, and
+// the rank of the tool's plugin.
+type ownOf struct {
+	file, tool, release string
+	rank                link.Rank
 }
 
 // both is the entries the tool's plugin reads at target of preset, the
@@ -76,7 +100,7 @@ func (c *placedCheck) both(ctx context.Context, preset, merged project.PlaceFile
 // entriesOf asks the installed plugin of tool for the entries of data, a
 // config at name, which must be text, or with no config where name is "".
 func (a ProjectAsk) entriesOf(ctx context.Context, tested *model.Tested, tool string, target plugin.Target, name string, data []byte) ([]plugin.Entry, error) {
-	call, version, why := a.Plugins.entries(tested)(tool)
+	call, version, why := a.Plugins.entries(tested, sourcesOf(a.Readers.Rows))(tool)
 	if why != "" {
 		return nil, errors.New(why)
 	}
@@ -140,18 +164,19 @@ func sameEntry(a, b plugin.Entry) bool {
 }
 
 // ownEntries is what is has beyond was, in its order, as the project's own in
-// file for tool: a key was does not have, whether it is on or off, since an
+// of's file for its tool: a key was does not have, whether it is on or off, since an
 // exclusion is an entry too; one it has off that is on; one with another
-// severity, value or options; and one more of an entry it has. An entry was has
-// on and is has off is lost, and is not listed here.
-func ownEntries(file, tool string, was, is []plugin.Entry) []model.OwnEntry {
+// severity, value or options, said as weaker where it is weaker than each one
+// was has on; and one more of an entry it has. An entry was has on and is has
+// off is lost, and is not listed here.
+func ownEntries(o ownOf, was, is []plugin.Entry) []model.OwnEntry {
 	before := map[string][]plugin.Entry{}
 	for _, e := range was {
 		before[e.Key] = append(before[e.Key], e)
 	}
 	var out []model.OwnEntry
 	for _, e := range beyond(was, is) {
-		one := model.OwnEntry{File: file, Tool: tool, Key: e.Key, On: e.On, Word: model.OwnAdded,
+		one := model.OwnEntry{File: o.file, Tool: o.tool, Key: e.Key, On: e.On, Word: model.OwnAdded,
 			Severity: severityOf(e), Value: canonText(e.Value), Options: canonText(e.Options)}
 		of := before[e.Key]
 		on := slices.ContainsFunc(of, func(b plugin.Entry) bool { return b.On })
@@ -160,19 +185,49 @@ func ownEntries(file, tool string, was, is []plugin.Entry) []model.OwnEntry {
 			continue
 		case on == e.On && len(of) > 0 && !slices.ContainsFunc(of, func(b plugin.Entry) bool { return sameEntry(b, e) }):
 			one.Word = model.OwnDiffers
+			if weakerThanEach(o.rank, of, e) {
+				one.Word = model.OwnWeaker
+			}
 		}
-		one.Msg = ownSays(one)
+		one.Msg = ownSays(one, o.release)
 		out = append(out, one)
 	}
 	return out
 }
 
+// weakerThanEach says whether e is weaker than every entry of the release's
+// that is on, and there is one. What cannot be ranked is not weaker.
+func weakerThanEach(rank link.Rank, release []plugin.Entry, e plugin.Entry) bool {
+	found := false
+	for _, b := range release {
+		if !b.On {
+			continue
+		}
+		found = true
+		lower := severityRank(e) > 0 && severityRank(e) < severityRank(b)
+		if !lower && (canonText(b.Value) == "" || canonText(e.Value) == "" || canonText(b.Value) == canonText(e.Value) ||
+			rank(e.Key, b.Value, e.Value) != plugin.WordWeaker) {
+			return false
+		}
+	}
+	return found
+}
+
+// severityRank orders e's severity, the higher the graver, 0 for none.
+func severityRank(e plugin.Entry) int {
+	return slices.Index([]plugin.Severity{"", plugin.SeverityInfo, plugin.SeverityWarning, plugin.SeverityError}, plugin.Severity(severityOf(e)))
+}
+
 // ownSays is e as a line for a person, with what a file or a plugin wrote
 // escaped.
-func ownSays(e model.OwnEntry) string {
+func ownSays(e model.OwnEntry, release string) string {
 	says := e.File + ": " + e.Tool + " " + plugin.Shown(e.Key) + ": added"
-	if e.Word == model.OwnDiffers {
+	switch e.Word {
+	case model.OwnDiffers:
 		says = e.File + ": " + e.Tool + " " + plugin.Shown(e.Key) + ": differs from the release's"
+	case model.OwnWeaker:
+		says = e.File + ": " + e.Tool + " " + plugin.Shown(e.Key) + ": weaker than release " + plugin.Shown(release) + "'s"
+	case model.OwnAdded:
 	}
 	if !e.On {
 		says += ", off"

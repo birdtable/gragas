@@ -82,7 +82,7 @@ func (e *StepNotReady) Is(target error) bool { return target == port.ErrStepNotR
 func notReady(says, fix string) error { return &StepNotReady{Says: says, Fix: fix} }
 
 // Ended is a run the adapter ended or did not count: it printed past its
-// cap or ran past its deadline, and its whole tree was ended; or it held
+// cap or ran past its deadline, and was ended; or it held
 // more memory at its peak, in its largest single process, than its limit,
 // or may have left a process of its tree running whose peak was never
 // read. The Output that comes with it holds what it printed up to the cap,
@@ -103,7 +103,7 @@ func (e *Ended) Error() string {
 	if e.Why == EndedMemory {
 		return e.Tool + " " + e.Says + ", so its result is not counted"
 	}
-	return e.Tool + " " + e.Says + ", so its process tree was ended"
+	return e.Tool + " " + e.Says + ", so its run was ended"
 }
 
 // NotRun is the cell a limit hit makes, "not run" with the limit named, and

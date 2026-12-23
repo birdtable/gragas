@@ -522,13 +522,13 @@
   "conflicts": [
     {
       "entity": "entry:golangci-lint config: wrapcheck",
-      "fix": "gragas rebind go.errors.1",
+      "fix": "change the bindings list of go.errors.1, or record a decision in decisions.yaml",
       "kind": "conflict",
       "message": "golangci-lint config: wrapcheck is set differently by go.errors.1 and go.layout.2 (value, options), so neither binding ships",
       "rule": "go.errors.1"
     }
   ],
-  "contract": "2.2",
+  "contract": "2.3",
   "coverage": {
     "bindings_to_rules": [
       "container-lint/one-process",
@@ -1063,7 +1063,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "2.2",
+    "contract": "2.3",
     "date": "2026-11-07",
     "format": 3,
     "health": {
@@ -1692,7 +1692,7 @@
     ]
   },
   "versions": {
-    "contract": "2.2",
+    "contract": "2.3",
     "engine": "0.1.0"
   }
 }

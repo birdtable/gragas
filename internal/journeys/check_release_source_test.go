@@ -99,6 +99,8 @@ func TestAReleaseSaysWhatItsSourceSays(t *testing.T) {
 	ends(t, "init from the built release", run(t, released, env, "init", "--kind", "project", "--rulebook", built.name,
 		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--parts", "base", "--apply"), 0, "done")
 	write(t, released, "Taskfile.yml", noGateTaskfile)
+	// the folder beside it has followed init's wiring (projectRepoOf)
+	put(t, released, followedWiring())
 	folder := projectRepoOf(t, bookFiles(t, source.book),
 		pinLine("", `"format":1,"rulebook":"`+built.name+`","source":"book","tags":["part:base"]`), "lint")
 

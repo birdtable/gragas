@@ -276,7 +276,7 @@ linters:
 
     forbidigo:
       analyze-types: true # go.errors.3, go.concurrency.1, cli.config.3, cli.output.2, tests.isolation.6
-      # gragas#1750 C4: true by default, which skips every ban inside an
+      # True by default, which skips every ban inside an
       # Example and the whole of a test file that holds one Example alone
       exclude-godoc-examples: false
       forbid:
@@ -315,7 +315,7 @@ linters:
           msg: "cli.process.1: start programs through the runner"
         # go.concurrency.4: a program's stop is os.Interrupt through
         # signal.NotifyContext, and the system's own SIGTERM where it sends one
-        # comes from the kit's Main (gragas#1603, OS audit row 29); no file names
+        # comes from the kit's Main; no file names
         # syscall.SIGTERM, which has no Windows form a test could send.
         - pattern: ^syscall\.SIGTERM$
           pkg: ^syscall$

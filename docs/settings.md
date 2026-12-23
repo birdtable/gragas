@@ -198,6 +198,9 @@ A project may hold its own ESLint, for its editor and its scripts. gragas needs 
    ```
 
    To name it for every project, write the `eslint@10.16.0` line in the tools file instead.
+   `gragas init --tools eslint` names the setting and this file when the setting isn't there yet and
+   the block works on this machine. It says so on each run until the key is set, and changes
+   no settings file. Any value of `sandbox`, none too, is your answer, and init then says nothing.
 3. Keep what `eslint.config.js` imports, its plugins and shared configs, installed in the project.
    They are read from the project's `node_modules`; only the program comes from outside.
 
@@ -229,7 +232,7 @@ needs no block when none does:
 - **The manifest says the config can load code** (`config_loads_code: true`), or does not say. The
   `conftest` plugin says that it can. `golangci-lint` 2.0.0 does not say, so its read needs the block
   whatever the config is called.
-- **The config is not JSON or YAML by its name** (it ends in json, yml or yaml). `golangci-lint` states
+- **The config's name does not end in json, yml or yaml.** `golangci-lint` states
   from 3.0.0 on that its config loads no code, so a YAML or JSON config needs no block and a TOML one
   does. A `gitleaks` plugin's read of `.gitleaks.toml` needs it too.
 

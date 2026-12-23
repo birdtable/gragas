@@ -86,6 +86,9 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 			model.Heading{Text: "refused"}, model.List{Items: why})
 	}
 	folder := filepath.Join(req.Releases, plan.Version)
+	if name, typed := coreapi.FolderTyped(req.Releases); !typed {
+		folder = plan.Version + " in " + name
+	}
 	report := plan.ReportOf(folder)
 	s.data = report
 	lead := releaseBlocks(plan, folder)
@@ -120,6 +123,7 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 		return ending{word: model.Failed, what: "the rulebook's folder could not be read"}, false
 	}
 	argv, end := ruleArgv(c, nil)
+	argv, _ = coreapi.KeptArgs(argv, folderFlags(c), nil)
 	record, line, err := s.planLinesAt(argv, end)
 	if err != nil {
 		return ending{word: model.Usage, what: err.Error(), next: helpLine(c)}, false
@@ -228,23 +232,28 @@ func releaseTold(plan coreapi.ReleasePlan) []string {
 }
 
 // releaseApplyLine is the dry run's line to type: the same run with
-// --apply, or the command's help where no line can carry a word of it.
+// --apply, or the command's help where no line can carry a word of it, or may
+// hold a folder of it.
 func (s *session) releaseApplyLine(c *cobra.Command) string {
 	argv := []string{"gragas", "release"}
+	folders := folderFlags(c)
+	hidden := false
 	c.Flags().Visit(func(f *pflag.Flag) {
 		if f.Name == "apply" {
 			return
 		}
+		values := []string{f.Value.String()}
 		if sv, ok := f.Value.(interface{ GetSlice() []string }); ok {
-			for _, v := range sv.GetSlice() {
-				argv = append(argv, "--"+f.Name, v)
-			}
-			return
+			values = sv.GetSlice()
 		}
-		argv = append(argv, "--"+f.Name, f.Value.String())
+		for _, v := range values {
+			_, typed := coreapi.FolderTyped(v)
+			hidden = hidden || !typed && slices.Contains(folders, "--"+f.Name)
+			argv = append(argv, "--"+f.Name, v)
+		}
 	})
 	line, err := s.line(append(argv, applyFlag))
-	if err != nil {
+	if err != nil || hidden {
 		return helpLine(c)
 	}
 	return line
