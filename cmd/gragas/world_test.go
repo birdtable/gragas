@@ -18,7 +18,9 @@ import (
 // test's end.
 func testWorld(t testing.TB, out port.Terminal, cfg config.Config) port.Ports {
 	t.Helper()
-	return testWorldOver(t, &hostfs.Tree{Mounts: cfg.Mounts}, out, cfg)
+	tree := newTree(t)
+	tree.Mounts = cfg.Mounts
+	return testWorldOver(t, tree, out, cfg)
 }
 
 // testWorldOver is testWorld over tree. Its store is closed and then tree, so
