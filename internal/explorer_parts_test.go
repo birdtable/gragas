@@ -22,7 +22,7 @@ const partsAll = "node scripts/test-all.ts"
 var (
 	partsKnown    = regexp.MustCompile(`(?m)^export const known = \[([^\]]*)\] as const;$`)
 	partsProject  = regexp.MustCompile(`(?:\bname: "|\bbrowserProject\(\s*")([\w-]+)"`)
-	partsMember   = regexp.MustCompile(` (explorer-test-[a-z]+):16m\b`)
+	partsMember   = regexp.MustCompile(` (explorer-test-[a-z]+:[0-9]+m)\b`)
 	partsFiltered = regexp.MustCompile(`--project (?:"([^"]+)"|(\S+))`)
 )
 
@@ -84,9 +84,9 @@ func partsProblems(taskfile, engines, config string, scripts map[string]string) 
 	if len(known) == 0 {
 		return append(problems, "explorer/test/engines.ts names no engine in the form this test reads")
 	}
-	want := []string{"explorer-test-own"}
+	want := []string{"explorer-test-own:16m"}
 	for _, engine := range known {
-		want = append(want, "explorer-test-"+engine)
+		want = append(want, "explorer-test-"+engine+":21m")
 		run := partsCommands(tasks, "explorer-test-"+engine)
 		if !strings.Contains(run, `--env "GRAGAS_BROWSER_ENGINES=`+engine+`"`) || !strings.Contains(run, "-- run test:browsers") {
 			problems = append(problems, "engine "+engine+" of engines.ts has no part that runs the browser projects in it")
@@ -131,8 +131,8 @@ func partsProblems(taskfile, engines, config string, scripts map[string]string) 
 }
 
 // TestTheExplorersPartsRunEveryEngineAndProject: the tree holds it, and each plant is red in its own words: an engine
-// added to engines.ts and not to the Taskfile, a part dropped from the run, a part that names another engine, a
-// project added to the workspace, the packages' tests run per engine, and full-checks running the whole again.
+// added to engines.ts and not to the Taskfile, a part dropped from the run, a part under another limit, a part that
+// names another engine, a project added to the workspace, the packages' tests run per engine, and full-checks running the whole again.
 func TestTheExplorersPartsRunEveryEngineAndProject(t *testing.T) {
 	t.Parallel()
 	var pkg struct{ Scripts map[string]string }
@@ -155,7 +155,10 @@ func TestTheExplorersPartsRunEveryEngineAndProject(t *testing.T) {
 			p.engines = strings.Replace(p.engines, `"webkit"] as const`, `"webkit", "firefox"] as const`, 1)
 		}},
 		{"a part dropped from the run", partsTask + " does not run explorer-test-webkit", func(p *tree) {
-			p.taskfile = strings.Replace(p.taskfile, " explorer-test-webkit:16m", "", 1)
+			p.taskfile = strings.Replace(p.taskfile, " explorer-test-webkit:21m", "", 1)
+		}},
+		{"a part under another limit", partsTask + " does not run explorer-test-webkit:21m", func(p *tree) {
+			p.taskfile = strings.Replace(p.taskfile, " explorer-test-webkit:21m", " explorer-test-webkit:16m", 1)
 		}},
 		{"a part in another engine", "engine webkit of engines.ts has no part", func(p *tree) {
 			p.taskfile = strings.Replace(p.taskfile, `GRAGAS_BROWSER_ENGINES=webkit"`, `GRAGAS_BROWSER_ENGINES=chromium"`, 1)
