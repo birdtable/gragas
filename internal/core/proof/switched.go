@@ -103,12 +103,15 @@ func again(ctx context.Context, ports port.Ports, req Request, j Job, p placed, 
 		return fail(strings.Replace(whyNotBool, "%s", said(bad), 1))
 	}
 	left, why, err := without(ctx, ports, req, j, p, []string{b.Key})
+	// A config with one option off may be refused, where another depends on it:
+	// the others are still tried, and the refusal stands only when none clears.
+	refused := err
 	switch {
-	case err != nil:
-		return uncountable(req, j, p, err)
+	case err != nil && !errors.Is(err, ErrOutput):
+		return verdict{}, err
 	case why != "":
 		return verdict{truth: model.TruthNotRun, reason: why}, nil
-	case len(left) == 0:
+	case err == nil && len(left) == 0:
 		return verdict{truth: model.TruthPass}, nil
 	}
 	others := 0
@@ -119,8 +122,10 @@ func again(ctx context.Context, ports port.Ports, req Request, j Job, p placed, 
 		others++
 		still, why, err := without(ctx, ports, req, j, p, []string{b.Key, other})
 		switch {
+		case errors.Is(err, ErrOutput):
+			continue
 		case err != nil:
-			return uncountable(req, j, p, err)
+			return verdict{}, err
 		case why != "":
 			return verdict{truth: model.TruthNotRun, reason: why}, nil
 		case len(still) == 0:
@@ -128,6 +133,8 @@ func again(ctx context.Context, ports port.Ports, req Request, j Job, p placed, 
 		}
 	}
 	switch {
+	case refused != nil:
+		return uncountable(req, j, p, refused)
 	case !slices.Equal(left, bad):
 		return fail(whyAnother + said(left))
 	case others == 0:

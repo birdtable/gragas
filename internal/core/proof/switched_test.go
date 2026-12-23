@@ -15,7 +15,7 @@ import (
 // what another option found.
 func TestAnOptionIsProvenByTheBadExampleWithItSwitchedOff(t *testing.T) {
 	t.Parallel()
-	const code = "TS1 src/a.go\n"
+	const code, refused = "TS1 src/a.go\n", "refused"
 	cases := []struct {
 		name  string
 		value any
@@ -32,12 +32,17 @@ func TestAnOptionIsProvenByTheBadExampleWithItSwitchedOff(t *testing.T) {
 		{"the good example drew a code", true, []string{code, code}, model.TruthFail, "[]"},
 		{"a value that is not on", "error", []string{"", code}, model.TruthFail, "[]"},
 		{"a finding carries the key", true, []string{"", "strict src/a.go\n"}, model.TruthPass, "[]"},
+		{"a config refused with the option off alone", true, []string{"", code, refused, code, ""}, model.TruthFail, "[[strict] [strict a] [strict b]]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			r := newRig(t)
 			for i, out := range c.read {
+				if out == refused {
+					r.sayExit(i+1, 1, "")
+					continue
+				}
 				r.say(i+1, out)
 			}
 			one := theCase(3, "src/a.go")
