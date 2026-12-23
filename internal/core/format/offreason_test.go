@@ -26,6 +26,8 @@ func TestABindingOffCarriesAReasonAndNoOtherDoes(t *testing.T) {
 		{"off written plain", "off", "why", "language/go/rules/errors.yaml:12: the severity of the binding of go.errors.1 at lint-a no-shadow is off written plain"},
 		{"a reason with a control character", `"off"`, `"why\u0007"`, "language/go/rules/errors.yaml:12: the reason of the binding of go.errors.1 at lint-a no-shadow holds a control character"},
 		{"a reason at error", "error", "why", "language/go/rules/errors.yaml:12: the binding of go.errors.1 at lint-a no-shadow gives a reason at severity error"},
+		{"misses on an off entry", `"off"`, "why\n        misses: a case", "language/go/rules/errors.yaml:12: the binding of go.errors.1 at lint-a no-shadow is off and says what it misses"},
+		{"an empty misses", "error", "\"\"\n        misses: \"\"", "language/go/rules/errors.yaml:12: the binding of go.errors.1 at lint-a no-shadow has an empty misses"},
 	} {
 		got := loadWith(t, rule("go.errors.1", binding(c.sev, c.reason)), rule("go.layout.1", ""))
 		switch {

@@ -40,7 +40,7 @@ func TestANameAskedForByAnAddressIsNotShown(t *testing.T) {
 		_, err = coreapi.PluginApprove(t.Context(), withBundles(w.Ports(), b), "r", "alpha", model.Digest(word))
 		says["plugin approve --digest"] = refusedWith(nil, err)
 
-		w.SeedAssets(map[string]string{path.Join(contract.SchemaDir, "v2", "entity-rule.schema.json"): "{}"})
+		w.SeedAssets(map[string]string{path.Join(contract.SchemaDir, "v3", "entity-rule.schema.json"): "{}"})
 		got, err := coreapi.ContractFields(w.Ports(), "", word)
 		if err != nil || got.Usage == "" || got.Entity != want {
 			t.Errorf("contract fields of %s: %+v, %v, want a usage of the entity %s", word, got, err, want)

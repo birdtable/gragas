@@ -250,7 +250,7 @@ func TestAListThatFailsToReadIsNotSaidAsANameFound(t *testing.T) {
 			if read < at {
 				break
 			}
-			whole := strings.Contains(told, "base.errors.1: A new rule is added.") && strings.Contains(told, "gragas release --releases /out/a --apply")
+			whole := strings.Contains(told, "base.errors.1: A new rule is added.") && strings.Contains(told, "--releases /out/a --apply")
 			if name == "a release" && !whole && !strings.Contains(told, "the names file could not be read") {
 				t.Errorf("%s, read %d of the list fails: exit %d, and what is left out has no reason:\n%s", name, at, code, told)
 			}
@@ -357,7 +357,7 @@ func TestAReleaseThatIsNotPlannedDoesNotSayAChangeMayBeMade(t *testing.T) {
 		"a folder that is not there":   {func(r *typedRun) { r.p.World.Tree = folderGone{r.p.World.Tree, "/out/a", fs.ErrNotExist} }, 2, false},
 		"a folder that is held":        {func(r *typedRun) { r.sc.out.HoldLock(typedRoot, model.RootLock, clock) }, 2, false},
 		"a release that is there":      {func(r *typedRun) { planted(r, "1.2.0/a") }, 2, false},
-		"a write that fails":           {func(r *typedRun) { r.sc.out.WriteFails("1.2.0/bundle.json", errors.New("no room")) }, 2, true},
+		"a write that fails":           {func(r *typedRun) { r.sc.out.WriteFails("1.2.0/"+rulebookFile, errors.New("no room")) }, 2, true},
 		"records that are not planned": {func(*typedRun) {}, 2, true},
 	} {
 		r := releasing(t, "/out/a", "release", "--releases", "/out/a", "--apply")

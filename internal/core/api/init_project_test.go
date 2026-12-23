@@ -40,7 +40,8 @@ func followed(t *testing.T) string {
 func projectInitWorldOf(t *testing.T, tree map[string]string, commit string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
+	w.SeedSchemas("v3/document-bundle.schema.json", "v3/history.schema.json")
+	readDocs(w)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
 	w.Seed(releasesCache, nil)
@@ -94,7 +95,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Fatalf("the lock written does not read: %v", err)
 	}
 	if lock.Version != "0.9.0" || lock.Release != "fixture-parent" || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
-		return f.Path == coreapi.BundlePath && f.Digest == digest.Prefix+digest.Hex([]byte(followed(t)))
+		return f.Path == format.RulebookFile && f.Digest == digest.Prefix+digest.Hex([]byte(followed(t)))
 	}) {
 		t.Errorf("the lock names %s %s and files %+v", lock.Release, lock.Version, lock.Files)
 	}
@@ -304,7 +305,7 @@ func TestTheLockHoldsTheDigestsOfTheBundleAndEachPluginsWasmAndTheTagsCommit(t *
 		t.Fatalf("the lock written does not read: %v", err)
 	}
 	if !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
-		return f.Path == coreapi.BundlePath && f.Digest == digest.Prefix+digest.Hex([]byte(tree[coreapi.BundlePath]))
+		return f.Path == format.RulebookFile && f.Digest == digest.Prefix+digest.Hex([]byte(tree[format.RulebookFile]))
 	}) {
 		t.Errorf("files = %+v; want the bundle's digest among them", lock.Files)
 	}

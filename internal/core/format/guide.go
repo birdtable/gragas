@@ -192,7 +192,8 @@ func (r reader) owners(rule model.Rule, rm *ordered.Map, file string, off int) {
 
 // offReasons is a finding for each binding of rule that is off with no reason,
 // or gives a reason at another severity: only an entry switched off carries
-// one, and it always does. A plain off is YAML 1.1's false, so it is named
+// one, and it always does. An entry that is off checks nothing, so one that
+// says what it misses is a finding too, and so is an empty misses. A plain off is YAML 1.1's false, so it is named
 // with the quotes it needs.
 func (r reader) offReasons(rule model.Rule, rm *ordered.Map, file string, off int) {
 	maps := ordered.Maps(rm.List("bindings"))
@@ -202,6 +203,10 @@ func (r reader) offReasons(rule model.Rule, rm *ordered.Map, file string, off in
 			line = off + maps[i].Line
 		}
 		switch {
+		case i < len(maps) && maps[i].Val("misses") == "":
+			r.add(file, line, fmt.Sprintf("the binding of %s at %s %s has an empty misses: leave it out where the entry holds the whole rule", rule.ID, b.Tool, b.Key))
+		case b.Severity == model.SeverityOff && b.Misses != "":
+			r.add(file, line, fmt.Sprintf("the binding of %s at %s %s is off and says what it misses: an entry switched off checks nothing", rule.ID, b.Tool, b.Key))
 		case i < len(maps) && maps[i].Val("severity") == false:
 			r.add(file, line, fmt.Sprintf("the severity of the binding of %s at %s %s is off written plain, which YAML reads as false: write it \"off\", in quotes", rule.ID, b.Tool, b.Key))
 		case b.Severity == model.SeverityOff && strings.TrimSpace(b.Reason) == "":

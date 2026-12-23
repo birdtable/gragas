@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"path"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -27,8 +26,7 @@ const (
 // tagName, as release --apply writes it in the parts release tag reads.
 func tagFolderFiles() map[string]string {
 	return map[string]string{
-		"bundle.json": `{"contract":"` + model.ContractVersion + `","format":` + strconv.Itoa(model.FormatVersion) +
-			`,"identity":{"name":"` + tagName + `","version":"` + tagVersion + `"},"release":{"version":"` + tagVersion + `"}}` + "\n",
+		"rulebook.json":        `{"contract":3,"name":"` + tagName + `","version":"` + tagVersion + `"}` + "\n",
 		"changelog.json":       "{\"releases\":[]}\n",
 		"go/errors/rules.yaml": "rules: []\n",
 	}
@@ -161,7 +159,7 @@ func TestAFolderThatIsNotAReleaseIsRefusedNamingIt(t *testing.T) {
 	w.Seed(tagFolder, map[string]string{"notes.txt": "not a release\n"})
 	w.SeedRepo(tagBook, aRepo())
 	_, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), coreapi.TagAsk{Root: tagBook, Folder: tagFolder})
-	tagRefused(t, err, model.Refused, "not a release", "bundle.json")
+	tagRefused(t, err, model.Refused, "not a release", "rulebook.json")
 	if len(w.Tags) != 0 {
 		t.Errorf("tagged %+v; want nothing", w.Tags)
 	}
@@ -307,7 +305,7 @@ func TestAFolderOfAnotherContractMajorIsNotReadyNamingTheUpdate(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Seed(string(tagBook), map[string]string{"rulebook.yaml": "rulebook: example\n"})
 	files := tagFolderFiles()
-	files["bundle.json"] = strings.Replace(files["bundle.json"], `"contract":"`+model.ContractVersion+`"`, `"contract":"99.0"`, 1)
+	files["rulebook.json"] = strings.Replace(files["rulebook.json"], `"contract":3`, `"contract":99`, 1)
 	w.Seed(tagFolder, files)
 	w.SeedRepo(tagBook, aRepo())
 	_, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), coreapi.TagAsk{Root: tagBook, Folder: tagFolder})

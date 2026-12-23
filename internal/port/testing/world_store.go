@@ -27,6 +27,26 @@ type StoreSeed struct {
 	// instead, one that matches nothing of the rulebook.
 	Refuses error
 	Fails   error
+	// Books are the rows of a rulebook or release, each by the exact bytes of
+	// one of its files, such as its rulebook.json: a load that holds that file
+	// answers these rows before Selects, so two releases differ in one test.
+	Books map[string]map[string]model.StoreRows
+}
+
+// HoldBook gives s the rows of book for a load that holds a file of exactly
+// mark's bytes; queries are format.LoadQueries(). A rule that says no standing
+// stands active.
+func (s *StoreSeed) HoldBook(mark string, queries map[string]string, book model.Book) {
+	book.Rules = slices.Clone(book.Rules)
+	for i := range book.Rules {
+		if book.Rules[i].Standing == "" {
+			book.Rules[i].Standing = "active"
+		}
+	}
+	if s.Books == nil {
+		s.Books = map[string]map[string]model.StoreRows{}
+	}
+	s.Books[mark] = BookRows(queries, book)
 }
 
 // StoreLoad is one Load the fake took: the tables, the checks and the files as given.
@@ -54,7 +74,7 @@ func (w *World) SeedStore(s StoreSeed) {
 			return
 		}
 	}
-	w.store = &StoreSeed{Selects: maps.Clone(s.Selects), Others: s.Others, Refuses: s.Refuses, Fails: s.Fails}
+	w.store = &StoreSeed{Selects: maps.Clone(s.Selects), Others: s.Others, Refuses: s.Refuses, Fails: s.Fails, Books: maps.Clone(s.Books)}
 }
 
 // StoreLoaded is every Load the fake took, in order, each with its own copy of
@@ -91,7 +111,8 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 			return nil, fmt.Errorf("Store.Load: definition %q is not a name and one SELECT", d.Name)
 		}
 	}
-	if w.store == nil {
+	seed, seeded := w.seedFor(files)
+	if !seeded {
 		return nil, w.unseeded("Store.Load", "no store is seeded")
 	}
 	kept := StoreLoad{Tables: slices.Clone(tables), Checks: slices.Clone(checks), Definitions: slices.Clone(definitions), Files: make([]model.StoreFile, len(files))}
@@ -99,13 +120,13 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 		kept.Files[i] = model.StoreFile{Name: f.Name, Data: slices.Clone(f.Data)}
 	}
 	w.storeLoaded = append(w.storeLoaded, kept)
-	if w.store.Fails != nil {
-		return nil, w.store.Fails
+	if seed.Fails != nil {
+		return nil, seed.Fails
 	}
-	if w.store.Refuses != nil {
-		return nil, fmt.Errorf("%w: %w", port.ErrRulebookRefused, w.store.Refuses)
+	if seed.Refuses != nil {
+		return nil, fmt.Errorf("%w: %w", port.ErrRulebookRefused, seed.Refuses)
 	}
-	return &rulebook{w: w, seed: *w.store}, nil
+	return &rulebook{w: w, seed: seed}, nil
 }
 
 type rulebook struct {

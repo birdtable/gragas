@@ -46,7 +46,7 @@ func TestAHealthNumberHasAValueOrAReason(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := s.Check("v2/entity-health.schema.json", healthDoc(tc.third), nil)
+			got, err := s.Check("v3/entity-health.schema.json", healthDoc(tc.third), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -78,7 +78,7 @@ func TestTheHealthSchemaListsTheModelsNamesAndReasons(t *testing.T) {
 		}
 		return out
 	}
-	fields := at(any(loadContractSchemas(t)["v2/entity-health.schema.json"]), "properties", "numbers", "items", "properties")
+	fields := at(any(loadContractSchemas(t)["v3/entity-health.schema.json"]), "properties", "numbers", "items", "properties")
 	if got := texts(at(fields, "name", "enum")); !slices.Equal(got, model.HealthNames()) {
 		t.Errorf("the schema names %q, the model %q", got, model.HealthNames())
 	}

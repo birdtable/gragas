@@ -20,12 +20,12 @@ func TestAGridIsShownWithoutTheLoginOfACell(t *testing.T) {
 		put          []string
 		screen, json string
 	}{
-		"in the tool":            {[]string{`"tool":"golangci-lint","tool_version"`, `"tool":"` + login + `","tool_version"`}, "go.errors.3", `"tool":"` + hid + `"`},
+		"in the tool":            {[]string{`"tool":"` + cellTool + `","tool_version"`, `"tool":"` + login + `","tool_version"`}, "go.errors.3", `"tool":"` + hid + `"`},
 		"in the version":         {[]string{`"tool_version":"2.1.0"`, `"tool_version":"` + login + `"`}, hid, `"tool_version":"` + hid + `"`},
 		"in the binding's rule":  {[]string{cellBinding, login + cellDigest}, hid, `"rule":"` + hid},
 		"in the binding's entry": {[]string{cellBinding, "go.errors.3#" + login}, hid, `"binding":"` + hid},
 		"with a # in it":         {[]string{cellBinding, "someone:zq12#pw@host.example"}, hid, `"binding":"` + hid},
-		"none, a tool at a version": {[]string{`"tool":"golangci-lint","tool_version":"2.1.0"`, `"tool":"lint-b@1.2.3","tool_version":"lint-b@1.2.3"`},
+		"none, a tool at a version": {[]string{`"tool":"` + cellTool + `","tool_version":"2.1.0"`, `"tool":"lint-b@1.2.3","tool_version":"lint-b@1.2.3"`},
 			"lint-b@1.2.3", `"tool":"lint-b@1.2.3","tool_version":"lint-b@1.2.3"`},
 	} {
 		grid := strings.Replace(oneCellGrid, c.put[0], c.put[1], 1)

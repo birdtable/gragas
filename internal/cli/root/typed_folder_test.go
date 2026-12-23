@@ -1,6 +1,7 @@
 package root
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -89,19 +90,97 @@ func releasingOver(t *testing.T, typed string, more map[string]string, args ...s
 	files[layout] = strings.Replace(files[layout], "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
 	delete(files, "rulemap/fixture-other.yaml")
 	maps.Copy(files, more)
+	// a release is made from a book kept as tables, and holds the built code of
+	// each checker the book holds
+	files, book := asTables(t, files)
+	given := slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--checkers") })
+	built := !given && len(args) > 0 && args[0] == "release"
+	if built {
+		args = append(slices.Clone(args), "--checkers", "/built")
+	}
 	j := newJournal(t, files, args...)
 	w := j.sc.out
+	if built {
+		seedBuilt(w, "/built", "wrapcheck-plugin")
+	}
+	holdTables(w, files, book)
+	seedContract(t, w)
+	w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a.person@host.example"}})
+	return typedAs(j, typed, j.sc.out.Seed(typedRoot, nil))
+}
+
+// rulebookFile is the name of a rulebook's identity file.
+const rulebookFile = "rulebook.json"
+
+// seedContract has w hold the schemas and the release's assets a load reads.
+func seedContract(t *testing.T, w *porttest.World) {
+	t.Helper()
 	assets := map[string]string{"release/actions.json": readFile(t, "../../host/assets/release/actions.json")}
-	for name, body := range below(t, "../../host/assets/contract/schema/v2") {
-		assets[path.Join("contract/schema/v2", name)] = body
+	for name, body := range below(t, "../../host/assets/contract/schema/v3") {
+		assets[path.Join("contract/schema/v3", name)] = body
 	}
 	w.SeedAssets(assets)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/block.schema.json", "v3/checker.schema.json", "v3/rulemap.schema.json", "v2/document-grid.schema.json",
-		"v2/document-bundle.schema.json", "v2/document-changelog.schema.json")
-	w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a.person@host.example"}})
-	return typedAs(j, typed, j.sc.out.Seed(typedRoot, nil))
+		"v3/block.schema.json", "v3/checker.schema.json", "v3/rulemap.schema.json", "v3/document-grid.schema.json",
+		"v3/document-bundle.schema.json", "v3/document-changelog.schema.json")
+}
+
+// checkerRow is the line of checkers.jsonl that names the checker name.
+func checkerRow(t *testing.T, name string) string {
+	t.Helper()
+	return `{"name":"` + name + `","tool":"` + boundTool(t) + `","publisher":"house","licence":"MIT"}` + "\n"
+}
+
+// seedBuilt has w hold dir as the folder --checkers names, with the built files
+// of checker: the fake opens a folder it was seeded with and no other.
+func seedBuilt(w *porttest.World, dir, checker string) {
+	w.Seed(dir, map[string]string{checker + "/built.js": "built\n"})
+	w.Seed(dir+"/"+checker, map[string]string{"built.js": "built\n"})
+}
+
+// asTables is the book files say, and the files of the same book kept as tables:
+// the files that said it are gone, and rulebook.json and checkers.jsonl stand.
+func asTables(t *testing.T, files map[string]string) (map[string]string, model.Book) {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	seedContract(t, w)
+	report, err := coreapi.LoadBook(t.Context(), w.Ports(), w.Seed("/book", files))
+	if err != nil {
+		t.Fatalf("LoadBook: %v", err)
+	}
+	book := report.Book
+	out := maps.Clone(files)
+	maps.DeleteFunc(out, func(name, _ string) bool {
+		top, _, under := strings.Cut(name, "/")
+		return path.Ext(name) == ".yaml" && (!under || top == "core" || top == "language" || top == "pairs" || top == "rulemap")
+	})
+	if _, ok := out["checkers.jsonl"]; !ok {
+		out["checkers.jsonl"] = checkerRow(t, "wrapcheck-plugin")
+	}
+	// rulebook.json holds no kits
+	if tested := book.Identity.Tested; tested != nil {
+		tested.Kits = nil
+	}
+	out[rulebookFile] = fmt.Sprintf(`{"contract":3,"name":%q,"version":%q}`+"\n", book.Identity.Name, book.Identity.Version)
+	return out, book
+}
+
+// holdTables has w load files, a book kept as tables, as book, and a release of
+// it at another version as book at that version.
+func holdTables(w *porttest.World, files map[string]string, book model.Book) {
+	w.ReadBooks(coreapi.LoadQueries(), func(data []byte) (model.Book, bool) {
+		var file struct{ Name, Version string }
+		if json.Unmarshal(data, &file) != nil || file.Name != book.Identity.Name {
+			return model.Book{}, false
+		}
+		was := book
+		was.Identity.Version = file.Version
+		return was, true
+	})
+	var seed porttest.StoreSeed
+	seed.HoldBook(files[rulebookFile], coreapi.LoadQueries(), book)
+	w.SeedStore(seed)
 }
 
 // typedRun is a run whose typed folder opens, with its run log and what it
@@ -293,15 +372,21 @@ func TestAReleaseHidesEachFolderItIsGiven(t *testing.T) {
 	t.Parallel()
 	const login = "someone:made-up@host.example/r"
 	for _, flags := range [][]string{
-		{"--releases", login, "--releases", "/out"}, {"--checker", "a=" + login, "--checker", "b=/b"},
-		{"--checker=a=" + login}, {"--go-analyzers", login}, {"--previous", login}, {"--package=" + login},
+		{"--releases", login, "--releases", "/out"}, {"--checkers", login, "--checkers", "/b"},
+		{"--checkers=" + login}, {"--go-analyzers", login}, {"--previous", login}, {"--package=" + login},
 	} {
 		for _, mode := range modes() {
 			t.Run(strings.Join(slices.Concat(flags, mode), " "), func(t *testing.T) {
 				t.Parallel()
 				r := releasing(t, "/out", slices.Concat([]string{"release", "--releases", "/out"}, flags, mode)...)
 				// opened as the flag names it, and for a file its folder
-				r.p.World.Tree = opensAs{Tree: r.p.World.Tree, typed: []string{login, path.Dir(login), "/b"}, at: r.sc.out.Seed("/made-up/given", map[string]string{"r": "x"})}
+				given := map[string]string{"r": "x"}
+				if strings.HasPrefix(flags[0], "--checkers") {
+					// --checkers takes folders alone, one for each checker
+					given = map[string]string{"wrapcheck-plugin/built.js": "x"}
+				}
+				typed := []string{login, path.Dir(login), "/b", login + "/wrapcheck-plugin", "/b/wrapcheck-plugin"}
+				r.p.World.Tree = opensAs{Tree: r.p.World.Tree, typed: typed, at: r.sc.out.Seed("/made-up/given", given)}
 				r.run()
 				all := r.told() + sayOf(r.journalProcess) + r.out.String() + r.file("history.jsonl")
 				for _, run := range r.log.Runs {
@@ -310,7 +395,7 @@ func TestAReleaseHidesEachFolderItIsGiven(t *testing.T) {
 				if strings.Contains(all, "made-up") {
 					t.Errorf("the run says or keeps the folder:\n%s", all)
 				}
-				if len(mode) == 0 && !slices.Contains([]string{"--previous", "--releases"}, flags[0]) && !strings.Contains(all, "gragas help release") {
+				if len(mode) == 0 && !slices.Contains([]string{"--previous", "--releases", "--checkers"}, flags[0]) && !strings.Contains(all, "gragas help release") {
 					t.Errorf("the dry run ends on no help:\n%s", all)
 				}
 			})

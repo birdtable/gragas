@@ -27,7 +27,8 @@ func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model
 	if tables := found == nil && at.tables; !tables {
 		return plan, nil
 	}
-	dir, files, err := tableFiles(p.Tree, root)
+	dir := at.dir
+	files, err := writtenFiles(p.Tree, root, dir)
 	if err != nil {
 		return plan, fmt.Errorf("plan the rewrite: %w", err)
 	}

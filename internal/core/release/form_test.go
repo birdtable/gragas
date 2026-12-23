@@ -51,7 +51,7 @@ func (r *readsOf) ReadWithin(root model.Root, p string, limit int64, names port.
 func TestARulebookTableAlteredAfterItsWalkIsRefusedUnparsed(t *testing.T) {
 	t.Parallel()
 	files := releaseFiles()
-	files[release.RulebookTable] = `{"contract":2,"name":"tabled","version":"` + version + `"}` + "\n"
+	files[release.RulebookTable] = `{"contract":3,"name":"tabled","version":"` + version + `"}` + "\n"
 	w := porttest.NewWorld(t)
 	root := w.Seed("/releases/"+version, files)
 	walked := walkedAs(t, w, root, aSum)
@@ -78,12 +78,12 @@ func TestARulebookTableOfTwoNamesIsRefused(t *testing.T) {
 // the tag. Risk: a release named, or its contract read, from half a table.
 func TestARulebookTableThatDoesNotSayItsReleaseIsRefused(t *testing.T) {
 	t.Parallel()
-	line := `{"contract":2,"name":"tabled","version":"` + version + `"}` + "\n"
+	line := `{"contract":3,"name":"tabled","version":"` + version + `"}` + "\n"
 	for name, c := range map[string]struct{ table, says string }{
 		"two objects": {line + line, "is not one object"},
 		"no contract": {`{"name":"tabled","version":"` + version + `"}` + "\n", "states no contract"},
-		"no name":     {`{"contract":2,"version":"` + version + `"}` + "\n", "no name or no version"},
-		"no version":  {`{"contract":2,"name":"tabled"}` + "\n", "no name or no version"},
+		"no name":     {`{"contract":3,"version":"` + version + `"}` + "\n", "no name or no version"},
+		"no version":  {`{"contract":3,"name":"tabled"}` + "\n", "no name or no version"},
 	} {
 		files := releaseFiles()
 		files[release.RulebookTable] = c.table
@@ -105,11 +105,11 @@ func TestARulebookTableThatDoesNotSayItsReleaseIsRefused(t *testing.T) {
 func TestAReleasesMinimumIsReadAsItIsWritten(t *testing.T) {
 	t.Parallel()
 	for title, c := range map[string]struct{ row, want string }{
-		"a version":     {`"contract":2,"min_engine":"0.5.0"`, "0.5.0"},
-		"no column":     {`"contract":2`, ""},
-		"null":          {`"contract":2,"min_engine":null`, ""},
-		"a number":      {`"contract":2,"min_engine":5`, "5"},
-		"empty text":    {`"contract":2,"min_engine":""`, "''"},
+		"a version":     {`"contract":3,"min_engine":"0.5.0"`, "0.5.0"},
+		"no column":     {`"contract":3`, ""},
+		"null":          {`"contract":3,"min_engine":null`, ""},
+		"a number":      {`"contract":3,"min_engine":5`, "5"},
+		"empty text":    {`"contract":3,"min_engine":""`, "''"},
 		"another major": {`"contract":99,"min_engine":"0.5.0","made_up":true`, "0.5.0"},
 	} {
 		files := map[string]string{release.RulebookTable: `{` + c.row + `,"name":"` + name + `","version":"` + version + `"}` + "\n"}

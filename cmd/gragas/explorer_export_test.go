@@ -146,7 +146,9 @@ func TestARulebooksExplorerHoldsItsRowsMarkedUnreleased(t *testing.T) {
 				t.Errorf("%s: the rows do not hold %s", packaging, want)
 			}
 		}
-		if !slices.ContainsFunc(got.Written, func(p string) bool { return strings.HasPrefix(p, "rulebook/") && strings.HasSuffix(p, "rules.jsonl") }) ||
+		if !slices.ContainsFunc(got.Written, func(p string) bool {
+			return strings.HasPrefix(p, "rulebook/") && strings.HasSuffix(p, "rule_lines.jsonl")
+		}) ||
 			slices.ContainsFunc(got.Written, func(p string) bool { return strings.HasSuffix(p, "bundle.json") }) {
 			t.Errorf("%s: written %v", packaging, got.Written)
 		}

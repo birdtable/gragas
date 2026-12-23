@@ -38,8 +38,9 @@ func TestAReleaseNamesNoEngineTooOldToReadIt(t *testing.T) {
 				t.Fatal("the fixture's grid names no minimum_engine")
 			}
 			change := map[string]string{proof.Path: named.ReplaceAllString(grid, `${1}"`+row.found+`"`)}
-			p, root := fixtureWorldIn(t, "repo", unblocked(t, change), porttest.Repo{})
-			ask := planAsk(t, root, coreapi.Releases{Contracts: p.Schema})
+			w, root := releasableWorld(t, "repo", unblocked(t, change), porttest.Repo{})
+			p := w.Ports()
+			ask := checkersAsk(t, root, coreapi.Releases{Contracts: p.Schema})
 			ask.Engine = row.engine
 			_, err := coreapi.PlanRelease(t.Context(), p, ask)
 			r, ok := errors.AsType[*release.Refusal](err)

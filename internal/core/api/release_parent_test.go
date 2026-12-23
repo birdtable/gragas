@@ -16,7 +16,7 @@ import (
 // folderTag is a release as gragas release tags it: a commit whose tree is
 // the release folder alone, and whose parent holds the history.
 type folderTag struct {
-	version string // the version its message and bundle.json state; "" is no bundle.json
+	version string // the version its message and rulebook.json state; "" is no rulebook.json
 	parents []string
 }
 
@@ -43,7 +43,7 @@ func folderRepo(r porttest.Repo, hist, history string, tags map[string]folderTag
 		commit := strings.Repeat([]string{"b", "c"}[i], 40)
 		files := map[string]string{"rules.jsonl": ""}
 		if t.version != "" {
-			files["bundle.json"] = `{"identity":{"name":"example","version":"` + t.version + `"},"release":{"version":"` + t.version + `"}}`
+			files["rulebook.json"] = `{"contract":3,"name":"example","version":"` + t.version + `"}`
 		}
 		r.Tags[name] = porttest.Rev{Commit: commit, Files: files}
 		r.Parents[commit] = t.parents
@@ -103,7 +103,7 @@ func TestAPromoteCountsAReleaseMadeAsAFolder(t *testing.T) {
 		"two parents":      {folderTag{"1.1.0", []string{strings.Repeat("d", 40), strings.Repeat("e", 40)}}, false},
 		"no parent":        {folderTag{"1.1.0", nil}, false},
 		"another version":  {folderTag{"1.0.0", oneParent()}, false},
-		"no bundle.json":   {folderTag{"", oneParent()}, false},
+		"no rulebook.json": {folderTag{"", oneParent()}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -251,7 +251,7 @@ func TestAFolderReleaseWhoseBundleIsPastOneReadCounts(t *testing.T) {
 	files, trial := trialBook(t)
 	w, p, root := stepWorld(t, files, nil)
 	r := folderRepo(porttest.Repo{}, "history.jsonl", trial, map[string]folderTag{"v1.1.0": {"1.1.0", oneParent()}})
-	r.Tags["v1.1.0"].Files["bundle.json"] = pastCap()
+	r.Tags["v1.1.0"].Files["rulebook.json"] = pastCap()
 	ends := [2]string{strings.Repeat("a", 40), r.Tags["v1.1.0"].Commit}
 	foreign := strings.Repeat("f", 40)
 	r.Logs[ends] = append(r.Logs[ends], model.Message{Commit: foreign, Text: "old\n"})
@@ -278,17 +278,17 @@ func TestAFolderReleaseIsNotCountedOnItsMessageAlone(t *testing.T) {
 	for name, change := range map[string]func(porttest.Repo){
 		"the message's version is not the bundle's": func(r porttest.Repo) { says(r, releaseMessage("1.1.0")) },
 		"a bundle that is a link": func(r porttest.Repo) {
-			delete(r.Tags["v1.1.0"].Files, "bundle.json")
+			delete(r.Tags["v1.1.0"].Files, "rulebook.json")
 			tag := r.Tags["v1.1.0"]
-			tag.Links = map[string]string{"bundle.json": "elsewhere"}
+			tag.Links = map[string]string{"rulebook.json": "elsewhere"}
 			r.Tags["v1.1.0"] = tag
 		},
 		"past the cap, no release's message": func(r porttest.Repo) {
-			r.Tags["v1.1.0"].Files["bundle.json"] = pastCap()
+			r.Tags["v1.1.0"].Files["rulebook.json"] = pastCap()
 			says(r, "keep 1.1.0 by hand\n")
 		},
 		"past the cap, no fingerprint": func(r porttest.Repo) {
-			r.Tags["v1.1.0"].Files["bundle.json"] = pastCap()
+			r.Tags["v1.1.0"].Files["rulebook.json"] = pastCap()
 			says(r, "release example 1.1.0\n")
 		},
 	} {

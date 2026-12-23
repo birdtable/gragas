@@ -104,9 +104,9 @@ func TestTheSARIFSchemaNamesOneContractPlace(t *testing.T) {
 		names string
 		held  bool
 	}{
-		"the old place":     {`"contract":"2.5",`, true},
-		"the new place":     {`"properties":{"contract":"2.6"},`, true},
-		"both":              {`"contract":"2.5","properties":{"contract":"2.6"},`, false},
+		"the old place":     {`"contract":"3.0",`, true},
+		"the new place":     {`"properties":{"contract":"3.0"},`, true},
+		"both":              {`"contract":"3.0","properties":{"contract":"3.0"},`, false},
 		"neither":           {"", false},
 		"an empty bag":      {`"properties":{},`, false},
 		"a null at the top": {`"contract":null,`, false},

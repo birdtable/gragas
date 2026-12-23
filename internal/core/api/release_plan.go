@@ -112,10 +112,8 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	base := release.Derivation{Actions: actions, Words: release.Words{Note: ask.Note, Sentences: ask.Sentences}}
 	plan := ReleasePlan{First: ask.Previous == ""}
 	var before previousRelease
-	if !plan.First {
-		if before, err = readPrevious(ctx, p, ask.Previous, ask.Releases.Contracts); err != nil {
-			return ReleasePlan{}, err
-		}
+	if before, err = releasedBefore(ctx, p, ask); err != nil {
+		return ReleasePlan{}, err
 	}
 	rep, err := LoadBook(ctx, p, ask.Root)
 	if err != nil {
@@ -197,6 +195,14 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	return plan, nil
 }
 
+// releasedBefore is the release ask names before this one, none for a first.
+func releasedBefore(ctx context.Context, p port.Ports, ask ReleaseAsk) (previousRelease, error) {
+	if ask.Previous == "" {
+		return previousRelease{}, nil
+	}
+	return readPrevious(ctx, p, ask.Previous, ask.Releases.Contracts)
+}
+
 // WriteRelease writes the folder plan makes to <out>/<version>/, and holds
 // the folder written to the plan's fingerprint. A plan of nothing, or a
 // refused one, writes nothing and is refused.
@@ -248,59 +254,4 @@ func versionRefusals(rep BookReport, plan ReleasePlan) []model.BundleRefusal {
 		Why: fmt.Sprintf("it declares version %s, which is neither %s, the last release, nor %s, which this release's changes make; set it to %s",
 			declared, plan.Previous, plan.Version, plan.Version),
 	}}
-}
-
-// bindingCompare is how two bindings of one entry compare, by the rank of the
-// plugin that serves the tool: looser when link reads it as loosening,
-// unknown when it cannot be ranked (which the diff counts as loosened), tighter when it tightens, and the same otherwise.
-func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
-	return func(was, now model.Binding) release.Order {
-		r := rank(now.Tool)
-		switch same, against := link.Tighten(r, was, now); {
-		case link.Loosens(r, was, now):
-			return release.OrderLooser
-		case same:
-			return release.OrderSame
-		case against == nil:
-			return release.OrderTighter
-		}
-		return release.OrderUnknown
-	}
-}
-
-// told is what a release is listed with and not refused over, the bindings
-// without a proof aside (unproven) and the tools whose proofs' age was not
-// compared.
-func told(b model.Bundle, aged proofAge, bumped release.Bumped, expected *release.Level) []string {
-	var out []string
-	if e := b.Book.Identity.Extends; e != nil && !model.PortableSource(e.Source) {
-		out = append(out, fmt.Sprintf("the release names no source for its parent %s: a release carries an https:// or ssh:// address, and rulebook.yaml gives none", e.Rulebook))
-	}
-	for _, u := range aged.unavailable() {
-		out = append(out, u.Name+" was "+u.Reason)
-	}
-	if expected != nil && !bumped.First && release.Exceeds(bumped.Level, *expected) {
-		out = append(out, fmt.Sprintf("the bump is %s, larger than the %s expected", bumped.Level, *expected))
-	}
-	if t := b.Grid.TestedSet; t != nil {
-		for _, v := range t.Tools {
-			if !slices.ContainsFunc(b.Grid.Cells, func(c model.Cell) bool { return c.ToolVersion == v.Version }) {
-				out = append(out, fmt.Sprintf("the tested set holds %s %s, which no proof column holds", v.Name, v.Version))
-			}
-		}
-	}
-	return out
-}
-
-// expectedLevel is the size of bump named, nil for none.
-func expectedLevel(name string) (*release.Level, error) {
-	for _, l := range []release.Level{release.LevelPatch, release.LevelMinor, release.LevelMajor} {
-		if l.String() == name {
-			return &l, nil
-		}
-	}
-	if name != "" {
-		return nil, fmt.Errorf("the bump expected is %q, which is not patch, minor or major", name)
-	}
-	return nil, nil
 }

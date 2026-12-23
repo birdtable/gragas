@@ -10,7 +10,7 @@ A rule's id is its name for as long as the rulebook lasts. This page says how an
 
 ## The id
 
-- A rule's `id` is three words, `part.concern.number`: the definition `id` of [common.schema.json](../../internal/host/assets/format/schema/v3/common.schema.json) holds the shape, and [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.schema.json) requires the field. [The Go errors file of the base fixture](../../internal/host/assets/fixture/base/language/go/rules/errors.yaml) writes `go.errors.1`.
+- A rule's `id` is three words, `part.concern.number`: the definition `id` of [defs.schema.json](../../internal/host/assets/format/schema/v3/defs.schema.json) holds the shape, and [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.schema.json) requires the field. [The Go errors file of the base fixture](../../internal/host/assets/fixture/base/language/go/rules/errors.yaml) writes `go.errors.1`.
 - An id is used once. A second rule that writes it, as its `id` or among its `aliases`, is a finding.
 - An id is frozen at birth: a rule keeps it when its text, its status or its file changes.
 

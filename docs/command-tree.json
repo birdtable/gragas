@@ -1541,10 +1541,10 @@
           "usage": "Write the files"
         },
         {
-          "name": "checker",
-          "type": "stringArray",
-          "default": "[]",
-          "usage": "A built checker as name=folder, held under checkers/\u003cname\u003e/; repeat it for each"
+          "name": "checkers",
+          "type": "string",
+          "default": "",
+          "usage": "The folder of the built checkers, one folder for each row of checkers.jsonl"
         },
         {
           "name": "go-analyzers",

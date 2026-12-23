@@ -47,7 +47,7 @@ func loadChecks() ([]port.TableCheck, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the checks of a load: %w", err)
 	}
-	return slices.Concat(contract.TableChecks(), held), nil
+	return slices.Concat(contract.TableChecks(), held, contract.RulebookFileChecks()), nil
 }
 
 // jsonValue is the decoder of the tables' JSON cells (format.JSONDecoder).

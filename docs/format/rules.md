@@ -86,6 +86,8 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `bindings[].rung` | yes | A whole number from 0 to 6: 0 an upstream preset, 1 a configured built-in, 2 a pattern, 3 an own plugin or analyzer, 4 a fact held by a policy tool, 5 a test or kit, 6 a review |
 | `bindings[].run_point` | yes | When it runs: `edit`, `commit`, `push`, `land`, `review`, `release` or `deploy` |
 | `bindings[].remedy` | no | The tool's fixer, named and never run |
+| `bindings[].misses` | no | What of the rule the entry does not check. Refused at severity `off` |
+| `bindings[].fills` | no | Which of the entry's values a project's places fill |
 | `bindings[].pair` | no | The number of the pair that proves the binding |
 | `bindings[].pair_path` | no | The path the pair stands at in the fixture it is run in |
 | `bindings[].tightens` | no | In an overlay or an importer, the id of the parent's or imported rule this binding tightens |
@@ -106,7 +108,7 @@ A `target` is one of `source`, `config`, `migration`, `container`, `workflow`, `
 
 ## Example pairs
 
-A pair is the folder `pairs/<rule id>/<number>/` with one `good.<ext>` and one `bad.<ext>`, each at most 1 MiB, which a proof run places at the binding's `pair_path`.
+A pair is the folder `pairs/<rule id>/<number>/` with one `good.<ext>` and one `bad.<ext>`, each at most 1 MiB, which a proof run places at the binding's `pair_path`. Beside `bad.<ext>` may lie further bad examples, `bad-2.<ext>`, `bad-3.<ext>` and on, numbered without a gap, with the same extension and 16 bad examples at most. The tool runs once for each, and each has to draw the binding's finding by itself.
 
 A side may instead be a folder, named `good` or `bad`, for an entry that needs more than one file to fire: such a folder is the project's root: each of its files is placed at its own path, and `pair_path`, a file or a folder, says where the finding has to be, so one at another file does not count. A file whose name begins with a dot is taken, `.git` in any case and at any depth is not. Both sides are of one kind, and a folder `good` never stands beside `good.<ext>`. A folder holds at most 64 files and 1 MiB. A link, a path that leaves the folder, and a file that would stand where the run writes a config of its own are each refused by name. Only a plugin that says `pair_trees` runs such a pair; for any other, `gragas prove` says so and leaves it unrun.
 

@@ -138,7 +138,11 @@ func docsRows(ctx context.Context, p port.Ports, root model.Root, book model.Boo
 		held = &heldTree{Tree: p.Tree, root: root, sum: sum}
 		tree = held
 	}
-	_, err = format.LoadTables(ctx, tree, root, at.dir, format.TableStore{Load: keep, Value: jsonValue}, contract.MaxDocument)
+	store := format.TableStore{Load: keep, Value: jsonValue}
+	if got != nil {
+		store.OfRelease = standingTables()
+	}
+	_, err = format.LoadTables(ctx, tree, root, at.dir, store, contract.MaxDocument)
 	if err == nil && held != nil && held.refused != nil {
 		// the load answered the refused read with a finding, which is not read here
 		err = held.refused

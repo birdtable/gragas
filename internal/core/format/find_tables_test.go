@@ -57,3 +57,17 @@ func TestFindTablesRefusesAFileThatIsNoName(t *testing.T) {
 		}
 	}
 }
+
+// TestFindTablesHoldsRulebookJSONToTheSameDepth: the shallower book wins in
+// either form, and both forms in one folder are two books.
+func TestFindTablesHoldsRulebookJSONToTheSameDepth(t *testing.T) {
+	t.Parallel()
+	w, root := world(t, map[string]string{RulebookFile: "{}\n", "examples/x/" + tablesFile: "{}\n"})
+	if dir, err := FindTables(w.Ports().Tree, root, tablesFile); err != nil || dir != "" {
+		t.Fatalf("FindTables = %q, %v; want the root's rulebook.json", dir, err)
+	}
+	w, root = world(t, map[string]string{RulebookFile: "{}\n", tablesFile: "{}\n"})
+	if _, err := FindTables(w.Ports().Tree, root, tablesFile); !errors.Is(err, ErrTwoBooks) {
+		t.Fatalf("both forms in one folder: err = %v; want ErrTwoBooks", err)
+	}
+}

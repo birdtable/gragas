@@ -41,7 +41,7 @@
       "tool_version": "none"
     }
   ],
-  "contract": "2.6",
+  "contract": "3.0",
   "tested_set": {
     "minimum_engine": "1.0.0",
     "tools": [

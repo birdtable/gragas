@@ -41,7 +41,7 @@ rules:
         target: config
         key: wrapcheck
         value: true
-        options: {ignoreSigs: [".Errorf("], ignorePackageGlobs: ["example.com/*"]}
+        options: {ignoreSigs: [".Errorf("], ignorePackageGlobs: ["example.com/*", null]}
         severity: error
         rung: 1
         run_point: push
@@ -50,7 +50,7 @@ rules:
         pair_path: pkg/a.go
         misses: An error that is only logged and then returned.
         fills:
-          ignore-packages: module-root
+          /ignorePackageGlobs/1: module-root
         tightens: std.errors.1
       - tool: golangci-lint
         target: config

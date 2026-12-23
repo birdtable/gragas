@@ -200,6 +200,10 @@ func (h hints) called(call *ast.CallExpr, in *ast.FuncDecl, args map[string][]st
 	given, at := map[string][]string{}, 0
 	for _, p := range fn.Type.Params.List {
 		for _, n := range p.Names {
+			if at >= len(call.Args) {
+				// another of that name, a method or a variable: not this function
+				return h.closed(name, in)
+			}
 			got, known := h.begins(call.Args[at], in, args)
 			if known && got == nil {
 				got = []string{}

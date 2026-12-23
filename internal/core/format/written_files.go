@@ -62,7 +62,13 @@ func writtenLine(dir, p string, data []byte) (file string, line []byte, err erro
 // written files each as one row, and the rule files' lines in one file
 // (RuleLinesFile). maxBytes is the most they hold in all.
 func StoreFiles(tree port.Tree, root model.Root, dir string, maxBytes int64) ([]model.StoreFile, error) {
-	return tableFiles(tree, root, dir, maxBytes)
+	return tableFiles(tree, root, dir, nil, maxBytes)
+}
+
+// ReleaseStoreFiles is StoreFiles over a release's folder, which may hold the
+// files and folders release names beside the book.
+func ReleaseStoreFiles(tree port.Tree, root model.Root, release []string, maxBytes int64) ([]model.StoreFile, error) {
+	return tableFiles(tree, root, "", release, maxBytes)
 }
 
 // RuleLinesFile is the name the Store reads the rule lines under, and RuleFile

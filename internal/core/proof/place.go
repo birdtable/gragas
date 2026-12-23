@@ -30,6 +30,8 @@ type Placement struct {
 	NotRun model.Reason
 	// Good and Bad are the files of each folder, sorted by path.
 	Good, Bad []model.File
+	// MoreBad has the files of one more folder for each further bad example.
+	MoreBad [][]model.File
 }
 
 // Place puts the pair inside a scratch folder the caller makes: the good
@@ -71,7 +73,15 @@ func Place(say Say, p Pair, b model.Binding, config []model.File) (Placement, er
 	if err != nil {
 		return Placement{}, err
 	}
-	return Placement{Good: good, Bad: bad}, nil
+	out := Placement{Good: good, Bad: bad}
+	for _, e := range p.MoreBad {
+		files, err := beside(say, mirror, b.PairPath, e)
+		if err != nil {
+			return Placement{}, err
+		}
+		out.MoreBad = append(out.MoreBad, files)
+	}
+	return out, nil
 }
 
 // mirrorOf is the config set, each path confined and named once.
@@ -127,7 +137,7 @@ func overLink(say Say, pl Placement, config []model.File, link model.Link) error
 	if link == (model.Link{}) {
 		return nil
 	}
-	for _, f := range slices.Concat(pl.Good, pl.Bad) {
+	for _, f := range slices.Concat(pl.Good, pl.Bad, slices.Concat(pl.MoreBad...)) {
 		if model.PathsOverlap(f.Path, link.Path) && !slices.ContainsFunc(config, func(c model.File) bool { return c.Path == f.Path }) {
 			return fmt.Errorf("%w: the pair would write %s where %s is linked", ErrPlaced, clip(say, f.Path), clip(say, link.Path))
 		}

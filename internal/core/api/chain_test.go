@@ -26,7 +26,8 @@ func chainWorld(t *testing.T, bundle, pin string) (*porttest.World, model.Root) 
 		pin = hash
 	}
 	w := porttest.NewWorld(t)
-	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v2/document-bundle.schema.json")...)
+	readDocs(w)
+	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v3/document-bundle.schema.json")...)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	root := w.Seed("book", map[string]string{

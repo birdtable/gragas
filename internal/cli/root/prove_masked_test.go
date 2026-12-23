@@ -59,11 +59,11 @@ func provingRules(t *testing.T, edit *strings.Replacer, args ...string) *typedRu
 	})
 	j.root = root
 	assets := map[string]string{}
-	for name, body := range below(t, "../../host/assets/contract/schema/v2") {
-		assets[path.Join("contract/schema/v2", name)] = body
+	for name, body := range below(t, "../../host/assets/contract/schema/v3") {
+		assets[path.Join("contract/schema/v3", name)] = body
 	}
 	w.SeedAssets(assets)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json", "v2/document-grid.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json", "v3/document-grid.schema.json")
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a.person@host.example"}})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Version, p.Facts.ToolVersions, p.Facts.Extends, p.Facts.CodeConfigs = "lint-a", "1.0.0", ">=2.0.0 <3.0.0", true, []string{}

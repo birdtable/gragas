@@ -110,7 +110,14 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	// were read
 	rep.Findings = append(append(rep.Findings, unknown...), refused...)
 	findings := rep.Findings
-	if written := writtenTables(rep.Dir, rep.files); len(written) > 0 {
+	var asWritten []model.StoreFile
+	if rep.tables {
+		// a folder the load refused for its listing has said why already
+		if asWritten, err = writtenFiles(p.Tree, root, rep.Dir); err != nil && !rep.Refused {
+			return BookReport{}, model.Validation{}, maskErr(rep.names, fmt.Errorf("validate: %w", err))
+		}
+	}
+	if written := writtenTables(rep.Dir, asWritten); len(written) > 0 {
 		for i := range written {
 			written[i].Msg, written[i].Entity = textSaid(rep.names, written[i].Msg), textSaid(rep.names, written[i].Entity)
 		}

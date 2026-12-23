@@ -111,7 +111,7 @@ func TestAPinnedTableReleaseIsWalkedOnceAndReadOnce(t *testing.T) {
 	t.Parallel()
 	const from = "https://example.com/rules.git"
 	files := map[string]string{
-		release.RulebookTable: `{"contract":2,"name":"tabled","version":"1.0.0"}` + "\n",
+		release.RulebookTable: `{"contract":3,"name":"tabled","version":"1.0.0"}` + "\n",
 		"dimensions.jsonl":    "{}\n",
 	}
 	w := porttest.NewWorld(t)

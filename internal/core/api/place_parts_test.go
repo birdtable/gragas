@@ -1,9 +1,11 @@
 package coreapi
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -53,6 +55,42 @@ func TestAToolsFileIsPlacedOnlyWhereThePinHasOneOfItsParts(t *testing.T) {
 			}
 			if want := []string{"standin"}; c.placed != slices.Equal(tools, want) || c.placed == out.unused["standin"] {
 				t.Errorf("placed for %v, unused %v; want placed %v", tools, out.unused, c.placed)
+			}
+		})
+	}
+}
+
+// TestTheFilesOfAProjectSayWhichToolsItGets: from the signs and the tools'
+// parts, both the book's own rows, a web app gets no Go tool, a Go program no
+// ESLint, and a repository with both gets both. Risk: a project is given the
+// settings of a language it has no file of, or goes without its own.
+func TestTheFilesOfAProjectSayWhichToolsItGets(t *testing.T) {
+	t.Parallel()
+	signs := []model.Sign{{Part: "go", Pattern: "**/go.mod"}, {Part: "web", Dependency: "react"}}
+	parts := map[string][]string{"golangci-lint": {"go"}, "eslint": {"web"}}
+	react := []project.Dependency{{Name: "react", Manifest: "package.json"}}
+	for name, c := range map[string]struct {
+		paths  []string
+		deps   []project.Dependency
+		placed []string
+	}{
+		"a web app":    {[]string{"package.json", "src/app.tsx"}, react, []string{"eslint"}},
+		"a Go program": {[]string{"go.mod", "main.go"}, nil, []string{"golangci-lint"}},
+		"both":         {[]string{"go.mod", "package.json"}, react, []string{"eslint", "golangci-lint"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var of, placed []string
+			for _, seen := range project.Seen(signs, c.paths, c.deps) {
+				of = append(of, seen.Part)
+			}
+			for _, tool := range slices.Sorted(maps.Keys(parts)) {
+				if !toolUnused(parts, tool, of) {
+					placed = append(placed, tool)
+				}
+			}
+			if !slices.Equal(placed, c.placed) {
+				t.Errorf("parts %v give the tools %v, want %v", of, placed, c.placed)
 			}
 		})
 	}

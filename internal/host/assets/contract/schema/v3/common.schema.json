@@ -5,7 +5,7 @@
   "$defs": {
     "contract": {
       "type": "string",
-      "pattern": "^2\\.(0|[1-9][0-9]*)$",
+      "pattern": "^3\\.(0|[1-9][0-9]*)$",
       "description": "the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions"
     },
     "version": {

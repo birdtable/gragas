@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["format", "terms"],
   "properties": {
-    "format": {"$ref": "common.schema.json#/$defs/format"},
+    "format": {"$ref": "defs.schema.json#/$defs/format"},
     "terms": {
       "type": "array",
       "items": {
@@ -14,9 +14,9 @@
         "additionalProperties": false,
         "required": ["slug", "definition"],
         "properties": {
-          "slug": {"$ref": "common.schema.json#/$defs/slug"},
-          "definition": {"$ref": "common.schema.json#/$defs/text"},
-          "literal": {"$ref": "common.schema.json#/$defs/text", "description": "optional: a header name, a package, so statements stay neutral"},
+          "slug": {"$ref": "defs.schema.json#/$defs/slug"},
+          "definition": {"$ref": "defs.schema.json#/$defs/text"},
+          "literal": {"$ref": "defs.schema.json#/$defs/text", "description": "optional: a header name, a package, so statements stay neutral"},
           "status": {"enum": ["active", "retired"], "description": "absent is active; a retired term stays in the file and no statement uses it"}
         }
       },

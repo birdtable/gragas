@@ -111,15 +111,15 @@ func initTables(f model.InitForm) ([]model.Target, error) {
 // initRows are the rows of each table file of the form.
 func initRows(f model.InitForm) map[string][]any {
 	g := f.Governance
+	head := initRulebookRow{
+		Contract: contract.Current().Major, Kind: string(f.Kind), Name: f.Name, Version: f.Version, Language: f.Language,
+		RuleFileDimensions: []string{"layer", "part", "concern"}, DocsURL: orNull(f.DocsURL),
+		Contribution: string(g.Contribution), CheckerSecondReviewer: g.CheckerSecondReviewer, CheckerProof: orNull(string(g.CheckerProof)),
+		DecisionRequired: g.DecisionRequired, TrialReleases: g.TrialReleases, ReviewDays: g.ReviewDays,
+		MinEngine:    model.DocumentsEngine,
+		LicenceRules: f.Licences.Rules, LicenceCheckerCode: orNull(f.Licences.CheckerCode), LicencePresets: orNull(f.Licences.Presets),
+	}
 	rows := map[string][]any{
-		format.RulebookFile: {initRulebookRow{
-			Contract: contract.Current().Major, Kind: string(f.Kind), Name: f.Name, Version: f.Version, Language: f.Language,
-			RuleFileDimensions: []string{"layer", "part", "concern"}, DocsURL: orNull(f.DocsURL),
-			Contribution: string(g.Contribution), CheckerSecondReviewer: g.CheckerSecondReviewer, CheckerProof: orNull(string(g.CheckerProof)),
-			DecisionRequired: g.DecisionRequired, TrialReleases: g.TrialReleases, ReviewDays: g.ReviewDays,
-			MinEngine:    model.DocumentsEngine,
-			LicenceRules: f.Licences.Rules, LicenceCheckerCode: orNull(f.Licences.CheckerCode), LicencePresets: orNull(f.Licences.Presets),
-		}},
 		"dimensions.jsonl": {
 			initDimensionRow{"layer", "the layer of the rulebook a package draws on", "nothing"},
 			initDimensionRow{"part", "a part of a layer", "nothing"},
@@ -132,7 +132,6 @@ func initRows(f model.InitForm) map[string][]any {
 		},
 		"tag_relations.jsonl": {initRelationRow{f.Part.Slug, f.Layer.Slug, "implies"}},
 	}
-	head := rows[format.RulebookFile][0].(initRulebookRow)
 	for _, o := range slices.Compact(slices.Sorted(slices.Values(f.Owners))) {
 		head.Owners = append(head.Owners, initOwnerRow{OwnerID: o})
 	}

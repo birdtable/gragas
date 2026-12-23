@@ -140,25 +140,35 @@ func TestAProjectsQueryIsNotAnsweredFromAPartOfTheRules(t *testing.T) {
 // Risk: a query answers from a file the release's fingerprint does not cover.
 func TestAReleasesTablesAreReadAsItsListHoldsThem(t *testing.T) {
 	t.Parallel()
-	const book, rules = `{"name":"example"}` + "\n", `{"rule_id":"go.a.1"}` + "\n"
+	const book, rules, tags = `{"name":"example"}` + "\n", `{"rule_id":"go.a.1"}` + "\n", "{}\n"
+	const ruleFile = "core/go/rules/a.jsonl"
 	pin := model.Pin{Rulebook: "example", Version: "1.0.0"}
 	entry := func(name, data string) release.Entry {
 		return release.Entry{Path: name, Digest: digest.Hex([]byte(data))}
 	}
 	tables := func(entries ...release.Entry) ([]model.StoreFile, error) {
 		w := porttesting.NewWorld(t)
-		root := w.Seed("/release", map[string]string{"rulebook.jsonl": book, "rules.jsonl": rules, "tags.jsonl": "{}\n", "bundle.json": "{}\n"})
+		root := w.Seed("/release", map[string]string{format.RulebookFile: book, ruleFile: rules, "tags.jsonl": tags})
 		return releaseTables(w.Ports().Tree, release.Fetched{Root: root, List: release.List{Files: entries}}, pin)
 	}
-	got, err := tables(entry("rules.jsonl", rules), entry("bundle.json", "{}\n"), entry("rulebook.jsonl", book))
-	if err != nil || len(got) != 2 || got[0].Name != "rulebook.jsonl" || string(got[0].Data) != book || got[1].Name != "rules.jsonl" || string(got[1].Data) != rules {
-		t.Errorf("the tables = %v, %v, want the two that are listed", got, err)
+	got, err := tables(entry(ruleFile, rules), entry(format.RulebookFile, book), entry("tags.jsonl", tags))
+	names := make([]string, len(got))
+	for i, f := range got {
+		names[i] = f.Name
 	}
-	if got, err := tables(entry("bundle.json", "{}\n")); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "release 1.0.0 of example holds its rules as a built bundle") {
-		t.Errorf("a release of a bundle alone = %v, %v, want not ready with the reason", got, err)
+	if err != nil || !slices.Equal(names, []string{format.RulebookRowFile, "tags.jsonl", format.RuleLinesFile}) || string(got[2].Data) != rules {
+		t.Errorf("the tables = %v, %v, want the rulebook's row, the tags and the rule lines", names, err)
 	}
-	if got, err := tables(entry("rulebook.jsonl", book), entry("rules.jsonl", "{}\n")); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "rules.jsonl of the release 1.0.0 of example changed") {
-		t.Errorf("a table that changed = %v, %v, want not ready naming it", got, err)
+	if got, err := tables(entry("tags.jsonl", tags)); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "release 1.0.0 of example holds no rulebook.json") {
+		t.Errorf("a release without the rulebook's file = %v, %v, want not ready with the reason", got, err)
+	}
+	for _, changed := range [][]release.Entry{
+		{entry(format.RulebookFile, book), entry(ruleFile, "{}\n"), entry("tags.jsonl", tags)},
+		{entry(format.RulebookFile, book), entry("tags.jsonl", tags)},
+	} {
+		if got, err := tables(changed...); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), ruleFile+" changed after the release") {
+			t.Errorf("a rule file not as listed = %v, %v, want not ready naming it", got, err)
+		}
 	}
 }
 

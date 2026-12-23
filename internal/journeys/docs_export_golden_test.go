@@ -94,7 +94,7 @@ func secondReader(t *testing.T, manifest []byte, files map[string][]byte) []stri
 	t.Helper()
 	compiler := jsonschema.NewCompiler()
 	for _, name := range []string{"common.schema.json", "document-rendering-manifest.schema.json"} {
-		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(read(t, "", filepath.Join("..", "host", "assets", "contract", "schema", "v2", name))))
+		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(read(t, "", filepath.Join("..", "host", "assets", "contract", "schema", "v3", name))))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -34,7 +34,7 @@ const contractExamples = "../../testdata/contract-v1"
 func contractDocuments() map[string]string {
 	out := map[string]string{}
 	for _, n := range []string{"bundle", "report", "changelog", "sarif", "plan", "proposal", "grid", "rendering-manifest"} {
-		out[n] = "v2/document-" + n + ".schema.json"
+		out[n] = "v3/document-" + n + ".schema.json"
 	}
 	return out
 }

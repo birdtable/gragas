@@ -164,7 +164,7 @@ func emptyTables(query string) model.StoreRows {
 func TestARefusalTheTableLoadTurnsIntoAFindingEndsTheRead(t *testing.T) {
 	t.Parallel()
 	const late = "rulebook.yaml"
-	files := map[string]string{release.RulebookTable: `{"contract":2,"name":"example","version":"1.1.0"}` + "\n"}
+	files := map[string]string{release.RulebookTable: `{"contract":3,"name":"example","version":"1.1.0"}` + "\n"}
 	w, _, _, _ := pinnedProject(t, "1.1.0")
 	book, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.1.0")
 	if err != nil {

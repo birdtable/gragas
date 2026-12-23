@@ -59,8 +59,8 @@ func asksInit(t *testing.T, files map[string]string, store porttest.StoreSeed, e
 // it that an older build does not know.
 func newerReleases(version string) map[string]map[string]string {
 	return map[string]map[string]string{
-		"a column of the row":   asksFor(version, `"contract":2,"min_engine":"0.5.0","made_up":true`, nil),
-		"a table":               asksFor(version, `"contract":2,"min_engine":"0.5.0"`, map[string]string{"made_ups.jsonl": "{}\n"}),
+		"a column of the row":   asksFor(version, `"contract":3,"min_engine":"0.5.0","made_up":true`, nil),
+		"a table":               asksFor(version, `"contract":3,"min_engine":"0.5.0"`, map[string]string{"made_ups.jsonl": "{}\n"}),
 		"the contract's number": asksFor(version, `"contract":99,"min_engine":"0.5.0"`, nil),
 	}
 }
@@ -99,7 +99,6 @@ func TestUpgradeAsksForTheGragasAReleaseNeeds(t *testing.T) {
 				ask: func(a *coreapi.ProjectAsk) { a.Engine = "v0.4.0" }}
 			w := upWorld(t, u)
 			w.SeedAnnotatedRelease(upFrom, "v1.2.0", "fixture-parent", files)
-			w.SeedStore(porttest.StoreSeed{Fails: errNoStore})
 			before := heldFiles(t, w, model.Root(upRepo))
 			_, r, err := upgradeIn(t, w, u)
 			if err != nil || r == nil {
@@ -163,7 +162,7 @@ func TestInitHoldsAMinimumItCanJudge(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			files := asksFor("0.9.0", `"contract":2,"min_engine":`+c.asks, nil)
+			files := asksFor("0.9.0", `"contract":3,"min_engine":`+c.asks, nil)
 			word, said, pl, _ := asksInit(t, files, porttest.StoreSeed{Others: onePart("0.9.0")}, c.engine, false)
 			if len(pl.Sections) == 0 {
 				t.Fatalf("ends %q with no plan, saying\n%s", word, said)
@@ -189,7 +188,7 @@ func TestUpgradeSaysAMinimumItCouldNotHold(t *testing.T) {
 	t.Parallel()
 	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", lock: "1.0.0", git: true, ask: func(a *coreapi.ProjectAsk) { a.Engine = "(devel)" }}
 	w := upWorld(t, u)
-	w.SeedAnnotatedRelease(upFrom, "v1.2.0", "fixture-parent", asksFor("1.2.0", `"contract":2,"min_engine":"0.5.0"`, nil))
+	w.SeedAnnotatedRelease(upFrom, "v1.2.0", "fixture-parent", asksFor("1.2.0", `"contract":3,"min_engine":"0.5.0"`, nil))
 	w.SeedStore(porttest.StoreSeed{Others: onePart("1.2.0")})
 	out, ok := planned(t, w, u).Preview(t.Context())
 	if !ok {
@@ -206,7 +205,7 @@ func TestUpgradeSaysAMinimumItCouldNotHold(t *testing.T) {
 // Risk: a changed release sends a person to install what it names.
 func TestAReleaseThatDiffersFromItsHashNamesNoGragasToInstall(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorldOf(t, asksFor("0.9.0", `"contract":2,"min_engine":"0.5.0"`, nil), "")
+	w, root, f := projectInitWorldOf(t, asksFor("0.9.0", `"contract":3,"min_engine":"0.5.0"`, nil), "")
 	f.ContentHash = "t2:" + strings.Repeat("0", 64)
 	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
 	c, err := coreapi.InitProject(w.Ports(), root, f, coreapi.Lines{Command: "gragas init", Applies: "gragas init --apply", Who: "gragas init"}, "run-1", "v0.4.0")

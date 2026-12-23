@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/core/format"
 	"maps"
 	"path"
 	"slices"
@@ -79,15 +80,16 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 		t.Fatalf("Encode the bundle: %v", err)
 	}
 	e := &explained{World: porttest.NewWorld(t), release: map[string]string{
-		coreapi.BundlePath: string(data), "package.json": "{\"name\":\"@example/rulebook\",\"version\":\"0.9.0\"}\n",
+		format.RulebookFile: releaseJSON(string(data)), "package.json": "{\"name\":\"@example/rulebook\",\"version\":\"0.9.0\"}\n",
 		goodFile: "if err != nil {\n\treturn err\n}\n", badFile: "_ = err\n",
 	}}
 	edit(e.release)
-	e.SeedSchemas("v2/document-bundle.schema.json", "v3/identity.schema.json")
+	e.SeedSchemas("v3/document-bundle.schema.json", "v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v2", name)] = body
+		assets[path.Join(contract.SchemaDir, "v3", name)] = body
 	}
+	readDocs(e.World)
 	e.SeedAssets(assets)
 	e.Seed(releasesCache, nil)
 	e.SeedRelease(explainSource, parentTag, e.release)
@@ -200,8 +202,8 @@ func TestExplainReadsTheInstalledBuildOnlyWhenItsFilesMatch(t *testing.T) {
 		"in the working folder":  {at: "apps/web/", here: "apps/web", installed: true},
 		"below the working one":  {at: "apps/web/"},
 		"the pair edited":        {edit: func(b map[string]string) { b[goodFile] = "edited\n" }},
-		"another file edited":    {edit: func(b map[string]string) { b[coreapi.BundlePath] += "\n" }},
-		"another file gone":      {edit: func(b map[string]string) { delete(b, coreapi.BundlePath) }},
+		"another file edited":    {edit: func(b map[string]string) { b[format.RulebookFile] += "\n" }},
+		"another file gone":      {edit: func(b map[string]string) { delete(b, format.RulebookFile) }},
 		"a version of its own":   {edit: func(b map[string]string) { b["package.json"] = strings.Replace(b["package.json"], "0.9.0", "0.9.1", 1) }},
 		"the pair led out of it": {edit: func(b map[string]string) { delete(b, goodFile) }, plant: func(e *explained) { e.Link(e.root, installedAt+"/"+goodFile, "../../../../../../../elsewhere.go") }},
 	} {

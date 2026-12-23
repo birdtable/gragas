@@ -73,6 +73,7 @@ func (s *session) sayProjectWiring(w model.ProjectWiring) {
 	if unread == nil {
 		w = coreapi.SaidWiring(mask, w)
 	}
+	w.Proposed = s.proposed
 	s.data = w
 	s.sayThrough(mask, unread, wiringBlock(w))
 }

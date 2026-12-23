@@ -634,7 +634,7 @@ func TestEveryFileSchemaRequiresTheFormatVersionAndOnlyTheBlockDoesNot(t *testin
 			t.Errorf("%s does not require the format version", file)
 		}
 	}
-	_, node := s.pointer(t, "v3/common.schema.json", "/$defs/format")
+	_, node := s.pointer(t, "v3/defs.schema.json", "/$defs/format")
 	if node["const"] != float64(model.FormatVersion) {
 		t.Errorf("the schemas write format %v, model says %d", node["const"], model.FormatVersion)
 	}

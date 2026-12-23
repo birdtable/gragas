@@ -54,7 +54,12 @@ func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *form
 	if r.Refused {
 		return writtenBook{}, fmt.Errorf("load the book: %s", refusalText(r.Findings))
 	}
-	return writtenBook{format.Loaded{Dir: dir, Book: r.Book}, true}, nil
+	l := format.Loaded{Dir: dir, Book: r.Book}
+	// A release writes its version into rulebook.json where the folder holds it.
+	if _, err := p.Tree.Read(root, below(dir, format.RulebookFile)); err == nil {
+		l.Files = []string{below(dir, format.RulebookFile)}
+	}
+	return writtenBook{l, true}, nil
 }
 
 // recordRelease is the record function of a yes over a release: the history
@@ -69,6 +74,9 @@ func (b writtenBook) releaseFiles() []string {
 	if !b.tables {
 		return []string{below(b.Dir, format.IdentityFile)}
 	}
+	if slices.Contains(b.Files, below(b.Dir, format.RulebookFile)) {
+		return []string{below(b.Dir, format.RulebookFile)}
+	}
 	files := contract.TableFiles()
 	return []string{below(b.Dir, files["rulebook"]), below(b.Dir, files["tested_tools"]), below(b.Dir, files["tested_plugins"]), below(b.Dir, files["tested_adapters"])}
 }
@@ -79,6 +87,9 @@ func identityName(tree port.Tree, root model.Root) (string, error) {
 	at, err := findBook(tree, root)
 	if err != nil {
 		return "", fmt.Errorf("load the book: %w", err)
+	}
+	if _, err := tree.Read(root, below(at.dir, format.RulebookFile)); err == nil {
+		return format.RulebookFile, nil
 	}
 	if at.tables {
 		return contract.TableFiles()["rulebook"], nil
@@ -158,14 +169,15 @@ func rulebookFileAt(data []byte, version string, tested *model.Tested) ([]byte, 
 	}
 	row["version"] = canon.String(version)
 	if tested != nil {
-		if len(tested.Kits) > 0 || len(tested.Adapters) > 0 {
-			return nil, fmt.Errorf("the tested set holds kits or adapters, and %s holds neither", format.RulebookFile)
+		if len(tested.Kits) > 0 {
+			return nil, fmt.Errorf("the tested set holds kits, and %s holds none", format.RulebookFile)
 		}
 		if tested.MinEngine != "" {
 			row["min_engine"] = canon.String(tested.MinEngine)
 		}
 		testedList(row, "tested_tools", "tool_id", tested.Tools)
 		testedList(row, "tested_plugins", "name", tested.Plugins)
+		testedList(row, "tested_adapters", "name", tested.Adapters)
 	}
 	out, err := canon.Encode(row, canon.Document)
 	if err != nil {

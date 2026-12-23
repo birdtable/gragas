@@ -33,7 +33,7 @@ func presetBook(t *testing.T) *journalProcess {
 			"    bindings:\n      - tool: " + presetNamed + "\n        target: source\n        key: wrap-errors\n        value: true\n        severity: error\n",
 		"presets/" + presetNamed + "/standin.conf": "x\u202e" + presetNamed + "\n",
 	})
-	j.sc.out.SeedSchemas("v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/common.schema.json")
+	j.sc.out.SeedSchemas("v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/defs.schema.json")
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = presetNamed, true
 	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {

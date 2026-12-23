@@ -124,6 +124,10 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	tell := func(j proof.Job, err error) {
 		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), "mend what it says, then gragas prove --apply"))
 	}
+	var named []model.GateFinding
+	name := func(j proof.Job, err error) {
+		named = append(named, gateFinding(model.GateProofFailing, j.Tool, "", 0, fmt.Sprintf("%s %s: %v", j.Tool, j.Version, err), "change that example until the binding reports it, or delete it"))
+	}
 	out.Unsaid = unsaid(w.planned.Jobs, w.served)
 	for _, name := range out.Unsaid {
 		if w.ask.Hint != nil {
@@ -131,7 +135,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		}
 	}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Say: w.rep.say})
+		Jobs: w.planned.Jobs, Findings: r.findings, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Named: name, Say: w.rep.say})
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
 	}
@@ -149,7 +153,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		return out, err
 	}
 	out.Word, out.Why, out.Findings = proveWord(w.rep, cells, w.noPreset)
-	if len(failed) > 0 {
+	if failed = append(failed, named...); len(failed) > 0 {
 		out.Findings = append(out.Findings, failed...)
 		out.Word, out.Why = model.Findings, model.Plural(len(out.Findings), "proof finding")
 	}

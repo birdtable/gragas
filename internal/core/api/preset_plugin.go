@@ -122,11 +122,7 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 		if len(files) > 1 {
 			file = "one of " + file
 		}
-		for _, e := range by[tool] {
-			for _, r := range e.Rules {
-				out = append(out, link.Shipped{Rule: r, Binding: e.Binding, File: file})
-			}
-		}
+		out = append(out, link.ShippedRows(by[tool], file)...)
 	}
 	return out
 }

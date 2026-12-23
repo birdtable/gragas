@@ -33,6 +33,7 @@ func chainBook(t *testing.T, declared string, edits ...[2]string) map[string]str
 		rules = strings.Replace(rules, e[0], e[1], 1)
 	}
 	return fixtureFiles(t, unblocked(t, map[string]string{
+		"checkers.jsonl":    `{"name":"go-analyzers","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n",
 		format.IdentityFile: strings.Replace(identity, "\nversion: 1.2.0\n", "\nversion: "+declared+"\n", 1),
 		chainRules:          rules,
 	}))
@@ -83,6 +84,7 @@ func TestALaterReleaseKeepsTheActionsOfTheReleasesBeforeIt(t *testing.T) {
 	written := map[string]string{}
 	for _, s := range steps {
 		w.Seed(string(ask.Root), s.book)
+		keptAsTables(t, w, ask.Root)
 		plan := plannedOf(t, w, ask)
 		if plan.Version != s.version || plan.Level != s.level {
 			t.Fatalf("the release after %q is %s, a %q bump; want %s, a %q bump", ask.Previous, plan.Version, plan.Level, s.version, s.level)
@@ -132,6 +134,7 @@ func TestAReleaseCarriesEveryTrialForward(t *testing.T) {
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
 	w.Seed(string(ask.Root), chainBook(t, "1.3.0"))
+	keptAsTables(t, w, ask.Root)
 	first := plannedOf(t, w, ask)
 	before := changelogOf(t, w, first.Files)
 	before.Releases[0].OnTrial = []model.RuleID{"base.errors.1"}
@@ -150,6 +153,7 @@ func TestAReleaseCarriesEveryTrialForward(t *testing.T) {
 	w.Seed(path.Join(releaseOut, first.Version), kept)
 	ask.Previous = path.Join(releaseOut, first.Version)
 	w.Seed(string(ask.Root), chainBook(t, "1.3.0", [2]string{"remedy: Return the error you were given.", "remedy: Return the error you were handed."}))
+	keptAsTables(t, w, ask.Root)
 	next := plannedOf(t, w, ask)
 	got := changelogOf(t, w, next.Files)
 	if len(got.Releases) != 2 {

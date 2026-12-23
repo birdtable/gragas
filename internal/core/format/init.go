@@ -213,3 +213,9 @@ var (
 	docsStartRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*:[/\\]|[/\\])[/\\]*`)
 	langRE      = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]+)*$`)
 )
+
+// ByteTables are the patterns of a rulebook's tables, below its folder: the
+// files at its top, and the rules and guide of each part.
+func ByteTables() []string {
+	return []string{"*.jsonl", RulebookFile, LockFile, "*/*/rules/*.jsonl", "*/*/guide.md"}
+}

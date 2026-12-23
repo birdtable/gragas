@@ -46,7 +46,6 @@ func TestASwitchAsksForTheGragasItsTargetNeeds(t *testing.T) {
 	t.Parallel()
 	for name, files := range newerReleases("0.9.0") {
 		w, _, _ := switchWorld(t, "fixture-parent", "", false)
-		w.SeedStore(porttest.StoreSeed{Fails: errNoStore})
 		before := heldFiles(t, w, model.Root(switchRepo))
 		_, r, err := switchOver(t, w, files, "v0.4.0")
 		if err != nil || r == nil {
@@ -85,7 +84,7 @@ func TestASwitchHoldsAMinimumItCanJudge(t *testing.T) {
 			}
 			return rows
 		}})
-		c, r, err := switchOver(t, w, asksFor("0.9.0", `"contract":2,"min_engine":"0.5.0"`, nil), engine)
+		c, r, err := switchOver(t, w, asksFor("0.9.0", `"contract":3,"min_engine":"0.5.0"`, nil), engine)
 		if err != nil || r != nil {
 			t.Errorf("%s: ends %+v, %v, want a plan", engine, r, err)
 			continue

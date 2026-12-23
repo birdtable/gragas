@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"github.com/birdtable/gragas/internal/core/format"
 	"strings"
 	"testing"
 
@@ -75,10 +76,10 @@ func TestAReleaseAlteredAfterItsWalkIsRefused(t *testing.T) {
 		at    string
 		alter func(files map[string]string)
 	}{
-		"the bundle changed": {at: coreapi.BundlePath, alter: func(files map[string]string) { files[coreapi.BundlePath] += "\n" }},
-		"the bundle no JSON": {at: coreapi.BundlePath, alter: func(files map[string]string) { files[coreapi.BundlePath] = "{" }},
+		"the bundle changed": {at: format.RulebookFile, alter: func(files map[string]string) { files[format.RulebookFile] += "\n" }},
+		"the bundle no JSON": {at: format.RulebookFile, alter: func(files map[string]string) { files[format.RulebookFile] = "{" }},
 		"a file added":       {at: added, alter: func(files map[string]string) { files[added] = "rules: []\n" }},
-		"the bundle gone":    {at: coreapi.BundlePath, alter: func(files map[string]string) { delete(files, coreapi.BundlePath) }},
+		"the bundle gone":    {at: format.RulebookFile, alter: func(files map[string]string) { delete(files, format.RulebookFile) }},
 	}
 	for name, c := range map[string]struct {
 		of   string // what the bundle of the release altered holds
@@ -99,7 +100,7 @@ func TestAReleaseAlteredAfterItsWalkIsRefused(t *testing.T) {
 				said := c.run(t, func(w *porttest.World) port.Ports {
 					p := w.Ports()
 					remote = &altered{Remote: p.Remote, w: w, alter: a.alter, walk: c.walk, picks: func(root model.Root) bool {
-						bundle, _ := w.File(root, coreapi.BundlePath)
+						bundle, _ := w.File(root, format.RulebookFile)
 						return strings.Contains(bundle, c.of)
 					}}
 					p.Remote = remote
@@ -219,16 +220,16 @@ func TestACheckerFolderAlteredWhileAReleaseReadsItIsRefused(t *testing.T) {
 func TestAReleaseFolderAlteredAfterItsWalkIsNotTagged(t *testing.T) {
 	t.Parallel()
 	const added = "go/errors/added.yaml"
-	other := strings.ReplaceAll(tagFolderFiles()[coreapi.BundlePath], tagVersion, "1.3.0")
+	other := strings.ReplaceAll(tagFolderFiles()[format.RulebookFile], tagVersion, "1.3.0")
 	for how, c := range map[string]struct {
 		holds map[string]string
 		at    string
 		alter func(files map[string]string)
 	}{
-		"the bundle another release's": {tagFolderFiles(), coreapi.BundlePath, func(files map[string]string) { files[coreapi.BundlePath] = other }},
-		"the bundle gone":              {tagFolderFiles(), coreapi.BundlePath, func(files map[string]string) { delete(files, coreapi.BundlePath) }},
+		"the bundle another release's": {tagFolderFiles(), format.RulebookFile, func(files map[string]string) { files[format.RulebookFile] = other }},
+		"the bundle gone":              {tagFolderFiles(), format.RulebookFile, func(files map[string]string) { delete(files, format.RulebookFile) }},
 		"a file added":                 {tagFolderFiles(), added, func(files map[string]string) { files[added] = "rules: []\n" }},
-		"a bundle in an empty folder":  {map[string]string{}, coreapi.BundlePath, func(files map[string]string) { files[coreapi.BundlePath] = other }},
+		"a bundle in an empty folder":  {map[string]string{}, format.RulebookFile, func(files map[string]string) { files[format.RulebookFile] = other }},
 	} {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
@@ -300,8 +301,8 @@ func TestACheckerFolderWithAGitInItIsRefused(t *testing.T) {
 func TestARulebookWithAGitInItsCheckerCodeIsNotReleased(t *testing.T) {
 	t.Parallel()
 	for _, file := range []string{"checkers/wrapcheck-plugin/.git", "checkers/wrapcheck-plugin/testdata/.git/HEAD"} {
-		w, root := fixtureWorldOf(t, "repo", unblocked(t, map[string]string{file: "gitdir: elsewhere\n"}), porttest.Repo{})
-		_, err := coreapi.PlanRelease(t.Context(), w.Ports(), planAsk(t, root, coreapi.Releases{Contracts: w.Ports().Schema}))
+		w, root := releasableWorld(t, "repo", unblocked(t, map[string]string{file: "gitdir: elsewhere\n"}), porttest.Repo{})
+		_, err := coreapi.PlanRelease(t.Context(), w.Ports(), checkersAsk(t, root, coreapi.Releases{Contracts: w.Ports().Schema}))
 		if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "a repository's own .git") {
 			t.Errorf("%s: PlanRelease: %v; want the rulebook not ready over its .git", file, err)
 		}

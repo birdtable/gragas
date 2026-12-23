@@ -18,14 +18,14 @@ import (
 func movedRelease(t *testing.T) map[string]string {
 	t.Helper()
 	files := upRelease(t, "1.2.0")
-	b := files[coreapi.BundlePath]
+	b := files[format.RulebookFile]
 	at := strings.Index(b, `"id": "std.errors.2"`)
 	if at < 0 {
 		t.Fatal("the stand-in holds no rule std.errors.2")
 	}
 	b = b[:at] + strings.Replace(b[at:], `"status": "active"`, `"status": "retired"`, 1)
 	b = strings.Replace(b, `"id": "std.errors.3"`, `"aliases": ["std.errors.3"], "id": "std.errors.30"`, 1)
-	files[coreapi.BundlePath] = b
+	files[format.RulebookFile] = releaseJSON(b)
 	return files
 }
 

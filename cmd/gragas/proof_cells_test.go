@@ -16,9 +16,10 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestTheProvenQueryOnThePagesProofRows: the rows the page's rulebook writes
-// from the grid's cells answer the query with the bindings the shared cases
-// name. A cell of a changed binding names none and has no row. Risk: the page
+// TestTheProvenQueryOnThePagesProofRows: a grid's cells, named as the page
+// names them and written as the page's rulebook writes them, answer the query
+// with the bindings the shared cases name. A cell of a changed binding names
+// none and has no row. Risk: the page
 // shows a rule as enforced by a binding nothing proves.
 func TestTheProvenQueryOnThePagesProofRows(t *testing.T) {
 	t.Parallel()
@@ -70,19 +71,24 @@ func TestTheProvenQueryOnThePagesProofRows(t *testing.T) {
 		row("tools", map[string]any{"tool_id": tool, "description": "A made-up tool.", "hand_written_presets": false})
 	}
 	var cells []model.Cell
+	var book model.Book
 	for i, c := range file.Cases {
 		id := fmt.Sprintf("go.case.%d", i+1)
 		row("rules", map[string]any{"rule_id": id, "statement": "A made-up rule.", "strength": "must", "status": "active", "origin": "authored"})
+		rule := model.Rule{ID: model.RuleID(id)}
 		for n, b := range c.Bindings {
+			rule.Bindings = append(rule.Bindings, model.Binding{
+				Tool: b.Tool, Target: "go", Key: b.Entry, Rung: model.Rung(b.Rung), Severity: "error", RunPoint: "commit",
+			})
 			row("bindings", map[string]any{"rule_id": id, "n": n + 1, "tool_id": b.Tool, "target": "go", "entry": b.Entry, "severity": "error", "rung": b.Rung, "run_point": "commit"})
 		}
+		book.Rules = append(book.Rules, rule)
 		for _, cell := range c.Cells {
-			out := model.Cell{ToolVersion: cell.Version, Result: cell.Result, Rung: cell.Rung}
-			if !cell.Changed {
-				b := c.Bindings[cell.Binding]
-				out.Rule, out.Tool, out.Target, out.Entry = model.RuleID(id), b.Tool, "go", b.Entry
+			b := rule.Bindings[cell.Binding]
+			if cell.Changed {
+				b.Severity = "warning"
 			}
-			cells = append(cells, out)
+			cells = append(cells, model.Cell{Binding: coreapi.CellBinding(b.Ref(rule.ID)), ToolVersion: cell.Version, Rung: cell.Rung, Result: cell.Result})
 		}
 	}
 	// the query as core/link writes it, which this package may not import
@@ -112,7 +118,7 @@ func TestTheProvenQueryOnThePagesProofRows(t *testing.T) {
 			if len(tested) > 0 {
 				files = append(files, model.StoreFile{Name: "tested_tools.jsonl", Data: tested})
 			}
-			rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil), files, model.PageStanding{Cells: cells})
+			rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil), files, model.PageStanding{Cells: coreapi.PageCells(book, cells)})
 			if err != nil {
 				t.Fatalf("load: %v", err)
 			}

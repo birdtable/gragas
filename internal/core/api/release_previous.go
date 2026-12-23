@@ -3,7 +3,7 @@ package coreapi
 // The release before the one being made, read from its folder (docs/spec.md
 // S11): the folder gragas release wrote, given by the person. No tag and no
 // history is read: the folder is the release, and the version the next one is
-// bumped from is the one its bundle.json says.
+// bumped from is the one its changelog.json says.
 
 import (
 	"context"
@@ -56,7 +56,7 @@ func readPrevious(ctx context.Context, p port.Ports, dir string, contracts port.
 		return previousRelease{}, fmt.Errorf("the previous release's %s lists no release", FolderChangelog)
 	}
 	out.trial = trialsListed(out.changelog)
-	l, err := format.LoadTables(ctx, p.Tree, root, "", format.TableStore{Load: storeLoad(p), Value: jsonValue, Schema: contracts}, contract.MaxDocument)
+	l, err := format.LoadTables(ctx, p.Tree, root, "", format.TableStore{Load: storeLoad(p), OfRelease: standingTables(), Value: jsonValue, Schema: contracts}, contract.MaxDocument)
 	if err != nil {
 		return previousRelease{}, fmt.Errorf("the previous release %s: %w", dir, err)
 	}

@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["format", "sources"],
   "properties": {
-    "format": {"$ref": "common.schema.json#/$defs/format"},
+    "format": {"$ref": "defs.schema.json#/$defs/format"},
     "sources": {
       "type": "array",
       "items": {
@@ -14,12 +14,12 @@
         "additionalProperties": false,
         "required": ["slug", "kind", "title", "locator"],
         "properties": {
-          "slug": {"$ref": "common.schema.json#/$defs/slug"},
+          "slug": {"$ref": "defs.schema.json#/$defs/slug"},
           "kind": {"enum": ["standard", "guide", "study", "incident", "decision-record", "vendor-document", "own-decision"]},
-          "title": {"$ref": "common.schema.json#/$defs/text"},
-          "locator": {"$ref": "common.schema.json#/$defs/text", "description": "a URL, an ISBN, a DOI, an RFC or a decision slug"},
-          "attribution": {"$ref": "common.schema.json#/$defs/text"},
-          "verified": {"$ref": "common.schema.json#/$defs/date", "description": "the day someone opened it"}
+          "title": {"$ref": "defs.schema.json#/$defs/text"},
+          "locator": {"$ref": "defs.schema.json#/$defs/text", "description": "a URL, an ISBN, a DOI, an RFC or a decision slug"},
+          "attribution": {"$ref": "defs.schema.json#/$defs/text"},
+          "verified": {"$ref": "defs.schema.json#/$defs/date", "description": "the day someone opened it"}
         }
       }
     }

@@ -3,19 +3,19 @@ package contract
 // derivationTables are the field reference's kinds.
 func derivationTables() kinds {
 	const format, project = "format/schema/v3/", "project/schema/v1/"
-	rule := []string{format + "rule.schema.json", format + "rules.schema.json", format + "block.schema.json", format + "common.schema.json"}
+	rule := []string{format + "rule.schema.json", format + "rules.schema.json", format + "block.schema.json", format + "defs.schema.json"}
 	return kinds{
 		Rules:    derivationRules(),
 		Meanings: fieldMeanings(),
 		AuthoredSections: map[string][]string{
-			"entity-rulebook":  {format + "identity.schema.json", format + "common.schema.json"},
+			"entity-rulebook":  {format + "identity.schema.json", format + "defs.schema.json"},
 			"entity-rule":      rule,
 			"entity-binding":   rule,
-			"entity-structure": {format + "structure.schema.json", format + "common.schema.json"},
-			"entity-term":      {format + "terms.schema.json", format + "common.schema.json"},
-			"entity-source":    {format + "sources.schema.json", format + "common.schema.json"},
-			"entity-decision":  {format + "decisions.schema.json", format + "common.schema.json"},
-			"entity-exclusion": {format + "exclusions.schema.json", format + "common.schema.json", project + "waivers.schema.json"},
+			"entity-structure": {format + "structure.schema.json", format + "defs.schema.json"},
+			"entity-term":      {format + "terms.schema.json", format + "defs.schema.json"},
+			"entity-source":    {format + "sources.schema.json", format + "defs.schema.json"},
+			"entity-decision":  {format + "decisions.schema.json", format + "defs.schema.json"},
+			"entity-exclusion": {format + "exclusions.schema.json", format + "defs.schema.json", project + "waivers.schema.json"},
 		},
 		AuthoredFields: map[string]string{
 			"entity-release/date":             "the release command's date, which the person who releases states (S57)",

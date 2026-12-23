@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": ["format", "decisions"],
   "properties": {
-    "format": {"$ref": "common.schema.json#/$defs/format"},
+    "format": {"$ref": "defs.schema.json#/$defs/format"},
     "decisions": {
       "type": "array",
       "items": {
@@ -14,24 +14,24 @@
         "additionalProperties": false,
         "required": ["slug", "title", "text", "who", "date"],
         "properties": {
-          "slug": {"$ref": "common.schema.json#/$defs/slug"},
-          "title": {"$ref": "common.schema.json#/$defs/text"},
-          "text": {"$ref": "common.schema.json#/$defs/text"},
-          "rejected": {"type": "array", "minItems": 1, "items": {"$ref": "common.schema.json#/$defs/text"}},
+          "slug": {"$ref": "defs.schema.json#/$defs/slug"},
+          "title": {"$ref": "defs.schema.json#/$defs/text"},
+          "text": {"$ref": "defs.schema.json#/$defs/text"},
+          "rejected": {"type": "array", "minItems": 1, "items": {"$ref": "defs.schema.json#/$defs/text"}},
           "cites": {
             "type": "object",
             "additionalProperties": false,
             "minProperties": 1,
             "properties": {
-              "sources": {"$ref": "common.schema.json#/$defs/slugs"},
-              "rules": {"$ref": "common.schema.json#/$defs/ids"},
-              "bindings": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "common.schema.json#/$defs/text"}, "description": "a binding as <rule id> <tool> <key>"}
+              "sources": {"$ref": "defs.schema.json#/$defs/slugs"},
+              "rules": {"$ref": "defs.schema.json#/$defs/ids"},
+              "bindings": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/text"}, "description": "a binding as <rule id> <tool> <key>"}
             }
           },
-          "who": {"$ref": "common.schema.json#/$defs/text"},
-          "date": {"$ref": "common.schema.json#/$defs/date"},
-          "supersedes": {"$ref": "common.schema.json#/$defs/slug"},
-          "superseded_by": {"$ref": "common.schema.json#/$defs/slug"}
+          "who": {"$ref": "defs.schema.json#/$defs/text"},
+          "date": {"$ref": "defs.schema.json#/$defs/date"},
+          "supersedes": {"$ref": "defs.schema.json#/$defs/slug"},
+          "superseded_by": {"$ref": "defs.schema.json#/$defs/slug"}
         }
       }
     }

@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"github.com/birdtable/gragas/internal/core/format"
 	"strings"
 	"testing"
 
@@ -41,10 +42,10 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
     "parts": [{"concerns": [], "layer": "language", "name": "Go", "order": 1, "slug": "go"}]`
 	files := func(v string) map[string]string {
 		tree := u.release(t, v)
-		if !strings.Contains(tree[coreapi.BundlePath], partless) {
+		if !strings.Contains(tree[format.RulebookFile], partless) {
 			t.Fatal("the stand-in bundle has a part now: pin that one")
 		}
-		tree[coreapi.BundlePath] = strings.Replace(tree[coreapi.BundlePath], partless, parted, 1)
+		tree[format.RulebookFile] = strings.Replace(tree[format.RulebookFile], partless, parted, 1)
 		return tree
 	}
 	hash := func(v string) string { return porttest.TreeSum(files(v)) }

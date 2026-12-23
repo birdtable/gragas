@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
@@ -29,7 +30,7 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode the parent: %v", err)
 	}
-	tag := map[string]string{coreapi.BundlePath: string(data)}
+	tag := map[string]string{format.RulebookFile: releaseJSON(string(data))}
 	hash := porttest.TreeSum(tag)
 	for name, named := range map[string]string{"named": source, "not named": "", "a path on a machine": "../parent.git"} {
 		t.Run(name, func(t *testing.T) {
@@ -75,9 +76,9 @@ func TestAParentWithNoSourceIsReadFromTheCacheAndNeverFetched(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode the parent: %v", err)
 	}
-	tag := map[string]string{coreapi.BundlePath: string(data)}
+	tag := map[string]string{format.RulebookFile: releaseJSON(string(data))}
 	hash := porttest.TreeSum(tag)
-	for name, held := range map[string]string{"cached": hash, "not cached": "", "cached with other content": porttest.TreeSum(map[string]string{coreapi.BundlePath: string(data) + "\n"})} {
+	for name, held := range map[string]string{"cached": hash, "not cached": "", "cached with other content": porttest.TreeSum(map[string]string{format.RulebookFile: releaseJSON(string(data) + "\n")})} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
@@ -91,7 +92,7 @@ func TestAParentWithNoSourceIsReadFromTheCacheAndNeverFetched(t *testing.T) {
 			const named = "base"
 			seeded := tag
 			if held != "" && held != hash {
-				seeded = map[string]string{coreapi.BundlePath: string(data) + "\n"}
+				seeded = map[string]string{format.RulebookFile: releaseJSON(string(data) + "\n")}
 			}
 			w.SeedRelease(named, "v"+string(e.Version), seeded)
 			if held != "" {

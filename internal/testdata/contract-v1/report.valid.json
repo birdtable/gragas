@@ -1,9 +1,9 @@
 [
   {
-    "contract": "2.0",
+    "contract": "3.0",
     "format": 3,
     "versions": {
-      "contract": "2.0",
+      "contract": "3.0",
       "engine": "0.4.0"
     },
     "pin": {
@@ -15,7 +15,7 @@
       "bump": "minor",
       "date": "2026-11-01",
       "format": 3,
-      "contract": "2.0"
+      "contract": "3.0"
     },
     "run_time": "2026-11-08T10:00:00Z",
     "lock_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

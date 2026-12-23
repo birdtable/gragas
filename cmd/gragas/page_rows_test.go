@@ -37,7 +37,7 @@ func pageRulebook(t *testing.T, literal string, more ...model.StoreFile) port.Ru
 func pageRulebookWith(t *testing.T, proven, blocked []model.BindingPlace, literal string, more ...model.StoreFile) port.Rulebook {
 	t.Helper()
 	terms := `{"term_id":"hostile","definition":"` + hostile + `","status":"active"` + literal + "}\n"
-	rulebook := `{"only_row":1,"rule_file_dimensions":["concern"],"contract":2,"language":"en","kind":"base","name":"n",` +
+	rulebook := `{"only_row":1,"rule_file_dimensions":["concern"],"contract":3,"language":"en","kind":"base","name":"n",` +
 		`"version":"1.0.0","min_engine":"1.0.0","statement_words":0,"reasoning_words":0,` +
 		`"checker_second_reviewer":false,"decision_required":false,"trial_releases":1,"review_days":90,` +
 		`"licence_rules":"x","licence_checker_code":"x","licence_presets":"x",` +

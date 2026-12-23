@@ -480,7 +480,7 @@ func overTables(t *testing.T, l Loaded, c Composed) ([]Finding, error) {
 	set(extendsQuery, extends)
 	set(importsQuery, imports)
 	set(takesQuery, takes)
-	book, _, err := loadTables(t, map[string]string{"rules.jsonl": "{}\n"}, rows)
+	book, _, err := loadTables(t, map[string]string{"places.jsonl": "{}\n"}, rows)
 	if err != nil {
 		t.Fatal(err)
 	}

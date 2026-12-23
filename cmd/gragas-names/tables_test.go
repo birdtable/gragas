@@ -16,7 +16,7 @@ func TestTheWorldLoadsARulebookKeptInTables(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	for name, text := range map[string]string{
-		"rulebook.jsonl": `{"checker_proof":null,"checker_second_reviewer":false,"contract":2,"contribution":"proposals","decision_required":true,"docs_url":null,` +
+		"rulebook.jsonl": `{"checker_proof":null,"checker_second_reviewer":false,"contract":3,"contribution":"proposals","decision_required":true,"docs_url":null,` +
 			`"kind":"base","language":"en","licence_checker_code":null,"licence_presets":"MIT","licence_rules":"CC-BY-4.0","name":"demo","reasoning_words":0,` +
 			`"review_days":90,"rule_file_dimensions":["part"],"statement_words":0,"trial_releases":3,"version":"1.0.0"}` + "\n",
 		"history.jsonl": "",

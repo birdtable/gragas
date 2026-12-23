@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -52,7 +53,7 @@ func tableContent(ctx context.Context, p port.Ports, rs Releases, got release.Fe
 		sum[e.Path] = e.Digest
 	}
 	tree := &heldTree{Tree: keptTable{Tree: p.Tree, root: got.Root, data: got.List.FormBytes}, root: got.Root, sum: sum}
-	l, err := format.LoadTables(ctx, tree, got.Root, "", format.TableStore{Load: storeLoad(p), Value: jsonValue}, contract.MaxDocument)
+	l, err := format.LoadTables(ctx, tree, got.Root, "", format.TableStore{Load: storeLoad(p), OfRelease: standingTables(), Value: jsonValue}, contract.MaxDocument)
 	if err == nil && tree.refused != nil {
 		// the load answered the refused read with a finding, which is not read here
 		err = tree.refused
@@ -67,8 +68,14 @@ func tableContent(ctx context.Context, p port.Ports, rs Releases, got release.Fe
 			return releaseContent{}, fmt.Errorf("read the release's %s: %w", FolderChangelog, err)
 		}
 		log, err := contract.ReadChangelog(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets})
-		if err != nil {
+		if _, newer := errors.AsType[*contract.NotReady](err); newer {
 			return releaseContent{}, fmt.Errorf("read the release's %s: %w", FolderChangelog, err)
+		}
+		if err != nil {
+			// a changelog that is none is the release's fault: a run that called
+			// it unreadable would send a person to their own disk
+			return releaseContent{}, &release.Refused{Cause: release.FileNotPlain,
+				Msg: fmt.Sprintf("read the release's %s: %v", FolderChangelog, err)}
 		}
 		if len(log.Releases) > 0 {
 			out.code = log.Releases[0].Code

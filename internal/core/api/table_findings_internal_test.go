@@ -10,7 +10,8 @@ import (
 )
 
 // TestEveryCheckSaysWhichTableItsRowsAreOf: each check of a load reads first
-// from a published table and names what it selects, so a row it finds can be
+// from a published table, or from rulebook_file, whose rows are said with the
+// whole refusal, and names what it selects, so a row it finds can be
 // looked for on a line of that table's file.
 // Risk: a new check's query takes another shape, and its rows are said with no
 // file and no line.
@@ -22,7 +23,7 @@ func TestEveryCheckSaysWhichTableItsRowsAreOf(t *testing.T) {
 	}
 	for _, c := range checks {
 		table, columns := checkRows(c.Query)
-		if contract.TableFiles()[table] == "" || len(columns) == 0 {
+		if contract.TableFiles()[table] == "" && table != "rulebook_file" || len(columns) == 0 {
 			t.Errorf("the check %q: table %q, columns %q\n%s", c.Name, table, columns, c.Query)
 		}
 	}

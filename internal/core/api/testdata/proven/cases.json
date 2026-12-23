@@ -226,7 +226,7 @@
       ]
     },
     {
-      "name": "rung 6 asks nothing of the tested set",
+      "name": "a review is no proof, inside the tested set or out",
       "bindings": [
         {
           "tool": "other",
@@ -238,7 +238,7 @@
         {
           "version": "1",
           "rung": 6,
-          "result": "pass"
+          "result": "reviewed"
         }
       ]
     },
@@ -304,7 +304,6 @@
       ],
       "proven": [
         "go.case.1 1",
-        "go.case.12 1",
         "go.case.14 1",
         "go.case.4 1",
         "go.case.9 1"
@@ -316,7 +315,6 @@
       "proven": [
         "go.case.1 1",
         "go.case.11 1",
-        "go.case.12 1",
         "go.case.14 1",
         "go.case.4 1",
         "go.case.5 1",

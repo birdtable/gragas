@@ -194,6 +194,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if err != nil {
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
+	releasedParent(content.book.Identity.Extends)
 	return pinnedRelease{releaseContent: content, pin: pin, source: source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
 }
 

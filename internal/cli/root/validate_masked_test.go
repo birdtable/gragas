@@ -52,7 +52,7 @@ func TestValidateSaysNoListedFolderAndWritesTheTrueOne(t *testing.T) {
 // maskValidation leaves a finding's File.
 func TestValidateSARIFHidesAListedFolderWithASpace(t *testing.T) {
 	t.Parallel()
-	j := newJournal(t, map[string]string{"bli vet/rulebook.jsonl": "{}\n", "bli vet/history.jsonl": "",
+	j := newJournal(t, map[string]string{"bli vet/rulebook.json": "{}\n", "bli vet/history.jsonl": "",
 		"bli vet/tag_matchers.jsonl": "{ \"a\": 1}\n"}, "validate", "--sarif")
 	j.sc.out.SeedOutside(namesAt(), "bli vet\n")
 	j.p.Config.NamesFile = namesAt()

@@ -26,7 +26,7 @@ type bookAt struct {
 // identity is the file that makes the folder a rulebook.
 func (b bookAt) identity() string {
 	if b.tables {
-		return join(b.dir, contract.TableFiles()["rulebook"])
+		return join(b.dir, format.RulebookFile)
 	}
 	return join(b.dir, format.IdentityFile)
 }

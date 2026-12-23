@@ -32,7 +32,7 @@
           {"ref": "vendor-docs", "where": "the linter page", "backs": "check"}
         ],
         "bindings": [
-          {"tool": "golangci-lint", "target": "source", "key": "errorlint", "value": true, "options": {"errorf": true}, "severity": "error", "rung": 0, "run_point": "edit", "remedy": "golangci-lint run --fix", "pair": 1, "pair_path": "pkg/errors.go", "tightens": "go.errors.3", "checker": "errwrap-plugin", "misses": "An error that is logged and then returned.", "fills": {"ignore-packages": "module-root"}, "owner": {"what": "the module that wraps errors", "place": "file", "per": "repository"}},
+          {"tool": "golangci-lint", "target": "source", "key": "errorlint", "value": true, "options": {"errorf": true, "packages": [null]}, "severity": "error", "rung": 0, "run_point": "edit", "remedy": "golangci-lint run --fix", "pair": 1, "pair_path": "pkg/errors.go", "tightens": "go.errors.3", "checker": "errwrap-plugin", "misses": "An error that is logged and then returned.", "fills": {"/packages/0": "module-root"}, "owner": {"what": "the module that wraps errors", "place": "file", "per": "repository"}},
           {"tool": "tool-b", "target": "config", "key": "entry", "value": "x", "severity": "warning", "rung": 1, "run_point": "commit"},
           {"tool": "tool-b", "target": "migration", "key": "entry", "value": 3, "severity": "info", "rung": 2, "run_point": "push"},
           {"tool": "tool-b", "target": "container", "key": "entry", "value": ["a", "b"], "severity": "error", "rung": 3, "run_point": "land"},

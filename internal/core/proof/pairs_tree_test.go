@@ -254,7 +254,7 @@ func TestATreeTakesDotNamesAndRefusesDotGit(t *testing.T) {
 	} {
 		files := wholeTree()
 		files["pairs/a.b.1/1/good/"+name] = "x"
-		got, err := proof.LoadPairs(treeOf(files), fileNames(), "r", treeRules())
+		got, err := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", treeRules())
 		if err != nil || (len(got.Pairs) == 1) != taken {
 			t.Errorf("%s: %d pairs, findings %q, %v; want taken %t", name, len(got.Pairs), msgs(got), err, taken)
 		}

@@ -98,13 +98,13 @@ func seedAgentAssets(t *testing.T, w *porttest.World) {
 	for _, q := range queries {
 		assets["queries/"+q.Name()] = readFile(t, path.Join("../../host/assets/queries", q.Name()))
 	}
-	const schemas = "../../host/assets/contract/schema/v2"
+	const schemas = "../../host/assets/contract/schema/v3"
 	entries, err := os.ReadDir(schemas)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
+		assets["contract/schema/v3/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
 	}
 	w.SeedAssets(assets)
 }
@@ -337,7 +337,7 @@ func nextRelease(t *testing.T, j *journalProcess) {
 	t.Helper()
 	w := j.sc.out
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{
-		"bundle.json": strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t)),
+		rulebookFile:  releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
 		"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n",
 	})
 	seed := agentStore(t)

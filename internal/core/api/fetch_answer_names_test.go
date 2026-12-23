@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"encoding/json"
+	"github.com/birdtable/gragas/internal/core/format"
 	"strings"
 	"testing"
 
@@ -43,7 +44,7 @@ func TestAFetchAnswersWithNoListedName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pw.Seed(string(held), map[string]string{coreapi.BundlePath: "{}\n"})
+	pw.Seed(string(held), map[string]string{format.RulebookFile: "{}\n"})
 	changed, err := coreapi.FetchParentPlan(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
 	if err != nil || changed.State != model.FetchChanged || changed.Why == "" {
 		t.Fatalf("plan of a changed copy = %+v, %v", changed, err)

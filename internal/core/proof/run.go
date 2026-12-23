@@ -148,6 +148,9 @@ type Request struct {
 	// (ErrOutput), once a job: the batch's cases are then not run, tool
 	// failed, and the run goes on. With none, that error ends the run.
 	Failed func(j Job, err error)
+	// Named, when set, hears of a case that a further bad example failed. The
+	// error names that file, which a cell cannot.
+	Named func(j Job, err error)
 	// Resolve, when not the zero Link, is linked into every scratch folder
 	// the run makes, as the folder the tool finds its plugins in, for a job
 	// that names none of its own. The zero Link links none. No cell's key

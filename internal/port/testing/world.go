@@ -98,6 +98,7 @@ type World struct {
 	// store is what SeedStore said the rulebook holds, storeLoaded every Load
 	// the Store took, and storeAsked every Select a Rulebook took.
 	store       *StoreSeed
+	readBooks   bookReader
 	storeLoaded []StoreLoad
 	storeAsked  []StoreAsk
 	// dependencies is the rows Dependencies.Read answers for each root.

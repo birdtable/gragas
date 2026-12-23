@@ -2,9 +2,14 @@ package coreapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -20,11 +25,11 @@ import (
 )
 
 func allSchemas() []string {
-	return []string{"v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/common.schema.json"}
+	return []string{"v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/defs.schema.json"}
 }
 
 const (
-	bundleSchemas = "../../host/assets/contract/schema/v2"
+	bundleSchemas = "../../host/assets/contract/schema/v3"
 )
 
 // cachedParent says whether the world's releases cache holds the parent's
@@ -71,9 +76,9 @@ func fixtureBundleDoc(t *testing.T) mc.BundleDocument {
 	w := porttest.NewWorld(t)
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v2", name)] = body
+		assets[path.Join(contract.SchemaDir, "v3", name)] = body
 	}
-	w.SeedSchemas("v2/document-bundle.schema.json")
+	w.SeedSchemas("v3/document-bundle.schema.json")
 	w.SeedAssets(assets)
 	data, err := os.ReadFile(filepath.FromSlash(fixtureBundle))
 	if err != nil {
@@ -106,11 +111,26 @@ owners: [team-a]
 `
 }
 
-// parentRelease is the tree of a release whose bundle is bundle, at the root
-// of the tag; and the content hash that tree has, the fingerprint its
-// maintainer gives.
+// releaseJSON is the rulebook.json of a release written as the one document
+// doc: the head a release is read by, and doc as it stands. Text that is no
+// document is the file as it stands.
+func releaseJSON(doc string) string {
+	var d struct {
+		Identity struct{ Name, Version string }
+	}
+	if json.Unmarshal([]byte(doc), &d) != nil || d.Identity.Name == "" {
+		return doc
+	}
+	name, _ := json.Marshal(d.Identity.Name)
+	version, _ := json.Marshal(d.Identity.Version)
+	return `{"contract":3,"name":` + string(name) + `,"version":` + string(version) + `,"doc":` + doc + "}\n"
+}
+
+// parentRelease is the tree of a release whose rulebook.json holds the
+// document bundle, at the root of the tag; and the content hash that tree has,
+// the fingerprint its maintainer gives. A world reads it after readDocs.
 func parentRelease(bundle string) (map[string]string, string) {
-	files := map[string]string{coreapi.BundlePath: bundle}
+	files := map[string]string{format.RulebookFile: releaseJSON(bundle)}
 	return files, porttest.TreeSum(files)
 }
 
@@ -198,7 +218,7 @@ func read(t *testing.T, w *porttest.World, root model.Root, p string) string {
 // holds them; ReadBundle reads its deprecations from them.
 func realContractSchemas(t *testing.T) map[string]string {
 	t.Helper()
-	const dir = "../../host/assets/contract/schema/v2"
+	const dir = "../../host/assets/contract/schema/v3"
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -209,7 +229,7 @@ func realContractSchemas(t *testing.T) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[contract.SchemaDir+"/v2/"+e.Name()] = string(b)
+		out[contract.SchemaDir+"/v3/"+e.Name()] = string(b)
 	}
 	return out
 }
@@ -291,3 +311,62 @@ func cachedParentIn(ctx context.Context, t *testing.T, w *porttest.World) bool {
 const (
 	fixtureBundle = "../../host/assets/contract/fixture/bundle.json"
 )
+
+// docBook is the book of a release's rulebook.json that holds a document, and
+// false for any other file.
+func docBook(data []byte) (model.Book, bool) {
+	var file struct{ Doc json.RawMessage }
+	if json.Unmarshal(data, &file) != nil || file.Doc == nil {
+		return model.Book{}, false
+	}
+	var doc mc.BundleDocument
+	v, err := canon.Decode(file.Doc)
+	if err != nil || doc.FromCanon(v) != nil {
+		return model.Book{}, false
+	}
+	book := coreapi.BundleBook(doc)
+	// the table holds a parent's source as it is written
+	if e := doc.Identity.Extends; e != nil {
+		book.Identity.Extends.Source = string(e.Source)
+	}
+	return book, true
+}
+
+// readDocs has w load a release written as one document as the book it says.
+func readDocs(w *porttest.World) {
+	w.ReadBooks(format.LoadQueries(), docBook)
+}
+
+// releasePin is a project pinned to a release whose copy was fetched into
+// the releases cache: the fixture document, edited by edit, with each file of
+// more, and no rule file at all.
+func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
+	doc := fixtureBundleDoc(t)
+	edit(&doc)
+	data, err := contract.Encode(contract.Bundle, doc)
+	if err != nil {
+		t.Fatalf("Encode the document: %v", err)
+	}
+	tag := map[string]string{format.RulebookFile: releaseJSON(string(data))}
+	maps.Copy(tag, more)
+	hash := porttest.TreeSum(tag)
+	w := porttest.NewWorld(t)
+	readDocs(w)
+	w.SeedSchemas("v3/document-bundle.schema.json", "v3/identity.schema.json")
+	assets := map[string]string{}
+	for name, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v3", name)] = body
+	}
+	w.SeedAssets(assets)
+	w.Seed(releasesCache, nil)
+	w.SeedRelease(parentSource, parentTag, tag)
+	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil)
+	if err != nil {
+		t.Fatalf("Fetch the release: %v", err)
+	}
+	root := w.Seed("/proj", map[string]string{})
+	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.json",
+		Pin: model.Pin{Rulebook: "example", Source: parentSource, Version: "0.9.0", ContentHash: hash, Format: 1}}
+	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
+}

@@ -173,7 +173,7 @@ func named(k Kind, obj canon.Object, say func(string) string) (Version, *model.F
 		f.Msg = fmt.Sprintf("the %s's contract field: %v", k, notAVersion(say(string(text))))
 		return Version{}, f
 	}
-	if old != (Version{}) && ver.Major == old.Major && ver.Minor >= old.Minor {
+	if old != (Version{}) && (ver.Major == old.Major && ver.Minor >= old.Minor || ver.Major == Current().Major) {
 		f.Msg = fmt.Sprintf("the %s names contract %s at the top, where a document from %d.%d names it in properties.contract", k, ver, old.Major, old.Minor)
 		return Version{}, f
 	}

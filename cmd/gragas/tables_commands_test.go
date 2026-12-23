@@ -45,8 +45,18 @@ func tablesProject(t *testing.T) (config.Config, string, func(...string) (int, s
 		if code, said := run(args...); code != 0 {
 			t.Fatalf("gragas %v: exit %d\n%s", args, code, said)
 		}
+		if args[0] == "init" {
+			firstRuleFile(t, dir)
+		}
 	}
 	return cfg, dir, run, commit
+}
+
+// firstRuleFile adds the empty rule file of the part that `init` makes, which
+// `rule new` needs to know the part's layer.
+func firstRuleFile(t *testing.T, dir string) {
+	t.Helper()
+	writeFiles(t, dir, map[string]string{"core/base/rules/general.jsonl": ""})
 }
 
 // TestEveryCommandRunsOverARulebookKeptAsTables: with no rulebook.yaml

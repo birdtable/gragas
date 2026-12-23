@@ -3,6 +3,7 @@ package root
 import (
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/exit"
 	"strings"
 	"testing"
 
@@ -65,6 +66,7 @@ func TestHoldsRulebookIsAStatOfTheWorkingFolderOnly(t *testing.T) {
 		want  bool
 	}{
 		{"in the folder", map[string]map[string]string{"/w/repo": {"rulebook.yaml": "x\n", ".git": gitFile}}, true},
+		{"in the folder, as rulebook.json", map[string]map[string]string{"/w/repo": {"rulebook.json": "x\n", ".git": gitFile}}, true},
 		{"only above the folder", map[string]map[string]string{"/w/repo": {"rulebook.yaml": "x\n", ".git": gitFile}, "/w/repo/sub": {"a.txt": "a\n"}}, false},
 		{"none", map[string]map[string]string{"/w/repo": {"a.txt": "a\n", ".git": gitFile}}, false},
 	} {
@@ -163,3 +165,22 @@ func TestTheCheckIsHandedTheWorldsPluginsAndTheFoldersRoot(t *testing.T) {
 type unopenable struct{ port.Tree }
 
 func (unopenable) Open(string) (model.Root, error) { return "", errors.New("cannot be opened") }
+
+// TestCheckOfARulebookFolderIsNotTheProjectsAbove: check in a folder that
+// holds a rulebook.json, under a pin, takes that book's road and fails on a
+// broken one.
+// Risk: the folder is taken for a part of the project above, and a broken book
+// is never read.
+func TestCheckOfARulebookFolderIsNotTheProjectsAbove(t *testing.T) {
+	t.Parallel()
+	j := newJournal(t, nil, "check")
+	j.sc.out.Seed("/w/repo", map[string]string{pinFile: pinBody, ".git": gitFile})
+	j.sc.out.Seed("/w/repo/sub", map[string]string{"rulebook.json": "x\n"})
+	j.sc.out.SeedStore(porttest.StoreSeed{Refuses: errors.New("a broken line")})
+	j.p.World.Tree = inFolder{j.p.World.Tree, "/w/repo/sub"}
+	code := j.run()
+	said := j.told() + sayOf(j)
+	if code == exit.Done || !strings.Contains(said, "a broken line") {
+		t.Errorf("exit %d, want the folder's own book refused\n%s", code, said)
+	}
+}

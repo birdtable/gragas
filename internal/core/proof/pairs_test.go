@@ -127,12 +127,12 @@ func TestEachFaultOfAPairsFolderIsAFindingAndTheRestLoads(t *testing.T) {
 		rules []model.Rule
 		want  string
 	}{
-		{"a number with a leading zero", map[string]string{"pairs/a.b.1/01/good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.* or bad.*"},
-		{"a number of zero", map[string]string{"pairs/a.b.1/0/good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.* or bad.*"},
-		{"a number that is a climb", map[string]string{"pairs/a.b.1/../good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.* or bad.*"},
-		{"an absolute spelling", map[string]string{"/work/scratch/x/1/good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.* or bad.*"},
-		{"a file with no extension", map[string]string{"pairs/a.b.1/2/good": "g"}, nil, "is not pairs/<rule id>/<n>/good.* or bad.*"},
-		{"a file of another name", map[string]string{"pairs/a.b.1/2/other.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.* or bad.*"},
+		{"a number with a leading zero", map[string]string{"pairs/a.b.1/01/good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*"},
+		{"a number of zero", map[string]string{"pairs/a.b.1/0/good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*"},
+		{"a number that is a climb", map[string]string{"pairs/a.b.1/../good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*"},
+		{"an absolute spelling", map[string]string{"/work/scratch/x/1/good.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*"},
+		{"a file with no extension", map[string]string{"pairs/a.b.1/2/good": "g"}, nil, "is not pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*"},
+		{"a file of another name", map[string]string{"pairs/a.b.1/2/other.go": "g"}, nil, "is not pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*"},
 		{"a pair of one side", map[string]string{"pairs/a.b.1/2/good.go": "g"}, nil, "a.b.1 pair 2: a pair holds one good.* and one bad.*"},
 		{"a pair the rule does not list", map[string]string{"pairs/a.b.1/3/good.go": "g", "pairs/a.b.1/3/bad.go": "b"}, nil, "a.b.1 pair 3: the rule does not list this pair"},
 		{"a pair with two good files", map[string]string{"pairs/a.b.1/1/good.py": "g"}, nil, "a.b.1 pair 1: a pair holds one good.* and one bad.*, and this holds more"},
@@ -304,10 +304,10 @@ func TestAConfigFileOnTheExampleOrTwiceIsRefused(t *testing.T) {
 
 // FuzzLoadPairs (tests.generated.1): file names from a repository are foreign
 // input. Whatever a listing holds, LoadPairs does not panic, reads only a path
-// below pairs/ spelled pairs/<rule id>/<n>/good.* or bad.*, and any pair it
+// below pairs/ spelled pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*, and any pair it
 // loads is of a rule in the book with a number from 1.
 func FuzzLoadPairs(f *testing.F) {
-	for _, s := range []string{"pairs/a.b.1/1/good.go", "pairs/a.b.1/1/bad.go", "pairs/a.b.1/01/good.go", "pairs/a.b.1/../x", "/work/scratch/passwd", "pairs/a.b.1/1/good.", "pairs//1/good.go", "pairs/a.b.1/1/good.go/x", "pairs/a.b.1/-1/good.go", "pairs/a.b.1/99999999999999999999/good.go", "", "\x00", "pairs/a.b.1/1/GOOD.go"} {
+	for _, s := range []string{"pairs/a.b.1/1/good.go", "pairs/a.b.1/1/bad.go", "pairs/a.b.1/1/bad-2.go", "pairs/a.b.1/01/good.go", "pairs/a.b.1/../x", "/work/scratch/passwd", "pairs/a.b.1/1/good.", "pairs//1/good.go", "pairs/a.b.1/1/good.go/x", "pairs/a.b.1/-1/good.go", "pairs/a.b.1/99999999999999999999/good.go", "", "\x00", "pairs/a.b.1/1/GOOD.go"} {
 		f.Add(s, int64(1), false)
 	}
 	f.Add("pairs/a.b.1/1/good.go", int64(-1), true)

@@ -262,7 +262,7 @@ describe("a failed load always offers Retry", () => {
     ],
     [
       "a body that is not rows",
-      () => answers(`${base}rows.json`, { document: { contract: "2.0" } }),
+      () => answers(`${base}rows.json`, { document: { contract: "3.0" } }),
       "error",
     ],
     [

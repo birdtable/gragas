@@ -134,7 +134,7 @@ func TestEncodeThenReadOfAnyGridIsTheIdentity(t *testing.T) {
 func TestAGridInANewerContractEndsNotReadyNamingBothVersions(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
-	for _, found := range []string{"3.0", "2.9"} {
+	for _, found := range []string{"4.0", "3.9"} {
 		_, err := ReadGrid([]byte(`{"contract": "`+found+`", "cells": [], "later": 1}`), s)
 		var nr *NotReady
 		if !errors.As(err, &nr) {
@@ -164,10 +164,10 @@ func FuzzReadGrid(f *testing.F) {
 	files := schemaFiles(f)
 	f.Add(fixtureGrid(f))
 	f.Add(golden(f, Grid))
-	f.Add([]byte(`{"contract": "2.0", "cells": [{"binding": "a", "tool_version": "1", "result": "pass", "Result": "fail"}]}`))
-	f.Add([]byte(`{"contract": "2.0", "cells": [{"binding": "a", "tool_version": "1", "result": "reviewed", "rung": 6, "run_level": "pair"}]}`))
-	f.Add([]byte(`{"contract": "2.0", "cells": [null]}`))
-	f.Add([]byte(`{"contract": "2.0", "cells": 3}`))
+	f.Add([]byte(`{"contract": "3.0", "cells": [{"binding": "a", "tool_version": "1", "result": "pass", "Result": "fail"}]}`))
+	f.Add([]byte(`{"contract": "3.0", "cells": [{"binding": "a", "tool_version": "1", "result": "reviewed", "rung": 6, "run_level": "pair"}]}`))
+	f.Add([]byte(`{"contract": "3.0", "cells": [null]}`))
+	f.Add([]byte(`{"contract": "3.0", "cells": 3}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, s := world(t, files)
 		first, err := ReadGrid(data, s)

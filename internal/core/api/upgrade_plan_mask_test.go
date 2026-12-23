@@ -74,7 +74,7 @@ func TestAnUpgradesPlanHidesAListedName(t *testing.T) {
 	}
 	named := upMoved(t, waiversText(t, threeWaivers()))
 	named.ask = func(a *coreapi.ProjectAsk) { a.Files.State = ".gragas/" + madeUpName + ".json" }
-	entry := strings.Replace(logOf("2.0", "1.4.0", "1.2.0"), "It is held tighter.", `It follows \u202e`+madeUpName+".", 1)
+	entry := strings.Replace(logOf("3.0", "1.4.0", "1.2.0"), "It is held tighter.", `It follows \u202e`+madeUpName+".", 1)
 	for name, c := range map[string]struct {
 		u     upProject
 		word  string // the listed one

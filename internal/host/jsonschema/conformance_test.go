@@ -268,8 +268,8 @@ func (s *second) unlisted(cases []suiteCase) ([]string, error) {
 // with the reason.
 func referredOnly() map[string]string {
 	return map[string]string{
-		"common.schema.json": "shapes the other schemas use by name",
-		"rule.schema.json":   "a rule stands inside a rules file or a block, never alone",
+		"defs.schema.json": "shapes the other schemas use by name",
+		"rule.schema.json": "a rule stands inside a rules file or a block, never alone",
 	}
 }
 

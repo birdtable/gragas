@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -67,7 +68,7 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 	t.Helper()
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-	w.SeedSchemas("v2/document-bundle.schema.json")
+	w.SeedSchemas("v3/document-bundle.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -88,9 +89,9 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 
 // TestCheckWalksAPinnedReleaseOnce: check walks the release its pin names
 // once, for the pin's hash, the lock's digests and the release's own check
-// alike, and of its files reads the bundle alone, once. With the pin bumped
+// alike, and reads each of its files once. With the pin bumped
 // past the lock the release the lock names is another folder: it is walked
-// once too, and its bundle is the one read.
+// once too, and its files are the ones read.
 //
 // Risk: each further walk and read is time every run pays, and a file read
 // again is one that may have changed since it was judged. Planted: Want.Sum
@@ -121,12 +122,19 @@ func TestCheckWalksAPinnedReleaseOnce(t *testing.T) {
 				t.Errorf("walks = %v, want %v", sums.of, want)
 			}
 			for version, book := range copies {
-				read := map[string]int{}
-				if version == c.lock {
-					read[coreapi.BundlePath] = 1
+				if version != c.lock {
+					if len(reads.of[book]) != 0 {
+						t.Errorf("reads of release %s = %v, want none", version, reads.of[book])
+					}
+					continue
 				}
-				if !maps.Equal(reads.of[book], read) {
-					t.Errorf("reads of release %s = %v, want %v", version, reads.of[book], read)
+				if reads.of[book][format.RulebookFile] != 1 {
+					t.Errorf("reads of release %s = %v, want its rulebook.json once", version, reads.of[book])
+				}
+				for file, n := range reads.of[book] {
+					if n != 1 {
+						t.Errorf("release %s: %s was read %d times, want once", version, file, n)
+					}
 				}
 			}
 		})
@@ -143,14 +151,14 @@ func TestCheckWalksAPinnedReleaseOnce(t *testing.T) {
 func TestAReleaseChangedAfterItsWalkIsRefusedInTheCheck(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ at, text string }{
-		"the bundle swapped": {at: coreapi.BundlePath, text: "\n"},
+		"the bundle swapped": {at: format.RulebookFile, text: "\n"},
 		"a file added":       {at: "go/errors/added.yaml", text: "rules: []\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, root, a, copies := pinnedProject(t, "1.1.0")
 			files := releaseBook(testedAt("0.1.0"), "absent")
-			files[coreapi.BundlePath] = boundBundle(t, "1.1.0", "absent")
+			files[format.RulebookFile] = boundBundle(t, "1.1.0", "absent")
 			files[c.at] += c.text // still a bundle the schema takes
 			p := w.Ports()
 			p.Remote = &walks{Remote: p.Remote, of: map[model.Root]int{}, after: func(walked model.Root) {

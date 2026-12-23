@@ -32,7 +32,7 @@ func newerInit(t *testing.T, files map[string]string, args ...string) *journalPr
 
 // newerTables is the release of newerInit's source.
 func newerTables() map[string]string {
-	return map[string]string{"rulebook.jsonl": `{"contract":2,"made_up":true,"min_engine":"9.9.9","name":"demo","version":"1.0.0"}` + "\n"}
+	return map[string]string{"rulebook.json": `{"contract":3,"made_up":true,"min_engine":"9.9.9","name":"demo","version":"1.0.0"}` + "\n"}
 }
 
 // TestInitNamesTheGragasToInstall: init over a release that asks for a newer
@@ -51,7 +51,7 @@ func TestInitNamesTheGragasToInstall(t *testing.T) {
 	}{
 		"planned":                {args: []string{"--parts", "base"}},
 		"planned, its hash":      {args: []string{"--parts", "base"}, hash: true},
-		"planned for a tool":     {args: []string{"--parts", "base", "--tools", "golangci-lint"}, hash: true},
+		"planned for a tool":     {args: []string{"--parts", "base", "--tools", "made-up-linter"}, hash: true},
 		"applied":                {args: []string{"--parts", "base", "--apply"}, hash: true},
 		"as json":                {args: []string{"--parts", "base", "--json"}, hash: true},
 		"at a terminal":          {asked: 1},

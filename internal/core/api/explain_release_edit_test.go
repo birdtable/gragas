@@ -8,6 +8,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/digest"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 )
@@ -40,7 +41,7 @@ func TestAnEditOfACachedReleaseIsNeverRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode the bundle: %v", err)
 	}
-	published := map[string]string{coreapi.BundlePath: string(data), rulePath: goRules(rule("go.errors.1", "active", "lint-a", "k"))}
+	published := map[string]string{format.RulebookFile: releaseJSON(string(data)), rulePath: goRules(rule("go.errors.1", "active", "lint-a", "k"))}
 	changed := doc
 	changed.Rules = slices.Clone(doc.Rules)
 	changed.Rules[0].Statement = mc.Text(edited)
@@ -54,8 +55,8 @@ func TestAnEditOfACachedReleaseIsNeverRead(t *testing.T) {
 	}{
 		{name: "a rule file", file: rulePath, body: goRules(rule("go.errors.1", "active", "lint-a", edited))},
 		{name: "a rule file and the list", file: rulePath, body: goRules(rule("go.errors.1", "active", "lint-a", edited)), listed: true},
-		{name: "the bundle", file: coreapi.BundlePath, body: string(editedBundle)},
-		{name: "the bundle and the list", file: coreapi.BundlePath, body: string(editedBundle), listed: true},
+		{name: "the bundle", file: format.RulebookFile, body: releaseJSON(string(editedBundle))},
+		{name: "the bundle and the list", file: format.RulebookFile, body: releaseJSON(string(editedBundle)), listed: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

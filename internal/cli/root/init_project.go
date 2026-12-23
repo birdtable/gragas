@@ -156,6 +156,12 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	if code, ended := s.olderBuild(err); ended {
 		return nil, code, false
 	}
+	if len(f.parts) == 0 && !s.canAsk() {
+		// planned here, and never applied unasked (initProject)
+		if parts := s.proposeParts(ctx, *f, read); len(parts) > 0 {
+			f.parts, fill["parts"] = parts, parts
+		}
+	}
 	if chosen {
 		fill["version"] = []string{f.version}
 	}
@@ -253,5 +259,5 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	s.sayProjectWiring(form.Wiring)
 	s.sayBlock(ctx, behind)
-	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()})
+	return s.planParts(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()}, f.parts)
 }

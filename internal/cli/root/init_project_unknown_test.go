@@ -15,7 +15,7 @@ import (
 func kindsInit(t *testing.T, args ...string) *journalProcess {
 	t.Helper()
 	bundle := strings.Replace(demoBundle(t), `"kinds": []`, `"kinds": [{"slug": "go", "name": "Go"}, {"slug": "library", "name": "Library"}]`, 1)
-	j, _ := releasedInit(t, map[string]string{"bundle.json": bundle}, args...)
+	j, _ := releasedInit(t, map[string]string{rulebookFile: releaseFile(bundle)}, args...)
 	return j
 }
 

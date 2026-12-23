@@ -27,7 +27,7 @@ func checkRows(query string) (string, []string) {
 		return "", nil
 	}
 	// A query over a list reads it from a subquery of the list's own table.
-	if strings.HasPrefix(after, "(") {
+	for strings.HasPrefix(after, "(") {
 		_, after, _ = strings.Cut(after, " FROM ")
 	}
 	table := strings.TrimPrefix(after, `"`)

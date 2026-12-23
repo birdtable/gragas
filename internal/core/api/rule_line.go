@@ -76,10 +76,10 @@ type lineBinding struct {
 	RunPoint string          `json:"run_point"`
 	Pair     int             `json:"pair,omitzero"`
 	PairPath string          `json:"pair_path,omitzero"`
+	Reason   string          `json:"reason,omitzero"`
 	Misses   string          `json:"misses,omitzero"`
 	Fills    json.RawMessage `json:"fills,omitzero"`
 	Options  json.RawMessage `json:"options,omitzero"`
-	Reason   string          `json:"reason,omitzero"`
 	Remedy   string          `json:"remedy,omitzero"`
 	Tightens string          `json:"tightens,omitzero"`
 	Checker  string          `json:"checker,omitzero"`

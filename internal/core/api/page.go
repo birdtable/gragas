@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -80,6 +82,21 @@ func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile, st
 	}
 	return pageBook{Rulebook: rb, notChecked: notCheckedRows(standing)}, nil
 }
+
+// standingTables are the files of the tables gragas works out itself, which
+// a release may hold and a rulebook's folder never does.
+func standingTables() []string {
+	return slices.Sorted(maps.Values(contract.StandingTableFiles()))
+}
+
+// PageCells are the grid's cells as a page holds them, each named by the
+// binding of book its text matches.
+func PageCells(book model.Book, cells []model.Cell) []model.Cell {
+	return proof.Named(book, cells)
+}
+
+// CellBinding is the text a cell of the grid names a binding by.
+func CellBinding(ref model.BindingRef) string { return proof.BindingText(ref) }
 
 // cellRows are the rows of proof_cells, one a line. A cell that names no
 // binding, one changed or unbound since it was written, has no row.

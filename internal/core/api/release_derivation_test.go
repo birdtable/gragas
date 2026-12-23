@@ -14,20 +14,20 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// nextRelease assembles the base fixture as a release after previous, whose
-// bytes are the last bundle, at version, with the files of change in place of
+// nextRelease assembles the base fixture as a release after previous, the
+// last release as it was assembled, at version, with the files of change in place of
 // the base fixture's.
-func nextRelease(t *testing.T, previous []byte, version string, change map[string]string) (model.Bundle, error) {
+func nextRelease(t *testing.T, previous *model.Bundle, version string, change map[string]string) (model.Bundle, error) {
 	t.Helper()
 	golden := fixtureBundleDoc(t)
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json")
+		"v3/rulemap.schema.json", "v3/document-grid.schema.json", "v3/document-bundle.schema.json")
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[contract.SchemaDir+"/v2/"+name] = body
+		assets[contract.SchemaDir+"/v3/"+name] = body
 	}
 	w.SeedAssets(assets)
 	p := w.Ports()
@@ -48,12 +48,12 @@ func nextRelease(t *testing.T, previous []byte, version string, change map[strin
 	})
 }
 
-// TestTheBumpAndChangelogAreDerivedFromTheLastBundle: the fixture, written as
-// release 1.2.0 and read back as the last bundle, makes the same book a patch,
+// TestTheBumpAndChangelogAreDerivedFromTheLastRelease: the fixture, assembled
+// as release 1.2.0 and given as the last release, makes the same book a patch,
 // 1.2.1, which is not refused. The same book at 1.2.0 or 1.3.0 is refused: its
-// version is not the bump's. A last bundle that does not read ends the
-// assembly. Control: the first release, with no last bundle, is a major bump.
-func TestTheBumpAndChangelogAreDerivedFromTheLastBundle(t *testing.T) {
+// version is not the bump's. Control: the first release, with no last release,
+// is a major bump.
+func TestTheBumpAndChangelogAreDerivedFromTheLastRelease(t *testing.T) {
 	t.Parallel()
 	first, err := nextRelease(t, nil, "1.2.0", nil)
 	if err != nil || !first.Derived || first.Bump != "major" || len(first.Changelog.Entries) == 0 {
@@ -62,8 +62,7 @@ func TestTheBumpAndChangelogAreDerivedFromTheLastBundle(t *testing.T) {
 	for _, c := range []struct {
 		name, version string
 	}{{"the same version", "1.2.0"}, {"a minor no change makes", "1.3.0"}} {
-		prev := docBytes(t, first)
-		b, err := nextRelease(t, prev, c.version, nil)
+		b, err := nextRelease(t, &first, c.version, nil)
 		if err != nil || !b.Derived {
 			t.Fatalf("%s: assembled %v, derived %v; want it assembled and derived", c.name, err, b.Derived)
 		}
@@ -71,12 +70,9 @@ func TestTheBumpAndChangelogAreDerivedFromTheLastBundle(t *testing.T) {
 			t.Errorf("%s: refusals %v; want release %s refused as no bump of the last", c.name, b.Refusals, c.version)
 		}
 	}
-	patch, err := nextRelease(t, docBytes(t, first), "1.2.1", nil)
+	patch, err := nextRelease(t, &first, "1.2.1", nil)
 	if err != nil || len(patch.Refusals) != 0 {
 		t.Errorf("control: the patch an unchanged book makes: refusals %v, error %v; want none", patch.Refusals, err)
-	}
-	if _, err := nextRelease(t, []byte(`{"contract":"nope"}`), "1.2.1", nil); err == nil || !strings.Contains(err.Error(), "read the last release's bundle") {
-		t.Errorf("an unreadable last bundle: %v; want it refused naming the last release's bundle", err)
 	}
 }
 

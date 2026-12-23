@@ -52,7 +52,7 @@ func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out := newInit(t, w, root, initForm()).Apply(t.Context(), "")
-	if out.Word != model.Done || out.Nothing || len(out.Changes) != 7 {
+	if out.Word != model.Done || out.Nothing || len(out.Changes) != 6 {
 		t.Fatalf("outcome = %+v", out)
 	}
 	plan := string(out.Plan.Digest)
@@ -62,13 +62,39 @@ func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 		t.Fatalf("history.jsonl = %q\nwant       %q", got, want)
 	}
 	for name, want := range map[string]string{
-		"rulebook.jsonl": `{"checker_proof":null,"checker_second_reviewer":false,"contract":2,"contribution":"proposals","decision_required":true,"docs_url":null,` +
-			`"kind":"base","language":"en","licence_checker_code":null,"licence_presets":"MIT","licence_rules":"CC-BY-4.0","min_engine":"0.6.0","name":"demo","reasoning_words":0,` +
-			`"review_days":90,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":3,"version":"1.0.0"}` + "\n",
-		"rulebook_owners.jsonl":  `{"checker_publishers":false,"owner_id":"team-a"}` + "\n",
-		"tags.jsonl":             `{"description":"Core","dimension_id":"layer","position":1,"tag_id":"core"}` + "\n" + `{"description":"Base","dimension_id":"part","position":1,"tag_id":"base"}` + "\n",
-		"tag_relations.jsonl":    `{"related_tag_id":"core","relation":"implies","tag_id":"base"}` + "\n",
-		"rulebook_extends.jsonl": "",
+		"rulebook.json": "{\n" +
+			"  \"checker_proof\": null,\n" +
+			"  \"checker_second_reviewer\": false,\n" +
+			"  \"contract\": 3,\n" +
+			"  \"contribution\": \"proposals\",\n" +
+			"  \"decision_required\": true,\n" +
+			"  \"docs_url\": null,\n" +
+			"  \"kind\": \"base\",\n" +
+			"  \"language\": \"en\",\n" +
+			"  \"licence_checker_code\": null,\n" +
+			"  \"licence_presets\": \"MIT\",\n" +
+			"  \"licence_rules\": \"CC-BY-4.0\",\n" +
+			"  \"min_engine\": \"0.7.0\",\n" +
+			"  \"name\": \"demo\",\n" +
+			"  \"owners\": [\n" +
+			"    {\n" +
+			"      \"checker_publishers\": false,\n" +
+			"      \"owner_id\": \"team-a\"\n" +
+			"    }\n" +
+			"  ],\n" +
+			"  \"reasoning_words\": 0,\n" +
+			"  \"review_days\": 90,\n" +
+			"  \"rule_file_dimensions\": [\n" +
+			"    \"layer\",\n" +
+			"    \"part\",\n" +
+			"    \"concern\"\n" +
+			"  ],\n" +
+			"  \"statement_words\": 0,\n" +
+			"  \"trial_releases\": 3,\n" +
+			"  \"version\": \"1.0.0\"\n" +
+			"}\n",
+		"tags.jsonl":          `{"description":"Core","dimension_id":"layer","position":1,"tag_id":"core"}` + "\n" + `{"description":"Base","dimension_id":"part","position":1,"tag_id":"base"}` + "\n",
+		"tag_relations.jsonl": `{"related_tag_id":"core","relation":"implies","tag_id":"base"}` + "\n",
 	} {
 		if got, _ := w.File(root, name); got != want {
 			t.Errorf("%s = %q\nwant %q", name, got, want)
@@ -112,7 +138,7 @@ func TestInitAddsTheUnionLineToAnAttributesFileAndKeepsItsLines(t *testing.T) {
 				t.Fatalf("outcome = %+v", out)
 			}
 			got, _ := w.File(root, ".gitattributes")
-			if !strings.HasPrefix(got, c.want) || !strings.Contains(got, "\n/rules.jsonl text eol=lf\n") {
+			if !strings.HasPrefix(got, c.want) || !strings.Contains(got, "\n/*.jsonl text eol=lf\n") {
 				t.Fatalf(".gitattributes = %q\nwant it to begin %q", got, c.want)
 			}
 			if !slices.Contains(out.Changes, ".gitattributes") {
@@ -128,11 +154,11 @@ func TestInitDryRunWritesNothing(t *testing.T) {
 	t.Parallel()
 	w, root := initWorld(t)
 	out, ok := newInit(t, w, root, initForm()).Preview(t.Context())
-	if !ok || len(out.Plan.Files) != 6 || out.Plan.Digest == "" {
+	if !ok || len(out.Plan.Files) != 5 || out.Plan.Digest == "" {
 		t.Fatalf("preview = %+v, ok %v", out, ok)
 	}
-	if _, there := w.File(root, "rulebook.jsonl"); there {
-		t.Fatal("the dry run wrote rulebook.jsonl")
+	if _, there := w.File(root, "rulebook.json"); there {
+		t.Fatal("the dry run wrote rulebook.json")
 	}
 }
 
@@ -329,20 +355,20 @@ func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
 // kept, no eol=lf line is added after it, and the plan names the pattern.
 func TestInitLeavesALineThatGivesATableCRLFAndSaysSo(t *testing.T) {
 	t.Parallel()
-	w, root := initWorldWith(t, map[string]string{".gitattributes": "rules.jsonl text eol=crlf\n"})
+	w, root := initWorldWith(t, map[string]string{".gitattributes": "*.jsonl text eol=crlf\n"})
 	out := newInit(t, w, root, initForm()).Apply(t.Context(), "")
 	if out.Word != model.Done {
 		t.Fatalf("outcome = %+v", out)
 	}
 	got, _ := w.File(root, ".gitattributes")
-	if strings.Contains(got, "/rules.jsonl text eol=lf") || !strings.Contains(got, "/sources.jsonl text eol=lf") {
+	if strings.Contains(got, "\n/*.jsonl text eol=lf\n") || !strings.Contains(got, "/rulebook.json text eol=lf") {
 		t.Errorf(".gitattributes = %q", got)
 	}
 	said := ""
 	for _, s := range out.Plan.Sections {
 		said += strings.Join(s.Lines, "\n")
 	}
-	if !strings.Contains(said, "gives eol=crlf to /rules.jsonl") {
+	if !strings.Contains(said, "gives eol=crlf to /*.jsonl") {
 		t.Errorf("the plan says %q", said)
 	}
 }

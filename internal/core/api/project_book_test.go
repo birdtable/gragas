@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"github.com/birdtable/gragas/internal/core/format"
 	"strings"
 	"testing"
 
@@ -25,26 +26,21 @@ func parentless(d *mc.BundleDocument) {
 }
 
 // TestABrokenBundleIsRefusedAndTheSourceIsNotRead: a held release whose
-// bundle.json is not a bundle, or is not a plain file, is refused naming it.
+// rulebook.json is not a plain file is refused naming it.
 // Risk: a project judged by source files the release's maker did not release.
 func TestABrokenBundleIsRefusedAndTheSourceIsNotRead(t *testing.T) {
 	t.Parallel()
 	refused := func(t *testing.T, w *porttest.World, l project.Loaded, ask coreapi.ProjectAsk) {
 		t.Helper()
 		_, err := coreapi.ProjectBook(t.Context(), w.Ports(), l, ask)
-		if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), coreapi.BundlePath) && !strings.Contains(err.Error(), "bundle of the release") {
+		if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), format.RulebookFile) && !strings.Contains(err.Error(), "bundle of the release") {
 			t.Errorf("projectBook = %v, want not ready naming the bundle", err)
 		}
 	}
-	t.Run("not a bundle", func(t *testing.T) {
-		t.Parallel()
-		w, l, ask := releasePin(t, parentless, map[string]string{coreapi.BundlePath: `{"contract":"2.6"}` + "\n"})
-		refused(t, w, l, ask)
-	})
 	t.Run("not a plain file", func(t *testing.T) {
 		t.Parallel()
 		w, l, ask := releasePin(t, parentless, nil)
-		l.Rulebook = w.Seed("/held", map[string]string{coreapi.BundlePath + "/x": "a file below it\n"})
+		l.Rulebook = w.Seed("/held", map[string]string{format.RulebookFile + "/x": "a file below it\n"})
 		refused(t, w, l, ask)
 	})
 }

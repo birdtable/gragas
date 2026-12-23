@@ -90,6 +90,9 @@ type TableStore struct {
 	Value JSONDecoder
 	// Schema judges the rule maps, the one part of the folder read as YAML.
 	Schema port.Schema
+	// OfRelease, when not nil, says the folder is a release's, which may hold
+	// these tables besides a rulebook's, and files that are not tables.
+	OfRelease []string
 }
 
 // LoadTables builds the format context's view of the rulebook at root from its
@@ -111,7 +114,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	}
 	reads := seeing(tree)
 	tree = reads
-	files, err := tableFiles(tree, root, dir, maxBytes)
+	files, err := tableFiles(tree, root, dir, store.OfRelease, maxBytes)
 	if err != nil {
 		return Loaded{}, err
 	}
@@ -146,6 +149,9 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if book.ToolParts, err = readToolParts(ctx, rb); err != nil {
 		return Loaded{}, err
 	}
+	if book.Signs, err = readSigns(ctx, rb); err != nil {
+		return Loaded{}, err
+	}
 	book.Structure = structureOfTags(book.Vocabulary)
 	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "rule_tags.jsonl"), book.Rules)}
 	out.Findings = append(out.Findings, placed(join(dir, "rules.jsonl"), book.Rules, book.Vocabulary)...)
@@ -164,8 +170,11 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 // BookFiles are the paths under root of the files of the rulebook folder dir
 // that a load reads, in path order: what a release holds of the book.
 func BookFiles(tree port.Tree, root model.Root, dir string) ([]string, error) {
-	entries, _, err := bookEntries(tree, root, dir)
+	entries, all, _, err := bookEntries(tree, root, dir)
 	if err != nil {
+		return nil, err
+	}
+	if err := listed(dir, all, nil); err != nil {
 		return nil, err
 	}
 	paths := make([]string, len(entries))
@@ -177,18 +186,19 @@ func BookFiles(tree port.Tree, root model.Root, dir string) ([]string, error) {
 }
 
 // bookEntries are the listed files of dir that a load reads, and which of them
-// are written whole.
-func bookEntries(tree port.Tree, root model.Root, dir string) ([]model.Entry, func(string) bool, error) {
+// are written whole; all is every entry of dir, for listed to judge.
+func bookEntries(tree port.Tree, root model.Root, dir string) (read, all []model.Entry, whole func(string) bool, err error) {
 	entries, err := tree.List(root, dir, model.Every)
 	if err != nil {
-		return nil, nil, fmt.Errorf("listing the rulebook's tables: %w", err)
+		return nil, nil, nil, fmt.Errorf("listing the rulebook's tables: %w", err)
 	}
+	all = slices.Clone(entries)
 	written := written(dir, entries)
 	return slices.DeleteFunc(entries, func(e model.Entry) bool {
 		top := e.Path == join(dir, path.Base(e.Path)) && path.Base(e.Path) != HistoryFile
 		table := path.Ext(e.Path) == ".jsonl" && (top || ruleFile(dir, e.Path))
 		return e.Dir || !written(e.Path) && !table
-	}), written, nil
+	}), all, written, nil
 }
 
 // tableLimit is how much of the table file e is read, after total bytes of the
@@ -204,15 +214,15 @@ func tableLimit(e model.Entry, total, maxBytes int64) (int64, error) {
 // tableFiles is each table file of the folder dir under root, in name order, each read
 // once and judged by the Tree: one name, no link, and no bigger than
 // MaxTableFile. A table file is a .jsonl file at the folder's top that is not
-// the history: the store refuses one no table names, and the folder's other
-// files (checker code, presets, guides) are not tables.
-func tableFiles(tree port.Tree, root model.Root, dir string, maxBytes int64) ([]model.StoreFile, error) {
-	entries, written, err := bookEntries(tree, root, dir)
+// the history; listed has refused one that no table names, and the folder's
+// other files (checker code, presets, guides) are not tables.
+func tableFiles(tree port.Tree, root model.Root, dir string, release []string, maxBytes int64) ([]model.StoreFile, error) {
+	entries, all, written, err := bookEntries(tree, root, dir)
 	if err != nil {
 		return nil, err
 	}
-	if len(entries) > MaxTableFiles {
-		return nil, fmt.Errorf("the rulebook's tables are in %d files, over the %d they may be in", len(entries), MaxTableFiles)
+	if err := judgeListing(dir, entries, all, release); err != nil {
+		return nil, err
 	}
 	slices.SortFunc(entries, func(a, b model.Entry) int { return strings.Compare(a.Path, b.Path) })
 	files := make([]model.StoreFile, 0, len(entries))
@@ -235,11 +245,7 @@ func tableFiles(tree port.Tree, root model.Root, dir string, maxBytes int64) ([]
 			if err != nil {
 				return nil, err
 			}
-			if file == guideFilesFile {
-				guides = append(guides, line...)
-				continue
-			}
-			files = append(files, model.StoreFile{Name: file, Data: line})
+			files, guides = withWritten(files, guides, file, line)
 			continue
 		}
 		if ruleFile(dir, e.Path) {
@@ -252,13 +258,37 @@ func tableFiles(tree port.Tree, root model.Root, dir string, maxBytes int64) ([]
 		}
 		files = append(files, model.StoreFile{Name: path.Base(e.Path), Data: data})
 	}
+	return gathered(files, lines, guides), nil
+}
+
+// withWritten adds the row of a file written whole: a guide's to guides, any
+// other as a table file of its own.
+func withWritten(files []model.StoreFile, guides []byte, file string, line []byte) ([]model.StoreFile, []byte) {
+	if file == guideFilesFile {
+		return files, append(guides, line...)
+	}
+	return append(files, model.StoreFile{Name: file, Data: line}), guides
+}
+
+// gathered adds to files the two the store reads that are made of many: the
+// rule files' lines and the guides.
+func gathered(files []model.StoreFile, lines, guides []byte) []model.StoreFile {
 	if len(lines) > 0 {
 		files = append(files, model.StoreFile{Name: ruleLinesFile, Data: lines})
 	}
 	if len(guides) > 0 {
 		files = append(files, model.StoreFile{Name: guideFilesFile, Data: guides})
 	}
-	return files, nil
+	return files
+}
+
+// judgeListing refuses a listing of too many files to read, and then one with
+// a file that has no place in the folder.
+func judgeListing(dir string, read, all []model.Entry, release []string) error {
+	if len(read) > MaxTableFiles {
+		return fmt.Errorf("the rulebook's tables are in %d files, over the %d they may be in", len(read), MaxTableFiles)
+	}
+	return listed(dir, all, release)
 }
 
 // ruleLinesFile is the file the store reads the rule lines from, and

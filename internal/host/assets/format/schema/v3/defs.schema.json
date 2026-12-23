@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "common.schema.json",
+  "$id": "defs.schema.json",
   "title": "Shapes shared by the rulebook's file schemas (format v3)",
   "$defs": {
     "format": {

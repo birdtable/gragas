@@ -20,7 +20,7 @@ import (
 // rule file and a file whose bytes a conversion would change.
 func releaseFiles() map[string]string {
 	return map[string]string{
-		"bundle.json":       "{\"contract\": \"2.0\"}\n",
+		"bundle.json":       "{\"contract\": \"3.0\"}\n",
 		"rules/std/a.yaml":  "id: std.a\n",
 		"notes/crlf.txt":    "one\r\ntwo\r\n",
 		"proof/grid.json":   "{}\n",

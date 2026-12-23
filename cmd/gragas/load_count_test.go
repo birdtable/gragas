@@ -109,6 +109,7 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 	}
 	commit()
 	must("init", "--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply")
+	firstRuleFile(t, dir)
 	must("rule", "new", "--concern", "base.general", "--statement", "Say why.", "--strength", "must", "--apply")
 	commit()
 	releases := t.TempDir()
@@ -178,6 +179,9 @@ func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
 	} {
 		if _, code, said := loadsOf(t, cfg, dir, args...); code != 0 {
 			t.Fatalf("gragas %v: exit %d\n%s", args, code, said)
+		}
+		if args[0] == "init" {
+			firstRuleFile(t, dir)
 		}
 	}
 	for _, c := range []struct {

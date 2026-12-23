@@ -54,14 +54,14 @@ describe("a minor's added fields", () => {
     if (typeof pin !== "object" || pin === null) throw new Error("no pin");
     const newer = {
       ...doc,
-      contract: "2.7",
+      contract: "3.1",
       added_in_one_seven: true,
       pin: { ...pin, also_added: 1 },
     };
     const read = parse(ReportDocument, newer);
     expect(read.status).toBe("ok");
     if (read.status !== "ok") return;
-    expect(read.contract).toBe("2.7");
+    expect(read.contract).toBe("3.1");
     expect(read.value).not.toHaveProperty("added_in_one_seven");
   });
 
@@ -79,7 +79,7 @@ describe("a minor's added fields", () => {
         ([key]) => key !== "rulebook",
       ),
     );
-    for (const contract of [CONTRACT_VERSION, "2.7"]) {
+    for (const contract of [CONTRACT_VERSION, "3.1"]) {
       const read = parse(ChangelogDocument, { ...without, contract });
       expect(read.status).toBe("error");
       if (read.status !== "error") continue;
@@ -104,12 +104,12 @@ describe("the major", () => {
 
   it("of a newer major is not ready, naming both versions, and is not read", () => {
     const read = parse(ReportDocument, {
-      contract: "3.0",
+      contract: "4.0",
       anything: ["at all"],
     });
     expect(read).toEqual({
       status: "not-ready",
-      documentVersion: "3.0",
+      documentVersion: "4.0",
       readerVersion: CONTRACT_VERSION,
     });
   });
@@ -155,11 +155,11 @@ describe("the README", () => {
 describe("where a SARIF document names its contract", () => {
   const run = { version: "2.1.0", runs: [] };
   it.each([
-    ["in the old place", { contract: "2.5" }, "ok"],
-    ["in the new place", { properties: { contract: "2.6" } }, "ok"],
+    ["in the old place", { contract: "2.5" }, "not-ready"],
+    ["in the new place", { properties: { contract: "3.0" } }, "ok"],
     ["in both", { contract: "2.5", properties: { contract: "2.6" } }, "error"],
     ["in neither", {}, "error"],
-    ["at the top after it moved", { contract: "2.6" }, "error"],
+    ["at the top after it moved", { contract: "3.0" }, "error"],
   ])("%s", (_, names, status) => {
     expect(parse(SarifDocument, { ...run, ...names }).status).toBe(status);
   });

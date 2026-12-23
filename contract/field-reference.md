@@ -1,6 +1,6 @@
-# The contract's field reference, v2
+# The contract's field reference, v3
 
-The fields of contract 2, written from the schemas under `internal/host/assets/contract/schema/v2/` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost.
+The fields of contract 3, written from the schemas under `internal/host/assets/contract/schema/v3/` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost.
 
 ## document-bundle
 

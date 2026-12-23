@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  Two rules that give one entry of a tool options under the same keys, with members of different names, are no conflict: the entry holds them joined.
+time: 2026-12-23T21:00:00Z

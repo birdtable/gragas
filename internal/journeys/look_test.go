@@ -58,7 +58,7 @@ func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 		schema   float64
 		contract string
 	}{
-		{"version", []string{"version", "--json"}, 0, 0, "2.6"},
+		{"version", []string{"version", "--json"}, 0, 0, "3.0"},
 		{"init", []string{"init", "--json"}, 4, 2, ""},
 		{"mistyped", []string{"chek", "--json"}, 2, 2, ""},
 	} {

@@ -36,8 +36,9 @@ func planAsk(t *testing.T, root model.Root, rs coreapi.Releases) coreapi.Release
 // inputs.
 func TestAFirstReleaseIsPlannedWithTheVersionIdentityDeclares(t *testing.T) {
 	t.Parallel()
-	p, root := fixtureWorldIn(t, "repo", unblocked(t, nil), porttest.Repo{})
-	ask := planAsk(t, root, coreapi.Releases{Contracts: p.Schema})
+	w, root := releasableWorld(t, "repo", unblocked(t, nil), porttest.Repo{})
+	p := w.Ports()
+	ask := checkersAsk(t, root, coreapi.Releases{Contracts: p.Schema})
 	got, err := coreapi.PlanRelease(t.Context(), p, ask)
 	if err != nil {
 		t.Fatalf("PlanRelease of the base fixture: %v", err)
@@ -79,8 +80,9 @@ func sameFiles(a, b []model.File) bool {
 // block it, so neither binding ships, and the release is refused over it.
 func TestAPlanOfABlockedEntryIsRefused(t *testing.T) {
 	t.Parallel()
-	p, root := fixtureWorldIn(t, "repo", noMaps(), porttest.Repo{})
-	got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
+	w, root := releasableWorld(t, "repo", noMaps(), porttest.Repo{})
+	p := w.Ports()
+	got, err := coreapi.PlanRelease(t.Context(), p, checkersAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 	if err != nil {
 		t.Fatalf("PlanRelease: %v", err)
 	}
@@ -96,8 +98,9 @@ func TestAPlanOfABlockedEntryIsRefused(t *testing.T) {
 // no project can settle.
 func TestAPlanOfASettledConflictIsRefused(t *testing.T) {
 	t.Parallel()
-	p, root := fixtureWorldIn(t, "repo", settledFixture(t), porttest.Repo{})
-	got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
+	w, root := releasableWorld(t, "repo", settledFixture(t), porttest.Repo{})
+	p := w.Ports()
+	got, err := coreapi.PlanRelease(t.Context(), p, checkersAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 	if err != nil {
 		t.Fatalf("PlanRelease: %v", err)
 	}
@@ -141,8 +144,9 @@ func settledFixture(t *testing.T) map[string]string {
 func TestAPlanOfUnreviewedCheckerCodeIsRefusedNotFailed(t *testing.T) {
 	t.Parallel()
 	more := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
-	p, root := fixtureWorldIn(t, "repo", unblocked(t, more), porttest.Repo{})
-	got, err := coreapi.PlanRelease(t.Context(), p, planAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
+	w, root := releasableWorld(t, "repo", unblocked(t, more), porttest.Repo{})
+	p := w.Ports()
+	got, err := coreapi.PlanRelease(t.Context(), p, checkersAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 	if err != nil {
 		t.Fatalf("PlanRelease: %v", err)
 	}

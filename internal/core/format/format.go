@@ -172,20 +172,23 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 // named file, which the caller takes from the contract context's TableFiles
 // for the rulebook table (this context does not name the tables, arch.ports.6).
 // Nothing reads a row to find the folder. The same folders are skipped and the
+// same errors answered as Find. A rulebook kept in rulebook.json is found with the
+// tables' book by one depth rule, and both in one folder are two books.
 // same errors answered as Find.
 func FindTables(tree port.Tree, root model.Root, file string) (string, error) {
 	if file == "" || strings.Contains(file, "/") {
 		return "", fmt.Errorf("the rulebook's table file %q is not a file name", file)
 	}
-	dir, err := findFolder(tree, root, file)
-	if errors.Is(err, ErrNoBook) && file == "rulebook.jsonl" {
-		return findFolder(tree, root, RulebookFile)
+	names := []string{file}
+	if file == "rulebook.jsonl" {
+		names = append(names, RulebookFile)
 	}
-	return dir, err
+	return findFolder(tree, root, names...)
 }
 
-// findFolder is the folder, relative to root, of the one file named name.
-func findFolder(tree port.Tree, root model.Root, name string) (string, error) {
+// findFolder is the folder, relative to root, of the one file that bears one of
+// names.
+func findFolder(tree port.Tree, root model.Root, names ...string) (string, error) {
 	entries, err := tree.List(root, "", model.Every)
 	if err != nil {
 		return "", fmt.Errorf("list the repository: %w", err)
@@ -193,7 +196,7 @@ func findFolder(tree port.Tree, root model.Root, name string) (string, error) {
 	var found []string
 	depth := 0
 	for _, e := range entries {
-		if e.Dir || path.Base(e.Path) != name || skipped(e.Path) {
+		if e.Dir || !slices.Contains(names, path.Base(e.Path)) || skipped(e.Path) {
 			continue
 		}
 		d := strings.Count(e.Path, "/")

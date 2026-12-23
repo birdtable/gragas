@@ -9,7 +9,7 @@ import "testing"
 func TestAReportRowWithoutAProjectIsRefusedAtLoad(t *testing.T) {
 	t.Parallel()
 	tb := tableNamed(t, "reports")
-	body := `{"contract":"2.0"}`
+	body := `{"contract":"3.0"}`
 	if got := loaded(tb, []row{{"project": "alpha", "body": body}, {"project": "beta", "body": body}}); got != "" {
 		t.Fatalf("two named reports were refused: %s", got)
 	}

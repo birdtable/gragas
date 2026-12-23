@@ -16,7 +16,7 @@ func unlockedInit(t *testing.T, more map[string]string, args ...string) *journal
 	t.Helper()
 	_, hash := releasedInit(t, nil)
 	j, _ := releasedInit(t, more, args...)
-	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{"bundle.json": "{}\n"})
+	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{rulebookFile: releaseFile("{}\n")})
 	j.sc.out.Seed(".", map[string]string{pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
 		`","tags":["part:base","kind:go"],"version":"1.0.0"}` + "\n"})
 	return j

@@ -5,12 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -91,7 +88,7 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return model.Plan{}, fmt.Errorf("%s could not be read: %w", format.AttributesFile, err)
 		}
-		held, contrary := format.WithByteHeld(format.WithHistoryUnion(attrs), slices.Sorted(maps.Values(contract.TableFiles())))
+		held, contrary := format.WithByteHeld(format.WithHistoryUnion(attrs), format.ByteTables())
 		want = append(want, model.Target{Path: format.AttributesFile, Data: held})
 		targets = nil
 		for _, t := range want {

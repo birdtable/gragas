@@ -145,6 +145,9 @@ func TestATrialRuleNeverLowersAnActiveCheck(t *testing.T) {
 				func(string) ([]model.TargetType, bool) {
 					return []model.TargetType{model.TargetSource, model.TargetConfig}, true
 				})
+			for i := range got["lint-a"] {
+				got["lint-a"][i].Bound = nil // TestExplainOfAJoinedEntry holds these
+			}
 			if !reflect.DeepEqual(got["lint-a"], c.want) {
 				t.Errorf("entries = %+v, want %+v", got["lint-a"], c.want)
 			}

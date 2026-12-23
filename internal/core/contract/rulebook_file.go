@@ -5,10 +5,12 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-sql/ddl"
+
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // rulebookLists are the keys of rulebook.json that hold lists and objects.
-var rulebookLists = []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "guides", "layers", "parts", "waivers"}
+var rulebookLists = []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "tested_adapters", "guides", "layers", "parts", "waivers"}
 
 // RulebookFile is the table rulebook.json is read into, one row: a column for
 // each column of rulebook under its own name, and one for each list. It is not
@@ -30,6 +32,22 @@ func rulebookKeys() []ddl.Column {
 			continue
 		}
 		out = append(out, ddl.Column{Name: c.Name, Type: c.Type, Nullable: c.Name != "name"})
+	}
+	return out
+}
+
+// RulebookFileChecks refuse a key too many in a row of what a rulebook was
+// tested on: a fill takes the two keys it knows and would drop the rest. A row
+// short of one is refused by the column it leaves empty.
+func RulebookFileChecks() []port.TableCheck {
+	var out []port.TableCheck
+	for _, l := range []struct{ list, id string }{{"tested_tools", "tool_id"}, {"tested_plugins", "name"}, {"tested_adapters", "name"}} {
+		out = append(out, port.TableCheck{
+			Name:    "a row of " + l.list + " holds " + l.id + " and version and no more",
+			Comment: "A key the load does not read would be lost without a word, and dropped by the next release.",
+			Query: "SELECT k FROM (SELECT unnest(json_keys(v)) AS k FROM (SELECT unnest(from_json(" + l.list +
+				", '[\"json\"]')) AS v FROM rulebook_file)) WHERE k NOT IN ('" + l.id + "', 'version') ORDER BY k;",
+		})
 	}
 	return out
 }
@@ -69,6 +87,7 @@ func FillRulebookFile() []string {
 		"INSERT INTO rulebook_imports (other_rulebook, version, source, content_hash, takes) SELECT v->>'$.other_rulebook', v->>'$.version', v->>'$.source', v->>'$.content_hash', from_json(v->'$.takes', '[\"VARCHAR\"]') FROM " + each("imports"),
 		"INSERT INTO tested_tools (tool_id, version) SELECT v->>'$.tool_id', v->>'$.version' FROM " + each("tested_tools"),
 		"INSERT INTO tested_plugins (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_plugins"),
+		"INSERT INTO tested_adapters (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_adapters"),
 		"INSERT INTO documents (document_id, source_id, title) SELECT v->>'$.part', v->>'$.source_id', v->>'$.title' FROM " + each("guides"),
 		"INSERT INTO document_tags (document_id, tag_id) SELECT v->>'$.part', unnest(from_json(v->'$.tags', '[\"VARCHAR\"]')) FROM " + each("guides"),
 		guideSections,

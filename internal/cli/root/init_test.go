@@ -75,7 +75,7 @@ func TestInitApplyWritesTheRulebook(t *testing.T) {
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("exit %d, word %q; want done", code, j.sc.closing())
 	}
-	for _, p := range []string{"rulebook.jsonl", "tags.jsonl", "history.jsonl"} {
+	for _, p := range []string{"rulebook.json", "tags.jsonl", "history.jsonl"} {
 		if !j.has(p) {
 			t.Errorf("%s was not written", p)
 		}

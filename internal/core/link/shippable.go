@@ -67,6 +67,29 @@ type Entry struct {
 	Rules   []model.RuleID
 	Trial   bool
 	Binding model.Binding
+	// Bound is each binding behind the entry, as its rule holds it: Binding's
+	// options are all of theirs joined, so none of them need be Binding.
+	Bound []Bound
+}
+
+// A Bound is one rule's binding.
+type Bound struct {
+	Rule    model.RuleID
+	Binding model.Binding
+}
+
+// ShippedRows is each binding behind the entries, shipped in file, in the
+// order of the entries and in each by rule.
+func ShippedRows(entries []Entry, file string) []Shipped {
+	var out []Shipped
+	for _, e := range entries {
+		bound := slices.Clone(e.Bound)
+		slices.SortStableFunc(bound, func(a, b Bound) int { return canon.Compare(string(a.Rule), string(b.Rule)) })
+		for _, b := range bound {
+			out = append(out, Shipped{Rule: b.Rule, Binding: b.Binding, File: file})
+		}
+	}
+	return out
 }
 
 // Shippable is, by tool, the entries of the book that ship to the tools wanted
@@ -78,8 +101,8 @@ type Entry struct {
 // and target in canon order; the first of a key at a target is its entry, and
 // each later one adds its rule. So a plugin is given each key at a target once,
 // the entries in canon order of key, and never chooses between two statements
-// of one key, and a trial rule neither lowers an active rule's entry nor takes
-// its place. targets answers the targets a tool serves, and whether any plugin
+// of one key. Its options are those of the bindings joined (JoinOptions), and
+// a trial rule neither lowers an active rule's entry nor takes its place. targets answers the targets a tool serves, and whether any plugin
 // holds it. The notes are those of the bindings that do not ship.
 func Shippable(book model.Book, chain model.Chain, wanted func(tool string) bool, targets func(tool string) ([]model.TargetType, bool)) (map[string][]Entry, []string) {
 	by, notes := gather(book, chain, wanted, "plugin", targets)
@@ -88,15 +111,20 @@ func Shippable(book model.Book, chain model.Chain, wanted func(tool string) bool
 		cs := by[tool]
 		sortCandidates(cs)
 		at := map[[2]string]int{}
+		var options [][]map[string]any // of the bindings of each entry
 		for _, c := range cs {
 			k := [2]string{c.b.Key, string(c.b.Target)}
 			if i, ok := at[k]; ok {
 				out[tool][i].Rules = append(out[tool][i].Rules, c.rule)
+				options[i] = append(options[i], takingOptions(c.b)...)
+				out[tool][i].Bound = append(out[tool][i].Bound, Bound{c.rule, c.b})
 				continue
 			}
 			at[k] = len(out[tool])
-			out[tool] = append(out[tool], Entry{Rules: []model.RuleID{c.rule}, Trial: c.trial, Binding: c.b})
+			out[tool] = append(out[tool], Entry{Rules: []model.RuleID{c.rule}, Trial: c.trial, Binding: c.b, Bound: []Bound{{c.rule, c.b}}})
+			options = append(options, takingOptions(c.b))
 		}
+		joinShipped(out[tool], options, slices.Contains(book.Identity.HandWrittenPresets, tool))
 		for i := range out[tool] {
 			slices.SortFunc(out[tool][i].Rules, func(a, b model.RuleID) int { return canon.Compare(string(a), string(b)) })
 		}

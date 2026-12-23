@@ -60,6 +60,7 @@ func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 	}
 	commit()
 	must("init", "--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply")
+	firstRuleFile(t, dir)
 	must("rule", "new", "--concern", "base.general", "--statement", "Say why.", "--strength", "must", "--apply")
 	commit()
 

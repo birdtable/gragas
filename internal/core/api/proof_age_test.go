@@ -153,15 +153,16 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 // releasePlanOf is the plan of a release of pw's book.
 func releasePlanOf(t *testing.T, pw proveWorld) coreapi.ReleasePlan {
 	t.Helper()
-	pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json", "v2/document-bundle.schema.json", "v2/document-changelog.schema.json")...)
+	pw.w.SeedSchemas(append(allSchemas(), "v3/document-grid.schema.json", "v3/document-bundle.schema.json", "v3/document-changelog.schema.json")...)
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for file, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v2", file)] = body
+		assets[path.Join(contract.SchemaDir, "v3", file)] = body
 	}
 	pw.w.SeedAssets(assets)
 	// a release copies the plugin, so it is read as the lock holds it
 	ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}
 	pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
+	keptAsTables(t, pw.w, pw.root)
 	got, err := coreapi.PlanRelease(t.Context(), pw.ports, planAsk(t, pw.root, coreapi.Releases{Contracts: pw.ports.Schema}))
 	if err != nil {
 		t.Fatal(err)
@@ -230,10 +231,10 @@ func TestAReleaseGivesNoPassRateOverAPartGrid(t *testing.T) {
 // explainProved is go.errors.1 as explain reads it in pw's rulebook.
 func explainProved(t *testing.T, pw proveWorld) model.Explained {
 	t.Helper()
-	pw.w.SeedSchemas(append(allSchemas(), "v2/document-grid.schema.json")...)
+	pw.w.SeedSchemas(append(allSchemas(), "v3/document-grid.schema.json")...)
 	assets := map[string]string{}
 	for file, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v2", file)] = body
+		assets[path.Join(contract.SchemaDir, "v3", file)] = body
 	}
 	pw.w.SeedAssets(assets)
 	got, err := coreapi.ExplainRule(t.Context(), pw.ports, pw.root, "go.errors.1", coreapi.ExplainAsk{Contracts: pw.ports.Schema})

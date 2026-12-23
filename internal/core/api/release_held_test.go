@@ -22,7 +22,7 @@ var errNoStore = errors.New("no store")
 // Planted: pinnedBook without heldTree loads all three.
 func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 	t.Parallel()
-	const table = `{"contract":2,"name":"example","version":"1.1.0"}` + "\n"
+	const table = `{"contract":3,"name":"example","version":"1.1.0"}` + "\n"
 	for name, c := range map[string]struct {
 		folder bool
 		alter  func(files map[string]string)

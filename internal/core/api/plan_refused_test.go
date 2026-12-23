@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/core/format"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -57,10 +58,10 @@ func parted(t *testing.T) (upProject, string) {
 	t.Helper()
 	tree := upRelease(t, "1.0.0")
 	const partless = "\"layers\": [],\n    \"parts\": []"
-	if !strings.Contains(tree[coreapi.BundlePath], partless) {
+	if !strings.Contains(tree[format.RulebookFile], partless) {
 		t.Fatal("the stand-in bundle has a part now: pin that one")
 	}
-	tree[coreapi.BundlePath] = strings.Replace(tree[coreapi.BundlePath], partless,
+	tree[format.RulebookFile] = strings.Replace(tree[format.RulebookFile], partless,
 		`"layers": [{"name": "Base", "order": 1, "slug": "bases"}],
     "parts": [{"concerns": [], "layer": "bases", "name": "Base", "order": 1, "slug": "base"}]`, 1)
 	sum := porttest.TreeSum(tree)
@@ -112,7 +113,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 		onFault        model.Word // how a disk that fails ends it, failed when ""
 		change         func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error)
 	}{
-		{name: "switch", at: coreapi.BundlePath, next: holdThePin,
+		{name: "switch", at: format.RulebookFile, next: holdThePin,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				w, _, toHash := switchWorld(t, "fixture-parent", "globex", true)
@@ -123,7 +124,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 					Start: switchRepo, PinFile: pinFile, Rulebook: "globex", Source: switchTarget, Version: "0.9.0", ContentHash: toHash,
 					Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: p.Schema}}})
 			}},
-		{name: "upgrade", at: coreapi.BundlePath, onFault: model.NotReady, next: "put .gragas/lock.json back as it was committed",
+		{name: "upgrade", at: format.RulebookFile, onFault: model.NotReady, next: "put .gragas/lock.json back as it was committed",
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.0.0", lock: "1.0.0", run: "run-1"}
@@ -142,7 +143,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				p.Tree = over(p.Tree)
 				return coreapi.PresetProject(t.Context(), p, model.ChangeAsk{Command: "gragas preset", Applies: "gragas preset --apply", Who: testWho, Run: "run-1"}, upRepo, pinFile, ask)
 			}},
-		{name: "waive", at: coreapi.BundlePath, next: holdThePin,
+		{name: "waive", at: format.RulebookFile, next: holdThePin,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u, sum := parted(t)
@@ -152,7 +153,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				p.Tree = over(p.Tree)
 				return waiving(t, p, ask)
 			}},
-		{name: "baseline", at: coreapi.BundlePath, next: holdThePin,
+		{name: "baseline", at: format.RulebookFile, next: holdThePin,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u, sum := parted(t)
@@ -243,7 +244,7 @@ func TestAReleaseRefusedAtTheFirstReadIsRefused(t *testing.T) {
 			w, _, ask := u.world(t)
 			fetchedInto(t, w, sum)
 			p := w.Ports()
-			tree := &laterRead{Tree: p.Tree, at: coreapi.BundlePath}
+			tree := &laterRead{Tree: p.Tree, at: format.RulebookFile}
 			tree.armed.Store(true) // the bundle changes after the release is held to its hash
 			p.Tree = tree
 			r, err := ends(t, p, ask)
@@ -261,7 +262,7 @@ func TestAReleaseRefusedAtTheFirstReadIsRefused(t *testing.T) {
 			fetchedInto(t, w, sum)
 			p := w.Ports()
 			fault := errors.New("input/output error")
-			tree := &laterRead{Tree: p.Tree, at: coreapi.BundlePath, fault: fault}
+			tree := &laterRead{Tree: p.Tree, at: format.RulebookFile, fault: fault}
 			tree.armed.Store(true)
 			p.Tree = tree
 			r, err := ends(t, p, ask)

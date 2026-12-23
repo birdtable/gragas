@@ -42,7 +42,7 @@ func TestAFileWithASecondNameIsHeldAndOneBehindALinkIsRefused(t *testing.T) {
 	t.Parallel()
 	const cache = "/cache/releases"
 	files := map[string]string{
-		RulebookTable:          `{"contract":2,"name":"example","version":"1.2.3"}` + "\n",
+		RulebookTable:          `{"contract":3,"name":"example","version":"1.2.3"}` + "\n",
 		"go/errors/rules.yaml": "rules: []\n",
 		"rulebook.yaml":        "rules: []\n",
 	}

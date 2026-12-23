@@ -14,7 +14,7 @@ import (
 // document that is one value of the shape.
 func pathShapes(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	common, err := disk{}.Read(path.Join(contractRoot, "v2/common.schema.json"))
+	common, err := disk{}.Read(path.Join(contractRoot, "v3/common.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
