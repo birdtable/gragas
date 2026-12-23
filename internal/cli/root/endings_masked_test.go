@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 )
@@ -90,5 +91,26 @@ func TestAnEndingHidesAPathTakenOutOfItsError(t *testing.T) {
 	got := (&session{p: j.p}).masked(ending{what: coreapi.Reason(err), next: name, said: name, steps: []string{name}})
 	if all := got.what + got.next + got.said + strings.Join(got.steps, ""); strings.Contains(all, name) {
 		t.Errorf("ending = %+v", got)
+	}
+}
+
+// TestAnEndingThatRefusesTheNamesPathIsSaidAsItIs: a names file's path the
+// settings did not take names no list to mask with, and the refusal of it,
+// which holds no part of the path, is the ending. Any other ending of such a
+// run still says only why the list was not used.
+func TestAnEndingThatRefusesTheNamesPathIsSaidAsItIs(t *testing.T) {
+	t.Parallel()
+	j := newJournal(t, nil, "check")
+	j.p.Config.NamesFile = "zebra/list.txt"
+	s := &session{p: j.p}
+	refusal := config.NamesPathRefusal("zebra/list.txt")
+	if refusal == "" {
+		t.Fatal("the path is taken")
+	}
+	if got := s.masked(ending{what: refusal, next: "unset it"}); got.what != refusal || got.next != "unset it" {
+		t.Errorf("the refusal ends %+v", got)
+	}
+	if got := s.masked(ending{what: "zorbquux", next: "zorbquux"}); got.what == "zorbquux" || got.next != "" {
+		t.Errorf("another ending is %+v", got)
 	}
 }

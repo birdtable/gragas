@@ -241,6 +241,15 @@ func Load(getenv func(string) string, flag string, read func(path string, mounts
 	return c, nil
 }
 
+// NamesPathRefusal is what Load says of a names file's path it does not take,
+// "" for one it takes and for none. It holds no part of the path.
+func NamesPathRefusal(path string) string {
+	if why := uncleanNames(path); path != "" && why != "" {
+		return NamesFileVar + " " + why
+	}
+	return ""
+}
+
 // fromEnv is the Problem of what the environment set, before any file is
 // read: a home that is not an absolute, clean path, or a names file, base
 // ref or shell of its own that is not one gragas takes; nil when there is
