@@ -50,6 +50,7 @@ func lockedPackaged(tree port.Tree, in placedProject, from pinnedRelease, m plug
 	}
 	name, err := atRelease(tree, in.root, &from).packageName(*m.Locate.Npm)
 	if err != nil {
+		out.absent = append(out.absent, m.Tool+": the release's package has no name to be looked for by, so what it installs was not held to the release")
 		return false
 	}
 	dir := path.Join(*m.ResolveFrom, name, presetsDir, m.Tool)

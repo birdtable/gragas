@@ -97,20 +97,26 @@ func TestCheckTakesAToolsWayFromTheLock(t *testing.T) {
 	}
 	locked := []model.LockFile{{Path: placedAt, Digest: digest.Prefixed([]byte("rules\n"))}}
 	for name, c := range map[string]struct {
+		noName        bool
 		installed     string
 		lock          []model.LockFile
 		packaged      bool
 		absent, found int
 	}{
-		"no install, the lock holds no placed file":   {"", nil, true, 1, 0},
-		"installed after an upgrade placed the files": {"rules\n", locked, false, 0, 0},
-		"a changed file in the package":               {"other\n", nil, true, 0, 1},
+		"no install, the lock holds no placed file":   {false, "", nil, true, 1, 0},
+		"installed after an upgrade placed the files": {false, "rules\n", locked, false, 0, 0},
+		"a changed file in the package":               {false, "other\n", nil, true, 0, 1},
+		"a release whose package has no name is said": {true, "", nil, false, 1, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
-			got := release.Fetched{Root: w.Seed("/releases/1.0.0", released)}
-			for path, data := range released {
+			files := maps.Clone(released)
+			if c.noName {
+				files["package.json"] = `{"version": "1.0.0"}`
+			}
+			got := release.Fetched{Root: w.Seed("/releases/1.0.0", files)}
+			for path, data := range files {
 				got.List.Files = append(got.List.Files, release.Entry{Path: path, Digest: digest.Hex([]byte(data))})
 			}
 			project := map[string]string{"go.mod": "module m\n"}
