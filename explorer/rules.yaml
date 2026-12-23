@@ -22,12 +22,14 @@ rules:
     check: explorer/packages/core/parts/status-mark/status-mark.test.tsx
   - id: web.accessibility.5
     status: active
-    # Held over pages at rest (packages/standalone/test/keyboard-sweep.test.tsx).
-    # Not held: open dialogs and panels are not swept.
+    # Held over pages at rest and over everything a press opens
+    # (packages/standalone/test/keyboard-sweep.test.tsx). Not held: motion a
+    # script draws itself (a smooth scroll it asks for, a frame loop).
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.accessibility.6
     status: active
-    # Zoom is held by packages/standalone/test/page.test.ts.
+    # Zoom is held by packages/standalone/test/page.test.ts. Raised spacing is
+    # drawn over every page and over everything a press opens.
     check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.7
     status: proposed

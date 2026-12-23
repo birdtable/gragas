@@ -3,15 +3,16 @@
 // accessibility engine with the whole page's rules on. What it finds is held
 // against explorer/accessibility-known.yaml, which only shrinks. The stories
 // cover each view's other states (core/views/stories.test.tsx). The same
-// pages are then drawn with their text spacing raised, where nothing may cut
-// its text off (web.accessibility.6; zoom is page.test.ts's).
+// pages, and everything a press opens on them (overlays.ts), are then drawn with
+// their text spacing raised, where nothing may cut its text off
+// (web.accessibility.6; zoom is page.test.ts's).
 // Holds web.accessibility.1.
 import { load } from "js-yaml";
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 import { rootIn } from "../../core/test/root.ts";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import {
   onTestFinished,
   afterAll,
@@ -30,14 +31,8 @@ import { viewIds } from "../src/views.ts";
 import { measured, weighed } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
 import { HereUnavailablePage } from "../src/here-absent.tsx";
-import {
-  addresses,
-  close,
-  draw,
-  open,
-  views,
-  type View,
-} from "./open-view.tsx";
+import { addresses, close, draw, open, views } from "./open-view.tsx";
+import { overlays, reveal } from "./overlays.ts";
 
 const widths = widthsOf("axe-sweep");
 
@@ -224,58 +219,6 @@ const controlled = (rule: string, element: Element): boolean =>
   rule === "aria-valid-attr-value" &&
   document.getElementById(element.getAttribute("aria-controls") ?? "") !== null;
 
-/** Clicks what the selector names, once it is drawn. */
-async function click(selector: string): Promise<void> {
-  await expect
-    .poll(() => document.querySelector(selector), { timeout: 10_000 })
-    .not.toBe(null);
-  const control = document.querySelector(selector);
-  if (control !== null) await userEvent.click(control);
-}
-
-const sheetTrigger = "[data-part='filter-sheet'] > [data-region='trigger']";
-const sheet = "[data-part='filter-sheet'][data-region='sheet']";
-
-/** Every overlay a full page opens: what is pressed, and what then shows. The
- * sheet's trigger is drawn only at the narrow width, the bar's facets only at
- * the wide one. */
-const overlays: readonly Readonly<{
-  name: string;
-  view: View;
-  width: number;
-  press: readonly string[];
-  shows: string;
-}>[] = [
-  {
-    name: "a facet's list",
-    view: "rules",
-    width: sizes.wide,
-    press: [".gr-facet-trigger"],
-    shows: ".gr-facet-popup",
-  },
-  {
-    name: "a facet's list in the sheet",
-    view: "rules",
-    width: sizes.phone,
-    press: [sheetTrigger, `${sheet} .gr-facet-trigger`],
-    shows: ".gr-facet-popup",
-  },
-  ...(["rules", "standing", "tools"] as const).map((view) => ({
-    name: "the filter sheet",
-    view,
-    width: sizes.phone,
-    press: [sheetTrigger],
-    shows: sheet,
-  })),
-  ...widths.map((width) => ({
-    name: "a tool's panel",
-    view: "tools" as const,
-    width,
-    press: ["[data-region='tools'] tbody button"],
-    shows: "[data-part='side-panel']",
-  })),
-];
-
 describe("the sweep with an overlay open", () => {
   beforeAll(() => {
     // Base UI waits a frame for an exit animation neither has (journey.test.tsx).
@@ -285,30 +228,30 @@ describe("the sweep with an overlay open", () => {
     Reflect.deleteProperty(globalThis, "BASE_UI_ANIMATIONS_DISABLED");
   });
 
-  for (const { name, view, width, press, shows } of overlays) {
+  for (const overlay of overlays) {
+    const { name, view } = overlay;
     for (const theme of schemes) {
-      test(`${view} with ${name} in ${theme} at ${String(width)}`, async () => {
-        await page.viewport(width, 900);
-        document.documentElement.dataset["theme"] = theme;
-        await open(view);
-        for (const selector of press) await click(selector);
-        await expect
-          .poll(() => document.querySelector(shows), { timeout: 10_000 })
-          .not.toBe(null);
-        const settled: Settled = (rule, element) =>
-          measured(rule, element) || controlled(rule, element);
-        let found = await findings("page", settled);
-        // Behind a modal dialog the engine cannot tell whether a hidden
-        // control is still reached: Tab is pressed to decide it (trapped.ts).
-        if (found.includes("aria-hidden-focus (incomplete)")) {
-          const kept = await trapped();
-          found = await findings(
-            "page",
-            (rule, element) => settled(rule, element) || kept(rule, element),
-          );
-        }
-        expect(found).toEqual([]);
-      });
+      for (const width of overlay.widths) {
+        test(`${view} with ${name} in ${theme} at ${String(width)}`, async () => {
+          await page.viewport(width, 900);
+          document.documentElement.dataset["theme"] = theme;
+          await open(view);
+          await reveal(overlay);
+          const settled: Settled = (rule, element) =>
+            measured(rule, element) || controlled(rule, element);
+          let found = await findings("page", settled);
+          // Behind a modal dialog the engine cannot tell whether a hidden
+          // control is still reached: Tab is pressed to decide it (trapped.ts).
+          if (found.includes("aria-hidden-focus (incomplete)")) {
+            const kept = await trapped();
+            found = await findings(
+              "page",
+              (rule, element) => settled(rule, element) || kept(rule, element),
+            );
+          }
+          expect(found).toEqual([]);
+        });
+      }
     }
   }
 });
@@ -360,6 +303,12 @@ function clipped(): string[] {
 }
 
 describe("raised text spacing", () => {
+  beforeAll(() => {
+    Reflect.set(globalThis, "BASE_UI_ANIMATIONS_DISABLED", true);
+  });
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, "BASE_UI_ANIMATIONS_DISABLED");
+  });
   let sheet: HTMLStyleElement | undefined;
   afterEach(() => {
     sheet?.remove();
@@ -376,6 +325,18 @@ describe("raised text spacing", () => {
       test(`${view} at ${String(width)} cuts no text off`, async () => {
         await page.viewport(width, 900);
         await open(view);
+        raise();
+        expect(clipped()).toEqual([]);
+      });
+    }
+  }
+
+  for (const overlay of overlays) {
+    for (const width of overlay.widths) {
+      test(`${overlay.view} with ${overlay.name} at ${String(width)} cuts no text off`, async () => {
+        await page.viewport(width, 900);
+        await open(overlay.view);
+        await reveal(overlay);
         raise();
         expect(clipped()).toEqual([]);
       });

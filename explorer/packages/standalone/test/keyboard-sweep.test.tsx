@@ -2,8 +2,9 @@
 // and dark at 1440 (the matrix's cut): Tab reaches every control the page draws, in the document's
 // order, and goes on past the last, each stop draws the one focus ring, and
 // nothing lies over the control that has focus. Then, with reduced motion asked
-// for, nothing on any view animates or moves (web.accessibility.5). What opens
-// and activates is the journeys' and the parts' tests.
+// for, nothing on any view, at rest or with what a press opens (overlays.ts),
+// animates or moves (web.accessibility.5). What opens and activates is the
+// journeys' and the parts' tests.
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
@@ -21,6 +22,7 @@ import {
 import { cells, sizes, widthsOf } from "../../core/test/matrix.ts";
 import { tab } from "../../core/test/tab.ts";
 import { close, open, views } from "./open-view.tsx";
+import { overlays, reveal } from "./overlays.ts";
 
 // WebKit on Windows passes over links with Tab, with Alt held too (run
 // 51123107415), so no walk can be made there. Chromium on Windows and WebKit on
@@ -272,6 +274,28 @@ describe("with reduced motion", () => {
         expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(
           true,
         );
+        expect(moving()).toEqual([]);
+      });
+    }
+  }
+});
+
+// What a press opens holds still too. No animation is switched off for the
+// test here: one the page really runs is what is looked for.
+describe("an open overlay with reduced motion", () => {
+  beforeAll(async () => {
+    await commands.reducedMotion(true);
+  });
+  afterAll(async () => {
+    await commands.reducedMotion(false);
+  });
+
+  for (const overlay of overlays) {
+    for (const width of overlay.widths) {
+      test(`${overlay.view} with ${overlay.name} at ${String(width)} holds still`, async () => {
+        await page.viewport(width, 900);
+        await open(overlay.view);
+        await reveal(overlay);
         expect(moving()).toEqual([]);
       });
     }
