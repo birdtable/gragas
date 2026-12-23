@@ -355,6 +355,10 @@ func TestASentenceThatQuotesARunnerTurnsNothingOff(t *testing.T) {
 		"a cast":             `spawn("task", name as string)`,
 		"no brackets":        `system "task", name`,
 		"a remark after it":  `run("task", name # the one`,
+		"a Rake block":       `sh "task", name do |ok, res|`,
+		"a Ruby unless":      `system "task", name unless dry`,
+		"a Ruby rescue":      `system "task", name rescue nil`,
+		"a satisfies":        `spawn("task", name satisfies string)`,
 		"one word at an end": `why: "task", too.`,
 	} {
 		if _, why := row(line); why != want {

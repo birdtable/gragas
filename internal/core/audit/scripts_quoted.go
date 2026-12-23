@@ -22,7 +22,8 @@ var (
 func sentence(after string) bool {
 	m := goesOn.FindStringSubmatch(after)
 	return m != nil && !slices.Contains([]string{"await", "new", "typeof", "yield"}, m[1]) &&
-		!slices.Contains([]string{"if", "or", "and", "as", "for"}, m[2])
+		!slices.Contains([]string{"if", "unless", "while", "until", "then", "do", "rescue",
+			"or", "and", "as", "satisfies", "for"}, m[2])
 }
 
 // quoted follows, in a file that is no shell script, a quoted call of a runner:
