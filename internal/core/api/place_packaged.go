@@ -1,0 +1,87 @@
+package coreapi
+
+// A tool that extends an installed build and places files too reads its rules
+// from the release's package where the project installed it, and from the
+// placed files where it did not: a project of another language installs no
+// package, and the release's rules still reach it.
+
+import (
+	"errors"
+	"io/fs"
+	"path"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// placedProject is the project files are placed in: folder, the one that holds
+// .gragas/, from root.
+type placedProject struct {
+	root   model.Root
+	folder string
+}
+
+// mayPackage says m's rules can be read from the release's package or from
+// placed files, whichever the project has.
+func mayPackage(m plugin.Tool) bool {
+	return m.ResolveFrom != nil && m.Locate != nil && m.Locate.Npm != nil && len(m.Place) > 0
+}
+
+// takePackaged says where the project reads the files of m: it notes the
+// folder of the release's package in packaged when the package holds each of
+// them as the release ships it, and is not there to be placed then. A project
+// that keeps settings of its own for the tool has the files placed, since a
+// file in a package takes no merge. Either way a line says which it was.
+func takePackaged(tree port.Tree, in placedProject, from pinnedRelease, m plugin.Tool, out *toPlace) (packaged bool) {
+	note := func(line string) {
+		said := func(say func(string) string) string { return say(m.Tool) + ": " + say(line) }
+		out.notes, out.said = append(out.notes, said(asIs)), append(out.said, said)
+	}
+	placed := "its rules are placed in " + path.Join(".gragas", presetsDir, m.Tool)
+	name, err := atRelease(tree, in.root, &from).packageName(*m.Locate.Npm)
+	if err != nil {
+		note("the release's package has no name to be looked for by, so " + placed)
+		return false
+	}
+	dir := path.Join(*m.ResolveFrom, name, presetsDir, m.Tool)
+	for _, file := range m.Place {
+		data, err := tree.ReadWithin(in.root, path.Join(in.folder, dir, file), release.MaxFile, port.LinkedName)
+		want := digest.Prefix + listedDigest(from.held, path.Join(presetsDir, m.Tool, file))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			note(dir + " does not hold " + file + ", so " + placed)
+		case errors.Is(err, port.ErrOutside):
+			note(dir + " is reached by a link that leads out of the project, so " + placed)
+		case err != nil:
+			note(path.Join(dir, file) + " could not be read, so " + placed)
+		case digest.Prefixed(data) != want:
+			note(path.Join(dir, file) + " is not the release's file, so " + placed)
+		default:
+			continue
+		}
+		return false
+	}
+	if m.Merge != nil {
+		own := path.Join(in.folder, ".gragas", presetsDir, m.Tool, m.Merge.Project)
+		if _, err := tree.Stat(in.root, own); !errors.Is(err, fs.ErrNotExist) {
+			note("the project keeps its own " + m.Merge.Project + ", which a file in a package takes no merge of, so " + placed)
+			return false
+		}
+	}
+	note("its rules are read from " + dir + ", as installed, and none is placed")
+	out.packaged[m.Tool] = dir
+	return true
+}
+
+// wiredFile is the path the setting of tool names file by: in the package's
+// folder where the project reads it there, else where it is placed.
+func wiredFile(packaged map[string]string, tool, file string) string {
+	if dir, ok := packaged[tool]; ok {
+		return path.Join(dir, file)
+	}
+	return project.PlaceFile{Tool: tool, Name: file}.Path()
+}

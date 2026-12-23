@@ -34,15 +34,16 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // placesOf is the files the release got places in a project: those the
 // manifest of each of its tool plugins names in place, as the release ships
 // them at presets/<tool>/<name>. A tool that extends an installed build has
-// none. The manifest is read from the release, held to its list, and judged as
+// none, unless it can read them from either and the project in in has not the
+// release's package. The manifest is read from the release, held to its list, and judged as
 // a plugin opened here is; no module is opened, so nothing of the release runs.
 // Which settings of the project's own merge into one is the manifest's too.
 //
 // A tool the book says is for some parts has its file placed only where parts,
 // the pin's, hold one of them.
-func placesOf(tree port.Tree, from pinnedRelease, parts []string) (toPlace, error) {
+func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, packaged: map[string]string{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -52,7 +53,7 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string) (toPlace, erro
 		if err != nil {
 			return toPlace{}, err
 		}
-		if m == nil || m.Extends {
+		if m == nil || m.Extends && !mayPackage(*m) {
 			continue
 		}
 		if toolUnused(from.book.ToolParts, m.Tool, parts) {
@@ -63,6 +64,9 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string) (toPlace, erro
 		out.settings[m.Tool] = m.Setting
 		if m.Merge != nil {
 			out.merges[m.Tool] = *m.Merge
+		}
+		if m.Extends && takePackaged(tree, in, from, *m, &out) {
+			continue
 		}
 		for _, name := range m.Place {
 			data, err := listedFile(tree, got, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")
@@ -140,7 +144,7 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
 	if len(inWay) == 0 {
-		if len(out.Lines) > 0 {
+		if len(out.Lines) > 0 || len(from.packaged) > 0 {
 			out.Lines, out.Said = append(out.Lines, from.notes...), append(out.Said, from.said...)
 		}
 		for _, in := range from.inputs {

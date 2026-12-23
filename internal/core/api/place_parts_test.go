@@ -45,7 +45,7 @@ func TestAToolsFileIsPlacedOnlyWhereThePinHasOneOfItsParts(t *testing.T) {
 			if c.of != nil {
 				from.book = model.Book{ToolParts: map[string][]string{"standin": c.of}}
 			}
-			out, err := placesOf(w.Ports().Tree, from, c.pin)
+			out, err := placesOf(w.Ports().Tree, from, c.pin, placedProject{})
 			if err != nil {
 				t.Fatal(err)
 			}

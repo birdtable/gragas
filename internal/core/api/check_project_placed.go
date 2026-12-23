@@ -81,7 +81,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	if err == nil {
 		c.book = read.book.Identity
-		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts())
+		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{l.Root, l.Folder})
 	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -38,6 +37,9 @@ type ProjectWiringAsk struct {
 	// Package is the name the release is published under, as a plugin's npm
 	// locate reads it, nil or an error when no release was read.
 	Package func(modelplugin.LocateNpm) (string, error)
+	// Packaged is, by tool, the folder of the release's package the project
+	// reads the tool's files from.
+	Packaged map[string]string
 	// Behind, when set, is told each tool of Tools that runs only behind the
 	// network block, in the order of their names.
 	Behind func(tool string)
@@ -111,7 +113,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.W
 	if err != nil {
 		return nil, err
 	}
-	setting, err := settingLines(tool, m.Setting, ask.Line)
+	setting, err := settingLines(tool, m.Setting, ask.Line, ask.Packaged)
 	if err != nil {
 		return nil, err
 	}
@@ -139,10 +141,10 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.W
 	return out, nil
 }
 
-// settingLines is the line that points tool at its placed file, none when its
-// plugin names no setting.
-func settingLines(tool string, s *modelplugin.Setting, line LineMaker) ([]model.WiringLine, error) {
-	placed := func(file string) string { return project.PlaceFile{Tool: tool, Name: file}.Path() }
+// settingLines is the line that points tool at its file, placed or in the
+// release's package, none when its plugin names no setting.
+func settingLines(tool string, s *modelplugin.Setting, line LineMaker, packaged map[string]string) ([]model.WiringLine, error) {
+	placed := func(file string) string { return wiredFile(packaged, tool, file) }
 	switch {
 	case s == nil:
 		return nil, nil
@@ -206,6 +208,10 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 	ask.Source, ask.Version = f.Source, f.Version
 	if got, err := readRelease(ctx, p, f); err == nil {
 		ask.Package = atRelease(p.Tree, "", &got).packageName
+		// a release whose places cannot be read is what the plan ends on
+		if places, err := placesOf(p.Tree, got, f.Parts, placedProject{root: root}); err == nil {
+			ask.Packaged = places.packaged
+		}
 		ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool {
 			unused := toolUnused(got.book.ToolParts, tool, f.Parts)
 			if unused && ask.Unused != nil {

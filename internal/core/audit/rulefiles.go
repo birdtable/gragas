@@ -161,7 +161,7 @@ func readRuleFiles(ctx context.Context, in Input, c config) (out ruleRead, why s
 	if in.Root != nil {
 		root, base = in.Root, in.Dir
 	}
-	files := ruleFilesOf(root, base, dirs, c.RuleFiles.Ext, &out)
+	files := ruleFilesOf(root, base, dirs, c.RuleFiles.Ext, in.Follow, &out)
 	if out.folders > maxRuleFolders {
 		return out, fmt.Sprintf("%s names more than %d folders to look at", c.File, maxRuleFolders), nil
 	}
@@ -289,8 +289,10 @@ func ruleDirs(c config, out *ruleRead) (dirs []string, why string) {
 }
 
 // ruleFilesOf is the rule files below dirs, each a path from root, in the
-// order of dirs and then by name. base is the folder of the project config.
-func ruleFilesOf(root fs.FS, base string, dirs, ext []string, out *ruleRead) []string {
+// order of dirs and then by name. base is the folder of the project config. A
+// link on the way to a folder of dirs is followed by follow, as a package
+// manager links its packages; one below the folder is not.
+func ruleFilesOf(root fs.FS, base string, dirs, ext []string, follow func(string) (string, error), out *ruleRead) []string {
 	var files []string
 	for _, d := range dirs {
 		if climbsPastAName(d) {
@@ -306,7 +308,11 @@ func ruleFilesOf(root fs.FS, base string, dirs, ext []string, out *ruleRead) []s
 		if out.folders += strings.Count(full, "/") + 1; out.folders > maxRuleFolders {
 			break
 		}
-		if why := plainFolder(root, full); why != "" {
+		full, why := followed(follow, full)
+		if why == "" {
+			why = plainFolder(root, full)
+		}
+		if why != "" {
 			out.unread = append(out.unread, "the folder "+d+" was not read: "+why)
 			continue
 		}
@@ -316,6 +322,19 @@ func ruleFilesOf(root fs.FS, base string, dirs, ext []string, out *ruleRead) []s
 		}
 	}
 	return files
+}
+
+// followed is the folder dir as follow leads to it, and why it cannot be read,
+// "" when it can.
+func followed(follow func(string) (string, error), dir string) (at, why string) {
+	if follow == nil {
+		return dir, ""
+	}
+	at, err := follow(dir)
+	if err != nil {
+		return dir, "the links on the way to it cannot be followed inside the project: " + err.Error()
+	}
+	return at, ""
 }
 
 // climbsPastAName is whether d has a ".." after a name. The system goes
@@ -387,6 +406,9 @@ func walkRules(root fs.FS, dir string, ext, files []string, out *ruleRead) []str
 		// The tool passes over a hidden folder, and reads a hidden file of
 		// its endings.
 		case e.IsDir() && strings.HasPrefix(name, "."):
+		// The tool passes over a link.
+		case e.Type()&fs.ModeSymlink != 0:
+			out.unread = append(out.unread, path.Join(dir, name)+" was not read: it is a link")
 		case e.IsDir():
 			if len(files) <= maxRuleFiles {
 				files = walkRules(root, path.Join(dir, name), ext, files, out)
