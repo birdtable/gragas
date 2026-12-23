@@ -15,11 +15,9 @@ not proposed: plugins and kits: no proof run records their versions yet
 
 Proof findings
 kind           what is wrong, and the fix
-proof failing  go.errors.1: the binding of standin to no-bad: it failed under
-               standin 1.4.2: the tool did not catch the bad example, or caught
-               the good one Fix: mend the binding or the rule's pair until the
-               bad example is caught and the good one passes, then prove it
-               again
+proof not run  go.errors.1: the binding of standin to no-bad: not proven: the
+               rule is proposed, so no tool config holds it Fix: make the rule
+               trial or active, then gragas prove --apply
 
   findings   1 proof finding; 1 case run, 0 cells kept; wrote proof/grid.json
   (run <id>)
