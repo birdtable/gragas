@@ -32,6 +32,9 @@ const leaveWord = "leave-a-process"
 // mayLeave is what a refusal says of a run that may have left a process.
 const mayLeave = "may have left a process running, or gragas could not tell"
 
+// inError is what a refusal says of a run that ended with an error.
+const inError = "ended with an error, so a process of it may still be running"
+
 // canLeave puts the program leave starts in dir, the folder the run is in.
 func canLeave(t *testing.T, dir string) {
 	t.Helper()
@@ -236,10 +239,13 @@ func TestAHeldStepIsGivenItsFolderByItsRealPath(t *testing.T) {
 // TestNoHeldRunIsMadeAfterARunThatMayHaveLeftAProcess: a run of any tool, held
 // or not, however it ended, that may have left a process running refuses each
 // held run after it, naming that tool and no path. A tool that only did not
-// wait for a program it started is such a run.
-// Planted: start that does not ask noneLeft (every row red); record that keeps
-// a counted run alone (the deadline's row red); heldOutcome recording no Left
-// (the row of a held run that was not armed red).
+// wait for a program it started is such a run, and so is one go-proc ended
+// with any error, whatever Left says.
+// Planted: start that does not ask noneLeft (every row red); start that does
+// not keep what Run answered (the rows of a real run red); keep that reads
+// Left alone (every row that says inError, and the two over the cap, red);
+// keep that asks for no Ended beside a refusal, or for no Contained (a row
+// each red).
 func TestNoHeldRunIsMadeAfterARunThatMayHaveLeftAProcess(t *testing.T) {
 	t.Parallel()
 	ended := func(name string, res proc.Result, why error) func(*testing.T, port.StepRunner, *tool.Tool, plugin.Scope) {
@@ -247,6 +253,16 @@ func TestNoHeldRunIsMadeAfterARunThatMayHaveLeftAProcess(t *testing.T) {
 			t.Helper()
 			_, _ = tool.OutcomeOf(tl, t.Context(), name, 0, res, why)
 		}
+	}
+	cancelled := func(t *testing.T, _ port.StepRunner, tl *tool.Tool, _ plugin.Scope) {
+		t.Helper()
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		_, _ = tool.OutcomeOf(tl, ctx, "lint-b", 0, proc.Result{Code: -1}, errors.Join(context.Canceled, proc.Ended{Why: proc.WhyCancelled}))
+	}
+	contained := func(t *testing.T, _ port.StepRunner, tl *tool.Tool, _ plugin.Scope) {
+		t.Helper()
+		tool.Keep(tl, "lint-b", proc.Limits{Contained: true}, proc.Result{}, proc.ErrRefused)
 	}
 	held := func(mode string) func(*testing.T, port.StepRunner, *tool.Tool, plugin.Scope) {
 		return func(t *testing.T, r port.StepRunner, _ *tool.Tool, s plugin.Scope) {
@@ -257,16 +273,27 @@ func TestNoHeldRunIsMadeAfterARunThatMayHaveLeftAProcess(t *testing.T) {
 		}
 	}
 	for claim, c := range map[string]struct {
-		by    string
-		first func(*testing.T, port.StepRunner, *tool.Tool, plugin.Scope)
+		by, says string
+		first    func(*testing.T, port.StepRunner, *tool.Tool, plugin.Scope)
 	}{
-		"an open run of another tool that did not wait for its child": {"lint-b", openLeaver},
-		"a held run":                         {"lint-a", held("leaves")},
-		"a held run that was not armed":      {"lint-a", held("not started, leaves")},
-		"a run that ended by itself":         {"lint-b", ended("lint-b", proc.Result{Left: true}, nil)},
-		"a run its deadline ended":           {"lint-b", ended("lint-b", proc.Result{Code: -1, Left: true}, proc.Ended{Why: proc.WhyDeadline})},
-		"a run its cap ended":                {"lint-b", ended("lint-b", proc.Result{Code: -1, Left: true}, proc.Ended{Why: proc.WhyCap})},
-		"a run that held its output outside": {"lint-b", ended("lint-b", proc.Result{Left: true}, proc.Ended{Why: proc.WhyEscaped})},
+		"an open run of another tool that did not wait for its child": {"lint-b", mayLeave, openLeaver},
+		"a held run":                         {"lint-a", mayLeave, held("leaves")},
+		"a held run that was not armed":      {"lint-a", mayLeave, held("not started, leaves")},
+		"a run that ended by itself":         {"lint-b", mayLeave, ended("lint-b", proc.Result{Left: true}, nil)},
+		"a run its deadline ended":           {"lint-b", mayLeave, ended("lint-b", proc.Result{Code: -1, Left: true}, proc.Ended{Why: proc.WhyDeadline})},
+		"a run its cap ended":                {"lint-b", mayLeave, ended("lint-b", proc.Result{Code: -1, Left: true}, proc.Ended{Why: proc.WhyCap})},
+		"a run that held its output outside": {"lint-b", mayLeave, ended("lint-b", proc.Result{Left: true}, proc.Ended{Why: proc.WhyEscaped})},
+		"a run with an error of any kind":    {"lint-b", inError, ended("lint-b", proc.Result{}, errors.New("made up"))},
+		"errors joined": {"lint-b", inError, ended("lint-b", proc.Result{Code: -1},
+			errors.Join(proc.Ended{Why: proc.WhyCap}, errors.New("made up")))},
+		"a refusal with an end beside it": {"lint-b", inError, ended("lint-b", proc.Result{},
+			errors.Join(proc.ErrRefused, proc.Ended{Why: proc.WhyCancelled}))},
+		"a contained run refused":    {"lint-b", inError, contained},
+		"a run the caller cancelled": {"lint-b", inError, cancelled},
+		// A real run each. Whether its group was seen empty is the system's to
+		// say, so the row holds no more than that it is named.
+		"an open run over its cap":           {"lint-b", "", openOverCap},
+		"a held run over its cap, not armed": {"lint-a", "", held("not started, over its cap")},
 	} {
 		r, tl, s, mark := heldLeaver(t)
 		c.first(t, r, tl, s)
@@ -275,10 +302,58 @@ func TestNoHeldRunIsMadeAfterARunThatMayHaveLeftAProcess(t *testing.T) {
 		}
 		before := len(tl.Ran())
 		_, err := stepRunOf(t, r)
-		notMade(t, claim, err, tl, before, c.by+", run before it, "+mayLeave)
+		notMade(t, claim, err, tl, before, c.by+", run before it, "+c.says)
+		if c.says == inError && strings.Contains(fmt.Sprint(err), "docker") {
+			t.Errorf("%s: %v; want no word on a container's init", claim, err)
+		}
 		if fileThere(mark) || strings.Contains(fmt.Sprint(err), "/"+c.by) {
 			t.Errorf("%s: the tool ran %v, or a path is said: %v", claim, fileThere(mark), err)
 		}
+	}
+}
+
+// TestAHeldRunIsMadeAfterARunThatLeftNothing: a tool that found something, a
+// run go-proc refused before anything of it started, and a program that is gone
+// when it is to start stop no held run after them.
+// Planted: keep that takes an exit of 1 for an error, keep with no word on a
+// refusal, and start that does not look for the program (a row each red).
+func TestAHeldRunIsMadeAfterARunThatLeftNothing(t *testing.T) {
+	t.Parallel()
+	for claim, first := range map[string]func(*testing.T, *tool.Tool, plugin.Scope){
+		"an exit of 1": func(t *testing.T, tl *tool.Tool, _ plugin.Scope) {
+			t.Helper()
+			if out, err := tool.OutcomeOf(tl, t.Context(), "lint-b", 0, proc.Result{Code: 1}, nil); err != nil || out.Code != 1 {
+				t.Errorf("code %d, %v; want 1 and no error", out.Code, err)
+			}
+		},
+		"a refusal": func(t *testing.T, tl *tool.Tool, _ plugin.Scope) {
+			t.Helper()
+			if _, err := tool.OutcomeOf(tl, t.Context(), "lint-b", 0, proc.Result{}, fmt.Errorf("made up: %w", proc.ErrRefused)); err == nil {
+				t.Error("a refused run has no error")
+			}
+		},
+		"a program that is gone": func(t *testing.T, tl *tool.Tool, _ plugin.Scope) {
+			t.Helper()
+			if _, err := tool.StartOf(tl, t.Context(), "lint-b", private(t)+"/gone", private(t), private(t)); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("%v; want that it is not there", err)
+			}
+		},
+	} {
+		r, tl, s, mark := heldLeaver(t)
+		first(t, tl, s)
+		if _, err := stepRunOf(t, r); err != nil || !fileThere(mark) {
+			t.Errorf("%s: the held run after it: %v, the tool ran %v; want it made", claim, err, fileThere(mark))
+		}
+	}
+}
+
+// openOverCap is a run of lint-b with no block that prints more than its cap.
+func openOverCap(t *testing.T, _ port.StepRunner, tl *tool.Tool, _ plugin.Scope) {
+	t.Helper()
+	b := program(t, private(t)+"/lint-b", printing(strings.Repeat("x", 4096), 0))
+	_, err := tool.StartOf(tl, t.Context(), "lint-b", b, private(t), private(t))
+	if e, ok := errors.AsType[*tool.Ended](err); !ok || e.Why != tool.EndedCap {
+		t.Errorf("%v; want it ended at its cap", err)
 	}
 }
 

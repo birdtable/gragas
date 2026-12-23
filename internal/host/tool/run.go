@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -116,7 +117,11 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	if err != nil {
 		return model.Output{}, errors.Join(err, w.close())
 	}
-	res, err := proc.Run(ctx, c)
+	res, err := proc.Result{Code: -1}, startable(l.name, c.Path)
+	if err == nil {
+		res, err = proc.Run(ctx, c)
+		t.keep(l.name, c.Limits, res, err)
+	}
 	if w != nil {
 		said = w.answer()
 		if herr := t.heldOutcome(ctx, l, w, said, res, err); herr != nil {
@@ -127,6 +132,17 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 		}
 	}
 	return t.outcome(ctx, l, said, judgedAfter, res, err)
+}
+
+// startable is nil once the program a run of the tool named name starts is
+// seen at file. A program that is not there, or whose path can't be read, is a
+// start that failed with go-proc not asked, so nothing of it can be running
+// (keep).
+func startable(name, file string) error {
+	if _, err := os.Stat(file); err != nil {
+		return fmt.Errorf("%s was not started: %w", name, err)
+	}
+	return nil
 }
 
 // heldOutcome is a held run's answer before outcome reads it as a run of
@@ -433,15 +449,11 @@ func peakMiB(res proc.Result) (int, string, bool) {
 	return int((res.Peak + 1<<20 - 1) >> 20), string(res.PeakKind), true
 }
 
-// record keeps one run's record, and the first that may have left a process
-// running by its tool's name, however the run ended (noneLeft).
+// record keeps one run's record.
 func (t *Tool) record(r Ran) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.ran = append(t.ran, r)
-	if r.Left && t.leftBy == "" {
-		t.leftBy = r.Tool
-	}
 }
 
 // env is the whole environment of a run: PATH, the run's own, and LANG,

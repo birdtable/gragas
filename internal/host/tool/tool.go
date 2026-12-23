@@ -164,9 +164,8 @@ type Tool struct {
 	ran []Ran
 	// left names each tool leftRunning has told of.
 	left map[string]bool
-	// leftBy is the first run that may have left a process running, by its
-	// tool's name (record).
-	leftBy string
+	// leftBy is the first run that may have left a process running (keep).
+	leftBy leaver
 	// used is each cache folder and the config's Home as first used (firstUse).
 	used map[string]stood
 }

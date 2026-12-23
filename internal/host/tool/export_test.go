@@ -35,7 +35,20 @@ func Outcome(t *Tool, ctx context.Context, mib int, res proc.Result, err error) 
 
 // OutcomeOf is Outcome for a run of the tool named name.
 func OutcomeOf(t *Tool, ctx context.Context, name string, mib int, res proc.Result, err error) (model.Output, error) {
+	t.keep(name, proc.Limits{}, res, err)
 	return t.outcome(ctx, launch{name: name, shape: shapeStep, path: "/tools/" + name, wait: t.wait, mib: mib}, "", false, res, err)
+}
+
+// Keep is what start keeps of a run of the tool named name, held to limits,
+// that go-proc answered res and err.
+func Keep(t *Tool, name string, limits proc.Limits, res proc.Result, err error) {
+	t.keep(name, limits, res, err)
+}
+
+// StartOf starts the program at path with no block as the tool named name, in
+// dir with the Home home, held to a cap of 64 bytes.
+func StartOf(t *Tool, ctx context.Context, name, path, dir, home string) (model.Output, error) {
+	return t.start(ctx, launch{name: name, shape: shapeStep, path: path, dir: dir, home: home, env: t.cfg.Path, wait: time.Minute, max: 64})
 }
 
 // OverMemory is the end of a run named name, whose peak was peak MiB of

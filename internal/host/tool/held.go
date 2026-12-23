@@ -581,8 +581,8 @@ func (t *Tool) StartCheck(ctx context.Context, dir string) (err error) {
 	if err := t.probe(ctx, l, ln, exit.ProbeReached, 1); err != nil {
 		return notPassed("the control, gragas's own binary with no block, did not reach the listener and the file", err)
 	}
-	if t.leaver() != "" {
-		return notPassed("the control, gragas's own binary with no block", errors.New("it "+leftOrUnread+"; "+leftFix))
+	if by := t.leaver(); by != (leaver{}) {
+		return notPassed("the control, gragas's own binary with no block", errors.New("it "+by.says+"; "+by.fix))
 	}
 	l.hold = hold
 	if err := t.probe(ctx, l, ln, exit.ProbeDenied, 0); err != nil {

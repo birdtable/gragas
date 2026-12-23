@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-proc/proc"
+
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 )
 
@@ -190,11 +192,39 @@ func (l launch) stillThere() error {
 const (
 	leftOrUnread = "may have left a process running, or gragas could not tell"
 	leftFix      = "run the command again; in a container, start it with an init that clears ended processes, such as docker run --init"
+	endedInError = "ended with an error, so a process of it may still be running"
+	errorFix     = "run the command again"
 )
 
-// leaver is the tool of the first run that may have left a process running,
-// "" for none.
-func (t *Tool) leaver() string {
+// leaver is a run that may have left a process running: its tool, what is said
+// of it and what to do. The zero leaver is none.
+type leaver struct{ tool, says, fix string }
+
+// keep judges what go-proc's Run answered for a run of the tool named name,
+// held to limits, and keeps the first run that may have left a process running
+// (noneLeft): one with Left true, or with any error, whatever its kind, since
+// a run that ends with an error need not say what it left. A refusal alone is
+// not one: go-proc says of proc.ErrRefused that nothing was started, but for a
+// Contained run, and an Ended beside it is a run that did start. An exit code
+// is no error.
+func (t *Tool) keep(name string, limits proc.Limits, res proc.Result, err error) {
+	by := leaver{name, leftOrUnread, leftFix}
+	if !res.Left {
+		_, ended := errors.AsType[proc.Ended](err)
+		if err == nil || errors.Is(err, proc.ErrRefused) && !ended && !limits.Contained {
+			return
+		}
+		by = leaver{name, endedInError, errorFix}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.leftBy == (leaver{}) {
+		t.leftBy = by
+	}
+}
+
+// leaver is the first run that may have left a process running (keep).
+func (t *Tool) leaver() leaver {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.leftBy
@@ -203,8 +233,8 @@ func (t *Tool) leaver() string {
 // noneLeft refuses l's held run after a run that may have left a process
 // running, naming that run's tool.
 func (t *Tool) noneLeft(l launch) error {
-	if by := t.leaver(); by != "" {
-		return refused(l.asksFor()+", and "+by+", run before it, "+leftOrUnread, leftFix)
+	if by := t.leaver(); by != (leaver{}) {
+		return refused(l.asksFor()+", and "+by.tool+", run before it, "+by.says, by.fix)
 	}
 	return nil
 }

@@ -55,7 +55,7 @@ func fakeAnswer(mode string) (string, bool) {
 		return string(exit.HeldArmed), true
 	case "no block":
 		return string(exit.HeldNoBlock), true
-	case "not started", "lies", "not started, leaves":
+	case "not started", "lies", "not started, leaves", "not started, over its cap":
 		return string(exit.HeldNotStarted), true
 	case "empty":
 		return "", true
@@ -141,6 +141,8 @@ func fakeChild(args []string) int {
 		return res.Code
 	case mode == "no block":
 		fmt.Fprintln(os.Stderr, "gragas held-run: landlock: this kernel has no Landlock")
+	case mode == "not started, over its cap":
+		fmt.Print(strings.Repeat("x", plugin.MaxStream+1))
 	case mode == "lies":
 		// Words that say the tool ran, on both streams, and a code of
 		// success: the code file decides, and says not started.
