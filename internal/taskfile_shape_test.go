@@ -54,14 +54,15 @@ func shapeExceptions() map[string]map[string]string {
 		"armed": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
 		// The night's release rows set a hosted runner up (tini, the browsers' libraries, a short temp folder) before the tier runs, which the
 		// old workflow did in steps: gate/ci-release.sh does it, run by the target alone, never by a member of a tier.
-		"ci-release":        {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
-		"ci-release-tests":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
-		"ci-release-heavy":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
-		"ci-release-checks": {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
-		"vuln-system":       {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
-		"vet-system":        {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
-		"licences-system":   {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
-		"cross":             {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
+		"ci-release-tests":   {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"ci-release-gragas":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"ci-release-heavy":   {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"ci-release-checks":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"ci-release-secrets": {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"vuln-system":        {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
+		"vet-system":         {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
+		"licences-system":    {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
+		"cross":              {"sh": "the leg asks gate/cgo-system.sh whether its system is the host's or covered by an engine row, then runs"},
 	}
 }
 

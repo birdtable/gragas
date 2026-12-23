@@ -4,34 +4,21 @@
 // with no word of its own or no brand surface is named in
 // conformance/canary-exempt.json, with a reason, a ticket and an end; a name
 // there that the story no longer needs fails too.
+// First: it marks the words before the parts below load them.
+import { open } from "../test/pseudo-words.ts";
 import { createElement, type ComponentType, type ReactElement } from "react";
-import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test } from "vitest";
 import * as z from "zod";
 import exemptions from "../../../conformance/canary-exempt.json?raw";
 import { render, type Rendered } from "../test/render.tsx";
 import { catalogue } from "./catalogue.ts";
+import { say } from "./say.ts";
 
-const locale = vi.hoisted(() => ({ pseudo: false }));
-
-vi.mock("./say.ts", async () => {
-  const { createSay, defaultMessages } = await import("../messages/index.ts");
-  const marked = (text: string): string => `[!! ${text} !!]`;
-  const pseudo = createSay(
-    "en",
-    Object.fromEntries(
-      Object.entries(defaultMessages).map(([key, entry]) => [
-        key,
-        typeof entry === "string"
-          ? marked(entry)
-          : { one: marked(entry.one), other: marked(entry.other) },
-      ]),
-    ),
+// Every word rests on this: where the marking came too late, this one fails.
+test("the words are marked", () => {
+  expect(say("status.active"), "the words were loaded unmarked").toBe(
+    `${open}active !!]`,
   );
-  const plain = createSay("en");
-  return {
-    say: (...args: Parameters<typeof plain>) =>
-      (locale.pseudo ? pseudo : plain)(...args),
-  };
 });
 
 const ExemptSchema = z.strictObject({
@@ -75,7 +62,6 @@ let shown: Rendered | undefined;
 afterEach(() => {
   shown?.unmount();
   shown = undefined;
-  locale.pseudo = false;
   document.documentElement.removeAttribute("style");
 });
 
@@ -135,14 +121,10 @@ async function changes(
   component: ComponentType<object>,
   args: object,
 ): Promise<Readonly<Record<Surface, boolean>>> {
-  const drawn = async (): Promise<Rendered> => {
-    shown?.unmount();
-    shown = render(createElement(component, args));
-    await shown.settled();
-    return shown;
-  };
-  await drawn();
-  const plain = words();
+  shown?.unmount();
+  shown = render(createElement(component, args));
+  await shown.settled();
+  const said = words().includes(open);
   const still = document.createElement("style");
   still.textContent = "* { transition: none !important; }";
   document.head.append(still);
@@ -151,10 +133,6 @@ async function changes(
   const branded = look() !== before;
   document.documentElement.removeAttribute("style");
   still.remove();
-  locale.pseudo = true;
-  await drawn();
-  const said = words() !== plain;
-  locale.pseudo = false;
   return { words: said, brand: branded };
 }
 
