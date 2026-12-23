@@ -2,6 +2,7 @@
 // in words a screen reader reads, with rel set so the new page gets no handle on
 // this one.
 import type { ReactElement, ReactNode } from "react";
+import { focusAfter } from "../press.ts";
 import { say } from "../say.ts";
 import "../base.css";
 import "./link.css";
@@ -13,7 +14,7 @@ export type LinkProps = Readonly<{
   external?: boolean;
   children: ReactNode;
   /** Told of a press on an internal link, with the link. */
-  onFollow?: (link: HTMLElement) => void;
+  onFollow?: (link: HTMLElement, focus: FocusOptions) => void;
 }>;
 
 export function Link({
@@ -42,7 +43,16 @@ export function Link({
       className="gr-target"
       href={href}
       onClick={(event) => {
-        onFollow?.(event.currentTarget);
+        // A press that opens the link elsewhere leaves this page's focus alone.
+        const elsewhere =
+          event.button !== 0 ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey;
+        if (!elsewhere && !event.defaultPrevented) {
+          onFollow?.(event.currentTarget, focusAfter(event));
+        }
       }}
     >
       {children}

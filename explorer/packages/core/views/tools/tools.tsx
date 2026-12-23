@@ -185,7 +185,7 @@ function Panel({
   onClose,
 }: {
   readonly tool: ToolRow;
-  readonly onClose: () => void;
+  readonly onClose: (focus: FocusOptions) => void;
 }): ReactElement {
   return (
     <SidePanel
@@ -253,10 +253,10 @@ function Ready({
   const sheet = useSheet(query, { onSearch: onQuery, onBack });
   const list = useRef<HTMLDivElement>(null);
   // Close goes with its panel: focus first goes back to the panel's opener.
-  const toOpener = (tool: string): void => {
+  const toOpener = (tool: string, focus: FocusOptions): void => {
     [...(list.current?.querySelectorAll<HTMLElement>("[data-open]") ?? [])]
       .find((button) => button.dataset["open"] === tool)
-      ?.focus();
+      ?.focus(focus);
   };
   const rows: Row[] = view.tools.map((tool) => ({
     id: tool.tool,
@@ -402,8 +402,8 @@ function Ready({
       {view.open === null ? null : (
         <Panel
           tool={view.open}
-          onClose={() => {
-            toOpener(query.open ?? "");
+          onClose={(focus) => {
+            toOpener(query.open ?? "", focus);
             onQuery(patched(query, { open: undefined }));
           }}
         />

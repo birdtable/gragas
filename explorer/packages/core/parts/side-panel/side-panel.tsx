@@ -3,6 +3,7 @@
 import { Button } from "@base-ui/react/button";
 import type { ReactElement, ReactNode } from "react";
 import { Icon } from "../icons.tsx";
+import { focusAfter } from "../press.ts";
 import { say } from "../say.ts";
 import "../base.css";
 import "./side-panel.css";
@@ -11,7 +12,7 @@ export const states = ["short", "long"] as const;
 
 export type SidePanelProps = Readonly<{
   title: string;
-  onClose: () => void;
+  onClose: (focus: FocusOptions) => void;
   children: ReactNode;
 }>;
 
@@ -27,7 +28,9 @@ export function SidePanel({
         <Button
           className="gr-button gr-target"
           aria-label={say("part.panel.close")}
-          onClick={onClose}
+          onClick={(event) => {
+            onClose(focusAfter(event));
+          }}
         >
           <Icon name="close" />
         </Button>

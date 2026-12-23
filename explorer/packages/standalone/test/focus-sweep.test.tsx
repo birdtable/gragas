@@ -74,6 +74,26 @@ const table: Readonly<Record<View, Readonly<Record<string, string>>>> = {
   },
   here: { file: "[data-part='here-open'] input" },
 };
+/** The shell's own controls, on every page but an embed. A link of the
+ * navigation to the page it is on drops its search; the skip button moves focus
+ * to main and leaves the address alone (journey.test). */
+const shell = { nav: "header nav a", skip: ".gr-skip" };
+/** What takes focus or acts as a control, wherever it stands. */
+const CONTROLS = [
+  "a[href]",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "summary",
+  "[contenteditable]:not([contenteditable='false'])",
+  // tabindex -1 takes focus only from a script. A dialog's focus guards are
+  // hidden sentinels that pass focus on and never keep it.
+  "[tabindex]:not([tabindex='-1']):not([data-base-ui-focus-guard])",
+  ...["button", "link", "tab", "switch", "option", "combobox", "menuitem"].map(
+    (role) => `[role='${role}']`,
+  ),
+].join(", ");
 const sheeted: ReadonlySet<View> = new Set(["rules", "tools", "standing"]);
 
 const name = (el: Element | null): string =>
@@ -105,18 +125,19 @@ const nth =
     all(selector)[index] ?? null;
 
 let at: View = "rules";
+let embedded = false;
 const seen = new Set<string>();
 
-function census(): void {
+/** The controls drawn that no line of the view's table names, or two do. */
+function unlisted(): string[] {
   const path = address().split("?")[0];
-  const unlisted: string[] = [];
-  for (const el of all(
-    "main a[href], main button, main input, main select, main textarea, main summary",
-  )) {
+  const out: string[] = [];
+  for (const el of all(CONTROLS)) {
     if (el.tabIndex < 0 || el.closest("[inert]") !== null) continue;
     const lines = Object.entries({
       ...table[at],
       ...(sheeted.has(at) ? sheet : {}),
+      ...(embedded ? {} : shell),
     }).filter(([, selector]) => el.matches(selector));
     const href = el.getAttribute("href");
     const leaves =
@@ -124,9 +145,21 @@ function census(): void {
       (el.getAttribute("target") === "_blank" || href.split("?")[0] !== path);
     for (const [line] of lines) seen.add(line);
     if (lines.length === 1 || (lines.length === 0 && leaves)) continue;
-    unlisted.push(`${name(el)}: ${String(lines.length)} lines`);
+    out.push(`${name(el)}: ${String(lines.length)} lines`);
   }
-  expect(unlisted).toEqual([]);
+  return out;
+}
+
+function census(): void {
+  expect(unlisted()).toEqual([]);
+}
+
+/** The navigation's link to this page, when it has one, drops the search and
+ * keeps the focus. */
+async function home(path: string): Promise<void> {
+  if (embedded) return;
+  const link = one(`header nav a[href$="${path}"]`);
+  await press(link, { to: path });
 }
 
 /** Focus is on what `find` finds, polled: else the message names where it is. */
@@ -253,6 +286,9 @@ async function filters(
   await press(one(chips.clear), { to: path, shows: chipsLeft(0), focus: bar });
   await set(a);
   await press(one(chips.clear), { to: path, shows: chipsLeft(0), focus: bar });
+  if (embedded) return;
+  await set(a);
+  await home(path);
 }
 
 /** A nav of links that filter: two options chosen, then cleared, twice. */
@@ -268,6 +304,8 @@ async function options(
   await press(one(clear), { to: path, shows: current(first), focus: first });
   await press(option(2), { to: /=/, shows: current(option(2)) });
   await press(one(clear), { to: path, shows: current(first), focus: first });
+  await press(option(2), { to: /=/, shows: current(option(2)) });
+  await home(path);
 }
 
 const journeys: Readonly<Record<View, (narrow: boolean) => Promise<void>>> = {
@@ -408,6 +446,7 @@ const journeys: Readonly<Record<View, (narrow: boolean) => Promise<void>>> = {
     );
   },
   terms: async () => {
+    await home("#/terms");
     await press(one(table.terms["copy"] ?? ""), { to: "#/terms" });
   },
   rule: () => Promise.resolve(),
@@ -421,6 +460,30 @@ afterEach(async () => {
   await page.viewport(414, 896);
 });
 
+test("a control of the shell, or of another kind, that no line names is told", async () => {
+  at = "health";
+  embedded = false;
+  draw(addresses.health, { paged: true });
+  await expect
+    .poll(() => document.querySelector("header nav a"))
+    .not.toBeNull();
+  await expect.poll(unlisted).toEqual([]);
+  const plant = document.createElement("div");
+  const theme = document.createElement("button");
+  theme.textContent = "theme";
+  const language = document.createElement("div");
+  language.setAttribute("role", "switch");
+  language.tabIndex = 0;
+  language.textContent = "language";
+  plant.append(theme, language);
+  document.querySelector("header")?.append(plant);
+  expect(unlisted()).toEqual([
+    'button "theme": 0 lines',
+    'div "language": 0 lines',
+  ]);
+  plant.remove();
+});
+
 describe.each([
   { width: 1440, narrow: false },
   { width: 390, narrow: true },
@@ -430,6 +493,7 @@ describe.each([
     ({ embed }) => {
       test.each(views)("%s keeps focus", async (view) => {
         at = view;
+        embedded = embed;
         seen.clear();
         await page.viewport(width, 900);
         draw(addresses[view], { embed, paged: true });
@@ -448,6 +512,7 @@ describe.each([
         const lines = Object.keys({
           ...table[view],
           ...(narrow && sheeted.has(view) ? sheet : {}),
+          ...(embed ? {} : shell),
         });
         expect([...seen].sort()).toEqual(lines.sort());
       });

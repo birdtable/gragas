@@ -162,11 +162,11 @@ function ClearFilters(): ReactElement {
   return (
     <Link
       href="#/changelog"
-      onFollow={(link) => {
+      onFollow={(link, focus) => {
         link
           .closest("[data-view]")
           ?.querySelector<HTMLElement>("[data-part='changelog-filter'] a")
-          ?.focus();
+          ?.focus(focus);
       }}
     >
       {say("changelog.filter.clear")}
