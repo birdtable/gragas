@@ -18,3 +18,20 @@
   margin: 0;
   color: var(--gr-text-prose);
 }
+
+/* The status region lies over the room kept for its words. */
+[data-part="error-frame"] .gr-frame-said {
+  display: grid;
+}
+
+[data-part="error-frame"] .gr-frame-said > * {
+  grid-area: 1 / 1;
+}
+
+[data-part="error-frame"] .gr-frame-room {
+  visibility: hidden;
+}
+
+[data-part="error-frame"] .gr-frame-room > p::before {
+  content: attr(data-words);
+}
