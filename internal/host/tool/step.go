@@ -32,6 +32,10 @@ import (
 // has no shape of an adapter's, its words are the plan's.
 const shapeStep = "step"
 
+// shapeVersion is the shape the run that asks a tool its version is recorded
+// under.
+const shapeVersion = "version"
+
 // bound is the runner of one read's steps: one scope, the tool's grant found
 // before any plugin call, and each other grant found once, at its first step,
 // so every step of the read that names a grant runs the one program.
