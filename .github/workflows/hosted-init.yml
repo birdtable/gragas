@@ -1,0 +1,111 @@
+# The hosted init: `gragas init` moves this project's pin to the rulebook release named below, on a
+# runner, and the run shows what it wrote. It commits and pushes nothing: the changed files are in the
+# run's gragas-init artifact, as a patch over the pull request's head, for a person to read and apply.
+#
+# It runs only for a pull request of the branch pin-rulebook-3 in this repository. The pull request
+# that carries the written files removes this workflow.
+name: hosted-init
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
+# for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor
+# the body, run in a group of their own and cancel nothing. What it reads: birdtable/ci docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('hosted-init-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('hosted-init-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('hosted-init-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('hosted-init-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('hosted-init-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('hosted-init-ci-full-{0}', github.ref)
+    || format('hosted-init-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
+permissions:
+  contents: read
+
+jobs:
+  init:
+    if: github.head_ref == 'pin-rulebook-3' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # DuckDB needs cgo.
+      - name: Build gragas from this head
+        env:
+          CGO_ENABLED: '1'
+        run: go build -o "$RUNNER_TEMP/gragas-bin/gragas" ./cmd/gragas
+
+      # A new, empty home, and each XDG folder set empty, which names no folder, so the run reads no
+      # settings and no state of the image's. git is named by GRAGAS_GIT (docs/settings.md). The dry
+      # run ends 6 and prints the plan; the same words with --apply write it.
+      - name: Run gragas init
+        shell: bash
+        env:
+          XDG_STATE_HOME: ''
+          XDG_CONFIG_HOME: ''
+          XDG_DATA_HOME: ''
+          XDG_CACHE_HOME: ''
+          COLUMNS: '300'
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          mkdir "$HOME"
+          GRAGAS_GIT=$(command -v git)
+          export GRAGAS_GIT
+          gragas="$RUNNER_TEMP/gragas-bin/gragas"
+          init=("$gragas" init --kind project --rulebook gragas-rules
+            --from https://github.com/birdtable/rulebook --version 3.0.0
+            --parts code,tests,arch,gates,supply,agents,go,ts,cli
+            --kinds cli,web-app,no-identity,static-data)
+          code=0
+          "${init[@]}" || code=$?
+          if [ "$code" -ne 6 ]; then
+            echo "the dry run of gragas init ended $code, not 6"
+            exit 1
+          fi
+          "${init[@]}" --apply
+
+      # What init wrote, new files among them; an ignored file is not in the patch and is listed.
+      - name: Show what init wrote
+        shell: bash
+        run: |
+          git add --all
+          git diff --cached --binary > "$RUNNER_TEMP/gragas-init.patch"
+          {
+            echo '### Files gragas init wrote'
+            echo
+            echo '```'
+            git diff --cached --stat=200
+            echo '```'
+            echo
+            echo '### Ignored files under .gragas'
+            echo
+            echo '```'
+            git status --short --ignored -- .gragas
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ ! -s "$RUNNER_TEMP/gragas-init.patch" ]; then
+            echo 'gragas init changed no file'
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gragas-init
+          path: ${{ runner.temp }}/gragas-init.patch
+          if-no-files-found: error
