@@ -142,14 +142,18 @@ describe("test-all", { timeout: 60_000 }, () => {
     );
   });
 
-  it("leaves the packages' tests to the first shard", async () => {
+  it("leaves the packages' tests to the last shard", async () => {
     plant({ a: 1, b: 0, c: 0 }, 0);
-    const second = await testAll(["--shard=2/2"]);
-    expect(second.status).toBe(0);
-    expect(second.stdout).not.toContain("ran a");
-    expect(second.stdout).toContain("ran the workspace's: run --shard=2/2");
-    const first = await testAll(["--shard=1/2"]);
-    expect(first.last).toBe("test-all: red: packages/a");
+    for (const at of ["1/3", "2/3"]) {
+      const earlier = await testAll([`--shard=${at}`]);
+      expect(earlier.status).toBe(0);
+      expect(earlier.stdout).not.toContain("ran a");
+      expect(earlier.stdout).toContain(
+        `ran the workspace's: run --shard=${at}`,
+      );
+    }
+    const last = await testAll(["--shard=3/3"]);
+    expect(last.last).toBe("test-all: red: packages/a");
   });
 
   it("is ended by a stop signal, with no workspace run after it", async () => {

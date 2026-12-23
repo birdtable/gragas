@@ -183,10 +183,10 @@ func TestTheExplorersPartsRunEveryEngineAndProject(t *testing.T) {
 	}
 }
 
-// ciHalvesProblems says what keeps CI's two explorer test jobs from being the whole run: each task runs explorer-test
-// in Chromium with its own half, the workflow has a row for both with the same paths, and nothing lets a half that
+// ciThirdsProblems says what keeps CI's three explorer test jobs from being the whole run: each task runs explorer-test
+// in Chromium with its own third, the workflow has a row for each with the same paths, and nothing lets a third that
 // ran no test pass (vitest ends red on an empty one unless told otherwise; explorer/test/shards.test.ts holds that).
-func ciHalvesProblems(taskfile, workflow, config string, scripts map[string]string) []string {
+func ciThirdsProblems(taskfile, workflow, config string, scripts map[string]string) []string {
 	v, err := ordered.ParseYAML([]byte(taskfile))
 	if err != nil {
 		return []string{err.Error()}
@@ -197,10 +197,10 @@ func ciHalvesProblems(taskfile, workflow, config string, scripts map[string]stri
 	}
 	var problems []string
 	paths := map[string]string{}
-	for half, name := range map[string]string{"1/2": "ci-explorer-test-a", "2/2": "ci-explorer-test-b"} {
+	for third, name := range map[string]string{"1/3": "ci-explorer-test-a", "2/3": "ci-explorer-test-b", "3/3": "ci-explorer-test-c"} {
 		text := partsCommands(doc.Sub("tasks"), name)
-		if !strings.Contains(text, "explorer-test\n") || !strings.Contains(text, "chromium") || !strings.Contains(text, half) {
-			problems = append(problems, name+" does not run explorer-test in Chromium with the shard "+half)
+		if !strings.Contains(text, "explorer-test\n") || !strings.Contains(text, "chromium") || !strings.Contains(text, third) {
+			problems = append(problems, name+" does not run explorer-test in Chromium with the shard "+third)
 		}
 		row := regexp.MustCompile(`\{"task": "` + name + `", "timeout": 10, "paths": (\[[^\]]*\])\}`).FindStringSubmatch(workflow)
 		if row == nil {
@@ -209,20 +209,20 @@ func ciHalvesProblems(taskfile, workflow, config string, scripts map[string]stri
 		}
 		paths[name] = row[1]
 	}
-	if len(paths) == 2 && paths["ci-explorer-test-a"] != paths["ci-explorer-test-b"] {
-		problems = append(problems, "the two halves run on different paths")
+	if len(paths) == 3 && (paths["ci-explorer-test-a"] != paths["ci-explorer-test-b"] || paths["ci-explorer-test-a"] != paths["ci-explorer-test-c"]) {
+		problems = append(problems, "the three thirds run on different paths")
 	}
 	for _, text := range []string{config, scripts["test"]} {
 		if strings.Contains(text, "passWithNoTests") {
-			problems = append(problems, "a half that ran no test would pass")
+			problems = append(problems, "a third that ran no test would pass")
 		}
 	}
 	slices.Sort(problems)
 	return problems
 }
 
-// TestCIsTwoExplorerTestJobsAreTheWholeRun: the tree holds it, and each plant is red.
-func TestCIsTwoExplorerTestJobsAreTheWholeRun(t *testing.T) {
+// TestCIsThreeExplorerTestJobsAreTheWholeRun: the tree holds it, and each plant is red.
+func TestCIsThreeExplorerTestJobsAreTheWholeRun(t *testing.T) {
 	t.Parallel()
 	var pkg struct{ Scripts map[string]string }
 	if err := json.Unmarshal([]byte(read(t, "explorer/package.json")), &pkg); err != nil {
@@ -230,16 +230,17 @@ func TestCIsTwoExplorerTestJobsAreTheWholeRun(t *testing.T) {
 	}
 	taskfile, workflow := read(t, "Taskfile.yml"), read(t, ".github/workflows/test.yml")
 	config := read(t, "explorer/vitest.config.ts")
-	if got := ciHalvesProblems(taskfile, workflow, config, pkg.Scripts); len(got) != 0 {
+	if got := ciThirdsProblems(taskfile, workflow, config, pkg.Scripts); len(got) != 0 {
 		t.Fatalf("the tree:\n%s", strings.Join(got, "\n"))
 	}
 	for _, plant := range []struct{ want, taskfile, workflow, config string }{
-		{"ci-explorer-test-b does not run", strings.Replace(taskfile, `SHARD: "2/2"}`+"\n        timeout: 10m", `SHARD: "1/2"}`+"\n        timeout: 10m", 1), workflow, config},
+		{"ci-explorer-test-b does not run", strings.Replace(taskfile, `SHARD: "2/3"}`+"\n        timeout: 10m", `SHARD: "1/3"}`+"\n        timeout: 10m", 1), workflow, config},
 		{"no row for ci-explorer-test-b", taskfile, strings.Replace(workflow, `"ci-explorer-test-b"`, `"ci-other"`, 1), config},
+		{"ci-explorer-test-c does not run", strings.Replace(taskfile, `SHARD: "3/3"}`, `SHARD: "1/3"}`, 1), workflow, config},
 		{"different paths", taskfile, strings.Replace(workflow, `"ci-explorer-test-b", "timeout": 10, "paths": ["explorer/**", `, `"ci-explorer-test-b", "timeout": 10, "paths": [`, 1), config},
 		{"ran no test would pass", taskfile, workflow, config + "\npassWithNoTests: true\n"},
 	} {
-		got := ciHalvesProblems(plant.taskfile, plant.workflow, plant.config, pkg.Scripts)
+		got := ciThirdsProblems(plant.taskfile, plant.workflow, plant.config, pkg.Scripts)
 		if !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, plant.want) }) {
 			t.Errorf("got %q, want a problem saying %q", got, plant.want)
 		}
