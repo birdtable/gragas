@@ -32,7 +32,8 @@ const MostTreeFiles = 64
 // extension, which is the pair's language to the tool that reads it. A side
 // that is a tree is the folder good/ or bad/: Name is "good" or "bad", Data is
 // nil and Files are its files, by their paths inside it, sorted. A tree is for
-// an entry that needs more than one file to fire.
+// an entry that needs more than one file to fire, and it is placed as the
+// project's root.
 type Example struct {
 	Name  string
 	Data  []byte
@@ -66,11 +67,14 @@ type Finding struct {
 }
 
 // String is the finding as a line a person reads.
-func (f Finding) String() string {
+func (f Finding) String() string { return f.Said(nil) }
+
+// Said is String with the rule's id hidden by say before it is cut.
+func (f Finding) Said(say Say) string {
 	if f.Pair == 0 {
-		return fmt.Sprintf("%s: %s", clip(string(f.Rule)), f.Msg)
+		return fmt.Sprintf("%s: %s", clip(say, string(f.Rule)), f.Msg)
 	}
-	return fmt.Sprintf("%s pair %d: %s", clip(string(f.Rule)), f.Pair, f.Msg)
+	return fmt.Sprintf("%s pair %d: %s", clip(say, string(f.Rule)), f.Pair, f.Msg)
 }
 
 // Loaded is what LoadPairs found: the pairs that are whole, in the order of
@@ -86,6 +90,7 @@ type folder struct {
 	goodTree, badTree   []string // the paths of the files below good/ and bad/
 	goodBytes, badBytes int64    // what the files of a tree hold together
 	refused             bool     // a file of it has a finding of its own
+	say                 Say      // the request's, for the messages of its files
 	sides               place    // below it, a node for each side, folder and file of the trees taken
 }
 
@@ -104,7 +109,7 @@ type place struct {
 // its rule does not list, or a folder for no rule is a finding; a binding that
 // names no pair, or one that did not load, is a finding. An error is the
 // Tree's own failure to list or read.
-func LoadPairs(tree port.Tree, names port.FileNames, root model.Root, rules []model.Rule) (Loaded, error) {
+func LoadPairs(say Say, tree port.Tree, names port.FileNames, root model.Root, rules []model.Rule) (Loaded, error) {
 	entries, err := tree.List(root, PairsDir, model.Every)
 	if errors.Is(err, fs.ErrNotExist) {
 		entries, err = nil, nil
@@ -116,9 +121,9 @@ func LoadPairs(tree port.Tree, names port.FileNames, root model.Root, rules []mo
 	for _, r := range rules {
 		known[r.ID] = true
 	}
-	found, out := gather(entries, known, names)
+	found, out := gather(say, entries, known, names)
 	for _, r := range rules {
-		pairs, findings, err := loadRule(tree, root, r, found[r.ID])
+		pairs, findings, err := loadRule(say, tree, root, r, found[r.ID])
 		if err != nil {
 			return Loaded{}, err
 		}
@@ -131,7 +136,7 @@ func LoadPairs(tree port.Tree, names port.FileNames, root model.Root, rules []mo
 // gather sorts the listed files into folders by rule and number, and returns
 // the findings of the names that are not a pair file, or are of no rule, and
 // of the files a pair may not hold.
-func gather(entries []model.Entry, known map[model.RuleID]bool, names port.FileNames) (map[model.RuleID]map[int]*folder, Loaded) {
+func gather(say Say, entries []model.Entry, known map[model.RuleID]bool, names port.FileNames) (map[model.RuleID]map[int]*folder, Loaded) {
 	var out Loaded
 	found := map[model.RuleID]map[int]*folder{}
 	stray := map[string]bool{}
@@ -147,7 +152,7 @@ func gather(entries []model.Entry, known map[model.RuleID]bool, names port.FileN
 		}
 		id, n, file, ok := named(e)
 		if !ok {
-			note(e.Path, Finding{Msg: fmt.Sprintf("%s is not pairs/<rule id>/<n>/good.* or bad.*", clip(e.Path))})
+			note(e.Path, Finding{Msg: fmt.Sprintf("%s is not pairs/<rule id>/<n>/good.* or bad.*", clip(say, e.Path))})
 			continue
 		}
 		if !known[id] {
@@ -158,7 +163,7 @@ func gather(entries []model.Entry, known map[model.RuleID]bool, names port.FileN
 			found[id] = map[int]*folder{}
 		}
 		if found[id][n] == nil {
-			found[id][n] = &folder{}
+			found[id][n] = &folder{say: say}
 		}
 		if why := found[id][n].take(e, file, names); why != "" {
 			out.Findings = append(out.Findings, Finding{Rule: id, Pair: n, Msg: why})
@@ -178,15 +183,15 @@ func (f *folder) take(e model.Entry, file string, names port.FileNames) (why str
 	}
 	switch {
 	case e.Special && sideName(side):
-		why = fmt.Sprintf("%s is a link or a special file, and a pair holds files", clip(file))
+		why = fmt.Sprintf("%s is a link or a special file, and a pair holds files", clip(f.say, file))
 	case tree && Confine(inside) != nil:
-		why = fmt.Sprintf("%s is not a plain path inside the pair", clip(file))
+		why = fmt.Sprintf("%s is not a plain path inside the pair", clip(f.say, file))
 	case tree && !plain:
-		why = fmt.Sprintf("%s is not a name every system reads as one file", clip(file))
+		why = fmt.Sprintf("%s is not a name every system reads as one file", clip(f.say, file))
 	case tree && !f.sides.hold(side, inside, keys):
-		why = fmt.Sprintf("%s: a file or a folder of its path and another of its side are one name on a disk that folds them", clip(file))
+		why = fmt.Sprintf("%s: a file or a folder of its path and another of its side are one name on a disk that folds them", clip(f.say, file))
 	case e.Size > MostExample:
-		why = fmt.Sprintf("%s is over %d bytes", clip(file), MostExample)
+		why = fmt.Sprintf("%s is over %d bytes", clip(f.say, file), MostExample)
 	case tree && side == "good":
 		f.goodTree, f.goodBytes = append(f.goodTree, e.Path), f.goodBytes+e.Size
 	case tree:
@@ -261,7 +266,7 @@ func (f *folder) tooLarge() string {
 }
 
 // loadRule reads the folders found for one rule, and reports its bindings.
-func loadRule(tree port.Tree, root model.Root, r model.Rule, folders map[int]*folder) ([]Pair, []Finding, error) {
+func loadRule(say Say, tree port.Tree, root model.Root, r model.Rule, folders map[int]*folder) ([]Pair, []Finding, error) {
 	listed := map[int]model.TargetType{}
 	for _, p := range r.Pairs {
 		listed[p.Number] = p.Target
@@ -289,9 +294,9 @@ func loadRule(tree port.Tree, root model.Root, r model.Rule, folders map[int]*fo
 	for _, b := range r.Bindings {
 		switch {
 		case b.Pair == 0:
-			findings = append(findings, Finding{Rule: r.ID, Msg: fmt.Sprintf("a binding of %s names no pair", clip(b.Key))})
+			findings = append(findings, Finding{Rule: r.ID, Msg: fmt.Sprintf("a binding of %s names no pair", clip(say, b.Key))})
 		case !loaded[b.Pair]:
-			findings = append(findings, Finding{Rule: r.ID, Pair: b.Pair, Msg: fmt.Sprintf("a binding of %s names this pair, which is not there whole", clip(b.Key))})
+			findings = append(findings, Finding{Rule: r.ID, Pair: b.Pair, Msg: fmt.Sprintf("a binding of %s names this pair, which is not there whole", clip(say, b.Key))})
 		}
 	}
 	return pairs, findings, nil
@@ -388,12 +393,12 @@ func pairOf(tree port.Tree, root model.Root, id model.RuleID, n int, f *folder, 
 		for _, p := range paths {
 			data, err := tree.ReadWithin(root, p, left, port.AnyName)
 			if err != nil {
-				return Pair{}, "", fmt.Errorf("read %s: %w", clip(p), err)
+				return Pair{}, "", fmt.Errorf("read %s: %w", clip(f.say, p), err)
 			}
 			left -= int64(len(data))
 			name := strings.TrimPrefix(p, at)
 			if _, err := plant(data); err != nil {
-				return Pair{}, fmt.Sprintf("%s: %v", clip(name), err), nil
+				return Pair{}, fmt.Sprintf("%s: %v", clip(f.say, name), err), nil
 			}
 			sum.WriteString(name + "\x00" + strconv.Itoa(len(data)) + "\x00")
 			sum.Write(data)

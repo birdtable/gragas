@@ -104,10 +104,6 @@ func treeOf(v any) (canon.Value, Kind) {
 		return x.ToCanon(), RenderingManifest
 	case *mc.RenderingManifestDocument:
 		return deref(x), RenderingManifest
-	case mc.TrialsDocument:
-		return x.ToCanon(), Trials
-	case *mc.TrialsDocument:
-		return deref(x), Trials
 	}
 	return nil, ""
 }
@@ -142,6 +138,13 @@ func EncodeChangelog(c model.Changelog) ([]byte, error) {
 		out := mc.ChangelogDocumentReleases{
 			Version: mc.Semver(r.Version), Date: mc.Date(r.Date), ReleaseNote: mc.TextOrEmpty(r.Note),
 			Entries: []mc.ChangelogEntry{},
+			OnTrial: mapped(r.OnTrial, func(id model.RuleID) mc.ID { return mc.ID(id) }),
+			CheckerCode: mapped(r.Code, func(c model.ListedChecker) mc.CheckerCode {
+				return mc.CheckerCode{
+					Name: mc.Slug(c.Name), Publisher: mc.Text(c.Publisher), Tool: mc.Text(c.Tool), Licence: mc.TextOrEmpty(c.Licence),
+					Digest: mc.Digest(c.Digest), TestsPresent: c.TestsPresent, ByReference: c.ByReference, ReviewedBy: []mc.Text{},
+				}
+			}),
 		}
 		var bump *mc.Bump
 		if r.Bump != "" {

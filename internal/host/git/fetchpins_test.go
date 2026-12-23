@@ -20,7 +20,7 @@ import (
 func TestEachFetchVerbPinsItsOptionsAndReadsOnlyWhatItNames(t *testing.T) {
 	t.Parallel()
 	g := &Git{cfg: Config{Agent: "/work/scratch/agent.sock"}}
-	home, err := parsePath(abs("/work/scratch/run/home"))
+	home, err := parsePath(nil, abs("/work/scratch/run/home"))
 	if err != nil {
 		t.Fatal(err)
 	}

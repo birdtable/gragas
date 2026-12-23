@@ -115,6 +115,8 @@
         "rung": {"$ref": "common.schema.json#/$defs/rung"},
         "run_point": {"$ref": "common.schema.json#/$defs/runPoint"},
         "remedy": {"$ref": "common.schema.json#/$defs/text", "description": "the tool's fixer, named, never run"},
+        "misses": {"$ref": "common.schema.json#/$defs/text", "description": "what the entry does not catch, or catches and should not"},
+        "fills": {"description": "which of the entry's values a project's places fill"},
         "pair": {"type": "integer", "minimum": 1, "description": "the number of the pair that proves the binding"},
         "pair_path": {"$ref": "common.schema.json#/$defs/text", "description": "the path the pair stands at in the fixture it is run in"},
         "tightens": {"$ref": "common.schema.json#/$defs/id", "description": "in an overlay or an importer, the parent's or imported rule this binding tightens"},

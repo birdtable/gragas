@@ -35,10 +35,11 @@ type SwitchAsk struct {
 }
 
 // switchStop is a project a switch will not plan for: the word it ends on,
-// what it found, and the line to type.
+// what it found, and what to do.
 type switchStop struct {
-	word      model.Word
-	msg, hint string
+	word model.Word
+	msg  string
+	wayOn
 	// cause is the release refused that the stop is over, nil for none.
 	cause error
 }
@@ -58,7 +59,8 @@ type switching struct {
 // release sa names. A pin that names a folder, a target of the rulebook the
 // project pins already, and a target that is not a version are refused; a
 // release the cache does not hold, or holds unlike its content hash, is
-// refused as readPinned says. The thing a switch removes is the rulebook the
+// refused as readPinned says. A target that asks for a newer gragas than this
+// build ends not ready. The thing a switch removes is the rulebook the
 // project leaves for the target, so the apply asks for the target's name
 // (cli.commands.3); this build plans and writes nothing.
 func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk) (*Change, *model.Refusal, error) {
@@ -90,11 +92,7 @@ func switchEnding(err error) (*model.Refusal, bool, error) {
 	if !ok {
 		return nil, false, err
 	}
-	r, nerr := model.NewRefusal(stop.word, stop.msg, nil, stop.hint)
-	if nerr != nil {
-		nerr = fmt.Errorf("make the refusal: %w", nerr)
-	}
-	return &r, true, nerr
+	return stop.refusal(stop.word, stop.msg)
 }
 
 // readSwitch reads what a switch plans from: the project at its pin, its
@@ -106,7 +104,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	}
 	l, err := loadProject(ctx, p, sa.Project.NamesFile, sa.Start, sa.PinFile)
 	if hint, refused := copyHint(err); refused {
-		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), hint: hint, cause: err}
+		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), wayOn: toType(hint), cause: err}
 	}
 	if err != nil {
 		return switching{}, projectNotReady(err)
@@ -127,7 +125,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 		return switching{}, heldOr(err, fromPin)
 	}
 	toPin := pinned{role: "target", rulebook: sa.Rulebook, version: sa.Version, source: sa.Source,
-		hash: sa.ContentHash, field: "the switch's content hash"}
+		hash: sa.ContentHash, field: "the switch's content hash", engine: &sa.Project.Engine}
 	to, err := readPinned(ctx, p, rs, toPin)
 	if err != nil {
 		return switching{}, heldOr(err, toPin)
@@ -147,6 +145,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 			return link.Guess(rank, left, arrived)
 		},
 		Waivers: rec.Waivers.Waivers, Baselines: rec.Baselines.Baselines,
+		Engine: engineLines(to.held, sa.Project.Engine, sayer(rs.Say).say),
 	}}
 	files := []string{l.PinPath}
 	if f := sa.Project.Files.Lock; f != "" {
@@ -167,17 +166,22 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	return s, nil
 }
 
-// heldOr is err as a switch ends on it: a release refused, one whose copy
+// heldOr is err as a switch ends on it: a release that asks for a newer gragas
+// ends not ready, naming the one to install; a release refused, one whose copy
 // is not held to pin's content hash or whose bundle changed after it was,
 // ends refused, naming the field to hold to its maintainer's hash, since
 // fetching it again does not mend it; one that holds no bundle ends refused
 // on wayOut's words. Any other error is itself.
 func heldOr(err error, pin pinned) error {
+	if what, asks, ok := NewerEngine(err); ok {
+		return &switchStop{word: model.NotReady, msg: "release " + pin.version + " of " + pin.rulebook + ": " + what, cause: err,
+			wayOn: advise("install gragas " + asks + " or later, and run gragas switch again")}
+	}
 	if !RefusedRelease(err) {
 		return err
 	}
 	return &switchStop{word: model.Refused, msg: err.Error(), cause: err,
-		hint: wayOut(err, pin.rulebook, "hold "+pin.field+" to the content hash the maintainer of "+pin.rulebook+" gives for release "+pin.version)}
+		wayOn: advise(wayOut(err, pin.rulebook, holdHint(pin)))}
 }
 
 // heldAs is nil when the release read for pin is the rulebook pin names: a
@@ -190,8 +194,8 @@ func heldAs(name string, pin pinned) error {
 		return nil
 	}
 	return &switchStop{word: model.Refused,
-		msg:  fmt.Sprintf("the %s read for %s %s is the rulebook %s", pin.role, pin.rulebook, pin.version, name),
-		hint: "hold " + pin.field + " to the content hash the maintainer of " + pin.rulebook + " gives for release " + pin.version}
+		msg:   fmt.Sprintf("the %s read for %s %s is the rulebook %s", pin.role, pin.rulebook, pin.version, name),
+		wayOn: advise(holdHint(pin))}
 }
 
 // switchable is nil when the project l can be switched to the release sa
@@ -201,13 +205,13 @@ func heldAs(name string, pin pinned) error {
 func switchable(l project.Loaded, sa SwitchAsk) error {
 	switch {
 	case !versionText(sa.Version):
-		return &switchStop{word: model.Refused, hint: "name the release to switch to by its version, as 1.2.0",
+		return &switchStop{word: model.Refused, wayOn: advise("name the release to switch to by its version, as 1.2.0"),
 			msg: fmt.Sprintf("the switch names %s at %q, which is not a version", ShownWord(sa.Rulebook), ShownWord(sa.Version))}
 	case l.Pin.Version == "":
-		return &switchStop{word: model.Refused, hint: "gragas status",
+		return &switchStop{word: model.Refused, wayOn: toType("gragas status"),
 			msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: a switch plans from a release, and there is none to leave"}
 	case sa.Rulebook == l.Pin.Rulebook:
-		return &switchStop{word: model.Refused, hint: "gragas status",
+		return &switchStop{word: model.Refused, wayOn: toType("gragas status"),
 			msg: fmt.Sprintf("%s pins %s already: moving to another release of the same rulebook is an upgrade, not a switch", l.PinPath, l.Pin.Rulebook)}
 	}
 	return nil

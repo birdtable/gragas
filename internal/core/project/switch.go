@@ -18,6 +18,7 @@ import (
 // The sections of a switch's plan, in the order a person reads them. A
 // section with nothing in it is left out.
 const (
+	SwitchEngine  = "The gragas the release asks for"
 	SwitchMap     = "The rule map"
 	SwitchRules   = "Rule by rule"
 	SwitchWritten = "What is written where"
@@ -47,6 +48,9 @@ type SwitchInput struct {
 	Guess     func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool)
 	Waivers   []model.Waiver
 	Baselines []model.Baseline
+	// Engine is the line on To's engine minimum, where this build could not be
+	// held to it.
+	Engine []string
 }
 
 // switchRow is what one rule of From becomes in To: the rule arrived at and
@@ -75,6 +79,9 @@ func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
 		{Title: SwitchMap, Lines: []string{source}},
 		{Title: SwitchRules, Lines: switchRuleLines(in, rows)},
 		{Title: SwitchWritten, Lines: []string{"nothing: this build plans a switch and does not apply it yet"}},
+	}
+	if len(in.Engine) > 0 {
+		out = append([]model.Section{{Title: SwitchEngine, Lines: in.Engine}}, out...)
 	}
 	if lines := switchRekeyed(in, rows); len(lines) > 0 {
 		out = append(out, model.Section{Title: SwitchRekeyed, Lines: lines})

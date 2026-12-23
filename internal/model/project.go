@@ -162,7 +162,7 @@ func WaiverStates() []WaiverState {
 	return []WaiverState{WaiverActive, WaiverExpired, WaiverOrphaned, WaiverClosed}
 }
 
-// Waivers is a project's waivers file (.gragas/waivers.json). A project
+// Waivers is a project's waivers file (.gragas/waivers.jsonl). A project
 // with no file has none.
 type Waivers struct {
 	Format  int      `json:"format"`

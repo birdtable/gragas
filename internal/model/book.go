@@ -67,6 +67,9 @@ type Book struct {
 	RuleMaps []RuleMapDecl
 	// History is history.jsonl, in the order of its lines.
 	History []HistoryEntry
+	// ToolParts are, by tool, the parts the book's tools table says it is for.
+	// A tool with none is for every project.
+	ToolParts map[string][]string `json:"-"`
 	// Vocabulary is what a tag can be, in a book loaded from the tables.
 	Vocabulary Vocabulary `json:"-"`
 }

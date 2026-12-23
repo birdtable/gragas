@@ -97,9 +97,9 @@ func (w *upgradeWrite) read() error {
 // preset do. A file someone changed or wrote is refused by name.
 func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
-	files, err := placesOf(r.p.Tree, to)
+	files, err := placesOf(r.p.Tree, to, l.Pin.Parts())
 	if err != nil {
-		return refusedOver(err, r.maintainer("to mend release "+to.pin.version), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
 	words := placeWords{"gragas upgrade", r.say}
 	if files, err = r.ask.own(r.p.Tree, l.Root, l.Folder, words).into(ctx, files, held); err != nil {
@@ -135,7 +135,7 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 			return upgrading{}, fmt.Errorf("upgrade: %w", err)
 		}
 		if !ok {
-			return upgrading{}, refusedUpgrade("move the file's own layout out of it "+againLine,
+			return upgrading{}, refusedUpgrade(advise("move the file's own layout out of it "+againLine),
 				"%s is not in gragas's own form from line %d, and the upgrade changes %s in it and writes the file whole", w.waiverAt.file, n, model.Plural(len(moves), "waiver"))
 		}
 		data, err := project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))

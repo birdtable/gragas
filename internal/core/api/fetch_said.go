@@ -2,6 +2,8 @@ package coreapi
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -30,22 +32,22 @@ func fetchSaid(owned port.Owned, namesFile string, err error) error {
 			return out, hid
 		}
 		return names.Mask(out), true
-	}), names)
+	}), memberSay(names))
 }
 
-// saidBeneath is err with a refusal that AsRefusal finds in it made again with
-// no login and no name of the list: a command reads such a refusal from under
+// saidBeneath is err with a refusal that AsRefusal finds in it made again in the
+// words say gives: a command reads such a refusal from under
 // the masked error and prints its words. A refusal already masked comes out
 // the same.
-func saidBeneath(err error, names *format.Names) error {
+func saidBeneath(err error, say func(string) string) error {
 	ref, ok := AsRefusal(err)
 	if !ok {
-		return saidStepped(err, names)
+		return saidStepped(err, say)
 	}
-	out := &saidRefusal{err: err, word: ref.Word(), observed: memberSaid(names, ref.Observed()), steps: ref.Steps()}
+	out := &saidRefusal{err: err, word: ref.Word(), observed: say(ref.Observed()), steps: ref.Steps()}
 	changed := out.observed != ref.Observed()
 	for i, step := range out.steps {
-		out.steps[i] = memberSaid(names, step)
+		out.steps[i] = say(step)
 		changed = changed || out.steps[i] != step
 	}
 	if !changed {
@@ -56,11 +58,11 @@ func saidBeneath(err error, names *format.Names) error {
 
 // saidStepped is err with the lines to type that model.StepsOf takes from it,
 // masked, when it is no refusal: everything else of it is kept.
-func saidStepped(err error, names *format.Names) error {
+func saidStepped(err error, say func(string) string) error {
 	steps := model.StepsOf(err)
 	out, changed := &saidSteps{error: err, steps: slices.Clone(steps)}, false
 	for i, step := range steps {
-		out.steps[i] = memberSaid(names, step)
+		out.steps[i] = say(step)
 		changed = changed || out.steps[i] != step
 	}
 	if !changed {
@@ -139,26 +141,74 @@ func memberSay(names *format.Names) func(string) string {
 // words is as say gives it.
 func wholeSaid(v any, say func(string) string) any {
 	switch v.(type) {
-	case []any, *ordered.Map:
-		if holdsLoginWord(ordered.Repr(v)) {
+	case []any, *ordered.Map, map[string]any:
+		if apart := wordsOf(v, " : "); wordsTellLogin(apart) || wordsTellLogin(wordsOf(v, ":")) ||
+			slices.ContainsFunc(splitAt(apart, wordGaps), endsAtHost) {
 			return loginNotShown
 		}
 	}
 	return project.MaskedWhole(v, say)
 }
 
+// wordsTellLogin is whether text, the words of a list or a mapping, tells a
+// login. A pattern may hold a ?, a # or an @ and is no address, so
+// model.SecretFault is not asked of the whole: say judges each word by itself.
+func wordsTellLogin(text string) bool {
+	return tellsLogin(text) || slices.ContainsFunc(splitAt(text, wordGaps), saysLogin)
+}
+
+// endsAtHost is whether word has an @ past its first letter with a host after
+// it: the end of a login whose password has a space in it. A bracket opens an
+// address where a digit of one or a colon follows, as it does not in @[^/.
+func endsAtHost(word string) bool {
+	return word != "" && slices.ContainsFunc(strings.Split(word[1:], "@")[1:], func(host string) bool {
+		inner, bracket := strings.CutPrefix(host, "[")
+		return namesHost(host) && (!bracket || strings.IndexAny(inner, "0123456789abcdefABCDEF:") == 0)
+	})
+}
+
+// wordsOf is each word of v, a value a file holds, for a judge of the whole to
+// read, with joint between a key and its value: where the two are one word they
+// may tell a login together, and apart each may tell one alone. The keys of a
+// plain mapping are in sorted order.
+func wordsOf(v any, joint string) string {
+	var words []string
+	pair := func(k string, v any) { words = append(words, k+joint+wordsOf(v, joint)) }
+	switch t := v.(type) {
+	case []any:
+		for _, e := range t {
+			words = append(words, wordsOf(e, joint))
+		}
+	case *ordered.Map:
+		for _, k := range t.Keys() {
+			pair(k, t.Val(k))
+		}
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(t)) {
+			pair(k, t[k])
+		}
+	default:
+		return fmt.Sprint(v)
+	}
+	return strings.Join(words, " ")
+}
+
 // refusedSaid is a new refusal of e's cause in the words say gives: each word
 // e names is said before it is cut or quoted, where e can be said again so.
+// Its sentence then gets the logins step alone, so its own words stand where
+// say answers the same for any text; the run's end lays the list on it.
 func refusedSaid(e *release.Refused, say func(string) (string, bool)) *release.Refused {
 	word := func(text string) string {
 		out, _ := say(text)
 		return out
 	}
 	msg, whole := e.Masked(word)
-	if !whole {
-		msg = e.Msg
+	if whole {
+		msg, _ = loginsSaid(msg)
+	} else {
+		msg = word(e.Msg)
 	}
-	return &release.Refused{Cause: e.Cause, Msg: word(msg), NotBuilt: e.NotBuilt, Given: e.Given}
+	return &release.Refused{Cause: e.Cause, Msg: msg, NotBuilt: e.NotBuilt, Given: e.Given}
 }
 
 // loginsSaid is refusedSaid's say where no names list is set.

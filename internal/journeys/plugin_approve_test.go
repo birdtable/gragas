@@ -102,7 +102,7 @@ func TestPluginApproveOfOneVersionLeavesTheNextUnapproved(t *testing.T) {
 	env, _ := folders(t)
 	d := ds["lint-a@1.0.0"]
 	// lint-b's grants change and its module does not; lint-c's module changes.
-	b := filepath.Join(dir, "plugins", "lint-b", "1.0.0", "manifest.json")
+	b := filepath.Join(dir, "plugins", "lint-b", "1.0.0", "plugin.json")
 	body, err := os.ReadFile(b)
 	if err != nil {
 		t.Fatal(err)

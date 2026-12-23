@@ -42,8 +42,7 @@ journey in `test/` drives the plugin through this entry in a sample site.
 `gragas explorer --packaging element` writes the data the plugin reads:
 `rows.json` and, under `rulebook/`, the rulebook's documents. Serve that folder
 and name it, ending in a slash, in `src`; the plugin does not use the script
-beside them. A `src` that points at a
-release's `bundle.json` alone no longer draws the views (see `@gragas/element`).
+beside them.
 
 ## What it draws
 

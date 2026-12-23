@@ -23,7 +23,7 @@ func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (por
 	if err != nil {
 		return nil, err
 	}
-	return s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), checks, link.StandingDefinitions(), files)
+	return s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), checks, link.StandingDefinitions(), files)
 }
 
 // storeLoad binds format.StoreLoad to the Store port p holds.
@@ -36,7 +36,9 @@ func storeLoad(p port.Ports) format.StoreLoad {
 // StoreFill is what fills the derived tables on every load: the statements the
 // wiring makes the store with. The contract context declares the word table
 // and the link context says what text its words are read from.
-func StoreFill() []string { return []string{link.FillWords()} }
+func StoreFill() []string {
+	return append(append(contract.FillRulebookFile(), contract.FillRuleLines()...), link.FillWords())
+}
 
 // loadChecks are the checks every load of a rulebook runs: every rule of the
 // tables, and those the reader of the YAML form made that rows can hold.

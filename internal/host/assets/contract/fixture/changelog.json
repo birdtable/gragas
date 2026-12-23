@@ -74,6 +74,9 @@
           "sentence": "The gate's literal is now make check."
         }
       ],
+      "on_trial": [
+        "go.errors.3"
+      ],
       "release_note": "A rule on trial, a rule for forms and a new literal for the gate.",
       "version": "1.2.0"
     }

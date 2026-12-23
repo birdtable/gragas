@@ -51,10 +51,13 @@ func bindingOf(b *ordered.Map) model.Binding {
 	out := model.Binding{
 		Tool: b.Str("tool"), Target: model.TargetType(b.Str("target")), Key: b.Str("key"),
 		Value:    ordered.Plain(b.Val("value")),
-		Severity: model.Severity(b.Str("severity")), Reason: b.Str("reason"), Rung: model.Rung(intOf(b.Val("rung"))),
+		Severity: model.Severity(b.Str("severity")), Reason: b.Str("reason"), Misses: b.Str("misses"), Rung: model.Rung(intOf(b.Val("rung"))),
 		RunPoint: model.RunPoint(b.Str("run_point")), Remedy: b.Str("remedy"),
 		Pair: intOf(b.Val("pair")), PairPath: b.Str("pair_path"), Tightens: model.RuleID(b.Str("tightens")),
 		Checker: b.Str("checker"),
+	}
+	if f := b.Sub("fills"); f != nil {
+		out.Fills = ordered.Plain(f)
 	}
 	if o := b.Sub("owner"); o != nil {
 		out.Owner = &model.BindingOwner{What: o.Str("what"), Place: o.Str("place"), Per: o.Str("per")}

@@ -66,7 +66,7 @@ async function shown(
   worker.use(answers(`${base}rows.json`, () => ({ document: rowsOf() })));
   const element = document.createElement("gragas-explorer");
   drawn = element;
-  element.setAttribute("src", `${base}bundle.json`);
+  element.setAttribute("src", base);
   for (const [name, value] of Object.entries(attributes))
     element.setAttribute(name, value);
   document.body.append(element);

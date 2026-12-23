@@ -41,15 +41,17 @@ Holds: [entity-binding](#entity-binding), [entity-changelog-entry](#entity-chang
 
 ## document-changelog
 
-Holds: [entity-changelog-entry](#entity-changelog-entry).
+Holds: [entity-changelog-entry](#entity-changelog-entry), [entity-checker-code](#entity-checker-code).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | contract | contract | 1.0 | required | the version of the contract the document is written in ([shown](fixture/changelog.json)) |
 | releases | array | 1.0 | required | one item per release, newest first ([shown](fixture/changelog.json)) |
 | releases[].bump |  | 1.1 | `null` | the bump of that release, as `entity-release` `bump` says; a first release has none ([shown](fixture/changelog.json)) |
+| releases[].checker_code | array | 2.1 | `[]` | the checker code that release shipped |
 | releases[].date | date | 1.0 | required | the release's date ([shown](fixture/changelog.json)) |
 | releases[].entries | array | 1.0 | required | the entries of that release, rules first, then presets, then checker code: `entity-changelog-entry` ([shown](fixture/changelog.json)) |
+| releases[].on_trial | array | 2.1 | `[]` | the rules that release shipped on trial ([shown](fixture/changelog.json)) |
 | releases[].release_note | textOrEmpty | 1.0 | `""` | the release's note ([shown](fixture/changelog.json)) |
 | releases[].version | semver | 1.0 | required | the release's version, as `entity-release` `version` says ([shown](fixture/changelog.json)) |
 | rulebook | slug | 1.0 | required | the rulebook's slug ([shown](fixture/changelog.json)) |
@@ -198,15 +200,6 @@ Holds: [entity-baseline](#entity-baseline), [entity-release](#entity-release), [
 | runs[].tool.driver.version |  | 1.0 | `null` | its version, written only when it is a semantic version ([shown](fixture/sarif.json)) |
 | version |  | 1.0 | required | the SARIF version the engine writes ([shown](fixture/sarif.json)) |
 
-## document-trials
-
-| Field | Type | Since | Default | Derivation |
-|---|---|---|---|---|
-| contract | contract | 2.1 | required | nothing writes this yet: the version of the contract the document is written in |
-| trials | array | 2.1 | required | nothing writes this yet: each rule a release shipped on trial, sorted by rule and then release |
-| trials[].release | semver | 2.1 | required | nothing writes this yet: the release that shipped the rule on trial |
-| trials[].rule_id | id | 2.1 | required | nothing writes this yet: the rule's id |
-
 ## entity-baseline
 
 Held by: [document-report](#document-report).
@@ -265,7 +258,7 @@ Held by: [document-bundle](#document-bundle), [document-changelog](#document-cha
 
 ## entity-checker-code
 
-Held by: [document-bundle](#document-bundle).
+Held by: [document-bundle](#document-bundle), [document-changelog](#document-changelog).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
@@ -410,12 +403,15 @@ Held by: [document-bundle](#document-bundle), [document-grid](#document-grid), [
 |---|---|---|---|---|
 | adapter_version | textOrEmpty | 1.0 | `""` | the version of the adapter that ran the tool, empty for a run no adapter made ([shown](fixture/bundle.json)) |
 | binding | text | 1.0 | required | the text of what decides the binding, which the cell is matched by and no reader looks inside ([shown](fixture/bundle.json)) |
+| entry | textOrEmpty | 2.6 | `""` | the binding's entry ([shown](fixture/grid.json)) |
 | inputs | digestOrEmpty | 1.0 | `""` | the digest of what the cell was proven on; the cell keeps its result only while that stays the same ([shown](fixture/grid.json)) |
 | reached_level |  | 1.4 | `null` | the proof level the sandbox reported as reached; none for a cell no run made ([shown](fixture/grid.json)) |
 | reason | enum | 1.0 | `"no pair"` | why the cell was not run: no pair, tool missing, limit hit, sandbox missing or tool failed; none for every other result ([shown](fixture/bundle.json)) |
 | result | result | 1.0 | required | `pass`, `fail`, `not run` or `reviewed`; a binding at rung 6 is never `pass` or `fail` ([shown](fixture/bundle.json)) |
+| rule | textOrEmpty | 2.6 | `""` | the rule the binding holds, named in a release by the digest match ([shown](fixture/grid.json)) |
 | run_level | enum | 1.0 | `"fixture"` | the run level the cell was proven at ([shown](fixture/bundle.json)) |
 | rung | rung | 1.0 | `0` | the rung of the binding ([shown](fixture/bundle.json)) |
+| target | textOrEmpty | 2.6 | `""` | the binding's target ([shown](fixture/grid.json)) |
 | tool | textOrEmpty | 1.0 | `""` | the tool the binding ran under; display only ([shown](fixture/grid.json)) |
 | tool_version | text | 1.0 | required | the version of the tool it ran under ([shown](fixture/bundle.json)) |
 

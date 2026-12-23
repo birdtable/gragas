@@ -131,7 +131,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		}
 	}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell})
+		Jobs: w.planned.Jobs, Findings: r.findings, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Say: w.rep.say})
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
 	}

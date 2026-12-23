@@ -146,7 +146,7 @@ func docsRows(ctx context.Context, p port.Ports, root model.Root, book model.Boo
 	if err != nil {
 		return nil, docsNotReady("read the tables: %w", err)
 	}
-	rb, err := PageRulebook(ctx, p.Store, read, model.PageStanding{Proven: proven, Blocked: blocked})
+	rb, err := PageRulebook(ctx, p.Store, read, model.PageStanding{Cells: proof.Named(book, grid.Cells), Proven: proven, Blocked: blocked})
 	if err != nil {
 		return nil, docsNotReady("%w", err)
 	}

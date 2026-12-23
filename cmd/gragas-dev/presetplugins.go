@@ -892,7 +892,7 @@ func presetThere(root, rel string) (bool, error) {
 	}
 }
 
-// readPluginPreset reads a plugin's manifest.json as the engine reads it: one
+// readPluginPreset reads a plugin's plugin.json as the engine reads it: one
 // strict JSON document that is a manifest of contract 3. It answers the
 // tool, the preset's path and the mark, and false where the manifest makes no
 // preset. A manifest the member cannot read holds nothing, so it is an error

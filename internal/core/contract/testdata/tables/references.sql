@@ -1,5 +1,3 @@
--- binding_options(rule_id, n) -> bindings(rule_id, n)
-SELECT count(*) FROM "binding_options" AS c WHERE c."rule_id" IS NOT NULL AND c."n" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "bindings" AS p WHERE p."rule_id" = c."rule_id" AND p."n" = c."n");
 -- bindings(rule_id) -> rules(rule_id)
 SELECT count(*) FROM "bindings" AS c WHERE c."rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."rule_id");
 -- bindings(tool_id) -> tools(tool_id)

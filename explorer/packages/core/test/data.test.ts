@@ -337,13 +337,13 @@ describe("one cache", () => {
 });
 
 describe("the addresses load.ts writes for the element", () => {
-  it("reads the folder of a bundle.json named in src, against the page", () => {
+  it("reads the folder of a file named in src, against the page", () => {
     const page = "https://host.example/docs/page.html";
-    expect(documentBase("/hosted/bundle.json", page)).toBe(
+    expect(documentBase("/hosted/index.html", page)).toBe(
       "https://host.example/hosted/",
     );
     expect(documentBase("data/", page)).toBe("https://host.example/docs/data/");
-    expect(documentBase("https://cdn.example/r/bundle.json", page)).toBe(
+    expect(documentBase("https://cdn.example/r/index.html", page)).toBe(
       "https://cdn.example/r/",
     );
   });

@@ -125,7 +125,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	id, err := h.Who(ctx, root)
 	if r, ok := coreapi.AsRefusal(err); ok {
 		// git says what it lacks, and each line that sets it
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
 	}
 	if err != nil {
 		// git itself failed: no setting of a name is the fix
@@ -136,9 +136,9 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	plan, err := mk(w, model.ChangeAsk{Root: root, NamesFile: s.p.Config.NamesFile}, id.Name+" <"+id.Email+">")
 	err = coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err)
 	if r, ok := coreapi.AsRefusal(err); ok {
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
 	}
-	var refused *model.RuleRefused
+	var refused *model.RuleRefused // its hint is always advice
 	switch {
 	case errors.Is(err, coreapi.ErrRuleUnsaid): // and so no history entry can hold the words
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})

@@ -54,12 +54,12 @@ func TestReleaseHandsTheRunItsRequest(t *testing.T) {
 	t.Parallel()
 	s := &session{}
 	err := exec(t, s, "--releases", "../releases", "--previous", "../releases/1.3.0", "--package", "dist/package.json",
-		"--checker", "house=dist/house", "--checker", "other=dist/other", "--go-analyzers", "analyzers", "--apply")
+		"--checkers", "dist/checkers", "--go-analyzers", "analyzers", "--apply")
 	if err != nil || !s.ran {
 		t.Fatalf("err %v, ran %v", err, s.ran)
 	}
 	want := model.ReleaseRequest{Releases: "../releases", Previous: "../releases/1.3.0", Package: "dist/package.json",
-		Checkers: []string{"house=dist/house", "other=dist/other"}, GoAnalyzers: "analyzers"}
+		Checkers: "dist/checkers", GoAnalyzers: "analyzers"}
 	if !reflect.DeepEqual(s.req, want) {
 		t.Errorf("handed %+v, want %+v", s.req, want)
 	}

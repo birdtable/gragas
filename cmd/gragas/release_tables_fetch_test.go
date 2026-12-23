@@ -81,8 +81,8 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 }
 
 // TestAQuerySaysATableReleasesTrialsWereNotCounted: a release with tables and
-// no bundle lists no release of a rule on trial and no history, and a query of
-// rule_trials says they were not counted.
+// no changelog.json and no bundle lists no release of a rule on trial and no
+// history, and a query of rule_trials says they were not counted.
 // Risk: no row is read as a count of none.
 func TestAQuerySaysATableReleasesTrialsWereNotCounted(t *testing.T) {
 	t.Parallel()
@@ -105,7 +105,7 @@ func TestAQuerySaysATableReleasesTrialsWereNotCounted(t *testing.T) {
 		if err := json.Unmarshal([]byte(said), &doc); code != 0 || err != nil {
 			t.Fatalf("%s: exit %d, %v\n%s", table, code, err, said)
 		}
-		why := "the releases that shipped a rule on trial: not counted, since the pinned release holds no bundle"
+		why := "the releases that shipped a rule on trial: not counted, since the pinned release holds no changelog.json"
 		if table == "rule_history" {
 			why = "the history: not read, since the pinned release holds no bundle"
 		}

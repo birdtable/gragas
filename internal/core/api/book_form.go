@@ -106,21 +106,20 @@ type sides struct {
 	moving bool
 }
 
-// gateBooks reads the books the gate judges, the merge base's and HEAD's, and
-// answers the gate's input as far as they give it, with HEAD's book. A gate
-// with Gone set judges nothing else.
+// gateBooks reads the books the gate judges, the merge base's and HEAD's, gives
+// in what they hold of the gate's input, and answers HEAD's book. A gate with
+// Gone set judges nothing else.
 //
 // A merge base in the old form under a HEAD in tables is the change that moves
 // a project over, and a merge base the store refuses is one only a later change
 // can mend. Neither book is compared with HEAD's, and a notice says so; the
 // lines of its history and its folder are still held. A move back to the old
 // form is refused.
-func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, out *model.RulebookCheck) (release.GateIn, format.Loaded, *model.Refusal, error) {
-	var in release.GateIn
+func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, in *release.GateIn, out *model.RulebookCheck) (format.Loaded, *model.Refusal, error) {
 	var none format.Loaded
 	was, wasErr := findBook(s.at, ask.Root)
 	if wasErr != nil && !noOneBook(wasErr) {
-		return in, none, nil, fmt.Errorf("the merge base's rulebook could not be read: %w", wasErr)
+		return none, nil, fmt.Errorf("the merge base's rulebook could not be read: %w", wasErr)
 	}
 	now, nowErr := findBook(s.head, ask.Root)
 	switch {
@@ -132,12 +131,12 @@ func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, out *mo
 		if err != nil {
 			err = fmt.Errorf("make the refusal: %w", err)
 		}
-		return in, none, &r, err
+		return none, &r, err
 	default:
 		s.moving = nowErr == nil && !was.tables && now.tables
-		notice, err := baseBook(ctx, p, ask, s, was, &in)
+		notice, err := baseBook(ctx, p, ask, s, was, in)
 		if err != nil {
-			return in, none, nil, err
+			return none, nil, err
 		}
 		if notice != nil {
 			out.Validation.Notices = append(out.Validation.Notices, *notice)
@@ -146,22 +145,22 @@ func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, out *mo
 	if noOneBook(nowErr) && !in.NoBase {
 		// The working folder holds one, HEAD none or two: committed so.
 		in.Gone, in.GoneFile = "HEAD "+holds(nowErr), was.identity()
-		return in, none, nil, nil
+		return none, nil, nil
 	}
 	if nowErr != nil {
-		return in, none, nil, fmt.Errorf("HEAD's rulebook could not be read: %w", nowErr)
+		return none, nil, fmt.Errorf("HEAD's rulebook could not be read: %w", nowErr)
 	}
 	if wasErr == nil && now.dir != was.dir {
 		// The shallowest book wins, so a branch can move the book by adding a
 		// shallower one: the gate judges the one book of the merge base.
 		in.Gone, in.GoneFile = "HEAD's rulebook is "+now.identity()+", so the old one is no longer judged", was.identity()
-		return in, none, nil, nil
+		return none, nil, nil
 	}
 	l, err := now.read(ctx, p, s.head, ask.Root)
 	if err != nil {
-		return in, none, nil, fmt.Errorf("HEAD's rulebook could not be read: %w", err)
+		return none, nil, fmt.Errorf("HEAD's rulebook could not be read: %w", err)
 	}
-	return in, l, nil, nil
+	return l, nil, nil
 }
 
 // baseBook gives the gate the merge base's book at was and its history. A book
@@ -193,7 +192,7 @@ func baseBook(ctx context.Context, p port.Ports, ask CheckAsk, s sides, was book
 	if err != nil {
 		return nil, err
 	}
-	return &model.Notice{Entity: names.Mask(was.identity()), Msg: names.Mask(why)}, nil
+	return &model.Notice{Entity: textSaid(names, was.identity()), Msg: textSaid(names, why)}, nil
 }
 
 // identityFile is the file the report's rulebook says who it is in.

@@ -11,6 +11,7 @@ func tools() ddl.Table {
 			required("tool_id", "the tool's slug"),
 			required("description", "what the tool checks"),
 			{Name: "hand_written_presets", Type: ddl.Bool, Comment: "true: the tool's presets are written by hand, not rendered"},
+			{Name: "parts", Type: ddl.List, Nullable: true, Comment: "the parts the tool is for, by slug; none: every project, so no file of it is left out"},
 		},
 		PrimaryKey: []string{"tool_id"},
 	}
@@ -36,8 +37,15 @@ func exampleTargets() ddl.Table {
 
 // bindings are the checks that hold a rule, one per tool entry. A binding's
 // entry and its value are named entry and entry_value, since key and value are
-// reserved words. The rule's line carries no position for a binding, so n is
+// reserved words. An entry that is off checks nothing, so it says no misses.
+// The rule's line carries no position for a binding, so n is
 // derived at load from its place in the list, as a source's is.
+func misses() ddl.Column {
+	c := optional("misses", "what of the rule the entry does not check, and empty where it holds the whole rule")
+	c.Check = "misses IS NULL OR (misses <> '' AND severity <> 'off')"
+	return c
+}
+
 func bindings() ddl.Table {
 	n := required("n", "the binding's position in the rule's list, from 1")
 	n.Type, n.Check = ddl.Integer, "n >= 1"
@@ -63,6 +71,8 @@ func bindings() ddl.Table {
 			{Name: "options", Type: ddl.JSON, Nullable: true, Comment: "the entry's options, a mapping, as JSON"},
 			severity,
 			reason,
+			misses(),
+			{Name: "fills", Type: ddl.JSON, Nullable: true, Comment: "the options a project's places fill, as JSON: the place's id by the option's path"},
 			rung,
 			oneOf("run_point", "when it runs", "edit", "commit", "push", "land", "review", "release", "deploy"),
 			optional("remedy", "the tool's fixer, named and never run"),

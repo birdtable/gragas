@@ -25,6 +25,38 @@ type pinned struct {
 	// sum is the walk this run already made of the release's copy, the zero
 	// value for none (release.Want.Sum).
 	sum model.TreeSum
+	// say is Releases.Say, carried so that every message of this pin's release
+	// hides what the names list holds before it cuts a word.
+	say func(word string) string
+	// engine is the build the release's engine minimum is held to, nil where
+	// the release is not one a person asks to follow now.
+	engine *string
+}
+
+// engineHolds is *olderEngine for a release, listed as l or ended on err, that
+// asks for a newer gragas than the build p holds it to. It is asked before
+// anything else of the release is read, since such a release may hold what this
+// build does not know.
+func (p pinned) engineHolds(l release.List, err error) error {
+	if p.engine == nil {
+		return nil
+	}
+	asks := l.MinEngine
+	if newer, ok := errors.AsType[*release.NotReady](err); ok {
+		asks = newer.MinEngine
+	}
+	_, older := engineReady(asks, *p.engine, asIs)
+	return older
+}
+
+// engineLines is the plan's line for a release whose engine minimum the build
+// engine could not be held to, none where it was.
+func engineLines(got release.Fetched, engine string, say func(string) string) []string {
+	row, err := engineReady(got.List.MinEngine, engine, say)
+	if err != nil || row == "" {
+		return nil
+	}
+	return []string{row}
 }
 
 func (p pinned) name() string { return p.rulebook + " " + p.version }
@@ -40,7 +72,7 @@ func (p pinned) want() release.Want {
 	if p.role == "previous release" {
 		name = "" // the rulebook's own name is not known to the pin
 	}
-	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit, Sum: p.sum, NeedHash: p.role != "project" && p.role != "previous release"}
+	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit, Sum: p.sum, Say: p.say, NeedHash: p.role != "project" && p.role != "previous release"}
 }
 
 // lockCommit is the commit lock holds the tag of the release l pins at, ""
@@ -77,7 +109,13 @@ func (p pinned) notFetched(why, next string, err error) *ParentError {
 // or from the bundle's own digest, and anything else says err.
 func (p pinned) unread(err error, next string) *ParentError {
 	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return p.notFetched(fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg), next, err)
+		msg := r.Msg
+		if p.say != nil {
+			if said, whole := r.Masked(p.say); whole {
+				msg = said
+			}
+		}
+		return p.notFetched(fmt.Sprintf("refused (%s): %s", r.Cause, msg), next, err)
 	}
 	return p.notFetched(err.Error(), next, err)
 }

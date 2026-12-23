@@ -69,6 +69,7 @@ func OpenNext(err error) string {
 // not the error. namesFile, when not empty, turns the names check on. No
 // parent or import is read, so each pin is a not-fetched notice.
 func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile string) (model.Validation, error) {
+	// no cache, so no release is read and there is no cut word to hide: no Say
 	return ValidateReleased(ctx, p, root, namesFile, Releases{})
 }
 
@@ -111,7 +112,7 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	findings := rep.Findings
 	if written := writtenTables(rep.Dir, rep.files); len(written) > 0 {
 		for i := range written {
-			written[i].Msg, written[i].Entity = rep.names.Mask(written[i].Msg), rep.names.Mask(written[i].Entity)
+			written[i].Msg, written[i].Entity = textSaid(rep.names, written[i].Msg), textSaid(rep.names, written[i].Entity)
 		}
 		findings = append(slices.Clone(findings), written...)
 	}
@@ -200,7 +201,7 @@ func refuseOpenRun(ctx context.Context, p port.Ports, root model.Root) error {
 	}
 	open := &OpenRecordError{Run: st.Open[0].Run}
 	if st.Held != nil {
-		open.Busy = st.Says()
+		open.Busy = st.Says(saidCommand)
 	}
 	return open
 }

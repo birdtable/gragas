@@ -198,7 +198,7 @@ func behindRepo(t *testing.T) string {
 	t.Helper()
 	old := parentBundle(t)
 	dir := t.TempDir()
-	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.json": waiverOf("std.errors.3")}
+	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.jsonl": waiverOf("std.errors.3")}
 	for v, bundle := range map[string]string{"0.9.0": old, "1.0.0": nextBundle(t, old)} {
 		files["releases/"+v+"/bundle.json"] = bundle
 		files["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, map[string]string{"bundle.json": bundle}) + "\n"

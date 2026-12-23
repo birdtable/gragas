@@ -519,7 +519,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/pluginbundle
-    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's manifest.json as the engine reads it"
+    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's plugin.json as the engine reads it"
 
   - layer: new-entry
     kind: edge
@@ -942,7 +942,7 @@ layers:
     kind: pure
     packages:
       - internal/pluginbundle
-    holds: "the one digest of a plugin bundle and the one judgement of it as port.Bundles read it: the bundle digest, length-framed, computed from every file the reader answers, testdata/ among them, after its bounds and paths are checked (clean, relative, no two one name), against the lock's and the reader's, manifest.json and plugin.wasm both there, manifest.json held to its size cap and read strictly as JSON into its type, a bundle with a plugin.yaml and no manifest.json refused as of contract 2 with a plain line, a harness manifest judged as a harness, its name and version against the ref, and its wasm against the module's digest. host/plugin's Open and host/fs's add both call it, and neither keeps a copy"
+    holds: "the one digest of a plugin bundle and the one judgement of it as port.Bundles read it: the bundle digest, length-framed, computed from every file the reader answers, testdata/ among them, after its bounds and paths are checked (clean, relative, no two one name), against the lock's and the reader's, plugin.json and plugin.wasm both there, plugin.json held to its size cap and read strictly as JSON into its type, a harness manifest judged as a harness, its name and version against the ref, and its wasm against the module's digest. host/plugin's Open and host/fs's add both call it, and neither keeps a copy"
     template: "a leaf package beside the adapters, as host/trust is beside them: owned by none of them, so no adapter reaches another through it"
     product: "gragas's: what a plugin bundle is, which no platform repository holds"
     may:

@@ -108,7 +108,7 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 // level, other checker code or another bundle of its plugin.
 func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]model.PluginRef, jobs []proof.Job) error {
 	p, ask := w.p, w.ask
-	code, err := proof.CheckerCode(p.Tree, dir, w.rep.Book.Rules)
+	code, err := proof.CheckerCode(w.rep.say, p.Tree, dir, w.rep.Book.Rules)
 	if err != nil {
 		return fmt.Errorf("read the checkers' code: %w", err)
 	}

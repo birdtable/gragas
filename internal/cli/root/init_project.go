@@ -138,7 +138,7 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// placed in the cache, then verified before any use, a mismatch being
 	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, NamesFile: s.p.Config.NamesFile}
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version}
 		form.Releases = s.releases(true, "")
 		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
@@ -152,11 +152,24 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// what was answered is in the lines, and so is the newest version where no
 	// flag gave one, so the line to apply is for the plan shown, though a newer
 	// release is made in between
-	fill = s.askProject(ctx, cmd, f, read)
+	fill, err := s.askProject(ctx, cmd, f, read)
+	if code, ended := s.olderBuild(err); ended {
+		return nil, code, false
+	}
 	if chosen {
 		fill["version"] = []string{f.version}
 	}
 	return fill, 0, true
+}
+
+// olderBuild ends the run where err says the release asks for a newer gragas
+// than this one; any other error is the plan's to say.
+func (s *session) olderBuild(err error) (code int, ended bool) {
+	what, asks, older := coreapi.NewerEngine(err)
+	if !older {
+		return 0, false
+	}
+	return s.end(ending{word: model.NotReady, what: what, next: "install gragas " + asks + " or later", prose: true}), true
 }
 
 // initProject runs the project form; pinned says the folder has a pin.
@@ -195,7 +208,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	form := coreapi.ProjectInit{
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile,
+		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
 	}
 	// A list was cut at its commas, and an address with one in its login is told
 	// only as it was typed.
@@ -224,6 +237,11 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 			return s.usage(err.Error(), helpLine(cmd))
 		}
 		form.Releases = s.releases(true, line)
+	}
+	// before the lines to add, which are for a release this build can follow
+	form, err = form.Tried(ctx, world, root)
+	if code, ended := s.olderBuild(err); ended {
+		return code
 	}
 	var behind []string
 	if form.Wiring, behind, err = s.projectWiring(ctx, form, root, f.tools); err != nil {

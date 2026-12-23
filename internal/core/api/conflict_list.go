@@ -25,12 +25,13 @@ const ConflictsSchema = 1
 // values that differ as text, of a tool no installed plugin serves, end it
 // UnservedTools; a plugin refused, or one that fails to rank, ends it with no
 // listing (fail closed). A listing whose values are the same as text opens no
-// plugin.
+// plugin. Each login in an entry's key and in a side's value and options is
+// hidden last, once the sides are compared.
 func ListConflicts(ctx context.Context, p port.Ports, root model.Root) (model.ConflictsListing, error) {
 	if err := ctx.Err(); err != nil {
 		return model.ConflictsListing{}, err
 	}
-	in, err := readBook(ctx, p, root)
+	in, err := readBook(ctx, p, root, nil)
 	if err != nil {
 		return model.ConflictsListing{}, err
 	}
@@ -45,7 +46,33 @@ func ListConflicts(ctx context.Context, p port.Ports, root model.Root) (model.Co
 	if err := rk.close(); err != nil {
 		return model.ConflictsListing{}, err
 	}
-	return model.ConflictsListing{Dir: in.rep.Dir, Conflicts: nonNilConflicts(conflicts)}, nil
+	return model.ConflictsListing{Dir: in.rep.Dir, Conflicts: nonNilConflicts(conflictsSaid(conflicts))}, nil
+}
+
+// conflictsSaid is cs, a listing of its own, with each login hidden in what a
+// file of the rulebook gives as free text. The values and options of the
+// rulebook stay as they were read.
+func conflictsSaid(cs []model.Conflict) []model.Conflict {
+	for i := range cs {
+		cs[i].Entry.Key = sayNoLogin(cs[i].Entry.Key)
+		for j := range cs[i].Sides {
+			s := &cs[i].Sides[j]
+			s.Value, s.Options = wholeSaid(s.Value, sayNoLogin), optionsSaid(s.Options, sayNoLogin)
+		}
+	}
+	return cs
+}
+
+// optionsSaid is options as wholeSaid says them, still a mapping where they are
+// not shown.
+func optionsSaid(options map[string]any, say func(string) string) map[string]any {
+	if len(options) == 0 {
+		return options
+	}
+	if said, ok := wholeSaid(options, say).(map[string]any); ok {
+		return said
+	}
+	return map[string]any{loginNotShown: true}
 }
 
 func nonNilConflicts(c []model.Conflict) []model.Conflict {

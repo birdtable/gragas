@@ -23,7 +23,7 @@ func TestARecordWithCRLFEndsIsRefusedWithItsRemedy(t *testing.T) {
 			_, err := project.ReadLockRecord(f, d)
 			return err
 		},
-		".gragas/waivers.json": func(f string, d []byte) error {
+		".gragas/waivers.jsonl": func(f string, d []byte) error {
 			_, err := project.ParseWaivers(f, d)
 			return err
 		},

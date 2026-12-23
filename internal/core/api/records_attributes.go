@@ -23,7 +23,7 @@ const recordsAttributesPath = ".gragas/.gitattributes"
 // its folder. The placed files are not among them: their line ends are read
 // alike.
 func recordsHeld() []string {
-	return []string{"baselines.json", "checks.json", "history.jsonl", "lock.json", "pin.json", "waivers.json"}
+	return []string{"baselines.json", "checks.json", "history.jsonl", "lock.json", "pin.json", "waivers.jsonl"}
 }
 
 // recordsAttributesWrite is the write of that file below folder and the

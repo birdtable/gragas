@@ -30,7 +30,7 @@ const MostCheckerFile = 8 << 20
 // It is the checker code a cell is keyed by (Job.Checkers, Inputs): the
 // binding names its checker, and the code that name stands for changes
 // without the name. A cell proven under the old code is stale under the new.
-func CheckerCode(tree port.Tree, root model.Root, rules []model.Rule) (map[string]model.Digest, error) {
+func CheckerCode(say Say, tree port.Tree, root model.Root, rules []model.Rule) (map[string]model.Digest, error) {
 	out := map[string]model.Digest{}
 	for _, r := range rules {
 		for _, b := range r.Bindings {
@@ -40,7 +40,7 @@ func CheckerCode(tree port.Tree, root model.Root, rules []model.Rule) (map[strin
 			if _, done := out[b.Checker]; done {
 				continue
 			}
-			d, err := checkerDigest(tree, root, b.Checker)
+			d, err := checkerDigest(say, tree, root, b.Checker)
 			if err != nil {
 				return nil, err
 			}
@@ -51,9 +51,9 @@ func CheckerCode(tree port.Tree, root model.Root, rules []model.Rule) (map[strin
 }
 
 // checkerDigest is the digest of the files below checkers/<name>/ in root.
-func checkerDigest(tree port.Tree, root model.Root, name string) (model.Digest, error) {
+func checkerDigest(say Say, tree port.Tree, root model.Root, name string) (model.Digest, error) {
 	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
-		return "", fmt.Errorf("the checker %s is not a name of a folder of %s/", clip(name), model.CheckersDir)
+		return "", fmt.Errorf("the checker %s is not a name of a folder of %s/", clip(say, name), model.CheckersDir)
 	}
 	dir := path.Join(model.CheckersDir, name)
 	entries, err := tree.List(root, dir, model.Every)
@@ -71,11 +71,11 @@ func checkerDigest(tree port.Tree, root model.Root, name string) (model.Digest, 
 	part(strconv.Itoa(len(entries)))
 	for _, e := range entries {
 		if e.Size > MostCheckerFile {
-			return "", fmt.Errorf("the checker code file %s is over %d bytes", clip(e.Path), MostCheckerFile)
+			return "", fmt.Errorf("the checker code file %s is over %d bytes", clip(say, e.Path), MostCheckerFile)
 		}
 		data, err := tree.ReadWithin(root, e.Path, MostCheckerFile, port.SoleName)
 		if err != nil {
-			return "", fmt.Errorf("the checker code file %s could not be read: %w", clip(e.Path), err)
+			return "", fmt.Errorf("the checker code file %s could not be read: %w", clip(say, e.Path), err)
 		}
 		part(strings.TrimPrefix(e.Path, dir+"/"))
 		part(string(data))

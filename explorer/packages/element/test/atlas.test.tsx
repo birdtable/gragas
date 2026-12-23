@@ -17,7 +17,7 @@ const element: Host = {
     return shadowPage(
       () => {
         const made = document.createElement("gragas-explorer");
-        made.setAttribute("src", `${folder}bundle.json`);
+        made.setAttribute("src", folder);
         made.setAttribute("location", at);
         made.addEventListener("gragas-navigate", (event) => {
           if (!(event instanceof CustomEvent)) return;

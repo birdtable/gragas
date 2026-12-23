@@ -189,7 +189,7 @@ func standingPageRows(ctx context.Context, p port.Ports, facts pageFacts) (out [
 	if facts.names != nil {
 		trials.NotCounted = facts.names.Mask(trials.NotCounted)
 	}
-	rb, err := PageRulebook(ctx, p.Store, facts.tables, model.PageStanding{Proven: proven, Blocked: blocked, Open: chain.Conflicts, Trials: trials})
+	rb, err := PageRulebook(ctx, p.Store, facts.tables, model.PageStanding{Cells: proof.Named(facts.book, facts.cells), Proven: proven, Blocked: blocked, Open: chain.Conflicts, Trials: trials})
 	if err != nil {
 		return nil, err
 	}

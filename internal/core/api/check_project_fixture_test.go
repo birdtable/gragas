@@ -66,7 +66,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		Readers:       coreapi.Readers{Refused: "the conformance suite holds no plugin"},
 		OpenHistory:   func() (port.History, error) { return w.Ports().History, nil },
 		BaseRef:       "origin/main",
-		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", Baselines: ".gragas/baselines.json", State: ".gragas/state.json"},
+		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.jsonl", Baselines: ".gragas/baselines.json", State: ".gragas/state.json"},
 		WithdrawnDays: 30,
 		Engine:        "v" + model.DocumentsEngine,
 	}

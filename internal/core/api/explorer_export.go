@@ -175,13 +175,10 @@ func explorerPage(ctx context.Context, p port.Ports, req model.ExplorerRequest, 
 // shownExplorer is got as it may be said: a path an older manifest holds may
 // carry a name the list has gained since.
 func shownExplorer(got model.ExplorerExport, names *format.Names) model.ExplorerExport {
-	if names == nil {
-		return got
-	}
-	got.Why, got.Hint = names.Mask(got.Why), names.Mask(got.Hint)
+	got.Why, got.Hint = textSaid(names, got.Why), textSaid(names, got.Hint)
 	for _, paths := range [][]string{got.Written, got.Removed, got.Edited, got.Left} {
 		for i := range paths {
-			paths[i] = names.Mask(paths[i])
+			paths[i] = textSaid(names, copyPath(paths[i]))
 		}
 	}
 	return got
@@ -242,7 +239,7 @@ func writeExplorer(ctx context.Context, p port.Ports, req model.ExplorerRequest,
 	var cur docsPlanned
 	journal, base := docsJournal(ask, root)
 	out := apply.Run(ctx, p, journal, apply.Spec{
-		Command: "gragas explorer", Engine: req.Engine, Run: req.Run, Line: line,
+		Command: "gragas explorer", Engine: req.Engine, Run: req.Run, Line: line, Said: saidCommand,
 		Scope: []string{path.Join(base, "**")},
 		Plan: func(context.Context) (model.Plan, error) {
 			made, err := planDocs(p, root, want)

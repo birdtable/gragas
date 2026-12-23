@@ -15,7 +15,7 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 	dir := newFolder(t)
 	ends(t, "init on release "+r.version, run(t, dir, s.env, "init", "--kind", "project", "--rulebook", r.name, "--from", s.bare,
 		"--version", r.version, "--parts", "base", "--apply"), 0, "done")
-	write(t, dir, filepath.Join(".gragas", "waivers.json"), waiverOf("base.errors.1"))
+	write(t, dir, filepath.Join(".gragas", "waivers.jsonl"), waiverOf("base.errors.1"))
 	commitAll(t, dir, s.env)
 	return dir
 }
@@ -95,7 +95,7 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 
 	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 0, "done")
 	onRelease(t, dir, next)
-	waivers := read(t, dir, filepath.Join(".gragas", "waivers.json"))
+	waivers := read(t, dir, filepath.Join(".gragas", "waivers.jsonl"))
 	if !strings.Contains(waivers, `"rule":"base.errors.3"`) || strings.Contains(waivers, `"rule":"base.errors.1"`) {
 		t.Errorf("the waiver was not re-keyed to base.errors.3:\n%s", waivers)
 	}

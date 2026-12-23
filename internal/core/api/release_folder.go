@@ -28,16 +28,12 @@ import (
 
 // The files and folders of a release folder that gragas makes.
 const (
-	// FolderBundle is the release's bundle: every rule in every status.
-	FolderBundle = "bundle.json"
 	// FolderChangelog is every release so far, newest first.
 	FolderChangelog = "changelog.json"
 	// FolderHealth is the release's health numbers.
 	FolderHealth = "health.json"
 	// FolderProof is the release's proof grid.
 	FolderProof = "proof.json"
-	// FolderTrials lists each release that shipped a rule on trial.
-	FolderTrials = "trials.json"
 	// folderPlugins holds plugins/<tool>/<version>/, a plugin's manifest
 	// and module.
 	folderPlugins = "plugins"
@@ -60,11 +56,8 @@ func RefusalOf(err error) (*model.Refusal, bool, error) { return refusalOf(err) 
 type folderAsk struct {
 	ask    ReleaseAsk
 	dir    string
-	tables bool
 	maps   []release.RuleMap
 	before model.Changelog
-	// trials is the releases that shipped each rule on trial before this one.
-	trials map[model.RuleID][]string
 }
 
 // folderFiles are the files of the release plan names, each at its path in
@@ -82,17 +75,11 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	}
 	b := plan.Bundle
 	changelog := model.Changelog{Rulebook: b.Book.Identity.Name, Releases: append([]model.ChangelogRelease{plan.Changelog}, f.before.Releases...)}
-	body, err := EncodeBundle(p, b, f.ask.Releases.Contracts)
-	if err := add(FolderBundle, body, err); err != nil {
+	held, err := bookFilesAt(p.Tree, f.ask.Root, f.dir, b.Book, plan.Version)
+	if err != nil {
 		return nil, nil, err
 	}
-	if f.tables {
-		tables, err := releasedTables(p.Tree, f.ask.Root, f.dir, b.Book, plan.Version)
-		if err != nil {
-			return nil, nil, err
-		}
-		files = append(files, tables...)
-	}
+	files = append(files, held...)
 	log, err := contract.EncodeChangelog(changelog)
 	if err := add(FolderChangelog, log, err); err != nil {
 		return nil, nil, err
@@ -103,15 +90,6 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	}
 	grid, err := contract.EncodeGrid(b.Grid)
 	if err := add(FolderProof, grid, err); err != nil {
-		return nil, nil, err
-	}
-	// the bundle lists the rules on trial now; a rule whose trial is over keeps
-	// the releases it had here
-	trials := map[model.RuleID][]string{}
-	maps.Copy(trials, f.trials)
-	maps.Copy(trials, b.TrialShipped)
-	listed, err := contract.EncodeTrials(trials)
-	if err := add(FolderTrials, listed, err); err != nil {
 		return nil, nil, err
 	}
 	for _, m := range f.maps {
@@ -140,7 +118,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		if was, at := files[i-1].Path, files[i].Path; was == at || strings.HasPrefix(at, was+"/") {
 			return nil, nil, &release.Refusal{
 				Msg:  fmt.Sprintf("two files of the release land at %s", was),
-				Hint: "rename the owner's input that is named as a file or folder gragas writes",
+				Hint: "rename the owner's input that is named as a file or folder gragas writes", Advice: true,
 			}
 		}
 	}
@@ -195,7 +173,7 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 		if pb.Read != pb.Locked {
 			return nil, nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the plugin of %s reads as %s, not the %s the lock holds", tool, pb.Read, pb.Locked),
-				Hint: "install the plugin again, so its files are the ones the lock names",
+				Hint: "install the plugin again, so its files are the ones the lock names", Advice: true,
 			}
 		}
 		at := path.Join(folderPlugins, tool, ref.Version)
@@ -267,7 +245,7 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 func ReleasesFolder(p port.Ports, out string) (model.Root, error) {
 	root, name, err := typedFolder(p.Tree, out)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", name), Hint: "make the folder the releases are written in, then run this again"}
+		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", name), Hint: "make the folder the releases are written in, then run this again", Advice: true}
 	}
 	if err != nil {
 		return "", fmt.Errorf("open %s: %w", name, err)
@@ -281,7 +259,7 @@ func writeLocked(p port.Ports, root model.Root, out, version string, files []mod
 	if _, err := p.Tree.Stat(root, version); err == nil {
 		return &release.Refusal{
 			Msg:  fmt.Sprintf("the release %s is written already in %s", version, out),
-			Hint: "a release folder is written once; make the next release, or write this one to another folder",
+			Hint: "a release folder is written once; make the next release, or write this one to another folder", Advice: true,
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("look for %s in %s: %w", version, out, err)

@@ -52,7 +52,7 @@ func servePresetsWired(t *testing.T, dir string, do func(args ...string) result,
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	put(t, folder, map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
+	put(t, folder, map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
 	if r := do("plugin", "add", authorFolder, "--apply"); r.code != 0 {
 		t.Fatalf("plugin add: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}

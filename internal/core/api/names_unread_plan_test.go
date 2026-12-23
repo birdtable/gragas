@@ -31,10 +31,10 @@ func TestAPlanUnderAListThatFailsToReadIsNotReady(t *testing.T) {
 	u := underList(upProject{lists: []string{"1.0.0"}, pin: "1.0.0", lock: "1.0.0"}, otherHash())
 	project := upWorld(t, u)
 	bundles, root, add := addNamed(t, otherHash())
-	bundles.Seed("/work/src", map[string]string{madeUpName + "/1.1.0/manifest.json": "{}"})
-	folder := bundles.Seed("/work/one/"+madeUpName+"/1.1.0", map[string]string{"manifest.json": "{}"})
+	bundles.Seed("/work/src", map[string]string{madeUpName + "/1.1.0/plugin.json": "{}"})
+	folder := bundles.Seed("/work/one/"+madeUpName+"/1.1.0", map[string]string{"plugin.json": "{}"})
 	linked := bundles.Seed("/work/two/"+madeUpName+"/1.1.0", map[string]string{"plugin.wasm": "a"})
-	bundles.Link(linked, "manifest.json", "../../../elsewhere")
+	bundles.Link(linked, "plugin.json", "../../../elsewhere")
 	up := upAsk(root, "gragas plugin upgrade", "up-1")
 	up.NamesFile = "/names"
 	for name, c := range map[string]struct {

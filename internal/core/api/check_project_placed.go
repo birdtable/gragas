@@ -81,7 +81,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	if err == nil {
 		c.book = read.book.Identity
-		c.from, err = placesOf(p.Tree, *read)
+		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts())
 	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())
@@ -139,8 +139,8 @@ func (c *placedCheck) differs(at, msg, fix string) {
 
 // outOfDate adds the finding of the placed file at at, which no person changed
 // and which placing again mends.
-func (c *placedCheck) outOfDate(at, msg string) {
-	c.out.Findings = append(c.out.Findings, gateFinding(model.GatePlacedOutOfDate, "file "+at, at, 0, msg, placeAgain))
+func (c *placedCheck) outOfDate(at, msg, remedy string) {
+	c.out.Findings = append(c.out.Findings, gateFinding(model.GatePlacedOutOfDate, "file "+at, at, 0, msg, remedy))
 }
 
 // unread adds a row for each file of kept that why gives a reason for.
@@ -150,26 +150,6 @@ func (c *placedCheck) unread(kept []string, why func(at string) string) {
 			c.unchecked("gragas reads nothing of " + plugin.Shown(path.Join(c.l.Folder, at)) + ": " + says)
 		}
 	}
-}
-
-// beside is why the file at at is none gragas reads, "" for one the release
-// places, one the lock holds and the project's own that is merged.
-func (c *placedCheck) beside(at string) string {
-	if path.Dir(at) == path.Join(".gragas", presetsDir) {
-		return "a file of a tool is read in the folder of its tool, and this is no folder"
-	}
-	tool, name := path.Base(path.Dir(at)), path.Base(at)
-	version := "release " + c.l.Pin.Version
-	merge, merges := c.from.merges[tool]
-	switch {
-	case slices.ContainsFunc(c.from.files, func(f project.PlaceFile) bool { return f.Path() == at }), c.holds(at), merges && merge.Project == name:
-		return ""
-	case merges:
-		return "the plugin " + version + " ships for " + tool + " merges " + merge.Project + " into " + merge.File + ", and no other file"
-	case slices.Contains(c.tools(), tool):
-		return "the plugin " + version + " ships for " + tool + " merges no file of a project's"
-	}
-	return version + " places no file for " + plugin.Shown(tool)
 }
 
 // holds says whether the lock holds a file at at.
@@ -201,7 +181,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	if m, ok := c.from.merges[tool]; ok {
 		one.merges[tool] = m
 	}
-	merged, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.names.Mask}).into(ctx, one, c.l.Records.Lock.Tools)
+	merged, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).into(ctx, one, c.l.Records.Lock.Tools)
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, one.merges[tool].Project), r.Reason, r.Hint)
 		return nil
@@ -209,7 +189,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	if err != nil {
 		why := err.Error()
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
-			why = withLine(r.Reason, r.Hint, c.names.Mask)
+			why = withLine(r.Reason, r.Hint, c.say)
 		}
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
@@ -269,10 +249,10 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 		// it is as the lock holds it, or it would be named already: gragas
 		// placed it, and would now write another
 		c.outOfDate(at, "the placed file "+at+" is out of date: "+makes+" writes another: "+
-			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.names.Mask))
+			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.say), placeAgain)
 	default:
 		c.differs(at, "the placed file "+at+" is not "+whose+": "+
-			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.names.Mask), fix)
+			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.say), fix)
 	}
 }
 
@@ -281,19 +261,6 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 // since no command overwrites it.
 const (
 	placeAgain  = "type " + presetLine + " to place it again"
+	takeAway    = "type " + presetLine + " to take it away"
 	takeRelease = "move it away, then type " + presetLine + " to place the release's; lines of your own go in the file its tool's plugin merges"
 )
-
-// dropped adds each placed file the lock holds that the release places no more.
-func (c *placedCheck) dropped() {
-	gone, err := projectPlaces{l: c.l, files: c.from}.dropped(c.tree)
-	if err != nil {
-		c.unchecked("the placed files the lock holds were not all checked: " + err.Error())
-		return
-	}
-	for _, f := range gone.Files {
-		if !c.named(f.Path) {
-			c.differs(f.Path, "the placed file "+f.Path+": "+gone.firsts[f.Path](c.names.Mask), placeAgain)
-		}
-	}
-}

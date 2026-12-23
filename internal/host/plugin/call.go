@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/sys"
@@ -141,7 +142,7 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 		return nil, fmt.Errorf("codec encode request: %w", err)
 	}
 	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, o.manifest.Name, op, func() ([]byte, error) {
-		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, req)
+		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say})
 	})
 }
 
@@ -164,6 +165,13 @@ func timed(clock port.Clock, done func(string, plugin.Op, time.Duration), name s
 // red.
 type limited func(context.Context) (context.Context, context.CancelFunc, *memory)
 
+// input is what a call is given: the request on its stdin, and what is laid
+// on a crash's log before it is cut.
+type input struct {
+	stdin []byte
+	say   func(log string) string
+}
+
 // run is one call: a fresh instance of cm, with
 // stdin the request, stdout the answer and stderr a log, and nothing else: no
 // argument, no environment variable, no folder, no socket, wazero's fixed
@@ -176,7 +184,7 @@ type limited func(context.Context) (context.Context, context.CancelFunc, *memory
 // memory before it is instantiated: wazero v1.12.0 slices the allocator's
 // answer to the least size unchecked (internal/wasm/memory.go), so a refusal
 // there would end the program, not the call.
-func run(ctx context.Context, limit limited, rt wazero.Runtime, cm wazero.CompiledModule, least int, stdin []byte) ([]byte, error) {
+func run(ctx context.Context, limit limited, rt wazero.Runtime, cm wazero.CompiledModule, least int, in input) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -186,10 +194,10 @@ func run(ctx context.Context, limit limited, rt wazero.Runtime, cm wazero.Compil
 	callCtx, cancel, mem := limit(ctx)
 	defer cancel()
 	out := &capped{limit: ResponseLimit}
-	log := &capped{limit: LogLimit, cut: true}
+	log := &capped{limit: LogLimit, cut: true, say: in.say}
 	cfg := wazero.NewModuleConfig().
 		WithName("").
-		WithStdin(bytes.NewReader(stdin)).
+		WithStdin(bytes.NewReader(in.stdin)).
 		WithStdout(out).
 		WithStderr(log).
 		WithStartFunctions()
@@ -238,6 +246,8 @@ type capped struct {
 	limit int
 	cut   bool
 	size  int
+	// say is what tail lays on the kept bytes before it leaves the front off.
+	say func(log string) string
 }
 
 // errOverLimit is what a write past a stream's limit answers the module.
@@ -263,11 +273,27 @@ func (c *capped) Write(p []byte) (int, error) {
 // tailSize is how much of the end of a log a crash's error shows.
 const tailSize = 400
 
-// tail is the last tailSize bytes kept.
+// tail is the end of what was kept, at most tailSize bytes. No word of a log
+// that was cut is shown in part: where bytes past the limit were dropped the
+// last word is left out, and where the front is left off the tail begins after
+// the first white space. With no white space in what is left it is empty. say
+// is laid on what was kept before the front is left off, so a listed name of
+// several words is found whole.
 func (c *capped) tail() []byte {
 	b := c.buf.Bytes()
-	if len(b) > tailSize {
-		return b[len(b)-tailSize:]
+	if c.size > len(b) {
+		b = b[:max(bytes.LastIndexFunc(b, unicode.IsSpace), 0)]
 	}
-	return b
+	if c.say != nil && len(b) > 0 {
+		b = []byte(c.say(string(b)))
+	}
+	if len(b) <= tailSize {
+		return b
+	}
+	b = b[len(b)-tailSize:]
+	i := bytes.IndexFunc(b, unicode.IsSpace)
+	if i < 0 {
+		return nil
+	}
+	return bytes.TrimLeftFunc(b[i:], unicode.IsSpace)
 }

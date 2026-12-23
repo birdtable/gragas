@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contract/plugin/v3/manifest.schema.json",
-  "title": "manifest.json, the manifest of a plugin bundle: JSON alone, read before any code loads, shown at approval, strict",
+  "title": "plugin.json, the manifest of a plugin bundle: JSON alone, read before any code loads, shown at approval, strict",
   "oneOf": [
     {
       "$ref": "#/$defs/tool"
@@ -44,7 +44,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; preset-files, further preset files (preset.more); a manifest that holds more needs it, and one that needs it holds more, or the opener refuses it; refusal-list, every refusal of a preset given in one error; pair-trees, the member pair_trees, each held with the other; waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to write the preset of any other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; preset-files, further preset files (preset.more); a manifest that holds more needs it, and one that needs it holds more, or the opener refuses it; refusal-list, every refusal of a preset given in one error; pair-trees, the member pair_trees, each held with the other; waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; import-module, an import in the form module; a manifest that holds one needs it, and one that needs it holds one, or the opener refuses it"
         },
         "kind": {
           "const": "tool",
@@ -137,7 +137,7 @@
         },
         "pair_trees": {
           "type": "boolean",
-          "description": "true: the plugin's run takes several fixtures that stand under one folder, so that prove may run a pair whose sides are folders of files. Held with the feature pair-trees in needs, and not without it. Left out: such a pair is not run, and prove says so. A tree can bring what a tool loads another way, such as a package.json or a file below node_modules, so a plugin that takes trees lists such names in code_configs too"
+          "description": "true: the plugin's run takes several fixtures at once, each at its own path from the project's root, so that prove may run a pair whose sides are folders of files. Held with the feature pair-trees in needs, and not without it. Left out: such a pair is not run, and prove says so. A tree can bring what a tool loads another way, such as a package.json or a file below node_modules, so a plugin that takes trees lists such names in code_configs too"
         },
         "preset": {
           "type": "object",
@@ -209,7 +209,8 @@
                       "form": {
                         "enum": [
                           "string",
-                          "list"
+                          "list",
+                          "module"
                         ]
                       },
                       "target": {
@@ -275,8 +276,10 @@
                 "form": {
                   "enum": [
                     "string",
-                    "list"
-                  ]
+                    "list",
+                    "module"
+                  ],
+                  "description": "string or list: what the key at holds; module: the project's config is a program, so gragas prints an import of target and the imported name for the list the config exports, and at is empty. module needs the feature import-module and an npm locate, and target starts with {build}/"
                 },
                 "target": {
                   "type": "string",
@@ -336,7 +339,7 @@
           "items": {
             "$ref": "#/$defs/placeName"
           },
-          "description": "the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's preset op answers files by; gragas writes them, never the plugin"
+          "description": "the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build, or one that extends and also reads a placed file of the entries. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's preset op answers files by; gragas writes them, never the plugin"
         },
         "setting": {
           "oneOf": [
@@ -362,7 +365,8 @@
                 "form": {
                   "enum": [
                     "string",
-                    "list"
+                    "list",
+                    "module"
                   ]
                 }
               },
@@ -395,7 +399,7 @@
               "description": "words of the tool's command line that name the placed file"
             }
           ],
-          "description": "the setting that points the tool at a placed file; file is one of place. Required where place is held and extends is false, refused where place is not held. gragas prints it and never writes it into the project"
+          "description": "the setting that points the tool at a placed file, or by which the project's own config adds it; file is one of place. Required where place is held, refused where place is not held. gragas prints it and never writes it into the project"
         },
         "locate": {
           "oneOf": [
@@ -482,12 +486,265 @@
           },
           "description": "what gragas waive prints for this tool; absent where the tool has no suppression comment"
         },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "description": "the tool's own config file, which explain and check compare with the book; approving the plugin grants the read. Absent for a tool that takes no config file",
+          "properties": {
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "description": "the names the tool looks for in one folder, in the tool's own order",
+              "items": {
+                "$ref": "#/$defs/placeName"
+              }
+            },
+            "beside": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "description": "names the tool may read in place of files: with one there, nothing is compared and check says so",
+              "items": {
+                "$ref": "#/$defs/placeName"
+              }
+            },
+            "rule_files": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dirs",
+                "ext",
+                "as"
+              ],
+              "description": "for a tool that keeps each rule in a file of its own",
+              "properties": {
+                "dirs": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                  "description": "the key, in the config, of the list of folders of rule files, each inside the project"
+                },
+                "utils": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                  "description": "the key of the folders of rules the rules may refer to"
+                },
+                "ext": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "file name endings, each with its dot, in the tool's case",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "pattern": "^\\.[a-z0-9]+$"
+                  }
+                },
+                "as": {
+                  "$ref": "#/$defs/placeName",
+                  "description": "the name a rule file is given to the plugin under"
+                },
+                "unsure": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "keys of the config that change what a rule is read against: with one set, no rule is said to be held",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                  }
+                }
+              }
+            },
+            "project": {
+              "type": "boolean",
+              "description": "the plugin reads other files of the project beside the config: tracked files, within the bounds of the read step"
+            },
+            "target": {
+              "type": "string",
+              "enum": [
+                "source",
+                "config"
+              ],
+              "description": "what read is told it reads; source when absent"
+            },
+            "sets": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "default",
+                "enable",
+                "disable",
+                "unset",
+                "every",
+                "of"
+              ],
+              "description": "how the config switches the tool's checks on and off",
+              "properties": {
+                "default": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "the key path of the word that names a set",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  }
+                },
+                "enable": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "the key path of the list that adds to the set",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  }
+                },
+                "disable": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "the key path of the list that takes from it",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  }
+                },
+                "unset": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$",
+                  "description": "the word an absent key means"
+                },
+                "every": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$",
+                  "description": "the word whose set holds every name"
+                },
+                "of": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "each word's names; a word with no list here is a set that cannot be told",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "word",
+                      "names"
+                    ],
+                    "properties": {
+                      "word": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      },
+                      "names": {
+                        "type": "array",
+                        "maxItems": 1024,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "counted": {
           "type": "object",
           "additionalProperties": false,
           "minProperties": 1,
           "description": "what the engine's repository count reads of the tool: the lists of its config whose items exclude code from it, the values that loosen it past its default (by their texts, or unless the default), the word of a Go comment that silences it at its line, and whether its reader takes keys without their case. Absent where the tool has none of them. The engine counts the items at each path in each of the tool's config files, and in Go files each comment that is // and the word; the // and the Go file are the engine's",
           "properties": {
+            "directives": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "the comments that silence the tool: where each is read and which words make one",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "words",
+                  "after",
+                  "files"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "words": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "after": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4,
+                      "pattern": "^(//|/\\*|#|--|<!--|line|any)$"
+                    }
+                  },
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "between": {
+                    "type": "string",
+                    "enum": [
+                      "space",
+                      "stars",
+                      "non-letters"
+                    ]
+                  },
+                  "any_case": {
+                    "type": "boolean"
+                  },
+                  "whole_word": {
+                    "type": "boolean"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "leading": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
             "exclusions": {
               "type": "array",
               "minItems": 1,
@@ -771,7 +1028,7 @@
             "project",
             "file"
           ],
-          "description": "the project-owned file merged with the preset, for a tool that cannot extend: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge",
+          "description": "the project-owned file merged with the preset, whether the tool extends or not: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge",
           "properties": {
             "project": {
               "$ref": "#/$defs/placeName",
@@ -943,8 +1200,8 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
-      "pattern": "^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$",
-      "description": "one file's name below .gragas/presets/<tool>/: one step, no separator, never . or .., starting with a letter, a digit or _ and ending in one or in -, never in a dot, which some systems drop"
+      "pattern": "^\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$",
+      "description": "one file's name below .gragas/presets/<tool>/: one step, no separator, never . or .., starting with a letter, a digit or _, after one leading dot at most, and ending in one or in -, never in a dot, which some systems drop"
     },
     "shown": {
       "type": "string",

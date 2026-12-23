@@ -41,7 +41,7 @@ func TestANameAskedForByAnAddressIsNotShown(t *testing.T) {
 		says["plugin approve --digest"] = refusedWith(nil, err)
 
 		w.SeedAssets(map[string]string{path.Join(contract.SchemaDir, "v2", "entity-rule.schema.json"): "{}"})
-		got, err := coreapi.ContractFields(w.Ports(), word)
+		got, err := coreapi.ContractFields(w.Ports(), "", word)
 		if err != nil || got.Usage == "" || got.Entity != want {
 			t.Errorf("contract fields of %s: %+v, %v, want a usage of the entity %s", word, got, err, want)
 		}
@@ -226,7 +226,7 @@ func TestAFolderThatOpensAndCannotBeReadIsNamedAsTyped(t *testing.T) {
 		"plugin upgrade":            {"/work/src", []string{"list 1", "list 2", "read within", "within"}, upgrade("standin")},
 		"plugin upgrade, a version": {"/work/src", []string{"list 1", "read within", "within"}, upgrade("standin@1.1.0")},
 		"plugin test": {bundle, []string{"read", "list 1", "list 2"}, func(ctx context.Context, _ model.Root, p port.Ports, typed string) string {
-			_, err := coreapi.PluginTest(ctx, p, typed)
+			_, err := coreapi.PluginTest(ctx, p, typed, nil)
 			return refusedWith(nil, err)
 		}},
 	} {
@@ -303,7 +303,7 @@ func TestAPluginIsNotNamedByAnAddress(t *testing.T) {
 		p.Tree = typedAs{Tree: p.Tree, typed: typed, at: at}
 		_, r, err := coreapi.PluginAddFrom(t.Context(), p, typed, addAsk(root, "run-x").Ask)
 		_, rec, rerr := coreapi.PluginRecord(t.Context(), p, coreapi.PluginRecordAsk{Ask: changeAsk(root, "gragas plugin record"), Dir: typed, Op: "entries"})
-		_, terr := coreapi.PluginTest(t.Context(), p, typed)
+		_, terr := coreapi.PluginTest(t.Context(), p, typed, nil)
 		for name, said := range map[string]string{"plugin add": refusedWith(r, err), "plugin record": refusedWith(rec, rerr), "plugin test": refusedWith(nil, terr)} {
 			if !strings.Contains(said, "is not <name>/<version>") || strings.Contains(said, "made") || strings.Contains(said, "up@") {
 				t.Errorf("%s of %s says %q, want that it is no plugin's folder, without a piece of it", name, typed, said)
@@ -321,7 +321,7 @@ func TestAPluginTestShowsNoLoginOfItsFolder(t *testing.T) {
 	w, _ := recordWorld(t, nil)
 	p := w.Ports()
 	p.Tree = typedAs{Tree: p.Tree, typed: typed, at: w.Seed(path.Join("/work", typed), bundleSeed())}
-	got, err := coreapi.PluginTest(t.Context(), p, typed)
+	got, err := coreapi.PluginTest(t.Context(), p, typed, nil)
 	if err != nil || strings.Contains(fmt.Sprintf("%+v", got), "made-up") {
 		t.Errorf("plugin test answers %+v, %v, want no piece of the login", got, err)
 	}

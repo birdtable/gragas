@@ -1,0 +1,1 @@
+{"created":{"when":"2026-11-05","who":"alex"},"expiry":"2027-06-30","format":1,"id":"w-legacy-a","kind":"legacy","owner":"alex","path":"legacy/**","reason":"Legacy code is wrapped when it is next touched.","rule":"go.errors.1","state":"active","suppression":"//nolint:wrapcheck // w-legacy-a"}

@@ -13,7 +13,7 @@ import (
 // .jsonl, one row a line, unless a target of the rulebook says otherwise.
 func TableFiles() map[string]string {
 	out := map[string]string{}
-	for _, t := range Tables() {
+	for _, t := range append(Tables(), LineTables()...) {
 		out[t.Name] = t.Name + ".jsonl"
 	}
 	return out

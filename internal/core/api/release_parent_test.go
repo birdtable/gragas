@@ -82,7 +82,7 @@ func trialBook(t *testing.T) (files map[string]string, history string) {
 	plan, err := promote(t, p, root)
 	ruleApplied(t, p, root, plan, err)
 	trial, _ := w.File(root, "history.jsonl")
-	rules, _ := w.File(root, "rules.jsonl")
+	rules, _ := w.File(root, rulesAt)
 	files = stepBook(rules)
 	files["history.jsonl"] = trial
 	return files, trial

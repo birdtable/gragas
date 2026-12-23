@@ -56,7 +56,7 @@ func TestClassifyNamesEachKindAndPassesAClean(t *testing.T) {
 		"kinds in order": {[]model.Cell{noPair, cellFor(b, 0, "2", model.TruthNotRun), cellFor(b, 0, "3", model.TruthFail)},
 			[]model.GateKind{model.GateProofFailing, model.GateProofNotRun, model.GateProofNoPair}},
 	} {
-		if got := kinds(proof.Classify(b, tc.cells)); !slices.Equal(got, tc.want) {
+		if got := kinds(proof.Classify(nil, b, tc.cells)); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: Classify kinds = %q, want %q", name, got, tc.want)
 		}
 	}
@@ -74,7 +74,7 @@ func TestClassifyNamesABindingWithNoPairFromTheBook(t *testing.T) {
 		b := paired()
 		mend(&b.Rules[0].Bindings[0])
 		b.Rules[0].Bindings[1].Pair = 0
-		got := proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})
+		got := proof.Classify(nil, b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})
 		if !slices.Equal(kinds(got), []model.GateKind{model.GateProofNoPair}) {
 			t.Errorf("%s: Classify kinds = %q, want one no pair", name, kinds(got))
 		}
@@ -88,18 +88,18 @@ func TestClassifyLeavesAnUnprovenBookSilent(t *testing.T) {
 	t.Parallel()
 	b := book()
 	b.Rules[0].Bindings[0].Pair = 0
-	if got := proof.Classify(b, nil); len(got) > 0 {
+	if got := proof.Classify(nil, b, nil); len(got) > 0 {
 		t.Errorf("no pair, no cell, no set: Classify = %+v, want none", got)
 	}
 	noPairOnly := []model.GateKind{model.GateProofNoPair}
-	if got := kinds(proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})); !slices.Equal(got, noPairOnly) {
+	if got := kinds(proof.Classify(nil, b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})); !slices.Equal(got, noPairOnly) {
 		t.Errorf("no pair, a cell: Classify kinds = %q, want one no pair", got)
 	}
-	if got := proof.Classify(b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)}); len(got) > 0 {
+	if got := proof.Classify(nil, b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)}); len(got) > 0 {
 		t.Errorf("no pair, a grid with no cell of the tool: Classify = %+v, want none", got)
 	}
 	b.Identity.Tested = &model.Tested{Tools: []model.Version{{Name: "lint", Version: "1"}}}
-	got := kinds(proof.Classify(b, nil))
+	got := kinds(proof.Classify(nil, b, nil))
 	if !slices.Contains(got, model.GateProofNoPair) {
 		t.Errorf("no pair, a tested set: Classify kinds = %q, want a no pair among them", got)
 	}
@@ -117,11 +117,11 @@ func TestClassifyAsksForAPairOnlyOfAProvenTool(t *testing.T) {
 	second.ID += "9"
 	second.Bindings = []model.Binding{b.Rules[0].Bindings[0]}
 	b.Rules = append(b.Rules, second)
-	if got := proof.Classify(b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)}); len(got) > 0 {
+	if got := proof.Classify(nil, b, []model.Cell{cellFor(b, 1, "1", model.TruthReviewed)}); len(got) > 0 {
 		t.Errorf("another tool's cells: Classify = %+v, want none", got)
 	}
 	want := []model.GateKind{model.GateProofNoPair, model.GateProofNoPair}
-	if got := kinds(proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})); !slices.Equal(got, want) {
+	if got := kinds(proof.Classify(nil, b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)})); !slices.Equal(got, want) {
 		t.Errorf("the tool's first cell: Classify kinds = %q, want a no pair for each of its bindings", got)
 	}
 }
@@ -135,12 +135,12 @@ func TestClassifyAsksNothingOfASetThatNamesNoTool(t *testing.T) {
 	b := book()
 	b.Rules[0].Bindings[0].Pair = 0
 	b.Identity.Tested = &model.Tested{MinEngine: "0.2.0"}
-	if got := proof.Classify(b, nil); len(got) > 0 {
+	if got := proof.Classify(nil, b, nil); len(got) > 0 {
 		t.Errorf("no cell and no tool named: Classify = %+v, want none", got)
 	}
 	b = paired()
 	b.Identity.Tested = &model.Tested{MinEngine: "0.2.0"}
-	if got := proof.Classify(b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)}); len(got) > 0 {
+	if got := proof.Classify(nil, b, []model.Cell{cellFor(b, 0, "1", model.TruthPass)}); len(got) > 0 {
 		t.Errorf("a passing cell and no tool named: Classify = %+v, want none", got)
 	}
 }
@@ -162,7 +162,7 @@ func TestClassifyHoldsTheTestedSet(t *testing.T) {
 	} {
 		b := paired()
 		b.Identity.Tested = &model.Tested{Tools: tc.tested}
-		got := proof.Classify(b, pass(b))
+		got := proof.Classify(nil, b, pass(b))
 		if !slices.Equal(kinds(got), tc.want) || len(got) > 0 && !strings.Contains(got[0].Msg, tc.says) {
 			t.Errorf("%s: Classify = %+v, want %q saying %q", name, got, tc.want, tc.says)
 		}
@@ -210,7 +210,7 @@ func TestClassifyHoldsCheckerCodeToTheGovernance(t *testing.T) {
 		b := paired()
 		b.Rules[0].Bindings[0].Checker = tc.checker
 		b.Identity.Governance.CheckerProof = tc.need
-		got := proof.Classify(b, []model.Cell{tc.cell(b)})
+		got := proof.Classify(nil, b, []model.Cell{tc.cell(b)})
 		if !slices.Equal(kinds(got), tc.want) {
 			t.Errorf("%s: Classify kinds = %q, want %q", name, kinds(got), tc.want)
 		}
@@ -247,7 +247,7 @@ func TestClassifySaysAHostileCellShort(t *testing.T) {
 	t.Parallel()
 	b := paired()
 	c := cellFor(b, 0, strings.Repeat("9", 5000), model.TruthNotRun)
-	got := proof.Classify(b, []model.Cell{c})
+	got := proof.Classify(nil, b, []model.Cell{c})
 	if len(got) != 1 || len(got[0].Msg) > 300 || got[0].Entity != "rule:a.b.1" ||
 		!strings.Contains(got[0].Msg, "a.b.1") || !strings.Contains(got[0].Msg, string(model.ReasonToolMissing)) || got[0].Fix == "" {
 		t.Errorf("Classify = %+v, want one short finding of rule:a.b.1 with its reason and a fix", got)
@@ -310,7 +310,7 @@ func TestClassifyCallsAFailOfAnUnheldRuleNotRun(t *testing.T) {
 		}
 		var got []model.GateFinding
 		noPreset := map[string]bool{b.Rules[0].Bindings[0].Tool: tc.bare}
-		for _, f := range proof.ClassifyAged(b, cells, nil, noPreset) {
+		for _, f := range proof.ClassifyAged(nil, b, cells, nil, noPreset) {
 			if f.Entity == "rule:"+string(b.Rules[0].ID) {
 				got = append(got, f)
 			}

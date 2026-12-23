@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -36,9 +37,12 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // none. The manifest is read from the release, held to its list, and judged as
 // a plugin opened here is; no module is opened, so nothing of the release runs.
 // Which settings of the project's own merge into one is the manifest's too.
-func placesOf(tree port.Tree, from pinnedRelease) (toPlace, error) {
+//
+// A tool the book says is for some parts has its file placed only where parts,
+// the pin's, hold one of them.
+func placesOf(tree port.Tree, from pinnedRelease, parts []string) (toPlace, error) {
 	got := from.held
-	out := toPlace{merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -49,6 +53,10 @@ func placesOf(tree port.Tree, from pinnedRelease) (toPlace, error) {
 			return toPlace{}, err
 		}
 		if m == nil || m.Extends {
+			continue
+		}
+		if toolUnused(from.book.ToolParts, m.Tool, parts) {
+			out.unused[m.Tool] = true
 			continue
 		}
 		out.targets[m.Tool] = m.Targets
@@ -65,6 +73,13 @@ func placesOf(tree port.Tree, from pinnedRelease) (toPlace, error) {
 		}
 	}
 	return out, nil
+}
+
+// toolUnused says the book gives tool parts and parts holds none of them, so a
+// project of parts has no use for its file and no line that wires it.
+func toolUnused(toolParts map[string][]string, tool string, parts []string) bool {
+	of := toolParts[tool]
+	return len(of) > 0 && !slices.ContainsFunc(of, func(p string) bool { return slices.Contains(parts, p) })
 }
 
 // releasedTool is the manifest of the tool plugin the release ships at
@@ -118,7 +133,7 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
-	out, err := project.PlaceFiles(folder, from.files, held, have)
+	out, err := project.PlaceFiles(folder, from.files, held, have, slices.Sorted(maps.Keys(from.unused))...)
 	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
 		inWay = append(inWay, refused.Files...)
 	} else if err != nil {

@@ -36,32 +36,25 @@ func (a afterCheck) ReadWithin(root model.Root, p string, limit int64, names por
 }
 
 // TestAReleaseOfTableFilesIsRefusedUnlessItIsAsItWasHeld: a table file that
-// changes or goes between the release's check and the load is refused, and so
-// is a release of table files that holds checker code or a rule map. Risk: a
-// table that is gone read as an empty one, so the release says less than it
-// does, or checker code hidden.
+// changes or goes between the release's check and the load is refused.
+// Risk: a table that is gone read as an empty one, so the release says less
+// than it does.
 func TestAReleaseOfTableFilesIsRefusedUnlessItIsAsItWasHeld(t *testing.T) {
 	t.Parallel()
-	tables := map[string]string{"bindings.jsonl": "{}\n", "rules.jsonl": "{}\n"}
+	tables := map[string]string{"rulebook.json": "{}\n", "dimensions.jsonl": "{}\n"}
 	for name, c := range map[string]struct {
-		extra         string
 		unlisted      string
 		gone, changed string
 		cause         release.Cause
 		says          string
 	}{
-		"a table file changed":   {changed: "rules.jsonl", cause: release.FileChanged, says: "rules.jsonl changed after"},
-		"a table file gone":      {gone: "bindings.jsonl", cause: release.FileMissing, says: "bindings.jsonl"},
-		"a table file put there": {unlisted: "exemptions.jsonl", cause: release.FileChanged, says: "exemptions.jsonl was put"},
-		"checker code":           {extra: folderCheckers + "/a/check.go", cause: release.FileMissing, says: folderCheckers + "/a/check.go"},
-		"a rule map":             {extra: release.RuleMapDir + "/a.json", cause: release.FileMissing, says: release.RuleMapDir + "/a.json"},
+		"a table file changed":   {changed: "dimensions.jsonl", cause: release.FileChanged, says: "dimensions.jsonl changed after"},
+		"a table file gone":      {gone: "dimensions.jsonl", cause: release.FileMissing, says: "dimensions.jsonl"},
+		"a table file put there": {unlisted: "tags.jsonl", cause: release.FileChanged, says: "tags.jsonl was put"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			files := maps.Clone(tables)
-			if c.extra != "" {
-				files[c.extra] = "x\n"
-			}
 			if c.unlisted != "" {
 				files[c.unlisted] = "{}\n"
 			}
@@ -75,7 +68,7 @@ func TestAReleaseOfTableFilesIsRefusedUnlessItIsAsItWasHeld(t *testing.T) {
 			}
 			p := w.Ports()
 			p.Tree = afterCheck{Tree: p.Tree, gone: c.gone, changed: c.changed}
-			_, err := tableContent(context.Background(), p, got)
+			_, err := tableContent(context.Background(), p, Releases{}, got)
 			refused, ok := errors.AsType[*release.Refused](err)
 			if !ok || refused.Cause != c.cause || !strings.Contains(refused.Msg, c.says) {
 				t.Fatalf("tableContent = %v, want it refused %s naming %s", err, c.cause, c.says)
@@ -119,7 +112,7 @@ func TestAPinnedTableReleaseIsWalkedOnceAndReadOnce(t *testing.T) {
 	const from = "https://example.com/rules.git"
 	files := map[string]string{
 		release.RulebookTable: `{"contract":2,"name":"tabled","version":"1.0.0"}` + "\n",
-		"rules.jsonl":         "{}\n",
+		"dimensions.jsonl":    "{}\n",
 	}
 	w := porttest.NewWorld(t)
 	w.SeedRelease(from, "v1.0.0", files)
@@ -141,7 +134,7 @@ func TestAPinnedTableReleaseIsWalkedOnceAndReadOnce(t *testing.T) {
 	if c.walks != 1 {
 		t.Errorf("the release was walked %d times, want once (the read ended: %v)", c.walks, err)
 	}
-	if want := map[string]int{release.RulebookTable: 1, "rules.jsonl": 1}; !maps.Equal(c.reads, want) {
+	if want := map[string]int{release.RulebookTable: 1, "dimensions.jsonl": 1}; !maps.Equal(c.reads, want) {
 		t.Errorf("reads of the release = %v, want %v (the read ended: %v)", c.reads, want, err)
 	}
 }

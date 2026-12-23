@@ -37,8 +37,8 @@ func TestAnOldWaiversFileIsNamedAndWaiveRefuses(t *testing.T) {
 	t.Parallel()
 	dir, env := oldRecord(t, "waivers.yaml")
 	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 1,
-		".gragas/waivers.yaml", "is not read any more", ".gragas/waivers.json")
-	refusedBeside(t, dir, env, "waivers.yaml", "waivers.json", waiveArgs("2099-12-31", "--apply")...)
+		".gragas/waivers.yaml", "is not read any more", ".gragas/waivers.jsonl")
+	refusedBeside(t, dir, env, "waivers.yaml", "waivers.jsonl", waiveArgs("2099-12-31", "--apply")...)
 }
 
 // TestAnOldBaselinesFileIsNamedAndBaselineRefuses: check gives a finding for

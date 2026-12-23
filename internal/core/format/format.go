@@ -177,7 +177,11 @@ func FindTables(tree port.Tree, root model.Root, file string) (string, error) {
 	if file == "" || strings.Contains(file, "/") {
 		return "", fmt.Errorf("the rulebook's table file %q is not a file name", file)
 	}
-	return findFolder(tree, root, file)
+	dir, err := findFolder(tree, root, file)
+	if errors.Is(err, ErrNoBook) && file == "rulebook.jsonl" {
+		return findFolder(tree, root, RulebookFile)
+	}
+	return dir, err
 }
 
 // findFolder is the folder, relative to root, of the one file named name.

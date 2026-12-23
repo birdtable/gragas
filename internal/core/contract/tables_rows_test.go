@@ -205,8 +205,8 @@ func TestTheFileOfEachTableIsDeclaredOnce(t *testing.T) {
 		}
 		seen[f] = tb.Name
 	}
-	if len(files) != len(Tables()) {
-		t.Errorf("%d files for %d tables", len(files), len(Tables()))
+	if len(files) != len(Tables())+len(LineTables()) {
+		t.Errorf("%d files for %d tables", len(files), len(Tables())+len(LineTables()))
 	}
 }
 

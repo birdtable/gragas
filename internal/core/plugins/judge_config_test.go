@@ -1,0 +1,40 @@
+package plugins_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// TestTheConfigNamesPlainFiles: a config names plain files that are neither
+// git's nor gragas's, each once. Risk: a plugin reads a path outside its own.
+func TestTheConfigNamesPlainFiles(t *testing.T) {
+	t.Parallel()
+	with := func(c plugin.ToolConfig) plugin.Tool {
+		m := placing()
+		m.Config = &c
+		return m
+	}
+	if err := plugins.Judge(with(plugin.ToolConfig{Files: []string{".lint.yml"}, Beside: []string{"lint.toml"}})); err != nil {
+		t.Fatalf("a plain config is refused: %v", err)
+	}
+	for _, c := range []struct {
+		name, at string
+		config   plugin.ToolConfig
+	}{
+		{"a path", "/config/files/0", plugin.ToolConfig{Files: []string{"a/b"}}},
+		{"the folder above", "/config/beside/0", plugin.ToolConfig{Files: []string{"a"}, Beside: []string{".."}}},
+		{"git's", "/config/files/0", plugin.ToolConfig{Files: []string{".GIT"}}},
+		{"gragas's", "/config/files/0", plugin.ToolConfig{Files: []string{".gragas"}}},
+		{"twice", "/config/beside/0", plugin.ToolConfig{Files: []string{"a"}, Beside: []string{"A"}}},
+		{"a rule file's name", "/config/rule_files/as", plugin.ToolConfig{Files: []string{"a"}, RuleFiles: &plugin.ConfigRules{Dirs: "d", Ext: []string{".yml"}, As: "../x"}}},
+		{"a set's word", "/config/sets/of/1/word", plugin.ToolConfig{Files: []string{"a"}, Sets: &plugin.ConfigSets{Of: []plugin.ConfigWord{{Word: "all"}, {Word: "all"}}}}},
+	} {
+		var refused *plugins.ManifestError
+		if err := plugins.Judge(with(c.config)); !errors.As(err, &refused) || refused.Path != c.at {
+			t.Errorf("%s: %v, want it refused at %s", c.name, err, c.at)
+		}
+	}
+}

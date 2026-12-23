@@ -131,14 +131,8 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 
 func summary(f model.InitForm, file string) string {
 	switch file {
-	case "rulebook.jsonl":
-		return "who the rulebook is: " + f.Name + " " + f.Version
-	case "rulebook_owners.jsonl":
-		return "who owns it"
-	case "rulebook_extends.jsonl":
-		return "what it extends"
-	case "rulebook_imports.jsonl":
-		return "what it imports"
+	case format.RulebookFile:
+		return "who the rulebook is: " + f.Name + " " + f.Version + ", and who owns it"
 	case format.AttributesFile:
 		return "git merges " + format.HistoryFile + " by union: " + format.HistoryUnion
 	}

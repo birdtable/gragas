@@ -1,21 +1,3 @@
-CREATE TABLE IF NOT EXISTS binding_options (
-  rule_id TEXT NOT NULL,
-  n BIGINT NOT NULL CHECK (n >= 1),
-  name TEXT NOT NULL CHECK (name <> ''),
-  value_type TEXT NOT NULL CHECK (value_type IN ('string', 'number', 'boolean', 'list', 'object')),
-  is_required BIGINT NOT NULL CHECK (is_required IN (0, 1)),
-  config_key TEXT NOT NULL CHECK (config_key <> ''),
-  stricter TEXT NOT NULL CHECK (stricter IN ('higher', 'lower', 'on', 'off', 'none')),
-  PRIMARY KEY (rule_id, n, name)
-);
-COMMENT ON TABLE binding_options IS E'binding_options are the options a binding declares for its tool''s entry, one row for each option: what it is called, the type of its value, whether the entry must set it, the key the tool''s own config calls it, and which way of the option''s values is the stricter.';
-COMMENT ON COLUMN binding_options.rule_id IS E'the rule the binding holds';
-COMMENT ON COLUMN binding_options.n IS E'the binding''s position in the rule''s list, from 1';
-COMMENT ON COLUMN binding_options.name IS E'the option''s name in the rule''s file';
-COMMENT ON COLUMN binding_options.value_type IS E'the type of the option''s value';
-COMMENT ON COLUMN binding_options.is_required IS E'whether the entry must set the option';
-COMMENT ON COLUMN binding_options.config_key IS E'the key the tool''s own config calls it';
-COMMENT ON COLUMN binding_options.stricter IS E'which way of its values is the stricter; none when they have no order';
 CREATE TABLE IF NOT EXISTS bindings (
   rule_id TEXT NOT NULL,
   n BIGINT NOT NULL CHECK (n >= 1),
@@ -26,6 +8,8 @@ CREATE TABLE IF NOT EXISTS bindings (
   options TEXT,
   severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
   reason TEXT CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
+  misses TEXT CHECK (misses IS NULL OR (misses <> '' AND severity <> 'off')),
+  fills TEXT,
   rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy TEXT CHECK (remedy <> ''),
@@ -46,6 +30,8 @@ COMMENT ON COLUMN bindings.entry_value IS E'the entry''s value, any value, as JS
 COMMENT ON COLUMN bindings.options IS E'the entry''s options, a mapping, as JSON';
 COMMENT ON COLUMN bindings.severity IS E'error, warning, info or off';
 COMMENT ON COLUMN bindings.reason IS E'why the entry is off';
+COMMENT ON COLUMN bindings.misses IS E'what of the rule the entry does not check, and empty where it holds the whole rule';
+COMMENT ON COLUMN bindings.fills IS E'the options a project''s places fill, as JSON: the place''s id by the option''s path';
 COMMENT ON COLUMN bindings.rung IS E'0 an upstream preset to 6 a review';
 COMMENT ON COLUMN bindings.run_point IS E'when it runs';
 COMMENT ON COLUMN bindings.remedy IS E'the tool''s fixer, named and never run';
@@ -210,6 +196,18 @@ CREATE TABLE IF NOT EXISTS lock_tools (
 COMMENT ON TABLE lock_tools IS E'the digest of each tool file installed for the release, by path';
 COMMENT ON COLUMN lock_tools.path IS E'the file''s slash-separated path';
 COMMENT ON COLUMN lock_tools.digest IS E'the file''s digest';
+CREATE TABLE IF NOT EXISTS places (
+  place_id TEXT NOT NULL CHECK (place_id <> ''),
+  shape TEXT NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
+  line TEXT NOT NULL CHECK (line <> ''),
+  example TEXT,
+  PRIMARY KEY (place_id)
+);
+COMMENT ON TABLE places IS E'places are what a project fills in about itself, for the options of a binding.';
+COMMENT ON COLUMN places.place_id IS E'the place''s own name, assigned in the rulebook';
+COMMENT ON COLUMN places.shape IS E'what the project gives: a list of paths, named groups of paths, or words';
+COMMENT ON COLUMN places.line IS E'what the project is asked for, in one line';
+COMMENT ON COLUMN places.example IS E'values in the place''s own shape that a prove run fills it with; never offered to a project';
 CREATE TABLE IF NOT EXISTS reports (
   project TEXT NOT NULL CHECK (project <> ''),
   body TEXT NOT NULL,
@@ -374,6 +372,7 @@ CREATE TABLE IF NOT EXISTS rules (
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
   zero_by TEXT CHECK (zero_by <> ''),
+  files TEXT,
   PRIMARY KEY (rule_id)
 );
 COMMENT ON TABLE rules IS E'rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.';
@@ -385,6 +384,7 @@ COMMENT ON COLUMN rules.origin IS E'written for this rulebook, carried from an o
 COMMENT ON COLUMN rules.replaced_by_rule_id IS E'the rule that replaces this one, when it is retired';
 COMMENT ON COLUMN rules.review_by IS E'the day the rule is to be reviewed by, YYYY-MM-DD; a release''s health numbers count a date past';
 COMMENT ON COLUMN rules.zero_by IS E'the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding';
+COMMENT ON COLUMN rules.files IS E'the path patterns of the files the rule is about, or "repository" alone for the repository as a whole; none: not said';
 CREATE TABLE IF NOT EXISTS saved_queries (
   name TEXT NOT NULL CHECK (name <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
@@ -467,6 +467,7 @@ CREATE TABLE IF NOT EXISTS tags (
   description TEXT NOT NULL CHECK (description <> ''),
   position BIGINT CHECK (position >= 1),
   name TEXT CHECK (name <> ''),
+  line TEXT CHECK (line <> ''),
   PRIMARY KEY (tag_id)
 );
 COMMENT ON TABLE tags IS E'tags are the values of a dimension a package or a file can hold.';
@@ -475,6 +476,7 @@ COMMENT ON COLUMN tags.dimension_id IS E'the dimension the tag is a value of';
 COMMENT ON COLUMN tags.description IS E'what holding the tag says';
 COMMENT ON COLUMN tags.position IS E'where the tag stands among its siblings, from 1; none comes last';
 COMMENT ON COLUMN tags.name IS E'what the tag is called, when not by its description';
+COMMENT ON COLUMN tags.line IS E'what the rules filed under the tag are about, in one line';
 CREATE TABLE IF NOT EXISTS terms (
   term_id TEXT NOT NULL CHECK (term_id <> ''),
   definition TEXT NOT NULL CHECK (definition <> ''),
@@ -515,17 +517,14 @@ CREATE TABLE IF NOT EXISTS tools (
   tool_id TEXT NOT NULL CHECK (tool_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
   hand_written_presets BIGINT NOT NULL CHECK (hand_written_presets IN (0, 1)),
+  parts TEXT,
   PRIMARY KEY (tool_id)
 );
 COMMENT ON TABLE tools IS E'tools are the checking tools a binding names, by their slug.';
 COMMENT ON COLUMN tools.tool_id IS E'the tool''s slug';
 COMMENT ON COLUMN tools.description IS E'what the tool checks';
 COMMENT ON COLUMN tools.hand_written_presets IS E'true: the tool''s presets are written by hand, not rendered';
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'binding_options_rule_id_n_fkey' AND conrelid = 'binding_options'::regclass) THEN
-    ALTER TABLE binding_options ADD CONSTRAINT binding_options_rule_id_n_fkey FOREIGN KEY (rule_id, n) REFERENCES bindings (rule_id, n) DEFERRABLE INITIALLY DEFERRED;
-  END IF;
-END $$;
+COMMENT ON COLUMN tools.parts IS E'the parts the tool is for, by slug; none: every project, so no file of it is left out';
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bindings_rule_id_fkey' AND conrelid = 'bindings'::regclass) THEN
     ALTER TABLE bindings ADD CONSTRAINT bindings_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;

@@ -3,11 +3,14 @@
     {
       "adapter_version": "1.0.0",
       "binding": "go.errors.1/golangci-lint/wrapcheck",
+      "entry": "wrapcheck",
       "inputs": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "reached_level": "isolated",
       "result": "pass",
+      "rule": "go.errors.1",
       "run_level": "pair",
       "rung": 3,
+      "target": "source",
       "tool": "golangci-lint",
       "tool_version": "2.1.0"
     },

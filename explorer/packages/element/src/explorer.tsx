@@ -51,7 +51,7 @@ export interface NavigateDetail {
 }
 
 export interface ExplorerProps {
-  /** The rulebook's folder, ending in a slash, or its bundle.json. */
+  /** The rulebook's folder, ending in a slash. */
   readonly src?: string | undefined;
   readonly view?: string | undefined;
   readonly part?: string | undefined;

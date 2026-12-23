@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/digest"
@@ -36,10 +37,10 @@ type (
 	JournalListing = model.JournalListing
 )
 
-// runOf is run as a listing shows it.
+// runOf is run as a listing shows it; saidCommand says the command.
 func runOf(run model.FileRun) JournalRun {
 	e := apply.ExtraOf(run)
-	out := JournalRun{Run: run.ID, Command: e.Command, Plan: e.Plan, State: e.State(run), Began: run.Began, Files: []string{}}
+	out := JournalRun{Run: run.ID, Command: saidCommand(e.Command), Plan: e.Plan, State: e.State(run), Began: run.Began, Files: []string{}}
 	for _, k := range run.Kept {
 		out.Files = append(out.Files, k.Path)
 	}
@@ -61,6 +62,24 @@ func JournalList(_ context.Context, ports port.Ports, root model.Root) (JournalL
 		out.Runs = append(out.Runs, runOf(run))
 	}
 	return out, nil
+}
+
+// ShownPlans hides each login and each listed name in the plan of a run of got
+// that is no digest in form, since a record can hold any text there. Where the
+// names list cannot be read, such a plan is Unshown.
+func ShownPlans(owned port.Owned, namesFile string, got JournalListing) {
+	for i, run := range got.Runs {
+		// Start names a digest in form by its algorithm, and "" by ""
+		if run.Plan == "" || strings.HasPrefix(model.Digest(run.Plan).Start(), digest.Prefix) {
+			continue
+		}
+		said, err := MaskEnding(owned, namesFile)
+		if err != nil {
+			got.Runs[i].Plan = Unshown
+			continue
+		}
+		got.Runs[i].Plan = said(run.Plan)
+	}
 }
 
 // rootDigest is the digest a listing names root by.

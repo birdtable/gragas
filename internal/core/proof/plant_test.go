@@ -38,7 +38,7 @@ func TestAPlantedTokenIsJoinedInThePlacedCopyAlone(t *testing.T) {
 			t.Fatalf("the part %q matches the token's rule alone", part)
 		}
 	}
-	pl, err := proof.Place(p, bind("k", 1, "src/x.go"), nil)
+	pl, err := proof.Place(nil, p, bind("k", 1, "src/x.go"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestATemplateKeepsItsDigestAndItsBytesWhenLoaded(t *testing.T) {
 	t.Parallel()
 	tmpl := string(planted().Bad.Data)
 	tree := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": tmpl})
-	got, err := proof.LoadPairs(tree, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
+	got, err := proof.LoadPairs(nil, tree, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 	if err != nil || len(got.Findings) != 0 || len(got.Pairs) != 1 {
 		t.Fatalf("LoadPairs = %+v, %v; want the one pair and no finding", got, err)
 	}
@@ -65,7 +65,7 @@ func TestATemplateKeepsItsDigestAndItsBytesWhenLoaded(t *testing.T) {
 		t.Errorf("a loaded pair holds %q, want the template as committed", got.Pairs[0].Bad.Data)
 	}
 	other := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": strings.Replace(tmpl, "7EXA", "7EXB", 1)})
-	again, _ := proof.LoadPairs(other, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
+	again, _ := proof.LoadPairs(nil, other, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 	if len(again.Pairs) != 1 || again.Pairs[0].Digest == got.Pairs[0].Digest {
 		t.Error("a changed part left the pair's digest as it was")
 	}
@@ -76,7 +76,7 @@ func TestAnExampleWithNoMarkerIsPlacedAsItIs(t *testing.T) {
 	for _, data := range []string{"", "package ok\n", "a @@ b @@plan: c @ plant:x\n", "@@plan:x@@"} {
 		p := pairOne()
 		p.Good.Data, p.Bad.Data = []byte(data), []byte(data)
-		pl, err := proof.Place(p, bind("k", 1, "x.go"), nil)
+		pl, err := proof.Place(nil, p, bind("k", 1, "x.go"), nil)
 		if err != nil || string(pl.Good[0].Data) != data || string(pl.Bad[0].Data) != data {
 			t.Errorf("Place of %q = %+v, %v; want it as it is", data, pl, err)
 		}
@@ -87,7 +87,7 @@ func TestSeveralMarkersAreEachJoined(t *testing.T) {
 	t.Parallel()
 	p := pairOne()
 	p.Bad.Data = []byte("a=@@plant:x|y@@ b=@@plant:z@@\n")
-	pl, err := proof.Place(p, bind("k", 1, "x.go"), nil)
+	pl, err := proof.Place(nil, p, bind("k", 1, "x.go"), nil)
 	if err != nil || string(pl.Bad[0].Data) != "a=xy b=z\n" {
 		t.Errorf("Place = %q, %v; want a=xy b=z", pl.Bad, err)
 	}
@@ -117,7 +117,7 @@ func TestAMalformedMarkerIsRefusedByPlace(t *testing.T) {
 	for name, data := range malformed() {
 		p := pairOne()
 		p.Bad.Data = []byte(data)
-		if _, err := proof.Place(p, bind("k", 1, "x.go"), nil); !errors.Is(err, proof.ErrPlant) {
+		if _, err := proof.Place(nil, p, bind("k", 1, "x.go"), nil); !errors.Is(err, proof.ErrPlant) {
 			t.Errorf("%s: Place err = %v, want ErrPlant", name, err)
 		}
 	}
@@ -127,7 +127,7 @@ func TestAMalformedMarkerIsAFindingAndThePairIsNotWhole(t *testing.T) {
 	t.Parallel()
 	for name, data := range malformed() {
 		tree := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": data})
-		got, err := proof.LoadPairs(tree, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
+		got, err := proof.LoadPairs(nil, tree, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 		if err != nil || len(got.Pairs) != 0 {
 			t.Errorf("%s: LoadPairs = %+v, %v; want no pair", name, got, err)
 			continue

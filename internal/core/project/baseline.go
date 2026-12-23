@@ -37,13 +37,13 @@ func (c Counted) Unchanged() bool { return c.Already }
 // not change.
 type BaselineRefused struct{ askRefused }
 
-func baselineRefused(field bool, hint said, format string, args ...any) error {
-	return &BaselineRefused{refusedAsk(field, hint, said{format, args})}
+func baselineRefused(field bool, hint wayOn, format string, args ...any) error {
+	return &BaselineRefused{refusedAsk("gragas baseline", field, hint, said{format, args})}
 }
 
 // wrongCount refuses a field of a baseline's request.
 func wrongCount(format string, args ...any) error {
-	return baselineRefused(true, said{format: BaselineLine}, format, args...)
+	return baselineRefused(true, toType(BaselineLine), format, args...)
 }
 
 // The most bytes a baseline's id, tool or owner may hold.
@@ -164,7 +164,7 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 		return model.Baseline{}, refuse("a new baseline counts at least one finding: a count of 0 is no debt to record")
 	}
 	if _, ok := ruleNamed(rules, req.Rule); !ok {
-		return model.Baseline{}, baselineRefused(false, said{"gragas explain %s", []any{req.Rule}},
+		return model.Baseline{}, baselineRefused(false, toType("gragas explain %s", req.Rule),
 			"no rule of the release the lock names has the id or alias %s", req.Rule)
 	}
 	stamp := model.Stamp{By: who, On: today}
@@ -180,27 +180,27 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 // the tool's own file counts are each a *BaselineRefused.
 func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, today, who string) (model.Baseline, error) {
 	says := said{"baseline %s for %s (%s)", []any{was.ID, was.Rule, was.Tool}}
-	refuse := func(hint said, format string, args ...any) error {
+	refuse := func(hint wayOn, format string, args ...any) error {
 		return baselineRefused(false, hint, format, args...)
 	}
 	switch {
 	case was.ToolFile != "":
-		return model.Baseline{}, refuse(said{format: "leave its count as it stands: gragas check reports when it grows"},
+		return model.Baseline{}, refuse(advise("leave its count as it stands: gragas check reports when it grows"),
 			"%s points at %s, the tool's own baseline file, so gragas baseline takes no count for this record, and gragas check reads that file", says, pathWord(was.ToolFile))
 	case req.Rule != "" && !sameRule(rules, req.Rule, was.Rule):
-		return model.Baseline{}, refuse(said{"record %s's debt under an id of its own", []any{req.Rule}},
+		return model.Baseline{}, refuse(advise("record %s's debt under an id of its own", req.Rule),
 			"%s counts %s, not %s: a baseline's rule is its own", says, was.Rule, req.Rule)
 	case req.Tool != "" && req.Tool != was.Tool:
-		return model.Baseline{}, refuse(said{"record %s's findings under an id of its own", []any{req.Tool}},
+		return model.Baseline{}, refuse(advise("record %s's findings under an id of its own", req.Tool),
 			"%s counts %s's findings, not %s's: a baseline's tool is its own", says, was.Tool, req.Tool)
 	case !req.Counted && req.Owner == "" && req.ZeroBy == "":
-		return model.Baseline{}, baselineRefused(true, said{"gragas baseline %s --count <n>", []any{was.ID}},
+		return model.Baseline{}, baselineRefused(true, toType("gragas baseline %s --count <n>", was.ID),
 			"%s is recorded at %d: give --count to lower it, or --baseline-owner or --zero-by to change them", says, was.Count)
 	case req.Counted && req.Count > was.Count:
-		return model.Baseline{}, refuse(said{"fix the new %s findings rather than count them, and give a count of %d or less", []any{was.Tool, was.Count}},
+		return model.Baseline{}, refuse(advise("fix the new %s findings rather than count them, and give a count of %d or less", was.Tool, was.Count),
 			"%s would grow from %d to %d; a count may only shrink", says, was.Count, req.Count)
 	case req.ZeroBy != "" && req.ZeroBy > was.ZeroBy:
-		return model.Baseline{}, refuse(said{format: "write the later zero_by by hand in the baselines file, with its reason, where a reviewer reads it"},
+		return model.Baseline{}, refuse(advise("write the later zero_by by hand in the baselines file, with its reason, where a reviewer reads it"),
 			"--zero-by %s is later than %s, the zero-by %s holds: a zero-by may only come earlier", req.ZeroBy, was.ZeroBy, says)
 	}
 	now := was

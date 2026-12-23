@@ -15,7 +15,7 @@ import (
 
 func names() project.Names {
 	return project.Names{
-		Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", Baselines: ".gragas/baselines.json",
+		Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.jsonl", Baselines: ".gragas/baselines.json",
 		State: ".gragas/state.json", Manifest: ".gragas/manifest.json",
 	}
 }
@@ -112,7 +112,7 @@ func TestReadRecordsTakesAnAbsentFileAsNone(t *testing.T) {
 			w := porttest.NewWorld(t)
 			files := git(map[string]string{".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "root\n"})
 			if c.waivers != "" {
-				files[".gragas/waivers.json"] = c.waivers
+				files[".gragas/waivers.jsonl"] = c.waivers
 			}
 			w.Seed(repoDir, files)
 			tree := w.Ports().Tree

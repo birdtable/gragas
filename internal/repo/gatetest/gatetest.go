@@ -139,7 +139,7 @@ func (b Book) compared(t testing.TB) map[string]bool {
 
 // lockForms is the two forms of the plugin lock and the manifest each pins, the one read first first.
 func lockForms() [2]struct{ lock, manifest string } {
-	return [2]struct{ lock, manifest string }{{"lock.json", "manifest.json"}, {"lock.yaml", "plugin.yaml"}}
+	return [2]struct{ lock, manifest string }{{"lock.json", "plugin.json"}, {"lock.yaml", "plugin.yaml"}}
 }
 
 // comparedIn is the preset files, as "<tool>/<file>", that a plugin of the lock in plugins writes: the

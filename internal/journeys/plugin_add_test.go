@@ -119,7 +119,7 @@ func TestPluginAddDryRunApplyAndASecondRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	uitest.Golden(t, "plugin-add-lock", string(body))
-	for _, p := range []string{"plugins/lint-a/1.0.0/manifest.json", "plugins/lint-a/1.0.0/plugin.wasm", "plugins/lint-b/2.0.0/plugin.wasm"} {
+	for _, p := range []string{"plugins/lint-a/1.0.0/plugin.json", "plugins/lint-a/1.0.0/plugin.wasm", "plugins/lint-b/2.0.0/plugin.wasm"} {
 		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p))); err != nil {
 			t.Errorf("the add left no %s: %v", p, err)
 		}

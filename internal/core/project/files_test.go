@@ -72,7 +72,7 @@ func kinds() []kind {
 			zero:   model.PackageManifest{},
 		},
 		{
-			name: "waivers", file: "proj/.gragas/waivers.json",
+			name: "waivers", file: "proj/.gragas/waivers.jsonl",
 			parse:  func(f string, d []byte) (any, error) { return project.ParseWaivers(f, d) },
 			render: func(v any) ([]byte, error) { return project.RenderWaivers(v.(model.Waivers)) },
 			full:   fullWaivers(), zero: model.Waivers{},
@@ -119,6 +119,9 @@ func fullBaselines() model.Baselines {
 
 func golden(t testing.TB, k kind, name string) []byte {
 	t.Helper()
+	if k.name == "waivers" {
+		name += "l"
+	}
 	data, err := os.ReadFile(filepath.Join("testdata", k.name, name))
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +192,7 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 		read := 0
 		root := filepath.Join(fixtureProjects, p)
 		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if ext := filepath.Ext(path); err != nil || d.IsDir() || ext != ".json" || filepath.Base(filepath.Dir(path)) != ".gragas" {
+			if ext := filepath.Ext(path); err != nil || d.IsDir() || ext != ".json" && d.Name() != "waivers.jsonl" || filepath.Base(filepath.Dir(path)) != ".gragas" {
 				return err
 			}
 			rel, err := filepath.Rel(root, path)
@@ -264,7 +267,7 @@ func TestEachFileRefusesAnUnknownKeyByFileAndLine(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			doc := withMember(t, string(golden(t, k, "full.json")), func(m map[string]any) { m["colour"] = "blue" })
+			doc := withMember(t, firstLine(golden(t, k, "full.json")), func(m map[string]any) { m["colour"] = "blue" })
 			refusedUnknown(t, k, doc, "colour")
 		})
 	}
@@ -285,7 +288,7 @@ func refusedUnknown(t *testing.T, k kind, doc, key string) {
 }
 
 // waiverDoc is a waiver with nothing wrong.
-const waiverDoc = `{"format":1,"waivers":[{"created":{"when":"2026-01-01","who":"o"},"expiry":"2027-01-01","id":"w-1","kind":"legacy","owner":"o","path":"a.go","reason":"Why.","rule":"r","state":"active"}]}` + "\n"
+const waiverDoc = `{"created":{"when":"2026-01-01","who":"o"},"expiry":"2027-01-01","format":1,"id":"w-1","kind":"legacy","owner":"o","path":"a.go","reason":"Why.","rule":"r","state":"active"}` + "\n"
 
 // baselineDoc is a baseline with nothing wrong.
 const baselineDoc = `{"baselines":[{"count":3,"created":{"when":"2026-01-01","who":"o"},"id":"b-1","last_counted":{"when":"2026-02-01","who":"ci"},"owner":"o","rule":"r","tool":"eslint","zero_by":"2027-01-01"}],"format":1}` + "\n"
@@ -305,18 +308,24 @@ func withMember(t testing.TB, doc string, change func(map[string]any)) string {
 	return string(line)
 }
 
+// firstLine is data's first line: the whole of a file that is one record.
+func firstLine(data []byte) string {
+	line, _, _ := strings.Cut(string(data), "\n")
+	return line + "\n"
+}
+
 // editRow is doc with key of its first row set to value, or taken out for nil.
+// A waivers line is its own row.
 func editRow(t testing.TB, doc, key string, value any) string {
 	t.Helper()
 	return withMember(t, doc, func(m map[string]any) {
-		for _, list := range []string{"waivers", "baselines"} {
-			if rows, ok := m[list].([]any); ok {
-				row := rows[0].(map[string]any)
-				row[key] = value
-				if value == nil {
-					delete(row, key)
-				}
-			}
+		row := m
+		if rows, ok := m["baselines"].([]any); ok {
+			row = rows[0].(map[string]any)
+		}
+		row[key] = value
+		if value == nil {
+			delete(row, key)
 		}
 	})
 }
@@ -339,15 +348,14 @@ func TestWaiversRefuseWhatTheirStateDoesNotAllow(t *testing.T) {
 	k := kinds()[2]
 	refusedAt(t, k, editRow(t, waiverDoc, "kind", "nuisance"), 1, `waiver w-1: kind "nuisance" is not one of false-positive, planned-fix, accepted-risk and legacy`)
 	refusedAt(t, k, editRow(t, waiverDoc, "state", "closed"), 1, "waiver w-1: is closed and has no closed: write who closed it, on which day, and why")
-	refusedAt(t, k, withMember(t, waiverDoc, func(m map[string]any) { m["waivers"] = append(m["waivers"].([]any), m["waivers"].([]any)[0]) }), 1, "waiver w-1: id w-1 is written twice: an id is a waiver's alone")
+	refusedAt(t, k, waiverDoc+waiverDoc, 2, "waiver w-1: id w-1 is written twice: an id is a waiver's alone")
 	refusedAt(t, k, editRow(t, waiverDoc, "path", "../elsewhere.go"), 1, `waiver w-1: path "../elsewhere.go" is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step`)
 }
 
-// TestWaiversAndBaselinesRefuseAMissingList: the list is the file, and its
-// schema requires it, so a file with none is refused and not read as empty.
-func TestWaiversAndBaselinesRefuseAMissingList(t *testing.T) {
+// TestBaselinesRefuseAMissingList: the list is the file, and its schema
+// requires it, so a file with none is refused and not read as empty.
+func TestBaselinesRefuseAMissingList(t *testing.T) {
 	t.Parallel()
-	refusedAt(t, kindNamed(t, "waivers"), "{\"format\":1}\n", 1, "has no waivers: write it")
 	refusedAt(t, kindNamed(t, "baselines"), "{\"format\":1}\n", 1, "has no baselines: write it")
 }
 
@@ -419,7 +427,7 @@ func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
-			doc := string(golden(t, k, "full.json"))
+			doc := firstLine(golden(t, k, "full.json"))
 			what := map[string]string{"state": "the state file", "manifest": "the manifest", "waivers": "the waivers file", "baselines": "the baselines file"}[k.name]
 			refusedAt(t, k, strings.Replace(doc, k.head(), `"format":0`, 1), 1, "format 0 is not a format of "+what+", whose first is 1: write "+k.head())
 			refusedAt(t, k, strings.Replace(doc, k.head(), `"format":"one"`, 1), 1, "format must be a whole number, "+fmt.Sprint(k.n()))
@@ -465,16 +473,25 @@ func FuzzManifest(f *testing.F)  { fuzzFile(f, kinds()[1]) }
 func FuzzWaivers(f *testing.F)   { fuzzFile(f, kinds()[2]) }
 func FuzzBaselines(f *testing.F) { fuzzFile(f, kinds()[3]) }
 
-// TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource: a format 1
-// file reads as its tools, with no list and no fetch; format 2 keeps a list for each source, and a source twice is refused.
-func TestFormatOneStateReadsAsNoListAndFormatTwoKeepsOnePerSource(t *testing.T) {
+// TestFormatOneStateIsRefusedAndFormatTwoKeepsOnePerSource: a format 1 file
+// is refused by both formats and the command that writes it anew, and is never
+// a newer file, so a fetch writes over it; format 2 keeps a list for each
+// source, and a source twice is refused. Planted failure: format 1 read, its
+// list dropped with no word.
+func TestFormatOneStateIsRefusedAndFormatTwoKeepsOnePerSource(t *testing.T) {
 	t.Parallel()
 	k := kindNamed(t, "state")
-	one := `{"format":1,"tools":[{"name":"eslint","tested":false,"version":"9.30.0"}]}` + "\n"
-	got, err := k.parse(k.file, []byte(one))
-	want := model.ProjectState{Format: 1, Tools: []model.StateTool{{Name: "eslint", Version: "9.30.0"}}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("parse of a format 1 file = %+v, %v; want %+v with no list and no fetch", got, err, want)
+	const why = "format 1 of the state file is no longer read: it is written in format 2. Run gragas fetch --apply, which writes the file anew"
+	for _, doc := range []string{
+		`{"format":1}`,
+		`{"format":1,"tools":[{"name":"eslint","tested":false,"version":"9.30.0"}]}`,
+		`{"format":1,"last_fetch":"2026-12-01","withdrawn":["1.0.1"]}`,
+	} {
+		refusedAt(t, k, doc+"\n", 1, why)
+		_, err := k.parse(k.file, []byte(doc+"\n"))
+		if _, newer := errors.AsType[*project.NewerFile](err); newer {
+			t.Errorf("%s is refused as a newer file: %v", doc, err)
+		}
 	}
 	if err := stateRefusal(k, `{"format":2,"withdrawn":[{"read":"2026-12-01","source":"a"},{"read":"2026-12-02","source":"a"}]}`+"\n"); err != "proj/.gragas/state.json:1: withdrawn: the source a is listed twice: keep one list for it" {
 		t.Errorf("a source listed twice = %q", err)
@@ -501,17 +518,12 @@ func TestAWithdrawnListIsNamedByItsPlaceWhenItsSourceIsNotShown(t *testing.T) {
 	}
 }
 
-// TestFormatTwoStateRefusesTheFormatOneLastFetch: format 2 keeps the day each
-// list was read in the list itself, so a last_fetch for the whole file is
-// refused by name, and never read and dropped. Planted failure: the key
-// accepted in format 2, the day it holds said nowhere.
-func TestFormatTwoStateRefusesTheFormatOneLastFetch(t *testing.T) {
+// TestStateRefusesALastFetchForTheWholeFile: each list keeps the day it was
+// read, so a last_fetch for the whole file is a key the file does not have.
+// Planted failure: it is read and dropped.
+func TestStateRefusesALastFetchForTheWholeFile(t *testing.T) {
 	t.Parallel()
-	k := kindNamed(t, "state")
-	const why = "last_fetch is not a key of the state file in format 2: each withdrawn list holds the day it was read, under read. Take last_fetch out"
-	refusedAt(t, k, `{"format":2,"last_fetch":"2026-12-01"}`+"\n", 1, why)
-	refusedAt(t, k, `{"format":2,"last_fetch":"2026-12-02","withdrawn":[{"read":"2026-12-01","source":"a"}]}`+"\n", 1, why)
-	refusedAt(t, k, `{"format":2,"last_fetch":null}`+"\n", 1, why)
+	refusedUnknown(t, kindNamed(t, "state"), `{"format":2,"last_fetch":"2026-12-01"}`+"\n", "last_fetch")
 }
 
 func stateRefusal(k kind, doc string) string {
@@ -590,7 +602,7 @@ func TestAProjectFileLaidOutByHandIsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := project.ParseWaivers("waivers.json", []byte(doc))
+			_, err := project.ParseWaivers("waivers.jsonl", []byte(doc))
 			if err == nil || !strings.Contains(err.Error(), "is not one canonical line of JSON") {
 				t.Errorf("parse of %q: error %v, want it refused as not canonical", doc, err)
 			}

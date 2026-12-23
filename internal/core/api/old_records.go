@@ -18,8 +18,11 @@ import (
 )
 
 // unreadRecord is a ledger command refused because an old record file is
-// there: msg names it, hint says how to carry it over.
-type unreadRecord struct{ msg, hint string }
+// there: msg names it, and wayOn says how to carry it over.
+type unreadRecord struct {
+	msg string
+	wayOn
+}
 
 func (e *unreadRecord) Error() string { return e.msg }
 
@@ -84,6 +87,9 @@ func yamlName(name string) string { return strings.TrimSuffix(name, path.Ext(nam
 func unread(old string) string { return old + " is not read any more" }
 
 func carryOver(old, file string) string {
+	if path.Ext(file) == ".jsonl" {
+		return "turn each entry of " + old + " into a line of JSON with \"format\":1, its keys sorted and no spaces, as jq -cS writes it, save the lines as " + file + ", and delete " + old
+	}
 	return "turn " + old + " into one line of JSON with its keys sorted and no spaces, as jq -cS writes it, save it as " + file + ", and delete " + old
 }
 

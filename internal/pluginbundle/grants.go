@@ -11,14 +11,21 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
+// ConfigGrant is the id the read of the config is held under. It holds a
+// space, so no program's id is it.
+const ConfigGrant = "the config"
+
 // GrantsDigest is the digest of the grants a manifest asks for: its programs,
-// in the order written, as canon's canonical bytes. It is what an approval
+// in the order written, then its config, the files it reads, as canon's canonical bytes. It is what an approval
 // keeps beside the bundle's digest (model.Approval.Grants), so a later approval
 // can say the grants changed. It is of the manifest alone.
 func GrantsDigest(m plugin.Tool) (model.Digest, error) {
 	programs := make(canon.Array, 0, len(m.Programs))
 	for _, p := range m.Programs {
 		programs = append(programs, p.ToCanon())
+	}
+	if m.Config != nil {
+		programs = append(programs, m.Config.ToCanon())
 	}
 	b, err := canon.Encode(programs, canon.Canonical)
 	if err != nil {
@@ -51,6 +58,13 @@ func GrantsHeld(m plugin.Tool) ([]model.GrantHeld, error) {
 			return nil, fmt.Errorf("the grant %s of %s cannot be summed: %w", plugin.Shown(id), plugin.Shown(m.Name), err)
 		}
 		out = append(out, model.GrantHeld{ID: id, Digest: model.Digest(digest.Prefixed(b))})
+	}
+	if m.Config != nil {
+		b, err := canon.Encode(m.Config.ToCanon(), canon.Canonical)
+		if err != nil {
+			return nil, fmt.Errorf("the config of %s cannot be summed: %w", plugin.Shown(m.Name), err)
+		}
+		out = append(out, model.GrantHeld{ID: ConfigGrant, Digest: model.Digest(digest.Prefixed(b))})
 	}
 	slices.SortFunc(out, func(a, b model.GrantHeld) int { return strings.Compare(a.ID, b.ID) })
 	for i := 1; i < len(out); i++ {

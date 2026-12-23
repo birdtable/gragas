@@ -15,6 +15,19 @@ type Root string
 // field of this type says the digest was not taken.
 type Digest string
 
+// Start is d as a message names it: its algorithm and its first twelve digits.
+// Of a text that is no digest in form it says no part, only that it is none;
+// the empty Digest is "".
+func (d Digest) Start() string {
+	switch {
+	case d == "":
+		return ""
+	case !d.Formed():
+		return "(not a digest)"
+	}
+	return string(d[:len("sha256:")+12])
+}
+
 // Entry is one file or folder of a root, as a listing sees it.
 type Entry struct {
 	// Path is relative to the root, slash-separated, never with a leading

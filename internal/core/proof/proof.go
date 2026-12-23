@@ -54,6 +54,11 @@ func Read(tree port.Tree, root model.Root, dir string, decode Decode) (model.Pro
 	return grid, nil
 }
 
+// Say hides what the names list holds in a text a message cuts, before it is
+// cut; nil cuts it as it is. It is for messages alone: nothing judged, written
+// or compared takes it.
+type Say func(text string) string
+
 // Validate is the invariant of a grid: no cell is blank, and no key has two
 // cells. A cell names its binding, its tool version and a result of the four,
 // carries a run level and a rung from 0 to 6, never holds pass or fail at
@@ -83,10 +88,10 @@ func breaches(c model.Cell) []string {
 		out = append(out, "a cell names its binding and its tool version")
 	}
 	if !slices.Contains(model.Truths(), c.Result) {
-		out = append(out, fmt.Sprintf("the result %q is none of pass, fail, not run or reviewed", clip(string(c.Result))))
+		out = append(out, fmt.Sprintf("the result %q is none of pass, fail, not run or reviewed", clip(nil, string(c.Result))))
 	}
 	if !slices.Contains(model.RunLevels(), c.Level) {
-		out = append(out, fmt.Sprintf("the run level %q is none of fixture, pair or project", clip(string(c.Level))))
+		out = append(out, fmt.Sprintf("the run level %q is none of fixture, pair or project", clip(nil, string(c.Level))))
 	}
 	if c.Rung < 0 || c.Rung > 6 {
 		out = append(out, fmt.Sprintf("the rung %d is not 0 to 6", c.Rung))
@@ -99,7 +104,7 @@ func breaches(c model.Cell) []string {
 	}
 	switch {
 	case c.Result == model.TruthNotRun && !slices.Contains(model.Reasons(), c.Reason):
-		out = append(out, fmt.Sprintf("a cell that was not run says why, and %q is none of no pair, tool missing, limit hit, sandbox missing or tool failed", clip(string(c.Reason))))
+		out = append(out, fmt.Sprintf("a cell that was not run says why, and %q is none of no pair, tool missing, limit hit, sandbox missing or tool failed", clip(nil, string(c.Reason))))
 	case c.Result != model.TruthNotRun && c.Reason != "":
 		out = append(out, "a cell that has a result gives no reason")
 	}
@@ -112,6 +117,30 @@ func breaches(c model.Cell) []string {
 // the host (S57).
 func BindingText(ref model.BindingRef) string {
 	return string(ref.Rule) + "#" + digest.Hex([]byte(ref.Binding))
+}
+
+// Named is cells with each one's binding named by rule, tool, target and
+// entry, as book holds them: a book holds no two bindings alike in the four.
+// The four are taken from the digest match each time and never from what a
+// cell already says, so a cell kept from before a binding changed matches
+// none, has none of the four and proves nothing.
+func Named(book model.Book, cells []model.Cell) []model.Cell {
+	type name struct {
+		rule model.RuleID
+		b    model.Binding
+	}
+	names := map[string]name{}
+	for _, r := range book.Rules {
+		for _, b := range r.Bindings {
+			names[BindingText(b.Ref(r.ID))] = name{r.ID, b}
+		}
+	}
+	out := slices.Clone(cells)
+	for i := range out {
+		n := names[out[i].Binding]
+		out[i].Rule, out[i].Tool, out[i].Target, out[i].Entry = n.rule, n.b.Tool, n.b.Target, n.b.Key
+	}
+	return out
 }
 
 // Truths is the grid the standing derivation reads: for each binding of the
@@ -232,9 +261,15 @@ func reduce(results []model.Truth) model.Truth {
 }
 
 // clip is s cut for a message, so a hostile grid cannot make an error long.
-func clip(s string) string {
+func clip(say Say, s string) string {
 	const most = 80
 	s = strings.ToValidUTF8(s, "?")
+	if len([]rune(s)) <= most {
+		return s
+	}
+	if say != nil {
+		s = say(s)
+	}
 	if runes := []rune(s); len(runes) > most {
 		return model.CutWords(s, len(string(runes[:most])), "...")
 	}

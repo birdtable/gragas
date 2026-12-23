@@ -41,6 +41,9 @@ type ProjectWiringAsk struct {
 	// Behind, when set, is told each tool of Tools that runs only behind the
 	// network block, in the order of their names.
 	Behind func(tool string)
+	// Unused, when set, is told by Releasing each tool of Tools that no part
+	// of the form uses, for which no line is made.
+	Unused func(tool string)
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
@@ -136,36 +139,6 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.W
 	return out, nil
 }
 
-// importLines are the lines that import m's preset files into the project's
-// config: the first file's as wiring.import says it, each further file's as its
-// own import does.
-func importLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.WiringLine, error) {
-	var imports []modelplugin.PresetImport
-	if m.Wiring != nil && m.Wiring.Import != nil {
-		imports = append(imports, modelplugin.PresetImport(*m.Wiring.Import))
-	}
-	if m.Preset != nil {
-		for _, x := range m.Preset.More {
-			if x.Import != nil {
-				imports = append(imports, *x.Import)
-			}
-		}
-	}
-	var out []model.WiringLine
-	for _, im := range imports {
-		text, err := modelplugin.Fill(im.Target, map[string]string{modelplugin.HoleBuild: buildName(m.Locate, ask.Package)})
-		if err != nil {
-			return nil, fmt.Errorf("the extends line of %s: %w", tool, err)
-		}
-		out = append(out, model.WiringLine{
-			Kind: model.WiringImport, Tool: tool,
-			Text:  modelplugin.Shown(text),
-			Where: configAt(tool, im.At, im.Form),
-		})
-	}
-	return out, nil
-}
-
 // settingLines is the line that points tool at its placed file, none when its
 // plugin names no setting.
 func settingLines(tool string, s *modelplugin.Setting, line LineMaker) ([]model.WiringLine, error) {
@@ -233,6 +206,13 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 	ask.Source, ask.Version = f.Source, f.Version
 	if got, err := readRelease(ctx, p, f); err == nil {
 		ask.Package = atRelease(p.Tree, "", &got).packageName
+		ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool {
+			unused := toolUnused(got.book.ToolParts, tool, f.Parts)
+			if unused && ask.Unused != nil {
+				ask.Unused(tool)
+			}
+			return unused
+		})
 	}
 	return ask
 }

@@ -67,6 +67,12 @@ type Cell struct {
 	// Tool is the tool the binding ran under, which ToolVersion alone does not
 	// name. Display only.
 	Tool string
+	// Rule, Target and Entry are, with Tool, what names the cell's binding to
+	// a reader that cannot make Binding's text. Set by proof.Named alone, and
+	// empty where Binding names none. Display only.
+	Rule   RuleID
+	Target TargetType
+	Entry  string
 	// Reached is the proof level the sandbox reported as reached for the run
 	// that made the cell, beside Level, which says what was run. Empty is no
 	// level reached: a cell no run made (reviewed, no pair, a tool missing) or

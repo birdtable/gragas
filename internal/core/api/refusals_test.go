@@ -82,7 +82,7 @@ func TestARefusalHidesAListedName(t *testing.T) {
 		},
 		"two refused files": func() error {
 			twice := []byte(`{"` + hiddenName + `":1,"` + hiddenName + `":2}` + "\n")
-			_, waivers := project.ParseWaivers(".gragas/waivers.json", twice)
+			_, waivers := project.ParseWaivers(".gragas/waivers.jsonl", twice)
 			_, checks := project.ParseHeldChecks(checksFile, twice)
 			return errors.Join(waivers, checks)
 		},
@@ -93,7 +93,7 @@ func TestARefusalHidesAListedName(t *testing.T) {
 		},
 		"two refused files said in one": func() error {
 			twice := []byte(`{"` + hiddenName + `":1,"` + hiddenName + `":2}` + "\n")
-			_, waivers := project.ParseWaivers(".gragas/waivers.json", twice)
+			_, waivers := project.ParseWaivers(".gragas/waivers.jsonl", twice)
 			_, checks := project.ParseHeldChecks(checksFile, twice)
 			return fmt.Errorf("%w; %w", waivers, checks)
 		},

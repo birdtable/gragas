@@ -42,7 +42,7 @@ func newReleaseSource(t *testing.T) releaseSource {
 	}
 	s.run(t, "init", "-q")
 	var err error
-	if s.git, err = gitFor(cfg, s.tree, "run-1"); err != nil {
+	if s.git, err = gitFor(cfg, s.tree, nil, "run-1"); err != nil {
 		t.Fatal(err)
 	}
 	s.ports = testWorldOver(t, s.tree, nil, cfg)

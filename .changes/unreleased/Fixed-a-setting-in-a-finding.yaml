@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas check` and `gragas validate` hide a login in what a finding quotes of a checker''s declaration. Consumer action: none.'
+time: 2026-12-23T16:41:32Z

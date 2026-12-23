@@ -1,7 +1,7 @@
 package coreapi
 
-// The names list over what status in a project answers, laid on a copy when the
-// answer is whole, as over explain's and tools'.
+// The logins and the listed names in what status in a project answers, hidden in
+// a copy when the answer is whole, as in explain's and tools'.
 
 import (
 	"slices"
@@ -10,45 +10,44 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// maskedStatus is s with each listed name hidden in the pin's words, the tools
+// maskedStatus is s with each login, with a list or with none, and each listed
+// name hidden in the pin's words, the tools
 // and versions found, the state file's reasons, the warnings and what was not
-// checked; with no list it is s. The project's own checks were masked where they
+// checked. The project's own checks were masked where they
 // were made, before they were escaped. What the rulebook says of its rules stays
 // as it is.
 func maskedStatus(s model.ProjectStatus, names *format.Names) model.ProjectStatus {
-	if names == nil {
-		return s
-	}
-	s.Pin, s.Rulebook = names.Mask(s.Pin), names.Mask(s.Rulebook)
-	s.Release, s.LastFetch = maskedTold(s.Release, names), maskedTold(s.LastFetch, names)
-	s.Parts, s.Kinds = maskedEach(s.Parts, names), maskedEach(s.Kinds, names)
-	s.NotChecked = maskedEach(s.NotChecked, names)
+	say := loginsThen(names.Mask)
+	s.Pin, s.Rulebook = say(s.Pin), say(s.Rulebook)
+	s.Release, s.LastFetch = maskedTold(s.Release, say), maskedTold(s.LastFetch, say)
+	s.Parts, s.Kinds = maskedEach(s.Parts, say), maskedEach(s.Kinds, say)
+	s.NotChecked = maskedEach(s.NotChecked, say)
 	s.Tools, s.Warnings = slices.Clone(s.Tools), slices.Clone(s.Warnings)
 	for i := range s.Tools {
 		t := &s.Tools[i]
-		t.Name, t.Tested, t.Found = names.Mask(t.Name), maskedEach(t.Tested, names), maskedTold(t.Found, names)
+		t.Name, t.Tested, t.Found = say(t.Name), maskedEach(t.Tested, say), maskedTold(t.Found, say)
 	}
 	for i := range s.Warnings {
-		s.Warnings[i].Msg = names.Mask(s.Warnings[i].Msg)
+		s.Warnings[i].Msg = say(s.Warnings[i].Msg)
 	}
 	return s
 }
 
-// maskedTold is t with its value, a copy, and its reason masked.
-func maskedTold(t model.Told, names *format.Names) model.Told {
+// maskedTold is t with its value, a copy, and its reason as say gives them.
+func maskedTold(t model.Told, say func(string) string) model.Told {
 	if t.Value != nil {
-		value := names.Mask(*t.Value)
+		value := say(*t.Value)
 		t.Value = &value
 	}
-	t.Reason = names.Mask(t.Reason)
+	t.Reason = say(t.Reason)
 	return t
 }
 
-// maskedEach is a copy of all with each word masked.
-func maskedEach(all []string, names *format.Names) []string {
+// maskedEach is a copy of all with each word as say gives it.
+func maskedEach(all []string, say func(string) string) []string {
 	out := slices.Clone(all)
 	for i := range out {
-		out[i] = names.Mask(out[i])
+		out[i] = say(out[i])
 	}
 	return out
 }

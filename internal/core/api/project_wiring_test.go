@@ -477,3 +477,43 @@ func TestAFurtherPresetFilesImportLineIsFilled(t *testing.T) {
 		t.Errorf("import lines = %q, want %q", lines, want)
 	}
 }
+
+// TestAModuleImportIsTwoLines: an import in the form module prints the import
+// at the top of the config and the name in the exported list, the second
+// import under a name of its own.
+// Risk: a config that is a program is told to set a key it has not, and the
+// preset is never read.
+func TestAModuleImportIsTwoLines(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("proj", map[string]string{})
+	p := wiringPlugin("lint", &plugin.Wiring{
+		Import: &plugin.WiringImport{Form: plugin.WiringFormModule, Target: "{build}/presets/base.js"},
+	})
+	p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+	p.Facts.Preset.More = []plugin.PresetExtra{{Path: "presets/app.json", Import: &plugin.PresetImport{Form: plugin.WiringFormModule, Target: "{build}/presets/app.js"}}}
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint", Version: "1.0.0"}, p)
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+		Root: root, Tools: []string{"lint"}, Ignore: ".gragas/state.json", Line: markedLine,
+		Package: func(plugin.LocateNpm) (string, error) { return "@acme/rules", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	top, list := "the top of the config of lint, among its imports", "the list the config of lint exports"
+	want := []model.WiringLine{
+		{Kind: model.WiringImport, Tool: "lint", Text: `import gragas from "@acme/rules/presets/base.js";`, Where: top},
+		{Kind: model.WiringImport, Tool: "lint", Text: "...gragas,", Where: list},
+		{Kind: model.WiringImport, Tool: "lint", Text: `import gragas2 from "@acme/rules/presets/app.js";`, Where: top},
+		{Kind: model.WiringImport, Tool: "lint", Text: "...gragas2,", Where: list},
+	}
+	var imports []model.WiringLine
+	for _, l := range got.Lines {
+		if l.Kind == model.WiringImport {
+			imports = append(imports, l)
+		}
+	}
+	if !reflect.DeepEqual(imports, want) {
+		t.Errorf("import lines = %+v, want %+v", imports, want)
+	}
+}

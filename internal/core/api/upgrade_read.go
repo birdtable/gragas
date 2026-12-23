@@ -73,18 +73,18 @@ func (s upgradeSource) newest() string {
 // relative to the project's root, and its version.
 type installedBuild struct{ at, version string }
 
-func refusedUpgrade(hint, format string, args ...any) error {
-	return refusedOver(nil, hint, format, args...)
+func refusedUpgrade(way wayOn, format string, args ...any) error {
+	return refusedOver(nil, way, format, args...)
 }
 
 // refusedOver is refusedUpgrade with cause as what errors.AsType finds in the
 // stop: the release refused that it is over.
-func refusedOver(cause error, hint, format string, args ...any) error {
-	return &upgradeStop{word: model.Refused, hint: hint, msg: fmt.Sprintf(format, args...), cause: cause}
+func refusedOver(cause error, way wayOn, format string, args ...any) error {
+	return &upgradeStop{word: model.Refused, wayOn: way, msg: fmt.Sprintf(format, args...), cause: cause}
 }
 
-func notReadyUpgrade(hint, format string, args ...any) error {
-	return &upgradeStop{word: model.NotReady, hint: hint, msg: fmt.Sprintf(format, args...)}
+func notReadyUpgrade(way wayOn, format string, args ...any) error {
+	return &upgradeStop{word: model.NotReady, wayOn: way, msg: fmt.Sprintf(format, args...)}
 }
 
 // fetched is the release pin names, fetched into the cache from the pin's own
@@ -105,18 +105,21 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 		why = pe.Why
 	}
 	what := "release " + pin.version + " of " + pin.rulebook
+	if says, asks, ok := NewerEngine(err); ok {
+		return pinnedRelease{}, notReadyUpgrade(advise("install gragas "+asks+" or later "+againLine), "%s: %s", what, says)
+	}
 	if RefusedRelease(err) {
 		hint = wayOut(err, pin.rulebook, hint)
 		if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && ref.Cause != release.FileMissing {
 			// the tag states no hash, so a person who has it gives it
 			hint += "; if release " + pin.version + " is one, ask for its content hash and give it with " + contentHashFlag
 		}
-		return pinnedRelease{}, refusedOver(err, hint, "%s: %s", what, why)
+		return pinnedRelease{}, refusedOver(err, advise(hint), "%s: %s", what, why)
 	}
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {
-		return pinnedRelease{}, notReadyUpgrade("install a gragas that reads this release "+againLine, "%s: %s", what, why)
+		return pinnedRelease{}, notReadyUpgrade(advise("install a gragas that reads this release "+againLine), "%s: %s", what, why)
 	}
-	return pinnedRelease{}, notReadyUpgrade(r.reach(), "%s could not be read: %s", what, why)
+	return pinnedRelease{}, notReadyUpgrade(advise(r.reach()), "%s could not be read: %s", what, why)
 }
 
 func (r upgradeRead) reach() string {
@@ -134,10 +137,10 @@ func (r upgradeRead) unlisted(err error) error {
 		if mend == "" {
 			mend = "make " + release.Shown(r.said.say(r.l.Pin.Source)) + " readable from here"
 		}
-		return notReadyUpgrade(mend+", or, if only your ssh agent holds the key, clone the rulebook's repository and name the clone's folder as source in "+r.l.PinPath+", "+againLine,
+		return notReadyUpgrade(advise(mend+", or, if only your ssh agent holds the key, clone the rulebook's repository and name the clone's folder as source in "+r.l.PinPath+", "+againLine),
 			what+"; %s", r.l.Pin.Rulebook, err, why)
 	}
-	return notReadyUpgrade(r.reach(), what, r.l.Pin.Rulebook, err)
+	return notReadyUpgrade(advise(r.reach()), what, r.l.Pin.Rulebook, err)
 }
 
 // maintainer is the way out of a fault only the rulebook's maintainer mends.
@@ -162,10 +165,10 @@ func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 		return pinnedRelease{}, err
 	}
 	if err := heldToLock(r.p.Tree, r.lock)(got.held.Root, model.TreeSum{}); err != nil {
-		return pinnedRelease{}, refusedUpgrade(statusLine, "release %s of %s is not held to the lock %s: %v", version, pin.rulebook, r.lockFile, err)
+		return pinnedRelease{}, refusedUpgrade(toType(statusLine), "release %s of %s is not held to the lock %s: %v", version, pin.rulebook, r.lockFile, err)
 	}
 	if r.l.Pin.Version == version && r.l.Pin.ContentHash != r.lock.Fingerprint {
-		return pinnedRelease{}, refusedUpgrade(statusLine, "%s holds release %s to %s, and %s holds it to %s: one release has one fingerprint",
+		return pinnedRelease{}, refusedUpgrade(toType(statusLine), "%s holds release %s to %s, and %s holds it to %s: one release has one fingerprint",
 			r.l.PinPath, version, r.l.Pin.ContentHash, r.lockFile, r.lock.Fingerprint)
 	}
 	return got, nil
@@ -196,16 +199,22 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 		return upgradeSource{}, ctx.Err()
 	}
 	if refused, ok := errors.AsType[*release.Refused](err); ok {
-		return upgradeSource{}, refusedOver(refused, r.maintainer("to mend "+release.WithdrawnPath), "the withdrawn list of %s is refused: %s", r.l.Pin.Rulebook, refused.Msg)
+		msg := refused.Msg
+		if say := r.ask.Releases.Say; say != nil {
+			if said, whole := refused.Masked(say); whole {
+				msg = said
+			}
+		}
+		return upgradeSource{}, refusedOver(refused, advise(r.maintainer("to mend "+release.WithdrawnPath)), "the withdrawn list of %s is refused: %s", r.l.Pin.Rulebook, msg)
 	}
 	if newer, ok := errors.AsType[*release.NotReady](err); ok {
-		return upgradeSource{}, notReadyUpgrade("install a gragas that reads this list "+againLine, "the withdrawn list of %s: %s", r.l.Pin.Rulebook, newer.Msg)
+		return upgradeSource{}, notReadyUpgrade(advise("install a gragas that reads this list "+againLine), "the withdrawn list of %s: %s", r.l.Pin.Rulebook, newer.Msg)
 	}
 	if err != nil {
-		return upgradeSource{}, notReadyUpgrade(r.reach(), "the withdrawn list of %s could not be read: %v", r.l.Pin.Rulebook, err)
+		return upgradeSource{}, notReadyUpgrade(advise(r.reach()), "the withdrawn list of %s could not be read: %v", r.l.Pin.Rulebook, err)
 	}
 	if read.Cached {
-		return upgradeSource{}, notReadyUpgrade(r.reach(), "the source of %s could not be reached, and a withdrawn list kept from an earlier fetch does not say what is withdrawn today", r.l.Pin.Rulebook)
+		return upgradeSource{}, notReadyUpgrade(advise(r.reach()), "the source of %s could not be reached, and a withdrawn list kept from an earlier fetch does not say what is withdrawn today", r.l.Pin.Rulebook)
 	}
 	return upgradeSource{versions: versions, list: read.List, kept: kept}, nil
 }
@@ -236,7 +245,7 @@ func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]instal
 		if _, byPlugin := PluginNext(err); byPlugin || ctx.Err() != nil {
 			return nil, err
 		}
-		return nil, notReadyUpgrade("gragas plugin list", "whether a build of %s is installed is not known: %v", r.l.Pin.Rulebook, err)
+		return nil, notReadyUpgrade(toType("gragas plugin list"), "whether a build of %s is installed is not known: %v", r.l.Pin.Rulebook, err)
 	}
 	repo, err := r.p.Tree.FS(r.l.Root)
 	if err != nil {
@@ -248,17 +257,17 @@ func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]instal
 	}
 	copies, refused := installedCopies(r.p.Tree, r.l.Root, units, locates)
 	if len(refused) > 0 {
-		return nil, refusedUpgrade("install the release again with the project's package manager "+againLine, "%s", refused[0].Msg)
+		return nil, refusedUpgrade(advise("install the release again with the project's package manager "+againLine), "%s", refused[0].Msg)
 	}
 	var out []installedBuild
 	for _, c := range copies {
 		version, err := plugins.BuildVersion(r.p.Tree, c.dir, c.name, c.npm)
 		if err != nil {
-			return nil, refusedUpgrade("install the release again with the project's package manager "+againLine, "the installed build %s gives no version: %v", c.at, err)
+			return nil, refusedUpgrade(advise("install the release again with the project's package manager "+againLine), "the installed build %s gives no version: %v", c.at, err)
 		}
 		out = append(out, installedBuild{c.at, version})
 		if version != out[0].version {
-			return nil, refusedUpgrade("install the release at one version with the project's package manager "+againLine,
+			return nil, refusedUpgrade(advise("install the release at one version with the project's package manager "+againLine),
 				"release %s is installed at %s, and release %s at %s: an upgrade moves the project to one release", out[0].version, out[0].at, version, c.at)
 		}
 	}

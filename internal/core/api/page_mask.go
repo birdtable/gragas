@@ -31,14 +31,14 @@ func maskedFiles(files []model.File, names *format.Names) ([]model.File, error) 
 	for _, f := range files {
 		shown := names.Mask(f.Path)
 		if seen[shown] {
-			return nil, docsNotReady("two files have the path %s once the listed names are hidden: rename one", shown)
+			return nil, docsNotReady("two files have the path %s once the listed names are hidden: rename one", textSaid(names, copyPath(f.Path)))
 		}
 		seen[shown] = true
 		var data []byte
 		if ext := strings.ToLower(path.Ext(f.Path)); ext == ".json" || ext == ".jsonl" {
 			var err error
 			if data, err = maskedJSON(f.Data, names); err != nil {
-				return nil, docsNotReady("%s %w", shown, err)
+				return nil, docsNotReady("%s %w", textSaid(names, copyPath(f.Path)), err)
 			}
 		} else {
 			data = []byte(names.Mask(string(f.Data)))
@@ -61,12 +61,18 @@ var (
 // that its text does not show it; so is hiding that makes two keys of one
 // object the same.
 func maskedJSON(data []byte, names *format.Names) ([]byte, error) {
+	return saidJSON(data, names.Mask, names.Mask)
+}
+
+// saidJSON is maskedJSON with say over each string and each key, and mask over
+// the text that makes.
+func saidJSON(data []byte, say, mask func(string) string) ([]byte, error) {
 	in := json.NewDecoder(bytes.NewReader(data))
 	in.UseNumber()
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
-	mask := masking{names: names}
+	walk := masking{say: say}
 	for {
 		var v any
 		if err := in.Decode(&v); errors.Is(err, io.EOF) {
@@ -74,23 +80,23 @@ func maskedJSON(data []byte, names *format.Names) ([]byte, error) {
 		} else if err != nil {
 			return nil, errMaskedPart
 		}
-		if err := enc.Encode(mask.value(v)); err != nil {
+		if err := enc.Encode(walk.value(v)); err != nil {
 			return nil, errMaskedPart
 		}
 	}
-	if mask.lost {
+	if walk.lost {
 		return nil, errMaskedKeys
 	}
 	// a key given twice keeps one value, so the walk can miss a name that the
 	// text still holds behind an escape
-	if !mask.found && !spelt(data, names) {
-		return []byte(names.Mask(string(data))), nil
+	if !walk.found && !spelt(data, say) {
+		return []byte(mask(string(data))), nil
 	}
-	return []byte(names.Mask(out.String())), nil
+	return []byte(mask(out.String())), nil
 }
 
-// spelt is whether a string of data, as written, holds a listed name.
-func spelt(data []byte, names *format.Names) bool {
+// spelt is whether say changes a string of data, as written.
+func spelt(data []byte, say func(string) string) bool {
 	in := json.NewDecoder(bytes.NewReader(data))
 	in.UseNumber()
 	for {
@@ -98,26 +104,26 @@ func spelt(data []byte, names *format.Names) bool {
 		if err != nil {
 			return false
 		}
-		if s, ok := token.(string); ok && names.Mask(s) != s {
+		if s, ok := token.(string); ok && say(s) != s {
 			return true
 		}
 	}
 }
 
-// masking is one walk over decoded JSON: found says a name was hidden, and
+// masking is one walk over decoded JSON: found says a word was hidden, and
 // lost that two keys of one object became one.
 type masking struct {
-	names       *format.Names
+	say         func(string) string
 	found, lost bool
 }
 
 func (m *masking) text(s string) string {
-	shown := m.names.Mask(s)
+	shown := m.say(s)
 	m.found = m.found || shown != s
 	return shown
 }
 
-// value is v with each name hidden in its strings and keys.
+// value is v as say has its strings and keys.
 func (m *masking) value(v any) any {
 	switch v := v.(type) {
 	case string:

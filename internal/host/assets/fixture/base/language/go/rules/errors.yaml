@@ -48,6 +48,9 @@ rules:
         remedy: Wrap the error with fmt.Errorf and %w.
         pair: 1
         pair_path: pkg/a.go
+        misses: An error that is only logged and then returned.
+        fills:
+          ignore-packages: module-root
         tightens: std.errors.1
       - tool: golangci-lint
         target: config

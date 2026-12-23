@@ -532,3 +532,36 @@ func TestACallAfterCloseIsAnError(t *testing.T) {
 		t.Errorf("a second Close = %v", err)
 	}
 }
+
+// TestACrashShowsNoPartOfAListedName: the end of a crashed plugin's log is
+// said before its front is left off, so a listed name of several words stands
+// whole or not at all, and no word of the log is shown where the names list cannot be
+// read.
+// Risk: a listed name is shown in part.
+func TestACrashShowsNoPartOfAListedName(t *testing.T) {
+	t.Parallel()
+	hide := func(s string) string { return strings.ReplaceAll(s, "zorb quux", "<name>") }
+	for _, c := range []struct {
+		rest, holds string
+		say         func(string) string
+	}{
+		{rest: strings.Repeat("y", tailSize-12), holds: "its log ends <name> y", say: hide},
+		{rest: strings.Repeat("y", tailSize-6), holds: "its log ends y", say: hide},
+		{rest: strings.Repeat("y", tailSize-6), holds: "its log ends quux y"},
+		{rest: strings.Repeat("y", tailSize-12), holds: "(not shown: the names list cannot be read)", say: func(string) string { return "(not shown: the names list cannot be read)" }},
+	} {
+		log := []byte(strings.Repeat("a", 20) + " zorb quux " + c.rest)
+		m := wasiMod(2, code(write(2, 0, int32(len(log)), int32(len(log))+16), op(opUnreachable)))
+		m.data = []segment{{offset: 0, data: log}}
+		r := newRig(t, manifestOf(t, m.bytes()), m.bytes())
+		r.host.cfg.Say = c.say
+		p, err := r.open(t)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = p.Entries(t.Context(), plugin.EntriesRequest{})
+		if !errors.Is(err, port.ErrTrap) || !strings.Contains(err.Error(), c.holds) || c.say != nil && strings.Contains(err.Error(), "zorb") {
+			t.Errorf("want %q in %v", c.holds, err)
+		}
+	}
+}

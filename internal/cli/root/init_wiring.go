@@ -23,6 +23,9 @@ import (
 // are the tools that run only behind the network block.
 func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
 	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line, Tiers: s.p.Tiers}
+	ask.Unused = func(tool string) {
+		s.sayReport(tool + ": no part of this project uses it, so no line is printed for it")
+	}
 	if len(tools) > 0 {
 		// no release is read a second time for a form that names no tool
 		ask = form.Releasing(ctx, s.p.World, root, ask)
@@ -42,10 +45,10 @@ func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, r
 // block here is no fault of init. It asks nothing and writes no setting.
 func (s *session) sayBlock(ctx context.Context, behind []string) {
 	c := s.p.Config
-	if s.json || len(behind) == 0 || c.Settings.SandboxSet || c.SettingsFile == "" || s.p.World.Sandbox.Works(ctx) != nil {
+	if s.json || s.cutBy != nil || len(behind) == 0 || c.Settings.SandboxSet || c.SettingsFile == "" || s.p.World.Sandbox.Works(ctx) != nil {
 		return
 	}
-	s.sayReport(blockLine(behind, c.SettingsFile))
+	s.sayQuoted(blockLine(behind, c.SettingsFile))
 }
 
 // blockLine names the setting, the file it goes in and what it allows. It says
@@ -62,13 +65,16 @@ func blockLine(behind []string, file string) string {
 }
 
 // sayProjectWiring holds w as the run's document and says its lines, in the
-// order of the value. A line the names mask would change is not given.
+// order of the value. A line the names mask would change is not given. The list
+// is read once for both; where it cannot be read no line is said (sayThrough), and w
+// is held as it is: nothing of such a run is given.
 func (s *session) sayProjectWiring(w model.ProjectWiring) {
-	w = coreapi.SaidWiring(s.p.World.Owned, s.p.Config.NamesFile, w)
-	s.data = w
-	for _, l := range wiringBlock(w) {
-		s.sayReport(l)
+	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if unread == nil {
+		w = coreapi.SaidWiring(mask, w)
 	}
+	s.data = w
+	s.sayThrough(mask, unread, wiringBlock(w))
 }
 
 // wiringBlock is the lines said for w: a head, then per wiring line its

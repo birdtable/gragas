@@ -91,6 +91,7 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tre
 		out.PresetMore = append(out.PresetMore, modelplugin.Shown(p))
 	}
 	out.ResolveFrom, out.Install = linksShown(m)
+	out.Reads = configReads(m.Config, func(s string) string { return s })
 	return out, nil
 }
 

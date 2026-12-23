@@ -35,7 +35,7 @@ func ListPlugins(ctx context.Context, b port.Bundles, t port.Trust, root model.R
 		judged := err == nil
 		switch {
 		case err != nil:
-			row.Note = modelplugin.Shown(err.Error())
+			row.Note = modelplugin.Shown(sayNoLogin(err.Error()))
 		case m.Harness != nil:
 			row.Harness = true
 		default:

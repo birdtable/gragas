@@ -33,7 +33,7 @@ const contractExamples = "../../testdata/contract-v1"
 // contractDocuments are the emitted documents, the schema of each.
 func contractDocuments() map[string]string {
 	out := map[string]string{}
-	for _, n := range []string{"bundle", "report", "changelog", "sarif", "plan", "proposal", "grid", "rendering-manifest", "trials"} {
+	for _, n := range []string{"bundle", "report", "changelog", "sarif", "plan", "proposal", "grid", "rendering-manifest"} {
 		out[n] = "v2/document-" + n + ".schema.json"
 	}
 	return out

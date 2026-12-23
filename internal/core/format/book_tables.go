@@ -143,6 +143,9 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if book.Vocabulary, err = readVocabulary(ctx, rb); err != nil {
 		return Loaded{}, err
 	}
+	if book.ToolParts, err = readToolParts(ctx, rb); err != nil {
+		return Loaded{}, err
+	}
 	book.Structure = structureOfTags(book.Vocabulary)
 	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "rule_tags.jsonl"), book.Rules)}
 	out.Findings = append(out.Findings, placed(join(dir, "rules.jsonl"), book.Rules, book.Vocabulary)...)
@@ -158,29 +161,67 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	return out, nil
 }
 
+// BookFiles are the paths under root of the files of the rulebook folder dir
+// that a load reads, in path order: what a release holds of the book.
+func BookFiles(tree port.Tree, root model.Root, dir string) ([]string, error) {
+	entries, _, err := bookEntries(tree, root, dir)
+	if err != nil {
+		return nil, err
+	}
+	paths := make([]string, len(entries))
+	for i, e := range entries {
+		paths[i] = e.Path
+	}
+	slices.Sort(paths)
+	return paths, nil
+}
+
+// bookEntries are the listed files of dir that a load reads, and which of them
+// are written whole.
+func bookEntries(tree port.Tree, root model.Root, dir string) ([]model.Entry, func(string) bool, error) {
+	entries, err := tree.List(root, dir, model.Every)
+	if err != nil {
+		return nil, nil, fmt.Errorf("listing the rulebook's tables: %w", err)
+	}
+	written := written(dir, entries)
+	return slices.DeleteFunc(entries, func(e model.Entry) bool {
+		top := e.Path == join(dir, path.Base(e.Path)) && path.Base(e.Path) != HistoryFile
+		table := path.Ext(e.Path) == ".jsonl" && (top || ruleFile(dir, e.Path))
+		return e.Dir || !written(e.Path) && !table
+	}), written, nil
+}
+
+// tableLimit is how much of the table file e is read, after total bytes of the
+// maxBytes the tables hold in all. A file listed over what is left is refused.
+func tableLimit(e model.Entry, total, maxBytes int64) (int64, error) {
+	limit := min(int64(MaxTableFile), maxBytes-total)
+	if limit < MaxTableFile && e.Size > limit {
+		return 0, fmt.Errorf("the rulebook's table file %s is %d bytes, over the %d left of the %d the tables hold in all, and was not read", e.Path, e.Size, limit, maxBytes)
+	}
+	return limit, nil
+}
+
 // tableFiles is each table file of the folder dir under root, in name order, each read
 // once and judged by the Tree: one name, no link, and no bigger than
 // MaxTableFile. A table file is a .jsonl file at the folder's top that is not
 // the history: the store refuses one no table names, and the folder's other
 // files (checker code, presets, guides) are not tables.
 func tableFiles(tree port.Tree, root model.Root, dir string, maxBytes int64) ([]model.StoreFile, error) {
-	entries, err := tree.List(root, dir, model.Every)
+	entries, written, err := bookEntries(tree, root, dir)
 	if err != nil {
-		return nil, fmt.Errorf("listing the rulebook's tables: %w", err)
+		return nil, err
 	}
-	entries = slices.DeleteFunc(entries, func(e model.Entry) bool {
-		return e.Dir || e.Path != join(dir, path.Base(e.Path)) || path.Ext(e.Path) != ".jsonl" || path.Base(e.Path) == HistoryFile
-	})
 	if len(entries) > MaxTableFiles {
 		return nil, fmt.Errorf("the rulebook's tables are in %d files, over the %d they may be in", len(entries), MaxTableFiles)
 	}
 	slices.SortFunc(entries, func(a, b model.Entry) int { return strings.Compare(a.Path, b.Path) })
 	files := make([]model.StoreFile, 0, len(entries))
+	var lines, guides []byte
 	var total int64
 	for _, e := range entries {
-		limit := min(int64(MaxTableFile), maxBytes-total)
-		if limit < MaxTableFile && e.Size > limit {
-			return nil, fmt.Errorf("the rulebook's table file %s is %d bytes, over the %d left of the %d the tables hold in all, and was not read", e.Path, e.Size, limit, maxBytes)
+		limit, err := tableLimit(e, total, maxBytes)
+		if err != nil {
+			return nil, err
 		}
 		// A file that grew past its listed size is refused by the read
 		// itself, which says so.
@@ -189,9 +230,52 @@ func tableFiles(tree port.Tree, root model.Root, dir string, maxBytes int64) ([]
 			return nil, fmt.Errorf("reading the rulebook's table file %s: %w", e.Path, err)
 		}
 		total += int64(len(data))
+		if written(e.Path) {
+			file, line, err := writtenLine(dir, e.Path, data)
+			if err != nil {
+				return nil, err
+			}
+			if file == guideFilesFile {
+				guides = append(guides, line...)
+				continue
+			}
+			files = append(files, model.StoreFile{Name: file, Data: line})
+			continue
+		}
+		if ruleFile(dir, e.Path) {
+			// every rule file is one table's, so their lines are one file
+			lines = append(lines, data...)
+			if len(data) > 0 && data[len(data)-1] != '\n' {
+				lines = append(lines, '\n')
+			}
+			continue
+		}
 		files = append(files, model.StoreFile{Name: path.Base(e.Path), Data: data})
 	}
+	if len(lines) > 0 {
+		files = append(files, model.StoreFile{Name: ruleLinesFile, Data: lines})
+	}
+	if len(guides) > 0 {
+		files = append(files, model.StoreFile{Name: guideFilesFile, Data: guides})
+	}
 	return files, nil
+}
+
+// ruleLinesFile is the file the store reads the rule lines from, and
+// ruleFile says whether p is one of the files that hold them:
+// <layer>/<part>/rules/<concern>.jsonl under dir.
+const ruleLinesFile = "rule_lines.jsonl"
+
+func ruleFile(dir, p string) bool {
+	if dir != "" && dir != "." {
+		rest, under := strings.CutPrefix(p, dir+"/")
+		if !under {
+			return false
+		}
+		p = rest
+	}
+	steps := strings.Split(p, "/")
+	return len(steps) == 4 && steps[2] == "rules" && path.Ext(steps[3]) == ".jsonl"
 }
 
 // ruleIndex is the rules read so far, in id order, and where each is.

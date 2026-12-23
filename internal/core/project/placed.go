@@ -127,11 +127,17 @@ func oneStep(s string) bool { return validLockPath(s) && !strings.Contains(s, "/
 // A held file outside the presets folder is no placed file, and stays in the
 // lock as it is. A tool or a name that is not one step is an error, though the
 // manifest it came from was judged: the path is held where it is made.
-func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have map[string][]byte) (Placing, error) {
+//
+// unused are the tools no part of the project uses, and the line of a held file
+// of one says that rather than that the release places it no more.
+func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have map[string][]byte, unused ...string) (Placing, error) {
 	want := map[string]PlaceFile{}
 	for _, f := range files {
 		if !oneStep(f.Tool) || !oneStep(f.Name) {
 			return Placing{}, fmt.Errorf("the release places %q for %q, which is not one name below %s/<tool>/", f.Name, f.Tool, presetsFolder)
+		}
+		if strings.HasPrefix(strings.ToLower(f.Name), ".git") {
+			return Placing{}, fmt.Errorf("the release places %q for %q, a name git reads as its own", f.Name, f.Tool)
 		}
 		if _, twice := want[f.Path()]; twice {
 			return Placing{}, fmt.Errorf("the release places %s twice", f.Path())
@@ -158,6 +164,9 @@ func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have ma
 		f, placed := want[at]
 		data, there := have[at]
 		one := placeOne{at: at, shown: path.Join(folder, at), tool: f.Tool, own: f.Own, placed: placed, there: there, locked: locked[at], want: f.Data, have: data}
+		if tool := path.Base(path.Dir(at)); slices.Contains(unused, tool) {
+			one.unused = tool
+		}
 		if why := one.refused(); why != "" {
 			refused.Files = append(refused.Files, PlaceRefusal{Path: one.shown, Why: why, Have: data, Want: f.Data})
 			continue
@@ -180,6 +189,8 @@ type placeOne struct {
 	placed, there bool
 	locked        string
 	want, have    []byte
+	// unused is the tool of the file where no part of the project uses it.
+	unused string
 }
 
 // same says whether the project has the lines the release places, whatever its
@@ -206,6 +217,10 @@ func (o placeOne) into(out *Placing) {
 	}
 	line, writes, whose := "", true, false
 	switch {
+	case o.unused != "" && o.there:
+		line = "taken away: no part of this project uses " + o.unused
+	case o.unused != "":
+		line, writes = "gone, and no part of this project uses "+o.unused+", so the lock drops it", false
 	case !o.placed && o.there:
 		line = "taken away: the release places it no more"
 	case !o.placed:

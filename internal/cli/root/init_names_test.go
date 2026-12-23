@@ -93,7 +93,7 @@ func TestInitsRefusalOfAReleaseHidesAListedName(t *testing.T) {
 	}{
 		"another hash given": {nil, []string{"--content-hash", "t2:" + strings.Repeat("0", 64)},
 			"hash-mismatch", "ask the maintainer of %s for the content hash of release 1.0.0, and give that one with --content-hash"},
-		"a plugin that is not its own": {map[string]string{"plugins/standin/1.0.0/manifest.json": "{}\n"}, nil,
+		"a plugin that is not its own": {map[string]string{"plugins/standin/1.0.0/plugin.json": "{}\n"}, nil,
 			"release 1.0.0 of %s: ", "ask the maintainer of %s to mend release 1.0.0, or name another one with --version"},
 	} {
 		for under, l := range map[string]struct{ list, book string }{

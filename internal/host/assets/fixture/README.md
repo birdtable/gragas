@@ -175,6 +175,8 @@ Every field of the model's rulebook types is a row: the field, and the file that
 | Binding.options | `base/language/go/rules/errors.yaml` |
 | Binding.severity | `base/language/go/rules/errors.yaml` |
 | Binding.reason | `base/language/go/rules/errors.yaml` |
+| Binding.misses | `base/language/go/rules/errors.yaml` |
+| Binding.fills | `base/language/go/rules/errors.yaml` |
 | Binding.rung | `base/language/go/rules/errors.yaml` |
 | Binding.run_point | `base/language/go/rules/errors.yaml` |
 | Binding.remedy | `base/language/go/rules/errors.yaml` |

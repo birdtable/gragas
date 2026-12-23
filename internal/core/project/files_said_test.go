@@ -33,7 +33,7 @@ func TestARecordsRefusalSaysNoLogin(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = project.ParseWaivers("waivers.json", data)
+		_, err = project.ParseWaivers("waivers.jsonl", data)
 		return err
 	}
 	waiver := model.Waiver{ID: bad, Rule: "r", Path: "a.go", Reason: "why", Kind: model.WaiverKinds()[0], Owner: "alex",

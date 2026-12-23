@@ -26,7 +26,7 @@ func treeRules() []model.Rule { return []model.Rule{rule("a.b.1", 1, bind("k", 1
 
 func TestAPairOfTreesLoadsItsFilesByPathAndDigestsThem(t *testing.T) {
 	t.Parallel()
-	got, err := proof.LoadPairs(treeOf(wholeTree()), fileNames(), "r", treeRules())
+	got, err := proof.LoadPairs(nil, treeOf(wholeTree()), fileNames(), "r", treeRules())
 	if err != nil || len(got.Findings) != 0 || len(got.Pairs) != 1 {
 		t.Fatalf("LoadPairs = %+v, %v; want one pair and no finding", got, err)
 	}
@@ -41,7 +41,7 @@ func TestAPairOfTreesLoadsItsFilesByPathAndDigestsThem(t *testing.T) {
 	moved := wholeTree()
 	delete(moved, "pairs/a.b.1/1/good/pkg/util.go")
 	moved["pairs/a.b.1/1/good/pkg/other.go"] = "package pkg\n"
-	again, _ := proof.LoadPairs(treeOf(moved), fileNames(), "r", treeRules())
+	again, _ := proof.LoadPairs(nil, treeOf(moved), fileNames(), "r", treeRules())
 	if len(again.Pairs) != 1 || again.Pairs[0].Digest == p.Digest {
 		t.Error("renaming a file of a tree left the pair's digest as it was")
 	}
@@ -76,7 +76,7 @@ func TestEachTreeAPairMayNotHoldIsRefusedByName(t *testing.T) {
 		for i := range s.entries {
 			s.entries[i].Special = s.entries[i].Path == p.special
 		}
-		got, err := proof.LoadPairs(s, fileNames(), "r", treeRules())
+		got, err := proof.LoadPairs(nil, s, fileNames(), "r", treeRules())
 		if err != nil {
 			t.Errorf("%s: %v", p.name, err)
 			continue
@@ -92,7 +92,7 @@ func TestEachTreeAPairMayNotHoldIsRefusedByName(t *testing.T) {
 
 func TestATreeOnOneSideAndAFileOnTheOtherIsRefused(t *testing.T) {
 	t.Parallel()
-	got, err := proof.LoadPairs(treeOf(map[string]string{"pairs/a.b.1/1/good/a.go": "g", "pairs/a.b.1/1/bad.go": "b"}), fileNames(), "r", treeRules())
+	got, err := proof.LoadPairs(nil, treeOf(map[string]string{"pairs/a.b.1/1/good/a.go": "g", "pairs/a.b.1/1/bad.go": "b"}), fileNames(), "r", treeRules())
 	want := "one side is a folder and the other a file, and both sides are of one kind"
 	if err != nil || len(got.Pairs) != 0 || !strings.Contains(strings.Join(msgs(got), "\n"), want) {
 		t.Errorf("LoadPairs = %q, %v; want %q", msgs(got), err, want)
@@ -113,7 +113,7 @@ func TestATreesBytesAreHeldWhateverTheListingSays(t *testing.T) {
 				s.entries[i].Size = 1 << 62
 			}
 		}
-		got, err := proof.LoadPairs(s, fileNames(), "r", treeRules())
+		got, err := proof.LoadPairs(nil, s, fileNames(), "r", treeRules())
 		if err != nil || len(got.Pairs) != 0 || !strings.Contains(strings.Join(msgs(got), "\n"), "is over") {
 			t.Fatalf("LoadPairs = %+v, %v; want a finding that a file is over", got, err)
 		}
@@ -132,7 +132,7 @@ func TestATreesBytesAreHeldWhateverTheListingSays(t *testing.T) {
 			for i := range s.entries {
 				s.entries[i].Size = 1
 			}
-			got, err := proof.LoadPairs(s, fileNames(), "r", treeRules())
+			got, err := proof.LoadPairs(nil, s, fileNames(), "r", treeRules())
 			if !errors.Is(err, errOverBound) || len(got.Pairs) != 0 {
 				t.Fatalf("LoadPairs = %+v, %v; want the read's refusal", got, err)
 			}
@@ -149,7 +149,7 @@ func TestATreesNameThatOneSystemReadsDifferentlyIsRefused(t *testing.T) {
 			t.Parallel()
 			files := wholeTree()
 			files["pairs/a.b.1/1/good/"+name] = "x"
-			got, err := proof.LoadPairs(treeOf(files), fileNames(), "r", treeRules())
+			got, err := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", treeRules())
 			if err != nil || len(got.Pairs) != 0 || !strings.Contains(strings.Join(msgs(got), "\n"), "a name every system reads as one file") {
 				t.Fatalf("LoadPairs = %+v, %v; want the name refused", got, err)
 			}
@@ -165,13 +165,13 @@ func TestTwoFilesOfOneSideThatADiskReadsAsOneAreRefused(t *testing.T) {
 	files := wholeTree()
 	files["pairs/a.b.1/1/good/x/\u00c9.go"] = "x"
 	files["pairs/a.b.1/1/good/x/\u00e9.go"] = "x"
-	got, err := proof.LoadPairs(treeOf(files), fileNames(), "r", treeRules())
+	got, err := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", treeRules())
 	if err != nil || len(got.Pairs) != 0 || !strings.Contains(strings.Join(msgs(got), "\n"), "are one name on a disk that folds them") {
 		t.Fatalf("LoadPairs = %+v, %v; want the second name refused", got, err)
 	}
 	delete(files, "pairs/a.b.1/1/good/x/\u00e9.go")
 	files["pairs/a.b.1/1/bad/x/\u00e9.go"] = "x"
-	got, err = proof.LoadPairs(treeOf(files), fileNames(), "r", treeRules())
+	got, err = proof.LoadPairs(nil, treeOf(files), fileNames(), "r", treeRules())
 	if err != nil || strings.Contains(strings.Join(msgs(got), "\n"), "folds them") {
 		t.Fatalf("LoadPairs = %+v, %v; want one name on each side taken", got, err)
 	}
@@ -194,7 +194,7 @@ func TestFoldersOfOneSideThatADiskReadsAsOneAreRefused(t *testing.T) {
 		files := wholeTree()
 		files["pairs/a.b.1/1/good/"+c.one] = "x"
 		files["pairs/a.b.1/1/good/"+c.two] = "x"
-		got, err := proof.LoadPairs(treeOf(files), fileNames(), "r", treeRules())
+		got, err := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", treeRules())
 		refused := strings.Contains(strings.Join(msgs(got), "\n"), "are one name on a disk that folds them")
 		if err != nil || refused != c.refused || (len(got.Pairs) == 0) != c.refused {
 			t.Errorf("%s: LoadPairs = %+v, %v", c.claim, got, err)
@@ -233,7 +233,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		tree, names, rules := treeOf(files), fileNames(), treeRules()
 		var before, after runtime.MemStats
 		runtime.ReadMemStats(&before)
-		if _, err := proof.LoadPairs(tree, names, "r", rules); err != nil {
+		if _, err := proof.LoadPairs(nil, tree, names, "r", rules); err != nil {
 			t.Fatal(err)
 		}
 		runtime.ReadMemStats(&after)
@@ -241,5 +241,22 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	}
 	if short, deep := load(250), load(1000); deep > 8*short {
 		t.Errorf("a path 4 times as deep allocated %d bytes against %d", deep, short)
+	}
+}
+
+// A tree is a project's root, so it holds the files whose names begin with a
+// dot, but never a repository's own folder, in any case and at any depth.
+func TestATreeTakesDotNamesAndRefusesDotGit(t *testing.T) {
+	t.Parallel()
+	for name, taken := range map[string]bool{
+		".gragas/project.yml": true, ".gitignore": true, "a/.github/x.yml": true,
+		".git/config": false, ".GIT/config": false, "a/b/.Git/config": false, "a/.git": false,
+	} {
+		files := wholeTree()
+		files["pairs/a.b.1/1/good/"+name] = "x"
+		got, err := proof.LoadPairs(treeOf(files), fileNames(), "r", treeRules())
+		if err != nil || (len(got.Pairs) == 1) != taken {
+			t.Errorf("%s: %d pairs, findings %q, %v; want taken %t", name, len(got.Pairs), msgs(got), err, taken)
+		}
 	}
 }

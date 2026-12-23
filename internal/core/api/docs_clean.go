@@ -35,12 +35,10 @@ func (m maskedBook) Select(ctx context.Context, query string, params ...any) (mo
 // shownExport is the answer of a write as it may be said: its paths and its
 // reasons come from the folder's manifest too, which no load masked.
 func shownExport(got model.DocsExport, names *format.Names) model.DocsExport {
-	if names != nil {
-		got.Why, got.Hint = names.Mask(got.Why), names.Mask(got.Hint)
-		for _, paths := range [][]string{got.Written, got.Removed, got.Edited, got.Left} {
-			for i := range paths {
-				paths[i] = names.Mask(paths[i])
-			}
+	got.Why, got.Hint = textSaid(names, got.Why), textSaid(names, got.Hint)
+	for _, paths := range [][]string{got.Written, got.Removed, got.Edited, got.Left} {
+		for i := range paths {
+			paths[i] = textSaid(names, copyPath(paths[i]))
 		}
 	}
 	got.Findings = shownFindings(got.Findings, names)
@@ -51,7 +49,8 @@ func shownExport(got model.DocsExport, names *format.Names) model.DocsExport {
 func shownFindings(found []model.Finding, names *format.Names) []model.Finding {
 	out := []model.Finding{}
 	for _, f := range found {
-		f.Entity, f.Msg = model.Shown(names.Mask(f.Entity)), model.Shown(names.Mask(f.Msg))
+		f.File = textSaid(names, copyPath(f.File))
+		f.Entity, f.Msg = model.Shown(textSaid(names, f.Entity)), model.Shown(textSaid(names, f.Msg))
 		out = append(out, f)
 	}
 	return out

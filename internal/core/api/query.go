@@ -97,7 +97,7 @@ func readsStanding(ctx context.Context, s port.Store, q model.QueryAsk, files []
 // readsFrom says whether q does not run in a store that has views and every
 // table but table, with no row in any.
 func readsFrom(ctx context.Context, s port.Store, q model.QueryAsk, files []string, table string, views []port.Definition) (bool, error) {
-	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), func(t contract.Table) bool {
+	tables := slices.DeleteFunc(slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), func(t contract.Table) bool {
 		return t.Name == table
 	})
 	rb, err := s.Load(ctx, tables, nil, views, nil)
@@ -115,7 +115,7 @@ func readsFrom(ctx context.Context, s port.Store, q model.QueryAsk, files []stri
 // answer, is answered once a project's tables and views are there too, with no
 // row of a project in them.
 func readsAProject(ctx context.Context, s port.Store, book []model.StoreFile, q model.QueryAsk, name string, files []string) bool {
-	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), contract.TableChecks(), link.Definitions(), book)
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), contract.TableChecks(), link.Definitions(), book)
 	if err != nil {
 		return false
 	}

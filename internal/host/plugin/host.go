@@ -68,6 +68,9 @@ type Config struct {
 	// Clock is what times a call for CallDone, a port main always fills
 	// (arch.ports.5); it is read only when CallDone is set.
 	Clock port.Clock
+	// Say hides what the names list holds in the kept log of a crashed
+	// plugin, before the front of its end is cut off; nil shows it as it is.
+	Say func(log string) string
 }
 
 // Host is the adapter of port.Plugins: one runtime, made at the first Open,

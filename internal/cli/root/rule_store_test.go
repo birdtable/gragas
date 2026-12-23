@@ -17,11 +17,14 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-const storedRule = `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.1","statement":"Wrap errors.","status":"active","strength":"must"}` + "\n"
+// storedAt is the file storedRule is in.
+const storedAt = "lang/go/rules/style.jsonl"
+
+const storedRule = `{"id":"go.style.1","statement":"Wrap errors.","strength":"must","status":"active","origin":"authored","tags":["go","lang"]}` + "\n"
 
 func ruleStoreRun(t *testing.T, args ...string) *journalProcess {
 	t.Helper()
-	j := newJournal(t, map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}, append([]string{"rule"}, args...)...)
+	j := newJournal(t, map[string]string{storedAt: storedRule, "history.jsonl": "", "rulebook.json": "{}\n"}, append([]string{"rule"}, args...)...)
 	j.sc.out.SeedStore(porttest.StoreSeed{})
 	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
 	j.p.History = func(string) (port.History, error) { return j.p.World.History, nil }
@@ -47,7 +50,7 @@ func TestARuleWordOverTheStoreWritesNothingWithoutApply(t *testing.T) {
 			if code := j.run(); j.sc.closing() != model.Declined {
 				t.Fatalf("exit %d: %s", code, j.told())
 			}
-			if rules, _ := j.sc.out.File(j.root, "rules.jsonl"); rules != storedRule {
+			if rules, _ := j.sc.out.File(j.root, storedAt); rules != storedRule {
 				t.Errorf("rules.jsonl changed without --apply:\n%s", rules)
 			}
 			if hist, _ := j.sc.out.File(j.root, "history.jsonl"); hist != "" {
@@ -214,7 +217,7 @@ func TestARulePlanShowsTheRowsThatChangeWithNoListedName(t *testing.T) {
 			t.Parallel()
 			run := func(more ...string) (*journalProcess, string) {
 				j := ruleStoreRun(t, append(slices.Clone(tc.args), more...)...)
-				j.sc.out.Seed(".", map[string]string{"rules.jsonl": storedRule + other, "history.jsonl": "", "rulebook.jsonl": "{}\n"})
+				j.sc.out.Seed(".", map[string]string{storedAt: storedRule + other, "history.jsonl": "", "rulebook.json": "{}\n"})
 				j.sc.out.SeedOutside(list, "\\b"+name+"\\b\n")
 				j.p.Config.NamesFile = list
 				j.run()
@@ -239,7 +242,7 @@ func TestARulePlanShowsTheRowsThatChangeWithNoListedName(t *testing.T) {
 			if strings.Contains(told, name) {
 				t.Errorf("the applied plan says a name of the list:\n%s", told)
 			}
-			if rules := a.file("rules.jsonl"); strings.Count(rules, "Ask "+name+" first.") != 1 || strings.Count(rules, "\n") != 2 {
+			if rules := a.file(storedAt); strings.Count(rules, "Ask "+name+" first.") != 1 || strings.Count(rules, "\n") != 2 {
 				t.Errorf("rules.jsonl is not the two rows as they were but for the change:\n%s", rules)
 			}
 		})
@@ -400,7 +403,7 @@ func TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing(t *testing.T) {
 			if got := j.sc.closing(); got != tc.word || !strings.Contains(j.told(), tc.says) {
 				t.Errorf("the run ended %q, want %q and the words %q:\n%s", got, tc.word, tc.says, j.told())
 			}
-			if wrote := j.file("rules.jsonl") != storedRule || j.file("history.jsonl") != ""; wrote != (tc.word == model.Done) {
+			if wrote := j.file(storedAt) != storedRule || j.file("history.jsonl") != ""; wrote != (tc.word == model.Done) {
 				t.Errorf("the run wrote a file: %v, want %v", wrote, !wrote)
 			}
 		})

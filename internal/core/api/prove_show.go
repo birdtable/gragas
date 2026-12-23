@@ -44,8 +44,8 @@ type ProofShown struct {
 // and writes nothing: no lock, no journal. A rulebook with findings is still
 // shown, since the grid is what the last run wrote, not what the book says
 // now. No rulebook is ErrNoBook.
-func ProveShow(ctx context.Context, p port.Ports, root model.Root) (ProofShown, error) {
-	in, err := readBook(ctx, p, root)
+func ProveShow(ctx context.Context, p port.Ports, root model.Root, say func(string) string) (ProofShown, error) {
+	in, err := readBook(ctx, p, root, say)
 	if err != nil {
 		return ProofShown{}, err
 	}
@@ -68,6 +68,7 @@ func ProveShow(ctx context.Context, p port.Ports, root model.Root) (ProofShown, 
 		return out, err
 	}
 	out.Word, out.Why, out.Findings = proveWord(in.rep, grid.Cells, noPreset)
+	out.Findings = saidFindings(out.Findings, sayNoLogin)
 	return out, nil
 }
 
@@ -102,19 +103,21 @@ func proofNames(book model.Book) map[string]ProofName {
 	return out
 }
 
-// entryOf is a binding's entry as explain names it.
+// entryOf is a binding's entry as explain names it, without the logins of its
+// key, which is free text. Display only.
 func entryOf(b model.Binding) string {
-	return fmt.Sprintf("%s %s: %s", b.Tool, b.Target, b.Key)
+	return fmt.Sprintf("%s %s: %s", b.Tool, b.Target, sayNoLogin(b.Key))
 }
 
 // nameOf is the name of the binding a cell holds: from names, or, for a
 // binding the book no longer has, its rule and the first twelve characters
-// of its digest, so a row stays short enough to show its result.
-func nameOf(names map[string]ProofName, binding string) ProofName {
+// of its digest, so a row stays short enough to show its result. say is laid
+// on that one before it is cut (SayBeforeCut).
+func nameOf(names map[string]ProofName, binding string, say func(string) string) ProofName {
 	if n, ok := names[binding]; ok {
 		return n
 	}
-	rule, hex, _ := strings.Cut(binding, "#")
+	rule, hex, _ := strings.Cut(say(binding), "#")
 	if len(hex) > 12 {
 		hex = hex[:12]
 	}
@@ -163,13 +166,14 @@ type ProofReport struct {
 }
 
 // ProofRows are cells as the answer gives them, in their order, each named
-// by names.
-func ProofRows(cells []model.Cell, names map[string]ProofName) []ProofCellRow {
+// by names, or by its own text under say (nameOf). A cell's words are free
+// text of a file, so each is without its logins. Display only.
+func ProofRows(cells []model.Cell, names map[string]ProofName, say func(string) string) []ProofCellRow {
 	out := make([]ProofCellRow, 0, len(cells))
 	for _, c := range cells {
-		n := nameOf(names, c.Binding)
-		out = append(out, ProofCellRow{Binding: c.Binding, Rule: n.Rule, Entry: n.Entry, Tool: c.Tool, ToolVersion: c.ToolVersion,
-			Result: string(c.Result), Reason: string(c.Reason), Rung: c.Rung})
+		n := nameOf(names, c.Binding, say)
+		out = append(out, ProofCellRow{Binding: sayNoLogin(c.Binding), Rule: n.Rule, Entry: n.Entry, Tool: sayNoLogin(c.Tool), ToolVersion: sayNoLogin(c.ToolVersion),
+			Result: string(c.Result), Reason: sayNoLogin(string(c.Reason)), Rung: c.Rung})
 	}
 	return out
 }

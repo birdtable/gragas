@@ -24,5 +24,8 @@ export const ProofResult = z.strictObject({
   inputs: DigestOrEmpty.default(""),
   tool: TextOrEmpty.default(""),
   reached_level: ProofResultReachedLevel.nullable().default(null),
+  rule: TextOrEmpty.default(""),
+  target: TextOrEmpty.default(""),
+  entry: TextOrEmpty.default(""),
 });
 export type ProofResult = z.infer<typeof ProofResult>;

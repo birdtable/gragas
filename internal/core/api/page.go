@@ -66,12 +66,39 @@ func PageRulebook(ctx context.Context, s port.Store, files []model.StoreFile, st
 			all = append(all, model.StoreFile{Name: contract.StandingTableFiles()[table], Data: data})
 		}
 	}
-	tables := slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.HistoryTables())
+	cells, err := cellRows(standing.Cells)
+	if err != nil {
+		return nil, err
+	}
+	if len(cells) > 0 {
+		all = append(all, model.StoreFile{Name: contract.StandingTableFiles()["proof_cells"], Data: cells})
+	}
+	tables := slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.HistoryTables(), contract.LineTables())
 	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.StandingDefinitions(), all)
 	if err != nil {
 		return nil, fmt.Errorf("the page's rulebook: %w", err)
 	}
 	return pageBook{Rulebook: rb, notChecked: notCheckedRows(standing)}, nil
+}
+
+// cellRows are the rows of proof_cells, one a line. A cell that names no
+// binding, one changed or unbound since it was written, has no row.
+func cellRows(cells []model.Cell) ([]byte, error) {
+	var data []byte
+	for _, c := range cells {
+		if c.Rule == "" {
+			continue
+		}
+		line, err := json.Marshal(map[string]any{
+			"rule_id": c.Rule, "tool_id": c.Tool, "target": c.Target, "entry": c.Entry,
+			"tool_version": c.ToolVersion, "rung": c.Rung, "result": c.Result,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("the page's proof rows: %w", err)
+		}
+		data = append(append(data, line...), '\n')
+	}
+	return data, nil
 }
 
 // pageBook is a page's rulebook with the rows no table holds: what the other

@@ -2,15 +2,16 @@ package coreapi_test
 
 import (
 	"encoding/json"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"path"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 const chainRules = "core/base/rules/errors.yaml"
@@ -124,20 +125,17 @@ func TestALaterReleaseKeepsTheActionsOfTheReleasesBeforeIt(t *testing.T) {
 	}
 }
 
-// TestAReleaseCarriesEveryTrialForward: trials.json of a release keeps what
-// the one before listed, a rule whose trial is over included, though the
-// bundle lists only the rules on trial now.
+// TestAReleaseCarriesEveryTrialForward: the changelog.json of a release keeps
+// the rules each release before it shipped on trial, a rule whose trial is
+// over included.
 func TestAReleaseCarriesEveryTrialForward(t *testing.T) {
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
 	w.Seed(string(ask.Root), chainBook(t, "1.3.0"))
 	first := plannedOf(t, w, ask)
-	at := slices.IndexFunc(first.Files, func(f model.File) bool { return f.Path == coreapi.FolderTrials })
-	if at < 0 {
-		t.Fatalf("release %s writes no %s", first.Version, coreapi.FolderTrials)
-	}
-	over := map[model.RuleID][]string{"base.errors.1": {"1.0.0"}, "go.errors.3": {"1.1.0"}}
-	data, err := contract.EncodeTrials(over)
+	before := changelogOf(t, w, first.Files)
+	before.Releases[0].OnTrial = []model.RuleID{"base.errors.1"}
+	data, err := contract.EncodeChangelog(before)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,23 +146,33 @@ func TestAReleaseCarriesEveryTrialForward(t *testing.T) {
 	for _, f := range first.Files {
 		kept[f.Path] = string(f.Data)
 	}
-	kept[coreapi.FolderTrials] = string(data)
+	kept[coreapi.FolderChangelog] = string(data)
 	w.Seed(path.Join(releaseOut, first.Version), kept)
 	ask.Previous = path.Join(releaseOut, first.Version)
 	w.Seed(string(ask.Root), chainBook(t, "1.3.0", [2]string{"remedy: Return the error you were given.", "remedy: Return the error you were handed."}))
 	next := plannedOf(t, w, ask)
-	at = slices.IndexFunc(next.Files, func(f model.File) bool { return f.Path == coreapi.FolderTrials })
-	if at < 0 {
-		t.Fatalf("release %s writes no %s", next.Version, coreapi.FolderTrials)
+	got := changelogOf(t, w, next.Files)
+	if len(got.Releases) != 2 {
+		t.Fatalf("release %s lists %d releases, want 2", next.Version, len(got.Releases))
 	}
-	got, err := contract.ReadTrials(next.Files[at].Data, contract.Schemas{Check: w.Ports().Schema, Files: w.Ports().Assets})
+	if want := []model.RuleID{"base.errors.1"}; !slices.Equal(got.Releases[1].OnTrial, want) {
+		t.Errorf("%s lists %q on trial, want %q carried forward", first.Version, got.Releases[1].OnTrial, want)
+	}
+	if !slices.Contains(got.Releases[0].OnTrial, "go.errors.3") {
+		t.Errorf("%s lists %q on trial, want go.errors.3", next.Version, got.Releases[0].OnTrial)
+	}
+}
+
+// changelogOf is the changelog.json among files.
+func changelogOf(t *testing.T, w *porttest.World, files []model.File) model.Changelog {
+	t.Helper()
+	at := slices.IndexFunc(files, func(f model.File) bool { return f.Path == coreapi.FolderChangelog })
+	if at < 0 {
+		t.Fatalf("the release writes no %s", coreapi.FolderChangelog)
+	}
+	log, err := contract.ReadChangelog(files[at].Data, contract.Schemas{Check: w.Ports().Schema, Files: w.Ports().Assets})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"1.0.0"}; !slices.Equal(got["base.errors.1"], want) {
-		t.Errorf("base.errors.1, off trial, lists %q; want %q", got["base.errors.1"], want)
-	}
-	if want := []string{"1.1.0", next.Version}; !slices.Equal(got["go.errors.3"], want) {
-		t.Errorf("go.errors.3 lists %q; want %q", got["go.errors.3"], want)
-	}
+	return log
 }

@@ -113,7 +113,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan := ReleasePlan{First: ask.Previous == ""}
 	var before previousRelease
 	if !plan.First {
-		if before, err = readPrevious(p, ask.Previous, ask.Releases.Contracts); err != nil {
+		if before, err = readPrevious(ctx, p, ask.Previous, ask.Releases.Contracts); err != nil {
 			return ReleasePlan{}, err
 		}
 	}
@@ -134,8 +134,13 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		version = plan.Previous
 	}
 	base.Previous, base.First = prev, plan.First
-	bundleAsk := BundleAsk{Root: ask.Root, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts, Shipped: before.trial}
+	bundleAsk := BundleAsk{Root: ask.Root, Say: ask.Releases.Say, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts, Shipped: before.trial}
 	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Note}
+	folders, code, err := compiledCheckers(ctx, p, ask.Root, rep.Dir, ask.Inputs.CheckersDir, ask.Inputs.GoAnalyzers)
+	if err != nil {
+		return ReleasePlan{}, err
+	}
+	ask.Inputs.Checkers, bundleAsk.Code = append(ask.Inputs.Checkers, folders...), code
 	draft, err := AssembleBundle(ctx, p, bundleAsk)
 	if err != nil {
 		return ReleasePlan{}, err
@@ -168,6 +173,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if got, err = release.Derive(plan.Bundle, derive); err != nil {
 		return ReleasePlan{}, fmt.Errorf("derive the release's changelog: %w", err)
 	}
+	got.Changelog = withListed(got.Changelog, plan.Bundle)
 	plan.Changelog = got.Changelog
 	// the bundle carries what was derived for it, as the writer requires
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
@@ -181,7 +187,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
 	}
-	f := folderAsk{ask: ask, dir: rep.Dir, tables: rep.tables, maps: got.Maps, before: before.changelog, trials: before.trial}
+	f := folderAsk{ask: ask, dir: rep.Dir, maps: got.Maps, before: before.changelog}
 	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
 		return ReleasePlan{}, err
 	}
@@ -196,7 +202,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 // refused one, writes nothing and is refused.
 func WriteRelease(ctx context.Context, p port.Ports, out string, plan ReleasePlan) error {
 	if plan.Nothing || len(plan.Refused) > 0 || plan.Fingerprint == "" {
-		return &release.Refusal{Msg: "the plan has no release folder to write", Hint: "make a plan that is not refused, with a change since the previous release"}
+		return &release.Refusal{Msg: "the plan has no release folder to write", Hint: "make a plan that is not refused, with a change since the previous release", Advice: true}
 	}
 	return writeFolder(ctx, p, out, plan.Version, plan.Files, plan.Fingerprint)
 }

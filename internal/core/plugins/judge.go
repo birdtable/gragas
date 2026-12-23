@@ -119,7 +119,7 @@ func Judge(m plugin.Tool) error {
 	if !tool {
 		return &ManifestError{Path: "/tool", Why: fmt.Sprintf("no grant's id is %s, the tool, so tool_versions would judge no program", plugin.Shown(m.Tool))}
 	}
-	if err := judgeCounted(m.Counted); err != nil {
+	if err := judgeReads(m); err != nil {
 		return err
 	}
 	if m.Preset != nil {

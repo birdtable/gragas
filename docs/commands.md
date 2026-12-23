@@ -12,7 +12,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | Command | Context | Ends in | Writes | Closing words | JSON kind |
 |---|---|---|---|---|---|
 | validate | R | listing | the rulebook's table files, in canonical form (--apply) | done, findings | validate |
-| rule (new, edit, promote, demote, retire) | R | plan | rules.jsonl, history.jsonl, ids.lock | done, declined, refused | plan |
+| rule (new, edit, promote, demote, retire) | R | plan | <layer>/<part>/rules/<concern>.jsonl, history.jsonl, ids.lock | done, declined, refused | plan |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
@@ -29,9 +29,9 @@ Every command gragas has, from the one registry the program is built from. Any c
 | init | A | plan | the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore and .gragas/.gitattributes where one is missing and the history line of a project, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, the table files (rulebook.jsonl and the rest), .gitattributes and the first line of history.jsonl of a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
-| waive | P | plan | .gragas/waivers.json | done, declined, refused, not ready | plan |
+| waive | P | plan | .gragas/waivers.jsonl | done, declined, refused, not ready | plan |
 | baseline | P | plan | .gragas/baselines.json | done, declined, refused, not ready | plan |
-| upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, .gragas/waivers.json, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, .gragas/waivers.jsonl, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |
 | fetch | B | plan | the releases cache, in a project, or a rulebook that pins a parent, this machine's state file, .gragas/state.json | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |

@@ -2,22 +2,11 @@
 // tools with their versions, the entries and the rules that hold them, the
 // filters, both groupings and the rung-0 folds.
 import { describe, expect, it } from "vitest";
-import * as z from "zod";
-import releaseText from "../../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import { rowsOf } from "../../test/rows.ts";
 import { toolsView, type ToolsQuery } from "./model/selectors.ts";
 
 const page = rowsOf();
 const { rows: held } = page;
-// What a rule itself lists is not among the page's rows: it is read from the
-// fixture release as the engine wrote it.
-const release = z
-  .object({
-    rules: z.array(
-      z.object({ id: z.string(), bindings: z.array(z.string()).optional() }),
-    ),
-  })
-  .parse(JSON.parse(releaseText));
 
 // The view of a page: its rows as the page's queries give them, and
 // its documents.
@@ -162,13 +151,16 @@ describe("the rendering of the same fixture", () => {
       ...g.entries,
       ...g.folds.flatMap((f) => f.entries),
     ]);
-    for (const rule of release.rules) {
-      const held = new Set(
+    for (const rule of held.rules) {
+      const shown = new Set(
         rows
           .filter((e) => e.holders.some((h) => h.rule === rule.id))
           .map((e) => e.id),
       );
-      expect([...held].sort()).toEqual([...(rule.bindings ?? [])].sort());
+      const listed = held.bindings
+        .filter((b) => b.id === rule.id)
+        .map((b) => `${b.tool}/${b.entry}`);
+      expect([...shown].sort()).toEqual(listed.sort());
     }
     for (const b of held["rule-bindings"]) {
       const entry = rows.find((e) => e.id === `${b.tool}/${b.key}`);

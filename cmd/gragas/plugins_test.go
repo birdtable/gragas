@@ -211,10 +211,10 @@ func TestPluginTestReportsTheOpenersRefusal(t *testing.T) {
 "programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0", "cache_vars": ["XDG_CACHE_HOME"]}],
 "wasm": "` + porttest.Wasm([]byte(emptyModule)) + `"}` + "\n"
 	w := porttest.NewWorld(t)
-	w.Seed("plugins/lint-a/2.0.0", map[string]string{"manifest.json": manifest})
+	w.Seed("plugins/lint-a/2.0.0", map[string]string{"plugin.json": manifest})
 	ports := w.Ports()
 	ports.Plugins = host
-	got, err := coreapi.PluginTest(t.Context(), ports, "plugins/lint-a/2.0.0")
+	got, err := coreapi.PluginTest(t.Context(), ports, "plugins/lint-a/2.0.0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

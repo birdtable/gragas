@@ -45,7 +45,7 @@ func TestAModuleStaysCompiledUntilTheHostCloses(t *testing.T) {
 		}
 	}
 	// wazero instantiates a module only while some copy of its code is open.
-	if _, err := run(t.Context(), callsWithin(0), first.rt, first.cm, first.least, nil); err != nil {
+	if _, err := run(t.Context(), callsWithin(0), first.rt, first.cm, first.least, input{}); err != nil {
 		t.Errorf("the held copy after every Close = %v; want it to run", err)
 	}
 	if err := fresh(r.codec.answers[0], r.codec.answers[1]); err != nil {

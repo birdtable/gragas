@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -38,6 +39,9 @@ type BookReport struct {
 	// Book is the identity and the structure; a file with a finding is the
 	// zero value.
 	Book model.Book
+	// say hides listed names in what proof cuts of the book's words, before
+	// the cut; nil for a book loaded with no names file.
+	say proof.Say
 	// Findings are the problems, each entity "file:line" (or the file when
 	// no line is known).
 	Findings []model.Finding
@@ -111,19 +115,8 @@ func loadBookWith(ctx context.Context, p port.Ports, root model.Root, namesFile 
 	return loadBookComposed(ctx, p, root, namesFile, statements, nil)
 }
 
-// LoadBookReleased is LoadBookNamed with the parent and the imports the book
-// pins read through readPinned from the releases rs names, so the overlay and
-// import contracts are checked against them. A pin that cannot be read is
-// left out, and its notice says why; one refused is a finding.
-func LoadBookReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (BookReport, error) {
-	return loadBookComposed(ctx, p, root, namesFile, nil, func(b model.Book) (format.Composed, error) {
-		return composedOf(ctx, p, rs, b)
-	})
-}
-
-// loadBookComposed is loadBookWith over the parent and the imports compose
-// gives for the book read, nil for none.
-func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
+// bookAsRead is loadBookComposed's reading.
+func bookAsRead(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
 	names, notice, err := readBookNames(p.Owned, namesFile)
 	if err != nil {
 		return BookReport{}, err

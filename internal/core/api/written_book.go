@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
 
@@ -97,6 +98,9 @@ func (b writtenBook) releaseTargets(tree port.Tree, root model.Root, version str
 		}
 		return []model.Target{t}, nil
 	}
+	if slices.Contains(b.Files, below(b.Dir, format.RulebookFile)) {
+		return rulebookFileAtRelease(tree, root, below(b.Dir, format.RulebookFile), version, tested)
+	}
 	paths := b.releaseFiles()
 	old := make([][]byte, len(paths))
 	for i, path := range paths {
@@ -126,6 +130,63 @@ func (b writtenBook) releaseTargets(tree port.Tree, root model.Root, version str
 		}
 	}
 	return out, nil
+}
+
+// rulebookFileAtRelease is the write of rulebook.json at at with the release's
+// version and tested set, none when it states them already.
+func rulebookFileAtRelease(tree port.Tree, root model.Root, at, version string, tested *model.Tested) ([]model.Target, error) {
+	old, err := tree.Read(root, at)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", at, err)
+	}
+	fresh, err := rulebookFileAt(old, version, tested)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", at, err)
+	}
+	if bytes.Equal(old, fresh) {
+		return nil, nil
+	}
+	return []model.Target{{Path: at, Data: fresh, Before: digestOrNone(old)}}, nil
+}
+
+// rulebookFileAt is rulebook.json, data, at version and tested, in the layout
+// gragas writes a document in.
+func rulebookFileAt(data []byte, version string, tested *model.Tested) ([]byte, error) {
+	row, err := rulebookObject(data)
+	if err != nil {
+		return nil, err
+	}
+	row["version"] = canon.String(version)
+	if tested != nil {
+		if len(tested.Kits) > 0 || len(tested.Adapters) > 0 {
+			return nil, fmt.Errorf("the tested set holds kits or adapters, and %s holds neither", format.RulebookFile)
+		}
+		if tested.MinEngine != "" {
+			row["min_engine"] = canon.String(tested.MinEngine)
+		}
+		testedList(row, "tested_tools", "tool_id", tested.Tools)
+		testedList(row, "tested_plugins", "name", tested.Plugins)
+	}
+	out, err := canon.Encode(row, canon.Document)
+	if err != nil {
+		return nil, fmt.Errorf("write %s: %w", format.RulebookFile, err)
+	}
+	return out, nil
+}
+
+// testedList sets row's list at key to one object a version, in name order,
+// each naming it under id. No version takes the key out.
+func testedList(row canon.Object, key, id string, versions []model.Version) {
+	if len(versions) == 0 {
+		delete(row, key)
+		return
+	}
+	sorted := slices.SortedFunc(slices.Values(versions), func(a, b model.Version) int { return strings.Compare(a.Name, b.Name) })
+	list := make(canon.Array, len(sorted))
+	for i, v := range sorted {
+		list[i] = canon.Object{id: canon.String(v.Name), "version": canon.String(v.Version)}
+	}
+	row[key] = list
 }
 
 // testedRows are the files of the tested tools, plugins and adapters for
@@ -161,6 +222,23 @@ func testedRows(tested *model.Tested, old [][]byte) ([][]byte, error) {
 // rulebookAt is the rulebook table's file with its one row at version, and at
 // minEngine where one is given. Every other column is kept.
 func rulebookAt(data []byte, version, minEngine string) ([]byte, error) {
+	row, err := rulebookObject(data)
+	if err != nil {
+		return nil, err
+	}
+	row["version"] = canon.String(version)
+	if minEngine != "" {
+		row["min_engine"] = canon.String(minEngine)
+	}
+	line, err := canon.Encode(row, canon.Canonical)
+	if err != nil {
+		return nil, fmt.Errorf("write the one row: %w", err)
+	}
+	return append(line, '\n'), nil
+}
+
+// rulebookObject is the one object data holds.
+func rulebookObject(data []byte) (canon.Object, error) {
 	v, err := canon.Decode(bytes.TrimSpace(data))
 	if err != nil {
 		// canon's detail can quote a key of the file, so it is not said
@@ -173,15 +251,7 @@ func rulebookAt(data []byte, version, minEngine string) ([]byte, error) {
 	if !ok {
 		return nil, errors.New("the one row is no mapping")
 	}
-	row["version"] = canon.String(version)
-	if minEngine != "" {
-		row["min_engine"] = canon.String(minEngine)
-	}
-	line, err := canon.Encode(row, canon.Canonical)
-	if err != nil {
-		return nil, fmt.Errorf("write the one row: %w", err)
-	}
-	return append(line, '\n'), nil
+	return row, nil
 }
 
 // versionRows is a table file of one row a version, in the order of names.

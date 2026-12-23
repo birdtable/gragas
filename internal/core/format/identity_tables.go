@@ -22,6 +22,7 @@ const (
 	testedPluginsQuery  = `SELECT name, version FROM tested_plugins ORDER BY name`
 	testedAdaptersQuery = `SELECT name, version FROM tested_adapters ORDER BY name`
 	handPresetToolQuery = `SELECT tool_id FROM tools WHERE hand_written_presets ORDER BY tool_id`
+	toolPartsQuery      = `SELECT tool_id, unnest(parts) AS part FROM tools ORDER BY tool_id, part`
 )
 
 // rulebookColumns is the columns of rulebookQuery's row, in the query's order:
@@ -198,6 +199,22 @@ func readImports(ctx context.Context, rb port.Rulebook, id *model.RulebookIdenti
 		id.Imports[j].Parts = append(id.Imports[j].Parts, strings.TrimPrefix(take, "part:"))
 	}
 	return nil
+}
+
+// readToolParts is, by tool, the parts the tools table says it is for.
+func readToolParts(ctx context.Context, rb port.Rulebook) (map[string][]string, error) {
+	rows, err := ask(ctx, rb, "tools", toolPartsQuery, "tool_id", "part")
+	if err != nil {
+		return nil, err
+	}
+	var out map[string][]string
+	for _, r := range rows {
+		if out == nil {
+			out = map[string][]string{}
+		}
+		out[r[0]] = append(out[r[0]], r[1])
+	}
+	return out, nil
 }
 
 func readTested(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {

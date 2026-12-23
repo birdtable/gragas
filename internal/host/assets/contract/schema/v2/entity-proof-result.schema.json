@@ -82,6 +82,24 @@
       "x-introduced": "1.4",
       "default": null,
       "x-decides": "whether the cell meets the checker proof level governance requires: a cell with no reached level is below any requirement, never taken as isolated"
+    },
+    "rule": {
+      "$ref": "common.schema.json#/$defs/textOrEmpty",
+      "description": "the rule the binding holds; written by a release for the binding the cell's text names, and empty where it names none",
+      "x-introduced": "2.6",
+      "default": ""
+    },
+    "target": {
+      "$ref": "common.schema.json#/$defs/textOrEmpty",
+      "description": "the binding's target; written by a release for the binding the cell's text names, and empty where it names none",
+      "x-introduced": "2.6",
+      "default": ""
+    },
+    "entry": {
+      "$ref": "common.schema.json#/$defs/textOrEmpty",
+      "description": "the binding's entry; written by a release for the binding the cell's text names, and empty where it names none",
+      "x-introduced": "2.6",
+      "default": ""
     }
   },
   "oneOf": [

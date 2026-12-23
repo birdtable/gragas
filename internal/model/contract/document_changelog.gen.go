@@ -64,6 +64,16 @@ type ChangelogDocumentReleases struct {
 	// Display only.
 	// Since contract 1.0.
 	Entries []ChangelogEntry `json:"entries"`
+	// the rules this release shipped on trial, sorted.
+	// Decides: which rules were on trial in which releases.
+	// Since contract 2.1.
+	// Absent means [].
+	OnTrial []ID `json:"on_trial,omitempty"`
+	// the checker code this release lists, its own and by reference.
+	// Decides: which checker code a consumer accepts, by digest.
+	// Since contract 2.1.
+	// Absent means [].
+	CheckerCode []CheckerCode `json:"checker_code,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote ChangelogDocumentReleases.
@@ -74,6 +84,8 @@ func (v ChangelogDocumentReleases) ToCanon() canon.Value {
 	keepPtr(o, "bump", v.Bump, Bump.ToCanon)
 	keep(o, "release_note", v.ReleaseNote.ToCanon(), v.ReleaseNote != "")
 	o["entries"] = listOf(v.Entries, ChangelogEntry.ToCanon)
+	keep(o, "on_trial", listOf(v.OnTrial, ID.ToCanon), len(v.OnTrial) > 0)
+	keep(o, "checker_code", listOf(v.CheckerCode, CheckerCode.ToCanon), len(v.CheckerCode) > 0)
 	return o
 }
 
@@ -83,7 +95,7 @@ func (v *ChangelogDocumentReleases) FromCanon(c canon.Value) error { return v.fr
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *ChangelogDocumentReleases) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "version", "date", "bump", "release_note", "entries")
+	o, err := objectAt(c, at, "version", "date", "bump", "release_note", "entries", "on_trial", "checker_code")
 	if o == nil {
 		return err
 	}
@@ -93,5 +105,7 @@ func (v *ChangelogDocumentReleases) fromAt(c canon.Value, at string) error {
 		field(o, at, "bump", &v.Bump, ptrRead(readVia[Bump])),
 		field(o, at, "release_note", &v.ReleaseNote, readVia[TextOrEmpty]),
 		field(o, at, "entries", &v.Entries, listRead(readVia[ChangelogEntry])),
+		field(o, at, "on_trial", &v.OnTrial, listRead(readVia[ID])),
+		field(o, at, "checker_code", &v.CheckerCode, listRead(readVia[CheckerCode])),
 	)
 }

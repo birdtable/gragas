@@ -23,7 +23,7 @@ func TestPluginApproveRefusalsAndScreenGoldens(t *testing.T) {
 		lockRow{name: "lint-a", version: "1.1.0", source: "../lint-a"},
 		lockRow{name: "lint-b", version: "1.0.0", source: "../lint-b"})
 	env, _ := folders(t)
-	b := filepath.Join(dir, "plugins", "lint-b", "1.0.0", "manifest.json")
+	b := filepath.Join(dir, "plugins", "lint-b", "1.0.0", "plugin.json")
 	body, err := os.ReadFile(b)
 	if err != nil {
 		t.Fatal(err)

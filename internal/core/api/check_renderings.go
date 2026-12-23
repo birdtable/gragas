@@ -33,10 +33,10 @@ type renderingAsk struct {
 	nested project.Nested
 }
 
-func rulebookRenderings(ctx context.Context, p port.Ports, ask CheckAsk, names *format.Names) ([]model.GateFinding, []model.Notice, error) {
+func rulebookRenderings(ctx context.Context, p port.Ports, ask CheckAsk, names *format.Names, say func(string) string) ([]model.GateFinding, []model.Notice, error) {
 	return renderingFindings(ctx, p, renderingAsk{root: ask.Root, open: ask.OpenHistory, names: names, line: ask.Line,
 		docs: docsAsk{Here: ask.Root, NamesFile: ask.NamesFile,
-			releases: Releases{Cache: ask.Cache, Contracts: ask.Contracts}, contracts: ask.Contracts}})
+			releases: Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say}, contracts: ask.Contracts}})
 }
 
 // addRenderings adds to out what the project's exports hold: the findings, and
@@ -119,7 +119,7 @@ type madePages struct {
 	err  error
 }
 
-func (a renderingAsk) shown(text string) string { return model.Shown(a.names.Mask(text)) }
+func (a renderingAsk) shown(text string) string { return model.Shown(textSaid(a.names, text)) }
 
 func (a renderingAsk) finding(kind model.GateKind, file, msg, fix string) model.GateFinding {
 	return gateFinding(kind, "file "+a.shown(file), a.shown(file), 0, a.shown(msg), a.shown(fix))
@@ -200,9 +200,9 @@ func (a renderingAsk) unrecorded(file string, m *model.RenderingManifest, made m
 
 // moved is what to do with an edited page before the line that exports again:
 // the path is the repository's, so it is quoted as the line is, or not given: a
-// path with a listed name is not.
+// path with a login or a listed name is not.
 func (a renderingAsk) moved(file string) string {
-	if a.line != nil && a.names.Mask(file) == file {
+	if a.line != nil && textSaid(a.names, file) == file {
 		if typed, err := a.line([]string{file}); err == nil {
 			return "move " + typed + " away, then "
 		}
@@ -211,10 +211,10 @@ func (a renderingAsk) moved(file string) string {
 }
 
 // again is the line that exports into dir once more. Both values are the
-// repository's, so the program's line maker quotes them; none is made of one the
-// names mask would change, since the line would name no real file.
+// repository's, so the program's line maker quotes them; none is made of one
+// with a login or a listed name, since the line would name no real file.
 func (a renderingAsk) again(profile, dir string) string {
-	if a.line != nil && a.names.Mask(profile) == profile && a.names.Mask(dir) == dir {
+	if a.line != nil && textSaid(a.names, profile) == profile && textSaid(a.names, dir) == dir {
 		typed, err := a.line([]string{"gragas", "docs", "--profile", profile, "--out", dir})
 		if err == nil {
 			return typed

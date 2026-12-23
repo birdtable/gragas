@@ -150,6 +150,9 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 	for _, p := range a.PresetMore {
 		facts = append(facts, "preset       "+p)
 	}
+	for _, r := range a.Reads {
+		facts = append(facts, "reads        "+r)
+	}
 	if a.ResolveFrom != "" {
 		facts = append(facts, "resolve from "+a.ResolveFrom)
 	}

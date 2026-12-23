@@ -15,12 +15,12 @@ import (
 // parentHistory is the history at hist of a release tag whose own tree holds
 // none because it is the release folder alone, as gragas release tags it: read
 // at the one parent of the tag's commit, and never further back. A tag that is
-// not that, by its bundle, its commit's message or its parents, matches
+// not that, by its rulebook.json, its commit's message or its parents, matches
 // fs.ErrNotExist. A parent this clone cannot read is a refusal, never a tag
 // left out.
 func parentHistory(ctx context.Context, p port.Ports, root model.Root, t model.Tag, hist string) ([]byte, error) {
 	none := &fs.PathError{Op: "blob", Path: hist, Err: fs.ErrNotExist}
-	bundle, err := p.History.Blob(ctx, root, t.Commit, BundlePath)
+	bundle, err := p.History.Blob(ctx, root, t.Commit, release.RulebookTable)
 	// A bundle past what one read hands back grew with its book, and a tag
 	// does not change: the commit's message answers for it.
 	pastCap := errors.Is(err, port.ErrPastCap)
@@ -28,9 +28,9 @@ func parentHistory(ctx context.Context, p port.Ports, root model.Root, t model.T
 	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrLinked):
 		return nil, none
 	case err != nil && !pastCap:
-		return nil, fmt.Errorf("read %s of the tag %s: %w", BundlePath, t.Name, err)
+		return nil, fmt.Errorf("read %s of the tag %s: %w", release.RulebookTable, t.Name, err)
 	}
-	if v, ok := release.BundleVersion(bundle); !pastCap && (!ok || "v"+v != t.Name) {
+	if v, ok := release.TableVersion(bundle); !pastCap && (!ok || "v"+v != t.Name) {
 		return nil, none
 	}
 	head, err := p.History.Base(ctx, root, "HEAD", "HEAD")

@@ -137,7 +137,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	}
 	l, err := loadAtLock(ctx, p, at.start, at.pinFile, at.pask)
 	if hint, refused := copyHint(err); refused {
-		return none, &ledgerStop{msg: Reason(err), hint: hint, cause: err} // masked where it was loaded
+		return none, &ledgerStop{msg: Reason(err), wayOn: toType(hint), cause: err} // masked where it was loaded
 	}
 	if err != nil {
 		return none, err
@@ -149,7 +149,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	}
 	book, err := bookAtLock(ctx, p, l, at.pask)
 	if RefusedRelease(err) {
-		return none, &ledgerStop{msg: saidSentence(Reason(err), mask), hint: saidSentence(lockedHint(err, l), mask), cause: err}
+		return none, &ledgerStop{msg: saidSentence(Reason(err), mask), wayOn: advise(saidSentence(lockedHint(err, l), mask)), cause: err}
 	}
 	if err != nil {
 		return none, err
@@ -157,7 +157,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	r := ledgerFile{root: l.Root, file: path.Join(l.Folder, at.name)}
 	// a second record beside an old one would leave the old one's content behind
 	if old, there := oldRecord(p.Tree, l, at.name); there {
-		return none, fmt.Errorf("%s: %w", at.label, &unreadRecord{msg: saidSentence(unread(old), mask), hint: saidSentence(carryOver(old, r.file), mask)})
+		return none, fmt.Errorf("%s: %w", at.label, &unreadRecord{msg: saidSentence(unread(old), mask), wayOn: advise(saidSentence(carryOver(old, r.file), mask))})
 	}
 	var have F
 	r.data, err = p.Tree.Read(l.Root, r.file)
@@ -253,16 +253,17 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 // the request is usage, and the rest, a rule the release does not hold and
 // a release gragas refuses among them, refused.
 func ledgerRefusal(err error) (*model.Refusal, bool, error) {
-	var msg, hint string
+	var msg string
+	var way wayOn
 	var field bool
 	if wr, ok := errors.AsType[*project.WaiveRefused](err); ok {
-		msg, hint, field = wr.Msg, wr.Hint, wr.Field
+		msg, way, field = wr.Msg, wayOn{wr.Hint, wr.Advice}, wr.Field
 	} else if br, ok := errors.AsType[*project.BaselineRefused](err); ok {
-		msg, hint, field = br.Msg, br.Hint, br.Field
+		msg, way, field = br.Msg, wayOn{br.Hint, br.Advice}, br.Field
 	} else if ur, ok := errors.AsType[*unreadRecord](err); ok {
-		msg, hint = ur.msg, ur.hint
+		msg, way = ur.msg, ur.wayOn
 	} else if stop, ok := errors.AsType[*ledgerStop](err); ok {
-		msg, hint = stop.msg, stop.hint
+		msg, way = stop.msg, stop.wayOn
 	} else {
 		return nil, false, err
 	}
@@ -270,9 +271,5 @@ func ledgerRefusal(err error) (*model.Refusal, bool, error) {
 	if field {
 		w = model.Usage
 	}
-	r, nerr := model.NewRefusal(w, msg, nil, hint)
-	if nerr != nil {
-		nerr = fmt.Errorf("make the refusal: %w", nerr)
-	}
-	return &r, true, nerr
+	return way.refusal(w, msg)
 }

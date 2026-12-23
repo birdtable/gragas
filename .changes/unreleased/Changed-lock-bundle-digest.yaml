@@ -1,0 +1,3 @@
+kind: Changed
+body: "A lock lists each plugin with the digest of its bundle, the one its approval is recorded for; it listed the module's."
+time: 2026-12-23T20:45:00.000000000Z

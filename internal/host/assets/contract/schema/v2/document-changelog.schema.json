@@ -64,6 +64,26 @@
               "$ref": "entity-changelog-entry.schema.json"
             },
             "x-introduced": "1.0"
+          },
+          "on_trial": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            "description": "the rules this release shipped on trial, sorted",
+            "x-introduced": "2.1",
+            "x-decides": "which rules were on trial in which releases",
+            "default": []
+          },
+          "checker_code": {
+            "type": "array",
+            "items": {
+              "$ref": "entity-checker-code.schema.json"
+            },
+            "description": "the checker code this release lists, its own and by reference",
+            "x-introduced": "2.1",
+            "x-decides": "which checker code a consumer accepts, by digest",
+            "default": []
           }
         }
       },

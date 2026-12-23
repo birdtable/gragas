@@ -23,7 +23,7 @@ const (
 	upFrom     = "/versions"
 	upLock     = ".gragas/lock.json"
 	upState    = ".gragas/state.json"
-	upWaivers  = ".gragas/waivers.json"
+	upWaivers  = ".gragas/waivers.jsonl"
 	upManifest = ".gragas/manifest.json"
 	noneOut    = "format: 1\nwithdrawn: []\n"
 )
@@ -391,7 +391,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 			files: map[string]string{installedAt + "/package.json": "{\"name\":\"@example/rulebook\"}\n"}},
 			word: model.Refused, says: []string{installedAt, "gives no version"}, hint: "package manager"},
 		"a waivers file an earlier gragas wrote": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", files: map[string]string{".gragas/waivers.yaml": "format: 1\nwaivers: []\n"}},
-			word: model.Refused, says: []string{".gragas/waivers.yaml is not read any more", "re-keys or closes"}, hint: "save it as " + upWaivers + ", and delete .gragas/waivers.yaml"},
+			word: model.Refused, says: []string{".gragas/waivers.yaml is not read any more", "re-keys or closes"}, hint: "save the lines as " + upWaivers + ", and delete .gragas/waivers.yaml"},
 		"a list that takes a withdrawal back": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
 			files: map[string]string{upState: jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n")}},
 			word: model.Refused, says: []string{"no longer withdraws 1.3.0"}, hint: "maintainer of fixture-parent"},

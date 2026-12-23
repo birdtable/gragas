@@ -15,7 +15,7 @@ import (
 // InitFiles are the table files init may write, in the order they are written:
 // a table with no row has no file.
 func InitFiles() []string {
-	return []string{"rulebook.jsonl", "rulebook_owners.jsonl", "rulebook_extends.jsonl", "rulebook_imports.jsonl",
+	return []string{RulebookFile,
 		"dimensions.jsonl", "tags.jsonl", "tag_relations.jsonl"}
 }
 

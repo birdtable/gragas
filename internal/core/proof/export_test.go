@@ -9,7 +9,7 @@ func Within(dir string, paths []string) ([]string, error) {
 	for _, p := range paths {
 		fs = append(fs, plugin.Finding{Key: "k", Path: &p})
 	}
-	got, err := within(dir, fs)
+	got, err := within(nil, dir, fs)
 	if err != nil {
 		return nil, err
 	}
@@ -21,7 +21,13 @@ func Within(dir string, paths []string) ([]string, error) {
 }
 
 // Clip is clip, for the row of where it cuts.
-func Clip(s string) string { return clip(s) }
+func Clip(s string) string { return clip(nil, s) }
 
 // Quoted is quoted, for the row of bytes that are no UTF-8.
-func Quoted(why string) string { return quoted(why) }
+func Quoted(why string) string { return quoted(nil, why) }
+
+// ClipSaid and QuotedSaid are the two cuts with a func that hides words.
+func ClipSaid(say Say, s string) string { return clip(say, s) }
+
+// QuotedSaid is quoted with the func.
+func QuotedSaid(say Say, why string) string { return quoted(say, why) }

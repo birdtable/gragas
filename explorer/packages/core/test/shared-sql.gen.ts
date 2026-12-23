@@ -314,6 +314,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     tool_id: "VARCHAR",
     description: "VARCHAR",
     hand_written_presets: "BOOLEAN",
+    parts: "VARCHAR[]",
   },
   words: {
     item_id: "VARCHAR",

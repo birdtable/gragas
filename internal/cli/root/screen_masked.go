@@ -7,7 +7,9 @@ import (
 	"slices"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // approves is whether the run draws what a person approves: its blocks are
@@ -19,28 +21,95 @@ func (s *session) approves() bool {
 	return c != nil && c.CommandPath() == c.Root().Name()+" plugin approve"
 }
 
-// sayReport says a line of a command's report. Where the list cannot be read
-// the line is not said: the run's ending says why.
-func (s *session) sayReport(line string) {
+// sayReport says lines of a command's report. The list is read once for them,
+// so they are said whole or not at all. Where it cannot be read none is said, the
+// run keeps why (cutBy), which its ending says, and the answer is false; so it is
+// for every line after that one.
+func (s *session) sayReport(lines ...string) bool {
+	return s.sayBy(coreapi.MaskWords, lines)
+}
+
+// sayQuoted is sayReport for a line that quotes what a system or a program said:
+// each login in it is hidden first, with a list and with none.
+func (s *session) sayQuoted(line string) {
+	s.sayBy(coreapi.MaskEnding, []string{line})
+}
+
+// sayBy says lines, each through the mask read gives.
+func (s *session) sayBy(read func(port.Owned, string) (func(string) string, error), lines []string) bool {
 	if s.json {
-		return
+		return true
 	}
-	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
-	if err == nil {
+	mask, unread := read(s.p.World.Owned, s.p.Config.NamesFile)
+	return s.sayThrough(mask, unread, lines)
+}
+
+// sayThrough says lines, each through mask, or, where the list was not read,
+// none (sayReport).
+func (s *session) sayThrough(mask func(string) string, unread error, lines []string) bool {
+	if s.json {
+		return true
+	}
+	if s.cutBy != nil {
+		return false
+	}
+	if unread != nil {
+		s.cutBy = unread
+		return false
+	}
+	for _, line := range lines {
 		s.say(mask(line))
 	}
+	return true
+}
+
+// notWhole is said of a report a line of which was withheld.
+const notWhole = "the report is not shown whole: "
+
+// unended is code for a run that drew no ending: where a line of its report was
+// withheld, it says so in the report itself, or on standard error where the list
+// still cannot be read, and is not done. A hook's cut answer ends so; its run
+// still ends 0 for what calls it.
+func (s *session) unended(code int) int {
+	if s.cutBy == nil || s.ended != nil || s.died != "" {
+		return code
+	}
+	why := s.cutBy
+	s.cutBy = nil // this one sentence is said after the cut
+	if !s.sayReport(notWhole + why.Error()) {
+		s.diag("gragas: ", notWhole+s.cutBy.Error())
+	}
+	s.cutBy = why
+	if code == exit.Done {
+		return exit.NotReady
+	}
+	return code
 }
 
 // reported ends a run whose lead blocks are a report. Where the list cannot be
-// read no block is drawn, and a run that would end done ends not ready.
+// read, or a line said before was withheld for that, no block is drawn, a run
+// that would end done ends not ready, and the ending says why. Only a run with
+// such a line, a block or a SARIF document has a report to say is not shown.
 func (s *session) reported(e ending, lead ...model.Block) int {
 	if s.json || s.approves() {
 		return s.end(e, lead...)
 	}
 	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if err == nil {
+		err = s.cutBy
+	}
 	if err != nil {
-		if e.word == model.Done {
+		done := e.word == model.Done
+		if done {
 			e.word = model.NotReady
+		}
+		switch {
+		case s.cutBy != nil:
+			e.what += "; " + notWhole + err.Error()
+		case len(lead) > 0 || s.sarif:
+			e.what += "; the report is not shown: " + err.Error()
+		case done:
+			e.what += "; " + err.Error()
 		}
 		return s.end(e)
 	}

@@ -4,6 +4,7 @@
     "cache-vars",
     "entry-except",
     "files-read",
+    "import-module",
     "off-entries",
     "pair-trees",
     "preset-files",

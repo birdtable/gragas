@@ -111,10 +111,10 @@ func (r *run) recoverOpen() (Outcome, bool) {
 	}
 	err = r.p.FileJournal.Recover(r.root)
 	if errors.Is(err, port.ErrNotOwner) {
-		return r.notMine(fmt.Errorf("%s was interrupted and is still open: %w", runsOf(open), err)), false
+		return r.notMine(fmt.Errorf("%s was interrupted and is still open: %w", runsOf(open, r.s.Said), err)), false
 	}
 	if err != nil {
-		return r.fail(FailRecover, fmt.Errorf("%s was interrupted and is still open: %w", runsOf(open), err)), false
+		return r.fail(FailRecover, fmt.Errorf("%s was interrupted and is still open: %w", runsOf(open, r.s.Said), err)), false
 	}
 	for _, o := range open {
 		r.out.Recovered = append(r.out.Recovered, Recovery{Run: o.Run, Command: o.Command})
@@ -146,6 +146,8 @@ type Check struct {
 	Run     string
 	Command string
 	Recover string
+	// Said is a Spec's Said.
+	Said func(command string) string
 }
 
 // Ready is the check every composition makes before it reads a root (A37,
@@ -172,10 +174,10 @@ func Ready(ctx context.Context, p port.Ports, root model.Root, c Check) (Outcome
 	case len(st.Open) == 0:
 		return r.out, true
 	case st.Held != nil:
-		return r.refusal(model.Busy, st.Says(), nil,
+		return r.refusal(model.Busy, st.Says(c.Said), nil,
 			"wait for the other run to end, then type "+c.Command+" again"), false
 	}
-	return r.refusal(model.NotReady, st.Says(), nil, c.Recover), false
+	return r.refusal(model.NotReady, st.Says(c.Said), nil, c.Recover), false
 }
 
 // A Standing is what the journal and the root lock say of a root's open
@@ -191,12 +193,12 @@ type Standing struct {
 }
 
 // Says is the sentence of a standing with open runs: busy or interrupted,
-// naming each run.
-func (s Standing) Says() string {
+// naming each run, its command as said gives it (a Spec's Said).
+func (s Standing) Says(said func(command string) string) string {
 	if s.Held != nil {
-		return s.Held.Error() + ": " + runsOf(s.Open) + " is writing this root now"
+		return s.Held.Error() + ": " + runsOf(s.Open, said) + " is writing this root now"
 	}
-	return runsOf(s.Open) + " was interrupted and its record is open, so the files may be half written"
+	return runsOf(s.Open, said) + " was interrupted and its record is open, so the files may be half written"
 }
 
 // A StandError is a standing that could not be found, and the kind of
@@ -245,11 +247,16 @@ func Stand(ctx context.Context, p port.Ports, root model.Root) (Standing, error)
 	return Standing{Open: open}, nil
 }
 
-// runsOf names the open runs, oldest first: "run <id> (<command>)".
-func runsOf(open []Interrupted) string {
+// runsOf names the open runs, oldest first: "run <id> (<command>)", with each
+// command as said gives it (a Spec's Said).
+func runsOf(open []Interrupted, said func(command string) string) string {
 	names := make([]string, 0, len(open))
 	for _, o := range open {
-		names = append(names, fmt.Sprintf("run %s (%s)", o.Run, o.Command))
+		command := o.Command
+		if said != nil {
+			command = said(command)
+		}
+		names = append(names, fmt.Sprintf("run %s (%s)", o.Run, command))
 	}
 	return strings.Join(names, " and ")
 }

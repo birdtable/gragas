@@ -44,6 +44,21 @@ type ProofResult struct {
 	// Since contract 1.4.
 	// Absent means null.
 	ReachedLevel *ProofResultReachedLevel `json:"reached_level,omitempty"`
+	// the rule the binding holds; written by a release for the binding the cell's text names, and empty where it names none.
+	// Display only.
+	// Since contract 2.6.
+	// Absent means "".
+	Rule TextOrEmpty `json:"rule,omitempty"`
+	// the binding's target; written by a release for the binding the cell's text names, and empty where it names none.
+	// Display only.
+	// Since contract 2.6.
+	// Absent means "".
+	Target TextOrEmpty `json:"target,omitempty"`
+	// the binding's entry; written by a release for the binding the cell's text names, and empty where it names none.
+	// Display only.
+	// Since contract 2.6.
+	// Absent means "".
+	Entry TextOrEmpty `json:"entry,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote ProofResult.
@@ -59,6 +74,9 @@ func (v ProofResult) ToCanon() canon.Value {
 	keep(o, "inputs", v.Inputs.ToCanon(), v.Inputs != "")
 	keep(o, "tool", v.Tool.ToCanon(), v.Tool != "")
 	keepPtr(o, "reached_level", v.ReachedLevel, ProofResultReachedLevel.ToCanon)
+	keep(o, "rule", v.Rule.ToCanon(), v.Rule != "")
+	keep(o, "target", v.Target.ToCanon(), v.Target != "")
+	keep(o, "entry", v.Entry.ToCanon(), v.Entry != "")
 	return o
 }
 
@@ -68,7 +86,7 @@ func (v *ProofResult) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *ProofResult) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "binding", "tool_version", "result", "rung", "run_level", "adapter_version", "reason", "inputs", "tool", "reached_level")
+	o, err := objectAt(c, at, "binding", "tool_version", "result", "rung", "run_level", "adapter_version", "reason", "inputs", "tool", "reached_level", "rule", "target", "entry")
 	if o == nil {
 		return err
 	}
@@ -83,6 +101,9 @@ func (v *ProofResult) fromAt(c canon.Value, at string) error {
 		field(o, at, "inputs", &v.Inputs, readVia[DigestOrEmpty]),
 		field(o, at, "tool", &v.Tool, readVia[TextOrEmpty]),
 		field(o, at, "reached_level", &v.ReachedLevel, ptrRead(readVia[ProofResultReachedLevel])),
+		field(o, at, "rule", &v.Rule, readVia[TextOrEmpty]),
+		field(o, at, "target", &v.Target, readVia[TextOrEmpty]),
+		field(o, at, "entry", &v.Entry, readVia[TextOrEmpty]),
 	)
 }
 

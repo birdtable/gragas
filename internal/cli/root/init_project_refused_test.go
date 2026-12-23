@@ -58,7 +58,7 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 			next: "ask the maintainer of demo for a release made with gragas release",
 		},
 		"a plugin that is not its own": {
-			tree: map[string]string{"plugins/standin/1.0.0/manifest.json": "{}\n"},
+			tree: map[string]string{"plugins/standin/1.0.0/plugin.json": "{}\n"},
 			word: model.Refused, code: exit.Refused, says: "the plugin the release ships at plugins/standin/1.0.0 is refused",
 			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
 		},

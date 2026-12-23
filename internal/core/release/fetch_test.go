@@ -26,11 +26,23 @@ const (
 // root: its bundle names the contract this engine reads.
 func releaseFiles() map[string]string {
 	return map[string]string{
-		"bundle.json":          "{\"contract\":\"" + model.ContractVersion + "\",\"format\":" + strconv.Itoa(model.FormatVersion) + "}\n",
+		release.RulebookTable:  aTable(name, version),
 		"changelog.json":       "{\"releases\":[]}\n",
 		"rulebook.yaml":        "rulebook: example\n",
 		"go/errors/rules.yaml": "rules: []\n",
 	}
+}
+
+// aTable is a rulebook.json of the contract this engine reads, naming its
+// release.
+func aTable(rulebook, own string) string {
+	return `{"contract":` + major() + `,"name":"` + rulebook + `","version":"` + own + `"}` + "\n"
+}
+
+// major is the major of this engine's contract.
+func major() string {
+	m, _, _ := strings.Cut(model.ContractVersion, ".")
+	return m
 }
 
 // fingerprintOf is the fingerprint the tag's message states of files: the
@@ -117,7 +129,7 @@ func TestAReleaseWithTheHashGivenIsFetchedAndKept(t *testing.T) {
 	if !got.Fresh || got.Hash != hash || len(got.List.Files) != len(releaseFiles()) || got.Root == "" {
 		t.Errorf("Fetch = %+v; want it fetched now, with the hash and every file listed", got)
 	}
-	if got.List.Contract != model.ContractVersion || got.List.Format != model.FormatVersion || len(got.Commit) != 40 || got.Moved != nil {
+	if got.List.Contract != major()+".0" || len(got.Commit) != 40 || got.Moved != nil {
 		t.Errorf("Fetch = %+v; want the bundle's contract and format and the tag's commit, and no moved tag", got)
 	}
 	if got.WithdrawnChecked || got.Withdrawn != nil || got.Archived != nil {
@@ -229,7 +241,7 @@ func TestATagWithNoFingerprintLineIsRefusedUnlessContentHashIsGiven(t *testing.T
 func TestATreeWithAReleaseFolderIsRefused(t *testing.T) {
 	t.Parallel()
 	files := releaseFiles()
-	files["release/bundle.json"] = files["bundle.json"]
+	files["release/rulebook.json"] = files[release.RulebookTable]
 	files["release/digests.txt"] = "gragas-digests 1\n"
 	w := world(t, files)
 	got, err := fetch(t, w, fingerprintOf(files), nil)
@@ -290,12 +302,12 @@ func TestAReleaseIsRefusedAtEachFault(t *testing.T) {
 	t.Parallel()
 	files := releaseFiles()
 	sum := fingerprintOf(files)
-	noBundle := maps.Clone(files)
-	delete(noBundle, "bundle.json")
-	badBundle := maps.Clone(files)
-	badBundle["bundle.json"] = "not json\n"
+	noTable := maps.Clone(files)
+	delete(noTable, release.RulebookTable)
+	badTable := maps.Clone(files)
+	badTable[release.RulebookTable] = "not json\n"
 	badContract := maps.Clone(files)
-	badContract["bundle.json"] = "{\"contract\":\"x.1\"}\n"
+	badContract[release.RulebookTable] = `{"contract":"x.1"}` + "\n"
 	for name, c := range map[string]struct {
 		tree    map[string]string
 		message string
@@ -307,9 +319,9 @@ func TestAReleaseIsRefusedAtEachFault(t *testing.T) {
 		"a message of another version": {files, porttest.TagMessage(name, "9.9.9", sum), "", release.TagMessageBad, []string{"9.9.9"}},
 		"a message of no release":      {files, "just a tag\n", "", release.TagMessageBad, []string{"just a tag", release.MadeFirst, "--content-hash"}},
 		"a fingerprint of no form":     {files, "release " + name + " " + version + "\n\nfingerprint: sha256:" + strings.Repeat("a", 64) + "\n", "", release.TagMessageBad, []string{"fingerprint"}},
-		"no bundle":                    {noBundle, porttest.TagMessage(name, version, fingerprintOf(noBundle)), "", release.FileMissing, []string{"bundle.json", release.MadeFirst}},
-		"a bundle that is no JSON":     {badBundle, porttest.TagMessage(name, version, fingerprintOf(badBundle)), "", release.FileNotPlain, []string{"bundle.json"}},
-		"a contract of no version":     {badContract, porttest.TagMessage(name, version, fingerprintOf(badContract)), "", release.FileNotPlain, []string{"x.1"}},
+		"no rulebook.json":             {noTable, porttest.TagMessage(name, version, fingerprintOf(noTable)), "", release.FileMissing, []string{release.RulebookTable, release.MadeFirst}},
+		"a rulebook.json of no JSON":   {badTable, porttest.TagMessage(name, version, fingerprintOf(badTable)), "", release.FileNotPlain, []string{release.RulebookTable}},
+		"a contract of no number":      {badContract, porttest.TagMessage(name, version, fingerprintOf(badContract)), "", release.FileNotPlain, []string{"states no contract"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -327,28 +339,26 @@ func TestAReleaseIsRefusedAtEachFault(t *testing.T) {
 }
 
 // TestAReleaseOfAContractThisEngineDoesNotReadIsNotReady: a release whose
-// bundle names a contract of any other major ends not ready, naming both versions,
+// rulebook.json names a contract of any other major ends not ready, naming both versions,
 // and nothing of it is answered; so does a run with no git. Planted failure: a
 // newer contract read as the current one, or refused as malformed.
 func TestAReleaseOfAContractThisEngineDoesNotReadIsNotReady(t *testing.T) {
 	t.Parallel()
 	files := releaseFiles()
-	mine, _, _ := strings.Cut(model.ContractVersion, ".")
-	major, err := strconv.Atoi(mine)
+	mine, err := strconv.Atoi(major())
 	if err != nil {
 		t.Fatal(err)
 	}
-	newerContract := strconv.Itoa(major+1) + ".0"
-	for name, contract := range map[string]string{
-		"a newer contract major":  newerContract,
-		"an older contract major": strconv.Itoa(major-1) + ".9",
+	for how, theirs := range map[string]int{
+		"a newer contract major":  mine + 1,
+		"an older contract major": mine - 1,
 	} {
-		t.Run(name, func(t *testing.T) {
+		t.Run(how, func(t *testing.T) {
 			t.Parallel()
 			other := maps.Clone(files)
-			other["bundle.json"] = "{\"contract\":\"" + contract + "\",\"format\":3}\n"
+			other[release.RulebookTable] = strings.Replace(files[release.RulebookTable], major(), strconv.Itoa(theirs), 1)
 			got, err := fetch(t, world(t, other), "", nil)
-			notReadyAs(t, err, "contract", contract, model.ContractVersion)
+			notReadyAs(t, err, "contract", strconv.Itoa(theirs)+".0", model.ContractVersion)
 			if got.Root != "" {
 				t.Errorf("Fetch = %+v; want no release answered", got)
 			}
@@ -543,33 +553,19 @@ func TestATagsOwnNameIsQuotedInItsRefusal(t *testing.T) {
 	refusedAs(t, err, release.TagMessageBad, quoted, strconv.Quote(name))
 }
 
-// TestABundleWhoseFormatIsNotAnIntegerIsRefused: a bundle whose top-level
-// format is text or a fraction is refused as no plain document, not read as
-// format 0.
-// Planted failure: a format that is not an integer taken as 0.
-func TestABundleWhoseFormatIsNotAnIntegerIsRefused(t *testing.T) {
-	t.Parallel()
-	for _, format := range []string{`"3"`, `3.5`, `-1`} {
-		files := releaseFiles()
-		files["bundle.json"] = "{\"contract\":\"" + model.ContractVersion + "\",\"format\":" + format + "}\n"
-		_, err := fetch(t, world(t, files), "", nil)
-		refusedAs(t, err, release.FileNotPlain, "format")
-	}
-}
-
-// TestATreeHeldToTheHashGivenWithNoBundleIsKeptAndRefusedAgain: a tree that
-// has the content hash the caller gives and no bundle is refused, and its copy
+// TestATreeHeldToTheHashGivenWithNoRulebookIsKeptAndRefusedAgain: a tree that
+// has the content hash the caller gives and no rulebook.json is refused, and its copy
 // stays in the cache, so the next read in the same run finds it and is refused
 // for the same reason. With another hash it is removed. Planted failure: the
 // copy removed under a run that reads it twice, or a copy of another tree kept.
-func TestATreeHeldToTheHashGivenWithNoBundleIsKeptAndRefusedAgain(t *testing.T) {
+func TestATreeHeldToTheHashGivenWithNoRulebookIsKeptAndRefusedAgain(t *testing.T) {
 	t.Parallel()
 	files := releaseFiles()
-	delete(files, "bundle.json")
+	delete(files, release.RulebookTable)
 	w := worldTagged(t, files, "just a tag\n")
 	for range 2 {
 		_, err := fetch(t, w, fingerprintOf(files), nil)
-		refusedAs(t, err, release.FileMissing, "bundle.json")
+		refusedAs(t, err, release.FileMissing, release.RulebookTable)
 		if cached(t, w) == "" {
 			t.Fatal("the copy held to its hash was removed")
 		}

@@ -20,16 +20,16 @@ import (
 // when the book is its bundle's, else nil.
 //
 // CHOICE OF READER, made here and nowhere else: a release whose held copy has
-// a bundle.json is read from the bundle, as explain reads it (bookAtLock); a
+// a rulebook.json is read from the bundle, as explain reads it (bookAtLock); a
 // release with none, and a folder pin, are read from the source files
-// (pinnedBook). Only a bundle.json that does not exist leads to the source
+// (pinnedBook). Only a rulebook.json that does not exist leads to the source
 // files: one that cannot be read, or cannot be decoded, is refused.
 func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (BookReport, *pinnedRelease, error) {
-	bundled, err := holdsBundle(p.Tree, l)
+	released, err := holdsRelease(p.Tree, l)
 	if err != nil {
 		return BookReport{}, nil, err
 	}
-	if !bundled {
+	if !released {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		return rep, nil, err
 	}
@@ -53,21 +53,21 @@ func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	return rep, &got, nil
 }
 
-// holdsBundle is whether l pins a release whose held copy has a bundle.json,
+// holdsRelease is whether l pins a release whose held copy has a rulebook.json,
 // by the walk Load made of it where that lists one.
-func holdsBundle(tree port.Tree, l project.Loaded) (bool, error) {
+func holdsRelease(tree port.Tree, l project.Loaded) (bool, error) {
 	if l.Pin.Version == "" {
 		return false, nil
 	}
-	if _, walked := walkedDigest(tree, l.Rulebook, l.Sum, BundlePath); walked {
+	if _, walked := walkedDigest(tree, l.Rulebook, l.Sum, release.RulebookTable); walked {
 		return true, nil
 	}
-	_, err := tree.ReadWithin(l.Rulebook, BundlePath, release.MaxFile, port.AnyName)
+	_, err := tree.ReadWithin(l.Rulebook, release.RulebookTable, release.MaxFile, port.AnyName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("%w: %s of the release %s of %s: %w", ErrNotReady, BundlePath, l.Pin.Version, l.Pin.Rulebook, err)
+		return false, fmt.Errorf("%w: %s of the release %s of %s: %w", ErrNotReady, release.RulebookTable, l.Pin.Version, l.Pin.Rulebook, err)
 	}
 	return true, nil
 }

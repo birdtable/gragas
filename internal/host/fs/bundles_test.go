@@ -142,7 +142,7 @@ func TestListNamesWhatTheLockHolds(t *testing.T) {
 	dir := t.TempDir()
 	put(t, dir, theStandin(), []byte("m"), []byte("w"))
 	// A folder the lock does not name is no plugin.
-	write(t, dir, map[string]string{"plugins/other/1.0.0/manifest.json": "name: other\n"})
+	write(t, dir, map[string]string{"plugins/other/1.0.0/plugin.json": "name: other\n"})
 	b := bundlesIn(t, testLimits())
 	got, err := b.List(context.Background(), dir)
 	if err != nil || len(got) != 1 || got[0] != theStandin() {
@@ -194,8 +194,8 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		}, "plugin.wasm"},
 		"a manifest a byte over its bound": {func(t *testing.T, dir string) {
 			t.Helper()
-			write(t, folderAt(dir, ref), map[string]string{"manifest.json": strings.Repeat("y", pluginbundle.MaxManifest+1)})
-		}, "manifest.json"},
+			write(t, folderAt(dir, ref), map[string]string{"plugin.json": strings.Repeat("y", pluginbundle.MaxManifest+1)})
+		}, "plugin.json"},
 		"another file a byte over its bound": {func(t *testing.T, dir string) {
 			t.Helper()
 			write(t, folderAt(dir, ref), map[string]string{"testdata/big": strings.Repeat("o", 51)})
@@ -203,7 +203,7 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		"a bundle a byte over its total": {func(t *testing.T, dir string) {
 			t.Helper()
 			// 10 + 100 + 50 = 160 holds; one more byte of the last file does not.
-			write(t, folderAt(dir, ref), map[string]string{"manifest.json": strings.Repeat("y", 10), "plugin.wasm": strings.Repeat("m", 100), "testdata/a": strings.Repeat("o", 50), "testdata/b": "x"})
+			write(t, folderAt(dir, ref), map[string]string{"plugin.json": strings.Repeat("y", 10), "plugin.wasm": strings.Repeat("m", 100), "testdata/a": strings.Repeat("o", 50), "testdata/b": "x"})
 		}, "a bundle may hold"},
 		"a link to a file inside the root": func() struct {
 			edit func(t *testing.T, dir string)
@@ -250,7 +250,7 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		"the version folder linked out of the root": {func(t *testing.T, dir string) {
 			t.Helper()
 			elsewhere := t.TempDir()
-			write(t, elsewhere, map[string]string{"manifest.json": "m", "plugin.wasm": "w"})
+			write(t, elsewhere, map[string]string{"plugin.json": "m", "plugin.wasm": "w"})
 			folder := folderAt(dir, ref)
 			if err := os.RemoveAll(folder); err != nil {
 				t.Fatal(err)

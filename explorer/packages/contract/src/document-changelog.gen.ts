@@ -1,8 +1,9 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/document-changelog.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Bump, Contract, Date, Semver, Slug, TextOrEmpty } from "./common.gen.js";
+import { Bump, Contract, Date, Id, Semver, Slug, TextOrEmpty } from "./common.gen.js";
 import { ChangelogEntry } from "./entity-changelog-entry.gen.js";
+import { CheckerCode } from "./entity-checker-code.gen.js";
 
 export const ChangelogDocumentReleases = z.strictObject({
   version: Semver,
@@ -10,6 +11,8 @@ export const ChangelogDocumentReleases = z.strictObject({
   bump: Bump.nullable().default(null),
   release_note: TextOrEmpty.default(""),
   entries: z.array(ChangelogEntry),
+  on_trial: z.array(Id).default([]),
+  checker_code: z.array(CheckerCode).default([]),
 });
 export type ChangelogDocumentReleases = z.infer<typeof ChangelogDocumentReleases>;
 

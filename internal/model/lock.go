@@ -63,7 +63,9 @@ type LockPlugin struct {
 	Name string `json:"name"`
 	// Version is the plugin's version, a semantic version with no v.
 	Version string `json:"version"`
-	// Digest is the digest of the plugin's module.
+	// Digest is the digest of the plugin's bundle, the one its approval is
+	// recorded for. It names what must run; only the trust record says a
+	// person said yes.
 	Digest string `json:"digest"`
 }
 

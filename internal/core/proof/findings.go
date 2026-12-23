@@ -34,8 +34,8 @@ import (
 // a pair, no cell and no tool named is not a finding either. A rung-6
 // binding runs no tool and has nothing to prove. Each finding's entity is the
 // rule (rule:<id>); its file and line are the caller's to fill.
-func Classify(book model.Book, cells []model.Cell) []model.GateFinding {
-	return ClassifyAged(book, cells, nil, nil)
+func Classify(say Say, book model.Book, cells []model.Cell) []model.GateFinding {
+	return ClassifyAged(say, book, cells, nil, nil)
 }
 
 // ClassifyAged is Classify where the cells of stale were proven on inputs that
@@ -43,7 +43,7 @@ func Classify(book model.Book, cells []model.Cell) []model.GateFinding {
 // an old pass nor an old fail is read as the book's. noPreset are the tools
 // whose plugin writes no preset: a binding of one that NeedsConfig is not run,
 // whatever cell it has, for NoConfigSays.
-func ClassifyAged(book model.Book, cells []model.Cell, stale map[model.CellKey]bool, noPreset map[string]bool) []model.GateFinding {
+func ClassifyAged(say Say, book model.Book, cells []model.Cell, stale map[model.CellKey]bool, noPreset map[string]bool) []model.GateFinding {
 	if len(cells) == 0 && !book.Identity.Tested.NamesTools() {
 		return nil
 	}
@@ -55,11 +55,11 @@ func ClassifyAged(book model.Book, cells []model.Cell, stale map[model.CellKey]b
 			switch {
 			case b.Rung >= model.MaxRung:
 			case noPreset[b.Tool] && NeedsConfig(b):
-				held := finder{rule: r.ID, b: b}
-				held.add(model.GateProofNotRun, NoConfigSays(b.Tool), "bind the entry with no value, options or severity off, or use a plugin of "+clip(b.Tool)+" that writes a preset")
+				held := finder{rule: r.ID, b: b, say: say}
+				held.add(model.GateProofNotRun, NoConfigSays(say, b.Tool), "bind the entry with no value, options or severity off, or use a plugin of "+clip(say, b.Tool)+" that writes a preset")
 				out = append(out, held.out...)
 			default:
-				out = append(out, ofBinding(book, byText, stale, toolIs{asked: asked[b.Tool], bare: noPreset[b.Tool]}, r, b)...)
+				out = append(out, ofBinding(book, byText, stale, toolIs{asked: asked[b.Tool], bare: noPreset[b.Tool]}, r, finder{rule: r.ID, b: b, say: say})...)
 			}
 		}
 	}
@@ -104,13 +104,13 @@ func configHolds(book model.Book, b model.Binding) bool {
 type toolIs struct{ asked, bare bool }
 
 // ofBinding is the findings of the binding b of the rule r.
-func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.CellKey]bool, tool toolIs, r model.Rule, b model.Binding) []model.GateFinding {
+func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.CellKey]bool, tool toolIs, r model.Rule, f finder) []model.GateFinding {
+	b := f.b
 	got, _ := behind(book, byText, r, b)
-	f := finder{rule: r.ID, b: b}
 	noPair := b.Pair == 0 || b.PairPath == ""
 	need := book.Identity.Governance.CheckerProof
 	for _, c := range got.Cells {
-		at := clip(b.Tool) + " " + clip(c.ToolVersion)
+		at := clip(f.say, b.Tool) + " " + clip(f.say, c.ToolVersion)
 		switch {
 		case c.Rung != int(b.Rung):
 			f.add(model.GateProofNotRun, fmt.Sprintf("its cell under %s states rung %d, and the binding is rung %d", at, c.Rung, b.Rung),
@@ -133,21 +133,21 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 		}
 		ran := !stale[c.Key()] && c.Rung == int(b.Rung) && (c.Result == model.TruthPass || c.Result == model.TruthFail)
 		if ran && b.Checker != "" && need != "" && !Meets(c.Reached, need) {
-			f.add(model.GateProofBelow, fmt.Sprintf("its checker code %s was proven under %s at %s, and the governance requires %s", clip(b.Checker), at, levelSaid(c.Reached), need),
+			f.add(model.GateProofBelow, fmt.Sprintf("its checker code %s was proven under %s at %s, and the governance requires %s", clip(f.say, b.Checker), at, levelSaid(f.say, c.Reached), need),
 				"prove it again where the "+string(need)+" level can be reached")
 		}
 	}
 	for _, v := range got.Missing {
-		f.add(model.GateProofNotRun, "it has no cell under "+clip(b.Tool)+" "+clip(v)+", a version of the tested set",
-			"prove the binding under "+clip(b.Tool)+" "+clip(v))
+		f.add(model.GateProofNotRun, "it has no cell under "+clip(f.say, b.Tool)+" "+clip(f.say, v)+", a version of the tested set",
+			"prove the binding under "+clip(f.say, b.Tool)+" "+clip(f.say, v))
 	}
 	if got.OutsideTested {
-		f.add(model.GateProofNotRun, "the tested set names no version of "+clip(b.Tool)+", so nothing it was proven on is tested",
-			"add the versions of "+clip(b.Tool)+" the rulebook is tested on to the tested set, then prove the binding")
+		f.add(model.GateProofNotRun, "the tested set names no version of "+clip(f.say, b.Tool)+", so nothing it was proven on is tested",
+			"add the versions of "+clip(f.say, b.Tool)+" the rulebook is tested on to the tested set, then prove the binding")
 	}
 	if noPair && tool.asked {
 		f.add(model.GateProofNoPair, "it has no example pair to be proven on",
-			"add a pair under "+PairsDir+"/"+clip(string(r.ID))+"/<n>/ and name it, with its pair_path, in the binding")
+			"add a pair under "+PairsDir+"/"+clip(f.say, string(r.ID))+"/<n>/ and name it, with its pair_path, in the binding")
 	}
 	return f.out
 }
@@ -157,12 +157,13 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 type finder struct {
 	rule model.RuleID
 	b    model.Binding
+	say  Say
 	out  []model.GateFinding
 }
 
 // add is one finding of kind k: what, said of the binding, and its fix.
 func (f *finder) add(k model.GateKind, what, fix string) {
-	msg := fmt.Sprintf("%s: the binding of %s to %s: %s", clip(string(f.rule)), clip(f.b.Tool), clip(f.b.Key), what)
+	msg := fmt.Sprintf("%s: the binding of %s to %s: %s", clip(f.say, string(f.rule)), clip(f.say, f.b.Tool), clip(f.say, f.b.Key), what)
 	f.out = append(f.out, model.GateFinding{Kind: k, Entity: "rule:" + string(f.rule), Msg: msg, Fix: fix})
 }
 
@@ -197,9 +198,9 @@ func Meets(got, need model.ProofLevel) bool {
 }
 
 // levelSaid is the level a cell reached, as a person reads it.
-func levelSaid(l model.ProofLevel) string {
+func levelSaid(say Say, l model.ProofLevel) string {
 	if l == "" {
 		return "no recorded level"
 	}
-	return "the " + clip(string(l)) + " level"
+	return "the " + clip(say, string(l)) + " level"
 }

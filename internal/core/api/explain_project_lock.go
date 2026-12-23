@@ -30,16 +30,35 @@ func heldToLock(tree port.Tree, lock *model.LockRecord) func(model.Root, model.T
 			if !walked {
 				data, err := tree.ReadWithin(book, f.Path, release.MaxFile, port.AnyName)
 				if err != nil {
-					return fmt.Errorf("read the copy's %s: %w", f.Path, err)
+					return unreadCopy(f.Path, err)
 				}
 				got = digest.Prefixed(data)
 			}
 			if got != f.Digest {
-				return fmt.Errorf("the copy's %s has the digest %s, and the lock holds %s: the copy changed after it was fetched, or the lock names another release", f.Path, got, f.Digest)
+				return fmt.Errorf("the copy's %s has the digest %s, and the lock holds %s: the copy changed after it was fetched, or the lock names another release", copyPath(f.Path), got, f.Digest)
 			}
 		}
 		return nil
 	}
+}
+
+// copyPath is the path at, one of the lock's or a finding's place, as it is
+// said: hidden whole where it holds a login.
+func copyPath(at string) string {
+	if saysLogin(at) {
+		return loginNotShown
+	}
+	return at
+}
+
+// unreadCopy is err, why the copy's file at was not read. Its words quote the
+// path again, so they are left out where the path is not shown, and errors.Is
+// still sees err.
+func unreadCopy(at string, err error) error {
+	if said := copyPath(at); said != at {
+		return &maskedError{err: err, text: "read the copy's " + said + ": the reason is not shown, since it would repeat the path"}
+	}
+	return fmt.Errorf("read the copy's %s: %w", at, err)
 }
 
 // walkedDigest is the prefixed digest sum gives the file at of the copy book,

@@ -366,7 +366,7 @@ describe("the lint step", () => {
 
   // web.structure.1: one module touches the network or writes a URL.
   const ask =
-    'export async function ask(): Promise<number> {\n  const response = await fetch("/bundle.json");\n  return response.status;\n}\n';
+    'export async function ask(): Promise<number> {\n  const response = await fetch("/data.json");\n  return response.status;\n}\n';
 
   it("passes the network from load.ts, the one module that may touch it (web.structure.1)", async () => {
     expect(await lint("packages/core/data/load.ts", ask)).toEqual([]);
@@ -400,12 +400,12 @@ describe("the lint step", () => {
   it("fails a URL written outside load.ts, and fetch reached through window (web.structure.1)", async () => {
     const url = await lint(
       "packages/core/data/plant-url.ts",
-      'export function where(): string {\n  return new URL("bundle.json", "https://x.test/").href;\n}\n',
+      'export function where(): string {\n  return new URL("data.json", "https://x.test/").href;\n}\n',
     );
     expect(url.some((m) => m.includes("web.structure.1"))).toBe(true);
     const reached = await lint(
       "packages/core/selectors/plant-window.ts",
-      'export function ask(): Promise<Response> {\n  return window.fetch("/bundle.json");\n}\n',
+      'export function ask(): Promise<Response> {\n  return window.fetch("/data.json");\n}\n',
     );
     expect(reached.some((m) => m.startsWith("no-restricted-properties"))).toBe(
       true,

@@ -201,7 +201,6 @@ func TestAReleaseThatChangesNothingHidesTheVersionBefore(t *testing.T) {
 	for _, mode := range [][]string{nil, {"--json"}} {
 		r := releasing(t, "/out", append([]string{"release", "--releases", "/out", "--previous", before}, mode...)...)
 		r.sc.out.Seed(before, files)
-		r.sc.out.SeedSchemas("v2/document-trials.schema.json")
 		names := filepath.Join(t.TempDir(), "names")
 		r.sc.out.SeedOutside(names, "^1\\.2\\.0$\n")
 		r.p.Config.NamesFile = names

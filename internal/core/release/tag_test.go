@@ -3,7 +3,6 @@ package release_test
 import (
 	"errors"
 	"maps"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -91,27 +90,19 @@ func TestTheStandInsTagMessagesAreTheWritersOwn(t *testing.T) {
 	}
 }
 
-// tagFiles is a release folder as release --apply writes it, in the parts
-// PlanTag reads: the bundle's contract, identity and release.
-func tagFiles(bundle string) map[string]string {
-	files := releaseFiles()
-	files["bundle.json"] = bundle
-	return files
-}
-
 // TestAWalkOfNoFileHoldsTheTagsFolderToNone: a walk that names no file, its
 // list nil, is still the walk the folder is held to, so a folder that holds a
-// bundle is refused by the bundle's name.
+// rulebook.json is refused by its name.
 // Risk: a walk with nothing in it read as no walk, and a tag that states the
 // fingerprint of an empty folder for one that is not.
 func TestAWalkOfNoFileHoldsTheTagsFolderToNone(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	book := w.Seed("/releases/"+version, map[string]string{release.BundlePath: aBundle(name, version, version)})
+	book := w.Seed("/releases/"+version, map[string]string{release.RulebookTable: aTable(name, version)})
 	got, err := release.PlanTag(w.Ports().Tree, book, model.TreeSum{Root: book, Fingerprint: aSum})
 	r, ok := errors.AsType[*release.Refused](err)
-	if !ok || r.Cause != release.FileChanged || !strings.Contains(r.Msg, release.BundlePath) {
-		t.Errorf("PlanTag = %+v, %v; want bundle.json refused as changed", got, err)
+	if !ok || r.Cause != release.FileChanged || !strings.Contains(r.Msg, release.RulebookTable) {
+		t.Errorf("PlanTag = %+v, %v; want rulebook.json refused as changed", got, err)
 	}
 }
 
@@ -127,20 +118,13 @@ func walkedAs(t *testing.T, w *porttest.World, book model.Root, fingerprint stri
 	return got
 }
 
-// aBundle is a bundle of contract and format this engine reads, naming
-// the rulebook and the release version given.
-func aBundle(rulebook, own, rel string) string {
-	return `{"contract":"` + model.ContractVersion + `","format":` + formatOf() +
-		`,"identity":{"name":"` + rulebook + `","version":"` + own + `"},"release":{"version":"` + rel + `"}}` + "\n"
-}
-
-// TestATagIsPlannedFromTheBundleAndTheFingerprintGiven: the tag is v and
-// the bundle's version, the message states the bundle's name and version
+// TestATagIsPlannedFromTheRulebookAndTheFingerprintGiven: the tag is v and
+// the version rulebook.json states, the message states its name and version
 // and the fingerprint the caller recomputed, in the writer's form.
-func TestATagIsPlannedFromTheBundleAndTheFingerprintGiven(t *testing.T) {
+func TestATagIsPlannedFromTheRulebookAndTheFingerprintGiven(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	files := tagFiles(aBundle(name, version, version))
+	files := releaseFiles()
 	book := w.Seed("/releases/"+version, files)
 	plan, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
 	if err != nil {
@@ -157,28 +141,29 @@ func TestATagIsPlannedFromTheBundleAndTheFingerprintGiven(t *testing.T) {
 }
 
 // TestAFolderThatIsNotAReleaseIsNotTagged: what a fetch refuses, and a
-// bundle that names no one release, is refused before any tag is planned.
+// rulebook.json that names no one release, is refused before any tag is planned.
 func TestAFolderThatIsNotAReleaseIsNotTagged(t *testing.T) {
 	t.Parallel()
-	good := aBundle(name, version, version)
-	noBundle := releaseFiles()
-	delete(noBundle, "bundle.json")
-	legacy := tagFiles(good)
-	legacy["release/bundle.json"] = good
+	noTable := releaseFiles()
+	delete(noTable, release.RulebookTable)
+	legacy := releaseFiles()
+	legacy["release/rulebook.json"] = aTable(name, version)
+	table := func(text string) map[string]string {
+		files := releaseFiles()
+		files[release.RulebookTable] = text
+		return files
+	}
 	for label, c := range map[string]struct {
 		files map[string]string
 		cause release.Cause
 		names string
 	}{
-		"no bundle":            {noBundle, release.FileMissing, "bundle.json"},
+		"no rulebook.json":     {noTable, release.FileMissing, release.RulebookTable},
 		"the old layout":       {legacy, release.Legacy, "release entry"},
-		"a bundle of no JSON":  {tagFiles("not json\n"), release.FileNotPlain, "bundle.json"},
-		"no identity":          {tagFiles(`{"contract":"` + model.ContractVersion + `","release":{"version":"1.2.3"}}`), release.FileNotPlain, "identity"},
-		"no release":           {tagFiles(`{"contract":"` + model.ContractVersion + `","identity":{"name":"x","version":"1.2.3"}}`), release.FileNotPlain, "release"},
-		"no name":              {tagFiles(aBundle("", version, version)), release.FileNotPlain, "identity.name"},
-		"two versions":         {tagFiles(aBundle(name, "1.2.2", version)), release.FileNotPlain, "1.2.2"},
-		"a version of no form": {tagFiles(aBundle(name, "v1", "v1")), release.TagMessageBad, "v1"},
-		"a name of two words":  {tagFiles(aBundle("two words", version, version)), release.TagMessageBad, "two words"},
+		"no JSON":              {table("not json\n"), release.FileNotPlain, release.RulebookTable},
+		"no name":              {table(aTable("", version)), release.FileNotPlain, "no name or no version"},
+		"a version of no form": {table(aTable(name, "v1")), release.TagMessageBad, "v1"},
+		"a name of two words":  {table(aTable("two words", version)), release.TagMessageBad, "two words"},
 	} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
@@ -197,7 +182,8 @@ func TestAFolderThatIsNotAReleaseIsNotTagged(t *testing.T) {
 func TestAFolderOfAnotherContractMajorIsNotReadyToTag(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	files := tagFiles(strings.Replace(aBundle(name, version, version), `"contract":"`+model.ContractVersion+`"`, `"contract":"99.0"`, 1))
+	files := releaseFiles()
+	files[release.RulebookTable] = strings.Replace(aTable(name, version), major(), "99", 1)
 	book := w.Seed("/releases/"+version, files)
 	_, err := release.PlanTag(w.Ports().Tree, book, walkedAs(t, w, book, aSum))
 	if nr, ok := errors.AsType[*release.NotReady](err); !ok || nr.Theirs != "99.0" {
@@ -210,7 +196,7 @@ func TestAFolderOfAnotherContractMajorIsNotReadyToTag(t *testing.T) {
 func TestTheFingerprintIsTheCallersAndNoFileOfTheFolders(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
-	files := maps.Clone(tagFiles(aBundle(name, version, version)))
+	files := maps.Clone(releaseFiles())
 	other := release.TreeHash + strings.Repeat("f", 64)
 	files["fingerprint"] = other + "\n"
 	book := w.Seed("/releases/"+version, files)
@@ -222,6 +208,3 @@ func TestTheFingerprintIsTheCallersAndNoFileOfTheFolders(t *testing.T) {
 		t.Errorf("the message is %q; want it to state %s, the sum given, and never %s", plan.Message, aSum, other)
 	}
 }
-
-// formatOf is this engine's rulebook format as the bundle states it.
-func formatOf() string { return strconv.Itoa(model.FormatVersion) }

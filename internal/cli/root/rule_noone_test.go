@@ -106,7 +106,7 @@ func noOneRun(t *testing.T, err error, out *strings.Builder) (*journalProcess, i
 		j.p.Stdout = out
 	}
 	code := j.run()
-	if rules, _ := j.sc.out.File(j.root, "rules.jsonl"); rules != storedRule {
+	if rules, _ := j.sc.out.File(j.root, storedAt); rules != storedRule {
 		t.Errorf("rules.jsonl changed:\n%s", rules)
 	}
 	return j, code

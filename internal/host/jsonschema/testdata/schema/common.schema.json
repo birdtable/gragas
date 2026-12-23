@@ -20,7 +20,7 @@
     },
     "waiver": {
       "enum": ["never", "native", "recorded"],
-      "description": "never; native: the tool's own disable comment with a mandatory reason; recorded: an entry in the project's .rulebook/waivers.json"
+      "description": "never; native: the tool's own disable comment with a mandatory reason; recorded: an entry in the project's .rulebook/waivers.jsonl"
     },
     "kinds": {
       "type": "array", "minItems": 1, "uniqueItems": true,

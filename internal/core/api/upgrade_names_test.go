@@ -123,3 +123,28 @@ func TestNothingToUpgradeSaysNoWithdrawnWordRaw(t *testing.T) {
 		}
 	}
 }
+
+// TestARefusedWithdrawnListSaysNoPartOfAListedName: a key the withdrawn list
+// does not take is said before it is cut. Risk: a listed name is shown in part.
+func TestARefusedWithdrawnListSaysNoPartOfAListedName(t *testing.T) {
+	t.Parallel()
+	u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.0.0", lock: "1.0.0",
+		withdrawn: "format: 1\nwithdrawn: []\n\"" + strings.Repeat("x", 72) + " zorb quux\": 1\n"}
+	if _, said := upgradeNamed(t, u, "", nil); !strings.Contains(said, "zorb") {
+		t.Fatalf("the cut does not fall inside the words: %q", said)
+	}
+	var p port.Ports
+	u.ask = func(a *coreapi.ProjectAsk) {
+		a.NamesFile, a.Releases.Say = "/names", coreapi.SayBeforeCut(p.Owned, "/names")
+	}
+	w := upWorld(t, u)
+	w.SeedOutside("/names", "zorb quux\n")
+	p = w.Ports()
+	_, r, err := upgradeWith(t, p, w, u)
+	if r == nil {
+		t.Fatalf("no refusal: %v", err)
+	}
+	if said := r.Observed(); r.Word() != model.Refused || !strings.Contains(said, "<name>") || strings.Contains(said, "zorb") {
+		t.Errorf("%s says %q", r.Word(), said)
+	}
+}

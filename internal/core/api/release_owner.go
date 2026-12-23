@@ -24,8 +24,11 @@ type OwnerInputs struct {
 	// Package is the package file, written at the folder's root by its name.
 	// The zero value is none.
 	Package OwnerFile
+	// CheckersDir is the folder of the built checkers, one folder for each row
+	// of the rulebook's checkers.jsonl; "" is none.
+	CheckersDir string
 	// Checkers are the checker code the owner built, each folder written under
-	// checkers/<name>/.
+	// checkers/<name>/. A plan fills it from CheckersDir.
 	Checkers []OwnerFolder
 	// GoAnalyzers is the folder of the Go analyzers' source, written under
 	// checkers/go-analyzers/; "" is none.
@@ -79,13 +82,13 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 			}
 			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", called),
-				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers,
+				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers, Advice: true,
 			}
 		}
 		if slices.ContainsFunc(folders[:i], func(o OwnerFolder) bool { return o.Name == c.Name }) {
 			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the checker %s is named twice", c.Name),
-				Hint: "give each checker its own name",
+				Hint: "give each checker its own name", Advice: true,
 			}
 		}
 	}
@@ -108,7 +111,7 @@ func packageFile(p port.Ports, pkg OwnerFile) (model.File, ReleaseInput, error) 
 	if n := pkg.Name; n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
 		return model.File{}, ReleaseInput{}, &release.Refusal{
 			Msg:  fmt.Sprintf("the package file %q is not one file name", called),
-			Hint: "give the package file's path; the release holds it at its root under its own name",
+			Hint: "give the package file's path; the release holds it at its root under its own name", Advice: true,
 		}
 	}
 	root, err := p.Tree.Open(pkg.Dir)
@@ -163,7 +166,7 @@ func ownerFiles(ctx context.Context, p port.Ports, in OwnerInputs) ([]model.File
 		if unlike := release.Unlike(sum.Files, entriesOf(got, at)); unlike != "" {
 			return nil, nil, &release.Refusal{
 				Msg:  fmt.Sprintf("%s of the checker folder %s changed while the release read it", unlike, name),
-				Hint: "run this again when nothing writes to the folder",
+				Hint: "run this again when nothing writes to the folder", Advice: true,
 			}
 		}
 		files = append(files, got...)
@@ -185,7 +188,7 @@ func holdsNoGit(p port.Ports, root model.Root, dir, name string) error {
 		if at := link.GitIn(e.Path); at != "" && !e.Dir {
 			return &release.Refusal{
 				Msg:  fmt.Sprintf("the checker folder %s holds %s, a repository's own, which no release can hold", name, at),
-				Hint: "give a folder of the checker's files alone, with no .git in it",
+				Hint: "give a folder of the checker's files alone, with no .git in it", Advice: true,
 			}
 		}
 	}

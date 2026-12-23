@@ -8,7 +8,6 @@ export * from "./document-proposal.gen.js";
 export * from "./document-rendering-manifest.gen.js";
 export * from "./document-report.gen.js";
 export * from "./document-sarif.gen.js";
-export * from "./document-trials.gen.js";
 export * from "./entity-baseline.gen.js";
 export * from "./entity-binding.gen.js";
 export * from "./entity-changelog-entry.gen.js";

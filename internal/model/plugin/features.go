@@ -27,6 +27,11 @@ const FeatureToolBaseline = "tool-baseline"
 // engine writes a part of a preset and calls it whole.
 const FeaturePresetFiles = "preset-files"
 
+// FeatureImportModule is the feature a manifest needs to hold an import in the
+// form module, for a config that is a program: an engine without it refuses the
+// plugin at open and prints no line that the config cannot hold.
+const FeatureImportModule = "import-module"
+
 // FeatureWaiveRule is the feature a manifest needs to hold waive.name_separator
 // and {rule} in its waive comment: an engine without it refuses the plugin at
 // open and prints no comment with a hole left in it.

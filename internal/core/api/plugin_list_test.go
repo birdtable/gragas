@@ -1,8 +1,10 @@
 package coreapi_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -122,5 +124,22 @@ func TestListPluginsOfARefusedManifestIsNeverApprovedWhateverItsDigest(t *testin
 	}
 	if r := got.Rows[1]; r.Name != "good" || !r.Approved || r.Note != "" {
 		t.Errorf("row of a judged-good bundle = %+v, want approved, no note", r)
+	}
+}
+
+// TestListPluginsSaysWhyWithoutALogin: the row of a plugin whose manifest is
+// refused says why, and a login the manifest holds is hidden in it.
+//
+// Risk: a manifest's own words in a listing.
+func TestListPluginsSaysWhyWithoutALogin(t *testing.T) {
+	t.Parallel()
+	var b porttest.Bundles
+	b.Put("r", model.PluginRef{Name: "zed", Version: "1.0.0"}, bytes.Replace(listManifest("zed", "1.0.0"), []byte(`"needs"`), []byte(`"someone:zq12pw@host.example": 1, "needs"`), 1), listWasm())
+	got, err := coreapi.ListPlugins(context.Background(), &b, porttest.NewWorld(t).Ports().Trust, "r")
+	if err != nil || len(got.Rows) != 1 {
+		t.Fatalf("ListPlugins = %+v, %v; want one row", got, err)
+	}
+	if note := got.Rows[0].Note; strings.Contains(note, "zq12pw") || !strings.Contains(note, "it may hold a login") {
+		t.Errorf("the note is %q, want the login hidden", note)
 	}
 }

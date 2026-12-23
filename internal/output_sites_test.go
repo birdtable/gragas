@@ -83,10 +83,10 @@ func endLeads(all []source, rows map[string]string) []string {
 func sayCallerRows() map[string]string {
 	const root = "internal/cli/root/"
 	return map[string]string{
-		root + "screen_masked.go sayReport": "masked",
-		root + "plan.go Say":                "a plan's lines, drawn for a change and not masked here",
-		root + "rule_store.go ruleStore":    "a plan's lines, drawn for a change and not masked here",
-		root + "prove.go proveProgress":     "counts, which are the product's words",
+		root + "screen_masked.go sayThrough": "masked",
+		root + "plan.go Say":                 "a plan's lines, drawn for a change and not masked here",
+		root + "rule_store.go ruleStore":     "a plan's lines, drawn for a change and not masked here",
+		root + "prove.go proveProgress":      "counts, which are the product's words",
 	}
 }
 

@@ -10,11 +10,15 @@ import (
 // refusedPlan is err, why init made no plan, as the run ends on it: a release
 // refused, for its hash or for what it places, or a pin refused with its hint,
 // ends the run refused and says the next step; again is the line to type
-// after. Any other error, a disk or a network that failed, is itself and ends
+// after. A release that asks for a newer gragas ends it not ready. Any other
+// error, a disk or a network that failed, is itself and ends
 // it failed.
 func (f ProjectInit) refusedPlan(err error, again string) error {
 	if ref, ok := errors.AsType[*release.Refusal](err); ok {
 		return &apply.RefusedError{Reason: ref.Msg, Hint: ref.Hint, Advice: ref.Advice}
+	}
+	if what, asks, ok := NewerEngine(err); ok {
+		return &apply.NotReadyError{Reason: what, Hint: "install gragas " + asks + " or later", Advice: true}
 	}
 	ref, ok := errors.AsType[*release.Refused](err)
 	switch {

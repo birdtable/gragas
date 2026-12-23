@@ -34,7 +34,7 @@ const OnlyOnReason = "this tool lists only what is on, so gragas can't tell what
 // compared with the tree and what to say of those not written, and keeps in rep
 // the files PresetWithLists writes.
 func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads AuditPlugins, start string, rep *PresetReport) error {
-	in, err := readBook(ctx, p, root)
+	in, err := readBook(ctx, p, root, nil)
 	if err != nil {
 		return err
 	}
@@ -94,7 +94,7 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 // why, in words that may be another's.
 func listNote(file, what, why string) project.Said {
 	return func(say func(string) string) string {
-		return saidBy("/", file, say) + ": " + what + saidWords(why, say)
+		return saidBy("/", file, say) + ": " + what + saidWords(sayNoLogin(why), say)
 	}
 }
 

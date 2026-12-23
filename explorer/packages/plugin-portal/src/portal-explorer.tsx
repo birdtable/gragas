@@ -14,7 +14,7 @@ export interface PortalLocation {
 }
 
 export interface PortalExplorerProps {
-  /** The rulebook's folder, ending in a slash, or its bundle.json. */
+  /** The rulebook's folder, ending in a slash. */
   readonly src: string;
   /** Where the page is mounted in the portal, such as `/standards`. */
   readonly base: string;

@@ -31,12 +31,18 @@ type ProjectInit struct {
 	Parts, Kinds []string
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
+	// Engine is this build's version, as the build recorded it: the release's
+	// engine minimum is held to it.
+	Engine string
 	// Wiring is the lines the run prints (ProjectWiringOf). The plan carries
 	// only the one row that names the tools it made no line for; init writes
 	// none of it.
 	Wiring model.ProjectWiring
 	// replaced is the pin the plan replaces, nil when there is none.
 	replaced *model.Pin
+	// say hides what the names list holds in the drawn form of a line that cuts
+	// a word; nil draws it as it is. Nothing written or digested goes through it.
+	say func(string) string
 	// kept says the project has the pin this form says, of a built release and
 	// with no lock: it stays as it is, and the files beside it are made.
 	kept bool
@@ -173,6 +179,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	if err := f.Check(p); err != nil {
 		return nil, err
 	}
+	f.Engine = engine
 	var targets []model.Target
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
@@ -191,6 +198,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
+		f.say = say
 		got, err := readRelease(ctx, p, f)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command)
@@ -226,7 +234,7 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 	if f.unread != nil {
 		return pinnedRelease{}, f.unread
 	}
-	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: "--content-hash"}
+	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: "--content-hash", engine: &f.Engine}
 	return readPinned(ctx, p, f.Releases, pin)
 }
 
@@ -247,6 +255,17 @@ func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports) ProjectInit {
 	}
 	f.ContentHash = got.held.Hash
 	return f
+}
+
+// Tried is f once the release its plan is of was read, and why it could not
+// be: the plan of the form answered ends on that and reads no second time. A
+// form the project's pin refuses is answered as it is, with no release read:
+// its plan says why.
+func (f ProjectInit) Tried(ctx context.Context, p port.Ports, root model.Root) (ProjectInit, error) {
+	if over, err := f.overPin(ctx, p, root); err == nil {
+		_, f.unread = readRelease(ctx, p, over)
+	}
+	return f, f.unread
 }
 
 // releaseBook is the release's rules, with their scope and the bindings the

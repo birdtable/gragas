@@ -27,7 +27,7 @@ func engine() plugintest.Engine {
 	return plugintest.Engine{Contract: 3, Features: []string{}, Opener: func(plugin.Tool) error { return nil }}
 }
 
-// manifest is a manifest.json that passes C1 to C4 for the bundle lint-a 2.0.0.
+// manifest is a plugin.json that passes C1 to C4 for the bundle lint-a 2.0.0.
 // It is written here as YAML lines, for the test to replace one to plant one
 // fault, and read into the JSON the bundle holds.
 func manifest(replace ...string) []byte {
@@ -161,7 +161,7 @@ func TestEachPlantedBundleFailsItsCheckAndNoOther(t *testing.T) {
 	}{
 		{"an unknown key", 1, with(func(b *plugintest.Bundle) { b.Manifest = manifest("warning: false", "warning: false\ncolour: red") }), "colour"},
 		{"a key that is not a string", 1, with(func(b *plugintest.Bundle) { b.Manifest = manifest("extends: false", "extends: 3") }), "/extends"},
-		{"a manifest that is not there", 1, with(func(b *plugintest.Bundle) { b.Manifest = nil }), "manifest.json"},
+		{"a manifest that is not there", 1, with(func(b *plugintest.Bundle) { b.Manifest = nil }), "plugin.json"},
 		{"a contract the engine does not speak", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("contract: 3", "contract: 1") }), "contract 1"},
 		{"a need the engine lacks", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("needs: []", "needs: [describe]") }), "describe"},
 		{"a name that is not the folder", 3, with(func(b *plugintest.Bundle) { b.Name = "lint-b" }), "lint-b"},

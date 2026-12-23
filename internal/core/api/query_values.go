@@ -15,7 +15,7 @@ import (
 func unmatched(q model.QueryAsk) string {
 	// asking.Params ends a text at \', where E'' does not: what it reads next may
 	// be a piece of the text.
-	if strings.Contains(q.SQL, `\'`) || holdsLogin(q.SQL) {
+	if strings.Contains(q.SQL, `\'`) || textLogin(q.SQL) {
 		return ""
 	}
 	read := asking.Params(q.SQL)

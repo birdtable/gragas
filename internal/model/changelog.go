@@ -50,6 +50,32 @@ type ChangelogRelease struct {
 	Note string
 	// Entries are the release's entries, in the order they were computed.
 	Entries []ChangelogEntry
+	// OnTrial are the rules this release shipped on trial. Decides: how many
+	// releases a rule has been on trial in.
+	OnTrial []RuleID
+	// Code is the checker code this release lists. Decides: a consumer
+	// accepts fetched code by its digest. The reviewers are not held.
+	Code []ListedChecker
+}
+
+// ListedChecker is one artifact of checker code as a release lists it.
+type ListedChecker struct {
+	// Name is the artifact's name. Decides: it is found by it.
+	Name string
+	// Publisher is who publishes it. Decides: whose code it is taken as.
+	Publisher string
+	// Tool is the tool it is for. Display only.
+	Tool string
+	// Licence is its licence, "" for none given. Display only.
+	Licence string
+	// Digest is the digest of its files. Decides: a consumer accepts fetched
+	// code by it.
+	Digest string
+	// TestsPresent says its declaration names its tests. Display only here.
+	TestsPresent bool
+	// ByReference says it is a parent's or an import's. Decides: nothing of it
+	// is copied into the release.
+	ByReference bool
 }
 
 // Changelog is the changelog of a rulebook across releases.

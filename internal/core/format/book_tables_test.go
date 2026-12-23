@@ -116,7 +116,10 @@ func bindingCells(id string, b model.Binding) []any {
 		}
 		return string(data)
 	}
-	var options, pair, owner any
+	var options, fills, pair, owner any
+	if b.Fills != nil {
+		fills = asJSON(b.Fills)
+	}
 	if b.Owner != nil {
 		owner = asJSON(b.Owner)
 	}
@@ -126,7 +129,7 @@ func bindingCells(id string, b model.Binding) []any {
 	if b.Pair != 0 {
 		pair = strconv.Itoa(b.Pair)
 	}
-	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason),
+	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason), nullable(b.Misses), fills,
 		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), owner, strconv.Itoa(cmp.Or(b.Place, 1))}
 }
 
@@ -269,7 +272,7 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 			t.Errorf("rule %d:\n got %#v %#v %#v\nwant %#v %#v %#v", i, got.Rules[i], got.Rules[i].Scope, got.Rules[i].Exemptions, want[i], want[i].Scope, want[i].Exemptions)
 		}
 	}
-	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary, Structure: got.Structure}) {
+	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary, Structure: got.Structure, ToolParts: got.ToolParts}) {
 		t.Errorf("the book holds more than its identity, rules, terms, sources and decisions: %+v", got)
 	}
 }
@@ -558,6 +561,7 @@ func identityRows() map[string]model.StoreRows {
 		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
 		testedAdaptersQuery: {Columns: []string{"name", "version"}, Rows: [][]any{{"lint-adapter", "2.0.0"}}},
 		handPresetToolQuery: {Columns: []string{"tool_id"}, Rows: [][]any{{"style"}}},
+		toolPartsQuery:      {Columns: []string{"tool_id", "part"}, Rows: [][]any{{"style", "go"}, {"style", "ts"}}},
 	}
 }
 
@@ -587,6 +591,9 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got.Identity, want) {
 		t.Errorf("identity:\n got %+v\nwant %+v", got.Identity, want)
+	}
+	if parts := map[string][]string{"style": {"go", "ts"}}; !reflect.DeepEqual(got.ToolParts, parts) {
+		t.Errorf("the tools' parts are %v, want %v", got.ToolParts, parts)
 	}
 }
 

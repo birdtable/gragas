@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", ".gragas/waivers.json", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", ".gragas/waivers.jsonl", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl"},
 		JSONKind: "plan",
 	}
 }
@@ -66,7 +66,7 @@ or delete it and run again. So is a waivers.yaml that an earlier gragas
 wrote, which is not read any more.
 
 With --apply it writes, in the project's .gragas folder:
-  waivers.json   a waiver of a rule with a new id names that id, and
+  waivers.jsonl   a waiver of a rule with a new id names that id, and
                  one the release leaves without a rule is marked
                  closed and kept
   state.json     the releases the source withdraws, when the file is

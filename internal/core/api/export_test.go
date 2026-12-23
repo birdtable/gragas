@@ -252,10 +252,9 @@ func NextLock(lock model.LockRecord) model.LockRecord {
 }
 
 // ReleaseTrialsOf is releaseTrials over a release at root whose list holds
-// listed and whose bundle counts bundled.
-func ReleaseTrialsOf(p port.Ports, root model.Root, listed []release.Entry, bundled map[model.RuleID][]string, rules []model.Rule) (model.Trials, error) {
+// listed.
+func ReleaseTrialsOf(p port.Ports, root model.Root, listed []release.Entry, rules []model.Rule) (model.Trials, error) {
 	got := &pinnedRelease{held: release.Fetched{Root: root, List: release.List{Files: listed}}}
-	got.trials = bundled
 	return releaseTrials(p, got, p.Schema, rules)
 }
 
@@ -280,3 +279,8 @@ func FetchShown(owned port.Owned, namesFile string, f model.Fetch) (model.Fetch,
 
 // AsWritten is asWritten.
 func AsWritten(name string, data []byte) []byte { return asWritten(name, data) }
+
+// OwnFiles is ownFiles with no names list, for the test.
+func OwnFiles(p port.Ports, l project.Loaded, q model.QueryAsk, files []string) (own, notes []string, err error) {
+	return ownFiles(p, l, q, files, nil)
+}

@@ -42,7 +42,7 @@ type Tool struct {
 // must give one order, or a second plan would see every cell stale.
 //
 // Jobs is pure: it reads only its arguments.
-func Jobs(rules []model.Rule, pairs []Pair, tools []Tool) ([]Job, error) {
+func Jobs(say Say, rules []model.Rule, pairs []Pair, tools []Tool) ([]Job, error) {
 	type key struct {
 		rule model.RuleID
 		n    int
@@ -72,7 +72,7 @@ func Jobs(rules []model.Rule, pairs []Pair, tools []Tool) ([]Job, error) {
 	var jobs []Job
 	for i, t := range given {
 		if i > 0 && given[i-1].Name == t.Name && given[i-1].Version == t.Version {
-			return nil, fmt.Errorf("%w: %s %s", ErrToolTwice, clip(t.Name), clip(t.Version))
+			return nil, fmt.Errorf("%w: %s %s", ErrToolTwice, clip(say, t.Name), clip(say, t.Version))
 		}
 		cases := casesOf[t.Name]
 		if len(cases) == 0 {

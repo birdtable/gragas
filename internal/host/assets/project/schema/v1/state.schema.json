@@ -11,8 +11,8 @@
   "properties": {
     "format": {
       "type": "integer",
-      "enum": [1, 2],
-      "description": "the file's own version; a newer one ends not ready. Format 1 kept one withdrawn list and one last fetch for the whole file: it reads as no list, and the next fetch writes format 2 over it"
+      "enum": [2],
+      "description": "the file's own version; a newer one ends not ready, and format 1 is refused"
     },
     "tools": {
       "type": "array",
@@ -42,66 +42,40 @@
         }
       }
     },
-    "last_fetch": {
-      "type": "string",
-      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-      "description": "format 1 only: a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
-    },
     "withdrawn": {
-      "description": "format 1: the releases one list withdrew. Format 2: each source's list, as read"
-    }
-  },
-  "allOf": [
-    {
-      "if": { "properties": { "format": { "const": 1 } } },
-      "then": {
+      "type": "array",
+      "description": "each source's list, as read",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "read"],
         "properties": {
-          "withdrawn": {
+          "source": { "type": "string", "pattern": "\\S" },
+          "read": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "description": "the day the list was read from the source itself"
+          },
+          "releases": {
             "type": "array",
             "uniqueItems": true,
             "items": { "type": "string", "pattern": "\\S" }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "last_fetch": false,
-          "withdrawn": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["source", "read"],
-              "properties": {
-                "source": { "type": "string", "pattern": "\\S" },
-                "read": {
-                  "type": "string",
-                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                  "description": "the day the list was read from the source itself"
-                },
-                "releases": {
-                  "type": "array",
-                  "uniqueItems": true,
-                  "items": { "type": "string", "pattern": "\\S" }
-                },
-                "archived": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["successor", "date"],
-                  "description": "the rulebook's archive, when the list named one: shown, and never followed",
-                  "properties": {
-                    "successor": { "type": "string", "pattern": "\\S" },
-                    "date": {
-                      "type": "string",
-                      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
-                    }
-                  }
-                }
+          },
+          "archived": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["successor", "date"],
+            "description": "the rulebook's archive, when the list named one: shown, and never followed",
+            "properties": {
+              "successor": { "type": "string", "pattern": "\\S" },
+              "date": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
               }
             }
           }
         }
       }
     }
-  ]
+  }
 }

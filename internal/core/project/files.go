@@ -82,9 +82,11 @@ func readFile(file, name string, reads int, data []byte, out any, judge ...func(
 }
 
 // faults holds the first refusal of a file's values; every check after it
-// does nothing. A file is one line, so the refusal is at line 1.
+// does nothing. The refusal is at line, and at line 1 where none is given: a
+// file that is one record is one line.
 type faults struct {
 	file string
+	line int
 	err  error
 }
 
@@ -96,7 +98,7 @@ func (c *faults) fail(what, format string, args ...any) {
 	if what != "" {
 		format, args = "%s: "+format, append([]any{what}, args...)
 	}
-	c.err = reader{file: c.file}.refuse(1, format, args...)
+	c.err = reader{file: c.file}.refuse(max(c.line, 1), format, args...)
 }
 
 // str refuses the string at k when it is missing or blank.
@@ -170,21 +172,21 @@ func render(name string, v any) ([]byte, error) {
 	return b, nil
 }
 
-// lastFetch refuses format 1's last_fetch in a later format, by name: each
-// list keeps its own day, so read and dropped it would be a day the file holds
-// and no reader says.
-func lastFetch(format int, members map[string]any) string {
-	if _, has := members["last_fetch"]; !has || format < 2 {
+// oldState refuses a state file of format 1 by name, before its members are
+// read. A run that writes the file whole again writes over it, as over any it
+// refuses.
+func oldState(format int, _ map[string]any) string {
+	if format >= StateFormat {
 		return ""
 	}
-	return fmt.Sprintf("last_fetch is not a key of the state file in format %d: each withdrawn list holds the day it was read, under read. Take last_fetch out", format)
+	return fmt.Sprintf("format %d of the state file is no longer read: it is written in format %d. Run gragas fetch --apply, which writes the file anew", format, StateFormat)
 }
 
 // ParseState reads a project's state file (spec 16.4). Every fault is a
 // *FileError naming the file and line; a newer format is a *NewerFile.
 func ParseState(file string, data []byte) (model.ProjectState, error) {
 	var out model.ProjectState
-	if _, err := readFile(file, "the state file", StateFormat, data, &out, lastFetch); err != nil {
+	if _, err := readFile(file, "the state file", StateFormat, data, &out, oldState); err != nil {
 		return model.ProjectState{}, err
 	}
 	c := &faults{file: file}
@@ -195,11 +197,6 @@ func ParseState(file string, data []byte) (model.ProjectState, error) {
 		if t.Step != "" {
 			c.oneOf(what, "step", t.Step, locateSteps())
 		}
-	}
-	// Format 1 kept no source for a withdrawn list, so none it holds speaks
-	// for a rulebook: the next fetch writes format 2 over it.
-	if out.Format < 2 {
-		out.Withdrawn = nil
 	}
 	seen := map[string]bool{}
 	for i := range out.Withdrawn {
@@ -262,23 +259,31 @@ func ParseManifest(file string, data []byte) (model.PackageManifest, error) {
 // RenderManifest writes m as a manifest's bytes.
 func RenderManifest(m model.PackageManifest) ([]byte, error) { return render("the manifest", m) }
 
-// ParseWaivers reads a project's waivers (spec 16.6). The list is required,
-// written empty as [] when there is none. Each waiver needs its id, rule,
+// waiverLine is one line of the waivers file: a waiver and the format it is
+// written in.
+type waiverLine struct {
+	Format int `json:"format"`
+	model.Waiver
+}
+
+// ParseWaivers reads a project's waivers (spec 16.6): JSON lines, one waiver
+// a line, and an empty file holds none. Each waiver needs its id, rule,
 // path, reason, kind, owner, expiry, created and state; an id is not written
 // twice, and closed is there exactly when the state is closed. A project with
 // no waivers file has no waivers: the caller does not call this then.
 func ParseWaivers(file string, data []byte) (model.Waivers, error) {
-	var out model.Waivers
-	members, err := readFile(file, "the waivers file", WaiversFormat, data, &out)
-	if err != nil {
-		return model.Waivers{}, err
-	}
-	c := &faults{file: file}
-	if members["waivers"] == nil {
-		c.fail("", "has no waivers: write it")
-	}
+	out := model.Waivers{Format: WaiversFormat}
 	seen := map[string]bool{}
-	for i, w := range out.Waivers {
+	for i, line := range bytes.SplitAfter(data, []byte("\n")) {
+		if len(line) == 0 {
+			break // after the last line's end
+		}
+		var l waiverLine
+		if _, err := readFile(file, "the waivers file", WaiversFormat, line, &l); err != nil {
+			return model.Waivers{}, atLine(err, i+1)
+		}
+		w := l.Waiver
+		c := &faults{file: file, line: i + 1}
 		what := named("waiver", w.ID, i)
 		c.str(what, "id", w.ID)
 		c.str(what, "rule", w.Rule)
@@ -302,13 +307,24 @@ func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 		case w.State != model.WaiverClosed && w.Closed != nil:
 			c.fail(what, "has closed, and its state is %s: a closed waiver's state is closed", w.State)
 		}
+		if c.err != nil {
+			return model.Waivers{}, c.err
+		}
 		seen[w.ID] = true
+		out.Waivers = append(out.Waivers, w)
 	}
-	if c.err != nil {
-		return model.Waivers{}, c.err
-	}
-	out.Waivers = some(out.Waivers)
 	return out, nil
+}
+
+// atLine is err, a refusal of one line read alone, at that line of its file.
+func atLine(err error, line int) error {
+	if e, ok := errors.AsType[*FileError](err); ok {
+		e.Line = line
+	}
+	if e, ok := errors.AsType[*NewerFile](err); ok {
+		e.Line = line
+	}
+	return err
 }
 
 // ownForm is a records file whose command writes it whole: the command by
@@ -317,12 +333,12 @@ type ownForm struct{ what, noun, byHand ownWord }
 
 // refuses is the refusal, by refused, to write over data, whose form is want,
 // and nil when they are the same.
-func (f ownForm) refuses(file string, data, want []byte, refused func(bool, said, string, ...any) error) error {
+func (f ownForm) refuses(file string, data, want []byte, refused func(bool, wayOn, string, ...any) error) error {
 	n, ok := firstLineOff(data, want)
 	if ok {
 		return nil
 	}
-	return refused(false, said{"move the file's own layout out of it, or %s by hand", []any{f.byHand}},
+	return refused(false, advise("move the file's own layout out of it, or %s by hand", f.byHand),
 		"%s is not in gragas's own form from line %d, and a %s writes the file whole, "+
 			"so it would change lines no %s of this plan owns; nothing is written", pathWord(file), n, f.what, f.noun)
 }
@@ -339,7 +355,17 @@ func writesCount(list any, i int) bool {
 }
 
 // RenderWaivers writes w as the waivers file's bytes.
-func RenderWaivers(w model.Waivers) ([]byte, error) { return render("the waivers file", w) }
+func RenderWaivers(w model.Waivers) ([]byte, error) {
+	var out []byte
+	for _, x := range w.Waivers {
+		line, err := render("the waivers file", waiverLine{Format: w.Format, Waiver: x})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, line...)
+	}
+	return out, nil
+}
 
 // ParseBaselines reads a project's baselines (spec 16.7). The list is
 // required, written empty as [] when there is none. Each baseline needs its

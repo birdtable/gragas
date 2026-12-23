@@ -84,6 +84,7 @@ func (c *Change) Confirm(name string) { c.spec.Confirmed = name }
 
 // NewChange is the change s makes to root through p.
 func NewChange(p port.Ports, root model.Root, s Spec) *Change {
+	s.Said = saidCommand
 	return &Change{p: p, root: root, spec: s, lockWait: LockWait}
 }
 

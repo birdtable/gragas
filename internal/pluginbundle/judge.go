@@ -28,14 +28,12 @@ const contract = 3
 // The two files of a bundle, by their path below its folder.
 const (
 	// ManifestFile is the bundle's manifest.
-	ManifestFile = "manifest.json"
-	// v2ManifestFile is the manifest of contract 2, which is refused by name.
-	v2ManifestFile = "plugin.yaml"
+	ManifestFile = "plugin.json"
 	// ModuleFile is the bundle's module.
 	ModuleFile = "plugin.wasm"
 )
 
-// MaxManifest is the most bytes a manifest.json may hold: Judge refuses one
+// MaxManifest is the most bytes a plugin.json may hold: Judge refuses one
 // over it before the bundle is summed or a byte of it parsed, for both of its
 // callers, as a reader's maker bounds the module.
 const MaxManifest = 64 << 10
@@ -46,7 +44,7 @@ const MaxManifest = 64 << 10
 // total is held to it.
 const MaxBundle = 64 << 20
 
-// MaxFiles is the most files a bundle may hold, manifest.json and plugin.wasm
+// MaxFiles is the most files a bundle may hold, plugin.json and plugin.wasm
 // among them: Judge refuses a bundle of more before it compares a name or
 // sums a byte, so the compare of every two names stays bounded.
 const MaxFiles = 1024
@@ -58,7 +56,7 @@ const MaxFiles = 1024
 // newline, and the whole summed. A path and a length are each framed by a
 // length or a colon, and every sum is sixty-four digits, so two sets of
 // files whose bytes run together alike sum apart. It covers every file it is
-// handed: the grants, in manifest.json, the module, and every other file of the
+// handed: the grants, in plugin.json, the module, and every other file of the
 // folder, testdata/ among them. It judges no path: Judge does, before it sums.
 func Digest(files []model.File) model.Digest {
 	sorted := slices.Clone(files)
@@ -80,7 +78,7 @@ func Digest(files []model.File) model.Digest {
 // bundle is, and answers its manifest. It trusts no digest it is handed: it
 // sums the bytes itself, so a reader
 // that reports a digest of other bytes is refused here, once, for every
-// reader. The sum covers manifest.json, plugin.wasm and every other file of
+// reader. The sum covers plugin.json, plugin.wasm and every other file of
 // b, so a file added to the folder after its lock sums to another digest and
 // is refused. A link, a folder and every file that is not regular are the
 // reader's to refuse, since b holds bytes alone (port.Bundles). It asks in
@@ -89,26 +87,22 @@ func Digest(files []model.File) model.Digest {
 //  1. the lock's digest is formed (model.Digest.Formed), else
 //     port.ErrDigest;
 //  2. every bound before the sum: the bundle holds no more than MaxFiles
-//     files and MaxBundle bytes, and manifest.json no more than MaxManifest
+//     files and MaxBundle bytes, and plugin.json no more than MaxManifest
 //     bytes, else
 //     port.ErrDigest and port.ErrManifest;
 //  3. every path of the bundle is relative and slash-separated, with no
 //     empty, "." or ".." step and no backslash (fs.ValidPath), and no two
 //     clash: one path twice, a file and a folder of one name, or two
-//     names that are one (model.SameName), as a second manifest.json in
+//     names that are one (model.SameName), as a second plugin.json in
 //     another case is, else port.ErrDigest;
-//     (a bundle with a plugin.yaml and no manifest.json is of contract 2 and
-//     is refused as that, port.ErrContract, before it is summed: a reader
-//     sums the files it read, which hold no manifest.json, so its sum would
-//     differ and hide the plain line);
 //  4. the digest of its files, summed here, is the reader's and the lock's,
 //     else port.ErrDigest: a reader whose digest is not of its bytes and a
 //     bundle changed since it was locked are refused before any byte of it
 //     is parsed;
-//  5. manifest.json is there, else port.ErrManifest, and plugin.wasm is, else
+//  5. plugin.json is there, else port.ErrManifest, and plugin.wasm is, else
 //     port.ErrModule; a file of no bytes is not there, since neither file
 //     of a bundle can be empty;
-//  6. manifest.json is one strict JSON object (canon.Decode: no key written twice, no
+//  6. plugin.json is one strict JSON object (canon.Decode: no key written twice, no
 //     number past what a binary64 holds), else port.ErrManifest;
 //  7. its contract, where it is a whole number, is the engine's, else
 //     port.ErrContract;
@@ -128,9 +122,6 @@ func JudgeManifest(ref model.PluginRef, b model.PluginBundle) (plugin.Manifest, 
 	files, err := filesOf(who, b)
 	if err != nil {
 		return plugin.Manifest{}, err
-	}
-	if len(b.Manifest) == 0 && slices.ContainsFunc(b.Other, func(f model.File) bool { return f.Path == v2ManifestFile }) {
-		return plugin.Manifest{}, fmt.Errorf("%w: the bundle of %s is of contract 2, with a %s, and this gragas reads contract %d, with a %s: build the plugin again from its source for contract %d", port.ErrContract, who, v2ManifestFile, contract, ManifestFile, contract)
 	}
 	sum := Digest(files)
 	if b.Read != sum {

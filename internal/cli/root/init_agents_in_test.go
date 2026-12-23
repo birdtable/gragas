@@ -69,7 +69,7 @@ func agentStore(t *testing.T) porttest.StoreSeed {
 func seedPlugin(j *journalProcess, manifest, module []byte) model.Digest {
 	// the bundle's digest is over each file's path, length and sum, in path order
 	var listed strings.Builder
-	for _, f := range []model.File{{Path: "manifest.json", Data: manifest}, {Path: "plugin.wasm", Data: module}} {
+	for _, f := range []model.File{{Path: "plugin.json", Data: manifest}, {Path: "plugin.wasm", Data: module}} {
 		fmt.Fprintf(&listed, "%d:%s%d:%s\n", len(f.Path), f.Path, len(f.Data), digest.Hex(f.Data))
 	}
 	sum := model.Digest(digest.Prefixed([]byte(listed.String())))
@@ -140,7 +140,7 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
 	seedAgentAssets(t, w)
 	w.SeedStore(agentStore(t))
-	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + digest.Prefixed(module) +
+	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + string(sum) +
 		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0"}` + "\n"
 	given := j.p.Args
 	j.p.Args = []string{"fetch", "--apply"}
@@ -181,6 +181,10 @@ func TestInitOptsAPinnedProjectIn(t *testing.T) {
 	}
 	if got := j.file(agentLockPath); !strings.Contains(got, `"path":".helper/RULES.md","plugin":"helper"`) {
 		t.Errorf("the lock: %s", got)
+	}
+	bundle := seedPlugin(j, harnessManifest([]byte("harness module")), []byte("harness module"))
+	if got := j.file(agentLockPath); !strings.Contains(got, `"plugins":[{"digest":"`+string(bundle)+`"`) {
+		t.Errorf("the lock does not hold the bundle's digest %s: %s", bundle, got)
 	}
 	if got := j.file(agentHistoryPath); strings.Count(got, "plugin:helper@1.0.0") != 1 {
 		t.Errorf("the history: %q", got)

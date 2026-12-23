@@ -71,7 +71,7 @@ func TestAProjectsExplorerIsMadeFromThePinnedRelease(t *testing.T) {
 	writeIn(t, filepath.Dir(names), "names", listedName+"\n")
 	w := testWorld(t, nil, cfg)
 	host, _ := w.Tree.(*hostfs.Tree)
-	git, err := gitFor(cfg, host, "run-1")
+	git, err := gitFor(cfg, host, nil, "run-1")
 	if err != nil {
 		t.Fatal(err)
 	}

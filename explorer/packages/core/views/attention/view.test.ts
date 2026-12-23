@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { dayStart, setClock, today } from "../../data/index.ts";
 import * as z from "zod";
-import releaseText from "../../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import manifestText from "../../../../../internal/host/assets/contract/fixture/rendering-manifest.json?raw";
 import { keepRules } from "../../test/rows.ts";
 import { rowsOf, earlyDay, lateDay } from "./fixture.ts";
 import {
@@ -281,19 +281,14 @@ describe("a book where every rule is proposed", () => {
 });
 
 describe("no page of its own", () => {
-  it("is in no rendering the release shipped: attention is computed on demand and would be stale tomorrow", () => {
-    // The manifest is not among the page's rows: it is read from the fixture
-    // release as the engine wrote it.
-    const { rendering_manifest } = z
-      .object({
-        rendering_manifest: z.array(
-          z.object({ renderings: z.array(z.object({ path: z.string() })) }),
-        ),
-      })
-      .parse(JSON.parse(releaseText));
-    const paths = rendering_manifest.flatMap((m) =>
-      m.renderings.map((r) => r.path),
-    );
-    expect(paths.filter((p) => p.includes("attention"))).toEqual([]);
+  it("is in no rendering of the fixture's manifest: attention is computed on demand and would be stale tomorrow", () => {
+    // A manifest is not among the page's rows: it is read from the contract's
+    // fixture.
+    const { renderings } = z
+      .object({ renderings: z.array(z.object({ path: z.string() })).min(1) })
+      .parse(JSON.parse(manifestText));
+    expect(
+      renderings.map((r) => r.path).filter((p) => p.includes("attention")),
+    ).toEqual([]);
   });
 });

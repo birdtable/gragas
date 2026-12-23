@@ -104,6 +104,21 @@ func TestAPlacedFileIsHeldToTheLock(t *testing.T) {
 	})
 }
 
+// TestAPlacedFileOfAnUnusedToolIsTakenAway: the file of a tool no part of the
+// project uses is taken away where it is as it was placed, and an edited one is
+// refused. Risk: a person's edit is removed with the file.
+func TestAPlacedFileOfAnUnusedToolIsTakenAway(t *testing.T) {
+	t.Parallel()
+	got, err := project.PlaceFiles("", nil, lockedAs(placedAt, "old"), theFile("old"), "alpha")
+	if err != nil || len(got.Targets) != 1 || got.Targets[0].Path != placedAt || len(got.Tools) != 0 {
+		t.Errorf("Place = %+v, %v; want %s taken away", got, err, placedAt)
+	}
+	got, err = project.PlaceFiles("", nil, lockedAs(placedAt, "old"), theFile("mine"), "alpha")
+	if _, ok := errors.AsType[*project.PlaceRefused](err); !ok || len(got.Targets) != 0 {
+		t.Errorf("Place over an edited file = %+v, %v; want a refusal and nothing planned", got, err)
+	}
+}
+
 // TestAPlacedFileSomeoneChangedIsRefusedByName: a file that is not what was
 // placed, one at a path nobody placed, and one the release drops are each
 // refused, every one named at once, and nothing is planned. Risk: a change
@@ -180,5 +195,17 @@ func TestAPlacedNameIsOneStep(t *testing.T) {
 	twice := append(placedAs("a"), placedAs("b")...)
 	if _, err := project.PlaceFiles("", twice, nil, nil); err == nil {
 		t.Error("one path placed twice is taken")
+	}
+}
+
+// TestAPlacedNameGitReadsIsRefused: a name git reads as its own is refused
+// where the path is made. Risk: a placed .git points git at another folder.
+func TestAPlacedNameGitReadsIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{".git", ".GIT", ".gitignore"} {
+		got, err := project.PlaceFiles("", []project.PlaceFile{{Tool: "alpha", Name: name}}, nil, nil)
+		if err == nil || len(got.Targets) != 0 {
+			t.Errorf("PlaceFiles of %q = %+v, %v; want it refused", name, got, err)
+		}
 	}
 }

@@ -1,5 +1,5 @@
-// Package pluginwire makes the Go types of plugin contract 2 from its two
-// schemas, contract/plugin/v2/wire.schema.json and manifest.schema.json.
+// Package pluginwire makes the Go types of plugin contract 3 from its two
+// schemas, contract/plugin/v3/wire.schema.json and manifest.schema.json.
 // The types and each type's ToCanon and FromCanon
 // are written into internal/model/plugin, which imports canon alone, so the
 // message a plugin sends and the engine reads is a typed value and never a
@@ -145,7 +145,13 @@ func names() map[string]string {
 		"rank.request/pairs/[]":                 "Pair",
 		"rank.request/pairs/[]/aspect":          "Aspect",
 		"rank.response/words/[]":                "Word",
-		"preset.request/entries/[]":             "PresetEntry",
+		"tool/config":                           "ToolConfig",
+		"tool/config/rule_files":                "ConfigRules",
+		"tool/config/sets":                      "ConfigSets",
+		"tool/config/sets/of/[]":                "ConfigWord",
+		"tool/counted/directives/[]":            "CommentForm",
+		"tool/counted/directives/[]/between":    "CommentBetween",
+		"tool/config/target":                    "ConfigTarget",
 		"preset.response/files/[]":              "PresetFile",
 		"plan.response/steps/[]":                "Step",
 		"merge.response/files/[]":               "MergedFile",

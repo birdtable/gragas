@@ -226,8 +226,9 @@ func (r *projectRead) nestedAt(rel string, isDir bool) error {
 	if len(n.Projects) == 0 {
 		if len(n.Refused) > 0 {
 			last := n.Refused[len(n.Refused)-1]
-			last.Mask(r.names.Mask) // its words, before the escape
-			r.noProject = r.names.Mask(last.Path) + ": " + last.Msg + "; it is no project of its own, so this project's pin answers"
+			say := loginsThen(r.names.Mask)
+			last.Mask(say) // its words, before the escape
+			r.noProject = say(copyPath(last.Path)) + ": " + last.Msg + "; it is no project of its own, so this project's pin answers"
 		}
 		return nil
 	}

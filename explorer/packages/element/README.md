@@ -35,15 +35,13 @@ nothing else: serve the folder, load the script, which defines
 <gragas-explorer src="/rulebook/"></gragas-explorer>
 ```
 
-A host whose build imports this package copies the folder's data alone. A
-release holds no `rows.json`, so a `src` that points at a release's
-`bundle.json` alone no longer draws the views.
+A host whose build imports this package copies the folder's data alone.
 
 ## Attributes
 
 | attribute          | what it does                                                                                                                                                                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src`              | The URL of the rulebook's folder, ending in a slash, or of its `bundle.json`. `rows.json` and the documents are read from that folder. If `src` is missing, the element shows an empty frame that names the file.                                                                     |
+| `src`              | The URL of the rulebook's folder, ending in a slash. `rows.json` and the documents are read from that folder. If `src` is missing, the element shows an empty frame that names the file.                                                                                              |
 | `view`             | One of the eleven views: `rules`, `rule`, `relations`, `rulebooks`, `tools`, `coverage`, `standing`, `health`, `changelog`, `terms`, `attention`. Default `rules`. `here` is the standalone explorer's own and is refused, and so is any other name. A refusal shows the error state. |
 | `part`             | A part's short (the slug its rules' ids start with, such as `go`). Views whose search takes a part are narrowed to it. On `coverage`, only that part's row shows.                                                                                                                     |
 | `kind`, `standing` | Presets for the views whose search takes them.                                                                                                                                                                                                                                        |

@@ -28,13 +28,12 @@ const (
 	Grid      Kind = "grid"
 	// RenderingManifest lists the files a docs export wrote into a folder.
 	RenderingManifest Kind = "rendering-manifest"
-	Trials            Kind = "trials"
 )
 
 // Kinds are the documents of the contract, in the order section 7.3 names
 // them.
 func Kinds() []Kind {
-	return []Kind{Bundle, Report, Changelog, SARIF, Plan, Proposal, Grid, RenderingManifest, Trials}
+	return []Kind{Bundle, Report, Changelog, SARIF, Plan, Proposal, Grid, RenderingManifest}
 }
 
 // known is whether k is a document of the contract.

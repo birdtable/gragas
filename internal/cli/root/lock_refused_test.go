@@ -76,7 +76,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 					if code != c.code || !strings.Contains(said, c.says) || !strings.Contains(said, c.next) {
 						t.Fatalf("exit %d, want %d, %q and %q\n%s", code, c.code, c.says, c.next, said)
 					}
-					if j.file(pinPath) != pin || j.file(lock) != held || j.has(".gragas/waivers.json") || j.has(".gragas/baselines.json") {
+					if j.file(pinPath) != pin || j.file(lock) != held || j.has(".gragas/waivers.jsonl") || j.has(".gragas/baselines.json") {
 						t.Error("a file was written")
 					}
 					if !asJSON {

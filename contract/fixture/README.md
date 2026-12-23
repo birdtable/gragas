@@ -17,7 +17,6 @@ generated: the meaning of each field was written by hand, and `jq -S --indent
 | `sarif.json` | SARIF | the weakened project's findings, with the engine's extension |
 | `proposal.json` | proposal | one open proposal to bind `go.errors.1` more tightly |
 | `rendering-manifest.json` | rendering manifest | one page of a docs export, with a field its profile left out and the credit for its rules |
-| `trials.json` | trials | each release that shipped a rule on trial: `go.errors.3` in 1.2.0 |
 | `pages/` | renderings | the sample pages the bundle's rendering manifest hashes (see Renderings) |
 
 `internal/host/jsonschema/contractschema_test.go` validates each against its real schema; `internal/core/contract/fixture_test.go` holds them to this page: each

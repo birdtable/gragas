@@ -212,4 +212,4 @@ func LocateGrant(t *Tool, ctx context.Context, root model.Root, m plugin.Tool, i
 func RunFix(d shell.Dialect, path string, argv []string) string { return runFix(d, path, argv) }
 
 // ChildLine is childLine, for its row.
-func ChildLine(stderr []byte) string { return childLine(stderr) }
+func ChildLine(say func(string) string, stderr []byte) string { return childLine(say, stderr) }

@@ -30,11 +30,28 @@ func Tables() []ddl.Table {
 		exemptions(), exemptionSources(), ruleSources(), ruleRelations(),
 		sources(), decisions(), terms(), documents(), documentSections(),
 		locks(), lockFiles(), lockTools(), lockPlugins(),
-		tools(), exampleTargets(), bindings(), bindingOptions(),
+		tools(), exampleTargets(), bindings(),
 		documentTags(), documentScopes(),
 		rulebookOwners(), rulebookExtends(), rulebookImports(), testedTools(), testedPlugins(), testedAdapters(),
 		reports(),
 		savedQueries(),
+		places(),
+	}
+}
+
+// places are what a project says about itself for the bindings to use. A
+// binding's fills names one.
+func places() ddl.Table {
+	return ddl.Table{
+		Name:    "places",
+		Comment: "places are what a project fills in about itself, for the options of a binding.",
+		Columns: []ddl.Column{
+			required("place_id", "the place's own name, assigned in the rulebook"),
+			oneOf("shape", "what the project gives: a list of paths, named groups of paths, or words", "paths", "sets", "words"),
+			required("line", "what the project is asked for, in one line"),
+			{Name: "example", Type: ddl.JSON, Nullable: true, Comment: "values in the place's own shape that a prove run fills it with; never offered to a project"},
+		},
+		PrimaryKey: []string{"place_id"},
 	}
 }
 
@@ -93,6 +110,7 @@ func tags() ddl.Table {
 			required("description", "what holding the tag says"),
 			position("where the tag stands among its siblings, from 1; none comes last"),
 			optional("name", "what the tag is called, when not by its description"),
+			optional("line", "what the rules filed under the tag are about, in one line"),
 		},
 		PrimaryKey:  []string{"tag_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("dimensions", "dimension_id")},
@@ -205,6 +223,7 @@ func rules() ddl.Table {
 			optional("replaced_by_rule_id", "the rule that replaces this one, when it is retired"),
 			optional("review_by", "the day the rule is to be reviewed by, YYYY-MM-DD; a release's health numbers count a date past"),
 			optional("zero_by", "the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding"),
+			{Name: "files", Type: ddl.List, Nullable: true, Comment: "the path patterns of the files the rule is about, or \"repository\" alone for the repository as a whole; none: not said"},
 		},
 		PrimaryKey:  []string{"rule_id"},
 		ForeignKeys: []ddl.ForeignKey{{Columns: []string{"replaced_by_rule_id"}, Ref: "rules", RefColumns: []string{"rule_id"}}},

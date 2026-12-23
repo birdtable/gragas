@@ -16,8 +16,8 @@ func TestAHostURLIsHeldToItsShape(t *testing.T) {
 		"https://example.com/book", "https://example.com:8443/a/b.git", "ssh://example.com/book",
 		"ssh://git@example.com:2222/team/book.git", "ssh://a.b_c-d@127.0.0.1/x", "https://h/x~y+z",
 	} {
-		if v, err := parseURL(s); err != nil || v.kind != kindURL || v.text != s {
-			t.Errorf("parseURL(%q) = %+v, %v; want it taken", s, v, err)
+		if v, err := parseURL(nil, s); err != nil || v.kind != kindURL || v.text != s {
+			t.Errorf("parseURL(nil, %q) = %+v, %v; want it taken", s, v, err)
 		}
 	}
 	for _, s := range []string{
@@ -29,8 +29,8 @@ func TestAHostURLIsHeldToItsShape(t *testing.T) {
 		"https://[::1]/a", "ssh://.example.com/a", "https://example.com/" + strings.Repeat("a", maxURL),
 		"https://example.com/a\nb", "file:///a", "ext::sh",
 	} {
-		if v, err := parseURL(s); !errors.Is(err, errBadURL) {
-			t.Errorf("parseURL(%q) = %+v, %v; want refused", s, v, err)
+		if v, err := parseURL(nil, s); !errors.Is(err, errBadURL) {
+			t.Errorf("parseURL(nil, %q) = %+v, %v; want refused", s, v, err)
 		}
 	}
 }
@@ -42,10 +42,10 @@ func TestAHostURLIsHeldToItsCap(t *testing.T) {
 	t.Parallel()
 	head := "https://example.com/"
 	at := head + strings.Repeat("a", maxURL-len(head))
-	if v, err := parseURL(at); err != nil || v.text != at {
+	if v, err := parseURL(nil, at); err != nil || v.text != at {
 		t.Errorf("parseURL of %d bytes = %+v, %v; want it taken", len(at), v, err)
 	}
-	if v, err := parseURL(at + "a"); !errors.Is(err, errBadURL) {
+	if v, err := parseURL(nil, at+"a"); !errors.Is(err, errBadURL) {
 		t.Errorf("parseURL of %d bytes = %+v, %v; want refused", len(at)+1, v, err)
 	}
 }
@@ -69,19 +69,19 @@ func abs(p string) string {
 func TestAShellPathIsQuotedOrRefused(t *testing.T) {
 	t.Parallel()
 	odd := abs("/work/scratch/a b$c`d;e/prog")
-	if q, err := quoted(odd); err != nil || q != "'"+odd+"'" {
+	if q, err := quoted(nil, odd); err != nil || q != "'"+odd+"'" {
 		t.Errorf("quoted(%q) = %q, %v", odd, q, err)
 	}
 	for _, p := range []string{
 		abs("/work/scratch/it's/prog"), abs("/work/scratch/a\nb"), abs("/work/scratch/a\tb"), abs("/work/scratch/a\x7fb"),
 		"rel/prog", abs("/work/scratch/../prog"), "",
 	} {
-		if q, err := quoted(p); err == nil {
+		if q, err := quoted(nil, p); err == nil {
 			t.Errorf("quoted(%q) = %q, want refused", p, q)
 		}
 	}
 	for _, p := range []string{abs("/work/scratch/it's/prog"), abs("/work/scratch/a\nb")} {
-		if _, err := quoted(p); !errors.Is(err, errNoQuote) {
+		if _, err := quoted(nil, p); !errors.Is(err, errNoQuote) {
 			t.Errorf("quoted(%q): %v, want errNoQuote", p, err)
 		}
 	}
@@ -94,7 +94,7 @@ func TestAShellPathIsQuotedOrRefused(t *testing.T) {
 // failure: sshOK taking any line that starts with a quoted path.
 func TestTheShellLinesAreBuiltAndCheckedTheSameWay(t *testing.T) {
 	t.Parallel()
-	h, err := helperLine(abs("/work/scratch/a b$c`d;e/helper"))
+	h, err := helperLine(nil, abs("/work/scratch/a b$c`d;e/helper"))
 	if err != nil || h.text != "!'"+abs("/work/scratch/a b$c`d;e/helper")+"'" || !helperOK(h.text) {
 		t.Fatalf("helperLine = %+v, %v", h, err)
 	}
@@ -110,7 +110,7 @@ func TestTheShellLinesAreBuiltAndCheckedTheSameWay(t *testing.T) {
 	for _, kh := range []string{
 		abs("/work/scratch/me/.ssh/known_hosts"), abs(`/work/scratch/a\b"c%d e/known_hosts`), abs("/work/scratch/%%h/known_hosts"),
 	} {
-		v, err := sshLine(ssh, kh)
+		v, err := sshLine(nil, ssh, kh)
 		if err != nil || !sshOK(v.text) {
 			t.Errorf("sshLine(%q) = %q, %v; want a line its check takes", kh, v.text, err)
 			continue
@@ -138,13 +138,13 @@ func TestTheShellLinesAreBuiltAndCheckedTheSameWay(t *testing.T) {
 	if kh != `/work/scratch/a\b"c%d/known_hosts` {
 		want = strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`).Replace(kh)
 	}
-	if v, err := sshLine(ssh, kh); err != nil || !strings.Contains(v.text, ` -o 'UserKnownHostsFile="`+want+`"' `) {
+	if v, err := sshLine(nil, ssh, kh); err != nil || !strings.Contains(v.text, ` -o 'UserKnownHostsFile="`+want+`"' `) {
 		t.Errorf("sshLine(%q) = %q, %v; want UserKnownHostsFile=\"%s\"", kh, v.text, err, want)
 	}
-	if v, err := sshLine(ssh, abs("/work/scratch/${USER}/known_hosts")); err == nil {
+	if v, err := sshLine(nil, ssh, abs("/work/scratch/${USER}/known_hosts")); err == nil {
 		t.Errorf("sshLine with ${ = %q, want refused", v.text)
 	}
-	if v, err := sshLine(abs("/work/scratch/bin/it's"), abs("/work/scratch/me/known_hosts")); err == nil {
+	if v, err := sshLine(nil, abs("/work/scratch/bin/it's"), abs("/work/scratch/me/known_hosts")); err == nil {
 		t.Errorf("sshLine of a quoted ssh = %q, want refused", v.text)
 	}
 }

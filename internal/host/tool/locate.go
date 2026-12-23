@@ -303,7 +303,7 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		return "", refused(name+" at "+named+" exits "+itoa(out.Code)+cmp.Or(behind, " when asked its version"), runFix(t.cfg.Dialect, path, argv))
 	}
 	if pattern != nil {
-		return patternVersion(pattern, out.Stdout, name, named, want, behind)
+		return t.patternVersion(pattern, out.Stdout, name, named, want, behind)
 	}
 	first, _, _ := strings.Cut(string(out.Stdout), "\n")
 	v, more, found := readVersion(first)
@@ -311,28 +311,56 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	case !found:
 		return "", refused(name+" at "+named+" prints no version major.minor.patch on its first line"+behind, "check that "+hosttrust.Quote(named)+" is "+name)
 	case more != "":
-		return "", refused(name+" at "+named+" prints the version "+hosttrust.Quote(more)+", which holds more after the patch (a prerelease, a local build or a fourth part), so it is not the release "+want+" that is asked for",
+		return "", refused(name+" at "+named+" prints the version "+hosttrust.Quote(t.saidMore(out.Stdout, more))+", which holds more after the patch (a prerelease, a local build or a fourth part), so it is not the release "+want+" that is asked for",
 			"install the release of "+name+" the tested set pins, not a prerelease or a build of your own")
 	}
 	return v, nil
+}
+
+// saidMore is what a refusal quotes of more, a version that holds more after
+// the patch, read from out: it is read again from what Config.Say makes of the
+// whole output, so a text Say hides is not shown.
+func (t *Tool) saidMore(out []byte, more string) string {
+	if t.cfg.Say == nil {
+		return more
+	}
+	line, _, _ := strings.Cut(t.cfg.Say(string(out)), "\n")
+	if _, said, _ := readVersion(line); said != "" {
+		return said
+	}
+	return "(not shown)"
 }
 
 // patternVersion is the version a grant's version_pattern reads from what the
 // program printed: its one group at the first match. No match, and a group
 // that is not a release major.minor.patch (a prerelease, a build, a fourth
 // part), are refused by name; behind is what the first says of where it was
-// asked.
-func patternVersion(pattern *regexp.Regexp, out []byte, name, path, want, behind string) (string, error) {
+// asked. What is judged is the group of out as it came; what is quoted is
+// saidGroup's.
+func (t *Tool) patternVersion(pattern *regexp.Regexp, out []byte, name, path, want, behind string) (string, error) {
 	m := pattern.FindSubmatch(out)
 	if m == nil {
 		return "", refused(name+" at "+path+" prints nothing its grant's version_pattern "+hosttrust.Quote(pattern.String())+" matches"+behind, "check that "+hosttrust.Quote(path)+" is "+name)
 	}
 	v := string(m[1])
 	if !plainVersion(v) {
-		return "", refused(name+" at "+path+" prints the version "+hosttrust.Quote(v)+" where its grant's version_pattern reads one, which is no release major.minor.patch, so it is not "+want,
+		return "", refused(name+" at "+path+" prints the version "+hosttrust.Quote(t.saidGroup(pattern, out, v))+" where its grant's version_pattern reads one, which is no release major.minor.patch, so it is not "+want,
 			"install a release of "+name+", not a prerelease or a build of your own")
 	}
 	return v, nil
+}
+
+// saidGroup is what a refusal quotes of v, the group pattern read from out: the
+// group of the first match in what Config.Say makes of the whole output, so a
+// text Say hides is not shown.
+func (t *Tool) saidGroup(pattern *regexp.Regexp, out []byte, v string) string {
+	if t.cfg.Say == nil {
+		return v
+	}
+	if m := pattern.FindStringSubmatch(t.cfg.Say(string(out))); m != nil {
+		return m[1]
+	}
+	return "(not shown)"
 }
 
 // readVersion is the first major.minor.patch on line, found, and, when the

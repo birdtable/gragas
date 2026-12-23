@@ -61,7 +61,7 @@ func ranApart(ctx context.Context, t *testing.T, cfg config.Config, dir string, 
 	var out, diag bytes.Buffer
 	o, d := term.New(term.Options{Out: &out, In: stores.in}), term.New(term.Options{Out: &diag})
 	w := testWorld(t, o, cfg)
-	w.Steps = tools(cfg, 0, nil, w.Sandbox)
+	w.Steps = tools(cfg, 0, nil, w.Sandbox, nil)
 	host := w.Tree.(*hostfs.Tree)
 	// A run holds its folders until it ends, as the program does until it
 	// exits: Windows refuses to remove one held open, and a test removes some
@@ -77,7 +77,7 @@ func ranApart(ctx context.Context, t *testing.T, cfg config.Config, dir string, 
 		Args: args, Stdout: &out, Config: cfg, Runs: hostfs.Runs{}, TOML: toml.Reader{}, World: w, ReadStore: stores.read,
 		Contract: jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:  coreapi.LoadReaders(w.Assets), Tiers: coreapi.LoadTiers(w.Assets),
-		Diagnostics: d, History: historyFor(cfg), Remote: remoteFor(cfg, host), Medium: mediumFor(cfg, host),
+		Diagnostics: d, History: historyFor(cfg, nil), Remote: remoteFor(cfg, host, nil), Medium: mediumFor(cfg, host, nil),
 	})
 	return code, out.String(), diag.String()
 }

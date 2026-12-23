@@ -30,7 +30,6 @@ func fixtureDocs() map[string]Kind {
 		"proposal.json":           Proposal,
 		"grid.json":               Grid,
 		"rendering-manifest.json": RenderingManifest,
-		"trials.json":             Trials,
 	}
 }
 

@@ -145,6 +145,8 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 		{name: "kept tip, git not read and offline", state: stateOf("2026-11-21"), noGit: true, tip: []string{"1.0.0"}, offline: true,
 			withdrawnRelease: true, says: "as the cached list says, its date not known",
 			rows: []string{"withdrawn: not checked on this machine: the source could not be reached and whether git tracks "}},
+		{name: "format 1", state: `{"format":1}` + "\n",
+			rows: []string{"withdrawn: not checked on this machine: .gragas/state.json:1: format 1 of the state file is no longer read: "}},
 		// a list with no day it was read on is not kept, so nothing is written
 		{name: "kept tip, no file", tip: []string{"0.9.0"}, offline: true,
 			rows: []string{"withdrawn: not checked on this machine: .gragas/state.json is not there"}},

@@ -112,7 +112,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	if err := os.MkdirAll(filepath.Join(dir, authorFolder), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	put(t, filepath.Join(dir, authorFolder), map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
+	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
 	put(t, dir, map[string]string{"src/a.txt": "BAD\n"})
 	// A pinned find passes over a place at or below the project, so the program
 	// is named by the settings from a folder of its own. testkit places it under

@@ -97,18 +97,18 @@ type agentSay struct {
 	names *format.Names
 }
 
-func (a agentSay) shown(text string) string { return model.Shown(a.names.Mask(text)) }
+func (a agentSay) shown(text string) string { return model.Shown(textSaid(a.names, text)) }
 
 func (a agentSay) unchecked(out model.ProjectCheck, err error) model.ProjectCheck {
 	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: a.shown("the agent files were not held to what the release renders: " + err.Error())})
 	return out
 }
 
-// typed is argv as a line to type; false where the names mask would change a
-// word, since the line would name nothing real, and where there is
+// typed is argv as a line to type; false where a word holds a login or a listed
+// name, since the line would name nothing real, and where there is
 // no line maker or it makes none.
 func (a agentSay) typed(argv ...string) (string, bool) {
-	if a.line == nil || slices.ContainsFunc(argv, func(w string) bool { return a.names.Mask(w) != w }) {
+	if a.line == nil || slices.ContainsFunc(argv, func(w string) bool { return textSaid(a.names, w) != w }) {
 		return "", false
 	}
 	line, err := a.line(argv)

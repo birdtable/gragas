@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'gragas hides a path in `.gragas/lock.json` that holds a login, as `user:password@host`: where `gragas check`, `gragas explain` or `gragas tools` says that a file of the cached release is not the one the lock holds, and where `gragas check` says so of an installed build or of the `tools` in the lock. The finding or the refusal is given all the same. Consumer action: none.'
+time: 2026-12-23T13:50:00Z

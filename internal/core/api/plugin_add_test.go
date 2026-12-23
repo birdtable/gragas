@@ -24,7 +24,7 @@ func addAsk(root model.Root, run string) coreapi.PluginAddAsk {
 	a.Run = run
 	return coreapi.PluginAddAsk{
 		Ask: a, Ref: model.PluginRef{Name: "standin", Version: "1.0.0"}, Source: "file:standin",
-		Files:  []model.File{{Path: "plugin.wasm", Data: mod}, {Path: "manifest.json", Data: man}, {Path: "testdata/a", Data: []byte("a")}},
+		Files:  []model.File{{Path: "plugin.wasm", Data: mod}, {Path: "plugin.json", Data: man}, {Path: "testdata/a", Data: []byte("a")}},
 		Bounds: pluginbundle.Bounds{Module: 1024, File: 256, Total: 4096, Lock: 4096},
 	}
 }
@@ -46,7 +46,7 @@ func TestPluginAddWritesTheBundleAndTheLockAndASecondRunHasNothingToDo(t *testin
 	if out := c.Apply(ctx, ""); out.Word != model.Done {
 		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
 	}
-	for _, p := range []string{addFolder + "plugin.wasm", addFolder + "manifest.json", addFolder + "testdata/a", pluginbundle.PluginLockPath} {
+	for _, p := range []string{addFolder + "plugin.wasm", addFolder + "plugin.json", addFolder + "testdata/a", pluginbundle.PluginLockPath} {
 		if read(t, w, root, p) == "" {
 			t.Errorf("%s was not written", p)
 		}
@@ -74,7 +74,7 @@ func TestPluginAddRefusesAFolderTheLockDoesNotNameBeforeAnyPlan(t *testing.T) {
 	if !errors.Is(err, fs.ErrExist) {
 		t.Fatalf("PluginAdd over a stray folder = %v, want fs.ErrExist", err)
 	}
-	if read(t, w, root, addFolder+"mine") != "mine" || read(t, w, root, addFolder+"manifest.json") != "" {
+	if read(t, w, root, addFolder+"mine") != "mine" || read(t, w, root, addFolder+"plugin.json") != "" {
 		t.Error("a refused add changed the folder")
 	}
 }
@@ -148,7 +148,7 @@ func TestPluginAddFromReadsTheFolderAndNamesItsRefFromTheLayout(t *testing.T) {
 	if _, _, err := coreapi.PluginAddFrom(ctx, w.Ports(), "/standin", addAsk(root, "run-2").Ask); err == nil {
 		t.Error("a folder that is not <name>/<version> was added")
 	}
-	big := map[string]string{"manifest.json": src["manifest.json"], "plugin.wasm": src["plugin.wasm"], "huge": strings.Repeat("x", 9<<20)}
+	big := map[string]string{"plugin.json": src["plugin.json"], "plugin.wasm": src["plugin.wasm"], "huge": strings.Repeat("x", 9<<20)}
 	w.Seed("/work/big/standin/1.0.0", big)
 	if _, _, err := coreapi.PluginAddFrom(ctx, w.Ports(), "/work/big/standin/1.0.0", addAsk(root, "run-3").Ask); !errors.Is(err, pluginbundle.ErrOverBound) || !strings.Contains(err.Error(), "not read") {
 		t.Errorf("a file over its bound = %v, want ErrOverBound before the read", err)

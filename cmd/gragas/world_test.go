@@ -30,7 +30,7 @@ func testWorld(t testing.TB, out port.Terminal, cfg config.Config) port.Ports {
 func testWorldOver(t testing.TB, tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Ports {
 	t.Helper()
 	t.TempDir()
-	p := worldOver(tree, out, cfg)
+	p := worldOver(tree, out, cfg, nil)
 	store := p.Store
 	t.Cleanup(func() {
 		if c, ok := store.(io.Closer); ok {
