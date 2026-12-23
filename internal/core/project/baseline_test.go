@@ -153,7 +153,7 @@ func TestARecordedBaselineKeepsItsRuleAndTool(t *testing.T) {
 	owned := recordedBaseline()
 	owned.Baselines[0].ToolFile = "lint-baseline.json"
 	_, err = project.CountBaseline(owned, lower(10), waiveRules(), waiveToday, baselineBy)
-	refusedAs(t, err, false, "lint-baseline.json", "never given by hand")
+	refusedAs(t, err, false, "lint-baseline.json", "takes no count")
 }
 
 // TestABaselineRequestIsHeldToTheFileBeforeAnythingIsRead: each field that

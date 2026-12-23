@@ -22,12 +22,18 @@ rules:
     check: explorer/packages/core/parts/status-mark/status-mark.test.tsx
   - id: web.accessibility.5
     status: active
-    # Held over pages at rest (packages/standalone/test/keyboard-sweep.test.tsx).
-    # Not held: open dialogs and panels are not swept.
+    # Held over pages at rest and over everything a press opens
+    # (packages/standalone/test/keyboard-sweep.test.tsx). Not held: motion a
+    # script draws itself (a smooth scroll it asks for, a frame loop); what a
+    # press opens without saying so in the page (overlay-census.test.tsx holds
+    # the list of the rest).
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.accessibility.6
     status: active
-    # Zoom is held by packages/standalone/test/page.test.ts.
+    # Zoom is held by packages/standalone/test/page.test.ts. Raised spacing is
+    # drawn over every page and over everything a press opens. Not held: what a
+    # press opens without saying so in the page (overlay-census.test.tsx holds
+    # the list of the rest).
     check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.7
     status: proposed
@@ -50,8 +56,11 @@ rules:
     # Left: a change the shell alone draws, a count behind an open filter sheet, and a new message.
   - id: web.accessibility.11
     status: proposed
-    # Not held: that a dialog is modal to assistive technology; only the dialog part is
-    # tried.
+    # Held: the dialog part takes focus in, keeps it, gives it back and closes on
+    # Escape, and the dialog, the command palette and the filter sheet hide all
+    # beside them from assistive technology (parts/overlays.test.tsx). Not held:
+    # the palette's and the sheet's focus order, an overlay inside the element's
+    # shadow root, and what a screen reader itself then says.
     check: explorer/packages/core/parts/dialog/dialog.test.tsx
   - id: web.accessibility.12
     status: proposed
@@ -75,7 +84,8 @@ rules:
     task: on the private tracker
   - id: web.accessibility.17
     status: proposed
-    # No report prints APCA beside the ratio.
+    # No report prints APCA: the token check prints a ratio only for a pair
+    # below its floor, and no APCA package is a dependency.
     task: on the private tracker
   - id: web.accessibility.18
     status: proposed
@@ -179,7 +189,9 @@ rules:
     check: explorer/test/explorer-copy.test.ts
   - id: web.delivery.8
     status: proposed
-    # Not held: nothing throws when the base URL is used and not set.
+    # Every shipped source is scanned for a variable read and for a written
+    # address. Not held: nothing throws for an unset base, which reads the
+    # documents beside the page; an address put together from parts.
     check: explorer/packages/standalone/test/env.test.ts
   - id: web.delivery.9
     status: proposed
@@ -285,9 +297,11 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.parts.8
     status: proposed
-    # No check of the whole rule: views draw code through the copyable-value
-    # part (web-rules.test.ts), but no other kind of value is tied to its part.
-    task: on the private tracker
+    # Held: views draw code through the copyable-value part; a rule's id, a
+    # version and a digest through the identifier part; a standing through the
+    # status mark. Not held: a version inside a sentence of the messages.
+    # The page holds no secrets and no permissions.
+    check: explorer/test/web-rules.test.ts
   - id: web.parts.9
     status: proposed
     not-this-product: "the page raises no notifications"
@@ -446,9 +460,10 @@ rules:
     # name to the host, and gives the error frame for a bad value of one it does
     # name (element/test/element.test.tsx); every response is parsed by a generated schema where
     # it enters, and extra fields pass (core/test/data.test.ts). No cache is
-    # hydrated, so none is validated. Not held: the parameters of a path, which
-    # no schema reads (an unknown rule id is the not-found page; a relations
-    # address's kind and id are taken as text).
+    # hydrated, so none is validated. A part of a path is read where its view
+    # reads it: a relations kind against the list of kinds; an address naming
+    # nothing says so (addresses.test.tsx, which holds words for every route
+    # with a part in its path). Not held: an id has no schema of its own shape.
     check: explorer/packages/standalone/test/addresses.test.tsx
   - id: web.states.7
     status: proposed
@@ -490,7 +505,8 @@ rules:
   - id: web.states.14
     status: proposed
     # The rules search and filters and the filters of tools and standing are
-    # walked. Not held: the filter links of attention and changelog.
+    # walked there, the filter links of attention and changelog in their own
+    # journeys (attention-journey.test.tsx, changelog-journey.test.tsx).
     check: explorer/packages/standalone/test/journey.test.tsx
   - id: web.states.15
     status: proposed
@@ -561,9 +577,9 @@ rules:
   - id: web.testing.1
     status: proposed
     # Every journey test file runs where the system asks for light and again
-    # where it asks for dark. Not held: the two that drive a page from outside
-    # (file, iframe), and a journey that sets the page's theme itself runs that
-    # part in that theme both times.
+    # where it asks for dark, the two that drive a page from outside (file,
+    # iframe) included. A journey that sets the page's theme itself runs that
+    # part in that theme both times, as it asks to.
     check: explorer/test/themes.test.ts
   - id: web.testing.2
     status: proposed
@@ -573,10 +589,14 @@ rules:
     retired: nothing owed
   - id: web.testing.4
     status: proposed
-    # The config fixes one locale, zone and scale, and no test takes a
-    # screenshot of its own, so the only picture is the runner's of a failure,
-    # which hides the caret by the browser driver's default. Not held: its
-    # clock, animation and fonts.
+    # The config fixes one locale, zone and scale, and one setup of every
+    # browser project (standalone/test/preset-setup.ts) starts the clock at one
+    # instant, asks for reduced motion and loads the product's fonts
+    # (core/test/preset.test.tsx). No test takes a screenshot of its own, so the
+    # only picture is the runner's of a failure, which hides the caret by the
+    # browser driver's default. Not held: a test that asks for motion back, or
+    # fakes or restores the clock itself, and text no token gives a family,
+    # drawn in the machine's own font.
     check: explorer/test/web-rules.test.ts
   - id: web.testing.5
     status: active
@@ -598,9 +618,9 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.testing.10
     status: proposed
-    # Every journey test file fails on a console error or a rejection, but for a
-    # list that only shrinks. Not held: the two journeys that drive a page from
-    # outside (file, iframe) read their own lists, and not in every test.
+    # Every journey test file fails on a console error, a page error or a
+    # rejection, but for a list that only shrinks, those that drive a page from
+    # outside (file, iframe) too: a test that plants an error takes it.
     check: explorer/packages/standalone/test/console-guard.test.tsx
   - id: web.testing.11
     status: proposed
@@ -657,7 +677,6 @@ rules:
     check: internal/dev/tokens/tokens.go
   - id: web.tokens.10
     status: proposed
-    # Not held: that a hand edit of the generated CSS or theme is refused.
     check: internal/dev/tokens/tokens_test.go
   - id: web.tokens.11
     status: proposed
@@ -688,9 +707,10 @@ rules:
     check: internal/dev/tokens/tokens_test.go
   - id: web.tokens.20
     status: proposed
-    # No check of the whole rule: a standing's colour paints only its own role
-    # (parts-css.test.ts), but nothing reads what the other colours mean.
-    task: on the private tracker
+    # A standing's colour paints only its own role, and each role token only
+    # what the table of parts-css.test.ts says it means, a mark's or an
+    # observation's only itself; a colour token no table names is refused.
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.21
     status: proposed
     # Held: every build takes the one target, tsc's own output too, and the

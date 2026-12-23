@@ -13,7 +13,7 @@ import (
 // with no hand step, which is what A38's "git merges history.jsonl by
 // concatenation" rests on.
 
-// unionLine is the line init writes in .gitattributes.
+// unionLine is the first line init writes in .gitattributes.
 const unionLine = "/history.jsonl merge=union\n"
 
 // unionRepo is the promote rulebook with go.errors.2 and go.errors.3 both
@@ -57,7 +57,7 @@ func unionPromotes(t *testing.T, dir string, env map[string]string) {
 }
 
 // TestInitGivesTheHistoryGitsUnionMerge (A38): init writes .gitattributes in
-// the rulebook's folder with the one line that gives history.jsonl, and only
+// the rulebook's folder with one line that gives history.jsonl, and only
 // it, git's union merge, and git reads it so.
 // Risk: init writes no line, or one git reads otherwise, and every two
 // branches that each change a rule conflict on history.jsonl.
@@ -72,8 +72,9 @@ func TestInitGivesTheHistoryGitsUnionMerge(t *testing.T) {
 	if r := run(t, dir, env, "init", "--kind", "rulebook", "--name", "demo", "--owner", "team-a", "--apply"); r.code != 0 {
 		t.Fatalf("init: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	if got := read(t, dir, ".gitattributes"); got != unionLine {
-		t.Fatalf(".gitattributes = %q, want %q", got, unionLine)
+	// the lines after it keep the records' line ends
+	if got := read(t, dir, ".gitattributes"); !strings.HasPrefix(got, unionLine) || strings.Count(got, "merge=") != 1 {
+		t.Fatalf(".gitattributes = %q, want %q first and no other merge line", got, unionLine)
 	}
 	for path, want := range map[string]string{"history.jsonl": "union", "rulebook.yaml": "unspecified", "rules/history.jsonl": "unspecified"} {
 		if got := strings.TrimSpace(gitIn(t, dir, env, "check-attr", "merge", "--", path)); got != path+": merge: "+want {

@@ -1296,6 +1296,66 @@ describe("a view draws code through its part (web.parts.8)", () => {
   });
 });
 
+// web.parts.8, the other kinds: a rule's id, a version and a digest are drawn
+// by the identifier part, and a standing by the status mark. A view that puts
+// one of them in the page itself is refused. A digest is refused anywhere in a
+// view outside the part, a sentence's parameter too.
+const bare = new Set(["id", "rule", "version", "standing"]);
+const identifierParts = new Set(["Identifier", "CopyableValue"]);
+const inPart = (node: ts.Node): boolean =>
+  ts.isJsxAttribute(node.parent) &&
+  identifierParts.has(node.parent.parent.parent.tagName.getText())
+    ? true
+    : !ts.isSourceFile(node.parent) && inPart(node.parent);
+const viewValue: Check = (files) =>
+  nodes(
+    files.filter((f) =>
+      /^packages\/(core\/(views|parts)|standalone\/src)\/.+\.tsx$/.test(f.path),
+    ),
+    (node) => {
+      if (
+        ts.isPropertyAccessExpression(node) &&
+        /digest$/i.test(node.name.text)
+      )
+        return inPart(node) ? undefined : "a digest outside its part";
+      if (
+        !ts.isJsxExpression(node) ||
+        !(ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+      )
+        return undefined;
+      const drawn = node.expression;
+      return drawn !== undefined &&
+        ts.isPropertyAccessExpression(drawn) &&
+        bare.has(drawn.name.text)
+        ? `a ${drawn.name.text} drawn bare`
+        : undefined;
+    },
+  );
+
+describe("a view draws each kind of value through its part (web.parts.8)", () => {
+  it("holds in every view", () => {
+    expect(viewValue(sources)).toEqual([]);
+  });
+
+  it.each([
+    "export const A = () => <li>{rule.id}</li>;",
+    "export const A = () => <Link href={h}>{item.rule}</Link>;",
+    "export const A = () => <dd>{tool.version}</dd>;",
+    "export const A = () => <><b /> {row.standing}</>;",
+    'export const A = () => <p>{say("k", { lock: report.lock_digest })}</p>;',
+  ])("fails its plant: %s", (text) => {
+    const at = "packages/core/views/a/a.tsx";
+    expect(viewValue([{ path: at, text }])).toHaveLength(1);
+  });
+
+  it("passes a value given to its part", () => {
+    const text =
+      "export const A = () => <p><Identifier value={report.lock_digest} /><a href={rule.id} /></p>;";
+    const at = "packages/core/views/a/a.tsx";
+    expect(viewValue([{ path: at, text }])).toEqual([]);
+  });
+});
+
 // web.states.7, the data layer's part: an object's shape comes from the
 // generated schemas, so the layer states none by hand.
 const objectShape = new Set(["z.object", "z.strictObject", "z.looseObject"]);
@@ -1932,6 +1992,10 @@ const waits = [
   // A test that says a handler did not run waits a fixed time, in one helper:
   // no condition says that something did not happen.
   "browser/markup.test.ts: a sleep",
+  // WebKit scrolls to a focused element after focus() returns. A test that says
+  // nothing scrolled lets that moment pass, in one helper: no condition says that
+  // something did not happen.
+  "packages/core/test/focus-scroll.ts: a sleep",
   // The browser's own limit on history writes is a count in ten real seconds:
   // nothing on the page says when it has room again.
   "packages/core/test/history-limit.ts: a sleep",

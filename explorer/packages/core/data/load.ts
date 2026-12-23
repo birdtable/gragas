@@ -218,7 +218,7 @@ export async function loadProofGrid(
 
 /**
  * The base a hosted copy's documents sit beside when the build names none: the
- * folder of the page itself (`https://wiki.example/explorer/`), so the
+ * folder of the page itself (such as https://wiki.example/explorer/), so the
  * iframe output fetches `rows.json` from beside its own `index.html`.
  */
 export function pageBase(page: Document): string {

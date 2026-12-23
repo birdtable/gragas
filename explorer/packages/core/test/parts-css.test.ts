@@ -347,6 +347,105 @@ describe("a standing's colour keeps its one meaning (web.tokens.20)", () => {
   });
 });
 
+// web.tokens.20, every other colour token: what each may paint. A green stays a
+// success and nothing else; a mark's and an observation's colour paints itself.
+// A colour token nothing here names is refused, so a new one says what it means
+// first. The standings' colours are held above.
+type Paints = (selector: string, property: string) => boolean;
+const anywhere: Paints = () => true;
+const inTone =
+  (tone: string): Paints =>
+  (selector) =>
+    selector.includes(`[data-tone="${tone}"]`);
+const meanings: Readonly<Record<string, Paints>> = {
+  // the neutral inks, the grounds, a control's edge and a popup's shadow say
+  // nothing by their colour, so they paint anything
+  "text-ink": anywhere,
+  "text-muted": anywhere,
+  "text-prose": anywhere,
+  "text-faint": anywhere,
+  "ground-page": anywhere,
+  "ground-surface": anywhere,
+  "control-border": anywhere,
+  "shadow-popup": anywhere,
+  "text-good": inTone("success"),
+  "text-attn": inTone("warning"),
+  "text-note": inTone("info"),
+  "text-bad": (s) =>
+    inTone("error")(s, "") || s.includes('[data-part="error-frame"]'),
+  "text-action": (s) =>
+    /(^|\s)a($|[\s:[.])|\.gr-(button|chip-remove|tab)\b|\[data-part="link"\]/.test(
+      s,
+    ),
+  focus: (_, property) => property.startsWith("outline"),
+};
+const meaningOf = (token: string): Paints | undefined => {
+  const [, family, name] =
+    /^(mark|observation|standing)-(.+)$/.exec(token) ?? [];
+  if (family === "standing") return anywhere;
+  if (family !== undefined)
+    return (s) => s.includes(`[data-${family}="${name ?? ""}"]`);
+  return meanings[token];
+};
+const notColours = /^(font|radius|size|space)-/;
+const misused: Check = (css) =>
+  rulesOf(css).flatMap(({ selectors, declarations }) =>
+    declarations.flatMap(([property, value]) =>
+      [...value.matchAll(/var\(--gr-([a-z0-9-]+)/g)].flatMap(
+        ([, token = ""]) =>
+          notColours.test(token)
+            ? []
+            : selectors
+                .filter((s) => meaningOf(token)?.(s, property) !== true)
+                .map((s) => `${s}: ${token}`),
+      ),
+    ),
+  );
+
+describe("a role token keeps its one meaning (web.tokens.20)", () => {
+  const all = [
+    ...every,
+    ...sourceFiles(
+      fileURLToPath(new URL("../../standalone/src/", import.meta.url)),
+      [".css"],
+    ),
+  ];
+
+  it("holds in every stylesheet", () => {
+    expect(all.flatMap((file) => misused(read(file)))).toEqual([]);
+  });
+
+  it("names every colour token there is", () => {
+    const tokens = read(
+      fileURLToPath(
+        new URL("../../tokens/src/tokens.gen.css", import.meta.url),
+      ),
+    );
+    const names = [...tokens.matchAll(/--gr-([a-z0-9-]+):/g)]
+      .map(([, token = ""]) => token)
+      .filter((token) => !notColours.test(token));
+    expect(names).toContain("text-good");
+    expect(names.filter((token) => meaningOf(token) === undefined)).toEqual([]);
+  });
+
+  it.each([
+    ".meter { color: var(--gr-text-good); }",
+    '[data-tone="warning"] { color: var(--gr-text-good); }',
+    ".title { color: var(--gr-text-bad); }",
+    ".card { border-color: var(--gr-text-attn); }",
+    ".note { color: var(--gr-text-note); }",
+    "p { color: var(--gr-text-action); }",
+    ".area { color: var(--gr-text-action); }",
+    ".a { background: var(--gr-focus); }",
+    // A name no token has, joined so that the tokens guard reads none here.
+    ["a { color: var(--gr", "text", "new); }"].join("-"),
+    '[data-mark="blocked"] { color: var(--gr-mark-trial); }',
+    ".gap { color: var(--gr-observation-weaker); }",
+  ])("fails its plant: %s", (css) => {
+    expect(misused(css)).toHaveLength(1);
+  });
+});
+
 // web.accessibility.14, the press: a pressed control is under the pointer, so
 // with no style of its own for a press it keeps the colours hover measured
 // (parts/states-contrast.test.tsx).

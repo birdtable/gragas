@@ -7,7 +7,7 @@
 import { standings } from "@gragas/tokens";
 import { Button } from "@base-ui/react/button";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactElement } from "react";
+import { useId, useRef, type ReactElement } from "react";
 import {
   destinationPath,
   freshness,
@@ -35,6 +35,7 @@ import {
   Tile,
   type Row,
   useSheet,
+  Identifier,
 } from "../../parts/index.ts";
 import { say } from "../../parts/say.ts";
 import type { Dashable } from "../../messages/index.ts";
@@ -82,6 +83,9 @@ function patched(query: ToolsQuery, patch: ToolsQuery): ToolsQuery {
   return next;
 }
 
+/** A host that takes no search. */
+const nowhere = (): void => undefined;
+
 const href = (rule: string): string =>
   `#${destinationPath({ route: "rule", id: rule })}`;
 
@@ -93,12 +97,26 @@ function Shown({ value }: { readonly value: Dashable<string> }): ReactElement {
   );
 }
 
+function Version({
+  value,
+}: {
+  readonly value: Dashable<string>;
+}): ReactElement {
+  return value.kind === "value" ? (
+    <Identifier value={value.value} />
+  ) : (
+    <Dash reason={say(value.reason)} />
+  );
+}
+
 function Holders({ entry }: { readonly entry: EntryRow }): ReactElement {
   return (
     <ul className="gr-tools-holders">
       {entry.holders.map((h) => (
         <li key={`${h.rule}/${String(h.rung)}`}>
-          <Link href={href(h.rule)}>{h.rule}</Link>{" "}
+          <Link href={href(h.rule)}>
+            <Identifier value={h.rule} />
+          </Link>{" "}
           <span className="gr-tools-rung">
             {say("tools.rung", { rung: h.rung })}
           </span>
@@ -111,6 +129,7 @@ function Holders({ entry }: { readonly entry: EntryRow }): ReactElement {
 function entryRows(entries: readonly EntryRow[]): Row[] {
   return entries.map((entry) => ({
     id: entry.id,
+    from: entry,
     cells: {
       entry: entry.key,
       kind: entry.kind,
@@ -181,21 +200,24 @@ function GroupView({ group }: { readonly group: Group }): ReactElement {
 }
 
 function Panel({
+  id,
   tool,
   onClose,
 }: {
+  readonly id: string;
   readonly tool: ToolRow;
-  readonly onClose: () => void;
+  readonly onClose: (focus: FocusOptions) => void;
 }): ReactElement {
   return (
     <SidePanel
+      id={id}
       title={say("tools.panel.title", { tool: tool.tool })}
       onClose={onClose}
     >
       <dl className="gr-tools-facts">
         <dt>{say("tools.col.version")}</dt>
         <dd>
-          <Shown value={tool.version} />
+          <Version value={tool.version} />
         </dd>
         <dt>{say("tools.col.adapter")}</dt>
         <dd>
@@ -251,29 +273,48 @@ function Ready({
   readonly onBack: (() => void) | undefined;
 }): ReactElement {
   const sheet = useSheet(query, { onSearch: onQuery, onBack });
-  const rows: Row[] = view.tools.map((tool) => ({
-    id: tool.tool,
-    cells: {
-      tool: (
-        <Button
-          className="gr-button gr-target"
-          aria-label={say("tools.open", { tool: tool.tool })}
-          onClick={() => {
-            onQuery(patched(query, { open: tool.tool }));
-          }}
-        >
-          {tool.tool}
-        </Button>
-      ),
-      version: <Shown value={tool.version} />,
-      adapter: <Shown value={tool.adapter} />,
-      entries: <Count value={tool.entries} />,
-      rules: <Count value={tool.rules} />,
-      standing: (
-        <StackedStandingBar segments={tool.standings} standings={standings} />
-      ),
-    },
-  }));
+  const list = useRef<HTMLDivElement>(null);
+  // Close goes with its panel: focus first goes back to the panel's opener.
+  const toOpener = (tool: string, focus: FocusOptions): void => {
+    [...(list.current?.querySelectorAll<HTMLElement>("[data-open]") ?? [])]
+      .find((button) => button.dataset["open"] === tool)
+      ?.focus(focus);
+  };
+  const panel = useId();
+  // What a button writes besides its own tool: the open tool is not part of it,
+  // so opening one draws again only the rows whose state it changes.
+  const rest = patched(query, { open: undefined });
+  const rows: Row[] = view.tools.map((tool) => {
+    const expanded = view.open?.tool === tool.tool;
+    return {
+      id: tool.tool,
+      // The button writes through onQuery, so the row is drawn again with it.
+      from: [tool, expanded, rest, onQuery],
+      cells: {
+        tool: (
+          <Button
+            className="gr-button gr-target"
+            data-open={tool.tool}
+            aria-label={say("tools.open", { tool: tool.tool })}
+            aria-expanded={expanded}
+            aria-controls={expanded ? panel : undefined}
+            onClick={() => {
+              onQuery(patched(rest, { open: tool.tool }));
+            }}
+          >
+            {tool.tool}
+          </Button>
+        ),
+        version: <Version value={tool.version} />,
+        adapter: <Shown value={tool.adapter} />,
+        entries: <Count value={tool.entries} />,
+        rules: <Count value={tool.rules} />,
+        standing: (
+          <StackedStandingBar segments={tool.standings} standings={standings} />
+        ),
+      },
+    };
+  });
   return (
     <>
       <div data-region="controls">
@@ -368,7 +409,7 @@ function Ready({
               total: format.number(view.total),
             })}
       </p>
-      <div data-region="tools">
+      <div data-region="tools" ref={list}>
         <ListTable
           caption={say("tools.list.caption")}
           columns={[
@@ -393,8 +434,10 @@ function Ready({
       </div>
       {view.open === null ? null : (
         <Panel
+          id={panel}
           tool={view.open}
-          onClose={() => {
+          onClose={(focus) => {
+            toOpener(query.open ?? "", focus);
             onQuery(patched(query, { open: undefined }));
           }}
         />
@@ -477,9 +520,8 @@ export function ToolsPage({
     <ToolsBody
       state={state}
       query={search}
-      onQuery={(next, how) => {
-        onSearch?.(next, how);
-      }}
+      // The host's own function, so a row keeps what it drew while it stays.
+      onQuery={onSearch ?? nowhere}
       onBack={onBack}
       onRetry={() => {
         void retryLoad(client, state.file);

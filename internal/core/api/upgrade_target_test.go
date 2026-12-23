@@ -285,6 +285,7 @@ func TestAnUpgradeChoosesItsTarget(t *testing.T) {
 			}
 			// the project has no .gitignore of the state file, so the move writes it
 			want = append(want, model.Change{Entity: "file:.gragas/.gitignore", Field: "content", After: "git does not take this machine's state file, state.json"})
+			want = append(want, model.Change{Entity: "file:.gragas/.gitattributes", Field: "content", After: "git checks out gragas's records with LF line ends"})
 			if !slices.Equal(plan.Delta.Changes, want) {
 				t.Errorf("the delta is %+v, want %+v", plan.Delta.Changes, want)
 			}

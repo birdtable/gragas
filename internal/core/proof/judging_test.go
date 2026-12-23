@@ -31,7 +31,7 @@ func modules() []struct{ path, why string } {
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-4 607b4c6b70971aa345eb2ed65750911c0bd88eab1cee69ec0d2be38bdce1570c"
+const judgedAs = "judging-5 0c05965e2ed112de51cae34da004def0ccadba0f97007b626563204017864ab4"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so
@@ -98,6 +98,7 @@ func judged() []struct{ path, why string } {
 		{"host/sandbox", "decides what a tool can reach while it judges"},
 		{"host/tool", "runs the tool and reads its output and exit"},
 		{"core/api/prove_jobs.go", "builds the jobs: what is proven, at which level and with which files"},
+		{"core/api/prove_switched.go", "writes the config with an option off, which no cell is keyed by"},
 		{"pathglob", "picks the files a step takes"},
 		{"host/trust", "says which files and folders a run may use"},
 		{"pluginbundle", "judges a bundle and what its plugin is granted"},
@@ -119,7 +120,7 @@ func excused() []struct{ path, why string } {
 		{"model", "shared types; the files of it that work something out for a verdict are listed by name"},
 		{"port", "the ports and their errors; what answers one for a verdict is listed"},
 		{"digest", "SHA-256: a change moves every key, which ages the cells by itself"},
-		{"core/link", "writes the presets, which every cell is keyed by the bytes of"},
+		{"core/link", "writes the presets, which every cell is keyed by the bytes of, but for the one with an option off"},
 	}
 }
 

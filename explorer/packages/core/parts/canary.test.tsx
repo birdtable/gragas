@@ -14,6 +14,7 @@ import { brand, fixed, look, said, unmarked, computed } from "../test/proof.ts";
 import { render, type Rendered } from "../test/render.tsx";
 import { catalogue } from "./catalogue.ts";
 import { say } from "./say.ts";
+import { realDay, realNow } from "../test/real-day.ts";
 
 // Every word rests on this: where the marking came too late, this one fails.
 test("the words are marked", () => {
@@ -90,7 +91,7 @@ const found = (
   story: string,
   did: Readonly<Record<Surface, boolean>>,
   exempt: Exempt,
-  now = new Date(),
+  now = realNow(),
 ): string[] => surfaces.flatMap((s) => faults(story, s, did[s], exempt, now));
 
 const MetaSchema = z.object({
@@ -196,5 +197,22 @@ describe("the plants", () => {
     expect(
       found("plant/Fixed", { words: true, brand: true }, [row], now),
     ).toEqual(["plant/Fixed changes in its words: remove its exemption"]);
+  });
+
+  test("an exemption's end is judged by the real day, not the setup's", () => {
+    const until = (end: string): Exempt => [
+      {
+        stories: ["plant/Fixed"],
+        surface: "words",
+        reason: "a plant's reason, long enough",
+        ticket: "#1",
+        end,
+      },
+    ];
+    const did = { words: false, brand: true };
+    expect(found("plant/Fixed", did, until(realDay(1)))).toEqual([]);
+    expect(found("plant/Fixed", did, until(realDay(-1)))).toEqual([
+      "plant/Fixed does not change in its words",
+    ]);
   });
 });

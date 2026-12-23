@@ -146,7 +146,7 @@
     "states": ["applied"],
     "props": {
       "name": "string",
-      "onRemove": "() => void",
+      "onRemove": "(focus: FocusOptions) => void",
       "value": "string"
     },
     "accessibility": {
@@ -171,6 +171,19 @@
     }
   },
   {
+    "part": "identifier",
+    "component": "Identifier",
+    "file": "identifier/identifier.tsx",
+    "stack": ["react"],
+    "states": ["digest", "rule", "version"],
+    "props": {
+      "value": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
     "part": "link",
     "component": "Link",
     "file": "link/link.tsx",
@@ -179,7 +192,8 @@
     "props": {
       "children": "ReactNode",
       "external?": "boolean",
-      "href": "string"
+      "href": "string",
+      "onFollow?": "(link: HTMLElement, focus: FocusOptions) => void"
     },
     "accessibility": {
       "excused": 0
@@ -222,7 +236,8 @@
     "states": ["long", "short"],
     "props": {
       "children": "ReactNode",
-      "onClose": "() => void",
+      "id?": "string",
+      "onClose": "(focus: FocusOptions) => void",
       "title": "string"
     },
     "accessibility": {

@@ -87,7 +87,7 @@ func TestAReReadTellsEachListedFilesState(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "unlisted.md"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	check, err := coreapi.ContractValidate(p, filepath.Join(dir, coreapi.RenderingManifestFile), "")
+	check, err := coreapi.ContractValidate(p, filepath.ToSlash(filepath.Join(dir, coreapi.RenderingManifestFile)), "")
 	if err != nil || check.Kind != "rendering-manifest" || check.Usage != "" || len(check.Findings) > 0 {
 		t.Fatalf("contract validate: %+v, %v", check, err)
 	}

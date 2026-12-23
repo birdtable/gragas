@@ -241,7 +241,6 @@ func TestPinIsOneCanonicalLine(t *testing.T) {
 	// meaning, not to encoding/json's own text.
 	for doc, prefix := range map[string]string{
 		"rulebook: fixture-base\nsource: rulebook\nparts: [base]\nformat: 1\n":            pinFile + ":1: is not one JSON object (",
-		strings.Replace(clean, "\n", "\r\n", 1):                                           pinFile + ":1: is not one JSON object (carriage return outside a string)",
 		`{"format":1,"format":1,"rulebook":"r","source":"s","tags":["part:base"]}` + "\n": pinFile + ":1: ",
 	} {
 		pin, err := project.ParsePin(pinNames(t), pinFile, []byte(doc))

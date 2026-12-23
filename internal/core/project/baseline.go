@@ -191,7 +191,7 @@ func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, to
 	switch {
 	case was.ToolFile != "":
 		return model.Baseline{}, refuse("leave its count as it stands: gragas check reports when it grows",
-			"%s points at %s, the tool's own baseline file, so its count is read from that file and never given by hand; this gragas does not read it yet", says, was.ToolFile)
+			"%s points at %s, the tool's own baseline file, so gragas baseline takes no count for this record, and gragas check reads that file", says, was.ToolFile)
 	case req.Rule != "" && !sameRule(rules, req.Rule, was.Rule):
 		return model.Baseline{}, refuse("record "+req.Rule+"'s debt under an id of its own",
 			"%s counts %s, not %s: a baseline's rule is its own", says, was.Rule, req.Rule)

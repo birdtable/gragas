@@ -34,7 +34,7 @@ func AddressTyped(argv []string) string {
 			flag = before
 		}
 		if why := addressFault(flag, value); why != "" {
-			if len(flag) <= len("--") || urlAt(flag) >= 0 {
+			if len(flag) <= len("--") || urlAt(flag) >= 0 || holdsLogin(flag) {
 				return "an argument is an address that " + why + ", so it is not shown"
 			}
 			return flag + " is given an address that " + why + ", so it is not shown"

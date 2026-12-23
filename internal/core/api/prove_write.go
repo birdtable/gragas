@@ -103,9 +103,11 @@ type proveWriting struct {
 	served   map[string]port.Plugin
 	// stuck is why each tool cannot be run beside the folder it loads from,
 	// by the tool's name.
-	stuck   map[string]string
-	planned proof.Planned
-	old     []byte
+	stuck map[string]string
+	// switched writes a job's config with options off.
+	switched proof.Switched
+	planned  proof.Planned
+	old      []byte
 }
 
 // write runs the plan and writes the grid. A plan with nothing to run whose
@@ -147,7 +149,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		}
 	}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell})
+		Jobs: w.planned.Jobs, Findings: r.findings, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell})
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
 	}

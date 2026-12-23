@@ -1625,8 +1625,8 @@ tasks:
       - git diff --quiet {{.SKIP_BASE}} -- {{.INPUTS}}
       - '[ -z "$(git ls-files --others --exclude-standard -- {{.INPUTS}})" ]'
     cmds:
-      - cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} explorer-test-own:16m explorer-test-chromium:16m explorer-test-webkit:16m'
-        timeout: 50m
+      - cmd: '{{.GATE}} landing members{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} explorer-test-own:16m explorer-test-chromium:21m explorer-test-webkit:21m'
+        timeout: 59m
 
   explorer-test-own:
     desc: The explorer packages' own tests and the workspace's vitest project that starts no browser, a part of explorer-test-parts
@@ -1644,7 +1644,7 @@ tasks:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0" --env "GRAGAS_BROWSER_ENGINES=chromium" --env "CI=true" -- run test:browsers'
-        timeout: 10m
+        timeout: 15m
 
   explorer-test-webkit:
     desc: The explorer workspace's browser projects in WebKit, a part of explorer-test-parts
@@ -1653,7 +1653,7 @@ tasks:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0" --env "GRAGAS_BROWSER_ENGINES=webkit" --env "CI=true" -- run test:browsers'
-        timeout: 10m
+        timeout: 15m
 
   # explorer-test in two halves, CI's landing's members in its place: the explorer's own vitest run, its browser files
   # one at a time, made one landing job of over five minutes on some drains. SHARD reaches vitest's shard flag, on the

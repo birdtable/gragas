@@ -605,7 +605,7 @@ export const defaultMessages = {
   "here.source": "Report",
   "here.source.written": "Written {when}",
   "here.source.rulebook": "Rulebook {rulebook} {version}",
-  "here.source.lock": "Lock {lock}",
+  "here.source.lock": "Lock",
   "here.source.local": "Read from a file on this machine; nothing was sent.",
   "here.open": "Open another report",
   "here.empty": "There is no report to show",

@@ -37,6 +37,7 @@ import {
   ErrorFrame,
   Link,
   ServerText,
+  Identifier,
 } from "../../parts/index.ts";
 import { rowsRegion } from "../../selectors/index.ts";
 import {
@@ -90,7 +91,18 @@ function Kinds({ filters }: Readonly<{ filters: Filters }>): ReactElement {
       </ul>
       {filters.kind === undefined ? null : (
         <p>
-          <Link href="#/attention">{say("attention.filter.clear")}</Link>
+          {/* The link goes once nothing is filtered: focus first goes to "all". */}
+          <Link
+            href="#/attention"
+            onFollow={(link, focus) => {
+              link
+                .closest("[data-part='attention-filter']")
+                ?.querySelector<HTMLElement>("li a")
+                ?.focus(focus);
+            }}
+          >
+            {say("attention.filter.clear")}
+          </Link>
         </p>
       )}
     </nav>
@@ -135,7 +147,7 @@ function Item({ item }: Readonly<{ item: AttentionItem }>): ReactElement {
         <dt>{say("attention.item.rule")}</dt>
         <dd>
           <Link href={`#${destinationPath({ route: "rule", id: item.rule })}`}>
-            {item.rule}
+            <Identifier value={item.rule} />
           </Link>
         </dd>
         <dt>{say("attention.item.why")}</dt>

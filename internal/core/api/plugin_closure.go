@@ -42,6 +42,9 @@ type closing struct {
 	// whole says the tool reads every file the glob names, so one that cannot
 	// be mirrored refuses the read and is not passed over.
 	whole bool
+	// beside is set for a placed config's read: the tool runs in the project
+	// and finds files of its own there.
+	beside *besidePlaced
 }
 
 func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
@@ -77,7 +80,10 @@ func (c closing) mirror(ctx context.Context, glob string) error {
 	if err := c.submodules(g, entries); err != nil {
 		return err
 	}
-	return c.copyMatches(glob, g, entries)
+	if err := c.copyMatches(glob, g, entries); err != nil {
+		return err
+	}
+	return c.copyNamed(glob, g, entries)
 }
 
 // copyMatches writes into the scratch folder each of entries that lies below

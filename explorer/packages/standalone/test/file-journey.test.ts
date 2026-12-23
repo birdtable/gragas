@@ -11,6 +11,7 @@ import { chromium, webkit, type BrowserType, type Page } from "playwright";
 import { engines as named, type Engine } from "../../../test/engines.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { buildPage, tags } from "./page-checks.ts";
+import { guard, outsideRuns } from "./outside-guard.ts";
 
 const fixture = (name: string): string =>
   readFileSync(
@@ -117,25 +118,63 @@ beforeAll(async () => {
 // Each engine the run names (explorer/test/engines.ts: both unless
 // GRAGAS_BROWSER_ENGINES names fewer, and a name not an engine ends the run).
 const types: Record<Engine, BrowserType> = { chromium, webkit };
-const engines: [string, BrowserType][] = named.map((name) => [
-  name,
-  types[name],
-]);
+const runs = outsideRuns(named);
+const watched = guard(import.meta.filename);
 
-describe.each(engines)("the page from a file in %s", (name, type) => {
+describe.each(runs)("the page from a file in %s, %s", (name, scheme) => {
+  const type = types[name];
   let close: () => Promise<void> = () => Promise.resolve();
   let launch: () => Promise<Page> = () =>
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
     const browser = await type.launch();
     close = () => browser.close();
-    launch = () => browser.newPage();
+    launch = async () => {
+      const page = await browser.newPage({ colorScheme: scheme });
+      await watched.watch(page);
+      return page;
+    };
   });
   // Chromium can take about 10 s to exit while the release checks run beside
   // it on macOS (10.2 and 10.5 s measured, then a clean exit). Seen only there,
   // and the wait inside Chromium isn't identified. Playwright kills a browser
   // that hasn't left after 30 s, so a close that hangs still fails here.
   afterAll(() => close(), 30_000);
+
+  test("the page is in the scheme asked for", async () => {
+    const page = await launch();
+    await open(page, `${url}#/rules`);
+    expect(
+      await page.evaluate(
+        () => matchMedia("(prefers-color-scheme: dark)").matches,
+      ),
+    ).toBe(scheme === "dark");
+    await page.close();
+  });
+
+  test("the guard sees an error, a throw and a rejection", async () => {
+    const page = await launch();
+    await open(page, `${url}#/rules`);
+    await page.waitForSelector("main h1");
+    await page.evaluate(() => {
+      const { error: report } = console;
+      report("planted error");
+      setTimeout(() => {
+        throw new Error("planted throw");
+      });
+      void Promise.reject(new Error("planted rejection"));
+    });
+    const found: string[] = [];
+    await expect
+      .poll(() => {
+        found.push(...watched.drain());
+        return found.join("\n");
+      })
+      .toMatch(/pageerror: unhandledrejection: Error: planted rejection/);
+    expect(found).toContain("console.error: planted error");
+    expect(found).toContain("pageerror: planted throw");
+    await page.close();
+  });
 
   test("the console allow list is empty", () => {
     expect(baselines).toMatch(/^console_allow: \[\]$/m);
@@ -199,6 +238,8 @@ describe.each(engines)("the page from a file in %s", (name, type) => {
       }
     });
     expect(outcome).toBe("refused");
+    // Planted on purpose: what it wrote is taken here.
+    watched.drain();
     await page.close();
   });
 
@@ -229,12 +270,15 @@ describe.each(engines)("the page from a file in %s", (name, type) => {
       '<link rel="stylesheet" href="https://styles.example.test/a.css">',
     );
     expect(seen.requests.filter((r) => !r.startsWith("file:"))).not.toEqual([]);
+    // Planted on purpose: what it wrote is taken here.
+    watched.drain();
     await page.close();
   });
 
   test("a console error is seen by the empty allow list", async () => {
     const { seen, page } = await planted('<img src="./missing.png" alt="">');
     expect(seen.console).not.toEqual([]);
+    expect(watched.drain()).not.toEqual([]);
     await page.close();
   });
 
@@ -245,6 +289,8 @@ describe.each(engines)("the page from a file in %s", (name, type) => {
     expect(await page.title()).not.toBe("ran");
     const said = [...(await violationsOf(page)), ...seen.said].join("\n");
     expect(said).toMatch(/script-src|Refused to execute|violates/);
+    // Planted on purpose: what it wrote is taken here.
+    watched.drain();
     await page.close();
   });
 
@@ -258,6 +304,8 @@ describe.each(engines)("the page from a file in %s", (name, type) => {
       expect(seen.responses.filter((r) => r.startsWith("https://"))).toEqual(
         [],
       );
+      // Planted on purpose: what it wrote is taken here.
+      watched.drain();
       await page.close();
     },
   );

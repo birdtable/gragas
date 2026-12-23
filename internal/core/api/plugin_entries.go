@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -190,7 +191,11 @@ func (r pluginRead) mirrored(steps port.StepRunner, name, dir string, scratch mo
 	if name == "" && !r.project {
 		return steps
 	}
-	return closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project}
+	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project}
+	if folder, placed := project.PlacedIn(name); placed && !r.project {
+		c.beside = &besidePlaced{dir: folder, config: path.Base(name)}
+	}
+	return c
 }
 
 // atLeast raises a read of the project's files to the sandboxed level.

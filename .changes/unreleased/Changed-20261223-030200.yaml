@@ -1,0 +1,3 @@
+kind: Changed
+body: Where the pin, the lock or another record in `.gragas/` ends its lines in CR LF, as Git writes them with `core.autocrlf` true, the refusal now says so and what to type to get the committed file back.
+time: 2026-12-23T03:02:00.000000000Z

@@ -7,6 +7,8 @@ package root
 import (
 	"errors"
 	"io"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -38,6 +40,9 @@ func usageMessage(tree *cobra.Command, args []string, err error) (lines []string
 	if why := coreapi.AddressTyped(args); why != "" {
 		msg = why // cobra's text repeats the word it did not take
 	}
+	if coreapi.HoldsLogin(msg) || quotesALogin(msg, args, err) {
+		msg = unrepeated(err) // and a login may stand after other text of it
+	}
 	switch {
 	case strings.HasPrefix(msg, "unknown command"):
 		if len(args) > 0 {
@@ -56,6 +61,35 @@ func usageMessage(tree *cobra.Command, args []string, err error) (lines []string
 		return seeLine(msg, c.CommandPath()+" --help")
 	}
 	return seeLine(msg, "gragas --help")
+}
+
+// quotesALogin says whether msg quotes a typed word that holds a login: quoting
+// writes some characters anew, so the word is judged as typed.
+func quotesALogin(msg string, args []string, err error) bool {
+	if bad, ok := errors.AsType[*pflag.InvalidValueError](err); ok && coreapi.HoldsLogin(bad.GetValue()) {
+		return true
+	}
+	return slices.ContainsFunc(args, func(word string) bool {
+		return strings.Contains(msg, strconv.Quote(word)) && coreapi.HoldsLogin(word)
+	})
+}
+
+// unrepeated says err, whose own words hold a login, without them: the flag and
+// what it takes, where a value was not taken.
+func unrepeated(err error) string {
+	const why = "it holds an address with a login, so it is not shown"
+	bad, ok := errors.AsType[*pflag.InvalidValueError](err)
+	if !ok {
+		return "an argument is not understood, and " + why
+	}
+	takes := bad.GetFlag().Value.Type()
+	switch takes {
+	case "bool":
+		takes = "true or false"
+	case "int":
+		takes = "a whole number"
+	}
+	return "--" + bad.GetFlag().Name + " takes " + takes + ", and is given something else: " + why
 }
 
 // meant is msg with the line it nearly names, and that line.

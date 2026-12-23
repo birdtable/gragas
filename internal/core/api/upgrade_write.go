@@ -24,7 +24,7 @@ import (
 
 // upgradeScope are the files an upgrade of the project in folder may write.
 func upgradeScope(folder string, ua UpgradeAsk) []string {
-	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath)}
+	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath), path.Join(folder, recordsAttributesPath)}
 	for _, name := range []string{ua.PinFile, ua.Project.Files.Lock, ua.Project.Files.State, ua.Project.Files.Waivers, format.ProjectHistoryFile} {
 		if name != "" {
 			out = append(out, path.Join(folder, name))
@@ -175,11 +175,7 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
 	u.targets = append(u.targets, w.lockAt.target(data))
-	if t, c, ok := stateIgnoreWrite(w.r.p.Tree, l.Root, l.Folder); ok {
-		u.targets = slices.Insert(u.targets, 0, t)
-		u.in.Ignore = &c
-		u.inputs = append(u.inputs, model.Input{Path: t.Path})
-	}
+	u.writeOwn(w.r.p.Tree, l.Root, l.Folder)
 	return u, nil
 }
 

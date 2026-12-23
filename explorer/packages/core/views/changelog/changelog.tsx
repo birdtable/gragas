@@ -39,6 +39,7 @@ import {
   ErrorFrame,
   Link,
   ServerText,
+  Identifier,
 } from "../../parts/index.ts";
 import { hasRelease } from "../../selectors/index.ts";
 import {
@@ -149,10 +150,28 @@ function FilterGroups({
       />
       {filters.change === undefined && filters.action === undefined ? null : (
         <p>
-          <Link href="#/changelog">{say("changelog.filter.clear")}</Link>
+          <ClearFilters />
         </p>
       )}
     </div>
+  );
+}
+
+// A clear link goes once nothing is filtered: focus first goes to the first
+// "all" of the filters, which stays.
+function ClearFilters(): ReactElement {
+  return (
+    <Link
+      href="#/changelog"
+      onFollow={(link, focus) => {
+        link
+          .closest("[data-view]")
+          ?.querySelector<HTMLElement>("[data-part='changelog-filter'] a")
+          ?.focus(focus);
+      }}
+    >
+      {say("changelog.filter.clear")}
+    </Link>
   );
 }
 
@@ -162,7 +181,7 @@ function EntityLink({ row }: Readonly<{ row: ChangeRow }>): ReactElement {
       <span className="gr-changelog-mark">
         {say(`changelog.kind.${row.entityKind}`)}{" "}
       </span>
-      {row.id}
+      <Identifier value={row.id} />
     </>
   );
   if (row.ruleView) {
@@ -327,7 +346,7 @@ function Content({
       {view.releases.length === 0 ? (
         <EmptyFrame title={say("changelog.no-match")}>
           <p>
-            <Link href="#/changelog">{say("changelog.filter.clear")}</Link>
+            <ClearFilters />
           </p>
         </EmptyFrame>
       ) : (

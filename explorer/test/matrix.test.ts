@@ -44,6 +44,7 @@ const stories = new Map(
 const files: Readonly<Record<keyof Matrix["sweeps"], string>> = {
   "axe-sweep": "packages/standalone/test/axe-sweep.test.tsx",
   "keyboard-sweep": "packages/standalone/test/keyboard-sweep.test.tsx",
+  "focus-sweep": "packages/standalone/test/focus-sweep.test.tsx",
   stories: "packages/core/views/stories.test.tsx",
   narrow: "packages/core/views/narrow.test.tsx",
   "here-states": "packages/standalone/test/here-states.test.tsx",

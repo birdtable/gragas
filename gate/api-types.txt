@@ -72,6 +72,9 @@ ProofCellRow
 ProofName
 ProofReport
 ProofShown
+# ProofUnrun: one entry of not_run in the report of prove under --json, a tool
+# whose cases the run left out and why.
+ProofUnrun
 ProveAsk
 ProveCase
 Proved

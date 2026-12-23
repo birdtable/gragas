@@ -94,6 +94,9 @@ func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model
 		if !named[f.Name] {
 			return nil, fmt.Errorf("store: the file %q names no table: %w", f.Name, port.ErrRulebookRefused)
 		}
+		if bytes.Contains(f.Data, []byte("\r\n")) {
+			return nil, crlfRefusal(f.Name)
+		}
 		byName[f.Name] = f.Data
 	}
 	return byName, nil

@@ -36,6 +36,9 @@ type RepoAudit struct {
 	Root model.Root
 	// TOML reads a linter config written in TOML; with none it is not read.
 	TOML func(data []byte) (map[string]any, error)
+	// Exempt answers the live exemption row of a rule over a file, nil for
+	// none.
+	Exempt func(rule, file string) (string, bool)
 	// Src reads the work tree by slash-separated paths relative to the root.
 	Src fs.ReadFileFS
 	// Names is the private list as readBookNames read it, nil for none. A list
@@ -57,6 +60,11 @@ type RepoAudit struct {
 	// merge base are read for names too.
 	Base  string
 	Range bool
+	// TasksRead says the task runner was read, Raced that a test command of
+	// its full or release task runs under -race, and RaceUnread why that could
+	// not be told.
+	TasksRead, Raced bool
+	RaceUnread       string
 	// Rules say which rule each check reports under; Counting is what the
 	// count check reads of each tool (the readers table's, Countings).
 	Rules    map[string]string
@@ -150,7 +158,10 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 		return out
 	}
 	if len(files) == 0 {
-		for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts} {
+		for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts, audit.KeyNodeMajor, audit.KeyRace} {
+			if (k == audit.KeyNodeMajor || k == audit.KeyRace) && !out.rules.Has(k) {
+				continue
+			}
 			out.row(k, "git answered an empty list of tracked files, so there is nothing to judge")
 		}
 		return out
@@ -164,6 +175,8 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 			out.tracked[f.Path] = true
 		}
 	}
+	out.nodeMajor(a, tracked)
+	out.race(a, tracked)
 	found, unchecked := audit.CheckTracked(out.rules, tracked)
 	out.Findings = append(out.Findings, found...)
 	out.unfolded(unchecked)

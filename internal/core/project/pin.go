@@ -145,6 +145,9 @@ func (r pinReader) refuse(line int, format string, args ...any) error {
 
 // parse reads data as a pin, with r's file and its first-pin leave.
 func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
+	if why := crlfFault(r.file, data); why != "" {
+		return model.Pin{}, r, r.refuse(1, "%s", why)
+	}
 	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.Canonical(), jsonl.MaxLine(maxPinLine))
 	var doc map[string]any
 	if err := rd.Next(&doc); errors.Is(err, io.EOF) {

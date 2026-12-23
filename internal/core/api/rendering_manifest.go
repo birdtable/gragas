@@ -88,7 +88,7 @@ func CheckRenderings(p port.Ports, root model.Root, m model.RenderingManifest, s
 		data, err := p.Tree.Read(root, r.Path)
 		switch {
 		case err == nil:
-			now = RenderingDigest(data)
+			now = standingDigest(r.Path, data, r.WrittenHash)
 		case !errors.Is(err, fs.ErrNotExist):
 			return nil, fmt.Errorf("read the rendering %s: %w", r.Path, err)
 		}

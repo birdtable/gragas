@@ -249,3 +249,6 @@ func HookSetUp(hook plugin.Hook, line LineMaker) string { return hookSetUp(hook,
 func MaskedRefusal(owned port.Owned, namesFile string, err error) error {
 	return maskedRefusal(owned, namesFile, err)
 }
+
+// AsWritten is asWritten.
+func AsWritten(name string, data []byte) []byte { return asWritten(name, data) }

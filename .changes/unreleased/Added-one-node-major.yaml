@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+  Where a rulebook binds `node-major`, `gragas check` compares the Node versions that the version files,
+  `package.json`, the Node base images and `setup-node` declare: two that hold no major in common are a finding.
+  A declaration it can't read is named, and a host's deploy settings are not read.
+time: 2026-12-23T04:45:00Z

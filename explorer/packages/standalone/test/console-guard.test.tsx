@@ -1,5 +1,5 @@
 // The guard the journeys run under sees what it must (web.testing.10).
-// Holds part of web.testing.10.
+// Holds web.testing.10.
 import { describe, expect, test } from "vitest";
 import { allowed, drain, isJourney } from "./console-guard.ts";
 

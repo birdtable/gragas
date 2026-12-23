@@ -4,7 +4,7 @@ $ gragas rule edit go.errors.1 --rule-owner  --review-by 2027-06-01 --zero-by 20
 gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}
 rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"review_by":"2027-06-01","rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should","zero_by":"2027-07-01"}
-history.jsonl adds: {"after":{"review_by":"2027-06-01","status":"proposed","zero_by":"2027-07-01"},"before":{"status":"proposed"},"command":"gragas rule edit go.errors.1 --rule-owner '' --review-by 2027-06-01 --zero-by 2027-07-01","entity":"rule:go.errors.1","format":3,"kind":"edit","number":5,"plan":"sha256:4fdedc23814319f372aacd21cc3a4a9827a857576519572809de8be9c6d58212","previous":"sha256:ae92b9ed5f9225d99b2e48b8d8c6fd5cbafee497cf893d89ab06812e1b179706","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"after":{"review_by":"2027-06-01","status":"proposed","zero_by":"2027-07-01"},"before":{"status":"proposed"},"command":"gragas rule edit go.errors.1 --rule-owner '' --review-by 2027-06-01 --zero-by 2027-07-01","entity":"rule:go.errors.1","format":3,"kind":"edit","number":5,"plan":"sha256:4fdedc23814319f372aacd21cc3a4a9827a857576519572809de8be9c6d58212","previous":"sha256:7df0d647bba30632a506ced4f536a3a361ac37122b36b1150b625343088690d9","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   edit go.errors.1: nothing was written
     gragas rule edit go.errors.1 --rule-owner '' --review-by 2027-06-01 --zero-by 2027-07-01 --apply

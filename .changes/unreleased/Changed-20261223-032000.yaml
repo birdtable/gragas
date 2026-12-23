@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas init` and `gragas upgrade` write `.gragas/.gitattributes` where it is missing, so a checkout made with `core.autocrlf` true keeps the line ends of the records gragas reads.
+time: 2026-12-23T03:20:00.000000000Z

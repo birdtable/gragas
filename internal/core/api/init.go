@@ -5,8 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -87,7 +91,8 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return model.Plan{}, fmt.Errorf("%s could not be read: %w", format.AttributesFile, err)
 		}
-		want = append(want, model.Target{Path: format.AttributesFile, Data: format.WithHistoryUnion(attrs)})
+		held, contrary := format.WithByteHeld(format.WithHistoryUnion(attrs), slices.Sorted(maps.Values(contract.TableFiles())))
+		want = append(want, model.Target{Path: format.AttributesFile, Data: held})
 		targets = nil
 		for _, t := range want {
 			have, err := p.Tree.Read(root, t.Path)
@@ -107,6 +112,11 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 				fmt.Sprintf("a %s rulebook %s at version %s", f.Kind, f.Name, f.Version),
 				"its first layer " + f.Layer.Slug + " and part " + f.Part.Slug + ", with no rules yet",
 			}},
+		}
+		if len(contrary) > 0 {
+			pl.Sections = append(pl.Sections, model.Section{Title: "left as they are", Lines: []string{
+				format.AttributesFile + " gives eol=crlf to " + strings.Join(contrary, ", ") + ", which gragas reads by their bytes",
+			}})
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: command}
 		return pl, nil

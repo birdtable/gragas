@@ -41,7 +41,9 @@ func typedLogin(q model.QueryAsk) bool {
 // stands anywhere in text. An address is known by the colon and the slash after
 // its scheme, as the scheme itself may be cut off. Its host ends at a space, a
 // slash, a query or a fragment. A quote ends it too, but for an @ after the
-// quote, as a login may hold one.
+// quote, as a login may hold one. A host that has a colon with a number or
+// nothing after it may be a user and the start of a password that holds one of
+// those marks (loginPast).
 func holdsLogin(text string) bool {
 	for {
 		_, after, found := strings.Cut(text, ":")
@@ -53,10 +55,11 @@ func holdsLogin(text string) bool {
 		if host == after {
 			continue
 		}
+		rest := host
 		if end := strings.IndexAny(host, "/\\?# \t\r\n\v\f"); end >= 0 {
 			host = host[:end]
 		}
-		if strings.Contains(host, "@") {
+		if strings.Contains(host, "@") || loginPast(host, rest) || strings.HasPrefix(after, "//") && userHoldsBackslash(rest) {
 			return true
 		}
 		if quote := strings.IndexAny(host, "'\"`"); quote >= 0 {
@@ -66,4 +69,55 @@ func holdsLogin(text string) bool {
 			return true
 		}
 	}
+}
+
+// userHoldsBackslash says whether an @ stands in rest before its first slash,
+// query, fragment or space: a user may be written with a backslash.
+func userHoldsBackslash(rest string) bool {
+	if end := strings.IndexAny(rest, "/?# \t\r\n\v\f"); end >= 0 {
+		rest = rest[:end]
+	}
+	return strings.Contains(rest, "@")
+}
+
+// loginPast says whether the login of an address stands past where its host
+// seemed to end: authority is what stands there, and rest all that follows the
+// scheme. Only an authority with a colon and a number, or nothing, after it
+// may be the start of a password, and only an @ with a host after it, in the
+// same word, ends one: a scoped package or a folder's name after an @ is none.
+func loginPast(authority, rest string) bool {
+	_, port, found := strings.Cut(authority[strings.LastIndex(authority, "]")+1:], ":")
+	if !found || strings.Trim(port, "0123456789") != "" {
+		return false
+	}
+	if end := strings.IndexAny(rest, " \t\r\n\v\f"); end >= 0 {
+		rest = rest[:end]
+	}
+	return slices.ContainsFunc(strings.Split(rest, "@")[1:], namesHost)
+}
+
+// namesHost says whether text starts as a host does: localhost, an address in
+// brackets, a name with a dot whose last part starts with a letter, four
+// numbers, or any name with a port.
+func namesHost(text string) bool {
+	if strings.HasPrefix(text, "[") {
+		return true
+	}
+	name, after := text, ""
+	if end := strings.IndexAny(text, "/\\?#:'\"`,;)"); end >= 0 {
+		name, after = text[:end], text[end:]
+	}
+	name = strings.TrimRight(name, ".")
+	if name == "" {
+		return false
+	}
+	if name == "localhost" || len(after) > 1 && after[0] == ':' && '0' <= after[1] && after[1] <= '9' {
+		return true
+	}
+	parts := strings.Split(name, ".")
+	last := parts[len(parts)-1]
+	if len(parts) == 4 && strings.Trim(name, "0123456789.") == "" {
+		return true
+	}
+	return len(parts) > 1 && last != "" && 'a' <= last[0]|0x20 && last[0]|0x20 <= 'z'
 }

@@ -1,0 +1,3 @@
+kind: Fixed
+body: Every command refuses a wrong flag value, an unknown flag or a `--config` path in which it recognises an address with a login, without repeating it.
+time: 2026-12-23T12:00:00.000000000Z

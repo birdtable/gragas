@@ -1,6 +1,7 @@
 package tokens_test
 
 import (
+	"bytes"
 	"os"
 	"regexp"
 	"slices"
@@ -140,10 +141,34 @@ func TestThePaletteTheTerminalEmbedsIsWhatTheDocumentGenerates(t *testing.T) {
 	}
 }
 
+// edited is whether a committed output differs by a byte from what the document
+// generates.
+func edited(committed, generated []byte) bool { return !bytes.Equal(committed, generated) }
+
+// TestTheCommittedCSSIsWhatTheDocumentGenerates: a hand edit of the CSS or the
+// theme is refused, as TestThePaletteTheTerminalEmbedsIsWhatTheDocumentGenerates
+// refuses one of the palette.
+// Holds web.tokens.10.
+func TestTheCommittedCSSIsWhatTheDocumentGenerates(t *testing.T) {
+	t.Parallel()
+	d, _ := shipped(t)
+	for file, want := range map[string][]byte{tokens.CSSFile: d.CSS(), tokens.ThemeFile: d.Theme()} {
+		have, err := os.ReadFile("../../../" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if edited(have, want) {
+			t.Error(file + " is not what the document generates; run task gen")
+		}
+		if !edited(append(have, '\n'), want) {
+			t.Error(file + ": a line added by hand is not seen")
+		}
+	}
+}
+
 // TestEveryGeneratedFileNamesItsGenerator: the CSS and the theme open with the
 // header, and the CSS scopes both modes by the one method (web.tokens.15,
 // supply.provenance.4).
-// Holds part of web.tokens.10.
 func TestEveryGeneratedFileNamesItsGenerator(t *testing.T) {
 	t.Parallel()
 	d, _ := shipped(t)
