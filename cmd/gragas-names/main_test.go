@@ -125,6 +125,9 @@ type machine struct {
 	// settingsFiles is more settings files the read answers by path: one
 	// planted where a variable points, away from the owner's.
 	settingsFiles map[string]string
+	// closes lets go of the repository; it is handed what the run said so far.
+	// nil is a close that does not fail.
+	closes func(said string) error
 }
 
 // listed is the one list, at listPath, holding text.
@@ -148,6 +151,7 @@ func (m machine) run(t *testing.T) (code int, out, errs string) {
 	if account == nil {
 		account = func() (string, error) { return home(), nil }
 	}
+	var o, e bytes.Buffer
 	env := Env{
 		AccountHome: account,
 		Getenv: func(k string) string {
@@ -173,10 +177,14 @@ func (m machine) run(t *testing.T) (code int, out, errs string) {
 		World: func(config.Config) (port.Ports, func() error) {
 			p := w.Ports()
 			p.Schema = jsonschema.Embedded(assets.New(), "format/schema")
-			return p, func() error { return nil }
+			return p, func() error {
+				if m.closes == nil {
+					return nil
+				}
+				return m.closes(o.String() + e.String())
+			}
 		},
 	}
-	var o, e bytes.Buffer
 	args := m.args
 	if args == nil {
 		args = []string{"-C", repo}
@@ -292,6 +300,41 @@ func TestALineThatMayNotFindItsNameIsWarnedOfByItsNumber(t *testing.T) {
 			}
 			saysNoName(t, out, errs)
 		})
+	}
+}
+
+// TestAWarningIsSaidOnceTheRepositoryIsLetGoOf: nothing is said while the
+// repository is held, and a close that fails keeps no warning back.
+//
+// Risk: a run that waits on its output holds the repository, or a warning is
+// lost with the close.
+func TestAWarningIsSaidOnceTheRepositoryIsLetGoOf(t *testing.T) {
+	t.Parallel()
+	list := listed(hashOf(standIn()) + "\nzorb\tquux\n")
+	for name, c := range map[string]struct {
+		err  error
+		code int
+		ends string
+	}{
+		"let go of": {nil, exit.Done, ""},
+		"not":       {errors.New("still held"), exit.Failed, "gragas-names: the repository could not be let go of: still held\n"},
+	} {
+		closed := 0
+		_, _, errs := machine{settings: keyed(), lists: list}.run(t)
+		code, _, got := machine{settings: keyed(), lists: list, closes: func(said string) error {
+			closed++
+			if said != "" {
+				t.Errorf("%s: %q is said while the repository is held", name, said)
+			}
+			return c.err
+		}}.run(t)
+		if c.err != nil {
+			warning, _, _ := strings.Cut(errs, "\n")
+			errs = warning + "\n" + c.ends
+		}
+		if closed != 1 || code != c.code || got != errs || !strings.HasPrefix(got, "gragas-names: warning: line 2 of the names file") {
+			t.Errorf("%s: closed %d times, exit %d, err %q; want once, %d, %q", name, closed, code, got, c.code, errs)
+		}
 	}
 }
 

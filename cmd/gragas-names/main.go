@@ -121,11 +121,13 @@ func check(ctx context.Context, dir string, env Env, out, diag *say.Speaker) int
 	}
 	p, done := env.World(cfg)
 	r, err := load(ctx, p, dir, cfg.NamesFile)
-	for _, w := range coreapi.UnsureNames(p.Owned, cfg.NamesFile) {
+	unsure := coreapi.UnsureNames(p.Owned, cfg.NamesFile)
+	// The repository is read no more: let go of it before a word is said.
+	cerr := done()
+	for _, w := range unsure {
 		diag.Text("gragas-names: warning: " + w + "\n")
 	}
-	// The repository is read no more: let go of it before a word is said.
-	if cerr := done(); err == nil && cerr != nil {
+	if err == nil && cerr != nil {
 		diag.Text("gragas-names: the repository could not be let go of: " + cerr.Error() + "\n")
 		return exit.Failed
 	}
