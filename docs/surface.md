@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:eaac6a9a9af4533fb3900b839582086cb0771c701f6f2b91bf607c81c87b3b7c`
+Listing digest: `sha256:bc91e1a788a699bf6b93245d31fe638848d7c98b3d5ac722535a51b9aba589e2`
 
-Listing sum: `18fb583d50bed4398176c6ea07ce957e00833bc3a5d05ef5055a84869754a935`
+Listing sum: `4a98169de4e56860ba9c2108aa1d30bd5466ed695836efc4f118230d8722ea42`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `18fb583d50bed4398176c6ea07ce957e00833bc3a5d05ef5055a84869754a935`
 
 ## internal/model
 
-958 exported names.
+960 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -890,6 +890,8 @@ Listing sum: `18fb583d50bed4398176c6ea07ce957e00833bc3a5d05ef5055a84869754a935`
 - `Recovered` (type) **internal**: `` struct{Run string `json:"run"`; Command string `json:"command"`; Completed bool `json:"completed"`} `` - Recovered is one open run a recovery settled.
 - `Recovery` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Run string `json:"run"`; Recovered []Recovered `json:"recovered"`; Observed string `json:"observed,omitempty"`; Hint string `json:"hint,omitempty"`; Why string `json:"why,omitempty"`; Steps []string `json:"-"`} `` - Recovery is how a recover ended.
 - `Refusal` (type) **internal**: `struct{}` - A Refusal is a run that did nothing and says why: the word, what was observed, the valid choices when the set is closed, and the line to type (cli.errors.6), or the lines, one a step, when the fix takes more than one.
+- `Refusal.Advice` (method) **internal**: `func() bool` - Advice is whether the hint is words to act on, which may be shown with a name hidden in them.
+- `Refusal.AsAdvice` (method) **internal**: `func() Refusal` - AsAdvice is the refusal with its hint said to be advice, words to act on.
 - `Refusal.Hint` (method) **internal**: `func() string` - Hint is the steps as the one string a JSON document holds, joined by newlines.
 - `Refusal.Observed` (method) **internal**: `func() string` - Observed is what was seen that made the run stop.
 - `Refusal.Steps` (method) **internal**: `func() []string` - Steps is the lines to type, one a step, a copy: what a screen draws.
@@ -2459,3 +2461,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `edd151eb4f1f3c34b15eeaebf9ef0b9352090253da69797f51a7c756ca428e13` contract 2.6: model.BindingOwner, the owner of a binding: what it holds, and its place and per. Experimental.
 - step `d2bc789dfe3c02c7f9d8ead8732bc3ccbbefb8f5752264b6d3dbfdaa9f3d78b3` model.RetireStoredRule gains Reason: why the rule is retired, kept in the command of its history line. Internal.
 - step `95df1955b1c1c07ae5391eb5085b91d73049cda8cb652631a6b277807d28692e` model.CutWords, a text cut at a length between two words, so a message leaves no part of a word. Internal.
+- step `319cbe609426942739255a1ea24e9b3f53e3b1a5b26690cfebbd9e86efce410d` model.Refusal gains Advice and AsAdvice: whether its hint is words to act on, and not a line to type. Internal.

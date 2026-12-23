@@ -42,6 +42,9 @@ func refusalOf(err error) (*model.Refusal, bool, error) {
 	if nerr != nil {
 		nerr = fmt.Errorf("make the refusal: %w", nerr)
 	}
+	if ref.Advice {
+		r = r.AsAdvice()
+	}
 	return &r, true, nerr
 }
 

@@ -27,6 +27,9 @@ type Refusal struct {
 	Msg string
 	// Hint says what to do about it.
 	Hint string
+	// Advice is whether Hint is words to act on. Left out, Hint is a line to
+	// type, which is given whole or not at all.
+	Advice bool
 	// Word is the closing word, "" for refused: usage for a request that
 	// asks for what the state does not allow, not ready for one a later
 	// release of a parent could allow.

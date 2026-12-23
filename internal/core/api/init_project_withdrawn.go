@@ -65,10 +65,10 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	ask := FetchAsk{State: projectStatePath, Today: func() string { return today }, NamesFile: f.NamesFile}
 	w, kept, err := readList(ctx, p, ask, model.Fetch{Source: f.Source, Version: f.Version}, held, present)
 	if r, ok := errors.AsType[withdrawnRefused](err); ok {
-		return f, &apply.RefusedError{Reason: r.Msg, Hint: "ask the maintainer of " + book + " to mend " + release.WithdrawnPath}
+		return f, &apply.RefusedError{Reason: r.Msg, Hint: "ask the maintainer of " + book + " to mend " + release.WithdrawnPath, Advice: true}
 	}
 	if newer, ok := errors.AsType[*release.NotReady](err); ok {
-		return f, &apply.NotReadyError{Reason: newer.Msg, Hint: "install a gragas that reads this list"}
+		return f, &apply.NotReadyError{Reason: newer.Msg, Hint: "install a gragas that reads this list", Advice: true}
 	}
 	if err != nil {
 		return f, err
@@ -94,7 +94,7 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	case f.kept:
 		f.list.rows = append(f.list.rows, withdrawnWarning(f.Version, asOf))
 	default:
-		return f, &apply.RefusedError{Reason: withdrawnTarget(f.Version, w.Release.Date, "given on the command", memberSaid(names, w.Release.Reason)), Hint: "name another release with --version"}
+		return f, &apply.RefusedError{Reason: withdrawnTarget(f.Version, w.Release.Date, "given on the command", memberSaid(names, w.Release.Reason)), Hint: "name another release with --version", Advice: true}
 	}
 	return f, nil
 }

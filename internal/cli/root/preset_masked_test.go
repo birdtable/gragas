@@ -115,21 +115,28 @@ func TestPresetsAnswerHidesAListedName(t *testing.T) {
 	}
 }
 
-// presetOwn is a project whose release places a file of presetNamed's, and
-// which keeps its own settings for that tool, files. The tool's plugin is
-// installed and nobody approved it.
-func presetOwn(t *testing.T, files map[string]string) *journalProcess {
-	t.Helper()
-	const lock, at = ".gragas/lock.json", "plugins/" + presetNamed + "/1.0.0/"
+// presetShipped is the files of a release that places one of presetNamed's, and
+// ships its plugin.
+func presetShipped() map[string]string {
+	const at = "plugins/" + presetNamed + "/1.0.0/"
 	mod := "\x00asm\x01\x00\x00\x00" + presetNamed
-	j, _ := releasedInit(t, map[string]string{
+	return map[string]string{
 		"presets/" + presetNamed + "/standin.conf": "lines\n",
 		at + "plugin.wasm":                         mod,
 		at + "manifest.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
 			`"targets":["source"],"provides":["entries","merge"],"merge":{"project":"project.json","file":"standin.conf"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 			`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"` + presetNamed + `","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],` +
 			`"wasm":"` + digest.Prefixed([]byte(mod)) + `"}` + "\n",
-	}, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	}
+}
+
+// presetOwn is a project whose release places a file of presetNamed's, and
+// which keeps its own settings for that tool, files. The tool's plugin is
+// installed and nobody approved it.
+func presetOwn(t *testing.T, files map[string]string) *journalProcess {
+	t.Helper()
+	const lock = ".gragas/lock.json"
+	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}

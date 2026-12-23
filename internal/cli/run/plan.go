@@ -64,10 +64,12 @@ type presetsUnwritten interface{ PresetsUnwritten() []string }
 
 // An Ending is how a run ends: its closing word, what happened and the next
 // line to run. Steps is a refusal's fix, one line a step, in place of Next.
+// Prose is whether either is advice; left out, it is a line to type.
 type Ending struct {
 	Word       model.Word
 	What, Next string
 	Steps      []string
+	Prose      bool
 }
 
 // A Host is what the root gives a plan: the screen, the diagnostics, the
@@ -319,10 +321,10 @@ func endOutcome(h Host, p Plan, out coreapi.Outcome) int {
 		}
 		return h.End(Ending{Word: model.Done, What: what})
 	case out.Refusal != nil:
-		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Steps: out.Refusal.Steps()})
+		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Steps: out.Refusal.Steps(), Prose: out.Refusal.Advice()})
 	}
 	word, ended := model.Failed, "failed"
-	next, refused := coreapi.OverARefusedRelease(out)
+	next, advice, refused := coreapi.OverARefusedRelease(out)
 	if refused {
 		word, ended = model.Refused, "was refused"
 	}
@@ -336,7 +338,9 @@ func endOutcome(h Host, p Plan, out coreapi.Outcome) int {
 	if out.Cause != nil {
 		h.Fault(out.Cause)
 	}
-	return h.End(Ending{Word: word, What: what, Next: next, Steps: model.StepsOf(out.Cause)})
+	// a screen draws the steps in place of next, and a step is a line to type
+	steps := model.StepsOf(out.Cause)
+	return h.End(Ending{Word: word, What: what, Next: next, Steps: steps, Prose: advice && len(steps) == 0})
 }
 
 // fileWord is "file" or "files" for n.

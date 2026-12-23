@@ -922,3 +922,5 @@ changes:
     reason: "model.RetireStoredRule gains Reason: why the rule is retired, kept in the command of its history line. Internal."
   - step: "95df1955b1c1c07ae5391eb5085b91d73049cda8cb652631a6b277807d28692e"
     reason: "model.CutWords, a text cut at a length between two words, so a message leaves no part of a word. Internal."
+  - step: "319cbe609426942739255a1ea24e9b3f53e3b1a5b26690cfebbd9e86efce410d"
+    reason: "model.Refusal gains Advice and AsAdvice: whether its hint is words to act on, and not a line to type. Internal."

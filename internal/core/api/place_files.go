@@ -142,7 +142,7 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 		why, paths = append(why, at+" "+f.Why+wouldGo(f, to.say)), append(paths, at)
 	}
 	return project.Placing{}, nil, &apply.RefusedError{Reason: strings.Join(why, "; "),
-		Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + to.again}
+		Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + to.again, Advice: true}
 }
 
 // mostGone is how many of a refused file's lines a refusal shows.
