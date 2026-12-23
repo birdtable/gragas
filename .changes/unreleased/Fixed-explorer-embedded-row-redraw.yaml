@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  In the embedded explorer, opening a tool's panel redraws that tool's row, not
+  every row of the table.
+time: 2026-12-23T12:45:00Z

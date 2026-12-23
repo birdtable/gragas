@@ -35,7 +35,14 @@ import { standingManifest } from "@gragas/core/views/standing";
 import { TermsPage, termsSearchSchema } from "@gragas/core/views/terms";
 import { toolsManifest } from "@gragas/core/views/tools";
 export { viewStyles } from "@gragas/core/views/styles";
-import { createElement, type ComponentType, type ReactElement } from "react";
+import {
+  createElement,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  type ComponentType,
+  type ReactElement,
+} from "react";
 import * as z from "zod";
 import type { ViewId } from "./view-ids.ts";
 
@@ -71,30 +78,48 @@ export interface ViewEntry {
 export function entry<S extends Search>(manifest: Manifest<S>): ViewEntry {
   const { search, Page } = manifest;
   const owns = (key: string): boolean => Object.hasOwn(search.shape, key);
+  // The page is given one onSearch for as long as it is drawn, so a row that
+  // holds it keeps what it drew across moves (react.performance.1); each call
+  // goes to the handler of the last commit.
+  function Drawn({
+    query,
+    params,
+    onSearch,
+  }: Readonly<{
+    query: Query;
+    params: Params;
+    onSearch: (next: Query) => void;
+  }>): ReactElement {
+    const newest = useRef(onSearch);
+    useLayoutEffect(() => {
+      newest.current = onSearch;
+    }, [onSearch]);
+    const send = useCallback((next: z.input<S>): void => {
+      const accepted = search.safeParse(next);
+      if (accepted.success) newest.current(accepted.data);
+    }, []);
+    const parsed = search.safeParse(
+      Object.fromEntries(Object.entries(query).filter(([key]) => owns(key))),
+    );
+    if (!parsed.success) {
+      return createElement(
+        "p",
+        { role: "alert", "data-error-frame": "" },
+        say("shell.error.search"),
+      );
+    }
+    return createElement(Page, {
+      search: parsed.data,
+      params,
+      onSearch: send,
+    });
+  }
   return {
     accepts: (key, value) =>
       owns(key) && search.safeParse({ [key]: value }).success,
     owns,
-    draw: (query, params, onSearch) => {
-      const parsed = search.safeParse(
-        Object.fromEntries(Object.entries(query).filter(([key]) => owns(key))),
-      );
-      if (!parsed.success) {
-        return createElement(
-          "p",
-          { role: "alert", "data-error-frame": "" },
-          say("shell.error.search"),
-        );
-      }
-      return createElement(Page, {
-        search: parsed.data,
-        params,
-        onSearch: (next: z.input<S>) => {
-          const accepted = search.safeParse(next);
-          if (accepted.success) onSearch(accepted.data);
-        },
-      });
-    },
+    draw: (query, params, onSearch) =>
+      createElement(Drawn, { query, params, onSearch }),
   };
 }
 

@@ -1,5 +1,5 @@
 // The rules view: "Which rules apply to a program like mine, and
-// what holds each?" It takes the data region of the page's rows, the filters in force and
+// what is each bound to?" It takes the data region of the page's rows, the filters in force and
 // callbacks as plain props and imports no data layer (react.components.1), so
 // the standalone packaging, an embed with host-held filters and a story render
 // the same component with no provider. The filters live in the address, never
