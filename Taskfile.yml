@@ -1657,7 +1657,7 @@ tasks:
 
   # explorer-test in two halves, CI's landing's members in its place: the explorer's own vitest run, its browser files
   # one at a time, made one landing job of over five minutes on some drains. SHARD reaches vitest's shard flag, on the
-  # last command of the test script, which runs the packages' own tests in the first half alone.
+  # last command of the test script, which runs the packages' own tests in the last shard alone.
   explorer-test-a:
     desc: explorer-test with the first half of the explorer's own vitest run (vitest --shard=1/2), as one landing member
     deps:
