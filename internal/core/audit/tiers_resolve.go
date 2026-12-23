@@ -487,7 +487,7 @@ func (t *tierRun) pool(tier Tier, task *ordered.Map, cmds []command) {
 	}
 	for _, c := range cmds {
 		if strings.Contains(c.text, "--failfast") {
-			t.add(t.in.Tiers.Rules.Order, tier.Name+" failfast", c.line, "a member of "+tier.Name+" runs go-task with --failfast, so a red member stops the others: "+short(c.text))
+			t.add(t.in.Tiers.Rules.Order, tier.Name+" failfast", c.line, "a member of "+tier.Name+" runs go-task with --failfast, so a red member stops the others: "+t.quoted(c.text))
 		}
 	}
 }

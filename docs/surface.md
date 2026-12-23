@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bc91e1a788a699bf6b93245d31fe638848d7c98b3d5ac722535a51b9aba589e2`
+Listing digest: `sha256:9283fbf6fe236f890dbb50d4eb999b94709eb936e7bf43019081babd25789541`
 
-Listing sum: `4a98169de4e56860ba9c2108aa1d30bd5466ed695836efc4f118230d8722ea42`
+Listing sum: `862d9c1f29e4f6c85fd229c8f4810a9921793f25e7af3e4cc6fea362dfe27ff8`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `4a98169de4e56860ba9c2108aa1d30bd5466ed695836efc4f118230d8722ea42`
 
 ## internal/model
 
-960 exported names.
+961 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -398,6 +398,7 @@ Listing sum: `4a98169de4e56860ba9c2108aa1d30bd5466ed695836efc4f118230d8722ea42`
 - `DiffValue` (const) **internal**: `= "value"` - What two bindings of an entry can differ in.
 - `Digest` (type) **internal**: `string` - Digest is a digest as canon writes it: "sha256:" and sixty-four lower-case hexadecimal digits.
 - `Digest.Formed` (method) **internal**: `func() bool` - Formed is whether d is in the digest's text form: "sha256:" and exactly sixty-four lower-case hexadecimal digits, nothing before or after.
+- `Digest.Start` (method) **internal**: `func() string` - Start is d as a message names it: its algorithm and its first twelve digits.
 - `Dimension` (type) **internal**: `struct{ID string; Description string; WhenMissing string}` - Dimension is one way a tag says what a thing is.
 - `DocsBody` (const) **internal**: `DocsPlace = "body"` - The places a docs profile may give a field.
 - `DocsExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Rules int `json:"rules"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Findings []Finding `json:"findings"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`} `` - DocsExport is how an export of the docs pages ended.
@@ -2462,3 +2463,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `d2bc789dfe3c02c7f9d8ead8732bc3ccbbefb8f5752264b6d3dbfdaa9f3d78b3` model.RetireStoredRule gains Reason: why the rule is retired, kept in the command of its history line. Internal.
 - step `95df1955b1c1c07ae5391eb5085b91d73049cda8cb652631a6b277807d28692e` model.CutWords, a text cut at a length between two words, so a message leaves no part of a word. Internal.
 - step `319cbe609426942739255a1ea24e9b3f53e3b1a5b26690cfebbd9e86efce410d` model.Refusal gains Advice and AsAdvice: whether its hint is words to act on, and not a line to type. Internal.
+- step `3b95858144ff8e67a53608c04a63d9dbcd1251bc8f784e87d5e6805558bf95b6` model.Digest gains Start, a digest as a message names it, and fixed words for a text that is none. Internal.

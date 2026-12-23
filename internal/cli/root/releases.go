@@ -14,7 +14,8 @@ import (
 // schemas, fetched only when fetch says so, and again the line that reads
 // them again.
 func (s *session) releases(fetch bool, again string) coreapi.Releases {
-	return coreapi.Releases{Cache: config.ReleasesDir(s.p.Config.CacheDir), Contracts: s.p.Contract, Fetch: fetch, Again: again}
+	return coreapi.Releases{Cache: config.ReleasesDir(s.p.Config.CacheDir), Contracts: s.p.Contract, Fetch: fetch, Again: again,
+		Say: coreapi.SayBeforeCut(s.p.World.Owned, s.p.Config.NamesFile)}
 }
 
 // withRemote is the world w with the Remote port of the run made from the git

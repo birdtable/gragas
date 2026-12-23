@@ -249,11 +249,11 @@ func (s *session) sayInitDoc(cmd *cobra.Command, doc coreapi.Init) {
 	if on, err := cmd.Flags().GetBool("apply"); err == nil && on {
 		head = "Add these to the rulebook:"
 	}
-	s.sayReport(head)
-	s.sayReport("  git ignore        " + doc.Ignore)
+	lines := []string{head, "  git ignore        " + doc.Ignore}
 	if doc.HashNote != "" {
-		s.sayReport(doc.HashNote)
+		lines = append(lines, doc.HashNote)
 	}
+	s.sayReport(lines...)
 }
 
 func (f initFlags) form() (model.InitForm, error) {

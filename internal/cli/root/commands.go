@@ -99,7 +99,7 @@ const stopHeard = "stopping on a signal (%v): the run ends at its next step"
 // settings problem, and claims the record of a run that writes.
 func (s *session) preRun(c *cobra.Command, args []string) error {
 	s.running = c
-	s.rec.keepNoFolder(c, args)
+	s.rec.keepNoLogin(c, args)
 	if s.stop != nil {
 		// The signal reaches c's context through two goroutines of the kit,
 		// so a run can read on past it. The run says it heard the signal

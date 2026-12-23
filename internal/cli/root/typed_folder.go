@@ -33,10 +33,10 @@ func folderArgs(c *cobra.Command, args []string) []string {
 	return nil
 }
 
-// keepNoFolder leaves out of the run's words, before its record is opened, a
-// folder c was given that no record may hold (coreapi.KeptArgs), and says the
-// command to run again in words then.
-func (r *recorder) keepNoFolder(c *cobra.Command, args []string) {
+// keepNoLogin leaves out of the run's words, before its record is opened, a
+// folder c was given that no record may hold and any other word that holds a
+// login (coreapi.KeptArgs), and says the command to run again in words then.
+func (r *recorder) keepNoLogin(c *cobra.Command, args []string) {
 	kept, left := coreapi.KeptArgs(r.argv, folderFlags(c), folderArgs(c, args))
 	if left {
 		r.argv, r.again = kept, func([]string) string { return addressLeftOut }

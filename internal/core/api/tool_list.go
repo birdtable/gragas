@@ -56,7 +56,7 @@ func ListTools(ctx context.Context, p port.Ports, root model.Root) (model.ToolsL
 	if err := ctx.Err(); err != nil {
 		return model.ToolsListing{}, err
 	}
-	in, err := readBook(ctx, p, root)
+	in, err := readBook(ctx, p, root, nil)
 	if err != nil {
 		return model.ToolsListing{}, err
 	}

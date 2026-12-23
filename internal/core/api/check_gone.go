@@ -43,7 +43,7 @@ func checkGone(ctx context.Context, p port.Ports, ask CheckAsk, missing error) (
 		return out, nil, fmt.Errorf("the merge base's rulebook could not be found: %w", err)
 	}
 	out.Base = base
-	out.Gate = release.Gate(release.GateIn{Gone: "the working folder " + holds(missing), GoneFile: book.identity()})
+	out.Gate = release.Gate(release.GateIn{Gone: "the working folder " + holds(missing), GoneFile: book.identity(), Say: SayBeforeCut(p.Owned, ask.NamesFile)})
 	// read here alone: a folder that never held a rulebook ends as before
 	names, notice, err := readBookNames(p.Owned, ask.NamesFile)
 	if err != nil {

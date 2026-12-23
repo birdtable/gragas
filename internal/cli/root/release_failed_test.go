@@ -219,10 +219,15 @@ func TestARefusedReleaseHidesItsRulebookFromAWaiver(t *testing.T) {
 // TestAListThatFailsToReadIsNotSaidAsANameFound: whichever one read of the
 // names list fails, a dry run whose line holds no listed name never says that
 // it holds one. Risk: a person looks for a name that is not there. Planted: the
-// error of the line's own question dropped, for a rule and for a waiver.
+// error of the line's own question dropped, for a rule, a waiver and a release,
+// and a release's report left out with no word of why.
 func TestAListThatFailsToReadIsNotSaidAsANameFound(t *testing.T) {
 	t.Parallel()
 	for name, of := range map[string]func(*testing.T) *journalProcess{
+		"a release": func(t *testing.T) *journalProcess {
+			t.Helper()
+			return releasing(t, "/out/a", "release", "--releases", "/out/a").journalProcess
+		},
 		"a rule": func(t *testing.T) *journalProcess {
 			t.Helper()
 			return ruleStoreRun(t, "new", "--concern", "go.style", "--strength", "should", "--statement", "Name returns.")
@@ -238,11 +243,16 @@ func TestAListThatFailsToReadIsNotSaidAsANameFound(t *testing.T) {
 			j.p.Config.NamesFile = names
 			j.p.World.Owned = onceUnread{j.p.World.Owned, at, &read}
 			code := j.run()
-			if told := j.told()[before:]; strings.Contains(told, "holds a name on the names list") {
+			told := j.told()[before:]
+			if strings.Contains(told, "holds a name on the names list") {
 				t.Errorf("%s, read %d of the list fails: exit %d:\n%s", name, at, code, told)
 			}
 			if read < at {
 				break
+			}
+			whole := strings.Contains(told, "base.errors.1: A new rule is added.") && strings.Contains(told, "gragas release --releases /out/a --apply")
+			if name == "a release" && !whole && !strings.Contains(told, "the names file could not be read") {
+				t.Errorf("%s, read %d of the list fails: exit %d, and what is left out has no reason:\n%s", name, at, code, told)
 			}
 			failed++
 		}
@@ -317,5 +327,49 @@ func TestAReleaseWhoseNamesListCannotBeReadDoesNotSayAChangeMayBeMade(t *testing
 	}
 	if unwritten == 0 {
 		t.Error("control: no read of the list stops the release")
+	}
+}
+
+// TestAReleaseThatIsNotPlannedDoesNotSayAChangeMayBeMade: with --apply and a
+// list that cannot be read, a release that ends before its folder's write
+// begins says the list alone; one that ends in the write says too that a change
+// may have been made.
+//
+// Risk: a person looks for a half-made release that was never begun, or misses
+// one that was.
+func TestAReleaseThatIsNotPlannedDoesNotSayAChangeMayBeMade(t *testing.T) {
+	t.Parallel()
+	planted := func(r *typedRun, at string) {
+		if err := r.p.World.Writer.Replace(typedRoot, at, []byte("a\n")); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	for name, c := range map[string]struct {
+		spoil func(r *typedRun)
+		from  int // the read of the list that fails first
+		may   bool
+	}{
+		"no plan": {func(r *typedRun) {
+			if err := r.p.World.Writer.Replace(r.root, "rulebook.yaml", []byte("x: 1\n")); err != nil {
+				r.t.Fatal(err)
+			}
+		}, 1, false},
+		"a folder that is not there":   {func(r *typedRun) { r.p.World.Tree = folderGone{r.p.World.Tree, "/out/a", fs.ErrNotExist} }, 2, false},
+		"a folder that is held":        {func(r *typedRun) { r.sc.out.HoldLock(typedRoot, model.RootLock, clock) }, 2, false},
+		"a release that is there":      {func(r *typedRun) { planted(r, "1.2.0/a") }, 2, false},
+		"a write that fails":           {func(r *typedRun) { r.sc.out.WriteFails("1.2.0/bundle.json", errors.New("no room")) }, 2, true},
+		"records that are not planned": {func(*typedRun) {}, 2, true},
+	} {
+		r := releasing(t, "/out/a", "release", "--releases", "/out/a", "--apply")
+		names, read := filepath.Join(t.TempDir(), "names"), 0
+		r.sc.out.SeedOutside(names, "elsewhere\n")
+		r.p.Config.NamesFile = names
+		r.p.World.Owned = unreadFrom{r.p.World.Owned, c.from, &read}
+		c.spoil(r)
+		code := r.run()
+		told := r.told() + r.out.String()
+		if code == exit.Done || !strings.Contains(told, "the names file could not be read") || strings.Contains(told, "may have been made") != c.may {
+			t.Errorf("%s: exit %d, want that a change may have been made: %v\n%s", name, code, c.may, told)
+		}
 	}
 }

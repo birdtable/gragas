@@ -102,7 +102,7 @@ func (g *Git) Bases(ctx context.Context, root model.Root, a, b string) ([]string
 	}
 	var bases []string
 	for line := range strings.Lines(string(out)) {
-		c, err := parseOIDLine([]byte(line))
+		c, err := parseOIDLine(g.cfg.Say, []byte(line))
 		if err != nil {
 			return nil, g.failed("git merge-base printed what it does not print", err)
 		}
@@ -145,7 +145,7 @@ func (g *Git) Files(ctx context.Context, root model.Root, rev string) ([]model.E
 	}
 	out := make([]model.Entry, len(files))
 	for i, f := range files {
-		e, err := entryOf(f)
+		e, err := entryOf(g.cfg.Say, f)
 		if err != nil {
 			return nil, g.failed("git listed what is no file of a tree", err)
 		}
@@ -166,7 +166,7 @@ func (g *Git) Blob(ctx context.Context, root model.Root, rev, path string) ([]by
 	if err != nil {
 		return nil, err
 	}
-	if err := checkPath(path); err != nil {
+	if err := checkPath(g.cfg.Say, path); err != nil {
 		return nil, err
 	}
 	if rev != "" {
@@ -264,7 +264,7 @@ func (g *Git) Blobs(ctx context.Context, root model.Root, rev string, paths []st
 		return nil, err
 	}
 	for _, p := range paths {
-		if err := checkPath(p); err != nil {
+		if err := checkPath(g.cfg.Say, p); err != nil {
 			return nil, err
 		}
 	}
@@ -324,7 +324,7 @@ func (g *Git) Messages(ctx context.Context, root model.Root, base, head string) 
 		return nil, err
 	}
 	for _, s := range []string{base, head} {
-		if _, err := fullName(s); err != nil {
+		if _, err := fullName(g.cfg.Say, s); err != nil {
 			return nil, err
 		}
 	}
@@ -349,8 +349,8 @@ func (g *Git) Messages(ctx context.Context, root model.Root, base, head string) 
 // fullName checks an end of a range on its parsed form: a full object name
 // and nothing else, so a ref name, a short name or an option is refused
 // before anything runs.
-func fullName(s string) (value, error) {
-	v, err := parseOID(s)
+func fullName(say func(string) string, s string) (value, error) {
+	v, err := parseOID(say, s)
 	if err != nil {
 		return value{}, fmt.Errorf("%w: an end of a range is a full object name: %w", errBadRev, err)
 	}
@@ -454,7 +454,7 @@ func (g *Git) tree(ctx context.Context, dir string, rev value) ([]entry, error) 
 	}
 	files := make([]entry, len(listed))
 	for i, e := range listed {
-		if files[i], err = entryOf(e); err != nil {
+		if files[i], err = entryOf(g.cfg.Say, e); err != nil {
 			return nil, g.failed("git ls-tree printed what it does not print", err)
 		}
 	}
@@ -473,7 +473,7 @@ func (g *Git) resolve(ctx context.Context, dir string, rev value) (value, error)
 	if err != nil {
 		return value{}, g.answer("git rev-parse failed", err)
 	}
-	c, err := parseOID(id)
+	c, err := parseOID(g.cfg.Say, id)
 	if err != nil {
 		return value{}, g.failed("git rev-parse printed what it does not print", err)
 	}

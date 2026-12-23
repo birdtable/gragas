@@ -50,6 +50,9 @@ type Engine struct {
 	// a refusal is a *plugin.AnswerError, whose path says where. With Encode
 	// nil or Rules nil, C7 to C13 are not run.
 	Rules func(r plugin.Request, answer []byte, grants []string) error
+	// Say hides what the names list holds in an answer a failure shows,
+	// before it is cut; nil says it as it is. No check is judged by it.
+	Say func(text string) string
 }
 
 // Case is one folder of testdata/cases: its name, <n>-<op>, its request and

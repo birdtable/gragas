@@ -32,7 +32,7 @@ func ciRuns(repo fs.FS, names *format.Names) func(command string) audit.CIRead {
 			file := path.Join(workflowsFolder, e.Name())
 			run := workflowRun(repo, file, command)
 			if run.Fault != "" && out.Fault == "" {
-				out.Fault, out.File = whyShown(names, run.Fault, command), model.Shown(names.Mask(file))
+				out.Fault, out.File = whyShown(names, run.Fault, command), model.Shown(textSaid(names, copyPath(file)))
 			}
 			out.Held = out.Held || run.Held
 			if run.Unread != "" && out.Unread == "" {

@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas prove` hides a login in a cell of the proof grid, and in what it says of an entry, an example and a tool that was not run. Consumer action: none.'
+time: 2026-12-23T15:45:00Z

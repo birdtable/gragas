@@ -328,3 +328,27 @@ type noFolder struct{ port.Tree }
 func (noFolder) Open(dir string) (model.Root, error) {
 	return "", &fs.PathError{Op: "open", Path: dir, Err: fs.ErrNotExist}
 }
+
+// TestARefusedTagSaysNoPartOfAListedName: a file of the release folder that is
+// not read is named with a listed name hidden before its path is cut, and as
+// it is with no list. A list that cannot be read leaves the reason and no word
+// of the folder.
+// Risk: a listed name is shown in part.
+func TestARefusedTagSaysNoPartOfAListedName(t *testing.T) {
+	t.Parallel()
+	hide := func(s string) string { return strings.ReplaceAll(s, "zorb quux", "<name>") }
+	files := tagFolderFiles()
+	files[strings.Repeat("x", 72)+" zorb quux"] = strings.Repeat("y", release.MaxFile+1)
+	unread := func(string) string { return "(not shown: the names list cannot be read)" }
+	for _, c := range []struct {
+		say   func(string) string
+		holds string
+	}{{hide, "<name>"}, {nil, "zorb..."}, {unread, "bytes, over the"}} {
+		w := tagWorld(t, aRepo())
+		w.Seed(tagFolder, files)
+		_, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), coreapi.TagAsk{Root: tagBook, Folder: tagFolder, Say: c.say})
+		if err == nil || !strings.Contains(err.Error(), c.holds) || c.say != nil && strings.Contains(err.Error(), "zorb") || strings.HasPrefix(c.holds, "bytes") && strings.Contains(err.Error(), "xxxx") {
+			t.Errorf("want %q in %v", c.holds, err)
+		}
+	}
+}

@@ -174,7 +174,7 @@ func TestProveDryRunSaysWhetherAnApplyWouldChangeNothing(t *testing.T) {
 func TestProveShowReadsTheLastGrid(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, proveRules(), nil)
-	none, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root)
+	none, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 		t.Fatal(err)
 	}
 	journal := proveRuns(t, pw)
-	got, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root)
+	got, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,12 +196,12 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 	if !reflect.DeepEqual(proveRuns(t, pw), journal) {
 		t.Error("the show journalled")
 	}
-	rows := coreapi.ProofRows(got.Cells, got.Names)
+	rows := coreapi.ProofRows(got.Cells, got.Names, coreapi.SayBeforeCut(nil, ""))
 	if r := rows[0]; r.Rule != "go.errors.1" || !strings.HasPrefix(r.Entry, r.Tool+" source: ") || r.Binding != got.Cells[0].Binding {
 		t.Errorf("the cell's row is %+v, want go.errors.1 named by its entry, the binding kept", r)
 	}
 	gone := "go.errors.9#" + strings.Repeat("ab", 32)
-	if r := coreapi.ProofRows([]model.Cell{{Binding: gone}}, got.Names)[0]; r.Rule != "go.errors.9" || r.Entry != "#abababababab" {
+	if r := coreapi.ProofRows([]model.Cell{{Binding: gone}}, got.Names, coreapi.SayBeforeCut(nil, ""))[0]; r.Rule != "go.errors.9" || r.Entry != "#abababababab" {
 		t.Errorf("a binding the book no longer has is named %q %q, want go.errors.9 #abababababab", r.Rule, r.Entry)
 	}
 }
@@ -224,7 +224,7 @@ func TestProveJudgesItsGridByTheOneClassifier(t *testing.T) {
 	}
 	two := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-a, version: 2.6.0}\n  min_engine: 0.1.0\n"
 	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": two, proveGrid: read(t, first.w, first.root, proveGrid)})
-	got, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root)
+	got, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestProveJudgesItsGridByTheOneClassifier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := proof.Classify(rep.Book, got.Cells)
+	want := proof.Classify(nil, rep.Book, got.Cells)
 	if got.Word != model.Findings || len(got.Findings) != 1 || len(want) != 1 {
 		t.Fatalf("the show is %s with %+v, the classifier %+v; want findings, the one finding of both", got.Word, got.Findings, want)
 	}
@@ -253,7 +253,7 @@ func TestProveShowOfAFolderWithNoRulebookIsErrNoBook(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	root := w.Seed("/empty", map[string]string{"a.txt": "a"})
-	if _, err := coreapi.ProveShow(t.Context(), w.Ports(), root); !errors.Is(err, coreapi.ErrNoBook) {
+	if _, err := coreapi.ProveShow(t.Context(), w.Ports(), root, nil); !errors.Is(err, coreapi.ErrNoBook) {
 		t.Fatalf("err = %v, want ErrNoBook", err)
 	}
 }

@@ -39,12 +39,12 @@ func planDocs(p port.Ports, root model.Root, want docsWanted) (docsPlanned, erro
 	var none docsPlanned
 	last, err := ReadRenderingManifest(p, root)
 	if err != nil {
-		return none, &apply.RefusedError{Reason: err.Error(), Hint: "export into a new folder"}
+		return none, &apply.RefusedError{Reason: err.Error(), Hint: "export into a new folder", Advice: true}
 	}
 	// a manifest that lists nothing is the one that made the folder
 	if last != nil && len(last.Renderings) > 0 && last.Profile != want.profile {
 		return none, &apply.RefusedError{Reason: fmt.Sprintf("the folder holds pages of the profile %q, not of %q", last.Profile, want.profile),
-			Hint: "export into a new folder"}
+			Hint: "export into a new folder", Advice: true}
 	}
 	if err := notWritten(last, want.writes()); err != nil {
 		return none, err
@@ -110,7 +110,7 @@ func notWritten(last *model.RenderingManifest, writes func(string) bool) error {
 	}
 	slices.Sort(strange)
 	return &apply.RefusedError{Reason: "the manifest lists files no export writes: " + strings.Join(strange, ", "),
-		Hint: "export into a new folder"}
+		Hint: "export into a new folder", Advice: true}
 }
 
 // addPages writes each page that differs, and takes it off listed. A file the
@@ -145,7 +145,7 @@ func (d *docsPlanned) addPages(p port.Ports, root model.Root, want docsWanted, l
 	}
 	if len(foreign) > 0 {
 		return &apply.RefusedError{Reason: "the manifest lists no such file, and a page has to go there: " + strings.Join(foreign, ", "),
-			Hint: "move these files away, or export into a new folder"}
+			Hint: "move these files away, or export into a new folder", Advice: true}
 	}
 	return nil
 }
@@ -175,7 +175,7 @@ func docsHeld(p port.Ports, root model.Root, path string) ([]byte, bool, error) 
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, false, nil
 	case errors.Is(err, port.ErrOutside):
-		return nil, false, &apply.RefusedError{Reason: path + " leaves the folder through a link", Hint: "remove the link"}
+		return nil, false, &apply.RefusedError{Reason: path + " leaves the folder through a link", Hint: "remove the link", Advice: true}
 	case err != nil:
 		return nil, false, fmt.Errorf("read %s: %w", path, err)
 	}

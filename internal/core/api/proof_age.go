@@ -74,7 +74,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return nil, nil, fmt.Errorf("the rulebook's folder could not be opened: %w", err)
 	}
-	pairs, err := proof.LoadPairs(p.Tree, p.FileNames, dir, book.Rules)
+	pairs, err := proof.LoadPairs(rep.say, p.Tree, p.FileNames, dir, book.Rules)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load the proof pairs: %w", err)
 	}
@@ -98,8 +98,8 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 		return nil, nil, err
 	}
 	tools, unserved := proveTools(book, served, gen, versions)
-	runnable, _ := withoutUnconfigurable(book, noPreset, nil)
-	jobs, err := proof.Jobs(runnable.Rules, pairs.Pairs, tools)
+	runnable, _ := withoutUnconfigurable(rep.say, book, noPreset, nil)
+	jobs, err := proof.Jobs(rep.say, runnable.Rules, pairs.Pairs, tools)
 	if err != nil {
 		return nil, nil, fmt.Errorf("plan the jobs: %w", err)
 	}
@@ -143,6 +143,12 @@ const (
 	shownUncompared model.Reason = "age not compared"
 )
 
+// notCompared is the reason of a cell whose age was not compared, and why, without
+// a login.
+func notCompared(why string) model.Reason {
+	return shownUncompared + ": " + model.Reason(sayNoLogin(why))
+}
+
 // shownCells is the cells as a listing shows them: a cell proven on other
 // inputs than today's reads as not run, as check reads it, and one whose age
 // could not be compared keeps its result and says so. A comparison that fails
@@ -157,11 +163,11 @@ func shownCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepo
 		switch {
 		case !hasResult(c):
 		case err != nil:
-			out[i].Reason = shownUncompared + ": " + model.Reason(err.Error())
+			out[i].Reason = notCompared(err.Error())
 		case aged.stale[c.Key()]:
 			out[i].Result, out[i].Reason = model.TruthNotRun, shownStale
 		case aged.unknown[c.Key()] != "":
-			out[i].Reason = shownUncompared + ": " + model.Reason(aged.unknown[c.Key()])
+			out[i].Reason = notCompared(aged.unknown[c.Key()])
 		}
 	}
 	return out, nil

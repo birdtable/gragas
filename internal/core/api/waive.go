@@ -75,13 +75,13 @@ func waiveNested(p port.Ports, l project.Loaded, ask model.ChangeAsk, req model.
 	if err != nil {
 		return err
 	}
-	hint := "run gragas waive in " + in.Folder
+	way := advise("run gragas waive in " + in.Folder)
 	if ask.Line != nil {
 		if typed, err := ask.Line(in.Line); err == nil {
-			hint = typed
+			way = toType(typed)
 		}
 	}
-	return &ledgerStop{msg: in.Error(), hint: hint, cause: in}
+	return &ledgerStop{msg: in.Error(), wayOn: way, cause: in}
 }
 
 // planWaive is the plan of w for command, with the suppression lines: nothing to do when an active

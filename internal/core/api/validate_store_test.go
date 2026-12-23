@@ -95,17 +95,18 @@ func TestValidateTablesHandsTheStoreTheFilesThereAreAndNamesARefusal(t *testing.
 }
 
 // TestValidateTablesSaysTheStoresRefusalUnderTheNamesMask: a caller with no
-// CLI above it gets the finding with each listed name hidden.
-// Risk: the store's words, which quote rows, carry a listed name out.
+// CLI above it gets the finding with each listed name and each login
+// hidden.
+// Risk: the store's words, which quote rows, carry a listed name or a login out.
 func TestValidateTablesSaysTheStoresRefusalUnderTheNamesMask(t *testing.T) {
 	t.Parallel()
 	w := porttesting.NewWorld(t)
 	w.SeedOutside("/names", "zorbquux\n")
-	w.SeedStore(porttesting.StoreSeed{Refuses: errors.New("the key zorbquux.go.1 stands twice")})
+	w.SeedStore(porttesting.StoreSeed{Refuses: errors.New("the key zorbquux.go.1 stands twice, by someone:zq12pw@host.example")})
 	root := w.Seed("/book", map[string]string{"rules.jsonl": "{}\n"})
 	got, err := coreapi.ValidateTables(context.Background(), w.Ports(), root, "/names")
-	if err != nil || len(got) != 1 || strings.Contains(got[0].Msg, "zorbquux") || !strings.Contains(got[0].Msg, "<name>.go.1") {
-		t.Errorf("findings %v, err %v; want the name hidden", got, err)
+	if err != nil || len(got) != 1 || strings.Contains(got[0].Msg, "zorbquux") || strings.Contains(got[0].Msg, "zq12pw") || !strings.Contains(got[0].Msg, "<name>.go.1") {
+		t.Errorf("findings %v, err %v; want the name and the login hidden", got, err)
 	}
 }
 
@@ -151,7 +152,7 @@ func TestValidateTablesReadsTheFolderThatHoldsTheRulebookTable(t *testing.T) {
 // table's finding is a path in the rulebook's folder.
 //
 // Risk: the message is masked and the path beside it is not. Planted:
-// maskTableFinding leaves File.
+// saidWhole leaves File.
 func TestValidateTablesSaysNoListedFolderInAFindingsFile(t *testing.T) {
 	t.Parallel()
 	for how, refusal := range map[string]error{

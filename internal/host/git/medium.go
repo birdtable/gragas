@@ -39,7 +39,7 @@ var _ port.Medium = (*Git)(nil)
 // its fetch runs with, and a path's from its git dir, held as a fetch holds
 // it, a work tree's or a bare repository's.
 func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, error) {
-	src, err := parseSource(from)
+	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -52,22 +52,22 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 	}
 	entries, err := os.ReadDir(src.text)
 	if err != nil {
-		return nil, nil, fmt.Errorf("the versions folder %s could not be read: %w", clip([]byte(from)), err)
+		return nil, nil, fmt.Errorf("the versions folder %s could not be read: %w", clip(g.cfg.Say, []byte(from)), err)
 	}
-	versions, notes := folderVersions(entries)
+	versions, notes := folderVersions(g.cfg.Say, entries)
 	slices.SortFunc(versions, versionCompare)
 	return versions, notes, nil
 }
 
 // folderVersions is the versions among the entries of a versions folder, in
 // their order, and one note for each entry that is none.
-func folderVersions(entries []fs.DirEntry) (versions, notes []string) {
+func folderVersions(say func(string) string, entries []fs.DirEntry) (versions, notes []string) {
 	for _, e := range entries {
 		if e.Name() == WithdrawnFile {
 			continue
 		}
-		if _, err := versionOf(value{text: "v" + e.Name()}); err != nil || !e.IsDir() {
-			notes = append(notes, fmt.Sprintf("%q is no version folder (a folder named major.minor.patch) and is left out", clip([]byte(e.Name()))))
+		if _, err := versionOf(say, value{text: "v" + e.Name()}); err != nil || !e.IsDir() {
+			notes = append(notes, fmt.Sprintf("%q is no version folder (a folder named major.minor.patch) and is left out", clip(say, []byte(e.Name()))))
 			continue
 		}
 		versions = append(versions, e.Name())
@@ -89,9 +89,9 @@ func (g *Git) tagVersions(ctx context.Context, src value) ([]string, []string, e
 	}
 	var versions, notes []string
 	for _, name := range names {
-		v, err := versionOf(value{text: name})
+		v, err := versionOf(g.cfg.Say, value{text: name})
 		if err != nil {
-			notes = append(notes, fmt.Sprintf("the tag %q is no version tag (v and major.minor.patch) and is left out", clip([]byte(name))))
+			notes = append(notes, fmt.Sprintf("the tag %q is no version tag (v and major.minor.patch) and is left out", clip(g.cfg.Say, []byte(name))))
 			continue
 		}
 		versions = append(versions, v)
@@ -166,7 +166,7 @@ func (g *Git) isFolder(from string, src value) (bool, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
 		return false, nil
 	}
-	return folderSource(from, src)
+	return folderSource(g.cfg.Say, from, src)
 }
 
 // versionCompare orders two versions versionOf took, by
@@ -185,7 +185,7 @@ func versionCompare(a, b string) int {
 // Release places the version of from and answers it with what the source
 // says: a git tag's commit and message, nothing for a folder.
 func (g *Git) Release(ctx context.Context, from, version string) (model.Placed, error) {
-	tag, err := tagOfVersion(version)
+	tag, err := tagOfVersion(g.cfg.Say, version)
 	if err != nil {
 		return model.Placed{}, err
 	}
@@ -194,7 +194,7 @@ func (g *Git) Release(ctx context.Context, from, version string) (model.Placed, 
 
 // Held answers what Release placed, from the releases cache alone.
 func (g *Git) Held(ctx context.Context, from, version string) (model.Placed, error) {
-	tag, err := tagOfVersion(version)
+	tag, err := tagOfVersion(g.cfg.Say, version)
 	if err != nil {
 		return model.Placed{}, err
 	}
@@ -219,9 +219,9 @@ func (g *Git) heldOf(ctx context.Context, from, tag string, root model.Root) (mo
 }
 
 // tagOfVersion is the tag a version is released under, v and the version.
-func tagOfVersion(version string) (string, error) {
-	if _, err := versionOf(value{text: "v" + version}); err != nil {
-		return "", fmt.Errorf("%q is no version, major.minor.patch", clip([]byte(version)))
+func tagOfVersion(say func(string) string, version string) (string, error) {
+	if _, err := versionOf(say, value{text: "v" + version}); err != nil {
+		return "", fmt.Errorf("%q is no version, major.minor.patch", clip(say, []byte(version)))
 	}
 	return "v" + version, nil
 }
@@ -230,7 +230,7 @@ func tagOfVersion(version string) (string, error) {
 // folder, at the tip of a git source's default branch. A folder is read where
 // it lies and is never Cached.
 func (g *Git) Withdrawn(ctx context.Context, from string) (model.TipFile, error) {
-	src, err := parseSource(from)
+	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
 		return model.TipFile{}, err
 	}

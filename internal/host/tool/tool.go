@@ -108,6 +108,10 @@ type Config struct {
 	// tool, a process a counted run may have left running. It may be called
 	// from more than one run at a time. Nil is not told.
 	Report func(msg string)
+	// Say hides what the names list holds in a held child's line that a
+	// refusal says, before the line is cut; nil says it as it is. What a run
+	// is recorded as (Ran) does not go through it.
+	Say func(text string) string
 	// Mounts are config.Config's Mounts: folders on whose disks a name
 	// mounted nosuid, or noexec without nosuid, is judged by its owners in
 	// place of refused, in every trust walk the adapter makes.

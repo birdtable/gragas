@@ -59,7 +59,7 @@ var errNoChange = errors.New("the path holds what HEAD holds, so there is nothin
 // place whole, so a failure changes nothing in the cache and a tag fetched
 // again is answered as it is.
 func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err error) {
-	src, err := parseSource(from)
+	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
 		return "", err
 	}
@@ -77,7 +77,7 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	if g.cfg.Releases == "" {
 		return "", errors.New("the adapter was made with no releases cache, so nothing can be fetched")
 	}
-	rels, err := parsePath(g.cfg.Releases)
+	rels, err := parsePath(g.cfg.Say, g.cfg.Releases)
 	if err != nil {
 		return "", fmt.Errorf("the releases cache: %w", err)
 	}
@@ -162,7 +162,7 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
 // folder of its commit, or an empty one, is port.ErrNotFetched. Nothing is
 // made or written.
 func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error) {
-	src, err := parseSource(from)
+	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
 		return "", err
 	}
@@ -173,7 +173,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	if g.cfg.Releases == "" {
 		return "", errors.New("the adapter was made with no releases cache, so nothing was fetched into one")
 	}
-	rels, err := parsePath(g.cfg.Releases)
+	rels, err := parsePath(g.cfg.Say, g.cfg.Releases)
 	if err != nil {
 		return "", fmt.Errorf("the releases cache: %w", err)
 	}
@@ -184,7 +184,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	name := hex.EncodeToString(sum[:16])
 	repo := filepath.Join(rels.text, name+".git")
 	if _, err := os.Lstat(filepath.Join(repo, "HEAD")); errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w: no release of %s is in the cache", port.ErrNotFetched, clip([]byte(from)))
+		return "", fmt.Errorf("%w: no release of %s is in the cache", port.ErrNotFetched, clip(g.cfg.Say, []byte(from)))
 	}
 	cache, err := g.openCache(rels.text)
 	if err != nil {
@@ -201,7 +201,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	// read by gitrun, before the first verb that reads objects
 	commit, err := g.cacheResolve(ctx, repo, ref)
 	if _, ok := errors.AsType[*Missing](err); ok {
-		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
+		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
 	}
 	if err != nil {
 		return "", err
@@ -210,7 +210,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	if there, err := g.filled(folder); err != nil {
 		return "", err
 	} else if !there {
-		return "", fmt.Errorf("%w: the tag %s of %s has no folder in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
+		return "", fmt.Errorf("%w: the tag %s of %s has no folder in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
 	}
 	return model.Root(folder), nil
 }
@@ -222,7 +222,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 // no such tag is port.ErrNotFetched. A lightweight tag is answered with
 // Annotated false and no message.
 func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
-	src, err := parseSource(from)
+	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
 		return model.TagInfo{}, err
 	}
@@ -236,14 +236,14 @@ func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, err
 	if _, ok, err := g.cachedFolder(from, src, t); ok || err != nil {
 		return model.TagInfo{Folder: ok}, err
 	}
-	rels, err := parsePath(g.cfg.Releases)
+	rels, err := parsePath(g.cfg.Say, g.cfg.Releases)
 	if err != nil {
 		return model.TagInfo{}, fmt.Errorf("the releases cache: %w", err)
 	}
 	sum := digest.Sum([]byte(src.text))
 	repo := filepath.Join(rels.text, hex.EncodeToString(sum[:16])+".git")
 	if _, err := os.Lstat(filepath.Join(repo, "HEAD")); errors.Is(err, fs.ErrNotExist) {
-		return model.TagInfo{}, fmt.Errorf("%w: no release of %s is in the cache", port.ErrNotFetched, clip([]byte(from)))
+		return model.TagInfo{}, fmt.Errorf("%w: no release of %s is in the cache", port.ErrNotFetched, clip(g.cfg.Say, []byte(from)))
 	}
 	ref, err := parseRev("refs/tags/" + t.text)
 	if err != nil {
@@ -251,7 +251,7 @@ func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, err
 	}
 	commit, err := g.cacheResolve(ctx, repo, ref)
 	if _, ok := errors.AsType[*Missing](err); ok {
-		return model.TagInfo{}, fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip([]byte(from)))
+		return model.TagInfo{}, fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
 	}
 	if err != nil {
 		return model.TagInfo{}, err
@@ -296,7 +296,7 @@ func (g *Git) Sum(ctx context.Context, root model.Root) (string, error) {
 // form a model.Root has on every system, turned to this system's own
 // (filepath.FromSlash) and then held to an absolute, clean path.
 func (g *Git) SumFiles(_ context.Context, root model.Root) (sum model.TreeSum, err error) {
-	dir, err := parsePath(filepath.FromSlash(string(root)))
+	dir, err := parsePath(g.cfg.Say, filepath.FromSlash(string(root)))
 	if err != nil {
 		return model.TreeSum{}, err
 	}
@@ -324,14 +324,14 @@ func (g *Git) SumFiles(_ context.Context, root model.Root) (sum model.TreeSum, e
 // its tags are left, so a later Fetch places the files again. Config.LetGo is
 // told of the folder first, whether it is there or gone.
 func (g *Git) Discard(_ context.Context, root model.Root) error {
-	dir, err := parsePath(filepath.FromSlash(string(root)))
+	dir, err := parsePath(g.cfg.Say, filepath.FromSlash(string(root)))
 	if err != nil {
 		return err
 	}
 	if g.cfg.Releases == "" {
 		return errors.New("the adapter was made with no releases cache, so nothing can be discarded from one")
 	}
-	rels, err := parsePath(g.cfg.Releases)
+	rels, err := parsePath(g.cfg.Say, g.cfg.Releases)
 	if err != nil {
 		return fmt.Errorf("the releases cache: %w", err)
 	}
@@ -406,17 +406,17 @@ func lowerHex(s string) bool {
 // is refused as the pin refuses it. Anything else, a transport helper's <name>::, http://, file://,
 // a relative path or host:path, is refused, and quoted only when it may be
 // shown (model.SecretFault).
-func parseSource(from string) (value, error) {
+func parseSource(say func(string) string, from string) (value, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
-		return parseURL(from)
+		return parseURL(say, from)
 	}
-	v, err := parsePath(filepath.FromSlash(from))
+	v, err := parsePath(say, filepath.FromSlash(from))
 	if err != nil || strings.Contains(from, "::") || !slashClean(filepath.ToSlash(from)) {
 		const takes = "a release is fetched from an absolute path on this machine or an https:// or ssh:// URL"
 		if fault := model.SecretFault(from); fault != "" {
 			return value{}, fmt.Errorf("%s: %s", takes, notShown(fault))
 		}
-		return value{}, fmt.Errorf("%s, and %q is none", takes, clip([]byte(from)))
+		return value{}, fmt.Errorf("%s, and %q is none", takes, clip(say, []byte(from)))
 	}
 	return v, nil
 }
@@ -436,7 +436,7 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 		if err != nil {
 			return verb{}, nil, err
 		}
-		held, err := parsePath(gitDir)
+		held, err := parsePath(g.cfg.Say, gitDir)
 		if err != nil {
 			return verb{}, nil, fmt.Errorf("the git dir of the source: %w", err)
 		}
@@ -452,7 +452,7 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 		if err != nil {
 			return verb{}, nil, err
 		}
-		line, err := helperLine(helper)
+		line, err := helperLine(g.cfg.Say, helper)
 		if err != nil {
 			return verb{}, nil, credentialHelper().refused(err.Error())
 		}
@@ -471,7 +471,7 @@ func (g *Git) transport(ctx context.Context, src value) (verb, []value, error) {
 	if err != nil {
 		return verb{}, nil, err
 	}
-	line, err := sshLine(ssh, kh)
+	line, err := sshLine(g.cfg.Say, ssh, kh)
 	if err != nil {
 		return verb{}, nil, s.refused(err.Error())
 	}
@@ -500,7 +500,7 @@ func (g *Git) listing(ctx context.Context, src value) (gitrun.Transport, error) 
 			if err != nil {
 				return gitrun.Transport{}, err
 			}
-			line, err := helperLine(helper)
+			line, err := helperLine(g.cfg.Say, helper)
 			if err != nil {
 				return gitrun.Transport{}, credentialHelper().refused(err.Error())
 			}
@@ -517,7 +517,7 @@ func (g *Git) listing(ctx context.Context, src value) (gitrun.Transport, error) 
 	if err != nil {
 		return gitrun.Transport{}, err
 	}
-	line, err := sshLine(ssh, kh)
+	line, err := sshLine(g.cfg.Say, ssh, kh)
 	if err != nil {
 		return gitrun.Transport{}, s.refused(err.Error())
 	}
@@ -532,7 +532,7 @@ func (g *Git) caValues() ([]value, error) {
 	if ca == "" {
 		return nil, nil
 	}
-	v, err := parsePath(ca)
+	v, err := parsePath(g.cfg.Say, ca)
 	if err != nil {
 		return nil, fmt.Errorf("the test's CA: %w", err)
 	}
@@ -549,7 +549,7 @@ func (g *Git) shellPath(ctx context.Context, s subject, set string) (string, err
 	if err != nil {
 		return "", err
 	}
-	if _, err := quoted(path); err != nil {
+	if _, err := quoted(g.cfg.Say, path); err != nil {
 		return "", s.refused(s.setting + " resolves to " + strconv.Quote(path) + ", which holds a single quote or a control character, and git hands it to its shell")
 	}
 	return path, nil
@@ -618,7 +618,7 @@ func (g *Git) cacheResolve(ctx context.Context, repo string, ref value) (value, 
 	if err != nil {
 		return value{}, g.answer("git rev-parse of the releases cache failed", err)
 	}
-	c, err := parseOIDLine(out)
+	c, err := parseOIDLine(g.cfg.Say, out)
 	if err != nil {
 		return value{}, g.failed("git rev-parse printed what it does not print", err)
 	}
@@ -632,7 +632,7 @@ func (g *Git) cacheTree(ctx context.Context, repo string, commit value) ([]entry
 	if err != nil {
 		return nil, g.answer("git ls-tree of the releases cache failed", err)
 	}
-	files, err := parseTree(out)
+	files, err := parseTree(g.cfg.Say, out)
 	if err != nil {
 		return nil, g.failed("git ls-tree printed what it does not print", err)
 	}
@@ -782,9 +782,9 @@ func newWork(mounts []string, parent string, apart ...string) (_ work, err error
 	if err != nil {
 		return work{}, errors.Join(fmt.Errorf("open the work folder: %w", err), remove())
 	}
-	hooks, herr := parsePath(filepath.Join(dir, "hooks"))
-	home, merr := parsePath(filepath.Join(dir, "home"))
-	index, ierr := parsePath(filepath.Join(dir, "index"))
+	hooks, herr := parsePath(nil, filepath.Join(dir, "hooks"))
+	home, merr := parsePath(nil, filepath.Join(dir, "home"))
+	index, ierr := parsePath(nil, filepath.Join(dir, "index"))
 	err = errors.Join(herr, merr, ierr)
 	if err == nil {
 		err = errors.Join(private(root, "hooks"), private(root, "home"))
@@ -879,7 +879,7 @@ func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, messa
 		return "", errors.New("a commit names at least one path")
 	}
 	for i, p := range paths {
-		if err := checkPath(p); err != nil {
+		if err := checkPath(g.cfg.Say, p); err != nil {
 			return "", err
 		}
 		if slices.Contains(paths[:i], p) {
@@ -946,7 +946,7 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 	if err != nil {
 		return "", g.answer("git write-tree failed", err)
 	}
-	tree, err := parseOIDLine(out)
+	tree, err := parseOIDLine(g.cfg.Say, out)
 	if err != nil {
 		return "", g.failed("git write-tree printed what it does not print", err)
 	}
@@ -955,7 +955,7 @@ func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, chan
 	if err != nil {
 		return "", g.answer("git commit-tree failed", err)
 	}
-	commit, err := parseOIDLine(out)
+	commit, err := parseOIDLine(g.cfg.Say, out)
 	if err != nil {
 		return "", g.failed("git commit-tree printed what it does not print", err)
 	}
@@ -1272,9 +1272,9 @@ func (g *Git) hash(ctx context.Context, dir string, w work, data []byte, width i
 	if err != nil {
 		return value{}, g.answer("git hash-object failed", err)
 	}
-	oid, err := parseOIDLine(o)
+	oid, err := parseOIDLine(g.cfg.Say, o)
 	if err != nil || len(oid.text) != width {
-		return value{}, g.failed("git hash-object printed what it does not print", errors.Join(err, fmt.Errorf("%q", clip(o))))
+		return value{}, g.failed("git hash-object printed what it does not print", errors.Join(err, fmt.Errorf("%q", clip(g.cfg.Say, o))))
 	}
 	return oid, nil
 }
@@ -1297,7 +1297,7 @@ func (g *Git) fileMode(ctx context.Context, dir string, w work) (bool, error) {
 	case "false\n":
 		return false, nil
 	}
-	return false, g.failed("git config printed what it does not print", fmt.Errorf("%q", clip(out)))
+	return false, g.failed("git config printed what it does not print", fmt.Errorf("%q", clip(g.cfg.Say, out)))
 }
 
 // readNamed reads the regular file at the slash path p in root, and answers

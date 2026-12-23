@@ -106,3 +106,45 @@ func TestAWiringLineTheMaskWouldChangeIsNotGiven(t *testing.T) {
 		}
 	}
 }
+
+// listAfter is an owner's files where the names list is the first of lists at
+// its first read, the next at the next, and the last from then on.
+type listAfter struct {
+	port.Owned
+	lists []string
+	reads *int
+}
+
+func (l listAfter) ReadOwned(string) ([]byte, error) {
+	*l.reads++
+	return []byte(l.lists[min(*l.reads, len(l.lists))-1]), nil
+}
+
+// TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList: the lines to add are held
+// back by the list they are then said under, also where the list changes while
+// the command runs.
+//
+// Risk: a line passes the list as it was and is said with <name> in it, which a
+// person adds to a project and which does nothing.
+func TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList(t *testing.T) {
+	t.Parallel()
+	const held = "comes whole when the command runs without that list"
+	for what, c := range map[string]struct {
+		lists []string
+		holds bool
+	}{
+		"a name listed after the first read":    {[]string{"elsewhere\n", "\\bcheck\\b\n"}, false},
+		"a name taken out after the first read": {[]string{"\\bcheck\\b\n", "elsewhere\n"}, true},
+	} {
+		j := newJournal(t, nil, "check")
+		reads := 0
+		j.p.World.Owned = listAfter{j.p.World.Owned, c.lists, &reads}
+		j.p.Config.NamesFile = namesAt()
+		s := &session{p: j.p}
+		s.sayProjectWiring(wiringOfTheGolden(t))
+		said := j.sc.output()
+		if reads != 1 || strings.Contains(said, held) != c.holds || strings.Contains(said, "gragas <name>") || !strings.Contains(said, "Add these to the project") {
+			t.Errorf("%s: %d reads:\n%s", what, reads, said)
+		}
+	}
+}

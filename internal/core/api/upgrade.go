@@ -9,7 +9,6 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"time"
 
@@ -38,10 +37,11 @@ type UpgradeAsk struct {
 var ErrNothingToUpgrade = errors.New("nothing to upgrade")
 
 // upgradeStop is a project an upgrade will not plan for: the word it ends on,
-// what it found, and the line to type.
+// what it found, and what to do.
 type upgradeStop struct {
-	word      model.Word
-	msg, hint string
+	word model.Word
+	msg  string
+	wayOn
 	// cause is what errors.Is finds in the stop, nil for none.
 	cause error
 }
@@ -135,7 +135,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 // that is not ready says so, and any other error is itself.
 func upgradePlanError(err error) error {
 	if stop, ok := errors.AsType[*upgradeStop](err); ok && stop.word == model.NotReady {
-		return &apply.NotReadyError{Reason: stop.msg, Hint: stop.hint}
+		return &apply.NotReadyError{Reason: stop.msg, Hint: stop.hint, Advice: stop.advice}
 	}
 	return err
 }
@@ -145,24 +145,20 @@ func upgradePlanError(err error) error {
 func upgradeEnding(err error) (*model.Refusal, bool, error) {
 	stop, ok := errors.AsType[*upgradeStop](err)
 	if ref, refused := errors.AsType[*apply.RefusedError](err); refused {
-		stop, ok = &upgradeStop{word: model.Refused, msg: ref.Reason, hint: ref.Hint}, true
+		stop, ok = &upgradeStop{word: model.Refused, msg: ref.Reason, wayOn: wayOn{ref.Hint, ref.Advice}}, true
 	}
 	if nr, notReady := errors.AsType[*apply.NotReadyError](err); notReady {
-		stop, ok = &upgradeStop{word: model.NotReady, msg: nr.Reason, hint: nr.Hint}, true
+		stop, ok = &upgradeStop{word: model.NotReady, msg: nr.Reason, wayOn: wayOn{nr.Hint, nr.Advice}}, true
 	}
 	if !ok {
 		return nil, false, err
 	}
 	// A harness file's refusal may name no line, so status is the hint.
-	hint := stop.hint
-	if hint == "" {
-		hint = statusLine
+	way := stop.wayOn
+	if way.hint == "" {
+		way = toType(statusLine)
 	}
-	r, nerr := model.NewRefusal(stop.word, stop.msg, nil, hint)
-	if nerr != nil {
-		nerr = fmt.Errorf("make the refusal: %w", nerr)
-	}
-	return &r, true, nerr
+	return way.refusal(stop.word, stop.msg)
 }
 
 // readUpgrade is what readMove reads. Where it stops on what init would cure, in
@@ -206,7 +202,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 		return upgrading{}, err
 	}
 	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {
-		return upgrading{}, refusedUpgrade(carryOver(old, besidePin(l, pask.Files.Waivers)), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
+		return upgrading{}, refusedUpgrade(advise(carryOver(old, besidePin(l, pask.Files.Waivers))), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
 	}
 	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, said: said, say: say}
 	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}, waivers: rec.Waivers}

@@ -45,7 +45,7 @@ func jobsTree() ([]model.Rule, []proof.Pair, []proof.Tool) {
 func TestJobsHoldEveryBindingOfAToolWithItsPair(t *testing.T) {
 	t.Parallel()
 	rules, pairs, tools := jobsTree()
-	jobs, err := proof.Jobs(rules, pairs, tools)
+	jobs, err := proof.Jobs(nil, rules, pairs, tools)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestJobsHoldEveryBindingOfAToolWithItsPair(t *testing.T) {
 func TestJobsAreTheSameWhateverOrderTheTreeIsReadIn(t *testing.T) {
 	t.Parallel()
 	rules, pairs, tools := jobsTree()
-	want, err := proof.Jobs(rules, pairs, tools)
+	want, err := proof.Jobs(nil, rules, pairs, tools)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestJobsAreTheSameWhateverOrderTheTreeIsReadIn(t *testing.T) {
 		shuffle(r, rs)
 		shuffle(r, ps)
 		shuffle(r, ts)
-		got, err := proof.Jobs(rs, ps, ts)
+		got, err := proof.Jobs(nil, rs, ps, ts)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +148,7 @@ func TestABindingWhosePairDidNotLoadIsInNoJob(t *testing.T) {
 		}
 		return out
 	}
-	jobs, err := proof.Jobs(rules, nil, []proof.Tool{{Name: "lint", Version: "1.0.0"}})
+	jobs, err := proof.Jobs(nil, rules, nil, []proof.Tool{{Name: "lint", Version: "1.0.0"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestABindingWhosePairDidNotLoadIsInNoJob(t *testing.T) {
 	// control: the pair loaded, the placed binding is held with it; the
 	// numberless one still names no pair, so it stays out
 	pair := proof.Pair{Rule: "go.a.1", Number: 4, Digest: "sha256:a4"}
-	jobs, err = proof.Jobs(rules, []proof.Pair{pair}, []proof.Tool{{Name: "lint", Version: "1.0.0"}})
+	jobs, err = proof.Jobs(nil, rules, []proof.Pair{pair}, []proof.Tool{{Name: "lint", Version: "1.0.0"}})
 	if err != nil || len(jobs) != 1 || !slices.Equal(keys(jobs[0]), []string{"placed", "review", "pathless"}) || jobs[0].Cases[0].Pair.Digest != pair.Digest {
 		t.Fatalf("with the pair loaded, jobs = %+v, %v; want placed, review and pathless, the placed one with its pair", jobs, err)
 	}
@@ -169,10 +169,10 @@ func TestABindingWhosePairDidNotLoadIsInNoJob(t *testing.T) {
 func TestAToolVersionGivenTwiceIsRefused(t *testing.T) {
 	t.Parallel()
 	rules, pairs, tools := jobsTree()
-	if _, err := proof.Jobs(rules, pairs, append(tools, proof.Tool{Name: "vet", Version: "0.9.0", Adapter: "2.0.0"})); !errors.Is(err, proof.ErrToolTwice) {
+	if _, err := proof.Jobs(nil, rules, pairs, append(tools, proof.Tool{Name: "vet", Version: "0.9.0", Adapter: "2.0.0"})); !errors.Is(err, proof.ErrToolTwice) {
 		t.Errorf("a second vet 0.9.0 = %v, want ErrToolTwice", err)
 	}
-	if _, err := proof.Jobs(rules, pairs, append(tools, proof.Tool{Name: "vet", Version: "0.9.1"})); err != nil {
+	if _, err := proof.Jobs(nil, rules, pairs, append(tools, proof.Tool{Name: "vet", Version: "0.9.1"})); err != nil {
 		t.Errorf("vet 0.9.1 beside 0.9.0 = %v, want none", err)
 	}
 }

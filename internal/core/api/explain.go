@@ -47,8 +47,8 @@ type listing struct {
 // standing is derived from the empty grid, as for a rulebook that has proved
 // nothing. The grid is read only once the folder holds a rulebook with no
 // findings, so a folder with none is refused as before.
-func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid bool, contracts port.Schema) (listing, error) {
-	in, err := readBook(ctx, p, root)
+func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid bool, contracts port.Schema, say proof.Say) (listing, error) {
+	in, err := readBook(ctx, p, root, say)
 	if err != nil {
 		return listing{}, err
 	}
@@ -116,6 +116,8 @@ type ExplainAsk struct {
 	// proof grid is read by. A nil Contracts refuses a rulebook that holds a
 	// grid, and reads one that holds none as the empty grid.
 	Contracts port.Schema
+	// Say is the run's SayBeforeCut, as ProveAsk's.
+	Say func(string) string
 }
 
 // ExplainRule is what the rulebook at root says of the rule asked for, by id
@@ -129,7 +131,7 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
-	l, err := rulebookHere(ctx, p, root, true, ask.Contracts)
+	l, err := rulebookHere(ctx, p, root, true, ask.Contracts, ask.Say)
 	if err != nil {
 		return model.Explained{}, err
 	}
@@ -137,7 +139,7 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 	if !ok {
 		return model.Explained{}, &UnknownRule{Asked: asked}
 	}
-	return withDemotions(l.book, withCells(l, out), ask.Words), nil
+	return explainedSaid(withDemotions(l.book, withCells(l, out), ask.Words)), nil
 }
 
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
@@ -149,11 +151,11 @@ func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key 
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
-	l, err := rulebookHere(ctx, p, root, true, ask.Contracts)
+	l, err := rulebookHere(ctx, p, root, true, ask.Contracts, ask.Say)
 	if err != nil {
 		return model.Explained{}, err
 	}
-	return withDemotions(l.book, withCells(l, link.ExplainEntry(l.book, l.grid, l.held, l.shipped, tool, key)), ask.Words), nil
+	return explainedSaid(withDemotions(l.book, withCells(l, link.ExplainEntry(l.book, l.grid, l.held, l.shipped, tool, key)), ask.Words)), nil
 }
 
 // withCells gives each binding of e the grid's cells of it and the tested

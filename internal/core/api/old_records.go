@@ -18,8 +18,11 @@ import (
 )
 
 // unreadRecord is a ledger command refused because an old record file is
-// there: msg names it, hint says how to carry it over.
-type unreadRecord struct{ msg, hint string }
+// there: msg names it, and wayOn says how to carry it over.
+type unreadRecord struct {
+	msg string
+	wayOn
+}
 
 func (e *unreadRecord) Error() string { return e.msg }
 

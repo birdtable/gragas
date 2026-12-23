@@ -37,14 +37,14 @@ func OpenCache(g *Git, dir string) error {
 // FolderVersions is folderVersions, for an entry whose name not every system
 // lets a folder have.
 func FolderVersions(entries []fs.DirEntry) (versions, notes []string) {
-	return folderVersions(entries)
+	return folderVersions(nil, entries)
 }
 
 // CommitOn is Commit of paths in root as though HEAD were head when it was
 // read, so a test can move HEAD between the read and the update.
 func CommitOn(ctx context.Context, g *Git, root model.Root, head string, paths []string, message string) (_ string, err error) {
 	dir := string(root)
-	h, err := parseOID(head)
+	h, err := parseOID(nil, head)
 	if err != nil {
 		return "", err
 	}

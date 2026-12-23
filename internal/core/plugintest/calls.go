@@ -154,7 +154,7 @@ func (j *judged) run(ctx context.Context, e Engine, raw Raw, c Case, grants []st
 	}
 	j.rules(e, r, c, out, grants)
 	j.reached[10]++
-	if why := differ(out, c.Response); why != "" {
+	if why := differ(e.Say, out, c.Response); why != "" {
 		j.fail(10, c, "%s", why)
 	}
 	j.reached[11]++
@@ -262,7 +262,7 @@ func canonical(doc []byte) ([]byte, error) {
 
 // differ is C10: "" when out equals saved, response.json, in canonical form,
 // and what differs otherwise.
-func differ(out, saved []byte) string {
+func differ(say func(string) string, out, saved []byte) string {
 	want, err := canonical(saved)
 	if err != nil {
 		return "response.json is not one JSON document: " + err.Error()
@@ -272,7 +272,11 @@ func differ(out, saved []byte) string {
 		return "stdout is not one JSON document: " + err.Error()
 	}
 	if string(got) != string(want) {
-		return fmt.Sprintf("the answer is not response.json in canonical form: it answered %s", plugin.Shown(clip(string(got))))
+		text := string(got)
+		if say != nil {
+			text = say(text)
+		}
+		return fmt.Sprintf("the answer is not response.json in canonical form: it answered %s", plugin.Shown(clip(text)))
 	}
 	return ""
 }

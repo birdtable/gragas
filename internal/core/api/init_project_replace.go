@@ -158,8 +158,12 @@ func (f ProjectInit) held(inputs []model.Input, targets []model.Target) (bool, e
 }
 
 // replacedLines says which pin goes, and why it may.
-func replacedLines(old *model.Pin) []string {
-	was := fmt.Sprintf("the pin it replaces: %s %s from %s, its parts %s", old.Rulebook, old.Version, release.Shown(old.Source), strings.Join(old.Parts(), ", "))
+func replacedLines(old *model.Pin, say func(string) string) []string {
+	source := old.Source
+	if say != nil {
+		source = say(source)
+	}
+	was := fmt.Sprintf("the pin it replaces: %s %s from %s, its parts %s", old.Rulebook, old.Version, release.Shown(source), strings.Join(old.Parts(), ", "))
 	if kinds := old.Kinds(); len(kinds) > 0 {
 		was += ", its kinds " + strings.Join(kinds, ", ")
 	}

@@ -14,7 +14,7 @@ import (
 // its rule's line: check in a rulebook lists them, and prove ends on them.
 // stale are the cells whose inputs are not today's (agedCells).
 func proofJudged(rep BookReport, cells []model.Cell, stale map[model.CellKey]bool, noPreset map[string]bool) []model.GateFinding {
-	found := proof.ClassifyAged(rep.Book, cells, stale, noPreset)
+	found := proof.ClassifyAged(rep.say, rep.Book, cells, stale, noPreset)
 	for i, f := range found {
 		if at, ok := rep.sites[f.Entity]; ok {
 			found[i].File, found[i].Line = at.File, at.Line
@@ -37,14 +37,14 @@ func proveWord(rep BookReport, cells []model.Cell, noPreset map[string]bool) (mo
 // withoutUnconfigurable is book without the bindings prove cannot configure,
 // those of a tool of noPreset that need a config, so that none has a case or
 // keeps a cell; said names each of the chosen rules', with why.
-func withoutUnconfigurable(book model.Book, noPreset map[string]bool, chosen map[model.RuleID]bool) (runnable model.Book, said []string) {
+func withoutUnconfigurable(say proof.Say, book model.Book, noPreset map[string]bool, chosen map[model.RuleID]bool) (runnable model.Book, said []string) {
 	runnable = book
 	runnable.Rules = slices.Clone(book.Rules)
 	for i, r := range runnable.Rules {
 		runnable.Rules[i].Bindings = slices.DeleteFunc(slices.Clone(r.Bindings), func(b model.Binding) bool {
 			cannot := b.Rung < model.MaxRung && noPreset[b.Tool] && proof.NeedsConfig(b)
 			if cannot && (chosen == nil || chosen[r.ID]) {
-				said = append(said, fmt.Sprintf("%s (%s %s): %s", r.ID, b.Tool, b.Key, proof.NoConfigSays(b.Tool)))
+				said = append(said, fmt.Sprintf("%s (%s %s): %s", r.ID, b.Tool, b.Key, proof.NoConfigSays(say, b.Tool)))
 			}
 			return cannot
 		})

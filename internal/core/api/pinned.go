@@ -25,6 +25,9 @@ type pinned struct {
 	// sum is the walk this run already made of the release's copy, the zero
 	// value for none (release.Want.Sum).
 	sum model.TreeSum
+	// say is Releases.Say, carried so that every message of this pin's release
+	// hides what the names list holds before it cuts a word.
+	say func(word string) string
 }
 
 func (p pinned) name() string { return p.rulebook + " " + p.version }
@@ -40,7 +43,7 @@ func (p pinned) want() release.Want {
 	if p.role == "previous release" {
 		name = "" // the rulebook's own name is not known to the pin
 	}
-	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit, Sum: p.sum, NeedHash: p.role != "project" && p.role != "previous release"}
+	return release.Want{Source: source, Version: p.version, ContentHash: p.hash, Field: p.field, Name: name, Commit: p.commit, Sum: p.sum, Say: p.say, NeedHash: p.role != "project" && p.role != "previous release"}
 }
 
 // lockCommit is the commit lock holds the tag of the release l pins at, ""
@@ -77,7 +80,13 @@ func (p pinned) notFetched(why, next string, err error) *ParentError {
 // or from the bundle's own digest, and anything else says err.
 func (p pinned) unread(err error, next string) *ParentError {
 	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return p.notFetched(fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg), next, err)
+		msg := r.Msg
+		if p.say != nil {
+			if said, whole := r.Masked(p.say); whole {
+				msg = said
+			}
+		}
+		return p.notFetched(fmt.Sprintf("refused (%s): %s", r.Cause, msg), next, err)
 	}
 	return p.notFetched(err.Error(), next, err)
 }

@@ -45,11 +45,11 @@ func documentPlace(tree port.Tree, file string) string {
 	if err != nil {
 		place = last
 	}
-	if !holdsLogin(file) && !holdsLogin(place) {
+	if !saysLogin(file) && !saysLogin(place) {
 		return place
 	}
 	// A password may hold a slash, and its end is then in the last name.
-	if holdsLogin(last) || strings.Contains(last, "@") {
+	if saysLogin(last) || strings.Contains(last, "@") {
 		return notShown
 	}
 	return last

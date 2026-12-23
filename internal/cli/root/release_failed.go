@@ -12,7 +12,7 @@ import (
 // under the names list.
 func (s *session) releaseFailed(err error) int {
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
-		return s.end(s.apart(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: true}))
+		return s.end(s.apart(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()}))
 	}
 	if errors.Is(err, coreapi.ErrFolderBusy) {
 		return s.end(s.apart(ending{word: model.Busy, what: err.Error(), next: "let it finish, then run this again", prose: true}))

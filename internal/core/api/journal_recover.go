@@ -29,24 +29,27 @@ type (
 const RecoverSchema = 1
 
 // JournalRecover rolls back every open record of root, under the root lock.
-// An open record that cannot be rolled back ends failed and stays open.
+// An open record that cannot be rolled back ends failed and stays open. A
+// folder named like a login is hidden in Observed and Why. Hint is this
+// command's own words, and Steps go to the ending alone, which gives a line to
+// type whole or not at all.
 func JournalRecover(ctx context.Context, ports port.Ports, root model.Root, ask RecoverAsk) (Recovery, error) {
 	out := apply.Run(ctx, ports, root, apply.Spec{
-		Command: "gragas journal recover --apply", Engine: ask.Engine, Run: ask.Run,
+		Command: "gragas journal recover --apply", Engine: ask.Engine, Run: ask.Run, Said: saidCommand,
 		Plan:   func(context.Context) (model.Plan, error) { return model.Plan{}, nil },
 		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
 	})
 	got := Recovery{Schema: RecoverSchema, Word: out.Word, Run: out.Run, Recovered: []Recovered{}}
 	for _, r := range out.Recovered {
-		got.Recovered = append(got.Recovered, Recovered{Run: r.Run, Command: r.Command})
+		got.Recovered = append(got.Recovered, Recovered{Run: r.Run, Command: saidCommand(r.Command)})
 	}
 	if out.Refusal != nil {
-		got.Observed, got.Hint = out.Refusal.Observed(), out.Refusal.Hint()
+		got.Observed, got.Hint = sayNoLogin(out.Refusal.Observed()), out.Refusal.Hint()
 	}
 	if out.Failure != nil {
 		got.Why = string(out.Failure.Kind())
 		if out.Cause != nil {
-			got.Why += ": " + out.Cause.Error()
+			got.Why += ": " + sayNoLogin(out.Cause.Error())
 			got.Steps = model.StepsOf(out.Cause)
 		}
 	}

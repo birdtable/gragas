@@ -166,7 +166,9 @@ func refuse(c Cause, format string, args ...any) *Refused {
 // notBuilt refuses a release that does not show it was made with gragas
 // release: what was seen, then MadeFirst.
 func notBuilt(c Cause, format string, args ...any) *Refused {
-	return &Refused{Cause: c, Msg: fmt.Sprintf(format, args...) + ": " + MadeFirst, NotBuilt: true}
+	r := refuse(c, format+": "+MadeFirst, args...)
+	r.NotBuilt = true
+	return r
 }
 
 // notStated is notBuilt for a tag that states no fingerprint. Its tree may be
@@ -174,7 +176,9 @@ func notBuilt(c Cause, format string, args ...any) *Refused {
 // the hash from the owner.
 func notStated(c Cause, format string, args ...any) *Refused {
 	r := notBuilt(c, format, args...)
-	r.Msg += "; --content-hash is for somebody who knows that this one was built and has its hash from the owner"
+	const hashFlag = "; --content-hash is for somebody who knows that this one was built and has its hash from the owner"
+	r.Msg += hashFlag
+	r.format += hashFlag
 	return r
 }
 

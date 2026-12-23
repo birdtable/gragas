@@ -173,7 +173,7 @@ func maskedRefusal(owned port.Owned, namesFile string, err error) error {
 	if unread != nil {
 		return unread
 	}
-	return saidBeneath(out, names)
+	return saidBeneath(out, memberSay(names))
 }
 
 // maskedWords is err with its quoting refusals and its own words masked.

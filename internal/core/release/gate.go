@@ -38,6 +38,12 @@ type GateIn struct {
 	// since the merge base holds the branch to the restart.
 	TipRef     string
 	TipHistory []byte
+	// Said is a kept command as a fix tells a person to type it, or the words
+	// that stand for one that is not shown; nil says each as it is kept.
+	Said func(command string) string
+	// Say is a file's free text as a finding may say it, asked of the whole
+	// text; nil says it as it stands.
+	Say func(text string) string
 	// Releases are the rulebook's releases, each with the digests of the
 	// entries its history.jsonl holds.
 	Releases []Release
@@ -51,6 +57,14 @@ type GateIn struct {
 	// of a kind of model.LinkKinds. The caller has the link make them;
 	// lifecycle only lists them, in their kinds' place.
 	Link []model.GateFinding
+}
+
+// text is s as Say gives it.
+func (in GateIn) text(s string) string {
+	if in.Say == nil {
+		return s
+	}
+	return in.Say(s)
 }
 
 // Release is one release of the rulebook and the entries it shipped with.

@@ -59,7 +59,7 @@ func readDocs(ctx context.Context, p port.Ports, ask docsAsk) (want docsWanted, 
 		return docsWanted{}, nil, maskErr(src.names, err)
 	}
 	if len(refused) > 0 {
-		return docsWanted{}, nil, docsNotReady("%s", src.names.Mask(refused[0].Msg))
+		return docsWanted{}, nil, docsNotReady("%s", textSaid(src.names, refused[0].Msg))
 	}
 	chapters, err := chapterPages(p.Assets)
 	if err != nil {
@@ -91,7 +91,7 @@ func writeDocs(ctx context.Context, p port.Ports, ask docsAsk, want docsWanted) 
 	var cur docsPlanned
 	journal, base := docsJournal(ask, root)
 	out := apply.Run(ctx, p, journal, apply.Spec{
-		Command: "gragas docs", Engine: ask.Engine, Run: ask.Run, Line: ask.line,
+		Command: "gragas docs", Engine: ask.Engine, Run: ask.Run, Line: ask.line, Said: saidCommand,
 		Scope: []string{path.Join(base, "**")},
 		Plan: func(context.Context) (model.Plan, error) {
 			made, err := planDocs(p, root, want)

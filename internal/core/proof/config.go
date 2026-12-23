@@ -11,6 +11,6 @@ func NeedsConfig(b model.Binding) bool {
 
 // NoConfigSays is why a binding of tool that NeedsConfig is not run, where the
 // tool's plugin writes no preset: prove and check say it in these words.
-func NoConfigSays(tool string) string {
-	return "not run: the plugin of " + clip(tool) + " writes no preset, and only a config says the binding's value, options or severity off"
+func NoConfigSays(say Say, tool string) string {
+	return "not run: the plugin of " + clip(say, tool) + " writes no preset, and only a config says the binding's value, options or severity off"
 }

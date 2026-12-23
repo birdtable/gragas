@@ -60,11 +60,15 @@ type planRun struct {
 
 // plan runs pr's change through the form of internal/cli/run and returns the
 // exit code. A names list that cannot be read ends the run not ready before
-// the plan is made, given --apply too: no plan could be drawn under it.
+// the plan is made, given --apply too: no plan could be drawn under it. So does a
+// line said before the plan that was withheld: nothing is written after it.
 func (s *session) plan(ctx context.Context, pr planRun) int {
 	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
 	if unread != nil {
 		return s.end(ending{word: model.NotReady, what: unread.Error()})
+	}
+	if s.cutBy != nil {
+		return s.end(ending{word: model.NotReady, what: notWhole + s.cutBy.Error()})
 	}
 	hidden, why := s.hides(pr.argv, pr.next)
 	if why != "" {
@@ -94,10 +98,10 @@ func (h planHost) SetChanges(lines []string) { h.s.changes = lines }
 func (h planHost) AddChanges(lines []string) { h.s.changes = append(h.s.changes, lines...) }
 func (h planHost) MarkApplied()              { h.s.applied = true }
 
-// Fault says why a run failed, each line with the listed names hidden. Under a
-// list that cannot be read it says that alone, as an ending does.
+// Fault says why a run failed, each line with its logins and the listed names
+// hidden. Under a list that cannot be read it says that alone, as an ending does.
 func (h planHost) Fault(err error) {
-	mask, unread := coreapi.MaskWords(h.s.p.World.Owned, h.s.p.Config.NamesFile)
+	mask, unread := coreapi.MaskEnding(h.s.p.World.Owned, h.s.p.Config.NamesFile)
 	if unread != nil {
 		h.s.diag("error: ", unread.Error())
 		return

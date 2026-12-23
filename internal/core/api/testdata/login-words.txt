@@ -1,0 +1,9 @@
+# key, then the word, tab-separated: words in the form of a path that a test of logins holds to.
+drive-folder	C:\work\me@work\x
+drive-folder-slashes	C:/work/me@work/x
+scoped-at-root	C:\@types\node
+scoped-below	C:\src\@types\node
+one-letter	a:/
+source-drive	C:/src/@team/demo
+source-rooted	/srv/rulebooks/demo
+source-rooted-at	/srv/@team/a b

@@ -19,6 +19,24 @@ func TestAMessageHoldsNoPartOfACutWord(t *testing.T) {
 	}
 }
 
+// TestAWrongAnswerIsShownWithAListedNameHidden: the answer a failure shows says
+// a listed name as <name> before it is cut, and no word of it where the names
+// list cannot be read.
+// Risk: a listed name is shown in part.
+func TestAWrongAnswerIsShownWithAListedNameHidden(t *testing.T) {
+	t.Parallel()
+	hide := func(s string) string { return strings.ReplaceAll(s, "zorb quux", "<name>") }
+	answer := []byte(`{"a":"` + strings.Repeat("x", 186) + ` zorb quux ` + strings.Repeat("y", 20) + `"}`)
+	got := plugintest.Differ(hide, answer, []byte(`{}`))
+	if !strings.Contains(got, "<name>") || strings.Contains(got, "zorb") {
+		t.Errorf("%q", got)
+	}
+	const unread = "(not shown: the names list cannot be read)"
+	if got := plugintest.Differ(func(string) string { return unread }, answer, []byte(`{}`)); !strings.Contains(got, unread) || strings.Contains(got, "zorb") {
+		t.Errorf("a list not read: %q", got)
+	}
+}
+
 // TestAnAnswerWithNoSpaceIsCutAfterAMember: an answer in canonical form is
 // shown up to the last member that ends within the limit, or the last word,
 // whichever keeps more.

@@ -317,12 +317,12 @@ type ownForm struct{ what, noun, byHand ownWord }
 
 // refuses is the refusal, by refused, to write over data, whose form is want,
 // and nil when they are the same.
-func (f ownForm) refuses(file string, data, want []byte, refused func(bool, said, string, ...any) error) error {
+func (f ownForm) refuses(file string, data, want []byte, refused func(bool, wayOn, string, ...any) error) error {
 	n, ok := firstLineOff(data, want)
 	if ok {
 		return nil
 	}
-	return refused(false, said{"move the file's own layout out of it, or %s by hand", []any{f.byHand}},
+	return refused(false, advise("move the file's own layout out of it, or %s by hand", f.byHand),
 		"%s is not in gragas's own form from line %d, and a %s writes the file whole, "+
 			"so it would change lines no %s of this plan owns; nothing is written", pathWord(file), n, f.what, f.noun)
 }

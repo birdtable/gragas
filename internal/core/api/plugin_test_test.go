@@ -157,7 +157,7 @@ func pluginRun(t *testing.T, files map[string]string, module *porttest.StandinPl
 	w := porttest.NewWorld(t)
 	w.Seed("plugins/lint-a/2.0.0", files)
 	w.PluginsOf().Trial = module
-	got, err := coreapi.PluginTest(t.Context(), w.Ports(), "plugins/lint-a/2.0.0")
+	got, err := coreapi.PluginTest(t.Context(), w.Ports(), "plugins/lint-a/2.0.0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestPluginTestHoldsTheManifestToTheOpener(t *testing.T) {
 		judged = append(judged, m.Name)
 		return fmt.Errorf("%w: planted", port.ErrManifest)
 	}
-	got, err := coreapi.PluginTest(t.Context(), w.Ports(), "plugins/lint-a/2.0.0")
+	got, err := coreapi.PluginTest(t.Context(), w.Ports(), "plugins/lint-a/2.0.0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +357,7 @@ func TestPluginTestRunsNoStepOfAPlan(t *testing.T) {
 	ports := w.Ports()
 	bound := 0
 	ports.Steps = countedSteps{Steps: ports.Steps, bound: &bound}
-	got, err := coreapi.PluginTest(t.Context(), ports, "plugins/lint-a/2.0.0")
+	got, err := coreapi.PluginTest(t.Context(), ports, "plugins/lint-a/2.0.0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +378,7 @@ func TestAHostErrorThatIsNoRefusalIsTheOperations(t *testing.T) {
 	broken := typed()
 	broken.OpenErr = errors.New("the runtime could not start")
 	w.PluginsOf().Trial = broken
-	if _, err := coreapi.PluginTest(t.Context(), w.Ports(), "plugins/lint-a/2.0.0"); err == nil || !strings.Contains(err.Error(), "could not be tried") {
+	if _, err := coreapi.PluginTest(t.Context(), w.Ports(), "plugins/lint-a/2.0.0", nil); err == nil || !strings.Contains(err.Error(), "could not be tried") {
 		t.Errorf("PluginTest = %v, want the try's error", err)
 	}
 }

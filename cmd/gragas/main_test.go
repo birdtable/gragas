@@ -138,12 +138,12 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 			Note:    func(context.Context, plugin.Noted) error { return nil },
 			Scratch: model.Scratch{Dir: filepath.ToSlash(t.TempDir()), Level: model.Isolated, Seconds: 60}}
 	}
-	_, err := tools(cfg, 0, nil, sandboxFor(cfg)).Bind(t.Context(), scope(grant))
+	_, err := tools(cfg, 0, nil, sandboxFor(cfg, nil), nil).Bind(t.Context(), scope(grant))
 	if tried := "tried settings " + at + ", tools-file " + machine; !errors.Is(err, port.ErrStepNotReady) || !strings.Contains(err.Error(), tried) {
 		t.Errorf("Bind of a tool the settings and the tools file place at nothing: %v, want not ready, naming %q", err, tried)
 	}
 	none := plugin.Tool{Tool: "lint-a"}
-	if _, err := tools(cfg, 0, nil, sandboxFor(cfg)).Bind(t.Context(), scope(none)); !errors.Is(err, port.ErrGrant) {
+	if _, err := tools(cfg, 0, nil, sandboxFor(cfg, nil), nil).Bind(t.Context(), scope(none)); !errors.Is(err, port.ErrGrant) {
 		t.Errorf("Bind of a manifest that grants no program for its tool: %v, want port.ErrGrant", err)
 	}
 }
@@ -174,7 +174,7 @@ func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 	}
 	var cfg config.Config
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	h, err := historyFor(cfg)("dry-run")
+	h, err := historyFor(cfg, nil)("dry-run")
 	if err != nil {
 		t.Fatalf("historyFor = %v", err)
 	}
@@ -189,7 +189,7 @@ func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 // Planted failure: a LookPath fallback, which would answer a port here.
 func TestHistoryForWithNoGitInTheSettingsIsErrNoGit(t *testing.T) {
 	t.Parallel()
-	if h, err := historyFor(config.Config{})("dry-run"); !errors.Is(err, root.ErrNoGit) || h != nil {
+	if h, err := historyFor(config.Config{}, nil)("dry-run"); !errors.Is(err, root.ErrNoGit) || h != nil {
 		t.Errorf("historyFor = %v, %v; want root.ErrNoGit", h, err)
 	}
 }
@@ -216,7 +216,7 @@ func TestARelativeHomeGivesGitNoAccountConfig(t *testing.T) {
 	t.Setenv(config.HomeVar, "planted")
 	var cfg config.Config
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	h, err := historyFor(cfg)("dry-run")
+	h, err := historyFor(cfg, nil)("dry-run")
 	if err != nil {
 		t.Fatalf("historyFor = %v", err)
 	}

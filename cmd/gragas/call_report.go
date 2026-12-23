@@ -16,6 +16,8 @@ import (
 type hostCalls struct {
 	limit time.Duration
 	done  func(name string, op plugin.Op, took time.Duration)
+	// say hides listed names in a crashed plugin's log before it is cut.
+	say func(log string) string
 }
 
 // callsOf is hostCalls from the stamps: limit as callLimitOf reads it, and,

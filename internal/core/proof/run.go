@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/digest"
@@ -124,11 +125,14 @@ type Request struct {
 	// journalled under, and Engine the version that writes the
 	// record. A Run that is empty is made from the clock and the tool.
 	Run, Engine string
-	Level       model.Level
-	Seconds     int
-	MemoryMiB   int
-	Jobs        []Job
-	Findings    Findings
+	// Say hides listed names in the messages of the run that are cut; nil
+	// cuts them as they are.
+	Say       Say
+	Level     model.Level
+	Seconds   int
+	MemoryMiB int
+	Jobs      []Job
+	Findings  Findings
 	// Switched, when not nil, writes a job's config with options off.
 	Switched Switched
 	// Hint, when not nil, is given the sandbox's own line, once, when a sandboxed
@@ -259,7 +263,7 @@ type placed struct {
 
 // runJob answers the cells of one job, in the order of its cases.
 func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.Cell, error) {
-	if err := checkConfigPath(j); err != nil {
+	if err := checkConfigPath(req.Say, j); err != nil {
 		return nil, err
 	}
 	cells := make([]model.Cell, len(j.Cases))
@@ -281,9 +285,9 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 		case c.Pair.Tree() && !j.Trees:
 			refused(i, c, fmt.Errorf("the plugin of %s takes no pair of several files, so the pair is not run", j.Tool))
 		default:
-			pl, err := Place(c.Pair, c.Binding, j.Config)
+			pl, err := Place(req.Say, c.Pair, c.Binding, j.Config)
 			if err == nil {
-				err = overLink(pl, j.Config, cmp.Or(j.Resolve, req.Resolve))
+				err = overLink(req.Say, pl, j.Config, cmp.Or(j.Resolve, req.Resolve))
 			}
 			if errors.Is(err, ErrPlaced) {
 				refused(i, c, err)
@@ -630,13 +634,13 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	// The scratch folder's name says nothing to the reader of what the tool
 	// said, and takes up the room its own words need.
 	side.Why = strings.ReplaceAll(side.Why, sc.Dir+"/", "")
-	if err := held(side); err != nil {
+	if err := held(req.Say, side); err != nil {
 		return nil, "", err
 	}
 	if err := unread(side, paths); err != nil {
 		return nil, "", err
 	}
-	got, err := within(sc.Dir, side.Findings)
+	got, err := within(req.Say, sc.Dir, side.Findings)
 	return got, "", err
 }
 
@@ -649,12 +653,14 @@ func (g *sandboxGone) Error() string { return g.err.Error() }
 func (g *sandboxGone) Unwrap() error { return g.err }
 
 // uncountedError is a side's run that cannot be counted, in two texts: the
-// one two faults are compared by, as the run made it, and the one said.
+// one two faults are compared by, as the run made it, and the one said, with
+// listed names hidden. The first never leaves the value.
 type uncountedError struct{ compared, said string }
 
 func (e uncountedError) Error() string { return ErrOutput.Error() + ": " + e.said }
 
-// Is says that two runs failed the same way, by the compared text alone.
+// Is says that two runs failed the same way, by the compared text alone: what
+// the names list holds changes no run.
 func (e uncountedError) Is(target error) bool {
 	other, ok := target.(uncountedError)
 	return ok && other.compared == e.compared
@@ -677,7 +683,7 @@ func uncounted(format string, args ...any) error {
 // crash and a rejected config print no finding and exit non-zero. Only a
 // finding that names a file counts as read: within leaves the others out, so a
 // crash the plugin reads as one pathless finding would otherwise count as clean.
-func held(s Side) error {
+func held(say Say, s Side) error {
 	for _, r := range s.Steps {
 		if r.Cut != nil && *r.Cut {
 			return uncounted("step %d of round %d printed more than the cap, so the run is not counted", r.Step, r.Round)
@@ -685,7 +691,7 @@ func held(s Side) error {
 	}
 	if !s.Ran {
 		const why = "the plugin says the tool did not run over the examples: "
-		return uncountedError{compared: why + compared(s.Why), said: why + quoted(s.Why)}
+		return uncountedError{compared: why + compared(s.Why), said: why + quoted(say, s.Why)}
 	}
 	read := slices.ContainsFunc(s.Findings, func(f plugin.Finding) bool { return f.Path != nil })
 	ran := false
@@ -722,7 +728,10 @@ func quotedMark() string { return fmt.Sprintf("... (cut at %d characters)", most
 
 // quoted is what a plugin said of a run that did not happen, as a screen may
 // print it, cut between two words within mostQuoted characters.
-func quoted(why string) string {
+func quoted(say Say, why string) string {
+	if say != nil && utf8.RuneCountInString(why) > mostQuoted {
+		why = say(why)
+	}
 	n := 0
 	// by the index of the text itself: a byte that is no UTF-8 is one of it
 	for at := range why {
@@ -814,7 +823,7 @@ func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures 
 // first refused every finding inside such a folder. What is
 // left after the prefix, and any path without it, still goes through Confine,
 // which refuses a climb, a drive letter and a rooted path.
-func within(dir string, fs []plugin.Finding) ([]found, error) {
+func within(say Say, dir string, fs []plugin.Finding) ([]found, error) {
 	dir = strings.ReplaceAll(dir, `\`, "/")
 	out := make([]found, 0, len(fs))
 	for _, d := range fs {
@@ -825,11 +834,11 @@ func within(dir string, fs []plugin.Finding) ([]found, error) {
 		if rel, ok := strings.CutPrefix(p, dir+"/"); ok && dir != "" {
 			p = rel
 		} else if path.IsAbs(p) {
-			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(*d.Path))
+			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(say, *d.Path))
 		}
 		p = strings.TrimPrefix(p, "./")
 		if err := Confine(p); err != nil {
-			return nil, fmt.Errorf("%w: a finding names %s: %w", ErrOutput, clip(*d.Path), err)
+			return nil, fmt.Errorf("%w: a finding names %s: %w", ErrOutput, clip(say, *d.Path), err)
 		}
 		out = append(out, found{key: d.Key, path: p})
 	}
@@ -840,19 +849,19 @@ func within(dir string, fs []plugin.Finding) ([]found, error) {
 // not a clean path inside the folder, or that names no file of the config set:
 // a config file is code for most tools, so it is never a path of the caller's
 // own making.
-func checkConfigPath(j Job) error {
+func checkConfigPath(say Say, j Job) error {
 	if j.ConfigPath == "" {
 		return nil
 	}
 	if err := Confine(j.ConfigPath); err != nil {
-		return fmt.Errorf("%w: the config path %s", err, clip(j.ConfigPath))
+		return fmt.Errorf("%w: the config path %s", err, clip(say, j.ConfigPath))
 	}
 	for _, f := range j.Config {
 		if f.Path == j.ConfigPath {
 			return nil
 		}
 	}
-	return fmt.Errorf("%w: the config path %s names no file of the config set", ErrPath, clip(j.ConfigPath))
+	return fmt.Errorf("%w: the config path %s names no file of the config set", ErrPath, clip(say, j.ConfigPath))
 }
 
 // journalRefused records a step the step runner refused before it started: a

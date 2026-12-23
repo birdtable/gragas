@@ -48,7 +48,7 @@ func docsPairs(p port.Ports, l project.Loaded, dir string, rules []model.Rule, n
 		for _, n := range slices.Compact(numbers) {
 			pair, err := r.docsPair(held, files, n, names)
 			if err != nil {
-				return nil, docsNotReady("%s", names.Mask(string(rule.ID)+": "+err.Error()))
+				return nil, docsNotReady("%s", textSaid(names, string(rule.ID)+": "+err.Error()))
 			}
 			out[string(rule.ID)] = append(out[string(rule.ID)], pair)
 		}
@@ -89,7 +89,7 @@ func (r *projectRead) docsPair(at pairPlace, files []model.LockFile, n int, name
 		return model.RulePair{}, fmt.Errorf("pair %d: %s could not be read", n, read.path)
 	}
 	if why != "" {
-		return model.RulePair{Number: n, Good: model.PairText{Text: names.Mask("pair " + strconv.Itoa(n) + " is not shown: " + why)}}, nil
+		return model.RulePair{Number: n, Good: model.PairText{Text: textSaid(names, "pair "+strconv.Itoa(n)+" is not shown: "+why)}}, nil
 	}
 	for _, side := range []*model.PairText{&pair.Good, &pair.Bad} {
 		side.File, side.Text = names.Mask(side.File), names.Mask(side.Text)

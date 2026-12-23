@@ -538,9 +538,9 @@ func (t *tierRun) canFail(tier Tier, c command) {
 	switch {
 	case v.Why != "":
 		t.add(t.in.Tiers.Rules.Runs, tier.Name+" member "+v.Why, c.line,
-			"a member of "+tier.Name+" cannot fail ("+v.Why+"), so go-task ends it green whatever it runs: "+short(c.text))
+			"a member of "+tier.Name+" cannot fail ("+v.Why+"), so go-task ends it green whatever it runs: "+t.quoted(c.text))
 	case v.Unjudged != "":
 		t.res.NotChecked = append(t.res.NotChecked, NotChecked{Tool: TaskTool, Partial: true,
-			Why: "a member of " + tier.Name + " was not read for a failure it cannot make (" + v.Unjudged + "): " + short(c.text)})
+			Why: "a member of " + tier.Name + " was not read for a failure it cannot make (" + v.Unjudged + "): " + t.quoted(c.text)})
 	}
 }

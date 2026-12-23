@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -180,7 +182,7 @@ func TestARefusedStopSaysNoLoginFromBeneath(t *testing.T) {
 		t.Fatal(err)
 	}
 	cause := refusedListing{beneath}
-	stop := refusedOver(cause, "mend it", "the release is refused")
+	stop := refusedOver(cause, advise("mend it"), "the release is refused")
 	got := upgradePlanError(saidStop(nil, "", nil, stop))
 	ref, ok := AsRefusal(got)
 	if _, held := errors.AsType[refusedListing](got); !ok || !held {
@@ -188,5 +190,40 @@ func TestARefusedStopSaysNoLoginFromBeneath(t *testing.T) {
 	}
 	if strings.Contains(ref.Observed(), "bob:zq") {
 		t.Errorf("says %q", ref.Observed())
+	}
+}
+
+// TestAnUpgradesLineThatLosesAWordGivesHelp: a line to type that would lose a
+// listed name gives way to the command's help, in each kind of stop. Advice
+// keeps its words, the name hidden, and a line that loses none stays whole.
+//
+// Risk: a line with <name> in it given to type.
+func TestAnUpgradesLineThatLosesAWordGivesHelp(t *testing.T) {
+	t.Parallel()
+	line, _ := PluginNext(&UnapprovedPlugin{Ref: model.PluginRef{Name: "standin", Version: "1.0.0"}})
+	const advice = "ask who made standin"
+	for list, want := range map[string]struct{ line, words string }{
+		"standin":  {"gragas upgrade --help", "ask who made <name>"},
+		"zorbquux": {line, advice},
+	} {
+		names, err := format.ParseNames([]byte(list + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for prose, c := range map[bool][2]string{false: {line, want.line}, true: {advice, want.words}} {
+			for kind, stop := range map[string]error{
+				"stop":      &upgradeStop{word: model.Refused, msg: "no", wayOn: wayOn{c[0], prose}},
+				"refused":   &apply.RefusedError{Reason: "no", Hint: c[0], Advice: prose},
+				"not ready": &apply.NotReadyError{Reason: "no", Hint: c[0], Advice: prose},
+			} {
+				ref, ends, err := upgradeEnding(saidStop(nil, "", names, stop))
+				if err != nil || !ends {
+					t.Fatalf("%s: %v, want a stop", kind, err)
+				}
+				if ref.Hint() != c[1] || ref.Advice() != prose {
+					t.Errorf("%s, advice %v, under %s: %q, want %q", kind, prose, list, ref.Hint(), c[1])
+				}
+			}
+		}
 	}
 }

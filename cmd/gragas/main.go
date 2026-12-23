@@ -85,8 +85,9 @@ func callLimitOf(stamp string) time.Duration {
 // subset build fills Assets with an adapter that answers ErrUnavailable (A61).
 //
 // tree is the one Tree of the run, which lets go of a release the git adapter
-// removes (gitFor).
-func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Ports {
+// removes (gitFor). say is the run's one func, which the plugin host lays on a
+// log before it cuts it.
+func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say wordSay) port.Ports {
 	a := assets.New()
 	writer := hostfs.Writer{Tree: tree}
 	// The approvals, the lock, the file journal and the digests of the kept
@@ -97,13 +98,15 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Por
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
-	plugins := pluginsOf(tree, trust, bundles, callsOf(tree, callLimit, callReport))
+	calls := callsOf(tree, callLimit, callReport)
+	calls.say = say
+	plugins := pluginsOf(tree, trust, bundles, calls)
 	return port.Ports{
 		Tree:      tree,
 		Owned:     tree,
 		Writer:    writer,
 		Lock:      lock,
-		Sandbox:   sandboxFor(cfg),
+		Sandbox:   sandboxFor(cfg, say),
 		Medium:    root.NoMedium{},
 		Remote:    root.NoRemote{},  // a run's own is made by remoteFor
 		History:   root.NoHistory{}, // a command that weighs the tracked files opens its own
@@ -229,6 +232,7 @@ func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, cal
 		TimeLimit: calls.limit,
 		CallDone:  calls.done,
 		Clock:     clock.Clock{},
+		Say:       calls.say,
 	})
 	if err != nil {
 		panic(err) // New refuses only a nil Judge or Codec, no reserved names or a negative limit, and none is so here
@@ -305,10 +309,10 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // tool its version has the block set for it, whatever its step's level, once
 // the start check of box, the run's one Sandbox, passed.
 // report is told of a fault that fails no run.
-func tools(cfg config.Config, d shell.Dialect, report func(string), box port.Sandbox) *tool.Tool {
+func tools(cfg config.Config, d shell.Dialect, report func(string), box port.Sandbox, say wordSay) *tool.Tool {
 	return tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
 		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome(),
-		Block: cfg.Settings.Sandbox == netblock, BlockWorks: box.Works, Report: report})
+		Block: cfg.Settings.Sandbox == netblock, BlockWorks: box.Works, Report: report, Say: say})
 }
 
 // netblock is the sandbox setting's value for go-proc's block.
@@ -319,8 +323,8 @@ const netblock = "netblock"
 // netblock, reached once the start check passed. The start check is the
 // Steps adapter's own (tool.StartCheck), the one importer of go-proc's proc,
 // given PATH, LANG and the mounts as every run is, and gragas's own binary.
-func sandboxFor(cfg config.Config) *sandbox.Sandbox {
-	check := tool.New(tool.Config{Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Self: self()})
+func sandboxFor(cfg config.Config, say wordSay) *sandbox.Sandbox {
+	check := tool.New(tool.Config{Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Self: self(), Say: say})
 	return sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts,
 		Block: cfg.Settings.Sandbox == netblock, StartCheck: check.StartCheck})
 }
@@ -423,14 +427,16 @@ func main() {
 	cfg, problem := config.Load(os.Getenv, root.ConfigFile(ctx, os.Args[1:]), hosttrust.ReadOwned)
 	out, diag := terminals(cfg, os.Args[1:])
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
-	w := worldOver(tree, out, cfg)
+	// one for the run: the adapters lay it on a word before they cut it
+	say := coreapi.SayBeforeCut(tree, cfg.NamesFile)
+	w := worldOver(tree, out, cfg, say)
 	d, noQuoting := dialect(cfg)
 	steps := d
 	if noQuoting != nil {
 		steps = 0
 	}
 	report := func(msg string) { hiddenAside(os.Stderr, w.Owned, cfg.NamesFile, "gragas:", msg) }
-	w.Steps = tools(cfg, steps, report, w.Sandbox)
+	w.Steps = tools(cfg, steps, report, w.Sandbox, say)
 	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
 	code := runTree(ctx, root.Process{
 		ReadStore:   read,
@@ -448,9 +454,9 @@ func main() {
 		Readers:     coreapi.LoadReaders(w.Assets),
 		Tiers:       coreapi.LoadTiers(w.Assets),
 		Diagnostics: diag,
-		History:     historyFor(cfg),
-		Remote:      remoteFor(cfg, tree),
-		Medium:      mediumFor(cfg, tree),
+		History:     historyFor(cfg, say),
+		Remote:      remoteFor(cfg, tree, say),
+		Medium:      mediumFor(cfg, tree, say),
 		Draw:        out.Execute,
 		Stopped:     term.Stopped,
 		Dialect:     d,
@@ -531,14 +537,18 @@ func accountAgent(socket string) string {
 	return ""
 }
 
+// wordSay is the run's one func that hides what the names list holds in a
+// word, laid on it before the word is cut.
+type wordSay = func(word string) string
+
 // historyFor makes the History port for a run from the git the settings name,
 // and only from there: a program found on PATH skips the trust walk (A48,
 // cli.config.12). Home is the account's, so git reads its own config.
 // remoteFor makes the Remote port for a run from the git the settings name,
 // over the releases cache, releases in the cache folder.
-func remoteFor(cfg config.Config, tree *hostfs.Tree) func(run string) (port.Remote, error) {
+func remoteFor(cfg config.Config, tree *hostfs.Tree, say wordSay) func(run string) (port.Remote, error) {
 	return func(run string) (port.Remote, error) {
-		return gitFor(cfg, tree, run)
+		return gitFor(cfg, tree, say, run)
 	}
 }
 
@@ -548,7 +558,7 @@ func remoteFor(cfg config.Config, tree *hostfs.Tree) func(run string) (port.Remo
 // uses. programs.credential is not handed on: a helper needs the account's
 // home, and git would read the logins kept there too, for a host the project
 // names.
-func gitFor(cfg config.Config, tree *hostfs.Tree, run string) (*git.Git, error) {
+func gitFor(cfg config.Config, tree *hostfs.Tree, say wordSay, run string) (*git.Git, error) {
 	if cfg.Settings.Programs.Git == "" {
 		return nil, root.ErrNoGit
 	}
@@ -556,6 +566,7 @@ func gitFor(cfg config.Config, tree *hostfs.Tree, run string) (*git.Git, error) 
 	g, err := git.New(git.Config{
 		Git: programs.Git, SSH: programs.SSH, Agent: accountAgent(cfg.Agent),
 		Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, LetGo: tree.LetGo,
+		Say: say,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("make the git adapter: %w", err)
@@ -565,18 +576,18 @@ func gitFor(cfg config.Config, tree *hostfs.Tree, run string) (*git.Git, error) 
 
 // mediumFor makes the Medium port for a run: the adapter remoteFor makes,
 // which answers both, over the same releases cache.
-func mediumFor(cfg config.Config, tree *hostfs.Tree) func(run string) (port.Medium, error) {
+func mediumFor(cfg config.Config, tree *hostfs.Tree, say wordSay) func(run string) (port.Medium, error) {
 	return func(run string) (port.Medium, error) {
-		return gitFor(cfg, tree, run)
+		return gitFor(cfg, tree, say, run)
 	}
 }
 
-func historyFor(cfg config.Config) func(run string) (port.History, error) {
+func historyFor(cfg config.Config, say wordSay) func(run string) (port.History, error) {
 	return func(run string) (port.History, error) {
 		if cfg.Settings.Programs.Git == "" {
 			return nil, root.ErrNoGit
 		}
-		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
+		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, Say: say})
 	}
 }
 

@@ -82,7 +82,7 @@ func ContractValidate(p port.Ports, name, kind string) (model.ContractCheck, err
 		if f.File == "" {
 			f.File = name
 		}
-		out.Findings = append(out.Findings, f)
+		out.Findings = append(out.Findings, saidWhole(f, sayNoLogin)) // it quotes the document
 	}
 	return out, nil
 }
@@ -96,12 +96,13 @@ func dirOrDot(d string) string {
 
 // ContractFields is the fields of the entity the contract names, with the
 // version each came in. An entity the contract lacks is a usage that lists
-// the ones it has.
-func ContractFields(p port.Ports, entity string) (model.ContractFields, error) {
+// the ones it has. The message names it cut, so the list of namesFile is laid
+// on it first.
+func ContractFields(p port.Ports, namesFile, entity string) (model.ContractFields, error) {
 	out := model.ContractFields{Schema: model.ContractFieldsSchema, Entity: ShownWord(entity), Fields: []model.ContractField{}}
 	f, err := contract.FieldsOf(entity, p.Assets)
 	if unknown, ok := errors.AsType[*contract.UnknownEntity](err); ok {
-		unknown.Name = ShownWord(entity)
+		unknown.Name = SayBeforeCut(p.Owned, namesFile)(ShownWord(entity))
 		out.Usage = unknown.Error()
 		out.Known = unknown.Known
 		return out, nil

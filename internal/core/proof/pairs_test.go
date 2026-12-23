@@ -85,7 +85,7 @@ func msgs(l proof.Loaded) []string {
 func TestAPairIsLoadedWithItsTargetAndADigestOfBothFiles(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{"pairs/a.b.1/1/good.go": "package a\n", "pairs/a.b.1/1/bad.go": "package b\n"}
-	got, err := proof.LoadPairs(treeOf(files), fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "src/x.go"))})
+	got, err := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "src/x.go"))})
 	if err != nil || len(got.Findings) != 0 || len(got.Pairs) != 1 {
 		t.Fatalf("LoadPairs = %+v, %v; want one pair and no finding", got, err)
 	}
@@ -97,12 +97,12 @@ func TestAPairIsLoadedWithItsTargetAndADigestOfBothFiles(t *testing.T) {
 		t.Errorf("digest = %q", p.Digest)
 	}
 	files["pairs/a.b.1/1/bad.go"] = "package c\n"
-	again, _ := proof.LoadPairs(treeOf(files), fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "src/x.go"))})
+	again, _ := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "src/x.go"))})
 	if again.Pairs[0].Digest == p.Digest {
 		t.Error("changing the bad file left the pair's digest as it was")
 	}
 	swapped := map[string]string{"pairs/a.b.1/1/good.go": "package b\n", "pairs/a.b.1/1/bad.go": "package a\n"}
-	sw, _ := proof.LoadPairs(treeOf(swapped), fileNames(), "r", []model.Rule{rule("a.b.1", 1)})
+	sw, _ := proof.LoadPairs(nil, treeOf(swapped), fileNames(), "r", []model.Rule{rule("a.b.1", 1)})
 	if sw.Pairs[0].Digest == p.Digest {
 		t.Error("swapping good and bad left the pair's digest as it was")
 	}
@@ -110,7 +110,7 @@ func TestAPairIsLoadedWithItsTargetAndADigestOfBothFiles(t *testing.T) {
 
 func TestAnAbsentPairsFolderIsNoPairs(t *testing.T) {
 	t.Parallel()
-	got, err := proof.LoadPairs(&stubTree{}, fileNames(), "r", []model.Rule{rule("a.b.1", 0)})
+	got, err := proof.LoadPairs(nil, &stubTree{}, fileNames(), "r", []model.Rule{rule("a.b.1", 0)})
 	if err != nil || len(got.Pairs) != 0 || len(got.Findings) != 0 {
 		t.Errorf("LoadPairs of no folder = %+v, %v", got, err)
 	}
@@ -146,7 +146,7 @@ func TestEachFaultOfAPairsFolderIsAFindingAndTheRestLoads(t *testing.T) {
 		if rules == nil {
 			rules = []model.Rule{{ID: "a.b.1", Pairs: []model.Pair{{Number: 1, Target: model.TargetSource}, {Number: 2, Target: model.TargetSource}}}}
 		}
-		got, err := proof.LoadPairs(treeOf(files), fileNames(), "r", rules)
+		got, err := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", rules)
 		if err != nil {
 			t.Errorf("%s: %v", p.name, err)
 			continue
@@ -171,7 +171,7 @@ func TestAnOverLargeFileIsAFindingAndIsNotRead(t *testing.T) {
 			s.entries[i].Size = proof.MostExample + 1
 		}
 	}
-	got, err := proof.LoadPairs(s, fileNames(), "r", []model.Rule{rule("a.b.1", 1)})
+	got, err := proof.LoadPairs(nil, s, fileNames(), "r", []model.Rule{rule("a.b.1", 1)})
 	if err != nil || len(got.Pairs) != 0 || !strings.Contains(strings.Join(msgs(got), "\n"), "is over") {
 		t.Fatalf("LoadPairs = %+v, %v", got, err)
 	}
@@ -184,7 +184,7 @@ func TestABindingWithNoPairIsAFinding(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": "b"}
 	rules := []model.Rule{rule("a.b.1", 1, bind("ok", 1, "x.go"), bind("none", 0, ""), bind("gone", 2, "y.go"))}
-	got, _ := proof.LoadPairs(treeOf(files), fileNames(), "r", rules)
+	got, _ := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", rules)
 	want := []string{"a.b.1: a binding of none names no pair", "a.b.1 pair 2: a binding of gone names this pair, which is not there whole"}
 	if strings.Join(msgs(got), "|") != strings.Join(want, "|") {
 		t.Errorf("findings = %q, want %q", msgs(got), want)
@@ -197,7 +197,7 @@ func TestAPairIsReadOnlyBelowPairsAndOnlyByAListedName(t *testing.T) {
 		"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": "b",
 		"pairs/a.b.1/1/notes.txt": "n", "rulebook.yaml": "secret", "pairs/a.b.1/1/sub/good.go": "x",
 	})
-	_, _ = proof.LoadPairs(s, fileNames(), "r", []model.Rule{rule("a.b.1", 1)})
+	_, _ = proof.LoadPairs(nil, s, fileNames(), "r", []model.Rule{rule("a.b.1", 1)})
 	for _, p := range s.reads {
 		if p != "pairs/a.b.1/1/good.go" && p != "pairs/a.b.1/1/bad.go" {
 			t.Errorf("read %q, which is no pair file", p)
@@ -209,7 +209,7 @@ func TestATreeFailureIsReturnedAndNotAFinding(t *testing.T) {
 	t.Parallel()
 	s := treeOf(map[string]string{"pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": "b"})
 	delete(s.files, "pairs/a.b.1/1/bad.go") // listed but unreadable
-	if _, err := proof.LoadPairs(s, fileNames(), "r", []model.Rule{rule("a.b.1", 1)}); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := proof.LoadPairs(nil, s, fileNames(), "r", []model.Rule{rule("a.b.1", 1)}); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("err = %v, want one matching fs.ErrNotExist", err)
 	}
 }
@@ -241,7 +241,7 @@ func scoped() []model.File {
 
 func TestAPairWithAPathScopedConfigPlacesAtTheDeclaredPath(t *testing.T) {
 	t.Parallel()
-	pl, err := proof.Place(pairOne(), bind("k", 1, "src/legacy/x.go"), scoped())
+	pl, err := proof.Place(nil, pairOne(), bind("k", 1, "src/legacy/x.go"), scoped())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,8 +250,8 @@ func TestAPairWithAPathScopedConfigPlacesAtTheDeclaredPath(t *testing.T) {
 
 func TestTheSamePairAtAWrongPathIsShownToDiffer(t *testing.T) {
 	t.Parallel()
-	right, _ := proof.Place(pairOne(), bind("k", 1, "src/legacy/x.go"), scoped())
-	wrong, err := proof.Place(pairOne(), bind("k", 1, "docs/x.go"), scoped())
+	right, _ := proof.Place(nil, pairOne(), bind("k", 1, "src/legacy/x.go"), scoped())
+	wrong, err := proof.Place(nil, pairOne(), bind("k", 1, "docs/x.go"), scoped())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestTheSamePairAtAWrongPathIsShownToDiffer(t *testing.T) {
 
 func TestABindingWithNoDeclaredPathIsNotRunForNoPair(t *testing.T) {
 	t.Parallel()
-	pl, err := proof.Place(pairOne(), bind("k", 1, ""), scoped())
+	pl, err := proof.Place(nil, pairOne(), bind("k", 1, ""), scoped())
 	if err != nil || pl.NotRun != model.ReasonNoPair || len(pl.Good)+len(pl.Bad) != 0 {
 		t.Errorf("Place = %+v, %v; want not run, no pair, and nothing placed", pl, err)
 	}
@@ -275,10 +275,10 @@ func TestAPathThatLeavesTheScratchFolderIsRefused(t *testing.T) {
 	bad := []string{"../x.go", "src/../../x.go", "/work/scratch/x.go", "src/./x.go", "src//x.go", "src/x.go/", "src/x\x00.go", "..", ".", strings.Repeat("a/", 3000) + "x"}
 	bad = append(bad, foreignPaths(t)...)
 	for _, p := range bad {
-		if _, err := proof.Place(pairOne(), bind("k", 1, p), nil); !errors.Is(err, proof.ErrPath) {
+		if _, err := proof.Place(nil, pairOne(), bind("k", 1, p), nil); !errors.Is(err, proof.ErrPath) {
 			t.Errorf("a declared path %q: err = %v, want ErrPath", p, err)
 		}
-		if _, err := proof.Place(pairOne(), bind("k", 1, "x.go"), []model.File{{Path: p}}); !errors.Is(err, proof.ErrPath) {
+		if _, err := proof.Place(nil, pairOne(), bind("k", 1, "x.go"), []model.File{{Path: p}}); !errors.Is(err, proof.ErrPath) {
 			t.Errorf("a config path %q: err = %v, want ErrPath", p, err)
 		}
 	}
@@ -291,13 +291,13 @@ func TestAPathThatLeavesTheScratchFolderIsRefused(t *testing.T) {
 
 func TestAConfigFileOnTheExampleOrTwiceIsRefused(t *testing.T) {
 	t.Parallel()
-	if _, err := proof.Place(pairOne(), bind("k", 1, "x.go"), []model.File{{Path: "x.go"}}); err == nil {
+	if _, err := proof.Place(nil, pairOne(), bind("k", 1, "x.go"), []model.File{{Path: "x.go"}}); err == nil {
 		t.Error("a config file where the example stands was accepted")
 	}
-	if _, err := proof.Place(pairOne(), bind("k", 1, "x.go"), []model.File{{Path: "c"}, {Path: "c"}}); err == nil {
+	if _, err := proof.Place(nil, pairOne(), bind("k", 1, "x.go"), []model.File{{Path: "c"}, {Path: "c"}}); err == nil {
 		t.Error("a config file twice was accepted")
 	}
-	if _, err := proof.Place(pairOne(), bind("k", 2, "x.go"), nil); err == nil {
+	if _, err := proof.Place(nil, pairOne(), bind("k", 2, "x.go"), nil); err == nil {
 		t.Error("a binding of another pair was placed")
 	}
 }
@@ -317,7 +317,7 @@ func FuzzLoadPairs(f *testing.F) {
 			{Path: name, Size: size, Dir: dir},
 			{Path: "pairs/a.b.1/1/good.go", Size: 1}, {Path: "pairs/a.b.1/1/bad.go", Size: 1},
 		}, files: map[string]string{name: "x", "pairs/a.b.1/1/good.go": "g", "pairs/a.b.1/1/bad.go": "b"}}
-		got, err := proof.LoadPairs(s, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
+		got, err := proof.LoadPairs(nil, s, fileNames(), "r", []model.Rule{rule("a.b.1", 1, bind("k", 1, "x.go"))})
 		if err != nil {
 			return
 		}

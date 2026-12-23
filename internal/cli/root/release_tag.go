@@ -35,7 +35,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 	if !ok {
 		return code
 	}
-	plan, err := coreapi.PlanReleaseTag(ctx, world, coreapi.TagAsk{Root: root, Folder: folder})
+	plan, err := coreapi.PlanReleaseTag(ctx, world, coreapi.TagAsk{Root: root, Folder: folder, Say: s.releases(false, "").Say})
 	if err != nil {
 		return s.tagFailed(err)
 	}
@@ -111,10 +111,10 @@ func (s *session) tagApplyLine(c *cobra.Command, folder string) string {
 // that changed under its tag, or a failure.
 func (s *session) tagFailed(err error) int {
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
 	}
 	if r, ok := coreapi.AsRefusal(err); ok {
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
 	}
 	if errors.Is(err, coreapi.ErrTagMoved) {
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})

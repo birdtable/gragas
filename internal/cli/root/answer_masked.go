@@ -51,7 +51,7 @@ func (s *session) hidden(kind string, doc []byte, had coreapi.Result) ([]byte, b
 	if s.unwritten {
 		r.Msg += "; nothing was written"
 	}
-	if s.applied {
+	if s.applied && !s.unwritten {
 		// the run may have written: "not ready" alone would have it run again
 		r.Apply = &s.applied
 		r.Msg += "; the change may have been made: the run's record says what was"

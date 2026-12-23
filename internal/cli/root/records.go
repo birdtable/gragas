@@ -55,7 +55,7 @@ func (k kitSession) CacheList(ctx context.Context) (model.CacheListing, error) {
 	if errors.Is(err, port.ErrCarried) {
 		// A state folder a clone carries ends the listing refused, as the
 		// recorder's lock ends a run that writes there.
-		return model.CacheListing{}, kit.Refusing{What: err.Error(), Next: carriedFix + k.s.again(k.s.rec.argv)}
+		return model.CacheListing{}, kit.Refusing{What: err.Error(), Next: carriedFix + k.s.rec.again(k.s.rec.argv)}
 	}
 	if err != nil {
 		return got, fmt.Errorf("list cache: %w", err)
@@ -151,6 +151,7 @@ func (k kitSession) JournalList(ctx context.Context) (model.JournalListing, erro
 	if err != nil {
 		return got, fmt.Errorf("list journal: %w", err)
 	}
+	coreapi.ShownPlans(k.s.p.World.Owned, k.s.p.Config.NamesFile, got)
 	return got, nil
 }
 

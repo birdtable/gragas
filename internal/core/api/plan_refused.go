@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -27,21 +28,47 @@ func OverARefusedRelease(out Outcome) (next string, advice, ok bool) {
 	return next, advice, true
 }
 
+// wayOn is what a command's own stop says to do next: a line to type, or, with
+// advice, words to act on.
+type wayOn struct {
+	hint   string
+	advice bool
+}
+
+// toType is the way on that is line, to type as it stands.
+func toType(line string) wayOn { return wayOn{hint: line} }
+
+// advise is the way on that is text, words to act on.
+func advise(text string) wayOn { return wayOn{hint: text, advice: true} }
+
+// refusal is the refusal a command ends on before a plan, with word and msg and
+// the way on w. The bool is true, for the caller that hands all three on.
+func (w wayOn) refusal(word model.Word, msg string) (*model.Refusal, bool, error) {
+	r, err := model.NewRefusal(word, msg, nil, w.hint)
+	if err != nil {
+		return &r, true, fmt.Errorf("make the refusal: %w", err)
+	}
+	if w.advice {
+		r = r.AsAdvice()
+	}
+	return &r, true, nil
+}
+
 // refusedNext is the way on a command's own stop in err names, or the line of
-// the release that could not be read, and whether it is advice: of a preset's
-// stop alone, which says so.
+// the release that could not be read, and whether it is advice, as the stop
+// says.
 func refusedNext(err error) (next string, advice bool) {
 	if stop, ok := errors.AsType[*switchStop](err); ok {
-		return stop.hint, false
+		return stop.hint, stop.advice
 	}
 	if stop, ok := errors.AsType[*upgradeStop](err); ok {
-		return stop.hint, false
+		return stop.hint, stop.advice
 	}
 	if stop, ok := errors.AsType[*model.PresetStop](err); ok {
 		return stop.Next, stop.Advice
 	}
 	if stop, ok := errors.AsType[*ledgerStop](err); ok {
-		return stop.hint, false
+		return stop.hint, stop.advice
 	}
 	return NextOf(err, ""), false
 }
@@ -72,10 +99,11 @@ func copyHint(err error) (hint string, ok bool) {
 }
 
 // ledgerStop is a ledger command over a release gragas refuses: it ends
-// refused with msg, and hint is the way on.
+// refused with msg, and wayOn says what to do.
 type ledgerStop struct {
-	msg, hint string
-	cause     error
+	msg string
+	wayOn
+	cause error
 }
 
 func (e *ledgerStop) Error() string { return e.msg }

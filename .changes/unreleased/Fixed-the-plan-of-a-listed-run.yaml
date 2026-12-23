@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas journal list` hides a login and a listed name in the plan of a run. Consumer action: none.'
+time: 2026-12-23T16:30:00Z

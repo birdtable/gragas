@@ -83,6 +83,18 @@ func reprMasked(v any, mask func(string) string) any {
 			out.Set(mask(k), reprMasked(t.Val(k), mask), 0)
 		}
 		return out
+	case map[string]any:
+		// in the order of the keys: two of them may be masked to one word
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		out := make(map[string]any, len(t))
+		for _, k := range keys {
+			out[mask(k)] = reprMasked(t[k], mask)
+		}
+		return out
 	}
 	return v
 }

@@ -35,7 +35,7 @@ func namesMinEngine(p port.Ports, ask ReleaseAsk, rep BookReport) error {
 	return &release.Refusal{
 		Word: model.NotReady,
 		Msg:  "the rulebook names no min_engine, the oldest gragas that reads it",
-		Hint: set + ", then run this again",
+		Hint: set + ", then run this again", Advice: true,
 	}
 }
 
@@ -57,6 +57,6 @@ func readsDocuments(min, engine string, proven bool, file string) error {
 		Word: model.NotReady,
 		Msg: "the rulebook would name min_engine " + min + ", and a gragas that old can't read this release's documents: " +
 			"min_engine is at least " + model.DocumentsEngine,
-		Hint: hint,
+		Hint: hint, Advice: true,
 	}
 }

@@ -186,7 +186,7 @@ func (b *ruleStoreBook) unsaid(argv []string) error {
 	if _, err := b.record(b.hidden(argv)); err != nil {
 		return &ruleUnsaid{why: maskErr(b.names, err)}
 	}
-	return &ruleUnsaid{why: errors.New("a word of the command holds a name of the names list with a character no line to paste can carry")}
+	return &ruleUnsaid{why: errors.New("a word of the command holds a name of the names list or a login, with a character no line to paste can carry")}
 }
 
 // told is entry's line as a person is shown it: its command is recorded again
@@ -205,49 +205,13 @@ func (b *ruleStoreBook) told(argv []string, entry model.HistoryEntry) ([]byte, e
 	return line, nil
 }
 
-// hidden is argv with each name of the list hidden in its words.
+// hidden is argv with each login and each name of the list hidden in its words.
 func (b *ruleStoreBook) hidden(argv []string) []string {
 	out := make([]string, len(argv))
 	for i, w := range argv {
-		out[i] = b.names.Mask(w)
+		out[i] = textSaid(b.names, w)
 	}
 	return out
-}
-
-// maskRow is one row of a table with each name of the list hidden in its
-// values. A value is read before it is masked, since the row writes a quote or
-// a backslash of it in another way than the list does.
-func maskRow(names *format.Names, line []byte) (string, error) {
-	if names == nil {
-		return string(bytes.TrimSpace(line)), nil
-	}
-	var row map[string]any
-	if err := jsonl.NewReader(bytes.NewReader(line)).Next(&row); err != nil {
-		return "", fmt.Errorf("read the row: %w", err)
-	}
-	hidden, err := jsonl.Marshal(maskValue(names, row))
-	if err != nil {
-		return "", fmt.Errorf("write the row: %w", err)
-	}
-	return string(bytes.TrimSpace(hidden)), nil
-}
-
-// maskValue is v, a value of a row, with each name of the list hidden in the
-// texts it holds.
-func maskValue(names *format.Names, v any) any {
-	switch v := v.(type) {
-	case string:
-		return names.Mask(v)
-	case []any:
-		for i := range v {
-			v[i] = maskValue(names, v[i])
-		}
-	case map[string]any:
-		for k := range v {
-			v[k] = maskValue(names, v[k])
-		}
-	}
-	return v
 }
 
 func sha256Of(command string, data []byte) model.Digest {
@@ -277,7 +241,7 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 		}
 	}
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
-		return &model.RuleRefused{Msg: b.names.Mask("the rulebook would not hold: " + err.Error()), Hint: "nothing was written; fix what it names"}
+		return &model.RuleRefused{Msg: textSaid(b.names, "the rulebook would not hold: "+err.Error()), Hint: "nothing was written; fix what it names"}
 	}
 	return nil
 }

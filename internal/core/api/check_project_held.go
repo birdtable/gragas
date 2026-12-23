@@ -78,7 +78,7 @@ const loginNotShown = "(not shown: it may hold a login)"
 // heldShown is a word of the checks file as a person is told it. The list goes
 // over the raw word: once escaped, a name joins the escape before it.
 func heldShown(names *format.Names, word string) string {
-	return model.Shown(names.Mask(word))
+	return model.Shown(textSaid(names, word))
 }
 
 // heldIn is ownCheckRows for a command that has not walked the project's units.

@@ -26,36 +26,47 @@ func (s *session) errorHandler(tree *cobra.Command, args []string) func(io.Write
 		if code, ok := errors.AsType[exitCode](err); ok && code != exit.Done {
 			return
 		}
-		lines, next := usageMessage(tree, args, err)
+		lines, next := usageMessage(tree, args, err, coreapi.SayBeforeCut(s.p.World.Owned, s.p.Config.NamesFile))
 		s.dieSaying(next, lines...)
 	}
 }
 
 // usageMessage is err said for a person, a line an element, with the line to
 // type next in backticks, and that line. When a word of args is an address that
-// may hold a login, that is said in err's place, and nothing of it.
-func usageMessage(tree *cobra.Command, args []string, err error) (lines []string, next string) {
-	msg := strings.TrimSpace(strings.SplitN(err.Error(), "\n", 2)[0])
+// may hold a login, that is said in err's place, and nothing of it. say hides
+// what may not be said in the whole text.
+func usageMessage(tree *cobra.Command, args []string, err error, say func(string) string) (lines []string, next string) {
+	raw := firstLine(err.Error())
 	c, _, ferr := tree.Find(args)
-	msg = leftOut(msg, args, err)
+	msg := leftOut(raw, args, err)
+	// the raw line is compared, and the said one is shown
+	shown := msg
+	if msg == raw {
+		shown = firstLine(say(err.Error()))
+	}
 	switch {
 	case strings.HasPrefix(msg, "unknown command"):
 		if len(args) > 0 {
 			if near := tree.SuggestionsFor(args[0]); len(near) > 0 {
-				return meant(msg, "gragas "+near[0])
+				return meant(shown, "gragas "+near[0])
 			}
 		}
-		return seeLine(msg, "gragas --help")
+		return seeLine(shown, "gragas --help")
 	case ferr == nil && strings.HasPrefix(msg, "unknown flag: --"):
 		bad := strings.TrimPrefix(msg, "unknown flag: --")
 		if near := nearestFlag(c, bad); near != "" {
-			return meant(msg, c.CommandPath()+" --"+near)
+			return meant(shown, c.CommandPath()+" --"+near)
 		}
 	}
 	if ferr == nil {
-		return seeLine(msg, c.CommandPath()+" --help")
+		return seeLine(shown, c.CommandPath()+" --help")
 	}
-	return seeLine(msg, "gragas --help")
+	return seeLine(shown, "gragas --help")
+}
+
+// firstLine is the first line of text, with no space around it.
+func firstLine(text string) string {
+	return strings.TrimSpace(strings.SplitN(text, "\n", 2)[0])
 }
 
 // leftOut is msg, a text that says words of args back, or what is said in its

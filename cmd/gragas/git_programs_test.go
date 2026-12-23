@@ -52,7 +52,7 @@ func sshConfig(t *testing.T, home, agent string) (cfg config.Config, env string)
 // and answers the lines of the environment ssh ran with that name an agent.
 func agentsOverSSH(t *testing.T, cfg config.Config, env string) []string {
 	t.Helper()
-	g, err := gitFor(cfg, newTree(t), "run-1")
+	g, err := gitFor(cfg, newTree(t), nil, "run-1")
 	if err != nil {
 		t.Fatalf("gitFor with the agent %q: %v", cfg.Agent, err)
 	}
@@ -120,7 +120,7 @@ func TestTheCredentialHelperIsNotHandedOn(t *testing.T) {
 	home := t.TempDir()
 	cfg := programsConfig(t, home, "")
 	cfg.Settings.Programs.Credential = filepath.Join(home, "helper")
-	g, err := gitFor(cfg, newTree(t), "run-1")
+	g, err := gitFor(cfg, newTree(t), nil, "run-1")
 	if err != nil {
 		t.Fatal(err)
 	}

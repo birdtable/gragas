@@ -44,6 +44,9 @@ type Releases struct {
 	// command with --apply, for a command that writes. "" is a command
 	// that never fetches, and names none.
 	Again string
+	// Say is SayBeforeCut over the run's names list, for the messages of a
+	// fetch that names a source cut to a length.
+	Say func(word string) string
 }
 
 // parentPin is the pin of the book's parent, false for a book that is no
@@ -151,6 +154,7 @@ type pinnedRelease struct {
 // *ParentError naming the pin. No withdrawn list is read here (nil to
 // Fetch), so nothing is said of a withdrawal.
 func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
+	pin.say = rs.Say
 	if !versionText(pin.version) {
 		return pinnedRelease{}, &ParentError{Msg: fmt.Sprintf("%s pins the %s %s at %q, which is not a version; gragas validate lists it", format.IdentityFile, pin.role, pin.rulebook, pin.version)}
 	}

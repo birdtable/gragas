@@ -45,13 +45,13 @@ func TestALedgersRefusalHidesAListedName(t *testing.T) {
 		says, hint string
 	}{
 		"a waiver's rule": {waive(func(r *model.WaiveRule) { r.Rule = madeUpName }), madeUpName, nil,
-			"no rule of the release the lock names has the id or alias <name>", "gragas explain <name>"},
+			"no rule of the release the lock names has the id or alias <name>", "gragas waive --help"},
 		"a waiver's path": {waive(func(r *model.WaiveRule) { r.Path = "/work/" + madeUpName + "/a.go" }), madeUpName, nil,
 			`--path "/work/<name>/a.go" is not`, project.WaiveLine},
 		"a waiver's kind, behind an escape": {waive(func(r *model.WaiveRule) { r.Kind = model.WaiverKind("x\u202e" + madeUpName) }), madeUpName, nil,
 			`<name>" is not one of `, project.WaiveLine},
 		"a baseline's rule": {count(func(r *model.CountBaseline) { r.Rule = madeUpName }), madeUpName, nil,
-			"no rule of the release the lock names has the id or alias <name>", "gragas explain <name>"},
+			"no rule of the release the lock names has the id or alias <name>", "gragas baseline --help"},
 		"a baseline that is not there": {count(func(r *model.CountBaseline) { *r = model.CountBaseline{ID: madeUpName, Count: 1, Counted: true} }), madeUpName, nil,
 			"the baselines file holds no baseline <name>, and a new one gives --rule", project.BaselineLine},
 		"an old record's folder": {waive(func(*model.WaiveRule) {}), madeUpName, map[string]string{".gragas/" + madeUpName + "/w.yaml": "a\n"},
@@ -107,7 +107,7 @@ func TestAWithdrawalsRefusalHidesAListedName(t *testing.T) {
 	}{
 		"no tag": {"", "^2\\.0\\.0$\n", withdrawReq("2.0.0"),
 			"<name> is not a release of this rulebook: it has no tag v<name>, and", "git tag --list 'v*'"},
-		"no reason": {"", "^1\\.0\\.0$\n", model.WithdrawRelease{Release: "1.0.0", Reason: " "}, "", "gragas withdraw <name> --reason \"<one sentence>\""},
+		"no reason": {"", "^1\\.0\\.0$\n", model.WithdrawRelease{Release: "1.0.0", Reason: " "}, "", "gragas withdraw --help"},
 		"a list with an unknown member": {"format: 1\n" + madeUpName + ": 1\nwithdrawn: []\n", "^" + madeUpName + "$\n", withdrawReq("1.0.0"),
 			"<name>", byHand},
 		"a member behind an escape, a hash": {escaped, hashOf(madeUpName), withdrawReq("1.0.0"), `"a\n<name>" is no key`, byHand},

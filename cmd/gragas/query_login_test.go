@@ -7,8 +7,9 @@ import (
 
 // TestAQueryWithALoginIsAnsweredWithoutIt: over the store the program has, a
 // refusal that quotes a login of the SELECT, of a value or of a rulebook's row
-// says its kind and not the login, on the screen and under --json, and a cut
-// answer says how to go on in words. A link is still quoted and repeated.
+// says its kind and not the login, on the screen and under --json, also where the
+// database quotes a piece of it alone, and a cut answer says how to go on in
+// words. A link and a version are still quoted, and a link repeated.
 // Risk: the database's own words, which no fake has, bring a login back.
 func TestAQueryWithALoginIsAnsweredWithoutIt(t *testing.T) {
 	t.Parallel()
@@ -29,6 +30,10 @@ func TestAQueryWithALoginIsAnsweredWithoutIt(t *testing.T) {
 		{"a row of the rulebook", []string{"SELECT description::INTEGER FROM saved_queries"}, 5, hidden},
 		{"a table's name", []string{`SELECT * FROM "` + login + `"`}, 5, "Catalog Error: the database's words may repeat"},
 		{"a long SELECT", []string{"SELECT " + strings.Repeat("1, ", 60) + "'" + login + "', nosuch, " + strings.Repeat("1, ", 60) + "1"}, 5, "Binder Error: the database's words may repeat"},
+		{"a password read as a column", []string{"SELECT someone:kumquat@host.example"}, 5, "Binder Error: the database's words may repeat"},
+		{"a piece of a login with no scheme", []string{"SELECT split_part('someone:kumquat@host.example', '@', 1)::INTEGER"}, 5, hidden},
+		{"a piece of a value given by name", []string{"SELECT split_part($s, '@', 1)::INTEGER", "--param", "s=someone:kumquat@host.example"}, 5, hidden},
+		{"a cast beside a mail address", []string{"SELECT 'npm:alias@1.2.3'::INTEGER, 'a@b.example'"}, 5, "Could not convert string 'npm:alias@1.2.3' to INT32"},
 		{"a link", []string{"SELECT '" + link + "'::INTEGER"}, 5, "Could not convert string '" + link + "' to INT32"},
 		{"a cut answer", []string{"SELECT rule_id FROM rules WHERE rule_id <> '" + login + "'", "--size-guard", "1"}, 0, further},
 		{"a cut answer of a link", []string{"SELECT rule_id FROM rules WHERE rule_id <> '" + link + "'", "--size-guard", "1"}, 0, link},

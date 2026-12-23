@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -193,5 +194,42 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 				t.Errorf("the project now holds %v", got)
 			}
 		})
+	}
+}
+
+// TestAReplacedPinsLineIsSaidOnlyWhereItIsDrawn: the plan that replaces a pin
+// holds the same lines and digest with no list, with a list that holds a word
+// of the pin's source and with another; the drawn form of the pin's line alone
+// hides the word, so it differs from the true line and nothing is asked.
+// Risk: a person says yes to a line they were not shown.
+func TestAReplacedPinsLineIsSaidOnlyWhereItIsDrawn(t *testing.T) {
+	t.Parallel()
+	planned := func(list string) model.Plan {
+		w, root, f := pinnedByHand(t, sourceTree(), map[string]string{".gragas/pin.json": handPin(porttest.TreeSum(sourceTree()))})
+		if list != "" {
+			w.SeedOutside("/names", list)
+			f.NamesFile = "/names"
+		}
+		out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+		if !ok {
+			t.Fatalf("no plan: %+v", out)
+		}
+		return out.Plan
+	}
+	bare := planned("")
+	for _, list := range []string{hashOf("book"), otherHash()} {
+		p := planned(list)
+		if p.Digest != bare.Digest || !slices.Equal(p.Sections[0].Lines, bare.Sections[0].Lines) {
+			t.Errorf("another plan under a list: %q, want %q", p.Sections[0].Lines, bare.Sections[0].Lines)
+		}
+		for i, line := range p.Sections[0].Lines {
+			if !strings.HasPrefix(line, "the pin it replaces: ") {
+				continue
+			}
+			shown := p.Sections[0].Shown.Lines[i]
+			if hidden := list == hashOf("book"); hidden == (shown == line) || hidden != strings.Contains(shown, "<name>") {
+				t.Errorf("drawn %q for %q", shown, line)
+			}
+		}
 	}
 }

@@ -126,14 +126,9 @@ func failed(s kit.Session, err error) int {
 	return s.End(kit.Ending{Word: model.Failed, What: err.Error(), Steps: model.StepsOf(err)})
 }
 
-// short is the first characters of a digest, for a table.
-func short(d string) string {
-	d = strings.TrimPrefix(d, "sha256:")
-	if len(d) > 12 {
-		d = d[:12]
-	}
-	return d
-}
+// short is the first characters of a digest, for a table. A text that is none
+// gives no part of itself.
+func short(d string) string { return strings.TrimPrefix(model.Digest(d).Start(), "sha256:") }
 
 func runTable(runs []model.JournalRun) model.Table {
 	t := model.Table{Columns: []model.Column{{Title: "Run", Priority: 9}, {Title: "State", Priority: 8}, {Title: "Command", Priority: 6},

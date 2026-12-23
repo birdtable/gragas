@@ -133,25 +133,33 @@ func TestContractSARIFSaysNoLoginAndNoFolderOfADrive(t *testing.T) {
 	}
 }
 
-// TestContractSARIFSaysNoLoginOfTheFolderItRunsIn: a plain name typed in a
-// folder of the repository whose name holds a login is that name alone.
+// TestContractSARIFSaysNoLoginOfTheFolderItRunsIn: a document in a folder
+// whose name holds a login is its last name alone, typed as a plain name there or
+// as the whole path from the root of the project.
 //
-// Risk: the typed word is judged and its place in the repository is not.
-// Planted: documentPlace judging the typed word alone.
+// Risk: the typed word is judged and its place in the repository is not, or the
+// place and not the word. Planted: documentPlace judging the typed word alone.
 func TestContractSARIFSaysNoLoginOfTheFolderItRunsIn(t *testing.T) {
 	t.Parallel()
-	const repo, folder = "/repo", "/repo/https:/user:hunter2@host.example"
+	const repo = "/repo"
 	w := porttest.NewWorld(t)
 	w.Seed(repo, map[string]string{".git": ""})
-	w.Seed(folder, map[string]string{"a.json": "{}"})
-	p := w.Ports()
-	p.Tree = runsIn{p.Tree, folder}
-	doc, err := coreapi.ContractSARIF(p, model.ContractCheck{Findings: []model.Finding{{Msg: "m"}}}, "a.json", "", "v1.0.0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if at := sarifPlaces(t, doc); !slices.Equal(at, []string{"a.json"}) {
-		t.Errorf("the place is %q, want the last name alone", at)
+	for name, below := range map[string]string{
+		"with a scheme": "docs/https:/user:hunter2@host.example",
+		"with none":     "docs/someone:hunter2@host.example",
+	} {
+		w.Seed(repo+"/"+below, map[string]string{"a.json": "{}"})
+		for typed, in := range map[string]string{"a.json": repo + "/" + below, below + "/a.json": repo} {
+			p := w.Ports()
+			p.Tree = runsIn{p.Tree, in}
+			doc, err := coreapi.ContractSARIF(p, model.ContractCheck{Findings: []model.Finding{{Msg: "m"}}}, typed, "", "v1.0.0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if at := sarifPlaces(t, doc); !slices.Equal(at, []string{"a.json"}) {
+				t.Errorf("%s: %s typed in %s has the place %q, want the last name alone", name, typed, in, at)
+			}
+		}
 	}
 }
 
@@ -187,8 +195,8 @@ type runsIn struct {
 }
 
 func (r runsIn) Open(dir string) (model.Root, error) {
-	if dir == "" {
-		dir = r.folder
+	if !strings.HasPrefix(dir, "/") {
+		dir = path.Join(r.folder, dir)
 	}
 	return r.Tree.Open(dir)
 }

@@ -70,7 +70,7 @@ func tableFiles(tree port.Tree, root model.Root) (string, []model.StoreFile, err
 // the store's words, after the folder's name where the files are not at the root; a file that cannot be read, a context that is over, a
 // failure of the engine during the load are errors, so no run passes for want of a check.
 // The store's words quote rows' ids, so the finding and the errors are said with
-// each name of the list at namesFile hidden.
+// each login and each name of the list at namesFile hidden.
 func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFile string) ([]model.Finding, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("validate: %w", err)
@@ -93,11 +93,11 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFil
 		}
 		found := refusedTables(dir, files, checks, err)
 		for i := range found {
-			maskTableFinding(&found[i], names.Mask)
+			found[i] = saidWhole(found[i], loginsThen(names.Mask))
 		}
 		return found, nil
 	}
-	return savedQueryFindings(p.Assets, files, names.Mask)
+	return savedQueryFindings(p.Assets, files, loginsThen(names.Mask))
 }
 
 // savedQueryFindings are the findings of the rulebook's saved queries. The
@@ -112,13 +112,7 @@ func savedQueryFindings(assets port.Assets, files []model.StoreFile, mask func(s
 		return nil, fmt.Errorf("validate: %w", err)
 	}
 	for i := range findings {
-		maskTableFinding(&findings[i], mask)
+		findings[i] = saidWhole(findings[i], mask)
 	}
 	return findings, nil
-}
-
-// maskTableFinding is f with mask over every member that holds text: the file
-// is a path of the rulebook's folder, and a fix may quote a row.
-func maskTableFinding(f *model.Finding, mask func(string) string) {
-	f.Entity, f.File, f.Msg, f.Fix = mask(f.Entity), mask(f.File), mask(f.Msg), mask(f.Fix)
 }

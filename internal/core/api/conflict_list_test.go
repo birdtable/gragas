@@ -3,6 +3,8 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -120,5 +122,49 @@ func TestListConflictsRefusesAFolderWithNoRulebookAndOneWithFindings(t *testing.
 	var f *coreapi.FindingsError
 	if _, err := coreapi.ListConflicts(context.Background(), w.Ports(), root); !errors.As(err, &f) || f.Count < 1 {
 		t.Errorf("a finding: %v; want a FindingsError", err)
+	}
+}
+
+// TestListConflictsHidesALoginInAnEntryAndItsSides: a login in the key two
+// rules share, in a side's value or in its options, a key of them too, is in no
+// form of the listing, and a value and options with none are as the file holds
+// them.
+//
+// Risk: a password of a file of the rulebook in a listing.
+func TestListConflictsHidesALoginInAnEntryAndItsSides(t *testing.T) {
+	t.Parallel()
+	const login, hid = "someone:zq12pw@host.example", "(not shown: it may hold a login)"
+	for name, c := range map[string]struct {
+		put                 string
+		key, value, options any
+	}{
+		"the key":             {`key: "` + login + `", value: 3`, hid, int64(3), map[string]any(nil)},
+		"the value":           {`key: wrap, value: "` + login + `"`, "wrap", hid, map[string]any(nil)},
+		"a mapping":           {`key: wrap, value: {mode: "` + login + `"}`, "wrap", hid, map[string]any(nil)},
+		"an option":           {`key: wrap, options: {mode: "` + login + `"}`, "wrap", nil, map[string]any{hid: true}},
+		"a name of an option": {`key: wrap, options: {"` + login + `": lax}`, "wrap", nil, map[string]any{hid: true}},
+		"none":                {"key: wrap, value: {mode: lax}, options: {depth: 2}", "wrap", map[string]any{"mode": "lax"}, map[string]any{"depth": int64(2)}},
+	} {
+		files := conflictBook()
+		files["language/go/rules/errors.yaml"] = strings.ReplaceAll(conflictRules, "key: wrap", c.put)
+		w, root := listWorld(t, files)
+		l, err := coreapi.ListConflicts(context.Background(), w.Ports(), root)
+		if err != nil || len(l.Conflicts) != 1 || len(l.Conflicts[0].Sides) != 2 {
+			t.Errorf("%s: ListConflicts = %+v, %v; want the one conflict of two sides", name, l, err)
+			continue
+		}
+		if got := l.Conflicts[0].Entry.Key; got != c.key {
+			t.Errorf("%s: the key is said %q, want %q", name, got, c.key)
+		}
+		for i, s := range l.Conflicts[0].Sides {
+			l.Conflicts[0].Sides[i].Ref = model.BindingRef{} // it is in no form of the listing
+			if !reflect.DeepEqual(s.Value, c.value) || !reflect.DeepEqual(s.Options, c.options) {
+				t.Errorf("%s: a side is said %#v with %#v, want %#v with %#v", name, s.Value, s.Options, c.value, c.options)
+			}
+		}
+		sarif, err := coreapi.ConflictsSARIF(l, "v1.0.0")
+		if text := fmt.Sprintf("%+v", coreapi.ConflictsDocument(l)) + string(sarif); err != nil || strings.Contains(text, "zq12pw") {
+			t.Errorf("%s: the document and the findings, %v:\n%s", name, err, text)
+		}
 	}
 }

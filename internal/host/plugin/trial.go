@@ -66,5 +66,5 @@ func (t *trial) Raw(ctx context.Context, request []byte) ([]byte, error) {
 	if t.closed.Load() {
 		return nil, errPluginClosed
 	}
-	return run(ctx, callsWithin(t.host.cfg.TimeLimit), t.rt, t.cm, t.least, request)
+	return run(ctx, callsWithin(t.host.cfg.TimeLimit), t.rt, t.cm, t.least, input{stdin: request, say: t.host.cfg.Say})
 }

@@ -156,7 +156,7 @@ func (t *Tool) heldOutcome(ctx context.Context, l launch, w *wrapper, said strin
 		return nil
 	}
 	t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Left: res.Left, Held: said})
-	return w.verdict(l, said, res)
+	return w.verdict(l, said, res, t.cfg.Say)
 }
 
 // outcome is what a run of l comes to once go-proc's Run answered res and

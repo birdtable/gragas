@@ -280,3 +280,8 @@ func FetchShown(owned port.Owned, namesFile string, f model.Fetch) (model.Fetch,
 
 // AsWritten is asWritten.
 func AsWritten(name string, data []byte) []byte { return asWritten(name, data) }
+
+// OwnFiles is ownFiles with no names list, for the test.
+func OwnFiles(p port.Ports, l project.Loaded, q model.QueryAsk, files []string) (own, notes []string, err error) {
+	return ownFiles(p, l, q, files, nil)
+}

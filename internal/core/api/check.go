@@ -90,7 +90,8 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 // checkBook is CheckRulebook's answer for the rulebook in dir, the one of the
 // working folder.
 func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (model.RulebookCheck, *model.Refusal, error) {
-	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts})
+	say := SayBeforeCut(p.Owned, ask.NamesFile) // one func for the run, so the list is read once
+	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say})
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
@@ -127,7 +128,7 @@ func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (mod
 		return out, nil, err
 	}
 	p.History = h
-	in, ref, err := gateIn(ctx, p, ask, &out)
+	in, ref, err := gateIn(ctx, p, ask, say, &out)
 	if ref != nil || err != nil {
 		// Reading a book quotes its rows, which may hold a listed name.
 		return out, ref, MaskRefusal(p.Owned, ask.NamesFile, err)
@@ -136,13 +137,13 @@ func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (mod
 		return out, nil, err
 	}
 	out.Gate = release.Gate(in)
-	exported, unjudged, err := rulebookRenderings(ctx, p, ask, rep.names)
+	exported, unjudged, err := rulebookRenderings(ctx, p, ask, rep.names, say)
 	if err != nil {
 		return out, nil, err
 	}
 	out.Gate = append(out.Gate, exported...)
 	out.Validation.Notices = append(out.Validation.Notices, unjudged...)
-	if err := rulebookCitations(ctx, p, ask, rep, &out); err != nil {
+	if err := rulebookCitations(ctx, p, ask, rep, say, &out); err != nil {
 		return out, nil, err
 	}
 	maskBook(rep.names, &out)
@@ -153,7 +154,7 @@ func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (mod
 // it never issued. Its ids.lock lists every id issued, so a file of rules that
 // did not load hides none; without the file, any finding of the load does, and
 // so does an identity that did not load, since it names the parents.
-func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep BookReport, out *model.RulebookCheck) error {
+func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep BookReport, say func(string) string, out *model.RulebookCheck) error {
 	data, err := p.Tree.ReadWithin(ask.Root, join(rep.Dir, format.LockFile), project.MaxToolFile, port.AnyName)
 	if len(rep.Findings) > 0 && (err != nil || rep.Book.Identity.Name == "") {
 		out.Validation.Notices = append(out.Validation.Notices,
@@ -167,7 +168,7 @@ func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep Book
 		}
 	}
 	found, unread, err := citedRules(ctx, p, citedAsk{root: ask.Root, open: ask.OpenHistory, names: rep.names, book: rep.Book,
-		releases: Releases{Cache: ask.Cache, Contracts: ask.Contracts}}, issued)
+		releases: Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say}}, issued)
 	out.Gate = append(out.Gate, found...)
 	out.Validation.Notices = append(out.Validation.Notices, unread...)
 	return err
@@ -175,24 +176,25 @@ func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep Book
 
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
 // at the merge base, each commit since judged, and the releases.
-func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
+func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) string, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
+	in := release.GateIn{Say: say}
 	base, err := p.History.Base(ctx, ask.Root, ask.BaseRef, "HEAD")
 	if r, ok := gitRefusal(err, ask.BaseRef); ok {
-		return release.GateIn{}, r, nil
+		return in, r, nil
 	}
 	if err != nil {
-		return release.GateIn{}, nil, err
+		return in, nil, err
 	}
 	out.Base = base
 	head, err := newRevTree(ctx, p.Tree, p.History, ask.Root, "HEAD", false)
 	if err != nil {
-		return release.GateIn{}, nil, err
+		return in, nil, err
 	}
 	at, err := newRevTree(ctx, p.Tree, p.History, ask.Root, base, false)
 	if err != nil {
-		return release.GateIn{}, nil, err
+		return in, nil, err
 	}
-	in, now, ref, err := gateBooks(ctx, p, ask, sides{at: at, head: head, base: base}, out)
+	now, ref, err := gateBooks(ctx, p, ask, sides{at: at, head: head, base: base}, &in, out)
 	if ref != nil || err != nil || in.Gone != "" {
 		return in, ref, err
 	}
