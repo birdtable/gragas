@@ -54,26 +54,26 @@ func TestCheckProjectSaysWhichToolRulesItDidNotCompare(t *testing.T) {
 		"no rule of a tool":   {rules: []string{bound("go.errors.1", "", at("gragas", 1), at("review", 6))}},
 		"one tool, compared by one of its bindings": {
 			rules: []string{bound("go.errors.1", "", at("task", 0), at("task", 1))},
-			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (task 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and check looks at neither",
+			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (task 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"compared by one of its tools": {
 			rules: []string{bound("go.errors.1", "", at("task", 0), at("eslint", 1))},
-			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (eslint 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and check looks at neither",
+			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (eslint 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"one": {
 			rules: []string{bound("go.errors.1", "", at("task", 0)), bound("go.errors.2", "", at("eslint", 1))},
-			want:  "tool rules: 1 of the 2 rules bound to a tool was not compared with this project's own config (eslint 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and check looks at neither",
+			want:  "tool rules: 1 of the 2 rules bound to a tool was not compared with this project's own config (eslint 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"several, most first": {
 			rules: []string{
 				bound("go.errors.1", "", at("eslint", 1)), bound("go.errors.2", "", at("ast-grep", 2)),
 				bound("go.errors.3", "", at("ast-grep", 2)), bound("go.errors.4", "", at("gragas", 1), at("review", 6)),
 			},
-			want: "tool rules: 3 of the 3 rules bound to a tool were not compared with this project's own config (ast-grep 2, eslint 1). A tool holds them only where its config or its command names the files gragas placed and leaves their rules on, and check looks at neither",
+			want: "tool rules: 3 of the 3 rules bound to a tool were not compared with this project's own config (ast-grep 2, eslint 1). A tool holds them only where its config or its command names the files gragas placed and leaves their rules on, and this count doesn't say whether it does",
 		},
 		"one rule of two tools": {
 			rules: []string{bound("go.errors.1", "", at("eslint", 1), at("ast-grep", 2))},
-			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (ast-grep 1, eslint 1; some by more than one tool). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and check looks at neither",
+			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (ast-grep 1, eslint 1; some by more than one tool). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"out of scope and exempt": {
 			rules: []string{
@@ -81,7 +81,7 @@ func TestCheckProjectSaysWhichToolRulesItDidNotCompare(t *testing.T) {
 				bound("go.errors.2", "    exemptions:\n      - {paths: [\"**\"], reason: none}\n", at("eslint", 1)),
 				bound("go.errors.3", "", at("ast-grep", 2)),
 			},
-			want: "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (ast-grep 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and check looks at neither",
+			want: "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (ast-grep 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 	} {
 		t.Run(label, func(t *testing.T) {

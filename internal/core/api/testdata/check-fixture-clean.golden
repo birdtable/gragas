@@ -1,5 +1,5 @@
 not checked	golangci-lint	golangci-lint: the tool configs were not checked: the conformance suite holds no plugin
-not checked		tool rules: 8 of the 9 rules bound to a tool were not compared with this project's own config (golangci-lint 4, container-lint 1, iac-lint 1, message-lint 1, package-lint 1, registry-lint 1, spec-lint 1, sqlfluff 1, stylelint 1, workflow-lint 1; some by more than one tool). A tool holds them only where its config or its command names the files gragas placed and leaves their rules on, and check looks at neither
+not checked		tool rules: 8 of the 9 rules bound to a tool were not compared with this project's own config (golangci-lint 4, container-lint 1, iac-lint 1, message-lint 1, package-lint 1, registry-lint 1, spec-lint 1, sqlfluff 1, stylelint 1, workflow-lint 1; some by more than one tool). A tool holds them only where its config or its command names the files gragas placed and leaves their rules on, and this count doesn't say whether it does
 not checked		the tier contract was not checked: no tier table is held
 not checked		the installed build was not held to the lock: this run holds no plugin, so where one lies is not known
 not checked		the placed files were not held to release 1.2.0: release not fetched: fixture-base 1.2.0: no cache folder is set, so no release is read or fetched
