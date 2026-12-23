@@ -74,6 +74,44 @@ func TestHelpStaysAsItWasWhereNothingIsToHide(t *testing.T) {
 	}
 }
 
+// TestHelpOfTheCommandsTheKitAddsIsTheSameUnderAList: help of help and of
+// completion is the command's own under a list that holds its name, one that
+// holds a word after it, and one that cannot be read: what it is with no list,
+// with no word after the command in it.
+//
+// Risk: a command's help that a names list takes away, or a listed name said.
+func TestHelpOfTheCommandsTheKitAddsIsTheSameUnderAList(t *testing.T) {
+	t.Parallel()
+	cfg, dir, _, commit := tablesProject(t)
+	commit()
+	lists := t.TempDir()
+	for _, c := range []struct {
+		words []string
+		says  string
+	}{
+		{[]string{"help"}, "gragas help [command]"},
+		{[]string{"completion"}, "gragas completion [command]"},
+		{[]string{"completion", "bash"}, "gragas completion bash"},
+		{[]string{"--plain", "completion"}, "gragas completion [command]"},
+		{[]string{"help", "zorbquux"}, "gragas help [command]"},
+		{[]string{"completion", "zorbquux"}, "gragas completion [command]"},
+	} {
+		code, out, diag := ranHelp(t, cfg, dir, c.words...)
+		if code != 0 || !strings.Contains(out, c.says) || strings.Contains(out+diag, "zorbquux") {
+			t.Errorf("%v with no list: exit %d, want %q said and no word after the command:\n%s%s", c.words, code, c.says, out, diag)
+		}
+		for _, line := range []string{"help", "completion", "zorbquux", "("} {
+			writeIn(t, lists, "names", line+"\n")
+			listed := cfg
+			listed.NamesFile = filepath.Join(lists, "names")
+			listedCode, listedOut, listedDiag := ranHelp(t, listed, dir, c.words...)
+			if listedCode != code || listedOut != out || listedDiag != diag {
+				t.Errorf("%v under the list %q: exit %d\n%s%s\nwant %d\n%s%s", c.words, line, listedCode, listedOut, listedDiag, code, out, diag)
+			}
+		}
+	}
+}
+
 // TestHelpOfACommandSaysNothingOfAListedWordAfterIt: a word after a command is
 // not said at all, on screen or under --json.
 //

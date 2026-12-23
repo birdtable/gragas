@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas help help` and `gragas help completion` give the help of the command under a names list that holds its name or cannot be read.'
+time: 2026-12-23T14:45:00Z

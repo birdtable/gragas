@@ -108,6 +108,11 @@ func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args 
 	}
 }
 
+// addedInTheDraw is whether word is a command that the kit adds while it draws
+// the tree, so that Find does not know it before. Its help says no word that
+// stands after it, as any command's.
+func addedInTheDraw(word string) bool { return word == "help" || word == "completion" }
+
 // helpWordsSaid is args with what help will say back held to what may be said:
 // words that are no command are printed by the help command, so they are given
 // to it as one word, in the first one's place. An address that may hold a login
@@ -124,7 +129,7 @@ func (s *session) helpWordsSaid(tree *cobra.Command, args []string) []string {
 		words = append(words, args[i])
 	}
 	_, _, err := tree.Find(words)
-	if err == nil {
+	if err == nil || addedInTheDraw(words[0]) {
 		return args
 	}
 	joined := strings.Join(words, " ")
