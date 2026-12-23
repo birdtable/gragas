@@ -231,6 +231,7 @@ Holds: [entity-proof-result](#entity-proof-result). Held by: [document-bundle](#
 | key | text | 1.0 | required | authored: the tool's setting the binding sets; at rung 6 the review question |
 | no_pair |  | 2.1 | `null` | nothing writes this yet: why the binding has no pair to prove it, in words |
 | options | object | 1.0 | `{}` | authored: further settings of the entry |
+| owner |  | 2.6 | `null` | authored: the one place the rule gives what the entry bans to |
 | pair |  | 1.0 | `null` | authored: the number of the example pair that proves it |
 | pair_path | pathOrEmpty | 1.0 | `""` | authored: where the pair stands in the fixture it is run in |
 | pair_path_bad | pathOrEmpty | 2.1 | `""` | nothing writes this yet: the path the bad side of the pair stands at, where it is not `pair_path` |

@@ -83,7 +83,15 @@ tiers:
   - name: pre-commit
     staged: true
     members:
-      - {id: format, rule: go.cycle.1, any: [gofmt, "golangci-lint fmt"]}
+      - id: format
+        rule: go.cycle.1
+        any: [gofmt, "golangci-lint fmt"]
+        # Only a command that ends red on an unformatted file holds it. These are read by their flags.
+        unformatted:
+          fix: 'write golangci-lint fmt --diff, or test what gofmt -l prints, as test -z "$(gofmt -l .)"'
+          formatters:
+            - {program: gofmt, diffs: [d], writes: [w], lists: l, since: Go 1.26, needs_path: true}
+            - {program: golangci-lint, command: fmt, diffs: [diff, d, diff-colored]}
       - {id: tidy, rule: go.cycle.1, all: ["go mod tidy", "-diff"]}
   - name: pre-push
     members:

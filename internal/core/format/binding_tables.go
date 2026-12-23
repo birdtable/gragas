@@ -13,12 +13,12 @@ import (
 // as its text, so each cell is text or NULL whatever the store's own type.
 const (
 	pairsQuery    = `SELECT rule_id, CAST(number AS VARCHAR) AS number, target FROM example_pairs ORDER BY rule_id, example_pairs.number`
-	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker, CAST(n AS VARCHAR) AS n FROM bindings ORDER BY rule_id, bindings.n`
+	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker, CAST(owner AS VARCHAR) AS owner, CAST(n AS VARCHAR) AS n FROM bindings ORDER BY rule_id, bindings.n`
 )
 
 // bindingColumns are the columns of bindingsQuery, in its order.
 func bindingColumns() []string {
-	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker", "n"}
+	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker", "owner", "n"}
 }
 
 func readPairs(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
@@ -104,7 +104,27 @@ func bindingRow(r []string, decode JSONDecoder) (model.Binding, error) {
 		}
 		b.Options = o
 	}
-	return b, nil
+	b.Owner, err = ownerCell(decode, cell["owner"])
+	return b, err
+}
+
+// ownerCell is a binding's owner cell, nil for NULL.
+func ownerCell(decode JSONDecoder, text string) (*model.BindingOwner, error) {
+	v, err := jsonValue(decode, "owner", text)
+	if err != nil || v == nil {
+		return nil, err
+	}
+	o, ok := v.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%w: bindings has an owner that is no mapping: %s", ErrBadTables, text)
+	}
+	said := func(k string) string {
+		if s, ok := o[k].(string); ok {
+			return s
+		}
+		return ""
+	}
+	return &model.BindingOwner{What: said("what"), Place: said("place"), Per: said("per")}, nil
 }
 
 func number(table, column, text string) (int, error) {

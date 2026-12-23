@@ -24,7 +24,7 @@ func heldChecks(tree port.Tree, l project.Loaded, ask ProjectAsk, seat func(stri
 	for _, r := range rows {
 		if r.State == model.HeldIsMissing {
 			out.Findings = append(out.Findings, gateFinding(model.GateProjectCheckMissing, r.Rule, file, 0,
-				r.Rule+" is not held by the project's own check: "+r.Why, "write what the entry names, or take the entry out of "+file))
+				r.Rule+" is not held by the project's own check: "+r.Why, "write what the entry names; taking the entry out of "+file+" is a finding while the rule is in force"))
 		}
 	}
 	for _, id := range outside {
@@ -97,7 +97,7 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 		return nil, projectNotReady(err)
 	}
 	names, _, unread := readBookNames(p.Owned, ask.NamesFile)
-	rows, _ := ownCheckRows(p.Tree, l, heldSeat(book, units, ask.Readers, ask.Tiers.holdsIn(repo)), names)
+	rows, _ := ownCheckRows(p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout), names)
 	if unread != nil {
 		for i := range rows {
 			rule := rows[i].Rule
@@ -135,7 +135,8 @@ func (r *projectRead) addHeld(ctx context.Context, out *model.ProjectExplained) 
 }
 
 // heldSeat says where a rule stands in the project, for the checks file. byTiers is the rules the tier contract holds.
-func heldSeat(book model.Book, units []unit, readers Readers, byTiers func(string) bool) func(string) project.Seat {
+func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string) bool, own *model.ProjectLayout) func(string) project.Seat {
+	readers := ask.Readers
 	sources := sourcesOf(readers.Rows)
 	return func(id string) project.Seat {
 		i := slices.IndexFunc(book.Rules, func(r model.Rule) bool { return string(r.ID) == id })
@@ -149,16 +150,17 @@ func heldSeat(book model.Book, units []unit, readers Readers, byTiers func(strin
 		judged := (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(units, func(u unit) bool {
 			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
 		})
-		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "")}
+		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", own)}
 	}
 }
 
 // heldByTool is whether gragas reads a binding that holds r: a key it computes
 // itself, or one a reader takes. With the readers refused, any binding counts,
 // so a check of the project's never stands in for one.
-func heldByTool(r model.Rule, sources []audit.Source, refused bool) bool {
+func heldByTool(r model.Rule, sources []audit.Source, refused bool, own *model.ProjectLayout) bool {
 	computed := slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
-		return b.Rung == 0 && b.Tool == audit.Program && audit.Computed(b.Key) && b.Severity != model.SeverityOff
+		return b.Rung == 0 && b.Tool == audit.Program && audit.Computed(b.Key) && b.Severity != model.SeverityOff &&
+			(b.Key != audit.KeyLayout || hasSet(string(r.ID), b, own))
 	})
 	return computed || slices.ContainsFunc(configBindings(r), func(b audit.Binding) bool {
 		return !b.Off && (refused || slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Takes(b) }))

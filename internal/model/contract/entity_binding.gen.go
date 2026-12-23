@@ -79,6 +79,11 @@ type Binding struct {
 	// Since contract 1.0.
 	// Absent means null.
 	Checker *Slug `json:"checker,omitempty"`
+	// the rule itself gives what the entry bans to one place, which a project may name; null for a ban that holds everywhere.
+	// Decides: which place a project may take the entry's ban off.
+	// Since contract 2.6.
+	// Absent means null.
+	Owner *BindingOwner `json:"owner,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote Binding.
@@ -102,6 +107,7 @@ func (v Binding) ToCanon() canon.Value {
 	keepPtr(o, "proof", v.Proof, ProofResult.ToCanon)
 	keepPtr(o, "tightens", v.Tightens, ID.ToCanon)
 	keepPtr(o, "checker", v.Checker, Slug.ToCanon)
+	keepPtr(o, "owner", v.Owner, BindingOwner.ToCanon)
 	return o
 }
 
@@ -111,7 +117,7 @@ func (v *Binding) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Binding) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rule", "tool", "key", "target_type", "value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "no_pair", "pair_path", "pair_path_bad", "proof", "tightens", "checker")
+	o, err := objectAt(c, at, "rule", "tool", "key", "target_type", "value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "no_pair", "pair_path", "pair_path_bad", "proof", "tightens", "checker", "owner")
 	if o == nil {
 		return err
 	}
@@ -134,5 +140,94 @@ func (v *Binding) fromAt(c canon.Value, at string) error {
 		field(o, at, "proof", &v.Proof, ptrRead(readVia[ProofResult])),
 		field(o, at, "tightens", &v.Tightens, ptrRead(readVia[ID])),
 		field(o, at, "checker", &v.Checker, ptrRead(readVia[Slug])),
+		field(o, at, "owner", &v.Owner, ptrRead(readVia[BindingOwner])),
+	)
+}
+
+// BindingOwnerPlace is has the shape the schema gives it.
+type BindingOwnerPlace string
+
+// The values of BindingOwnerPlace.
+const (
+	BindingOwnerPlaceFile   BindingOwnerPlace = "file"
+	BindingOwnerPlaceFolder BindingOwnerPlace = "folder"
+)
+
+// ToCanon is v as canon's value tree, as encoding/json wrote BindingOwnerPlace.
+func (v BindingOwnerPlace) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member BindingOwnerPlace has no
+// field for, under its exact name, is refused.
+func (v *BindingOwnerPlace) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *BindingOwnerPlace) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = BindingOwnerPlace(x)
+	return err
+}
+
+// BindingOwnerPer is has the shape the schema gives it.
+type BindingOwnerPer string
+
+// The values of BindingOwnerPer.
+const (
+	BindingOwnerPerRepository BindingOwnerPer = "repository"
+)
+
+// ToCanon is v as canon's value tree, as encoding/json wrote BindingOwnerPer.
+func (v BindingOwnerPer) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member BindingOwnerPer has no
+// field for, under its exact name, is refused.
+func (v *BindingOwnerPer) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *BindingOwnerPer) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = BindingOwnerPer(x)
+	return err
+}
+
+// BindingOwner is has the shape the schema gives it.
+type BindingOwner struct {
+	// Display only.
+	// Since contract 2.6.
+	What Text `json:"what"`
+	// Decides: whether a project may name a folder.
+	// Since contract 2.6.
+	Place BindingOwnerPlace `json:"place,omitempty"`
+	// Decides: how many places a project may name.
+	// Since contract 2.6.
+	Per BindingOwnerPer `json:"per,omitempty"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote BindingOwner.
+func (v BindingOwner) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["what"] = v.What.ToCanon()
+	keep(o, "place", v.Place.ToCanon(), v.Place != "")
+	keep(o, "per", v.Per.ToCanon(), v.Per != "")
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member BindingOwner has no
+// field for, under its exact name, is refused.
+func (v *BindingOwner) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *BindingOwner) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "what", "place", "per")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "what", &v.What, readVia[Text]),
+		field(o, at, "place", &v.Place, readVia[BindingOwnerPlace]),
+		field(o, at, "per", &v.Per, readVia[BindingOwnerPer]),
 	)
 }

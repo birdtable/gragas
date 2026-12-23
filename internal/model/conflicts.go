@@ -3,7 +3,8 @@ package model
 import "slices"
 
 // Entry conflicts: two bindings of one resolved rulebook that name the same
-// tool entry with different values, options or severity (docs/spec.md, S8).
+// tool entry with different values, options or severity, or a child that gives an owner its
+// parent does not (docs/spec.md, S8).
 // Types only (A4); link.Conflicts builds them and the listing draws them.
 // Every field says what it decides or that it is display only (arch.ports.19).
 
@@ -22,6 +23,9 @@ const (
 	DiffValue    = "value"
 	DiffOptions  = "options"
 	DiffSeverity = "severity"
+	// DiffOwner is a child's binding that gives an owner the rule it tightens
+	// does not.
+	DiffOwner = "owner"
 )
 
 // ConflictSide is one binding of a conflicting entry, with the rule that holds
@@ -53,8 +57,8 @@ type Conflict struct {
 	// Entry is the tool entry the bindings share, at the target of the first of
 	// them: a side at another target names its own. Decides.
 	Entry EntryRef `json:"entry"`
-	// Differs says what the bindings differ in, of value, options and
-	// severity, in that order. Decides: nothing past the listing.
+	// Differs says what the bindings differ in, of value, options, severity
+	// and owner, in that order. Decides: nothing past the listing.
 	Differs []string `json:"differs"`
 	// Sides are the conflicting bindings, in the order of the rules. Decides:
 	// which bindings the conflict blocks.

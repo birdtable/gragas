@@ -90,6 +90,15 @@ func shapeChecks() []port.TableCheck {
 		shape("a term's id is a slug", "terms", "term_id", slugForm, "term_id"),
 		shape("a tool's id is a slug", "tools", "tool_id", slugForm, "tool_id"),
 		shape("a binding's checker is a slug", "bindings", "checker", slugForm, "rule_id, n"),
+		{
+			Name:    "a binding's owner says what its place is, a file or a folder, one in the repository",
+			Comment: "An owner has a what, a place of file or folder and a per of repository; per program is not built.",
+			// a what of white space alone says nothing, as the reader reads it
+			Query: `SELECT rule_id, n FROM bindings WHERE owner IS NOT NULL AND (regexp_full_match(coalesce(json_extract_string(owner, '$.what'), ''), '[\t\n\v\f\r\x85\p{Z}]*') ` +
+				`OR coalesce(json_extract_string(owner, '$.place'), 'file') NOT IN ('file', 'folder') ` +
+				`OR coalesce(json_extract_string(owner, '$.per'), 'repository') <> 'repository' ` +
+				`OR len(list_filter(json_keys(owner), lambda k: k NOT IN ('what', 'place', 'per'))) > 0) ORDER BY rule_id, n;`,
+		},
 		shape("a rule's review date is a date", "rules", "review_by", dateForm, "rule_id"),
 		shape("a rule's zero-by date is a date", "rules", "zero_by", dateForm, "rule_id"),
 		shape("a source's verified date is a date", "sources", "verified", dateForm, "source_id"),

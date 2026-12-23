@@ -104,12 +104,16 @@ const (
 	ProjectManifest
 	// ProjectChecks names the project's own checks that hold rules.
 	ProjectChecks
+	// ProjectLayout names the project's own file sets.
+	ProjectLayout
+	// ProjectOwners names the places that own what a binding bans.
+	ProjectOwners
 )
 
 // ProjectFiles is every file a project keeps, in the order architecture 7.2
 // names them.
 func ProjectFiles() []ProjectFile {
-	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectSettings, ProjectChecks, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
+	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectSettings, ProjectChecks, ProjectLayout, ProjectOwners, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
 }
 
 // ProjectPath is where f is, relative to the project root and
@@ -144,6 +148,10 @@ func ProjectPath(f ProjectFile, of string) string {
 		return path.Join(ProjectDir, "baselines.json")
 	case ProjectChecks:
 		return path.Join(ProjectDir, "checks.json")
+	case ProjectLayout:
+		return path.Join(ProjectDir, "layout.json")
+	case ProjectOwners:
+		return path.Join(ProjectDir, "owners.json")
 	case ProjectSettings:
 		return path.Join(ProjectDir, "settings.json")
 	case ProjectReport:
@@ -204,7 +212,7 @@ func Persisted() []Kept {
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},
 		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectWaivers, ""), ProjectPath(ProjectBaselines, "")}, Place: InProject,
 			WrittenBy: "the project plans", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
-		{Names: []string{ProjectPath(ProjectChecks, "")}, Place: InProject, WrittenBy: "nothing: a person writes it",
+		{Names: []string{ProjectPath(ProjectChecks, ""), ProjectPath(ProjectLayout, ""), ProjectPath(ProjectOwners, "")}, Place: InProject, WrittenBy: "nothing: a person writes it",
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "not written by gragas", Built: true},
 		{Names: []string{ProjectPath(ProjectPresets, "*") + "*", ProjectPath(ProjectPresets, "*") + "**/*"}, Place: InProject,
 			WrittenBy: "the project plans that place a preset: init and preset",

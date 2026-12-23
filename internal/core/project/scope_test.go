@@ -128,3 +128,32 @@ func TestReadRecordsTakesAnAbsentFileAsNone(t *testing.T) {
 		})
 	}
 }
+
+// TestALayoutFileIsReadUpToItsCapAndNotOneByteOver fills a whole file to the
+// cap and to one byte past it, by the length of a rule's name.
+//
+// boundary: maxLayoutFile
+func TestALayoutFileIsReadUpToItsCapAndNotOneByteOver(t *testing.T) {
+	t.Parallel()
+	const head, tail = `{"format":1,"sets":[{"holds":["a"],"in":"a","rule":"`, `"}]}` + "\n"
+	named := names()
+	named.Layout = ".gragas/layout.json"
+	// the cap is the one the package declares
+	for size, refused := range map[int]bool{1 << 20: false, 1<<20 + 1: true} {
+		w := porttest.NewWorld(t)
+		w.Seed(repoDir, git(map[string]string{
+			".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "root\n",
+			".gragas/layout.json": head + strings.Repeat("r", size-len(head)-len(tail)) + tail,
+		}))
+		tree := w.Ports().Tree
+		l, err := project.Load(t.Context(), tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := project.ReadRecords(tree, l, named)
+		_, said := errors.AsType[*project.FileError](err)
+		if said != refused || !refused && (err != nil || got.Layout == nil) {
+			t.Errorf("a layout file of %d bytes: %v", size, err)
+		}
+	}
+}

@@ -447,7 +447,7 @@ func standIns(t *testing.T) map[string]bool {
 }
 
 var (
-	whoPattern    = regexp.MustCompile(`(?:\b(?:owner|who|attribution):\s*|"who":)"?([^,}"\s]+)`)
+	whoPattern    = regexp.MustCompile(`(?:\b(?:owner|who|attribution):[ \t]*|"who":)"?([^,{}"\s]+)`)
 	ownersPattern = regexp.MustCompile(`\bowners:\s*\[([^\]]*)\]`)
 	hostPattern   = regexp.MustCompile(`https?://([^/\s"']+)`)
 	mailPattern   = regexp.MustCompile(`[\w.+-]+@([\w.-]+\.[a-z]+)`)

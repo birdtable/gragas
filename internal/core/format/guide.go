@@ -125,6 +125,7 @@ func (r reader) addRule(rule model.Rule, rm *ordered.Map, file string, off int) 
 	}
 	r.tightens(rule, rm, file, off)
 	r.offReasons(rule, rm, file, off)
+	r.owners(rule, rm, file, off)
 	r.gatherRefs(rule, rm, file, off)
 	r.out.Sites["rule:"+string(rule.ID)] = Site{File: file, Line: line}
 	*r.prose = append(*r.prose, proseItems(rule, rm, file, off)...)
@@ -158,6 +159,34 @@ func (r reader) tightens(rule model.Rule, rm *ordered.Map, file string, off int)
 			line = off + maps[i].KeyLine("tightens")
 		}
 		r.out.at.tightens = append(r.out.at.tightens, ref{id: b.Tightens, file: file, line: line, what: "tightens"})
+	}
+}
+
+// owners is a finding for each binding of rule whose owner says no what, or a
+// place or a per that is not built.
+func (r reader) owners(rule model.Rule, rm *ordered.Map, file string, off int) {
+	maps := ordered.Maps(rm.List("bindings"))
+	for i, b := range rule.Bindings {
+		if b.Owner == nil {
+			continue
+		}
+		line := off + rm.Line
+		if i < len(maps) {
+			line = off + maps[i].Line
+		}
+		o := b.Owner.Filled()
+		var wrong string
+		switch {
+		case strings.TrimSpace(o.What) == "":
+			wrong = "says no what: say what the place is"
+		case o.Place != model.PlaceFile && o.Place != model.PlaceFolder:
+			wrong = fmt.Sprintf("gives the place %q: a place is file or folder", o.Place)
+		case o.Per != model.PerRepository:
+			wrong = fmt.Sprintf("is per %q: one place in the repository is all there is, per repository", o.Per)
+		default:
+			continue
+		}
+		r.add(file, line, fmt.Sprintf("the owner of the binding of %s at %s %s %s", rule.ID, b.Tool, b.Key, wrong))
 	}
 }
 

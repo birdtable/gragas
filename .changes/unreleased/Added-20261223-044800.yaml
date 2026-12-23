@@ -1,0 +1,5 @@
+kind: Added
+body: >-
+  A rulebook binding may give what it bans to one place, with its `owner` member
+  (contract 2.6). An importer or an overlay adds none and changes none.
+time: 2026-12-23T04:48:00.000000000Z

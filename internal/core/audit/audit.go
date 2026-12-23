@@ -33,6 +33,9 @@ type Binding struct {
 	// on is then the finding, and the entry absent or off holds.
 	Off    bool
 	Reason string
+	// Owner is the place the rulebook lets a project name for the binding's
+	// ban, model.PlaceFile or model.PlaceFolder, "" for none.
+	Owner string
 }
 
 // Finding is one rule the repository's config does not implement.
@@ -99,7 +102,9 @@ type Result struct {
 	// word, and reach no tracked file today.
 	Unjudged  []Finding `json:"unjudged"`
 	Unmatched []Finding `json:"unmatched"`
-	Halt      error     `json:"-"`
+	// Given are the exceptions held because they lie inside the named owner.
+	Given []Finding `json:"given,omitempty"`
+	Halt  error     `json:"-"`
 }
 
 // EntriesCall asks a tool's plugin for the entries of a config: the plan
@@ -245,6 +250,8 @@ type Input struct {
 	// paths are held to.
 	Against Against
 	Tracked TrackedFiles
+	// Owners are the places the project names, as PlaceOwners holds them.
+	Owners []Owned
 	// Shown is text of the project as a finding quotes it, masked and
 	// escaped; nil escapes alone.
 	Shown func(string) string

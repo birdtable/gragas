@@ -70,6 +70,7 @@ func bindings() ddl.Table {
 			optional("pair_path", "the path the pair stands at in the fixture it runs in"),
 			optional("tightens", "the rule of a parent or an import this binding tightens"),
 			optional("checker", "the checker-code declaration the entry comes from"),
+			{Name: "owner", Type: ddl.JSON, Nullable: true, Comment: "what, place and per of the one place the rule gives the ban's subject to, as JSON"},
 		},
 		PrimaryKey: []string{"rule_id", "n"},
 		ForeignKeys: []ddl.ForeignKey{

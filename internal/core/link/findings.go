@@ -111,8 +111,11 @@ func conflictFindings(cs []model.Conflict) []model.GateFinding {
 			continue
 		}
 		first, e := c.Sides[0].Rule, c.Entry
-		out = append(out, gateFinding(model.GateConflict, first, entityOf(e), "",
-			openLine(c), "change the bindings list of "+string(first)+", or record a decision in decisions.yaml"))
+		fix := "change the bindings list of " + string(first) + ", or record a decision in decisions.yaml"
+		if slices.Contains(c.Differs, model.DiffOwner) {
+			fix = stateAlike(c) + ", in its rule's bindings list"
+		}
+		out = append(out, gateFinding(model.GateConflict, first, entityOf(e), "", openLine(c), fix))
 	}
 	return out
 }
@@ -149,9 +152,20 @@ func openLine(c model.Conflict) string {
 }
 
 // stateAlike is the way out of a conflict that leaves each binding: the rules
-// state the entry alike.
+// state the entry alike. An owner is not given to both: the one that tightens
+// leaves it out, and may still be the stricter one in severity.
 func stateAlike(c model.Conflict) string {
-	return "give the rules the same " + strings.Join(c.Differs, " and ")
+	alike := slices.DeleteFunc(slices.Clone(c.Differs), func(d string) bool {
+		return d == model.DiffOwner || d == model.DiffSeverity && slices.Contains(c.Differs, model.DiffOwner)
+	})
+	if len(alike) == len(c.Differs) {
+		return "give the rules the same " + strings.Join(alike, " and ")
+	}
+	out := "leave the owner out of the binding that tightens"
+	if len(alike) > 0 {
+		out = "give the rules the same " + strings.Join(alike, " and ") + ", and " + out
+	}
+	return out
 }
 
 // UnsaidLine is a conflict the bundle of release version holds, as the release
