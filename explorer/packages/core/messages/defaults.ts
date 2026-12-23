@@ -57,7 +57,7 @@ export const defaultMessages = {
   "frame.not-ready.rows":
     "{file} was written by gragas {written}, and this page is {reader}. Open the page that program writes.",
   "frame.other-release":
-    "The report is from release {report}; the rulebook is {bundle}.",
+    "The report is from release {report}; the rulebook is {rulebook}.",
   "frame.other-release.mark": "Not in this report's release.",
   "frame.stale": {
     one: "Showing data from {count} min ago: the last refresh failed.",
@@ -74,7 +74,7 @@ export const defaultMessages = {
   "state.stale": "stale",
   "state.disconnected": "disconnected",
 
-  "absent.not-in-bundle": "not in the release",
+  "absent.not-in-release": "not in the release",
   "absent.none-recorded": "none recorded",
   "absent.no-release": "There is no release yet.",
   "absent.not-on-page": "not on this page yet",
