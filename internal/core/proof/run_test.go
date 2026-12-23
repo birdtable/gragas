@@ -1012,8 +1012,8 @@ func TestAToolThatDidNotRunIsQuotedFarEnoughToActOn(t *testing.T) {
 	})
 	t.Run("cut, and it says so", func(t *testing.T) {
 		t.Parallel()
-		got := said(t, strings.Repeat("x", 399)+"yz")
-		if !strings.Contains(got, "xy... (cut at 400 characters)") || strings.Contains(got, "yz") {
+		got := said(t, strings.Repeat("x", 397)+" y yz")
+		if !strings.Contains(got, "x y... (cut at 400 characters)") || strings.Contains(got, "yz") {
 			t.Errorf("%q, want the first 400 characters and that it is cut", got)
 		}
 	})
@@ -1098,6 +1098,43 @@ func TestAToolThatAlwaysFailsIsNotRunForEveryPair(t *testing.T) {
 	}
 	if calls != 4 {
 		t.Errorf("%d reads, want 4: the batch and three pairs", calls)
+	}
+}
+
+// A fault is told apart from another by the first 400 characters of its reason,
+// and is said cut between two words.
+// Risk: how a message is cut decides which cases run.
+func TestAFaultIsToldApartByItsFirstCharacters(t *testing.T) {
+	t.Parallel()
+	const batchAndThree = 4
+	start := strings.Repeat("a ", 197)
+	for name, c := range map[string]struct {
+		faults [2]string // the reads take them in turn
+		one    bool
+	}{
+		"the word at the limit differs":        {faults: [2]string{start + "northern lights", start + "southern lights"}},
+		"a word after the limit differs":       {faults: [2]string{start + "northern lights", start + "northern winds"}, one: true},
+		"a byte that is no UTF-8, or its sign": {faults: [2]string{"\xff " + start + "northern", "\uFFFD " + start + "northern"}, one: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			read := 0
+			_, told, calls := provenAlone(t, func([]string) string {
+				read++
+				return c.faults[read%2]
+			})
+			if one := calls == batchAndThree; one != c.one {
+				t.Errorf("%d reads, one fault: %v, want %v", calls, one, c.one)
+			}
+			if len(told) == 0 {
+				t.Error("no fault is told")
+			}
+			for _, line := range told {
+				if !strings.HasSuffix(line, "a a... (cut at 400 characters)") {
+					t.Errorf("told %q, want it to end between two words", line)
+				}
+			}
+		})
 	}
 }
 

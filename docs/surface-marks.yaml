@@ -920,3 +920,5 @@ changes:
     reason: "contract 2.6: model.BindingOwner, the owner of a binding: what it holds, and its place and per. Experimental."
   - step: "d2bc789dfe3c02c7f9d8ead8732bc3ccbbefb8f5752264b6d3dbfdaa9f3d78b3"
     reason: "model.RetireStoredRule gains Reason: why the rule is retired, kept in the command of its history line. Internal."
+  - step: "95df1955b1c1c07ae5391eb5085b91d73049cda8cb652631a6b277807d28692e"
+    reason: "model.CutWords, a text cut at a length between two words, so a message leaves no part of a word. Internal."

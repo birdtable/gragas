@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d2cbd0fcb9d6a139dd536a4fc003d263302e617bf8d4095cfaac255bf7528009`
+Listing digest: `sha256:eaac6a9a9af4533fb3900b839582086cb0771c701f6f2b91bf607c81c87b3b7c`
 
-Listing sum: `831c3ee79efd13be9c3da834ff7303a6d0396e1ada6b38c35ea80d061a2c4007`
+Listing sum: `18fb583d50bed4398176c6ea07ce957e00833bc3a5d05ef5055a84869754a935`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `831c3ee79efd13be9c3da834ff7303a6d0396e1ada6b38c35ea80d061a2c4007`
 
 ## internal/model
 
-957 exported names.
+958 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -379,6 +379,7 @@ Listing sum: `831c3ee79efd13be9c3da834ff7303a6d0396e1ada6b38c35ea80d061a2c4007`
 - `Coverage.BoundRules` (method) **internal**: `func(rules []Rule) []Rule` - BoundRules are the live rules among rules with at least one binding, in the order of rules.
 - `Coverage.RulesHeld` (method) **internal**: `func() int` - RulesHeld is how many rules an effective binding holds.
 - `CoverageCheck` (const) **internal**: `= EnginePart + ".coverage.1"` - CoverageCheck is the id every result of coverage carries in SARIF, listed once in the tool's rules: an upstream entry no rule explains.
+- `CutWords` (func) **internal**: `func(s string, most int, mark string) string` - CutWords is s, or, where s is longer than most bytes, its start up to the last white space, / or \ that stands within them, followed by mark.
 - `Damaged` (type) **internal**: `` struct{Path string `json:"path"`; Copy string `json:"copy"`; Expected string `json:"expected"`; Got string `json:"got"`} `` - Damaged is a file whose kept copy is missing or does not hold the bytes the copy record names, so a cp of it would put the wrong bytes back.
 - `Decision` (type) **internal**: `` struct{Slug string `json:"slug"`; Title string `json:"title"`; Text string `json:"text"`; Rejected []string `json:"rejected,omitempty"`; Cites *Cites `json:"cites,omitempty"`; Who string `json:"who"`; Date string `json:"date"`; Supersedes string `json:"supersedes,omitempty"`; SupersededBy string `json:"superseded_by,omitempty"`} `` - Decision is something decided, with its reasons.
 - `DeclaredTags` (func) **internal**: `func(parts, kinds []string) []string` - DeclaredTags are parts and kinds as a pin declares them.
@@ -2457,3 +2458,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `dfb800c8dff1f1136b31b83f4ef97b29ef97d803b5989d841f844240ed92b575` the join of the SARIF contract with the chain of 2.6: the exports of both sides together, no export of its own.
 - step `edd151eb4f1f3c34b15eeaebf9ef0b9352090253da69797f51a7c756ca428e13` contract 2.6: model.BindingOwner, the owner of a binding: what it holds, and its place and per. Experimental.
 - step `d2bc789dfe3c02c7f9d8ead8732bc3ccbbefb8f5752264b6d3dbfdaa9f3d78b3` model.RetireStoredRule gains Reason: why the rule is retired, kept in the command of its history line. Internal.
+- step `95df1955b1c1c07ae5391eb5085b91d73049cda8cb652631a6b277807d28692e` model.CutWords, a text cut at a length between two words, so a message leaves no part of a word. Internal.

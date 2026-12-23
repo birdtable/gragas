@@ -382,12 +382,12 @@ func comparePath(a, b []string) int {
 	return cmp.Compare(len(a), len(b))
 }
 
-// truncate keeps the first n characters of s.
+// truncate is s cut between two words within its first n characters.
 func truncate(s string, n int) string {
 	i := 0
 	for j := range s {
 		if i == n {
-			return s[:j]
+			return model.CutWords(s, j, "...")
 		}
 		i++
 	}

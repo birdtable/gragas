@@ -215,7 +215,7 @@ func WantForm(want Want) error {
 	h := want.ContentHash
 	if h == "" {
 		if want.NeedHash {
-			return refuse(HashEmpty, "%s is empty: the maintainer gives the content hash of release %s of %s (S67 at init, S69 for an import added later), and no release is fetched or used without it", field, want.Version, clip(want.Source))
+			return refuse(HashEmpty, "%s is empty: the maintainer gives the content hash of release %s of %s (S67 at init, S69 for an import added later), and no release is fetched or used without it", field, want.Version, cut(want.Source))
 		}
 		// the tag's message states it, or the release is refused once fetched
 		return nil
@@ -223,7 +223,7 @@ func WantForm(want Want) error {
 	if rest, ok := strings.CutPrefix(h, TreeHash); ok && isHex64(rest) {
 		return nil
 	}
-	return refuse(HashForm, "%s is %q, which is no content hash: it is the release's fingerprint, %q and 64 lowercase hex digits", field, clip(h), TreeHash)
+	return refuse(HashForm, "%s is %q, which is no content hash: it is the release's fingerprint, %q and 64 lowercase hex digits", field, cut(h), TreeHash)
 }
 
 // unready is a Remote failure: no git is not ready, and anything else is
@@ -259,7 +259,7 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 		given    bool
 	}{{"the tag's message", stated, false}, {fieldOf(want), want.ContentHash, true}} {
 		if expected.hash != "" && got != expected.hash {
-			r := refuse(HashMismatch, "%s gives %s, and release %s of %s has %s: it is not the release that was meant, and it is not used", expected.by, expected.hash, want.Version, clip(want.Source), got)
+			r := refuse(HashMismatch, "%s gives %s, and release %s of %s has %s: it is not the release that was meant, and it is not used", expected.by, expected.hash, want.Version, cut(want.Source), got)
 			r.Given = expected.given
 			return Fetched{}, r
 		}
@@ -300,7 +300,7 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		if want.ContentHash != "" {
 			return "", nil
 		}
-		return "", notStated(TagNotAnnotated, "release %s of %s is a lightweight tag, which states no fingerprint, and %s is empty", want.Version, clip(want.Source), field)
+		return "", notStated(TagNotAnnotated, "release %s of %s is a lightweight tag, which states no fingerprint, and %s is empty", want.Version, cut(want.Source), field)
 	}
 	msg, err := ParseTagMessage(info.Message)
 	if err != nil {
@@ -310,13 +310,13 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		return "", err
 	}
 	if want.Name != "" && msg.Rulebook != want.Name {
-		return "", refuse(TagMessageBad, "the tag v%s of %s says it is a release of %q, and the release wanted is of %q", want.Version, clip(want.Source), clip(msg.Rulebook), clip(want.Name))
+		return "", refuse(TagMessageBad, "the tag v%s of %s says it is a release of %q, and the release wanted is of %q", want.Version, cut(want.Source), cut(msg.Rulebook), cut(want.Name))
 	}
 	if msg.Version != want.Version {
-		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, clip(want.Source), msg.Version)
+		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, cut(want.Source), msg.Version)
 	}
 	if msg.Fingerprint == "" && want.ContentHash == "" {
-		return "", notStated(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty", want.Version, clip(want.Source), field)
+		return "", notStated(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty", want.Version, cut(want.Source), field)
 	}
 	return msg.Fingerprint, nil
 }
@@ -359,11 +359,11 @@ func listTree(tree port.Tree, book model.Root, walked map[string]string) (List, 
 	for _, e := range entries {
 		switch {
 		case e.Special || e.Link:
-			return List{}, refuse(FileNotPlain, "the release's %s is no plain file or folder (a link, a pipe or a device), and is not read", clip(e.Path))
+			return List{}, refuse(FileNotPlain, "the release's %s is no plain file or folder (a link, a pipe or a device), and is not read", cut(e.Path))
 		case e.Dir:
 			continue
 		case e.Size > MaxFile:
-			return List{}, refuse(FileNotPlain, "the release's %s holds %d bytes, over the %d a release file may, and is not read", clip(e.Path), e.Size, MaxFile)
+			return List{}, refuse(FileNotPlain, "the release's %s holds %d bytes, over the %d a release file may, and is not read", cut(e.Path), e.Size, MaxFile)
 		case len(out.Files) >= MaxEntries:
 			return List{}, refuse(FileNotPlain, "the release holds more than the %d files a release may", MaxEntries)
 		}
@@ -436,7 +436,7 @@ func listFile(tree port.Tree, book model.Root, at string, walked map[string]stri
 // changedSince refuses the release's file at, which is not as the walk that
 // gave the release its fingerprint found it.
 func changedSince(at string) error {
-	return refuse(FileChanged, "%s changed after the release was held to its fingerprint, and it is not read", clip(at))
+	return refuse(FileChanged, "%s changed after the release was held to its fingerprint, and it is not read", cut(at))
 }
 
 // unsummed says whether at, a path from the folder walked, is one no
