@@ -90,7 +90,7 @@ func projectLead(t model.ProjectTools) []model.Block {
 			out = append(out, model.Note{Text: "the config was not read: " + r.Unknown})
 			continue
 		}
-		tbl := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "held by", Priority: 8}}}
+		tbl := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "bound by", Priority: 8}}}
 		var unmapped []model.Block
 		for _, o := range r.Observations {
 			if o.Word == model.ObservedUnmapped {

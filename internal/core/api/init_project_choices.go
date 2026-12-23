@@ -49,13 +49,13 @@ func (c ProjectChoices) Summary(parts, kinds []string) model.Counts {
 	return project.Count(c.Book, parts, kinds)
 }
 
-// summarySection is the plan's line of how many rules apply, how many a tool
-// holds and how many only review text holds.
+// summarySection is the plan's line of how many rules apply, how many are bound to
+// a tool and how many only review text holds.
 func summarySection(f ProjectInit, book model.Book) model.Section {
 	c := project.Count(book, f.Parts, f.Kinds)
 	return model.Section{Title: "the rules that apply", Lines: []string{
 		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
-		fmt.Sprintf("%d are held by a tool", c.Tool),
+		fmt.Sprintf("%d are bound to a tool, which enforces them when the project runs it", c.Tool),
 		fmt.Sprintf("%d are held only by review text", c.Review),
 		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
 	}}

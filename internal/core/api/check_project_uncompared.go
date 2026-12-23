@@ -1,0 +1,93 @@
+package coreapi
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// uncompared counts the active and trial rules in scope in a unit that are
+// bound to a tool: how many, how many of them no config was compared with,
+// and those by tool.
+type uncompared struct {
+	bound, not int
+	byTool     map[string]int
+}
+
+// uncomparedRules counts b's rules in units. A binding of gragas's own, or one
+// at the review rung, binds no tool here. A rule with a rung 0 config binding
+// is compared (configBindings).
+func uncomparedRules(b model.Book, units []unit) uncompared {
+	out := uncompared{byTool: map[string]int{}}
+	for _, r := range b.Rules {
+		if r.Status != model.Active && r.Status != model.Trial {
+			continue
+		}
+		var tools []string
+		for _, bd := range r.Bindings {
+			if bd.Tool != "" && bd.Tool != audit.Program && bd.Rung != model.MaxRung && !slices.Contains(tools, bd.Tool) {
+				tools = append(tools, bd.Tool)
+			}
+		}
+		if len(tools) == 0 || !slices.ContainsFunc(units, func(u unit) bool {
+			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
+		}) {
+			continue
+		}
+		out.bound++
+		if slices.ContainsFunc(configBindings(r), func(c audit.Binding) bool { return c.Tool != audit.Program }) {
+			continue
+		}
+		out.not++
+		for _, t := range tools {
+			out.byTool[t]++
+		}
+	}
+	return out
+}
+
+// toolRuleRows are the lines that name no tool and say what of the rules bound
+// to a tool was compared: that no rule is bound at all, or how many were not
+// compared.
+func toolRuleRows(b model.Book, units []unit, compared []audit.Binding, parts []string) []model.NotChecked {
+	others := uncomparedRules(b, units)
+	switch row := others.row(); {
+	case row != "":
+		return []model.NotChecked{{Msg: row}}
+	case len(compared) == 0 && others.bound == 0:
+		return []model.NotChecked{{Msg: noneBinds(parts) + " binds a tool, so no tool config was judged"}}
+	}
+	return nil
+}
+
+// row is the line that says how many were not compared, "" when all were.
+func (u uncompared) row() string {
+	if u.not == 0 {
+		return ""
+	}
+	tools := slices.Sorted(maps.Keys(u.byTool))
+	slices.SortStableFunc(tools, func(a, b string) int { return u.byTool[b] - u.byTool[a] })
+	counts, sum := make([]string, len(tools)), 0
+	for i, t := range tools {
+		counts[i], sum = fmt.Sprintf("%s %d", t, u.byTool[t]), sum+u.byTool[t]
+	}
+	by := strings.Join(counts, ", ")
+	if sum > u.not {
+		by += "; some by more than one tool"
+	}
+	rules, was, them, their := "rules", "were", "them", "their rules"
+	if u.bound == 1 {
+		rules = "rule"
+	}
+	if u.not == 1 {
+		was, them, their = "was", "it", "its rule"
+	}
+	return fmt.Sprintf("tool rules: %d of the %d %s bound to a tool %s not compared with this project's own config (%s). "+
+		"A tool holds %s only where its config or its command names the files gragas placed and leaves %s on, and check looks at neither",
+		u.not, u.bound, rules, was, by, them, their)
+}

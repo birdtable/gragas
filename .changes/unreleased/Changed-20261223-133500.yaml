@@ -1,0 +1,12 @@
+kind: Changed
+body: >-
+  **`gragas check` says how many rules it didn't compare.** With a project's
+  own config it compares only the rules bound at rung 0, and it now prints how
+  many others are bound to a tool. The notes of v0.4.0 said that check compares
+  ast-grep's rules, that it reads Conftest's rules and lists a bound rule no
+  policy file holds, and that for every tool but ast-grep it counts a rule as
+  held when it is switched on: each is so only for a rule bound at rung 0.
+  Nothing is reported where the project switches such a rule off, or where
+  neither its config nor its command names a placed file: look at both
+  yourself.
+time: 2026-12-23T13:35:00Z

@@ -131,7 +131,7 @@ func said(e model.Explained) string {
 	case e.Alias != "":
 		return fmt.Sprintf("%s is now %s", e.Asked, e.Alias)
 	case e.Tool != "":
-		return fmt.Sprintf("%s %s is held by %s", e.Tool, e.Entry, model.Plural(len(e.Rules), "rule"))
+		return fmt.Sprintf("%s %s is bound by %s", e.Tool, e.Entry, model.Plural(len(e.Rules), "rule"))
 	}
 	r := e.Rules[0]
 	return fmt.Sprintf("%s: %s", r.Rule, standing(r))

@@ -10,7 +10,7 @@ go.errors.2  planned   golangci-lint config: recommended
 go.errors.3  planned   none
 
 Entries to rules
-entry                                         held by
+entry                                         bound by
 golangci-lint config: errorlint               go.errors.1
 golangci-lint config: recommended (set of 3)  go.errors.2
 set recommended holds errcheck, govet, staticcheck
@@ -18,5 +18,5 @@ set recommended holds errcheck, govet, staticcheck
 Unmapped: held upstream, explained by no rule
   golangci-lint unused
 
-  done       0 rules held, 2 entries explained, 1 unmapped entry
+  done       0 rules bound to a tool, 2 entries explained, 1 unmapped entry
 --- stderr

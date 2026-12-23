@@ -118,7 +118,7 @@ func notReady(s kit.Session, err error) int {
 
 // said is the sentence beside the closing word.
 func said(c model.Coverage) string {
-	s := fmt.Sprintf("%s held, %s explained", model.Plural(c.RulesHeld(), "rule"), model.Plural(len(c.Entries), "entry"))
+	s := fmt.Sprintf("%s bound to a tool, %s explained", model.Plural(c.RulesHeld(), "rule"), model.Plural(len(c.Entries), "entry"))
 	if n := len(c.Unmapped); n > 0 {
 		s += ", " + model.Plural(n, "unmapped entry")
 	}
@@ -130,7 +130,7 @@ func said(c model.Coverage) string {
 func lead(c model.Coverage) []model.Block {
 	var out []model.Block
 	if len(c.Entries) == 0 {
-		out = append(out, model.Note{Text: "nothing is bound: 0 rules held, 0 entries explained. Add a binding under bindings in a rule to bind it to a tool entry."})
+		out = append(out, model.Note{Text: "nothing is bound: 0 rules bound to a tool, 0 entries explained. Add a binding under bindings in a rule to bind it to a tool entry."})
 	}
 	if len(c.Rules) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "standing", Priority: 8}, {Title: "entries", Priority: 7}}}
@@ -140,7 +140,7 @@ func lead(c model.Coverage) []model.Block {
 		out = append(out, model.Heading{Text: "Rules to entries"}, t)
 	}
 	if len(c.Entries) > 0 {
-		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "held by", Priority: 8}}}
+		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "bound by", Priority: 8}}}
 		for _, e := range c.Entries {
 			t.Rows = append(t.Rows, []string{e.Tool + " " + unit(e), ids(e.Rules)})
 		}
