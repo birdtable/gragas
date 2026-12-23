@@ -1,21 +1,22 @@
 // The one place the browser tests meet WebKit's limit on history writes.
 // WebKit refuses a page's 101st history.pushState or replaceState within ten
 // seconds with a SecurityError, counting every frame of the page together;
-// Chromium does not, and a pull request runs no WebKit. Every browser test
-// file holds the two to that rule, so a run that would fail on WebKit fails in
-// Chromium too. Before each test it also waits until the window has room for
-// that test's own writes, so the files of one run, which share the page, stay
-// under the limit together. The window here slides, which is no looser than
-// WebKit's. The count is kept on the page's top window.
-import { beforeEach } from "vitest";
+// Chromium does not, and a pull request runs no WebKit. So in both engines a
+// test has room for roomPerTest writes and the next one is refused, however
+// full the window is, and the test is red even where the product catches the
+// refusal. In WebKit alone, a file waits before it loads, and before each
+// test, until the window has that room, so the files of one run, which share
+// the page, stay under the limit together: what a file writes as it loads and
+// in beforeAll, and what a test and the hooks after it write, each follow such
+// a wait. The window here slides, which is no looser than WebKit's. The count
+// is kept on the page's top window.
+import { afterEach, beforeEach } from "vitest";
+import { server } from "vitest/browser";
 
 export const historyLimit = 100;
 export const historySpanMs = 10_000;
-// The writes a test may count on: a test waits until the window has this much
-// room. The most one test wrote when this was set was 34 (the focus sweep), and
-// every write more than that is waited for by each test after a full window. A
-// test that writes more than this can be refused: split it, or raise this.
-const roomPerTest = 40;
+// The most one test wrote when this was set was 34 (the focus sweep).
+export const roomPerTest = 40;
 
 declare global {
   interface Window {
@@ -23,10 +24,12 @@ declare global {
   }
 }
 
-const page = window.top;
-if (page === null) throw new Error("a browser test runs in a page");
+const top = window.top;
+if (top === null) throw new Error("a browser test runs in a page");
+const page: NonNullable<Window["top"]> = top;
 const times = (page.historyWrites ??= []);
 const now = (): number => page.performance.now();
+const limited = server.browser === "webkit";
 
 /** The writes of the last ten seconds, the older ones dropped. */
 function held(): number {
@@ -37,26 +40,48 @@ function held(): number {
   return times.length;
 }
 
-beforeEach(async () => {
-  while (held() > historyLimit - roomPerTest) {
+async function room(): Promise<void> {
+  while (limited && held() > historyLimit - roomPerTest) {
     const free = (times[0] ?? now()) + historySpanMs - now();
     await new Promise((done) => page.setTimeout(done, free + 1));
   }
+}
+
+/** The writes since the last wait's place: the file's load or a test's start. */
+let wrote = 0;
+const tooMany = (): string =>
+  `a test has room for ${String(roomPerTest)} history writes, and this one made more: split the test, or raise roomPerTest (history-limit.ts)`;
+
+await room();
+
+beforeEach(async () => {
+  await room();
+  wrote = 0;
+});
+
+afterEach(() => {
+  if (wrote > roomPerTest) throw new Error(tooMany());
 });
 
 for (const kind of ["pushState", "replaceState"] as const) {
   const write = History.prototype[kind];
-  History.prototype[kind] = function limited(
+  History.prototype[kind] = function counted(
     this: History,
     ...args: Parameters<History["pushState"]>
   ): void {
-    if (held() >= historyLimit) {
-      throw new DOMException(
-        `Attempt to use history.${kind}() more than ${String(historyLimit)} times per ${String(historySpanMs / 1000)} seconds`,
-        "SecurityError",
-      );
+    wrote += 1;
+    if (wrote > roomPerTest) {
+      throw new DOMException(tooMany(), "SecurityError");
     }
-    times.push(now());
+    if (limited) {
+      if (held() >= historyLimit) {
+        throw new DOMException(
+          `Attempt to use history.${kind}() more than ${String(historyLimit)} times per ${String(historySpanMs / 1000)} seconds`,
+          "SecurityError",
+        );
+      }
+      times.push(now());
+    }
     write.apply(this, args);
   };
 }
