@@ -3,12 +3,15 @@ package coreapi
 // A tool that extends an installed build and places files too reads its rules
 // from the release's package where the project installed it, and from the
 // placed files where it did not: a project of another language installs no
-// package, and the release's rules still reach it.
+// package, and the release's rules still reach it. init, upgrade and preset
+// choose the way by what is installed; check goes by the lock, so that its
+// answer does not change with an install.
 
 import (
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -19,10 +22,45 @@ import (
 )
 
 // placedProject is the project files are placed in: folder, the one that holds
-// .gragas/, from root.
+// .gragas/, from root. byLock takes each tool's way from the files lock holds,
+// and not from what is installed.
 type placedProject struct {
 	root   model.Root
 	folder string
+	byLock bool
+	lock   []model.LockFile
+}
+
+// holdsPlaced says whether the lock holds a placed file of m.
+func (in placedProject) holdsPlaced(m plugin.Tool) bool {
+	return slices.ContainsFunc(m.Place, func(file string) bool {
+		at := project.PlaceFile{Tool: m.Tool, Name: file}.Path()
+		return slices.ContainsFunc(in.lock, func(h model.LockFile) bool { return h.Path == at })
+	})
+}
+
+// lockedPackaged is takePackaged where the lock decides. A lock that holds a
+// placed file of m is the placed way, and the package beside it is no fault.
+// One that holds none is the package's way: a file that is not installed is
+// noted in absent, and one that differs is held to the lock's digest with the
+// other installed files (installedChecks).
+func lockedPackaged(tree port.Tree, in placedProject, from pinnedRelease, m plugin.Tool, out *toPlace) bool {
+	if in.holdsPlaced(m) {
+		return false
+	}
+	name, err := atRelease(tree, in.root, &from).packageName(*m.Locate.Npm)
+	if err != nil {
+		return false
+	}
+	dir := path.Join(*m.ResolveFrom, name, presetsDir, m.Tool)
+	for _, file := range m.Place {
+		_, err := tree.ReadWithin(in.root, path.Join(in.folder, dir, file), release.MaxFile, port.LinkedName)
+		if errors.Is(err, fs.ErrNotExist) {
+			out.absent = append(out.absent, m.Tool+": "+path.Join(in.folder, dir, file)+" is not installed, so it was not held to the release: install the release")
+		}
+	}
+	out.packaged[m.Tool] = dir
+	return true
 }
 
 // mayPackage says m's rules can be read from the release's package or from
@@ -37,6 +75,9 @@ func mayPackage(m plugin.Tool) bool {
 // that keeps settings of its own for the tool has the files placed, since a
 // file in a package takes no merge. Either way a line says which it was.
 func takePackaged(tree port.Tree, in placedProject, from pinnedRelease, m plugin.Tool, out *toPlace) (packaged bool) {
+	if in.byLock {
+		return lockedPackaged(tree, in, from, m, out)
+	}
 	note := func(line string) {
 		said := func(say func(string) string) string { return say(m.Tool) + ": " + say(line) }
 		out.notes, out.said = append(out.notes, said(asIs)), append(out.said, said)

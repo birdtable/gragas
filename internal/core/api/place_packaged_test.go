@@ -78,6 +78,65 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 	}
 }
 
+// TestCheckTakesAToolsWayFromTheLock: what is installed changes no tool's way
+// at check. Risk: a job with no install is told to place files, and an install
+// after an upgrade turns the placed files red.
+func TestCheckTakesAToolsWayFromTheLock(t *testing.T) {
+	t.Parallel()
+	const at = "plugins/standin/1.0.0/"
+	const inPackage = "node_modules/@acme/rules/presets/standin"
+	const placedAt = ".gragas/presets/standin/standin.yml"
+	mod := "\x00asm\x01\x00\x00\x00"
+	man := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
+		`"delivery": "place", "extends": true, "resolve_from": "node_modules", "config_loads_code": false, "place": ["standin.yml"], "setting": {"file": "standin.yml", "at": "/ruleDirs", "form": "list"}, ` +
+		`"locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
+		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
+	released := map[string]string{
+		at + pluginbundle.ManifestFile: man, at + "plugin.wasm": mod,
+		"presets/standin/standin.yml": "rules\n", "package.json": `{"name": "@acme/rules", "version": "1.0.0"}`,
+	}
+	locked := []model.LockFile{{Path: placedAt, Digest: digest.Prefixed([]byte("rules\n"))}}
+	for name, c := range map[string]struct {
+		installed     string
+		lock          []model.LockFile
+		packaged      bool
+		absent, found int
+	}{
+		"no install, the lock holds no placed file":   {"", nil, true, 1, 0},
+		"installed after an upgrade placed the files": {"rules\n", locked, false, 0, 0},
+		"a changed file in the package":               {"other\n", nil, true, 0, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := porttest.NewWorld(t)
+			got := release.Fetched{Root: w.Seed("/releases/1.0.0", released)}
+			for path, data := range released {
+				got.List.Files = append(got.List.Files, release.Entry{Path: path, Digest: digest.Hex([]byte(data))})
+			}
+			project := map[string]string{"go.mod": "module m\n"}
+			if c.installed != "" {
+				project[inPackage+"/standin.yml"] = c.installed
+			}
+			root := w.Seed("/project", project)
+			out, err := placesOf(w.Ports().Tree, pinnedRelease{held: got}, nil, placedProject{root: root, byLock: true, lock: c.lock})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, packaged := out.packaged["standin"]; packaged != c.packaged || len(out.files) == 1 == c.packaged {
+				t.Errorf("packaged %v placing %v, want packaged %v", packaged, out.files, c.packaged)
+			}
+			if len(out.absent) != c.absent {
+				t.Errorf("not installed: %q, want %d lines", out.absent, c.absent)
+			}
+			// the package's files are held to the lock as every installed file is
+			held := heldInstalled(w.Ports().Tree, root, "", []model.LockFile{{Path: inPackage + "/standin.yml", Digest: digest.Prefixed([]byte("rules\n"))}}, theLock)
+			if c.packaged && c.installed != "" && len(held) != c.found {
+				t.Errorf("found %v, want %d", held, c.found)
+			}
+		})
+	}
+}
+
 // assertMoved holds the move between the two ways to leaving nothing behind: a
 // project that had the file placed loses it where the package is read, and one
 // that read the package gets the file, with nothing else to take away.

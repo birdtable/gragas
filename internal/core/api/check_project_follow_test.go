@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"strconv"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -16,6 +17,9 @@ type linkedTree struct {
 }
 
 func (l linkedTree) Within(_ model.Root, abs string) (string, error) {
+	if abs == "/repo" {
+		return "", errors.New("the root itself is no file")
+	}
 	p := abs[len("/repo/"):]
 	switch to, ok := l.links[p]; {
 	case !ok:
@@ -42,5 +46,37 @@ func TestLinksAreFollowedWhileTheyStayInside(t *testing.T) {
 	}
 	if _, err := follow("l"); err == nil {
 		t.Error("a loop was followed to an end")
+	}
+}
+
+// TestTheRootItselfIsReadUnfollowed: "." and a link to the root are the root,
+// which the host answers no name for.
+//
+// Risk: a project whose rule folder is the root has its rules unread.
+func TestTheRootItselfIsReadUnfollowed(t *testing.T) {
+	t.Parallel()
+	follow := coreapi.FollowIn(linkedTree{links: map[string]string{"up": "."}}, "/repo")
+	for _, dir := range []string{".", "up"} {
+		if to, err := follow(dir); to != "." || err != nil {
+			t.Errorf("%s leads to %q, %v", dir, to, err)
+		}
+	}
+}
+
+// TestAChainOfLinksHasABound: 40 names are asked for at most, so a chain of 39
+// links is followed to its folder and one of 40 is called a loop.
+//
+// boundary: maxLinksFollowed
+func TestAChainOfLinksHasABound(t *testing.T) {
+	t.Parallel()
+	for links, followed := range map[int]bool{39: true, 40: false} {
+		chain := map[string]string{}
+		for i := range links {
+			chain[strconv.Itoa(i)] = strconv.Itoa(i + 1)
+		}
+		to, err := coreapi.FollowIn(linkedTree{links: chain}, "/repo")("0")
+		if followed != (err == nil) || followed && to != strconv.Itoa(links) {
+			t.Errorf("%d links lead to %q, %v", links, to, err)
+		}
 	}
 }

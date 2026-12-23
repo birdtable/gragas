@@ -39,6 +39,9 @@ type toPlace struct {
 	// packaged is, by tool, the folder of the release's package the project
 	// reads the tool's files from, so that none of them is placed.
 	packaged map[string]string
+	// absent says, a line each, which file of a package the lock's way reads
+	// is not installed.
+	absent []string
 	// tested is the release's tested set, which chooses a tool's plugin.
 	tested *model.Tested
 	// inputs are the project's own files that were looked for, one that is
