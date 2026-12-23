@@ -12,8 +12,8 @@ $ gragas
     gragas tools --json                                    as one JSON document
     gragas plugin test <folder>                            run the checks over one bundle
     gragas plugin contract --json                          say the contract number and features, as one JSON document
-    gragas explain <id>                                    say what holds a rule
-    gragas explain <tool> <key>                            say which rules hold it
+    gragas explain <id>                                    say what a rule is bound to
+    gragas explain <tool> <key>                            say which rules are bound to it
     gragas query "SELECT rule_id FROM rules"               list the rules
     gragas query --file main.go                            list the rules for a file
     gragas schema                                          list the tables
@@ -72,9 +72,9 @@ $ gragas
     cache [command]                       List or clear what gragas keeps in its cache
     check [--flags]                       Check a project against its rules, or a rulebook against its gate
     contract [command] [--flags]          Check documents, read fields, write a fixture
-    coverage                              List the rules tools hold and those none hold
+    coverage                              List the rules bound to a tool and those bound to none
     docs [--flags]                        Write the rulebook's pages for a docs site into a folder
-    explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what holds it
+    explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what is bound to it
     explorer [--flags]                    Write the explorer for this rulebook into a folder
     fetch [--flags]                       Fetch the rulebook release a project's pin or a rulebook's parent names
     handbook [chapter]                    Read gragas's handbook

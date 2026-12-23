@@ -27,7 +27,7 @@ func TestTheLeadIsTwoTablesOfRulesAndEntries(t *testing.T) {
 			titles = append(titles, row)
 		}
 	}
-	want := [][]string{{"rule", "standing", "entries"}, {"entry", "held by"}}
+	want := [][]string{{"rule", "standing", "entries"}, {"entry", "bound by"}}
 	if !slices.EqualFunc(titles, want, slices.Equal[[]string]) {
 		t.Errorf("tables with columns %q, want %q", titles, want)
 	}

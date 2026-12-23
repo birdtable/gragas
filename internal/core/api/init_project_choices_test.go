@@ -104,7 +104,7 @@ func TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject(t *te
 	if want := "5 rules apply to the parts followed"; len(lines) != 4 || lines[0] != want {
 		t.Errorf("summary = %q, want it to open %q", strings.Join(lines, " | "), want)
 	}
-	if !strings.Contains(strings.Join(lines, " "), "2 are held by a tool") || !strings.Contains(strings.Join(lines, " "), "3 are held only by review text") {
+	if !strings.Contains(strings.Join(lines, " "), "2 are bound to a tool, which enforces them when the project runs it") || !strings.Contains(strings.Join(lines, " "), "3 are held only by review text") {
 		t.Errorf("summary = %q", lines)
 	}
 	if _, err := cachedRoot(t.Context(), w.Ports().Medium, bookFrom, "v0.9.0"); err != nil {

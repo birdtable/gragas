@@ -21,10 +21,19 @@ func linkFlags() []string {
 
 // AddressTyped is why the words of a command, argv, go in no plan, record or
 // line to paste, "" when they may: one of them is an address that may hold a
-// login. A word is judged as ShownArgs judges it, but for the value of a flag
-// that may hold a link (linkFlags), which is refused only for a user or a
-// password before its host. It names the flag and nothing of the value.
-func AddressTyped(argv []string) string {
+// login, or reads as a login with no scheme (BareLogin). A word is judged as
+// ShownArgs judges it, but for the value of a flag that may hold a link
+// (linkFlags), whose address is refused only for a user or a password before
+// its host, wherever it stands. It names the flag and nothing of the value.
+func AddressTyped(argv []string) string { return typedIn(argv, loginHeld) }
+
+// AddressRepeated is AddressTyped for a command line that was not understood,
+// which writes nothing: an address alone, as the line's own error says the
+// rest (BareLogin).
+func AddressRepeated(argv []string) string { return typedIn(argv, addressHeld) }
+
+// typedIn is why held takes no word of argv, "" when it takes them all.
+func typedIn(argv []string, held func(flag, value string) string) string {
 	before := ""
 	for _, word := range argv {
 		flag, value := "", word
@@ -33,11 +42,11 @@ func AddressTyped(argv []string) string {
 		} else if strings.HasPrefix(before, "--") && !strings.Contains(before, "=") {
 			flag = before
 		}
-		if why := addressFault(flag, value); why != "" {
-			if len(flag) <= len("--") || urlAt(flag) >= 0 || holdsLogin(flag) {
-				return "an argument is an address that " + why + ", so it is not shown"
+		if what := held(flag, value); what != "" {
+			if len(flag) <= len("--") || urlAt(flag) >= 0 || holdsLogin(flag) || BareLogin(flag) {
+				return "an argument is " + what
 			}
-			return flag + " is given an address that " + why + ", so it is not shown"
+			return flag + " is given " + what
 		}
 		before = word
 	}
@@ -155,21 +164,37 @@ func byFullPath(what, name string) string {
 
 // KeptArgs is argv as a record holds it, and whether a folder is left out: the
 // value of each of flags, and each word that is one of folders, is left out
-// where FolderUnkept refuses it. argv is not changed.
+// where FolderUnkept refuses it, and any other word or value where it holds a
+// login (holdsLogin, BareLogin). argv is not changed.
 func KeptArgs(argv, flags, folders []string) (kept []string, left bool) {
 	kept = slices.Clone(argv)
+	before := ""
 	for i, word := range argv {
-		at := -1
+		at, folder := 0, false
 		name, _, given := strings.Cut(word, "=")
 		switch {
-		case i > 0 && slices.Contains(flags, argv[i-1]), slices.Contains(folders, word):
-			at = 0
+		case slices.Contains(flags, before), slices.Contains(folders, word):
+			folder = true
 		case given && slices.Contains(flags, name):
+			at, folder = len(name)+1, true
+		case given && strings.HasPrefix(name, "--") && !holdsLogin(name) && !BareLogin(name):
 			at = len(name) + 1
 		}
-		if at >= 0 && FolderUnkept(word[at:]) != "" {
+		if unkept(word[at:], folder) {
 			kept[i], left = word[:at]+notShown, true
 		}
+		before = word
 	}
 	return kept, left
+}
+
+// unkept says whether no run record holds text: a folder is judged as
+// FolderUnkept says it, any other word by the login it holds.
+func unkept(text string, folder bool) bool {
+	if folder {
+		return FolderUnkept(text) != ""
+	}
+	// the user of a release's ssh address is no login
+	source := strings.HasPrefix(text, "ssh://") && model.SecretFault(text) == ""
+	return !source && holdsLogin(text) || BareLogin(text)
 }

@@ -15,7 +15,7 @@ Add these to the project, which init prints and does not write:
     goes in the pre-push hook, where check lists the findings and ends 0: name with --fail-on the kinds to stop on
   ci               gragas check --fail-on upgrade-owed --fail-on installed-file-differs
     goes in one step of your CI, after the install
-  pointer          This project's rules are held by gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule.
+  pointer          This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule.
     goes in AGENTS.md, as the line that points the agent at the rules
   ignore           .gragas/state.json
     goes in .gitignore

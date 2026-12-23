@@ -183,6 +183,10 @@ func TestAFolderIsJudgedAsWhatItIs(t *testing.T) {
 		kept, left := coreapi.KeptArgs(argv, []string{"--out"}, []string{typed})
 		if !want.record {
 			argv = []string{"gragas", "(not shown)", "--out", "(not shown)", "--out=(not shown)", "--reason", "x " + typed}
+			// a word that is no folder is left out for the login it holds
+			if strings.Contains(typed, ":") {
+				argv[6] = "(not shown)"
+			}
 		}
 		if left == want.record || !slices.Equal(kept, argv) {
 			t.Errorf("%s: kept as %q, want %q", typed, kept, argv)

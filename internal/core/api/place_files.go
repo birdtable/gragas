@@ -38,7 +38,7 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // Which settings of the project's own merge into one is the manifest's too.
 func placesOf(tree port.Tree, from pinnedRelease) (toPlace, error) {
 	got := from.held
-	out := toPlace{merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, tested: from.book.Identity.Tested}
+	out := toPlace{merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -52,6 +52,7 @@ func placesOf(tree port.Tree, from pinnedRelease) (toPlace, error) {
 			continue
 		}
 		out.targets[m.Tool] = m.Targets
+		out.settings[m.Tool] = m.Setting
 		if m.Merge != nil {
 			out.merges[m.Tool] = *m.Merge
 		}

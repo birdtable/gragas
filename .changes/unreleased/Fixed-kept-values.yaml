@@ -1,0 +1,3 @@
+kind: Fixed
+body: A command refuses to write a value in which it recognises a login, without repeating it, and leaves it out of the run log.
+time: 2026-12-23T13:00:00.000000000Z

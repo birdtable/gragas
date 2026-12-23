@@ -238,10 +238,10 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 }
 
 // PointerLine is the line AGENTS.md carries to point an agent at the rules:
-// the four commands that say what gragas holds the project to. It is prose an
+// the four commands that say what the project's rules are. It is prose an
 // agent reads, never a shell line, so it is written as it stands and no line
 // maker quotes it; <id> is what the agent fills in.
-const PointerLine = "This project's rules are held by gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule."
+const PointerLine = "This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule."
 
 // hookSays is what a hook line's place adds: check ends 0 on findings (S40),
 // so a hook that runs it as printed stops nothing.

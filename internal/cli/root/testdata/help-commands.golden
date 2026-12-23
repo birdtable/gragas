@@ -8,8 +8,8 @@
   gragas tools --json                                    as one JSON document
   gragas plugin test <folder>                            run the checks over one bundle
   gragas plugin contract --json                          say the contract number and features, as one JSON document
-  gragas explain <id>                                    say what holds a rule
-  gragas explain <tool> <key>                            say which rules hold it
+  gragas explain <id>                                    say what a rule is bound to
+  gragas explain <tool> <key>                            say which rules are bound to it
   gragas query "SELECT rule_id FROM rules"               list the rules
   gragas query --file main.go                            list the rules for a file
   gragas schema                                          list the tables

@@ -37,10 +37,10 @@ func (s *session) errorHandler(tree *cobra.Command, args []string) func(io.Write
 func usageMessage(tree *cobra.Command, args []string, err error) (lines []string, next string) {
 	msg := strings.TrimSpace(strings.SplitN(err.Error(), "\n", 2)[0])
 	c, _, ferr := tree.Find(args)
-	if why := coreapi.AddressTyped(args); why != "" {
+	if why := coreapi.AddressRepeated(args); why != "" {
 		msg = why // cobra's text repeats the word it did not take
 	}
-	if coreapi.HoldsLogin(msg) || quotesALogin(msg, args, err) {
+	if coreapi.HoldsLogin(msg) || coreapi.BareLogin(msg) || quotesALogin(msg, args, err) {
 		msg = unrepeated(err) // and a login may stand after other text of it
 	}
 	switch {
@@ -66,13 +66,16 @@ func usageMessage(tree *cobra.Command, args []string, err error) (lines []string
 // quotesALogin says whether msg quotes a typed word that holds a login: quoting
 // writes some characters anew, so the word is judged as typed.
 func quotesALogin(msg string, args []string, err error) bool {
-	if bad, ok := errors.AsType[*pflag.InvalidValueError](err); ok && coreapi.HoldsLogin(bad.GetValue()) {
+	if bad, ok := errors.AsType[*pflag.InvalidValueError](err); ok && wordLogin(bad.GetValue()) {
 		return true
 	}
 	return slices.ContainsFunc(args, func(word string) bool {
-		return strings.Contains(msg, strconv.Quote(word)) && coreapi.HoldsLogin(word)
+		return strings.Contains(msg, strconv.Quote(word)) && wordLogin(word)
 	})
 }
+
+// wordLogin says whether a word as typed holds a login, with a scheme or not.
+func wordLogin(word string) bool { return coreapi.HoldsLogin(word) || coreapi.BareLogin(word) }
 
 // unrepeated says err, whose own words hold a login, without them: the flag and
 // what it takes, where a value was not taken.

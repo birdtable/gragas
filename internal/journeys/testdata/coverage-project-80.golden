@@ -8,8 +8,8 @@ rule         standing  entries
 go.errors.1  planned   task config: gate
 
 Entries to rules
-entry              held by
+entry              bound by
 task config: gate  go.errors.1
 
-  done       0 rules held, 1 entry explained
+  done       0 rules bound to a tool, 1 entry explained
 --- stderr

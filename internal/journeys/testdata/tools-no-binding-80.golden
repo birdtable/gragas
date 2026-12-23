@@ -3,7 +3,7 @@ $ gragas tools
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-no bindings: 0 rules held
+no bindings: 0 rules bound
 
-  done       0 tools, 0 entries, 0 rules held
+  done       0 tools, 0 entries, 0 rules bound
 --- stderr

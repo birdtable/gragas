@@ -20,6 +20,8 @@ import (
 const (
 	typedPassword = "kumquat"
 	typedLogin    = "https://someone:" + typedPassword + "@host.example/r"
+	// bareLogin is a login with no scheme, in a sentence
+	bareLogin = "see someone:" + typedPassword + "@host.example today"
 )
 
 // changing are the commands that plan a change from words typed, each with its
@@ -54,27 +56,30 @@ func TestAPlanTakesNoAddressTyped(t *testing.T) {
 			t.Fatalf("%s is no command: %v", name, err)
 		}
 		var runs [][]string
-		for i := range args {
-			typed := slices.Clone(args)
-			typed[i] = typedLogin
-			runs = append(runs, slices.Concat(words, typed, needed()[name]))
-		}
-		for _, flag := range stringFlags(c) {
-			runs = append(runs, slices.Concat(words, args, needed()[name], []string{flag, typedLogin}))
+		for _, login := range []string{typedLogin, bareLogin} {
+			for i := range args {
+				typed := slices.Clone(args)
+				typed[i] = login
+				runs = append(runs, slices.Concat(words, typed, needed()[name]))
+			}
+			for _, flag := range stringFlags(c) {
+				runs = append(runs, slices.Concat(words, args, needed()[name], []string{flag, login}))
+			}
 		}
 		for _, run := range runs {
-			for _, given := range [][]string{nil, {"--apply"}} {
+			for _, given := range [][]string{nil, {"--apply"}, {"--apply", "--json"}} {
 				t.Run(strings.Join(slices.Concat(run, given), " "), func(t *testing.T) {
 					t.Parallel()
 					j := newJournal(t, nil, slices.Concat(run, given)...)
 					var log porttest.Fake
-					j.p.Runs = log.RunLog()
+					var out strings.Builder
+					j.p.Runs, j.p.Stdout = log.RunLog(), &out
 					j.p.History = func(string) (port.History, error) {
 						t.Error("the run went on to its plan")
 						return j.p.World.History, nil
 					}
 					code := j.run()
-					all := j.told() + sayOf(j)
+					all := j.told() + sayOf(j) + out.String()
 					for _, r := range log.Runs {
 						all += fmt.Sprintf("%+v", *r)
 					}
@@ -107,11 +112,15 @@ func stringFlags(c *cobra.Command) []string {
 func TestAnAnswerAtATerminalIsJudgedAsItsFlag(t *testing.T) {
 	t.Parallel()
 	for flag, args := range map[string][]string{"--reason": {"demote", "go.style.1"}, "--statement": {"new", "--concern", "go.style", "--strength", "should"}} {
+		login := typedLogin
+		if flag == "--reason" {
+			login = bareLogin
+		}
 		j := ruleStoreRun(t, append(args, "--apply")...)
-		j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{typedLogin}})
+		j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{login}})
 		code := j.run()
 		all := j.told() + sayOf(j)
-		if code != exit.Usage || len(j.sc.out.Asked) != 1 || !strings.Contains(all, flag+" is given an address") {
+		if code != exit.Usage || len(j.sc.out.Asked) != 1 || !strings.Contains(all, flag+" is given ") {
 			t.Errorf("%s: exit %d after %d questions, want a usage error that names it:\n%s", flag, code, len(j.sc.out.Asked), all)
 		}
 		if strings.Contains(all, typedPassword) || j.file("history.jsonl") != "" || j.file("rules.jsonl") != storedRule {
@@ -249,5 +258,49 @@ func TestAnAnswerHidesTheAddressTyped(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestAUsageErrorRepeatsNoBareLogin: a command line that is not understood
+// repeats no login written with no scheme. Planted failure: cobra's own text
+// judged for an address with a scheme alone.
+func TestAUsageErrorRepeatsNoBareLogin(t *testing.T) {
+	t.Parallel()
+	const login = "someone:" + typedPassword + "@host.example"
+	const quoted = "someone:\"" + typedPassword + "/x@host.example"
+	for _, args := range [][]string{{login}, {"--" + login}, {"check", "-" + login}, {"baseline", "old", "--count", login}, {quoted}, {"baseline", "old", "--count", quoted}} {
+		j := newJournal(t, nil, args...)
+		code := j.run()
+		if all := j.told() + sayOf(j); code != exit.Usage || strings.Contains(all, typedPassword) {
+			t.Errorf("%q: exit %d, want a usage error that repeats nothing of the login:\n%s", args, code, all)
+		}
+	}
+}
+
+// TestInitTakesNoLogin: a new rulebook keeps no login typed as its name or an
+// owner, by flag or as the answer to a question. Planted failure: init's words
+// judged for an address with a scheme alone.
+func TestInitTakesNoLogin(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ args, answers []string }{
+		"an owner":        {args: []string{"--name", "demo", "--owner", bareLogin}},
+		"a name":          {args: []string{"--name", bareLogin, "--owner", "team-a"}},
+		"a name answered": {args: []string{"--owner", "team-a"}, answers: []string{bareLogin}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := initProcess(t, map[string]string{"a.txt": "x"}, slices.Concat([]string{"--kind", "rulebook", "--apply"}, c.args)...)
+			var log porttest.Fake
+			j.p.Runs = log.RunLog()
+			j.sc.out.SeedTerminal(porttest.Term{Asking: c.answers != nil, Answers: c.answers})
+			code := j.run()
+			all := j.told() + sayOf(j)
+			for _, r := range log.Runs {
+				all += fmt.Sprintf("%+v", *r)
+			}
+			if code != exit.Usage || !strings.Contains(all, "not shown") || strings.Contains(all, typedPassword) || j.has("rulebook.yaml") {
+				t.Errorf("exit %d, want a usage error that keeps nothing:\n%s", code, all)
+			}
+		})
 	}
 }
