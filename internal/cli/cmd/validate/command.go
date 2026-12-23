@@ -76,6 +76,9 @@ func run(c *cobra.Command, s kit.Session) int {
 		return notReady(s, err)
 	}
 	v, files, err := rewritten(c.Context(), s, v)
+	if coreapi.IsOpenRecord(err) {
+		return notReady(s, err)
+	}
 	if err != nil {
 		return s.End(kit.Ending{Word: model.Failed, What: "the table files could not be rewritten: " + err.Error(), Steps: model.StepsOf(err)})
 	}

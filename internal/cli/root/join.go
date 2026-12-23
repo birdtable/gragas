@@ -358,7 +358,21 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 		return coreapi.AuditPlugins{}
 	}
 	history := func() (port.History, error) { return s.p.History("check") }
-	return coreapi.AuditPlugins{OpenHistory: history, Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String()}
+	return coreapi.AuditPlugins{OpenHistory: history, Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
+}
+
+// reads is how one command's reads wait their turn on its root, telling the
+// waits and a lock not put back on standard error.
+func (s *session) reads() *coreapi.Reads {
+	r := coreapi.NewReads(s.p.World.Lock)
+	r.Waiting = s.waitingForRoot
+	r.Unreleased = func(err error) { s.diag("warning: ", "the lock on this folder was not put back: "+err.Error()) }
+	return r
+}
+
+// waitingForRoot is the notice of a wait for the lock on this folder.
+func (s *session) waitingForRoot() {
+	s.diag("waiting: ", "another gragas run holds the lock on this folder; waiting for it to end")
 }
 
 // today is the date by the world's clock, YYYY-MM-DD in UTC, asked when a

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/digest"
@@ -12,6 +13,9 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
+
+// readNames is how many names a read tries for its run.
+const readNames = 9
 
 // readRun is the run of the file journal of one plugin read of configs. A
 // read starts programs, so it has a run of its own with its own id, apart
@@ -24,7 +28,10 @@ type readRun struct {
 }
 
 // beginReadRun begins the run of a read of the configs of tool and returns
-// it. A journal that refuses the run ends the read.
+// it. A journal that refuses the run ends the read. A run is named by the
+// clock and the tool, so two reads begun in one step of the clock are named
+// alike: where the journal holds the name, the next takes -2, up to -9. The
+// tries share the command's one wait.
 func beginReadRun(_ context.Context, fj port.FileJournal, clock port.Clock, ask model.ChangeAsk, tool string) (*readRun, error) {
 	id := fmt.Sprintf("read-%d-%s", clock.Now().UnixNano(), digest.Hex([]byte(tool))[:8])
 	detail, err := json.Marshal(map[string]string{"read": tool})
@@ -36,7 +43,15 @@ func beginReadRun(_ context.Context, fj port.FileJournal, clock port.Clock, ask 
 		return nil, fmt.Errorf("the read of %s could not be journalled: %w", tool, err)
 	}
 	ch, err := fj.Begin(ask.Root, id, extra)
-	if err != nil {
+	for n := 2; n <= readNames && errors.Is(err, fs.ErrExist); n++ {
+		ch, err = fj.Begin(ask.Root, fmt.Sprintf("%s-%d", id, n), extra)
+	}
+	switch {
+	case errors.Is(err, port.ErrRunOpen):
+		return nil, fmt.Errorf("the read of %s could not be journalled: %w; run `%s`", tool, err, RecoverLine)
+	case errors.Is(err, port.ErrHeld):
+		return nil, fmt.Errorf("the read of %s could not be journalled: %w; run the command again when the other run has ended", tool, err)
+	case err != nil:
 		return nil, fmt.Errorf("the read of %s could not be journalled: %w", tool, err)
 	}
 	return &readRun{ch: ch}, nil

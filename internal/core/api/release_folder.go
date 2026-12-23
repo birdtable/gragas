@@ -237,7 +237,7 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 	}
 	typed := out
 	out, p = shownFolder(typed), typedPorts(p, typed)
-	hold, err := p.Lock.Take(ctx, root, model.RootLock)
+	hold, err := waitForRoot(LockWait, nil)(ctx, p.Lock, root)
 	if err != nil {
 		return fmt.Errorf("the folder %s is busy (%w): %w", out, ErrFolderBusy, err)
 	}

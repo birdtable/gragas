@@ -38,6 +38,7 @@ type session struct {
 	doc           any
 	encoded       []byte
 	build         kit.Build
+	rewrite       error
 	ending        *kit.Ending
 }
 
@@ -52,10 +53,15 @@ func (s *session) Validate(context.Context) (model.Validation, error) {
 	return s.got, s.err
 }
 func (s *session) ApplyFlag() *bool { return new(bool) }
-func (s *session) Applying() bool   { return false }
+func (s *session) Applying() bool   { return s.rewrite != nil }
 func (s *session) TableRewrite(context.Context) (model.TableRewrite, []string, error) {
-	return model.TableRewrite{}, nil, nil
+	if s.rewrite == nil {
+		return model.TableRewrite{}, nil, nil
+	}
+	return model.TableRewrite{Writes: []model.RuleWrite{{Path: "rules.yaml"}}}, nil, nil
 }
+
+func (s *session) RewriteTables(context.Context, model.TableRewrite) error { return s.rewrite }
 
 func (s *session) Coverage(context.Context) (model.Coverage, error) {
 	return model.Coverage{}, nil
@@ -276,5 +282,15 @@ func TestValidatePrintsTheHeldCount(t *testing.T) {
 		if d, ok := s.doc.(coreapi.Validation); !ok || d.Held != c.got.Held {
 			t.Errorf("held %d: json doc = %+v", c.got.Held, s.doc)
 		}
+	}
+}
+
+// TestAnOpenRunMetByTheRewriteEndsAsAnOpenRecord: --apply over another run ends
+// as an open record does, never as a failed rewrite.
+func TestAnOpenRunMetByTheRewriteEndsAsAnOpenRecord(t *testing.T) {
+	t.Parallel()
+	s := &session{rewrite: &coreapi.OpenRecordError{Run: "r1"}}
+	if code := run(t, s); code != exit.NotReady || s.ending.Word != model.NotReady || s.ending.Next != coreapi.RecoverLine {
+		t.Errorf("exit %d, %+v", code, s.ending)
 	}
 }

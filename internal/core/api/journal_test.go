@@ -554,7 +554,7 @@ const keepAge = 30 * 86400
 func TestClearRemovesOldClosedRunsAndKeepsEveryOpenOne(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Word != model.Done || got.Removed != 1 {
 		t.Fatalf("got %+v, %v, want done with 1 run removed", got, err)
 	}
@@ -570,11 +570,11 @@ func TestClearRemovesOldClosedRunsAndKeepsEveryOpenOne(t *testing.T) {
 func TestClearTwiceChangesNothingTheSecondTime(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
-	if _, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge); err != nil {
+	if _, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil); err != nil {
 		t.Fatal(err)
 	}
 	before := runsOf(t, j)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Word != model.Done || got.Removed != 0 || !slices.Equal(runsOf(t, j), before) {
 		t.Fatalf("second clear: %+v, %v, runs %v, want none removed and the runs as they were", got, err, runsOf(t, j))
 	}
@@ -600,7 +600,7 @@ func TestClearOfARootAnotherRunHoldsIsBusyAndRemovesNothing(t *testing.T) {
 	t.Parallel()
 	j := clearWorld(t)
 	j.w.HoldLock(j.root, model.RootLock, now-5)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Word != model.Busy || got.Removed != 0 || len(runsOf(t, j)) != 3 {
 		t.Fatalf("got %+v, %v, runs %v, want busy and nothing removed", got, err, runsOf(t, j))
 	}
@@ -733,7 +733,7 @@ func TestClearPlanCountsTheScratchFoldersTheClearRemoves(t *testing.T) {
 	if err != nil || plan.Scratch != 2 {
 		t.Fatalf("plan %+v, %v, want 2 scratch folders", plan, err)
 	}
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Scratch != plan.Scratch || got.Removed != plan.Remove {
 		t.Errorf("clear %+v, %v, want what the plan %+v said", got, err, plan)
 	}
@@ -762,7 +762,7 @@ func TestClearAgainstARunningChecksFolderKeepsItAndIsDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	j.w.StopScratch(stopped)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Word != model.Done || got.Removed != 1 || got.Scratch != 1 || !slices.Equal(got.InUse, []string{running.Dir}) {
 		t.Fatalf("got %+v, %v, want done with 1 run and 1 scratch folder removed and %s in use", got, err, running.Dir)
 	}
@@ -785,14 +785,14 @@ func TestClearRemovesTheScratchFoldersNoRunHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	j.w.StopScratch(sc)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Word != model.Done || got.Removed != 1 || got.Scratch != 1 {
 		t.Fatalf("got %+v, %v, want done with 1 run and 1 scratch folder removed", got, err)
 	}
 	if _, there := j.w.Scratch(sc); there {
 		t.Error("the scratch folder a stopped run left is still there")
 	}
-	if again, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge); err != nil || again.Scratch != 0 {
+	if again, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil); err != nil || again.Scratch != 0 {
 		t.Errorf("a second clear = %+v, %v, want no scratch folder removed", again, err)
 	}
 }
@@ -807,7 +807,7 @@ func TestClearRemovesTheToolsCacheFoldersThePlanCounts(t *testing.T) {
 	held := clearWorld(t)
 	held.w.KeepCaches(3)
 	held.w.HoldLock(held.root, model.RootLock, now-5)
-	if busy, err := coreapi.CacheClear(t.Context(), held.ports, held.root, keepAge); err != nil || busy.Word != model.Busy || busy.Tools != 0 {
+	if busy, err := coreapi.CacheClear(t.Context(), held.ports, held.root, keepAge, nil); err != nil || busy.Word != model.Busy || busy.Tools != 0 {
 		t.Fatalf("a busy clear = %+v, %v, want busy and no cache folder removed", busy, err)
 	}
 	if left, err := held.ports.Steps.CachesLeft(); err != nil || left != 3 {
@@ -819,7 +819,7 @@ func TestClearRemovesTheToolsCacheFoldersThePlanCounts(t *testing.T) {
 	if err != nil || plan.Tools != 3 {
 		t.Fatalf("plan %+v, %v, want 3 cache folders", plan, err)
 	}
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Word != model.Done || got.Tools != plan.Tools {
 		t.Errorf("clear %+v, %v, want done with what the plan %+v said", got, err, plan)
 	}
@@ -842,7 +842,7 @@ func TestClearWhileARunOfThisRootHoldsTheRootLockIsBusyAndRemovesNothing(t *test
 	}
 	j.w.StopScratch(sc)
 	j.w.HoldLock(j.root, model.RootLock, now-5)
-	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge)
+	got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
 	if err != nil || got.Word != model.Busy || got.Removed != 0 || got.Scratch != 0 || len(runsOf(t, j)) != 3 {
 		t.Fatalf("got %+v, %v, runs %v, want busy and nothing removed", got, err, runsOf(t, j))
 	}
