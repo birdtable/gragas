@@ -18,26 +18,46 @@ import (
 func TestALoginIsFoundWhereverItStands(t *testing.T) {
 	t.Parallel()
 	for text, want := range map[string]bool{
-		"https://someone:kumquat@host.example/r":                 true,
-		"SELECT 'https://someone:kumquat@host.example/r'":        true,
-		"SELECT 1 WHERE a = 'ssh://someone@host.example'":        true,
-		`SELECT "HTTPS:\\someone:kumquat@host.example"`:          true,
-		"SELECT 'https:/someone:kumquat@host.example'":           true,
-		"SELECT 'https://some''one:kumquat@host.example'":        true,
-		"SELECT 'https://host.example/a', 'ssh://me@b.example'":  true,
-		"the excerpt ends at https://someone:kum":                true,
-		"://someone:kumquat@host.example":                        true,
-		"SELECT 'https://host.example/r?id=3&token=a@b'":         false,
-		"SELECT 'https://host.example:8080'::INTEGER":            false,
-		"see (https://host.example:8080), then https://[::1]:80": false,
-		"SELECT 'someone@host.example', a::TEXT, x[1:2]":         false,
-		"SELECT 'https://host.example' WHERE a = 'b@c.example'":  false,
-		"SELECT rule_id FROM rules":                              false,
-		// Reads as a port and a path, as format.AddressLogin says.
-		"https://someone:12/34@host.example": false,
+		"https://someone:kumquat@host.example/r":                  true,
+		"SELECT 'https://someone:kumquat@host.example/r'":         true,
+		"SELECT 1 WHERE a = 'ssh://someone@host.example'":         true,
+		`SELECT "HTTPS:\\someone:kumquat@host.example"`:           true,
+		"SELECT 'https:/someone:kumquat@host.example'":            true,
+		"SELECT 'https://some''one:kumquat@host.example'":         true,
+		"SELECT 'https://host.example/a', 'ssh://me@b.example'":   true,
+		"the excerpt ends at https://someone:kum":                 true,
+		"://someone:kumquat@host.example":                         true,
+		"SELECT 'https://host.example/r?id=3&token=a@b'":          false,
+		"SELECT 'https://host.example:8080'::INTEGER":             false,
+		"see (https://host.example:8080), then https://[::1]:80":  false,
+		"SELECT 'someone@host.example', a::TEXT, x[1:2]":          false,
+		"SELECT 'https://host.example' WHERE a = 'b@c.example'":   false,
+		"SELECT rule_id FROM rules":                               false,
+		"https://someone:12/34@host.example":                      true,
+		"https://someone:12/34/56@10.0.0.5/r":                     true,
+		"https://someone:/kumquat@host.example":                   true,
+		"ssh://someone:12?x@host.example":                         true,
+		"https://someone:12#x@localhost/r":                        true,
+		"https://someone:12/x@db:5432/r":                          true,
+		"SELECT 'https://some''one:12/34@host.example'":           true,
+		"https://host.example:8080/@scope/pkg":                    false,
+		"https://registry.example:443/@types/node":                false,
+		"https://host.example:8080/me@home/x":                     false,
+		"https://host.example:8080/pkg@1.2.3/x":                   false,
+		"http://localhost:5173/@vite/client":                      false,
+		"./pkgs/me@home/x.go":                                     false,
+		"@types/node":                                             false,
+		"see:/work/me@home.example/x":                             false,
+		"SELECT 'https://host.example:8080'::TEXT, 'b@c.example'": false,
 	} {
 		if got := holdsLogin(text); got != want {
 			t.Errorf("%q holds a login = %v, want %v", text, got, want)
+		}
+	}
+	// the tier table's judge of a word takes any @ in an address
+	for text, want := range map[string]bool{"curl https://someone:12/34@host.example": true, "curl https://someone:/kumquat@host.example": true} {
+		if got := holdsLoginWord(text); got != want {
+			t.Errorf("%q holds a login as a word = %v, want %v", text, got, want)
 		}
 	}
 	if holdsLogin("") {
@@ -61,7 +81,7 @@ func TestARefusedQueryRepeatsNoLogin(t *testing.T) {
 	plain := model.QueryAsk{SQL: "SELECT statement::INTEGER FROM rules"}
 	link := model.QueryAsk{SQL: "SELECT 'https://host.example/r?id=3'::INTEGER"}
 	const limit = "the answer has more rows than a query may give"
-	unknown := errors.New("no argument for https://someone:12/34@host.example") // holdsLogin takes it for a port and a path
+	unknown := errors.New("no argument for https://someone")
 	const advice = "the query was not run; check that each $name in it has a value and that each value has its $name: " + wordsHidden
 	const oneSelect = "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"
 	stopped := func(why string) error { return &model.QueryStopped{Why: why, Err: errors.New(why)} }
@@ -70,22 +90,22 @@ func TestARefusedQueryRepeatsNoLogin(t *testing.T) {
 		err  error
 		want string
 	}{
-		"a value of the SELECT":          {typed, stopped("Conversion Error: Could not convert string '" + login + "' to INT32"), "Conversion Error: " + wordsHidden},
-		"a value given by name":          {bound, stopped("Conversion Error: Could not convert string 'at " + login + "' to INT32"), "Conversion Error: " + wordsHidden},
-		"an excerpt cut before the @":    {typed, stopped("Parser Error: syntax error LINE 1: ...SELECT 'https://some"), "Parser Error: " + wordsHidden},
-		"an excerpt cut at its start":    {typed, stopped("Out of Memory Error: at LINE 1: ...one:kumquat@host.example/r'::INTEGER"), "Out of Memory Error: " + wordsHidden},
-		"a cell of the rulebook":         {plain, stopped("Conversion Error: Could not convert string '" + login + "' to INT32"), "Conversion Error: " + wordsHidden},
-		"words that name no kind":        {plain, stopped("no table " + login), wordsHidden},
-		"a kind that is no kind":         {plain, stopped(login + " Error: is not there"), wordsHidden},
-		"a link":                         {link, stopped("Conversion Error: Could not convert string 'https://host.example/r?id=3' to INT32"), "Conversion Error: Could not convert string 'https://host.example/r?id=3' to INT32"},
-		"a limit":                        {typed, stopped(limit), limit},
-		"not one SELECT":                 {typed, errors.Join(port.ErrNotSelect, errors.New(login)), oneSelect},
-		"not one SELECT, a form unknown": {plain, errors.Join(port.ErrNotSelect, unknown), oneSelect},
-		"past its time, a form unknown":  {plain, errors.Join(context.DeadlineExceeded, unknown), "the query ran longer than a query may"},
-		"a limit, a form unknown":        {plain, &model.QueryStopped{Why: limit, Err: unknown}, limit},
-		"an error of no type":            {typed, errors.New("no argument for " + login), advice},
-		"no type, a form unknown":        {plain, unknown, advice},
-		"no type and no login":           {plain, errors.New("have 0 want 1"), advice},
+		"a value of the SELECT":       {typed, stopped("Conversion Error: Could not convert string '" + login + "' to INT32"), "Conversion Error: " + wordsHidden},
+		"a value given by name":       {bound, stopped("Conversion Error: Could not convert string 'at " + login + "' to INT32"), "Conversion Error: " + wordsHidden},
+		"an excerpt cut before the @": {typed, stopped("Parser Error: syntax error LINE 1: ...SELECT 'https://some"), "Parser Error: " + wordsHidden},
+		"an excerpt cut at its start": {typed, stopped("Out of Memory Error: at LINE 1: ...one:kumquat@host.example/r'::INTEGER"), "Out of Memory Error: " + wordsHidden},
+		"a cell of the rulebook":      {plain, stopped("Conversion Error: Could not convert string '" + login + "' to INT32"), "Conversion Error: " + wordsHidden},
+		"words that name no kind":     {plain, stopped("no table " + login), wordsHidden},
+		"a kind that is no kind":      {plain, stopped(login + " Error: is not there"), wordsHidden},
+		"a link":                      {link, stopped("Conversion Error: Could not convert string 'https://host.example/r?id=3' to INT32"), "Conversion Error: Could not convert string 'https://host.example/r?id=3' to INT32"},
+		"a limit":                     {typed, stopped(limit), limit},
+		"not one SELECT":              {typed, errors.Join(port.ErrNotSelect, errors.New(login)), oneSelect},
+		"not one SELECT, an excerpt":  {plain, errors.Join(port.ErrNotSelect, unknown), oneSelect},
+		"past its time, an excerpt":   {plain, errors.Join(context.DeadlineExceeded, unknown), "the query ran longer than a query may"},
+		"a limit, an excerpt":         {plain, &model.QueryStopped{Why: limit, Err: unknown}, limit},
+		"an error of no type":         {typed, errors.New("no argument for " + login), advice},
+		"no type, an excerpt":         {plain, unknown, advice},
+		"no type and no login":        {plain, errors.New("have 0 want 1"), advice},
 	} {
 		got, ok := errors.AsType[*model.QueryRefused](notAnswered(t.Context(), c.q, c.err))
 		if !ok || got.Msg != c.want {
