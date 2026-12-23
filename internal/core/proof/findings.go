@@ -13,7 +13,9 @@ import (
 // a rulebook lists them, and prove judges its own grid with the same call.
 //
 //   - Failing: a cell of the binding that failed, one finding a version.
-//   - Not run: a cell not run with its reason (no pair aside), a cell whose
+//   - Not run: a failed cell of a rule no tool config holds (proposed or
+//     retired, with no active or trial rule binding the same tool and key), a
+//     cell not run with its reason (no pair aside), a cell whose
 //     rung is not the binding's, a version of the tested set with no cell, and
 //     a tested set that names no version of the binding's tool. These are the
 //     not runs Truths reads, each with what made it.
@@ -87,6 +89,15 @@ func askedTools(book model.Book, byText map[string][]model.Cell) map[string]bool
 	return out
 }
 
+// configHolds is whether a tool config holds the entry of b: an active or a trial rule
+// binds the same tool and key.
+func configHolds(book model.Book, b model.Binding) bool {
+	return slices.ContainsFunc(book.Rules, func(r model.Rule) bool {
+		return (r.Status == model.Active || r.Status == model.Trial) &&
+			slices.ContainsFunc(r.Bindings, func(o model.Binding) bool { return o.Tool == b.Tool && o.Key == b.Key })
+	})
+}
+
 // ofBinding is the findings of the binding b of the rule r, asked for a pair
 // where asked.
 func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.CellKey]bool, asked bool, r model.Rule, b model.Binding) []model.GateFinding {
@@ -102,6 +113,12 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 				"prove the binding again, so its cell is of its own rung")
 		case stale[c.Key()]:
 			f.add(model.GateProofNotRun, "its proof under "+at+" is older than what it was proven on", "gragas prove --apply")
+		case c.Result == model.TruthFail && !configHolds(book, b) && r.Status == model.Proposed:
+			f.add(model.GateProofNotRun, "not proven: the rule is proposed, so no tool config holds it",
+				"make the rule trial or active, then gragas prove --apply")
+		case c.Result == model.TruthFail && !configHolds(book, b) && r.Status == model.Retired:
+			f.add(model.GateProofNotRun, "not proven: the rule is retired, so no tool config holds it",
+				"take the binding out of the rule")
 		case c.Result == model.TruthFail:
 			f.add(model.GateProofFailing, "it failed under "+at+": the tool did not catch the bad example, or caught the good one",
 				"mend the binding or the rule's pair until the bad example is caught and the good one passes, then prove it again")

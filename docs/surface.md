@@ -547,7 +547,7 @@ Listing sum: `f1c5705b200ce350c2ac7c438087a44d3becfa54428223462c28ae55b57395b8`
 - `GateProofBelow` (const) **internal**: `GateKind = "proof below governance"` - GateProofBelow is a cell of a binding of checker code whose reached proof level is below the checker_proof the governance requires.
 - `GateProofFailing` (const) **internal**: `GateKind = "proof failing"` - GateProofFailing is a cell of a binding that failed under a tool version: its bad example was not caught, or its good one was.
 - `GateProofNoPair` (const) **internal**: `GateKind = "binding with no pair"` - GateProofNoPair is a binding below rung 6 with no example pair to be proven on.
-- `GateProofNotRun` (const) **internal**: `GateKind = "proof not run"` - GateProofNotRun is a cell of a binding that was not run, with its reason, or a version of the tested set the binding has no cell for.
+- `GateProofNotRun` (const) **internal**: `GateKind = "proof not run"` - GateProofNotRun is a cell of a binding that was not run, with its reason, a version of the tested set the binding has no cell for, or a failed cell of a rule no tool config holds, which proves nothing.
 - `GateRefused` (const) **internal**: `GateKind = "plugin refused an entry"` - GateRefused is an entry the plugin of its tool refused to write into a preset: the plugin's first refusal of the run.
 - `GateRenderingEdited` (const) **internal**: `GateKind = "rendering-edited"` - GateRenderingEdited is an exported file that is not what was written, or a manifest that lists what no export writes.
 - `GateRenderingMissing` (const) **internal**: `GateKind = "rendering-missing"` - GateRenderingMissing is a file a manifest lists that is gone.
