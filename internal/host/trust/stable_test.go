@@ -16,6 +16,8 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/go-files/filestest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestTheTempFoldersRefusalsAreInTheWordsOfTheTempFolder: go-files's refusal of
@@ -253,6 +255,36 @@ func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 		if dir, _, err := FreshFolder(nil, nil, prefix); !errors.Is(err, fs.ErrInvalid) {
 			t.Errorf("FreshFolder(%q) = %s, %v: want a refusal matching fs.ErrInvalid", prefix, dir, err)
 		}
+	}
+}
+
+// TestARunHomeThroughALinkedTempFolderIsGivenByItsRealPath: with the temporary
+// folder reached through a link, as macOS's own is, RunHome answers the Home
+// by the path with no link in it, and its removal takes that folder. A
+// sandboxed step's block is granted the Home by the path RunHome answers, and
+// go-proc takes a read-write folder by its real path alone. go-files answers
+// the folder so (appdirs.Temp): this holds it where a step depends on it.
+// Risk: every sandboxed step not run where the temporary folder is a link.
+func TestARunHomeThroughALinkedTempFolderIsGivenByItsRealPath(t *testing.T) {
+	real, link := filestest.Private(t), filepath.Join(filestest.Private(t), "link")
+	testenv.Link(t, real, link)
+	names := configtest.TempNames(t)
+	t.Setenv(names[0], link)
+	for _, name := range names[1:] {
+		t.Setenv(name, link)
+	}
+	home, remove, err := RunHome(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved, err := filepath.EvalSymlinks(home); err != nil || resolved != home || !within(real, home) {
+		t.Errorf("the Home = %s, by its real path %s, %v; want it answered so, below %s", home, resolved, err, real)
+	}
+	if err := remove(); err != nil {
+		t.Errorf("the removal = %v", err)
+	}
+	if _, err := os.Lstat(home); err == nil {
+		t.Errorf("the Home %s is left after its removal", home)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -45,6 +46,10 @@ type launch struct {
 	// homeCache is the folder the Home's cache is kept in between steps of
 	// the grant (proc.HomeEnvCache), "" for one fresh with the Home.
 	homeCache string
+	// stood is each folder of the run a program with no block could have
+	// written, as it was found: a held run is started only while they are those
+	// folders (stood.go).
+	stood []stood
 	// hold is the folders a run at the sandboxed level is held to behind
 	// go-proc's block, through the held child (held.go); nil is a run with
 	// no block.
@@ -76,6 +81,10 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	if err := makeHome(h); err != nil {
 		return model.Output{}, err
 	}
+	l, h, err := t.ready(l, h)
+	if err != nil {
+		return model.Output{}, err
+	}
 	env, err := t.env(l.env, h, l.cache, l.homeCache)
 	if err != nil {
 		return model.Output{}, err
@@ -102,10 +111,17 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	// The limits are set on the run as it starts, the held child's included,
 	// so they hold the tool once the child execs it behind the block.
 	c, judgedAfter, err := memoryHold(l, cmd)
+	if err == nil {
+		err = l.stillThere()
+	}
 	if err != nil {
 		return model.Output{}, errors.Join(err, w.close())
 	}
-	res, err := proc.Run(ctx, c)
+	res, err := proc.Result{Code: -1}, startable(l.name, c.Path)
+	if err == nil {
+		res, err = proc.Run(ctx, c)
+		t.keep(l.name, c.Limits, res, err)
+	}
 	if w != nil {
 		said = w.answer()
 		if herr := t.heldOutcome(ctx, l, w, said, res, err); herr != nil {
@@ -118,6 +134,17 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	return t.outcome(ctx, l, said, judgedAfter, res, err)
 }
 
+// startable is nil once the program a run of the tool named name starts is
+// seen at file. A program that is not there, or whose path can't be read, is a
+// start that failed with go-proc not asked, so nothing of it can be running
+// (keep).
+func startable(name, file string) error {
+	if _, err := os.Stat(file); err != nil {
+		return fmt.Errorf("%s was not started: %w", name, err)
+	}
+	return nil
+}
+
 // heldOutcome is a held run's answer before outcome reads it as a run of
 // the tool: nil when the code file says the tool ran, or when go-proc
 // refused the start, the caller cancelled or nothing started, which outcome
@@ -127,7 +154,7 @@ func (t *Tool) heldOutcome(ctx context.Context, l launch, w *wrapper, said strin
 	if said == HeldArmed || errors.Is(err, proc.ErrRefused) || ctx.Err() != nil || neverRan(err) {
 		return nil
 	}
-	t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Held: said})
+	t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Left: res.Left, Held: said})
 	return w.verdict(l, said, res)
 }
 
@@ -352,9 +379,9 @@ func (t *Tool) checkHome(h string, l launch) error {
 func (t *Tool) endOf(l launch, cut, deadline, limit, judgedAfter bool, res proc.Result) *Ended {
 	switch {
 	case cut:
-		return &Ended{Tool: l.name, Why: EndedCap, Says: "printed more than its cap of " + itoa(t.capOf(l)) + " bytes"}
+		return &Ended{Tool: l.name, Why: EndedCap, Says: "printed more than its cap of " + itoa(t.capOf(l)) + " bytes" + l.behind()}
 	case deadline:
-		return &Ended{Tool: l.name, Why: EndedDeadline, Says: "ran past its deadline of " + l.wait.String(), Limit: "the deadline of " + l.wait.String()}
+		return &Ended{Tool: l.name, Why: EndedDeadline, Says: "ran past its deadline of " + l.wait.String() + l.behind(), Limit: "the deadline of " + l.wait.String()}
 	case l.mib < 1:
 		return nil
 	case limit:

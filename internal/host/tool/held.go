@@ -24,7 +24,8 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// A sandboxed run is started as gragas's own binary, Config.Self,
+// A sandboxed step, and with Config.Block every run that asks a tool its
+// version, is started as gragas's own binary, Config.Self,
 // with exit.HeldWord and the argv exit.Held writes: the held child, which
 // sets go-proc's block with the run's files held to the folders the argv
 // names and execs the tool (host/sandbox's Child). It goes through proc.Run
@@ -45,7 +46,7 @@ import (
 // descriptor above stderr), so it holds none. What it could reach, its own
 // output and its exit code, are read only once the file says armed.
 
-// holding is the folders a sandboxed step's files are held to: absolute and
+// holding is the folders the block of a held run is set with: absolute and
 // clean, in this system's form, each named once (sandbox.Folders).
 type holding struct{ rw, ro []string }
 
@@ -89,33 +90,40 @@ func heldEnv(home string) []string {
 func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 	self := filepath.FromSlash(t.cfg.Self)
 	if self == "" || !filepath.IsAbs(self) || filepath.Clean(self) != self {
-		return nil, refused(l.name+" asks for the sandboxed level, which runs it behind the block through gragas's own binary, and this build was given no absolute path to it ("+hosttrust.Quote(t.cfg.Self)+")",
-			"run gragas from its installed binary, or run the step at the isolated level")
+		return nil, refused(l.asksFor()+", which starts it through gragas's own binary, and this build was given no absolute path to it ("+hosttrust.Quote(t.cfg.Self)+")",
+			"run gragas from its installed binary"+l.orIsolated())
 	}
 	grants := slices.Concat(l.hold.rw, l.hold.ro)
-	dir, remove, err := t.freshFolder(grants, heldPrefix)
+	above := grants
+	if l.shape == shapeVersion {
+		// A version run's own folder is a fresh one too, so both have one parent:
+		// it is left out of what that parent is kept apart from, and apart below
+		// holds the new folder to it as to every other grant.
+		above = slices.DeleteFunc(slices.Clone(grants), func(p string) bool { return p == filepath.Clean(l.dir) })
+	}
+	dir, remove, err := t.freshFolder(above, heldPrefix)
 	if err != nil {
-		return nil, refused(l.name+"'s held run could not be given a temporary folder of its own apart from the folders it is granted: "+err.Error(),
+		return nil, refused(l.heldRun()+" could not be given a temporary folder of its own apart from the folders it is granted: "+err.Error(),
 			"set TMPDIR to a folder outside every folder the step is granted")
 	}
 	if err := apart(dir, grants); err != nil {
-		return nil, errors.Join(refused(l.name+"'s held run has its temporary folder "+hosttrust.Quote(dir)+" "+err.Error(),
+		return nil, errors.Join(refused(l.heldRun()+" has its temporary folder "+hosttrust.Quote(dir)+" "+err.Error(),
 			"set TMPDIR to a folder outside every folder the step is granted"), cleanup(remove))
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("%s's held run: its folder %s: %w", l.name, hosttrust.Quote(dir), err), cleanup(remove))
+		return nil, errors.Join(fmt.Errorf("%s: its folder %s: %w", l.heldRun(), hosttrust.Quote(dir), err), cleanup(remove))
 	}
 	code, err := confine.Open(root, codeName, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if cerr := root.Close(); err == nil && cerr != nil {
 		err = errors.Join(cerr, code.Close())
 	}
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("%s's held run: its code file in %s: %w", l.name, hosttrust.Quote(dir), err), cleanup(remove))
+		return nil, errors.Join(fmt.Errorf("%s: its code file in %s: %w", l.heldRun(), hosttrust.Quote(dir), err), cleanup(remove))
 	}
 	names, err := tempNames(dir)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("%s's held run: its temporary folder %s: %w", l.name, hosttrust.Quote(dir), err), code.Close(), cleanup(remove))
+		return nil, errors.Join(fmt.Errorf("%s: its temporary folder %s: %w", l.heldRun(), hosttrust.Quote(dir), err), code.Close(), cleanup(remove))
 	}
 	h := exit.Held{Code: filepath.Join(dir, codeName), Temp: dir, TempNames: names, ReadWrite: l.hold.rw, ReadOnly: l.hold.ro, Path: cmd.Path, Args: cmd.Args}
 	cmd.Path, cmd.Args = self, h.Argv()
@@ -224,10 +232,12 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
 	case HeldArmed:
 		return nil
 	case HeldNoBlock:
-		return &noBlock{StepNotReady{Says: l.name + " asks for the sandboxed level, and this machine could not set the block: " + childLine(res.Stderr),
-			Fix: "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"}}
+		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(res.Stderr), Fix: blockFix}}
 	}
 	why, fix := "", "a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level"
+	if l.shape == shapeVersion {
+		fix = "install " + l.name + " so that it says its version with no file outside its own folder and its packages"
+	}
 	switch {
 	case !isScript(l.path):
 	case l.script:
@@ -235,9 +245,50 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
 		fix = "put the folder of the interpreter's own program first on the PATH gragas runs with"
 	default:
 		why = "; " + hosttrust.Quote(l.path) + " is a script, and the block may start none but one whose first line names, with no option, the interpreter the plugin's grant names: name the package's own script, the file its package.json names under bin, not a shim"
-		fix = "name the package's own script where the settings or the tools file name " + l.name + ", or run the step at the isolated level"
+		fix = "name the package's own script where the settings or the tools file name " + l.name + l.orIsolated()
 	}
-	return refused(l.name+" was not started behind the block (the held child answered "+said+"): "+childLine(res.Stderr)+why, fix)
+	started := l.name + " was not started behind the block"
+	if l.shape == shapeVersion {
+		started = l.name + " was not started when it was asked its version behind the block"
+	}
+	return refused(started+" (the held child answered "+said+"): "+childLine(res.Stderr)+why, fix)
+}
+
+// asksFor is how a refusal of l's held run begins: why the block is set, for a
+// step by its level and for a version run by the sandbox setting (Config.Block).
+func (l launch) asksFor() string {
+	if l.shape == shapeVersion {
+		return l.name + " is asked its version behind the block, as the sandbox setting says"
+	}
+	return l.name + " asks for the sandboxed level"
+}
+
+// behind is what a refusal of a version run that was held adds of where the
+// tool was asked, since the same line typed by hand has no block; "" for every
+// other run.
+func (l launch) behind() string {
+	if l.shape == shapeVersion && l.hold != nil {
+		return " when asked its version behind the block"
+	}
+	return ""
+}
+
+// heldRun names l's held run in a refusal of the folder made for it.
+func (l launch) heldRun() string {
+	if l.shape == shapeVersion {
+		return "the run in which " + l.name + " is asked its version behind the block"
+	}
+	return l.name + "'s held run"
+}
+
+// orIsolated is the end of a fix that a step has and a version run has not:
+// the setting has the block set for every version run, whatever the level of
+// its step.
+func (l launch) orIsolated() string {
+	if l.shape == shapeVersion {
+		return ""
+	}
+	return ", or run the step at the isolated level"
 }
 
 // childLine is the held child's last line on stderr, quoted and clipped,
@@ -257,8 +308,8 @@ func childLine(stderr []byte) string {
 	return hosttrust.Quote(s)
 }
 
-// noBlock is a sandboxed step this machine could not hold behind the block:
-// the step is not ready, and the cell is "sandbox missing", told by
+// noBlock is a held run this machine could not set the block for:
+// its step is not ready, and the cell is "sandbox missing", told by
 // port.ErrUnavailable as the core tells it of Prepare.
 type noBlock struct{ StepNotReady }
 
@@ -270,65 +321,117 @@ func (e *noBlock) Is(target error) bool {
 // holding is the folders a step at the sandboxed level is held to, and
 // nothing above them: read-write, the scratch
 // folder, the run's Home, each cache variable's folder of the grant and the
-// Home's kept cache; read-only, the folder of the program's real path, that
-// of its script's packages (packagesOf), and the folder linked into the
-// scratch folder and those above it (linked, as stillLinked answers them). A program's or a script's folder that
-// is the root of its volume, that holds the project root or the account's
-// home, or that lies in the project is refused (tooWide), and so is a script's
-// that the trust walk refuses. go-proc
+// Home's kept cache; read-only, the folders of its program
+// (programFolders), and the folder linked into the
+// scratch folder and those above it (linked, as stillLinked answers them). go-proc
 // adds the loader's and the libraries' folders and nothing else. A tool
-// that needs more is not run, never given more: a
-// folder named twice is named once, read-write when it is both, and go-proc
-// refuses a read-only folder beneath a read-write one, so the step is then
-// not run.
+// that needs more is not run, never given more.
 func (b *bound) holding(l launch, f model.Found, linked []string) (*holding, error) {
-	var h holding
-	add := func(list *[]string, p string) {
-		if p == "" {
-			return
-		}
-		p = filepath.Clean(filepath.FromSlash(p))
-		if !slices.Contains(h.rw, p) && !slices.Contains(*list, p) {
-			*list = append(*list, p)
-		}
-	}
-	add(&h.rw, l.dir)
-	add(&h.rw, cmp.Or(l.home, b.t.cfg.Home))
+	rw := []string{l.dir, cmp.Or(l.home, b.t.cfg.Home)}
 	for _, v := range l.cache {
 		if _, dir, ok := strings.Cut(v, "="); ok {
-			add(&h.rw, dir)
+			rw = append(rw, dir)
 		}
 	}
-	add(&h.rw, l.homeCache)
+	ro, err := b.t.programFolders(l, f)
+	if err != nil {
+		return nil, err
+	}
+	// A step that runs in a folder of the made one reads the made folder, so
+	// what is linked at its top lies beneath a granted folder, and writes the
+	// folder it runs in alone.
+	return heldIn(append(rw, l.homeCache), slices.Concat(ro, []string{b.scope.Scratch.Made}, linked)), nil
+}
+
+// blockWorks is nil once the start check of the sandboxed level passed in this
+// process (Config.BlockWorks): on a system whose block has no probe of its own
+// that check is what proves it, so the held child's word is not enough for a
+// version run, as it is not for a step. Any other answer, no check wired among
+// them, is the sandbox missing, and name is not asked its version. The
+// caller's cancel is itself.
+func (t *Tool) blockWorks(ctx context.Context, name string) error {
+	err := errors.New("this build wires no start check")
+	if t.cfg.BlockWorks != nil {
+		err = t.cfg.BlockWorks(ctx)
+	}
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		return &noBlock{StepNotReady{Says: launch{name: name, shape: shapeVersion}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: blockFix}}
+	}
+	return nil
+}
+
+// blockFix is the fix line of a block this machine does not give.
+const blockFix = "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"
+
+// versionHolding is the folders the block of the run that asks f its version is
+// set with:
+// read-write, the empty folder made for it and its Home; read-only, the
+// folders of its program (programFolders). No folder of the step it is asked
+// for is among them, and no cache.
+func (t *Tool) versionHolding(l launch, f model.Found) (*holding, error) {
+	ro, err := t.programFolders(l, f)
+	if err != nil {
+		return nil, err
+	}
+	return heldIn([]string{l.dir, cmp.Or(l.home, t.cfg.Home)}, ro), nil
+}
+
+// heldIn is the holding of rw and ro, "" passed over: a folder named twice is
+// named once, read-write when it is both, and go-proc refuses a read-only
+// folder beneath a read-write one, so the run is then not made.
+func heldIn(rw, ro []string) *holding {
+	var h holding
+	add := func(list *[]string, paths []string) {
+		for _, p := range paths {
+			if p == "" {
+				continue
+			}
+			p = filepath.Clean(filepath.FromSlash(p))
+			if !slices.Contains(h.rw, p) && !slices.Contains(*list, p) {
+				*list = append(*list, p)
+			}
+		}
+	}
+	add(&h.rw, rw)
+	add(&h.ro, ro)
+	return &h
+}
+
+// programFolders is the folders a held run of f reads its program from, for a
+// step and a version run alike: the folder of the program's real path, and that
+// of its script's packages (packagesOf). A program's or a script's folder that
+// is the root of its volume, that holds the project root or the account's
+// home, or that lies in the project is refused (tooWide), and so is a script's
+// that the trust walk refuses.
+func (t *Tool) programFolders(l launch, f model.Found) ([]string, error) {
+	var dirs []string
 	for _, p := range []string{f.Path, f.Script} {
 		if p == "" {
 			continue
 		}
 		real, err := confine.Resolve(filepath.FromSlash(p))
 		if err != nil {
-			return nil, refused(l.name+" asks for the sandboxed level, and its program "+hosttrust.Quote(p)+" could not be resolved to the folder it is granted read-only: "+err.Error(),
+			return nil, refused(l.asksFor()+", and its program "+hosttrust.Quote(p)+" could not be resolved to the folder it is granted read-only: "+err.Error(),
 				"give the grant a program that is there")
 		}
 		dir := filepath.Dir(real)
 		if p == f.Script {
 			dir = packagesOf(real)
-			if _, err := trust(packageSubject(hosttrust.Folder), filepath.ToSlash(dir), b.t.cfg.Mounts); err != nil {
-				return nil, refused(l.name+" asks for the sandboxed level, and the folder "+hosttrust.Quote(dir)+" of its script's packages, which would be granted read-only, is not trusted: "+err.Error(),
+			if _, err := trust(packageSubject(hosttrust.Folder), filepath.ToSlash(dir), t.cfg.Mounts); err != nil {
+				return nil, refused(l.asksFor()+", and the folder "+hosttrust.Quote(dir)+" of its script's packages, which would be granted read-only, is not trusted: "+err.Error(),
 					"install the tool in a folder that root or this account alone can write")
 			}
 		}
-		if err := tooWide(dir, filepath.FromSlash(l.root), filepath.FromSlash(b.t.cfg.AccountHome)); err != nil {
-			return nil, refused(l.name+" asks for the sandboxed level, and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error(),
-				"install the program in a folder of its own, apart from the project and the home, or run the step at the isolated level")
+		if err := tooWide(dir, filepath.FromSlash(l.root), filepath.FromSlash(t.cfg.AccountHome)); err != nil {
+			return nil, refused(l.asksFor()+", and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error(),
+				"install the program in a folder of its own, apart from the project and the home"+l.orIsolated())
 		}
-		add(&h.ro, dir)
+		dirs = append(dirs, dir)
 	}
-	// A step that runs in a folder of the made one reads the made folder, so
-	// what is linked at its top lies beneath a granted folder, and writes the
-	// folder it runs in alone.
-	each(add, &h.ro, append([]string{b.scope.Scratch.Made}, linked...))
-	h.ro = slices.DeleteFunc(h.ro, func(p string) bool { return slices.Contains(h.rw, p) })
-	return &h, nil
+	return dirs, nil
 }
 
 // A linked folder is granted by where it really is, and what stands at its path
@@ -343,13 +446,23 @@ func linkedReal(sc model.Scratch) map[string]string {
 		if p == "" {
 			continue
 		}
-		at, err := confine.Resolve(filepath.FromSlash(p))
+		at, err := realPath(p)
 		if err != nil {
 			at = ""
 		}
 		real[p] = at
 	}
 	return real
+}
+
+// realPath is the path p leads to, in either slash form, with every link
+// followed.
+func realPath(p string) (string, error) {
+	at, err := confine.Resolve(filepath.FromSlash(p))
+	if err != nil {
+		return "", fmt.Errorf("its real path: %w", err)
+	}
+	return at, nil
 }
 
 // stillLinked is the real path of each linked folder of paths, the one it had
@@ -361,7 +474,7 @@ func (b *bound) stillLinked(name string, paths []string) ([]string, error) {
 		if p == "" {
 			continue
 		}
-		at, err := confine.Resolve(filepath.FromSlash(p))
+		at, err := realPath(p)
 		if err != nil || at != b.linked[p] {
 			return nil, refused(name+" asks for the sandboxed level, and the linked folder "+hosttrust.Quote(p)+" no longer has the real path it had when the runner was bound",
 				"run the command again")
@@ -369,13 +482,6 @@ func (b *bound) stillLinked(name string, paths []string) ([]string, error) {
 		reals = append(reals, at)
 	}
 	return reals, nil
-}
-
-// each adds every one of paths to list.
-func each(add func(*[]string, string), list *[]string, paths []string) {
-	for _, p := range paths {
-		add(list, p)
-	}
 }
 
 // packages is the folder a node package manager installs packages in, the one
@@ -397,7 +503,7 @@ func packagesOf(real string) string {
 }
 
 // tooWide says, as the rest of a sentence, why dir may not be granted
-// read-only as the folder of a sandboxed step's program: it is the root of
+// read-only as the folder of a held run's program: it is the root of
 // its volume, or it holds the project root or the account's home, or it is the
 // project root or lies in it (compared by file ID, confine.Below), or one of
 // them cannot be compared with it; nil otherwise. root or home empty is not
@@ -460,16 +566,23 @@ func (t *Tool) StartCheck(ctx context.Context, dir string) (err error) {
 		return notPassed("its listener on this machine's loopback could not be opened", err)
 	}
 	defer func() { err = errors.Join(err, closed("its listener", ln.close())) }()
-	hold := &holding{rw: []string{filepath.Clean(filepath.FromSlash(dir))}, ro: []string{filepath.Dir(real)}}
+	at, err := standing("its folder", dir)
+	if err != nil {
+		return notPassed("the folder it runs in could not be read", err)
+	}
+	hold := &holding{rw: []string{at.path}, ro: []string{filepath.Dir(real)}}
 	file, remove, err := outsideFile(t.cfg.Mounts, slices.Concat(hold.rw, hold.ro))
 	if err != nil {
 		return notPassed("its file outside every granted folder could not be made", err)
 	}
 	defer func() { err = errors.Join(err, closed("its file's folder", remove())) }()
 	l := launch{name: "gragas's start check", shape: "probe", path: filepath.ToSlash(real), argv: []string{exit.ProbeWord, nonce, ln.addr(), file},
-		dir: filepath.ToSlash(dir), env: t.cfg.Path, wait: probeWait, max: 256}
+		dir: filepath.ToSlash(dir), env: t.cfg.Path, wait: probeWait, max: 256, stood: []stood{at}}
 	if err := t.probe(ctx, l, ln, exit.ProbeReached, 1); err != nil {
 		return notPassed("the control, gragas's own binary with no block, did not reach the listener and the file", err)
+	}
+	if by := t.leaver(); by != (leaver{}) {
+		return notPassed("the control, gragas's own binary with no block", errors.New("it "+by.says+"; "+by.fix))
 	}
 	l.hold = hold
 	if err := t.probe(ctx, l, ln, exit.ProbeDenied, 0); err != nil {

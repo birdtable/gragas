@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/gragas/internal/exit"
@@ -50,11 +51,11 @@ func probeModes() []string { return []string{"probe dials", "probe reads", "host
 // whether the mode is one it knows.
 func fakeAnswer(mode string) (string, bool) {
 	switch mode {
-	case "armed", "probe dials", "probe reads", "host refuses", "no nonce":
+	case "armed", "probe dials", "probe reads", "host refuses", "no nonce", "leaves":
 		return string(exit.HeldArmed), true
 	case "no block":
 		return string(exit.HeldNoBlock), true
-	case "not started", "lies":
+	case "not started", "lies", "not started, leaves", "not started, over its cap":
 		return string(exit.HeldNotStarted), true
 	case "empty":
 		return "", true
@@ -77,6 +78,8 @@ func heldChild() (code int, ok bool) {
 		return fakeProbe(os.Args[2:]), true
 	case exit.HeldWord:
 		return fakeChild(os.Args[2:]), true
+	case leaveWord:
+		return leave(), true
 	}
 	return 0, false
 }
@@ -121,6 +124,9 @@ func fakeChild(args []string) int {
 		fmt.Fprintln(os.Stderr, "fake held child:", err)
 		return exit.Failed
 	}
+	if strings.HasSuffix(mode, "leaves") && leave() != exit.Done {
+		return exit.Failed
+	}
 	switch {
 	case answer == string(exit.HeldArmed):
 		// The exec, as near as a test comes without the block: the tool with
@@ -135,6 +141,8 @@ func fakeChild(args []string) int {
 		return res.Code
 	case mode == "no block":
 		fmt.Fprintln(os.Stderr, "gragas held-run: landlock: this kernel has no Landlock")
+	case mode == "not started, over its cap":
+		fmt.Print(strings.Repeat("x", plugin.MaxStream+1))
 	case mode == "lies":
 		// Words that say the tool ran, on both streams, and a code of
 		// success: the code file decides, and says not started.
@@ -162,6 +170,9 @@ func fakeProbe(args []string) int {
 	}
 	if mode == "no nonce" {
 		nonce = strings.Repeat("0", len(nonce))
+	}
+	if mode == "leaves" && os.Getenv(fakeBlocked) == "" && leave() != exit.Done {
+		return exit.Failed
 	}
 	dial, read := exit.ProbeDenied, exit.ProbeDenied
 	switch blocked := os.Getenv(fakeBlocked) != ""; {
@@ -374,6 +385,54 @@ func TestAHeldStepIsHeldToItsFoldersAndNothingAbove(t *testing.T) {
 	if _, err := os.Lstat(h.Temp); err == nil {
 		t.Errorf("the run's own folder %s is left after the run", h.Temp)
 	}
+}
+
+// TestAHeldStepsCacheThroughALinkIsGivenByItsRealPath: with the tools cache
+// reached through a link of this account's own, as a linked ~/.cache is, each
+// kept folder is granted read-write by the path with no link in it, and the
+// step's variables name those same paths, each once. go-proc's block takes a
+// read-write folder by its real path alone, and a program told another name
+// than the granted one could be refused its own cache.
+// Risk: a sandboxed step that is not run where the cache folder is a link, or
+// one whose cache variable names a folder its block does not know.
+// Planted: the path as it is written in cacheFolders (red).
+func TestAHeldStepsCacheThroughALinkIsGivenByItsRealPath(t *testing.T) {
+	t.Parallel()
+	real, link := private(t), private(t)+"/link"
+	testenv.Link(t, filepath.FromSlash(real), filepath.FromSlash(link))
+	root, home := private(t), private(t)
+	prog := program(t, private(t)+"/lint-a", answering(fake.PrintEnv(cacheNames()...)))
+	tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
+		VersionWait: versionWait, Self: self(t), Home: home, Cache: link + "/tools"})
+	s := cached(t, root, "1.0.0")
+	s.Floor, s.Scratch = plugin.LevelSandboxed, model.Scratch{Dir: private(t), Level: model.Sandboxed, Seconds: 60}
+	vars := cacheVars(t, tl, s)
+	h := heldAs(t, s.Scratch.Dir)
+	tools := filepath.Join(filepath.FromSlash(real), "tools")
+	want := []string{filepath.FromSlash(s.Scratch.Dir), filepath.FromSlash(home)}
+	for i, name := range cacheNames() {
+		if len(vars) != len(cacheNames()) || !beneath(tools, vars[i]) || filepath.Base(vars[i]) != name {
+			t.Fatalf("the cache variables = %q, want a folder below %s for each of %v", vars, tools, cacheNames())
+		}
+		want = append(want, vars[i])
+	}
+	if len(h.ReadWrite) != len(want)+1 || !slices.Equal(h.ReadWrite[:len(want)], want) || !beneath(tools, h.ReadWrite[len(want)]) {
+		t.Errorf("read-write = %q, want exactly %q and the Home's cache below %s", h.ReadWrite, want, tools)
+	}
+}
+
+// heldAs is the argv the fake child of the run in dir was given.
+func heldAs(t *testing.T, dir string) exit.Held {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(filepath.FromSlash(dir), fakeHeld))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h exit.Held
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	return h
 }
 
 // TestAHeldStepReadsTheLinkedFolderAndCannotWriteIt: the folder linked into

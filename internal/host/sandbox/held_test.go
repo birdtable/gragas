@@ -111,6 +111,39 @@ func TestTheHeldChildIsArmedBeforeTheBlockAndHandsItTheArgvAlone(t *testing.T) {
 	}
 }
 
+// TestABlockRefusedOnASystemThatGivesItNamesOneAroundIt: where the system
+// gives the block and did not set it, the child's line keeps the block's
+// reason and names two causes, a block already around gragas and a null device
+// that is not the system's own, and the run is the sandbox missing, never one
+// without its block. A system that gives no block has one cause, and the line
+// names no other.
+// Risk: a person who runs one gragas inside another's sandboxed step, or in a
+// container with a device folder of its own, told only what the system's
+// sandbox says.
+func TestABlockRefusedOnASystemThatGivesItNamesOneAroundIt(t *testing.T) {
+	t.Parallel()
+	const around = "a block already set around gragas"
+	const null = "a " + os.DevNull + " that is missing, a file, a link or another device"
+	for _, row := range []struct {
+		name  string
+		err   error
+		named bool
+	}{
+		{"not set", fmt.Errorf("the dry run exited 71: %w", gosandbox.ErrNoBlock), true},
+		{"no system", errors.Join(gosandbox.ErrNoSystem, gosandbox.ErrNoBlock), false},
+	} {
+		c := newHeld(t)
+		var stderr bytes.Buffer
+		code := sandbox.Child(c.argv, nil, c.setenv, &stderr, func(gosandbox.Folders, string, []string, []string) error { return row.err })
+		if got := c.answer(t); code != exit.Failed || got != string(exit.HeldNoBlock) {
+			t.Errorf("%s: Child = %d with the code file %q, want %d and %q", row.name, code, got, exit.Failed, exit.HeldNoBlock)
+		}
+		if said := stderr.String(); !strings.Contains(said, row.err.Error()) || strings.Contains(said, around) != row.named || strings.Contains(said, null) != row.named {
+			t.Errorf("%s: stderr = %q; want the block's reason, and a block around gragas and the null device named: %v", row.name, said, row.named)
+		}
+	}
+}
+
 // TestABlockThatReturnsIsNeverArmed: every return of the block but
 // ErrNoBlock, nil among them, leaves the code file not started, and the
 // child never runs the tool itself. Risk: a sandboxed cell that ran with no
@@ -380,6 +413,46 @@ func TestWorksAsksTheStartCheckWhateverTheSettingSays(t *testing.T) {
 				t.Errorf("a sandboxed Prepare after Works = %+v, %v; want it refused, the setting is off", sc, err)
 			}
 		})
+	}
+}
+
+// TestOnePassedStartCheckStandsForWorksAndPrepare: once Works passed, a second
+// Works makes no folder and runs no check, and a sandboxed Prepare of the same
+// adapter runs none either; a check that failed is asked again. Risk: two
+// probe runs before every version run of a run.
+// Planted: Works that does not look at a passed check first (red: a folder).
+func TestOnePassedStartCheckStandsForWorksAndPrepare(t *testing.T) {
+	t.Parallel()
+	dir, asked := cache(t), 0
+	s := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: linuxBlock, StartCheck: func(context.Context, string) error {
+		asked++
+		if asked == 1 {
+			return errors.New("not yet")
+		}
+		return nil
+	}})
+	if err := s.Works(t.Context()); !errors.Is(err, port.ErrUnavailable) {
+		t.Errorf("the first Works = %v, want port.ErrUnavailable", err)
+	}
+	if err := s.Works(t.Context()); err != nil || asked != 2 {
+		t.Fatalf("the second Works = %v, asked %d; want a pass, asked again", err, asked)
+	}
+	base := filepath.Join(dir, sandbox.Folder)
+	if err := os.RemoveAll(base); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Works(t.Context()); err != nil {
+		t.Errorf("Works after a pass = %v", err)
+	}
+	if _, err := os.Lstat(base); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Works after a pass made a folder (%v)", err)
+	}
+	made, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
+	if err != nil || asked != 2 {
+		t.Fatalf("a sandboxed Prepare after Works = %v, asked %d; want it reached with no more checks", err, asked)
+	}
+	if err := s.Release(made); err != nil {
+		t.Error(err)
 	}
 }
 

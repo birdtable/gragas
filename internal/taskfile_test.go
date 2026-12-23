@@ -2465,8 +2465,8 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	if !strings.Contains(uncached, "-race") || strings.Contains(uncached, "NO_RACE_PUSH") {
 		t.Error("test-uncached does not keep -race on every package")
 	}
-	if !strings.Contains(taskSection(t, "test-heavy"), "-count=1") || !strings.Contains(taskSection(t, "test-heavy"), "-shuffle=on") {
-		t.Error("test-heavy does not add -count=1 and shuffle")
+	if want := "        cmd: \"" + hatchTestsRun + "-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}\"\n"; !strings.Contains(taskSection(t, "test-heavy"), want) {
+		t.Errorf("test-heavy does not run each heavy package beneath hatch, with -count=1 and shuffle: want the line %q", want)
 	}
 }
 

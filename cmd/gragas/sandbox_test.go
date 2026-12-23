@@ -22,7 +22,11 @@ import (
 // them.
 func TestTheSandboxMakesItsFoldersInTheCacheAsTheScratchKind(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	// Prepare names its folder by the real path, and a system's temp folder may lie behind a link.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := config.Config{CacheDir: dir, StateDir: filepath.Join(dir, "state"), ConfigDir: filepath.Join(dir, "config")}
 	p := testWorld(t, nil, cfg)
 	sc, err := p.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a/b.go"}}})
@@ -66,7 +70,7 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	}
 	p := testWorld(t, nil, cfg)
 	// Main wires Steps after world; the clear plan counts the tools' cache folders through it.
-	p.Steps = tools(cfg, 0, nil)
+	p.Steps = tools(cfg, 0, nil, p.Sandbox)
 	root := opened(t, p, filepath.Join(base, "project"))
 	// A run that is still going holds the folder it prepared; the clear keeps
 	// it and names it.
@@ -158,7 +162,7 @@ func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testi
 	}
 	a, b := testWorld(t, nil, cfg), testWorld(t, nil, cfg)
 	// Main wires Steps after world; the clear plan counts the tools' cache folders through it.
-	a.Steps, b.Steps = tools(cfg, 0, nil), tools(cfg, 0, nil)
+	a.Steps, b.Steps = tools(cfg, 0, nil, a.Sandbox), tools(cfg, 0, nil, b.Sandbox)
 	rootA := opened(t, a, filepath.Join(base, "a"))
 	rootB := opened(t, b, filepath.Join(base, "b"))
 	hold, err := b.Lock.Take(t.Context(), rootB, model.RootLock)

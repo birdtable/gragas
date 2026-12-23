@@ -233,7 +233,12 @@ type versionAsk struct {
 // below root, is refused before anything starts (versionFolder). With no Home
 // in the config it is given one of its own, as a step is (runHome), kept apart
 // from root and its folder; a Home is judged against root either way, and
-// q.env is the PATH it is given. pattern is the
+// q.env is the PATH it is given. With Config.Block the block is set for the
+// run, with that folder, that Home and its program's own folders
+// (versionHolding), whatever the level of the step it is asked for, once the
+// start check passed (blockWorks): one it
+// can't be set for is refused, and no run without the block is made in its
+// place. pattern is the
 // version_pattern of a grant, nil for the first
 // major.minor.patch of the first line: with one, the version is what its one group holds at its first
 // match in all the program prints, and it must be a release major.minor.patch.
@@ -246,6 +251,11 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	if script != "" {
 		argv = append([]string{script}, argv...)
 	}
+	if t.cfg.Block {
+		if err := t.blockWorks(ctx, name); err != nil {
+			return "", err
+		}
+	}
 	// the folder is one of the account's own temp folder, apart from the root,
 	// which a later run takes away if this one is killed (hosttrust.FreshFolder)
 	dir, remove, err := t.freshFolder([]string{filepath.FromSlash(string(root))}, "gragas-version-")
@@ -257,7 +267,12 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	if err := t.versionFolder(dir, root); err != nil {
 		return "", err
 	}
-	l := launch{name: name, shape: "version", path: path, argv: argv, dir: filepath.ToSlash(dir), root: string(root), env: env, wait: cmp.Or(t.cfg.VersionWait, versionDeadline)}
+	l := launch{name: name, shape: shapeVersion, path: path, argv: argv, script: script != "", dir: filepath.ToSlash(dir), root: string(root), env: env, wait: cmp.Or(t.cfg.VersionWait, versionDeadline)}
+	own, err := standing("its folder", dir)
+	if err != nil {
+		return "", err
+	}
+	l.stood = []stood{own}
 	if t.cfg.Home == "" {
 		// The probe is given a Home of its own, made for this run and removed
 		// with it, as a step is: a program that needs one to start is found,
@@ -268,22 +283,33 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		}
 		defer end()
 		l.home = filepath.ToSlash(home)
+		homed, err := standing("its Home", home)
+		if err != nil {
+			return "", err
+		}
+		l.stood = append(l.stood, homed)
 	}
+	if t.cfg.Block {
+		if l.hold, err = t.versionHolding(l, at); err != nil {
+			return "", err
+		}
+	}
+	behind := l.behind()
 	out, err := t.start(ctx, l)
 	if err != nil {
 		return "", err
 	}
 	if out.Code != 0 {
-		return "", refused(name+" at "+named+" exits "+itoa(out.Code)+" when asked its version", runFix(t.cfg.Dialect, path, argv))
+		return "", refused(name+" at "+named+" exits "+itoa(out.Code)+cmp.Or(behind, " when asked its version"), runFix(t.cfg.Dialect, path, argv))
 	}
 	if pattern != nil {
-		return patternVersion(pattern, out.Stdout, name, named, want)
+		return patternVersion(pattern, out.Stdout, name, named, want, behind)
 	}
 	first, _, _ := strings.Cut(string(out.Stdout), "\n")
 	v, more, found := readVersion(first)
 	switch {
 	case !found:
-		return "", refused(name+" at "+named+" prints no version major.minor.patch on its first line", "check that "+hosttrust.Quote(named)+" is "+name)
+		return "", refused(name+" at "+named+" prints no version major.minor.patch on its first line"+behind, "check that "+hosttrust.Quote(named)+" is "+name)
 	case more != "":
 		return "", refused(name+" at "+named+" prints the version "+hosttrust.Quote(more)+", which holds more after the patch (a prerelease, a local build or a fourth part), so it is not the release "+want+" that is asked for",
 			"install the release of "+name+" the tested set pins, not a prerelease or a build of your own")
@@ -294,11 +320,12 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 // patternVersion is the version a grant's version_pattern reads from what the
 // program printed: its one group at the first match. No match, and a group
 // that is not a release major.minor.patch (a prerelease, a build, a fourth
-// part), are refused by name.
-func patternVersion(pattern *regexp.Regexp, out []byte, name, path, want string) (string, error) {
+// part), are refused by name; behind is what the first says of where it was
+// asked.
+func patternVersion(pattern *regexp.Regexp, out []byte, name, path, want, behind string) (string, error) {
 	m := pattern.FindSubmatch(out)
 	if m == nil {
-		return "", refused(name+" at "+path+" prints nothing its grant's version_pattern "+hosttrust.Quote(pattern.String())+" matches", "check that "+hosttrust.Quote(path)+" is "+name)
+		return "", refused(name+" at "+path+" prints nothing its grant's version_pattern "+hosttrust.Quote(pattern.String())+" matches"+behind, "check that "+hosttrust.Quote(path)+" is "+name)
 	}
 	v := string(m[1])
 	if !plainVersion(v) {
