@@ -8,15 +8,15 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
-// masked is e with every listed name hidden in what it says. It works on the
-// words as they are made, since Reason takes an inner error out of a masked
-// one. A list that cannot be read is said alone, and, once a write may have
+// masked is e with every login and every listed name hidden in what it says. It
+// works on the words as they are made, since Reason takes an inner error out of
+// a masked one. A list that cannot be read is said alone, and, once a write may have
 // begun, with that the change may have been made. Where the settings did not
 // take the list's path there is no list, and their refusal of it, which names
 // the variable and holds no part of the path, is what is said.
 func (s *session) masked(e ending) ending {
 	s.unhidden()
-	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	mask, err := coreapi.MaskEnding(s.p.World.Owned, s.p.Config.NamesFile)
 	if err != nil {
 		switch refusal := config.NamesPathRefusal(s.p.Config.NamesFile); refusal {
 		case "":
@@ -50,10 +50,19 @@ func (s *session) masked(e ending) ending {
 // with <name> in it no shell would run it as meant.
 const hiddenNext = "; the line to type holds a listed name, so it is not given (it comes whole when the command runs without that list)"
 
+// hiddenLogin is hiddenNext for a line that holds a login, which no list hides.
+const hiddenLogin = "; the line to type holds a login, so it is not given"
+
 // withoutNext is e with the running command's help where its line to type
-// stood, and a sentence that says why.
+// stood, and a sentence that says why. A line that holds a login and a listed
+// name is said to hold the login, since it comes whole under no list.
 func (s *session) withoutNext(e ending) ending {
-	e.what = strings.TrimPrefix(e.what+hiddenNext, "; ")
+	why := hiddenNext
+	noLogin, err := coreapi.MaskEnding(s.p.World.Owned, "")
+	if err != nil || slices.ContainsFunc(e.lines(), func(line string) bool { return noLogin(line) != line }) {
+		why = hiddenLogin
+	}
+	e.what = strings.TrimPrefix(e.what+why, "; ")
 	e.next, e.steps = "gragas --help", nil
 	if s.running != nil {
 		e.next = s.running.CommandPath() + " --help"
@@ -61,10 +70,10 @@ func (s *session) withoutNext(e ending) ending {
 	return e
 }
 
-// apart is e with each word it says asked for on its own, so a listed name in it
-// takes no more than itself. A line to type with a listed word gives way to the
-// command's help; advice keeps its words, the name hidden. Under a list that cannot be read it is e, and
-// masked says that alone.
+// apart is e with each word it says asked for on its own, so a login or a listed
+// name in it takes no more than itself. A line to type with one gives way to the
+// command's help; advice keeps its words, that one hidden. Under a list that
+// cannot be read it is e, and masked says that alone.
 func (s *session) apart(e ending) ending {
 	say, err := coreapi.MaskSentences(s.p.World.Owned, s.p.Config.NamesFile)
 	if err != nil {

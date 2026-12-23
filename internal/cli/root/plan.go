@@ -98,10 +98,10 @@ func (h planHost) SetChanges(lines []string) { h.s.changes = lines }
 func (h planHost) AddChanges(lines []string) { h.s.changes = append(h.s.changes, lines...) }
 func (h planHost) MarkApplied()              { h.s.applied = true }
 
-// Fault says why a run failed, each line with the listed names hidden. Under a
-// list that cannot be read it says that alone, as an ending does.
+// Fault says why a run failed, each line with its logins and the listed names
+// hidden. Under a list that cannot be read it says that alone, as an ending does.
 func (h planHost) Fault(err error) {
-	mask, unread := coreapi.MaskWords(h.s.p.World.Owned, h.s.p.Config.NamesFile)
+	mask, unread := coreapi.MaskEnding(h.s.p.World.Owned, h.s.p.Config.NamesFile)
 	if unread != nil {
 		h.s.diag("error: ", unread.Error())
 		return

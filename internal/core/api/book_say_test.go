@@ -97,19 +97,20 @@ func TestProveExplainAndReleaseHideAListedNameBeforeTheCut(t *testing.T) {
 }
 
 // The grid prove writes is the same with a made-up list, with none and with a
-// list that cannot be read, over a tool whose fault names a listed name.
-// Risk: the names list decides what the record of a run holds.
+// list that cannot be read, over a tool whose fault names a listed name and an
+// address with a login.
+// Risk: what a message hides decides what the record of a run holds.
 func TestTheNamesListChangesNoByteOfTheGrid(t *testing.T) {
 	t.Parallel()
 	grids := map[string]string{}
-	for name, list := range map[string]string{"no func": "", "a list": "zorb quux\n", "a list that cannot be read": "(\n"} {
+	for name, list := range map[string]string{"no func": "", "a list": "zorb quux\n", "a list of no name in it": "blat\n", "a list that cannot be read": "(\n"} {
 		pw := newProveWorld(t, proveRules(), nil)
 		findings := pw.standin.OnFindings
 		faults := 0
 		pw.standin.OnFindings = func(in plugin.FindingsRequest) (plugin.FindingsResponse, error) {
 			got, err := findings(in)
 			faults++
-			why := "zorb quux " + strings.Repeat("a ", 300)
+			why := "zorb quux https://someone:zq12pw@host.example/r " + strings.Repeat("a ", 300)
 			got.Ran, got.Why, got.Read = false, &why, nil
 			return got, err
 		}
@@ -125,7 +126,9 @@ func TestTheNamesListChangesNoByteOfTheGrid(t *testing.T) {
 		}
 		grids[name] = read(t, pw.w, pw.root, proveGrid)
 	}
-	if grids["no func"] == "" || grids["a list"] != grids["no func"] || grids["a list that cannot be read"] != grids["no func"] {
-		t.Errorf("the grids differ or are empty: %q", grids)
+	for name, grid := range grids {
+		if grid == "" || grid != grids["no func"] {
+			t.Errorf("%s: the grid is empty or not the one with no func: %q, want %q", name, grid, grids["no func"])
+		}
 	}
 }

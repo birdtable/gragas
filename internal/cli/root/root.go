@@ -346,7 +346,11 @@ func (s *session) finish(ctx context.Context, code int) {
 		return
 	}
 	s.finished = true
-	s.rec.finish(ctx, code, s.ended, s.died, s.warn)
+	died := s.died
+	if died != "" {
+		died = s.masked(ending{what: died}).what // an ending is kept as it was said, and so is this
+	}
+	s.rec.finish(ctx, code, s.ended, died, s.warn)
 }
 
 // crashed ends a run a panic cut short, on the closing word "failed": it
@@ -360,13 +364,14 @@ func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.
 	said := panicSaid(v)
 	// in a hook one line says it, with nothing of the panic's own text, which
 	// could hold a value of the event
+	say := coreapi.SayBeforeCut(s.p.World.Owned, s.p.Config.NamesFile)
 	if s.hooked {
 		s.quiet, said = true, "a fault of its own"
 	} else {
-		lines := strings.Split("panic: "+said, "\n")
+		lines := strings.Split(say("panic: "+said), "\n")
 		s.sayAside(append(lines, strings.Split(strings.TrimRight(string(trace), "\n"), "\n")...))
 	}
-	what := fmt.Sprintf("`%s` hit a bug and stopped: %s", name, strings.TrimSpace(strings.SplitN(said, "\n", 2)[0]))
+	what := fmt.Sprintf("`%s` hit a bug and stopped: %s", name, firstLine(say(said)))
 	if id := s.rec.id(); id != "" {
 		what += ", run " + id
 	}

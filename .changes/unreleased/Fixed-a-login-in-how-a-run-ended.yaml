@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'gragas hides a login where a run says why it failed: in its last lines, on standard error, in the `--json` answer and in the record of the run. It hides one too in a word or a log that a message shows shortened, and where `gragas help` says a word back. Where the line to type next would hold a login, the help of the command is named in its place. A listed name that runs over the end of a line is hidden in an error and in a crash. Consumer action: none.'
+time: 2026-12-23T15:10:00Z

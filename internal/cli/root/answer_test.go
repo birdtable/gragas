@@ -111,7 +111,7 @@ func TestAMistypedLineCarriesTheLineItSays(t *testing.T) {
 		{[]string{"check", "--qqqqqqq"}, "unknown flag: --qqqqqqq", "gragas check --help"},
 	}
 	for _, c := range cases {
-		lines, next := usageMessage(tree, c.args, errors.New(c.err))
+		lines, next := usageMessage(tree, c.args, errors.New(c.err), func(text string) string { return text })
 		msg := lines[len(lines)-1]
 		if next != c.want || !strings.HasSuffix(strings.TrimSuffix(msg, "?"), "`"+c.want+"`") {
 			t.Errorf("%v: %q, next %q; want the message to end on `%s` and next %q", c.args, msg, next, c.want, c.want)

@@ -12,7 +12,9 @@ import (
 )
 
 // MaskWords is the run's list as it hides names in the sentences a run ends
-// on, read as MaskRefusal reads it. With no list a text comes back as it is.
+// on, read as MaskRefusal reads it. With no list a text comes back as it is. It
+// takes no login out: a plan goes through it, and a person approves a plan's
+// lines as they are run. What a run says of itself goes through MaskEnding.
 func MaskWords(owned port.Owned, namesFile string) (func(string) string, error) {
 	names, _, unread := readBookNames(owned, namesFile)
 	if unread != nil {
@@ -25,22 +27,35 @@ func MaskWords(owned port.Owned, namesFile string) (func(string) string, error) 
 // hide its names cannot be read.
 const wordUnread = "(not shown: the names list cannot be read)"
 
-// SayBeforeCut is MaskWords for a word a message cuts to a length: it is laid
-// on the whole word before the cut, so a listed name of several words is found
-// whole. The list is read once, at the first word said, and where it cannot be
-// read every word is hidden. The answer goes into the text of a message alone.
+// SayBeforeCut is MaskEnding for a word a message cuts to a length: it is laid
+// on the whole word before the cut, so a login and a listed name of several
+// words are found whole. The word can be the log of a run, so its logins are
+// hidden line by line (linesNoLogin). The list is read once, at the first word
+// said, and where it cannot be read every word is hidden. The answer goes into
+// the text of a message alone.
 func SayBeforeCut(owned port.Owned, namesFile string) func(string) string {
 	read := sync.OnceValue(func() func(string) string {
 		mask, err := MaskWords(owned, namesFile)
 		if err != nil {
 			return func(string) string { return wordUnread }
 		}
-		return mask
+		return func(word string) string { return mask(linesNoLogin(word)) }
 	})
 	return func(word string) string { return read()(word) }
 }
 
-// MaskSentences is MaskWords for the sentences a run ends on, which quote words
+// MaskEnding is MaskWords for what a run says of itself: how it ended and why.
+// Each login in it is hidden first (sayNoLogin), with a list and with none, since
+// a name hidden inside one would leave the rest of it.
+func MaskEnding(owned port.Owned, namesFile string) (func(string) string, error) {
+	mask, err := MaskWords(owned, namesFile)
+	if err != nil {
+		return nil, err
+	}
+	return func(text string) string { return mask(sayNoLogin(text)) }, nil
+}
+
+// MaskSentences is MaskEnding for the sentences a run ends on, which quote words
 // of others that are already in them: each word is said apart, so the sentence
 // around a listed name stands.
 func MaskSentences(owned port.Owned, namesFile string) (func(string) string, error) {
@@ -48,7 +63,7 @@ func MaskSentences(owned port.Owned, namesFile string) (func(string) string, err
 	if err != nil {
 		return nil, err
 	}
-	return func(text string) string { return saidSentence(text, mask) }, nil
+	return func(text string) string { return saidSentence(sayNoLogin(text), mask) }, nil
 }
 
 // planWords is MaskWords for a command that makes a plan: a list that cannot be
@@ -145,10 +160,10 @@ func ShownRestore(owned port.Owned, namesFile string, got model.Restoration) err
 	return nil
 }
 
-// HideLines is lines for standard error with each listed name hidden, or the
-// one line Unshown where the list cannot be read.
+// HideLines is lines for standard error with each login and each listed name
+// hidden (MaskEnding), or the one line Unshown where the list cannot be read.
 func HideLines(owned port.Owned, namesFile string, lines []string) []string {
-	mask, err := MaskWords(owned, namesFile)
+	mask, err := MaskEnding(owned, namesFile)
 	if err != nil {
 		return []string{Unshown}
 	}
