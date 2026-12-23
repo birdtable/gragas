@@ -54,6 +54,16 @@ afterEach(() => {
 });
 
 describe("Retry on a failed load", () => {
+  test("says it is disconnected, not that the file is missing", async () => {
+    open("#/terms", "rows.json");
+    const status = (): string =>
+      document.querySelector('[data-part="error-frame"] [role="status"]')
+        ?.textContent ?? "";
+    await expect.poll(status).toContain("Disconnected");
+    expect(status()).toContain("rows.json could not be read.");
+    expect(status()).toContain("Last tried ");
+  });
+
   test.each([
     {
       file: "rows.json",

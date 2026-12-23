@@ -1,3 +1,4 @@
+import { standings } from "@gragas/tokens";
 import type { Meta, Story } from "../stories.ts";
 import {
   StackedStandingBar,
@@ -17,6 +18,7 @@ type S = Story<StackedStandingBarProps>;
 
 export const Mixed: S = {
   args: {
+    standings,
     segments: [
       { standing: "enforced", count: 12 },
       { standing: "reviewed", count: 5 },
@@ -26,10 +28,11 @@ export const Mixed: S = {
   },
 };
 export const Single: S = {
-  args: { segments: [{ standing: "enforced", count: 9 }] },
+  args: { standings, segments: [{ standing: "enforced", count: 9 }] },
 };
 export const None: S = {
   args: {
+    standings,
     segments: [
       { standing: "enforced", count: 0 },
       { standing: "planned", count: 0 },

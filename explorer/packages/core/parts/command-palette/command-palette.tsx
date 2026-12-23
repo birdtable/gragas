@@ -5,7 +5,7 @@
 import { Button } from "@base-ui/react/button";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Input } from "@base-ui/react/input";
-import { useState, type ReactElement } from "react";
+import { useId, useState, type ReactElement } from "react";
 import { say } from "../say.ts";
 import "../base.css";
 import "./command-palette.css";
@@ -32,6 +32,7 @@ export function CommandPalette({
   initiallyOpen,
   initialQuery,
 }: CommandPaletteProps): ReactElement {
+  const titleId = useId();
   const [query, setQuery] = useState(initialQuery ?? "");
   const [open, setOpen] = useState(initiallyOpen ?? false);
   const needle = query.trim().toLowerCase();
@@ -59,13 +60,13 @@ export function CommandPalette({
             data-region="popup"
             className="gr-dialog gr-palette"
           >
-            <BaseDialog.Title className="gr-dialog-title">
+            <BaseDialog.Title id={titleId} className="gr-dialog-title">
               {say("part.palette.label")}
             </BaseDialog.Title>
             <Input
               type="search"
               className="gr-palette-input gr-target"
-              aria-label={say("part.palette.label")}
+              aria-labelledby={titleId}
               placeholder={say("part.palette.placeholder")}
               value={query}
               onValueChange={setQuery}

@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  With `--hook`, the size limit of a query's answer counts what is printed.
+time: 2026-12-23T03:04:00.00000Z

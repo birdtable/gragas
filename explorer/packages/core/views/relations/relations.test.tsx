@@ -2,7 +2,7 @@
 // with no provider, in both themes, at 1440 and at 390 pixels; every state it
 // declares draws; the list carries exactly the edges the graph draws; an entity
 // walks to the graph around it; a control adds one hop and removes it again; a
-// kind or an entity the bundle lacks says so.
+// kind or an entity the release lacks says so.
 import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";

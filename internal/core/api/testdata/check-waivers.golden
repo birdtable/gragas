@@ -1,0 +1,2 @@
+finding orphaned-waiver	waiver w-1	.gragas/waivers.json:0	waiver w-1 for go.errors.1 is orphaned: no rule took it over after a switch
+finding waiver-suppression	waiver w-2	.gragas/waivers.json:0	waiver w-2 for go.errors.1 has a suppression text that does not carry its id, so the tool's comment or entry cannot be traced to it

@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  In a page that draws to the screen's edges (viewport-fit=cover), the
+  explorer's dialog and filter sheet keep clear of them.
+time: 2026-12-23T03:45:00.00000Z

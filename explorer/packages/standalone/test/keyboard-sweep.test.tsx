@@ -1,5 +1,5 @@
 // The twelve views by keyboard (web.accessibility.13), light at 1440 and 390 px
-// and dark at 1440, since only the ring's colour follows the theme: Tab reaches every control the page draws, in the document's
+// and dark at 1440 (the matrix's cut): Tab reaches every control the page draws, in the document's
 // order, and goes on past the last, each stop draws the one focus ring, and
 // nothing lies over the control that has focus. Then, with reduced motion asked
 // for, nothing on any view animates or moves (web.accessibility.5). What opens
@@ -18,9 +18,7 @@ import {
   onTestFinished,
   test,
 } from "vitest";
-import * as z from "zod";
-import { themes } from "../../core/test/render.tsx";
-import atlasText from "../../../conformance/atlas.json?raw";
+import { cells, sizes, widthsOf } from "../../core/test/matrix.ts";
 import { tab } from "../../core/test/tab.ts";
 import { close, open, views } from "./open-view.tsx";
 
@@ -29,18 +27,8 @@ import { close, open, views } from "./open-view.tsx";
 // Linux and macOS walk every view, and no Safari exists for Windows.
 const noTabToLinks = server.browser === "webkit" && server.platform === "win32";
 
-const AtlasSchema = z.object({
-  widths: z.array(z.number()),
-  schemes: z.array(z.string()),
-});
-const atlas = AtlasSchema.parse(JSON.parse(atlasText));
-const widths = atlas.widths;
-const schemes = z.array(z.enum(themes)).parse(atlas.schemes);
-const drawings = schemes.flatMap((theme) =>
-  widths
-    .filter((width) => theme !== "dark" || width === widths[0])
-    .map((width) => ({ theme, width })),
-);
+const widths = widthsOf("keyboard-sweep");
+const drawings = cells("keyboard-sweep");
 
 const name = (el: Element | null): string =>
   el === null
@@ -245,7 +233,7 @@ describe("by keyboard", () => {
     onTestFinished(() => {
       Reflect.deleteProperty(globalThis, "BASE_UI_ANIMATIONS_DISABLED");
     });
-    await page.viewport(390, 800);
+    await page.viewport(sizes.phone, 800);
     await open("rules");
     const sheet = (): Element | null =>
       document.querySelector("[data-part='filter-sheet'][data-region='sheet']");
@@ -304,7 +292,7 @@ describe("plants", () => {
   });
 
   async function planted(plant: ReactElement, css: string): Promise<void> {
-    await page.viewport(1440, 900);
+    await page.viewport(sizes.wide, 900);
     await open("rules");
     sheet = document.createElement("style");
     sheet.textContent = css;

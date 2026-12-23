@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas query` answers the rules of a file that is not there yet by its path alone, and says so in one line, so a before-edit hook answers for a new file.
+time: 2026-12-23T04:00:00Z

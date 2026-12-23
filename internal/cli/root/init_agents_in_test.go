@@ -81,7 +81,7 @@ func seedPlugin(j *journalProcess, manifest, module []byte) model.Digest {
 // harnessManifest is the manifest of the harness plugin helper over module.
 func harnessManifest(module []byte) []byte {
 	return []byte(`{"contract":3,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",` +
-		`"hook":{"argv":["gragas","query","{query}","--file","{file}","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},` +
+		`"hook":{"argv":["gragas","query","{query}","--file-at","tool_input.file_path","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},` +
 		`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
 }
 
@@ -179,6 +179,33 @@ func TestInitOptsAPinnedProjectIn(t *testing.T) {
 	}
 }
 
+// TestInitPrintsTheCommitLineAndTheBeforeEditLine: in one project, the opt-in
+// of a harness and the project's own init say the two hook lines in one output.
+// --agents goes with no other answer, so it takes both runs.
+// Risk: a person set up by init who is never told one of the lines.
+func TestInitPrintsTheCommitLineAndTheBeforeEditLine(t *testing.T) {
+	t.Parallel()
+	j := withHarness(t, nil, "--agents", "helper", "--apply")
+	if code := j.run(); code != exit.Done {
+		t.Fatalf("the opt-in: exit %d\n%s", code, j.told()+sayOf(j))
+	}
+	optedIn := j.told()
+	j.p.Args = []string{"init", "--kind", "project"}
+	code := j.run()
+	said := optedIn + j.told() + sayOf(j)
+	if code != exit.Done && code != exit.Declined {
+		t.Fatalf("the project's init: exit %d\n%s", code, said)
+	}
+	for _, want := range []string{
+		"rules-for-files --files-from - --hook",
+		"rules-for-files --file-at tool_input.file_path --hook",
+	} {
+		if !strings.Contains(said, want) {
+			t.Errorf("no %q in\n%s", want, said)
+		}
+	}
+}
+
 // TestInitOptsInAHarnessOfOneFile: a harness with no hook and no file pattern,
 // such as a reviewer's, is opted in with its index file alone, and the plan
 // names no hook.
@@ -218,7 +245,7 @@ func TestInitSaysWhyAHarnessCannotBeOpted(t *testing.T) {
 		"not approved": {[]string{"--agents", "helper", "--apply"}, func(j *journalProcess) {
 			module := []byte("another module")
 			seedPlugin(j, []byte(`{"contract":3,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",`+
-				`"hook":{"argv":["gragas","query","{query}","--file","{file}","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},`+
+				`"hook":{"argv":["gragas","query","{query}","--file-at","tool_input.file_path","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},`+
 				`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"`+digest.Prefixed(module)+`"}`+"\n"), module)
 		}, exit.NotReady, "is not approved on this machine"},
 		"a tool's plugin": {[]string{"--agents", "helper", "--apply"}, func(j *journalProcess) {
@@ -267,6 +294,8 @@ func TestInitNamesAnUnlistedFileAndOptsInOnce(t *testing.T) {
 		t.Errorf("the plan does not say what --no-agents does:\n%s", said)
 	} else if !strings.Contains(said, "the before-edit hook in .helper/settings.json is not set up") {
 		t.Errorf("the plan does not say the hook is not set up:\n%s", said)
+	} else if !strings.Contains(said, "rules-for-files --file-at tool_input.file_path --hook") {
+		t.Errorf("the plan does not print the hook line:\n%s", said)
 	}
 	j.p.Args = slices.Concat(j.p.Args, []string{"--apply"})
 	for i := range 2 {
@@ -275,6 +304,9 @@ func TestInitNamesAnUnlistedFileAndOptsInOnce(t *testing.T) {
 		}
 		if said := j.told() + sayOf(j); !strings.Contains(said, "replaced or removed .helper/RULES.md, which gragas did not write: `gragas journal restore ") {
 			t.Errorf("run %d does not end naming the file:\n%s", i, said)
+		}
+		if said := j.told() + sayOf(j); !strings.Contains(said, "rules-for-files --file-at tool_input.file_path --hook") {
+			t.Errorf("run %d does not print the hook line:\n%s", i, said)
 		}
 	}
 	if got := j.file(agentHistoryPath); strings.Count(got, "plugin:helper@1.0.0") != 1 {

@@ -2,6 +2,7 @@
 // the bytes PROVENANCE.json records, only woff2 and a licence are kept, each
 // release is held to no age window, no style names a
 // font host, and the content policy names none either. No clock and no network.
+// Holds web.tokens.12.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

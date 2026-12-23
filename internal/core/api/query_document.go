@@ -45,6 +45,15 @@ func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
 	return a
 }
 
+// DocumentText is v as the document a run prints, "" where it cannot be.
+func DocumentText(v any) string {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return ""
+	}
+	return string(b) + "\n"
+}
+
 // QueryDocument is a as the document.
 func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 	doc := model.QueryDoc{Schema: model.QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,

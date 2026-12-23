@@ -27,7 +27,7 @@ describe("a standing", () => {
   for (const { standing, symbol } of standings) {
     test(`${standing} shows its word and its symbol with no colour`, () => {
       withoutColour();
-      shown = render(<StatusMark standing={standing} />);
+      shown = render(<StatusMark standing={standing} standings={standings} />);
       const part = shown.container.querySelector("[data-part='status-mark']");
       expect(part?.textContent).toContain(standing);
       expect(part?.textContent).toContain(symbol);
@@ -41,7 +41,9 @@ describe("a standing", () => {
 
   test("takes a different colour role in each theme", () => {
     const colours = themes.map((theme) => {
-      shown = render(<StatusMark standing="enforced" />, { theme });
+      shown = render(<StatusMark standing="enforced" standings={standings} />, {
+        theme,
+      });
       const part = shown.container.querySelector("[data-part='status-mark']");
       const colour = part === null ? "" : getComputedStyle(part).color;
       shown.unmount();
@@ -56,7 +58,9 @@ describe("a standing", () => {
 describe("a mark", () => {
   test("is a hollow, an outlined and a dotted chip with its word and symbol", () => {
     const seen = (["trial", "blocked", "unproven"] as const).map((mark) => {
-      shown = render(<StatusMark standing="planned" mark={mark} />);
+      shown = render(
+        <StatusMark standing="planned" standings={standings} mark={mark} />,
+      );
       const chip = shown.container.querySelector(`[data-mark='${mark}']`);
       const style = chip === null ? undefined : getComputedStyle(chip);
       const row = {

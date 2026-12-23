@@ -1,0 +1,5 @@
+kind: Added
+body: >-
+  `gragas init` in a project prints a second pre-commit line, which lists the rules of the staged files and ends 0, and names a hook line that still
+  runs `gragas guard staged`, to take out.
+time: 2026-12-23T01:00:00Z

@@ -40,6 +40,10 @@ const runs: { cwd: string; args: string[] }[] = [
       project("browser", engine),
       "--project",
       project("plugins", engine),
+      "--project",
+      project("browser-dark", engine),
+      "--project",
+      project("browser-touch", engine),
     ],
   },
   {

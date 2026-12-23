@@ -65,7 +65,11 @@ describe("the published entry", () => {
 
   it("leaves the fixtures out: of the published exports and of the tarball", () => {
     expect(Object.keys(manifest.publishConfig.exports)).toEqual(["."]);
-    expect(Object.keys(manifest.exports)).toEqual([".", "./fixtures"]);
+    expect(Object.keys(manifest.exports)).toEqual([
+      ".",
+      "./fixtures",
+      "./fixtures/answers",
+    ]);
     expect(manifest.files).toContain("!dist/fixtures");
   });
 

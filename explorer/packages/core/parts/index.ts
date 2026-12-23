@@ -1,7 +1,8 @@
 // The parts: the nineteen the explorer's views draw with. A view
 // imports a part from here and nothing from a part's own folder; the parts take
 // plain props and their words from the message module, with no provider.
-export { Banner, type BannerProps, type Tone } from "./banner/banner.tsx";
+export type { Meta, Story } from "./stories.ts";
+export { Banner, Live, type BannerProps, type Tone } from "./banner/banner.tsx";
 export { Count, type CountProps } from "./count/count.tsx";
 export {
   CommandPalette,
@@ -59,9 +60,9 @@ export {
   type Mark,
   type Observation,
   type Standing,
+  type Standings,
   type Status,
   type StatusMarkProps,
-  standingRole,
 } from "./status-mark/status-mark.tsx";
 export { Tabs, type Tab, type TabsProps } from "./tabs/tabs.tsx";
 export { Tile, type TileProps } from "./tile/tile.tsx";

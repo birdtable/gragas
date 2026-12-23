@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/rand"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -93,12 +92,7 @@ func explorerBook(t *testing.T) (port.Ports, model.Root, string) {
 	if code, said := run("rule", "new", "--concern", "base.general", "--statement", "Say how.", "--strength", "must", "--apply"); code != 0 {
 		t.Fatalf("rule new: exit %d\n%s", code, said)
 	}
-	w := world(t, nil, cfg)
-	t.Cleanup(func() {
-		if err := w.Store.(io.Closer).Close(); err != nil {
-			t.Errorf("close the store: %v", err)
-		}
-	})
+	w := testWorld(t, nil, cfg)
 	root, err := w.Tree.(*hostfs.Tree).Open(dir)
 	if err != nil {
 		t.Fatal(err)

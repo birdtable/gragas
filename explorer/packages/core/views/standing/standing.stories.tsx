@@ -16,7 +16,7 @@ const base = { query: {}, onQuery: none, onRetry: none } as const;
 const meta: Meta<StandingBodyProps> = {
   title: "Views/Standing",
   states: [
-    "ready",
+    "default",
     "loading",
     "empty",
     "error",
@@ -32,7 +32,7 @@ const meta: Meta<StandingBodyProps> = {
 export default meta;
 type S = Story<StandingBodyProps>;
 
-export const Ready: S = {
+export const Default: S = {
   args: {
     ...base,
     state: { state: "ready", file: "rows.json", value: view },
@@ -74,7 +74,12 @@ export const Stale: S = {
 export const Disconnected: S = {
   args: {
     ...base,
-    state: { state: "disconnected", file: "rows.json", retry: true },
+    state: {
+      state: "disconnected",
+      file: "rows.json",
+      at: Date.UTC(2026, 2, 3, 14, 5),
+      retry: true,
+    },
   },
 };
 export const Embedded: S = {

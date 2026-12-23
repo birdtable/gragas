@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  The explorer states its language and direction from its own locale: the pages
+  say en-GB, and the embedded views say it for themselves inside a host page of
+  another language.
+time: 2026-12-23T04:15:00Z

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -44,6 +45,39 @@ func (k kitSession) queryHistory() port.History {
 func (k kitSession) SchemaTables(_ context.Context, name string) model.SchemaTables {
 	return coreapi.MaskedSchema(k.s.p.World.Owned, k.s.p.Config.NamesFile, name)
 }
+
+// HookPath reads the event of a hook from standard input, at most
+// coreapi.MaxHookEvent bytes of it, and places the path at key in the working
+// folder (coreapi.HookPath).
+func (k kitSession) HookPath(ctx context.Context, key []string) (string, error) {
+	var event strings.Builder
+	for {
+		line, err := k.s.p.World.Terminal.Line(ctx)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return "", fmt.Errorf("read the event from standard input: %w", err)
+		}
+		if event.Len()+len(line) >= coreapi.MaxHookEvent {
+			return "", fmt.Errorf("the event on standard input is over %d bytes", coreapi.MaxHookEvent)
+		}
+		event.WriteString(line)
+		event.WriteByte('\n')
+	}
+	here, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return "", fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	path, err := coreapi.HookPath(k.s.p.World, here, key, []byte(event.String()))
+	if err != nil {
+		return "", fmt.Errorf("%w", err)
+	}
+	return path, nil
+}
+
+// Quiet ends the run off standard output (kit.Screen).
+func (k kitSession) Quiet() { k.s.quiet = true }
 
 // QueryPaths reads the paths of a query from standard input. An input past
 // coreapi.MaxQueryPaths lines is refused there, so one that never ends does

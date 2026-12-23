@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  In the explorer, setting a search or a filter no longer moves focus to the
+  page heading, so the rules search takes more than its first letter.
+time: 2026-12-23T04:15:00.00000Z

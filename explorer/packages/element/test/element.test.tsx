@@ -3,12 +3,14 @@
 // over the network (MSW's worker answers it), each view chosen by attribute, and the host
 // page's own styles and tokens held against the shadow root.
 import { createMessages, missingFrame } from "@gragas/core";
-import { http, HttpResponse } from "msw";
+import { answers } from "@gragas/contract/fixtures/answers";
 import { setupWorker } from "msw/browser";
 import { commands, page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { findings } from "../../core/test/axe.ts";
-import { themes } from "../../core/test/render.tsx";
+import { render, themes } from "../../core/test/render.tsx";
+import * as z from "zod";
+import { entry } from "../src/compose.ts";
 import { measured } from "../../core/test/contrast.ts";
 import {
   define,
@@ -29,16 +31,15 @@ const hostColour = (...channels: number[]): string =>
   ["rgb", `(${channels.join(", ")})`].join("");
 
 function serve(): void {
-  worker.use(http.get(`${base}rows.json`, () => HttpResponse.json(rowsOf())));
+  worker.use(answers(`${base}rows.json`, () => ({ document: rowsOf() })));
 }
 
-const worker = setupWorker(
-  http.get(`${base}*`, () => new HttpResponse(null, { status: 404 })),
-);
+const worker = setupWorker(answers(`${base}*`, { status: 404 }));
 const added: Element[] = [];
 
 beforeAll(async () => {
   await worker.start({
+    onUnhandledFrame: "error",
     quiet: true,
     serviceWorker: { url: "/mockServiceWorker.js" },
   });
@@ -158,9 +159,7 @@ describe("Retry on a failed load", () => {
   test("asks for rows.json again and draws the terms view", async () => {
     const element = mount({ src, view: "terms" });
     // Before the element's first read, which starts after this task.
-    worker.use(
-      http.get(`${base}rows.json`, () => HttpResponse.error(), { once: true }),
-    );
+    worker.use(answers(`${base}rows.json`, "no network", { once: true }));
     const retry = (): HTMLButtonElement | undefined =>
       [...(element.shadowRoot?.querySelectorAll("button") ?? [])].find(
         (b) => b.textContent === "Retry",
@@ -225,6 +224,10 @@ describe("a light host page on a dark system", () => {
     await ready(element, "terms");
     const root = find(element, "[data-explorer]");
     if (root === null) throw new Error("no root");
+    expect([root.getAttribute("lang"), root.getAttribute("dir")]).toEqual([
+      "en-GB",
+      "ltr",
+    ]);
     expect(getComputedStyle(root).backgroundColor).toBe(hostColour(4, 5, 6));
   });
 });
@@ -348,9 +351,9 @@ describe("the atlas's embedded cases", () => {
   const reportReads = (): { count: number } => {
     const seen = { count: 0 };
     worker.use(
-      http.get(`${base}report.json`, () => {
+      answers(`${base}report.json`, () => {
         seen.count += 1;
-        return new HttpResponse(null, { status: 404 });
+        return { status: 404 };
       }),
     );
     return seen;
@@ -587,4 +590,78 @@ describe("the host page", () => {
     expect(muted(themed)).toBe(hostColour(1, 2, 3));
     expect(muted(plain)).not.toBe(hostColour(1, 2, 3));
   });
+});
+
+// No view of the table refuses an empty search, so a row made here draws it.
+test("the alert for a refused search passes the accessibility engine", async () => {
+  const row = entry({
+    search: z.strictObject({ q: z.string() }),
+    Page: () => null,
+  });
+  const shown = render(row.draw({}, {}, () => undefined));
+  await shown.settled();
+  expect(shown.container.querySelector('[role="alert"]')).not.toBe(null);
+  expect(await findings("view", measured)).toEqual([]);
+  shown.unmount();
+});
+
+// An embedded view's address is the host's: it may carry keys that are not
+// ours, and only a bad value under one of our keys is refused (web.states.6).
+describe("a host's own keys in the address", () => {
+  const isNavigate = (event: Event): event is CustomEvent<NavigateDetail> =>
+    event instanceof CustomEvent;
+
+  test("are left out of the view's search, and stay on a filter change", async () => {
+    const element = mount({
+      src,
+      location: "/rules?part=go&utm_source=x&utm_source=y&toString=1",
+    });
+    const root = await ready(element, "rules");
+    const groups = [...root.querySelectorAll('[data-part="rules-group"]')];
+    expect(groups.map((g) => g.getAttribute("data-group"))).toEqual(["go"]);
+    const seen: string[] = [];
+    element.addEventListener(navigateEvent, (event) => {
+      if (!isNavigate(event)) return;
+      seen.push(event.detail.location);
+      event.preventDefault();
+    });
+    const open = root.querySelector(
+      "[data-part='filter-sheet'] > [data-region='trigger']",
+    );
+    if (!(open instanceof HTMLElement)) throw new Error("no filter button");
+    open.click();
+    expect(seen).toEqual([
+      "/rules?part=go&sheet=filters&utm_source=x&utm_source=y&toString=1",
+    ]);
+  });
+
+  test("are not carried to the full explorer, whose address is its own", async () => {
+    const element = mount({
+      src,
+      location: "/coverage?part=go&utm_source=x",
+      full: "https://docs.example/explorer",
+    });
+    await ready(element, "coverage");
+    expect(
+      find(
+        element,
+        'a[href="https://docs.example/explorer#/coverage?part=go"]',
+      ),
+    ).not.toBeNull();
+  });
+
+  test("a bad value of a key of ours gives the error frame", async () => {
+    const element = mount({ src, location: "/coverage?standing=nonsense" });
+    await expect
+      .poll(() => find(element, "[data-error-frame]")?.textContent)
+      .toBe(say("shell.error.search"));
+  });
+});
+
+// The strict start of the worker, seen to act (ts.cycle.9): the request is
+// answered as failed, not let through to the server, and msw prints its name.
+test("a request no handler answers fails", async () => {
+  serve();
+  const answer = await fetch("/no-handler-answers-this");
+  expect(answer.status).toBe(500);
 });

@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { found } from "./subject.ts";
 
 const explorer = fileURLToPath(new URL("..", import.meta.url));
 const skipped = new Set(["node_modules", "dist", "coverage", ".turbo"]);
@@ -40,10 +41,10 @@ function walk(dir: string, out: string[] = []): string[] {
 
 describe("a path taken from a file URL", () => {
   it("goes through fileURLToPath in every explorer source", () => {
-    const found = walk(explorer).flatMap((path) =>
+    const offending = found(walk(explorer), "explorer source").flatMap((path) =>
       offenders(readFileSync(path, "utf8")).map((s) => `${path}: ${s}`),
     );
-    expect(found).toEqual([]);
+    expect(offending).toEqual([]);
   });
 
   it("is found when a source takes its pathname", () => {

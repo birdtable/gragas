@@ -6,6 +6,7 @@
 // (react.components.1); `RulePage` is the one orchestrator that asks the
 // cache. A value nothing states is a dash with its reason
 // (web.states.5); every word is the message module's.
+import { standings } from "@gragas/tokens";
 import { InRulebookLanguage } from "../language.tsx";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -21,14 +22,17 @@ import {
   rowsFile,
 } from "../../data/index.ts";
 import {
+  chained,
   createSay,
   missingFrame,
   noRowsFrame,
   staleBanner,
   type Dashable,
+  catalogueLanguage,
 } from "../../messages/index.ts";
 import {
   Banner,
+  Live,
   Dash,
   EmptyFrame,
   ErrorFrame,
@@ -49,7 +53,7 @@ import "./rule.css";
 /** The rule's address names it; nothing is searched or filtered on this page. */
 export const ruleSearchSchema = z.strictObject({});
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 
 export const states = [
   "default",
@@ -112,14 +116,16 @@ function Anatomy({ view }: Readonly<{ view: RuleView }>): ReactElement {
           <>
             <dt>{say("rule.pairs")}</dt>
             <dd>
-              {view.pairs
-                .map((p) =>
+              {chained(
+                say,
+                "part.items",
+                view.pairs.map((p) =>
                   say("rule.pairs.line", {
                     number: p.number,
                     target: p.targetType,
                   }),
-                )
-                .join("; ")}
+                ),
+              )}
             </dd>
           </>
         )}
@@ -207,18 +213,22 @@ function Sources({ view }: Readonly<{ view: RuleView }>): ReactElement {
 
 /** What one step's line holds, in words; what it lacks is left out. */
 function stepLine(h: HistoryRow): string {
-  return [
-    say("rule.history.step", { number: h.number }),
-    h.kind,
-    h.status === null ? null : say("rule.history.status", { status: h.status }),
-    h.when,
-    h.who,
-    h.decision === null
-      ? null
-      : say("rule.history.decision", { decision: h.decision }),
-  ]
-    .filter((part) => part !== null)
-    .join(", ");
+  return chained(
+    say,
+    "part.clauses",
+    [
+      say("rule.history.step", { number: h.number }),
+      h.kind,
+      h.status === null
+        ? null
+        : say("rule.history.status", { status: h.status }),
+      h.when,
+      h.who,
+      h.decision === null
+        ? null
+        : say("rule.history.decision", { decision: h.decision }),
+    ].filter((part) => part !== null),
+  );
 }
 
 function Steps({ view }: Readonly<{ view: RuleView }>): ReactElement {
@@ -304,7 +314,11 @@ function Content({
         <h2 data-part="rule-id">{view.id}</h2>
         <p data-part="rule-standing">
           {view.strength}, {view.status},{" "}
-          <StandingMarks standing={view.standing} marks={view.marks} />
+          <StandingMarks
+            standing={view.standing}
+            standings={standings}
+            marks={view.marks}
+          />
         </p>
         {view.retired === null ? null : (
           <p data-part="rule-retired" role="note">
@@ -362,13 +376,16 @@ export function RuleRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={say("shell.data.failed", { file: region.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <InRulebookLanguage rows={region.value.rows}>
           <Content rows={region.value.rows} id={id} />

@@ -1,5 +1,5 @@
-// The views of the explorer: one folder each, one entry each. The
-// standalone's compose.ts is the only file that imports this.
+// The views of the explorer: one folder each, one entry each. Of the
+// standalone, its composition files and its routes import this.
 export { rulesManifest } from "./rules/index.tsx";
 export {
   RulesView,

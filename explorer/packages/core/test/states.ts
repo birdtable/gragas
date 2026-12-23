@@ -27,5 +27,5 @@ export const unready: Readonly<Record<string, DataState<never>>> = {
     documentVersion: "2.0.0",
     readerVersion: "1.0.0",
   }),
-  disconnected: { state: "disconnected", file, retry: true },
+  disconnected: { state: "disconnected", file, at: 0, retry: true },
 };

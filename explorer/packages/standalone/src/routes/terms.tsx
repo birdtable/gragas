@@ -1,17 +1,19 @@
 import { startRows } from "@gragas/core";
+import { termsManifest } from "@gragas/core/views/terms";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
 
-const manifest = manifests.terms;
-
 export const Route = createFileRoute("/terms")({
-  validateSearch: manifest.search,
+  validateSearch: termsManifest.search,
   loader: ({ context }) => startRows(context.client, context.source),
   component: function TermsRoute(): ReactElement {
     return (
-      <ViewHost manifest={manifest} search={Route.useSearch()} params={{}} />
+      <ViewHost
+        manifest={termsManifest}
+        search={Route.useSearch()}
+        params={{}}
+      />
     );
   },
 });

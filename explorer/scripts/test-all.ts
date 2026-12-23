@@ -2,7 +2,8 @@
 // script, then the workspace's own vitest run, the second whatever the first did. package.json's
 // test and test:own call it after the contract's build, which still stops them when it fails,
 // since nothing after it can mean anything without the contract's dist. Arguments reach the
-// workspace's vitest run as they are (--project node, --shard=1/2).
+// workspace's vitest run as they are (--project node, --shard=1/2). A shard of that run past the
+// first leaves the packages' own tests out: the first one runs them.
 //
 // pnpm runs the packages with --no-bail, and with --no-sort too: in dependency order it leaves out
 // every package that depends on a red one, without saying so. The last line names what was red.
@@ -48,13 +49,16 @@ function run(
 async function main(): Promise<void> {
   const red: string[] = [];
   let output = "";
-  const packages = await run(
-    "pnpm",
-    ["-r", "--no-sort", "--no-bail", "run", "test"],
-    (chunk) => {
-      output += chunk;
-    },
-  );
+  const later = process.argv.some((a) => /^--shard=(?!1\/)/.test(a));
+  const packages = later
+    ? { code: 0, signal: null }
+    : await run(
+        "pnpm",
+        ["-r", "--no-sort", "--no-bail", "run", "test"],
+        (chunk) => {
+          output += chunk;
+        },
+      );
   if (packages.signal !== null) return stopped(packages.signal);
   if (packages.code !== 0) {
     const named = [

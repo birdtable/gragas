@@ -29,7 +29,7 @@ import (
 // closes, and a row for each package that declares no tag of a dimension that
 // refuses or warns of that.
 func LoadFacts(ctx context.Context, p port.Ports, start string, names ProjectNames, book []model.StoreFile, named []string) (port.Rulebook, []model.MissingTag, error) {
-	f, err := loadFacts(ctx, p, factsFrom{start: start}, names, book, named)
+	f, err := loadFacts(ctx, p, factsFrom{start: start}, names, book, namedFiles{here: named})
 	return f.rb, f.missing, err
 }
 
@@ -47,7 +47,12 @@ type loadedFacts struct {
 // refusal is masked by.
 type factsFrom struct{ namesFile, start string }
 
-func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectNames, book []model.StoreFile, named []string) (loadedFacts, error) {
+// namedFiles are the files a run names, paths from the project's folder: those
+// on disk, and those with no file yet, which are in the facts by their paths
+// alone.
+type namedFiles struct{ here, absent []string }
+
+func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectNames, book []model.StoreFile, named namedFiles) (loadedFacts, error) {
 	l, err := loadProject(ctx, p, from.namesFile, from.start, projectPinPath)
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
@@ -56,7 +61,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	if err != nil {
 		return loadedFacts{}, err
 	}
-	paths, err := factPaths(ctx, p.History, l, named)
+	paths, err := factPaths(ctx, p.History, l, named.here)
 	if err != nil {
 		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
@@ -70,7 +75,12 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 		// In check's words, which reads the same manifests.
 		return loadedFacts{}, projectNotReady(err)
 	}
-	files, err := factFiles(matchers.InFolders(l.Folder, pkgs, matchers.Rows(pkgs, facts)))
+	rows := matchers.Rows(pkgs, facts)
+	// a path with no file tags that path and nothing else: it is no file that
+	// is present in its package
+	more := matchers.Rows(pkgs, project.Facts{Paths: named.absent})
+	rows.Files, rows.FileTags = append(rows.Files, more.Files...), append(rows.FileTags, more.FileTags...)
+	files, err := factFiles(matchers.InFolders(l.Folder, pkgs, rows))
 	if err != nil {
 		return loadedFacts{}, err
 	}

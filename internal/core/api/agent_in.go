@@ -179,8 +179,11 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
 		Record: record,
 	})
-	ch.unchanged = func() string { return strings.Join(kept, "; ") }
-	ch.closing = func() (string, string) { return strings.TrimPrefix(alsoLeft(kept)+putBack(lost, ch.ran), "; "), "" }
+	// a run given --apply prints no plan, so its last words hold the hook lines
+	ch.unchanged = func() string { return strings.Join(slices.Concat(kept, hookLines(o.open, o.line)), "; ") }
+	ch.closing = func() (string, string) {
+		return strings.TrimPrefix(alsoLeft(kept)+putBack(lost, ch.ran)+alsoLeft(hookLines(o.open, o.line)), "; "), ""
+	}
 	return ch
 }
 

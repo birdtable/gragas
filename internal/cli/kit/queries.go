@@ -18,6 +18,15 @@ type Queries interface {
 	// QueryPaths reads standard input to its end, one path to a line; no line
 	// is an empty list and not nil.
 	QueryPaths(ctx context.Context) ([]string, error)
+	// HookPath reads the event of a hook from standard input to its end and
+	// answers the path at key, from the working folder. An error names the key
+	// and holds no value of the event; a file outside the working folder is
+	// coreapi.ErrHookOutside.
+	HookPath(ctx context.Context, key []string) (string, error)
+	// Quiet makes an ending that is not done one line on standard error, with
+	// nothing on standard output: in a hook, standard output holds an answer
+	// or nothing.
+	Quiet()
 	// SchemaTables is the tables a query can name, or the one called name. A
 	// name no table has is told in the answer. It reads no rulebook.
 	SchemaTables(ctx context.Context, name string) model.SchemaTables

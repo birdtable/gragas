@@ -14,6 +14,9 @@ import (
 	"testing"
 )
 
+// TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne: the commit's
+// explorer-format lists an unformatted file and leaves it as it was
+// (ts.cycle.1, the format half).
 func TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "x.ts")

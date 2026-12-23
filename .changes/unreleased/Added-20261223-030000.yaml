@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas init --agents` prints the line of a harness's before-edit hook and the file it goes in; gragas never writes it.
+time: 2026-12-23T03:00:00Z

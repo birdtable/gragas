@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": ["es2022", "dom", "dom.iterable"],
     "types": ["trusted-types", "node"],
     "jsx": "react-jsx"
   },

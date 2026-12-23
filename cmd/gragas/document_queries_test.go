@@ -36,7 +36,7 @@ func TestADocumentIsReadInSteps(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	assets := world(t, nil, config.Config{}).Assets
+	assets := testWorld(t, nil, config.Config{}).Assets
 	named := func(name string, value any) any { return sql.Named(name, value) }
 	for _, c := range []struct {
 		query  string

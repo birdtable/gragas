@@ -15,7 +15,7 @@ import (
 func harnessFiles(version, folder string) []model.File {
 	manifest := `{"contract": 3, "needs": [], "kind": "harness", "name": "standin", "version": "` + version + `", ` +
 		`"harness": {"folder": "` + folder + `", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"}, ` +
-		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "argv": ["gragas", "query", "{query}", "--file", "{file}", "--hook"]}}, ` +
+		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, ` +
 		`"wasm": "` + string(digest.Prefixed(addModule())) + `"}` + "\n"
 	return []model.File{{Path: "plugin.wasm", Data: addModule()}, {Path: "manifest.json", Data: []byte(manifest)}}
 }

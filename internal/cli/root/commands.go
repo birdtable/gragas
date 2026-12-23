@@ -120,6 +120,7 @@ func (s *session) preRun(c *cobra.Command, args []string) error {
 		})
 	}
 	if s.p.Problem != nil {
+		s.quiet = s.hooked
 		return exitErr(s.endSettings(s.p.Problem))
 	}
 	if mayWrite(c) {

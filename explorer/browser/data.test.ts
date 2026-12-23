@@ -3,7 +3,7 @@
 // stub of fetch. MSW's browser worker answers the hosted requests and counts
 // them, and the request counter is the assertion for "zero" and "one". Each case
 // is a function a plant below runs against a fault, and each must fail there.
-import { http, HttpResponse } from "msw";
+import { answers } from "../packages/contract/src/fixtures/answers.ts";
 import { setupWorker } from "msw/browser";
 import {
   afterAll,
@@ -57,10 +57,9 @@ worker.events.on("request:start", ({ request }) => {
 
 function serve(doc: object | number): void {
   worker.use(
-    http.get(`${base}rows.json`, () =>
-      typeof doc === "number"
-        ? new HttpResponse(null, { status: doc })
-        : HttpResponse.json(doc),
+    answers(
+      `${base}rows.json`,
+      typeof doc === "number" ? { status: doc } : { document: doc },
     ),
   );
 }
@@ -115,7 +114,7 @@ function stateOf(client: QueryClient, now = 0): DataState<Page> {
  * an earlier call left unawaited has been counted when this returns.
  */
 async function settled(): Promise<void> {
-  worker.use(http.get(`${base}settle.json`, () => HttpResponse.json({})));
+  worker.use(answers(`${base}settle.json`, { document: {} }));
   await fetch(`${base}settle.json`);
   requests.splice(requests.indexOf("/hosted/settle.json"), 1);
 }
@@ -167,7 +166,7 @@ async function oneFetchWithoutBlock(inline: InlineBlocks): Promise<void> {
 }
 
 async function proofGridNotAtLoad(inline: InlineBlocks): Promise<void> {
-  worker.use(http.get(`${base}proof.json`, () => HttpResponse.json([])));
+  worker.use(answers(`${base}proof.json`, { document: [] }));
   await loadRoot(createExplorerClient(), { base, inline }, true);
   writeBlock("rows.json", JSON.stringify(rows));
   await loadRoot(createExplorerClient(), { base, inline }, false);
@@ -262,9 +261,7 @@ describe("the proof grid", () => {
 
   test("is fetched when a view asks for it", async () => {
     worker.use(
-      http.get(`${base}proof.json`, () =>
-        HttpResponse.json(bundle["proof_grid"]),
-      ),
+      answers(`${base}proof.json`, { document: bundle["proof_grid"] }),
     );
     const loaded = await loadProofGrid(page);
     expect(loaded.value.length).toBeGreaterThan(0);

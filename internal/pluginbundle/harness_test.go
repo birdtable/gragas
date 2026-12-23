@@ -18,7 +18,7 @@ func harness(t *testing.T, replace ...string) []byte {
 	m := `{"contract": 3, "needs": [], "kind": "harness", "name": "standin", "version": "1.0.0",
 "wasm": "` + digest.Prefixed(wasm()) + `",
 "harness": {"folder": ".harness", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"},
-"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file", "{file}", "--hook"]}}}
+"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}}
 `
 	for i := 0; i+1 < len(replace); i += 2 {
 		if !strings.Contains(m, replace[i]) {
@@ -52,7 +52,7 @@ func TestAHarnessAsLockedIsJudgedWhole(t *testing.T) {
 // by the one plugin add, approve, list and upgrade ask.
 func TestAHarnessIsRefused(t *testing.T) {
 	t.Parallel()
-	const argv = `["gragas", "query", "{query}", "--file", "{file}", "--hook"]`
+	const argv = `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]`
 	const file = `".harness/settings.json"`
 	for _, c := range []struct {
 		name string
@@ -69,33 +69,53 @@ func TestAHarnessIsRefused(t *testing.T) {
 		{"a tool grant", standin(), locked(harness(t, `"needs": [],`, `"needs": [], "grants": [],`), wasm()), port.ErrManifest, "grants"},
 		{"a config read", standin(), locked(harness(t, `"needs": [],`, `"needs": [], "config": {},`), wasm()), port.ErrManifest, "config"},
 		{"a feature", standin(), locked(harness(t, `"needs": []`, `"needs": ["cache-vars"]`), wasm()), port.ErrFeature, "cache-vars"},
-		{"a hook that runs a package", standin(), locked(harness(t, argv, `["npx", "some-package", "{query}", "{file}"]`), wasm()), port.ErrManifest, "gragas query"},
-		{"a hook of another command", standin(), locked(harness(t, argv, `["gragas", "check", "{query}", "--file", "{file}", "--hook"]`), wasm()), port.ErrManifest, "does not start with"},
+		{"a hook that runs a package", standin(), locked(harness(t, argv, `["npx", "some-package", "{query}"]`), wasm()), port.ErrManifest, "gragas query"},
+		{"a hook of another command", standin(), locked(harness(t, argv, `["gragas", "check", "{query}", "--file-at", "tool_input.file_path", "--hook"]`), wasm()), port.ErrManifest, "does not start with"},
 		{"a hook of one word", standin(), locked(harness(t, argv, `["gragas"]`), wasm()), port.ErrManifest, "gragas query"},
-		{"a hook by a path", standin(), locked(harness(t, argv, `["./gragas", "query", "{query}", "--file", "{file}", "--hook"]`), wasm()), port.ErrManifest, "does not start with"},
-		{"no query", standin(), locked(harness(t, argv, `["gragas", "query", "--file", "{file}"]`), wasm()), port.ErrManifest, "{query}"},
-		{"two queries", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "{query}", "--file", "{file}"]`), wasm()), port.ErrManifest, "{query}"},
-		{"no file", standin(), locked(harness(t, argv, `["gragas", "query", "{query}"]`), wasm()), port.ErrManifest, "{file}"},
-		{"two files", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--file", "{file}"]`), wasm()), port.ErrManifest, "{file}"},
-		{"a flag that reads standard input", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--files-from", "-"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a flag that hands the query a value", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--param", "a=b"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a flag that names another folder", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--root", "/"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a second saved query", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "other"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a flag joined to its value", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--size-guard=100"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a size guard that is no number", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--size-guard", "many"]`), wasm()), port.ErrManifest, "takes only"},
-		{"an offset with no number", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--offset"]`), wasm()), port.ErrManifest, "takes only"},
-		{"an offset", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--hook", "--offset", "10"]`), wasm()), port.ErrManifest, "takes only"},
-		{"no --hook", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}"]`), wasm()), port.ErrManifest, "--hook 0 times"},
-		{"two --hook", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--hook", "--hook"]`), wasm()), port.ErrManifest, "--hook 2 times"},
-		{"a size guard of nothing", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--hook", "--size-guard", "0"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a size guard past an int", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--hook", "--size-guard", "2147483648"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a file joined to its flag", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file={file}"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a file with no flag", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "{file}"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a query inside a word", standin(), locked(harness(t, argv, `["gragas", "query", "a/{query}", "--file", "{file}"]`), wasm()), port.ErrManifest, "takes only"},
-		{"a second command in a word", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "a;x"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
-		{"a substitution", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "$(x)"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
-		{"a pipe", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "|"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
-		{"a line break in a word", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "a\nx"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
+		{"a hook by a path", standin(), locked(harness(t, argv, `["./gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]`), wasm()), port.ErrManifest, "does not start with"},
+		{"no query", standin(), locked(harness(t, argv, `["gragas", "query", "--file-at", "tool_input.file_path"]`), wasm()), port.ErrManifest, "{query}"},
+		{"two queries", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "{query}", "--file-at", "tool_input.file_path"]`), wasm()), port.ErrManifest, "{query}"},
+		{"no file", standin(), locked(harness(t, argv, `["gragas", "query", "{query}"]`), wasm()), port.ErrManifest, "--file-at <key> 0 times"},
+		{"two files", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--file-at", "tool_input.file_path"]`), wasm()), port.ErrManifest, "--file-at <key> 2 times"},
+		{"a flag that reads standard input", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--files-from", "-"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a flag that hands the query a value", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--param", "a=b"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a flag that names another folder", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--root", "/"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a second saved query", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "other"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a flag joined to its value", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--size-guard=100"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a size guard that is no number", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--size-guard", "many"]`), wasm()), port.ErrManifest, "takes only"},
+		{"an offset with no number", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--offset"]`), wasm()), port.ErrManifest, "takes only"},
+		{"an offset", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook", "--offset", "10"]`), wasm()), port.ErrManifest, "takes only"},
+		{"no --hook", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path"]`), wasm()), port.ErrManifest, "--hook 0 times"},
+		{"two --hook", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook", "--hook"]`), wasm()), port.ErrManifest, "--hook 2 times"},
+		{"a size guard of nothing", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook", "--size-guard", "0"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a size guard past an int", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook", "--size-guard", "2147483648"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a file joined to its flag", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at=tool_input.file_path"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a file with no flag", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "tool_input.file_path"]`), wasm()), port.ErrManifest, "takes only"},
+		{"the old file word", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "{file}", "--hook"]`), wasm()), port.ErrManifest, "/harness/hook/argv/4"},
+		{"the old file flag", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file", "a.go", "--hook"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a key that is a pointer", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "/tool_input/file_path", "--hook"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a key with an empty name", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input..file_path", "--hook"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a key of nine names", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a.b.c.d.e.f.g.h.i", "--hook"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a name of 65 characters", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "`+strings.Repeat("a", 65)+`", "--hook"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a control character in a key", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a\u0007", "--hook"]`), wasm()), port.ErrManifest, "/harness/hook/argv/4"},
+		{"two places for the answer", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-at", "c"]`), wasm()), port.ErrManifest, "takes only"},
+		{"an answer's word with no place for the answer", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-with", "b=BeforeEdit"]`), wasm()), port.ErrManifest, "without --answer-at"},
+		{"a constant that answers for the person", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "c.permissionDecision=allow"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a constant that is another event", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "c=AfterEdit"]`), wasm()), port.ErrManifest, "takes only"},
+		{"the event in another case", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "c=beforeedit"]`), wasm()), port.ErrManifest, "takes only"},
+		{"the event with more behind it", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "c=BeforeEdit=allow"]`), wasm()), port.ErrManifest, "takes only"},
+		{"the query as a constant", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "c={query}"]`), wasm()), port.ErrManifest, "takes only"},
+		{"two constants at one key", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "c=BeforeEdit", "--answer-with", "c=BeforeEdit"]`), wasm()), port.ErrManifest, "one key"},
+		{"a constant inside the answer's key", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "b.c=BeforeEdit"]`), wasm()), port.ErrManifest, "one key"},
+		{"a key that starts with a dash", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "--hook", "--hook"]`), wasm()), port.ErrManifest, "takes only"},
+		{"an answer's word with no value", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b", "--answer-with", "c="]`), wasm()), port.ErrManifest, "takes only"},
+		{"an answer's word on the answer's key", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--answer-at", "b.c", "--answer-with", "b=BeforeEdit"]`), wasm()), port.ErrManifest, "one key"},
+		{"an answer in a document and as JSON", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "a", "--hook", "--json", "--answer-at", "b"]`), wasm()), port.ErrManifest, "--json"},
+		{"a query inside a word", standin(), locked(harness(t, argv, `["gragas", "query", "a/{query}", "--file-at", "tool_input.file_path"]`), wasm()), port.ErrManifest, "takes only"},
+		{"a second command in a word", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "a;x"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
+		{"a substitution", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "$(x)"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
+		{"a pipe", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "|"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
+		{"a line break in a word", standin(), locked(harness(t, argv, `["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "a\nx"]`), wasm()), port.ErrManifest, "/harness/hook/argv/5"},
 		{"a line break in the event", standin(), locked(harness(t, `"BeforeEdit"`, `"Before\nEdit"`), wasm()), port.ErrManifest, "/harness/hook/event"},
 		{"a substitution in the matcher", standin(), locked(harness(t, `"Edit|Write"`, `"$(x)"`), wasm()), port.ErrManifest, "/harness/hook/matcher"},
 		{"a hook file under .git", standin(), locked(harness(t, file, `".git/config"`), wasm()), port.ErrManifest, ".git"},
@@ -134,6 +154,12 @@ func TestAHarnessHookTakesTheFlagsThatShapeTheAnswer(t *testing.T) {
 	b := locked(harness(t, `"--hook"]`, `"--hook", "--json", "--size-guard", "2147483647"]`), wasm())
 	if _, err := pluginbundle.JudgeHarness(standin(), b); err != nil {
 		t.Errorf("JudgeHarness = %v, want the manifest", err)
+	}
+	// a key of 8 names and a name of 64 characters, and the event as the constant
+	long := "a.b.c.d.e.f.g." + strings.Repeat("h", 64)
+	b = locked(harness(t, `"--hook"]`, `"--hook", "--answer-at", "`+long+`", "--answer-with", "i=BeforeEdit"]`), wasm())
+	if _, err := pluginbundle.JudgeHarness(standin(), b); err != nil {
+		t.Errorf("JudgeHarness of a line with an answer = %v, want the manifest", err)
 	}
 }
 
@@ -190,7 +216,7 @@ func TestTheToolJudgeRefusesAHarnessByName(t *testing.T) {
 func TestAHarnessOfOneFileIsJudgedWithoutAHook(t *testing.T) {
 	t.Parallel()
 	const full = `, "file_pattern": {"field": "paths", "form": "list"},
-"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file", "{file}", "--hook"]}`
+"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}`
 	one := harness(t, full, "")
 	h, err := pluginbundle.JudgeHarness(standin(), locked(one, wasm()))
 	if err != nil || h.Harness.Hook != nil || h.Harness.FilePattern != nil {

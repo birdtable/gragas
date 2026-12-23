@@ -66,6 +66,36 @@ export function formatLocation(path: string, query: Query): string {
   return text === "" ? path : `${path}?${text}`;
 }
 
+/** The search of an address as its pairs, in order. */
+function pairsOf(location: string): [string, string][] {
+  const mark = location.indexOf("?");
+  return searchPairs(mark < 0 ? "" : location.slice(mark + 1));
+}
+
+/** The view's own keys of a place's search, the host's left out. */
+export function ownQuery(place: Place): Query {
+  return Object.fromEntries(
+    Object.entries(place.query).filter(([key]) => views[place.view].owns(key)),
+  );
+}
+
+/**
+ * The address of a new search at the same view: the host's own keys stay as
+ * the address it came from had them.
+ */
+export function searchedAddress(
+  from: string,
+  place: Place,
+  next: Query,
+): string {
+  const own = formatLocation(place.path, next);
+  const host = searchText(
+    pairsOf(from).filter(([key]) => !views[place.view].owns(key)),
+  );
+  if (host === "") return own;
+  return `${own}${own.includes("?") ? "&" : "?"}${host}`;
+}
+
 const refused = (refusal: Refusal): Resolved => ({ ok: false, refusal });
 
 /** The view an address names, or why it names none. */
@@ -75,9 +105,10 @@ export function parseLocation(location: string): Resolved {
   // Built from the pairs, never by assignment, so a key such as __proto__ is
   // a key and not the object's prototype.
   const query: Query = Object.fromEntries(
-    searchPairs(mark < 0 ? "" : location.slice(mark + 1)).map(
-      ([key, value]): [string, unknown] => [key, readValue(value)],
-    ),
+    pairsOf(location).map(([key, value]): [string, unknown] => [
+      key,
+      readValue(value),
+    ]),
   );
   const place = (view: ViewId, params = {}): Resolved => ({
     ok: true,

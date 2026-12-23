@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"io"
 	"maps"
 	"os"
 	"path"
@@ -13,7 +12,6 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -127,15 +125,7 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 
 	cfg := config.Config{StateDir: filepath.Join(t.TempDir(), "state")}
 	cfg.Settings.Programs.Git = git
-	p := world(t, nil, cfg)
-	t.Cleanup(func() {
-		if err := p.Store.(io.Closer).Close(); err != nil {
-			t.Error(err)
-		}
-		if err := p.Tree.(*hostfs.Tree).Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	p := testWorld(t, nil, cfg)
 	root, err := p.Tree.Open(dir)
 	if err != nil {
 		t.Fatal(err)

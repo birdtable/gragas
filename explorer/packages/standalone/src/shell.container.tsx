@@ -50,14 +50,16 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
 
   // On every route change the title follows the page heading and focus moves
   // to it (react.routing.9); the first render sets the title and keeps focus.
+  // A change of the search alone is the same page: a search or a filter being
+  // set keeps the focus where the reader is.
   useEffect(
     () =>
-      router.subscribe("onRendered", ({ hrefChanged }) => {
+      router.subscribe("onRendered", ({ pathChanged }) => {
         const heading = main.current?.querySelector<HTMLElement>("h1") ?? null;
         const view = heading?.textContent ?? "";
         document.title =
           view === "" ? say("shell.name") : say("shell.title", { view });
-        if (hrefChanged && heading !== null) {
+        if (pathChanged && heading !== null) {
           heading.tabIndex = -1;
           heading.focus();
         }
@@ -158,6 +160,14 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
             ) : region.state === "error" ? (
               <ErrorFrame
                 message={describe(region.cause)}
+                onRetry={() => {
+                  void retryLoad(client, rowsFile);
+                }}
+              />
+            ) : region.state === "disconnected" ? (
+              <ErrorFrame
+                message={say("shell.data.failed", { file: region.file })}
+                lastTried={region.at}
                 onRetry={() => {
                   void retryLoad(client, rowsFile);
                 }}

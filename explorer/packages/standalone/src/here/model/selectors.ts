@@ -43,10 +43,7 @@ export type HereCount =
     }
   | { readonly observation: Observation; readonly kind: "dash" };
 
-export interface HereEntry {
-  readonly entry: string;
-  readonly kind: Drift["kind"];
-}
+export type HereEntry = Readonly<Pick<Drift, "entry" | "kind">>;
 
 export interface HereRule {
   readonly rule: string;

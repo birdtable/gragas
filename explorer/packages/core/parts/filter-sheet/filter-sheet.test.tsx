@@ -112,7 +112,10 @@ function Host({
     setH((c) =>
       how === "push" && shape.push
         ? { entries: [...c.entries.slice(0, c.at + 1), next], at: c.at + 1 }
-        : { entries: c.entries.with(c.at, next), at: c.at },
+        : {
+            entries: c.entries.map((e, i) => (i === c.at ? next : e)),
+            at: c.at,
+          },
     );
   };
   const onBack = (): void => {

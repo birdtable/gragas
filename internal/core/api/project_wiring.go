@@ -31,6 +31,8 @@ type ProjectWiringAsk struct {
 	Ignore string
 	// Line makes every command line.
 	Line LineMaker
+	// Tiers names the hook files read for the lines of an older init.
+	Tiers TierTable
 	// Source and Version are the pin's, which an install line names.
 	Source, Version string
 	// Package is the name the release is published under, as a plugin's npm
@@ -45,9 +47,9 @@ type ProjectWiringAsk struct {
 // tool the import, setting, install and run lines of its adapter, read from
 // the plugin host, then the hook lines per tier, the CI line, the pointer
 // line for AGENTS.md and, where gragas does not write it, the ignore line of
-// the state file. It reads and writes nothing of the project. A tool with no
-// adapter on this host gets no import
-// and no install line and is named in Without. A command line that the line
+// the state file. It writes nothing of the project, and reads its hook files
+// only to name in Remove the lines of an older init. A tool with no adapter on
+// this host gets no import and no install line and is named in Without. A command line that the line
 // maker cannot make is an error that names the line, and none is printed.
 func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
 	out := model.ProjectWiring{Schema: model.ProjectWiringSchema, Lines: []model.WiringLine{}}
@@ -90,6 +92,7 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 		return model.ProjectWiring{}, err
 	}
 	out.Lines = append(out.Lines, own...)
+	out.Remove = removedLines(p, ask.Root, ask.Tiers)
 	return out, nil
 }
 
@@ -259,6 +262,10 @@ func ownLines(ask ProjectWiringAsk, ignore bool) ([]model.WiringLine, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check in CI: %w", err)
 	}
+	rules, err := stagedRulesLine(ask.Line)
+	if err != nil {
+		return nil, fmt.Errorf("the line that lists the staged files' rules: %w", err)
+	}
 	hook := func(tier, text, where string) model.WiringLine {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
@@ -267,6 +274,10 @@ func ownLines(ask ProjectWiringAsk, ignore bool) ([]model.WiringLine, error) {
 		hook(model.TierPrePush, check, "the pre-push hook"+hookSays),
 		{Kind: model.WiringCI, Text: ci, Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
+	}
+	if rules != "" {
+		// above check: a hook ends with its last command's code, which has to be check's
+		out = slices.Insert(out, 0, model.WiringLine{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: rules, Where: rulesSays, Optional: true})
 	}
 	if ignore {
 		out = append(out, model.WiringLine{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"})

@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+  An explorer embedded in a docs site or a portal keeps its filters when the
+  address also carries a key of the host's own, such as a tracking parameter,
+  and keeps that key when a filter changes. A filter value it cannot read now
+  shows an error instead of an unfiltered view.
+time: 2026-12-23T04:10:00Z

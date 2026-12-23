@@ -101,6 +101,15 @@ type Document struct {
 	Shadow       map[string]Shadow `json:"shadow"`
 	Breakpoints  map[string]string `json:"breakpoints"`
 	Fonts        Fonts             `json:"fonts"`
+	// What each token means and where it is used, by "group.name"; nothing is
+	// generated from it (the explorer's test holds it to the tokens).
+	Notes map[string]Note `json:"notes"`
+}
+
+// Note is one token's meaning and usage note.
+type Note struct {
+	Meaning string `json:"meaning"`
+	Use     string `json:"use"`
 }
 
 // The names of the three breakpoints, in the order of their width.

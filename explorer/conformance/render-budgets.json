@@ -4,13 +4,15 @@
       "list": "packages/core/views/rules/rules-view.tsx",
       "view": "rules",
       "commits": 2,
-      "rows": 1
+      "rows": 1,
+      "rendered": 18
     },
     {
       "list": "packages/core/views/tools/tools.tsx",
       "view": "tools",
       "commits": 1,
-      "rows": 1
+      "rows": 1,
+      "rendered": 43
     }
   ]
 }

@@ -12,6 +12,7 @@ import (
 // TestAColumnTakenFromAPageQueryFailsTheCheck: the types of the page's rows are
 // the columns the store gives. Risk: a query loses a column and the page reads
 // it still, finding nothing.
+// Holds web.states.9.
 func TestAColumnTakenFromAPageQueryFailsTheCheck(t *testing.T) {
 	t.Parallel()
 	dir := copySchemas(t)

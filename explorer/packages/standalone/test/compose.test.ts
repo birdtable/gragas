@@ -42,12 +42,16 @@ test("core/views is a layer layers.yaml names, and the shell may import it", () 
   expect(layers).toContain("path: explorer/packages/core/views/*");
 });
 
-test("the two composition files are the only files that import a view", () => {
+test("only the composition files and the routes import a view", () => {
   const sources = readdirSync(join(here, "src"), { recursive: true })
     .map(String)
     .filter(
       (f) =>
-        /\.tsx?$/.test(f) && f !== "compose.ts" && f !== "compose-embed.ts",
+        /\.tsx?$/.test(f) &&
+        f !== "compose.ts" &&
+        f !== "compose-embed.ts" &&
+        // What a route may take is test/web-rules.test.ts\'s to say.
+        !f.startsWith("routes"),
     );
   const offenders = sources.filter((f) =>
     /from\s+"[^"]*core\/views\//.test(

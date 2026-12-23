@@ -185,3 +185,27 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 		})
 	}
 }
+
+// TestInitWithoutAgentsWritesNoAgentFile: a project made with a harness plugin
+// installed, and no --agents, holds no file of the harness and a lock that
+// lists none as written.
+// Risk: agent files nobody asked for.
+func TestInitWithoutAgentsWritesNoAgentFile(t *testing.T) {
+	t.Parallel()
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--parts", "base", "--kinds", "go")
+	line := applyLine(t, j)
+	made, _ := releasedInit(t, nil, line...)
+	module := []byte("harness module")
+	seedPlugin(made, harnessManifest(module), module) // installed, and approved by nobody
+	if code := made.run(); code != exit.Done {
+		t.Fatalf("exit %d, want the project made\n%s", code, made.told())
+	}
+	for _, p := range []string{".helper/RULES.md", ".helper/settings.json"} {
+		if made.has(p) {
+			t.Errorf("%s was written", p)
+		}
+	}
+	if lock := made.file(agentLockPath); lock == "" || strings.Contains(lock, `"written"`) {
+		t.Errorf("the lock lists files written, or is not there:\n%s", lock)
+	}
+}

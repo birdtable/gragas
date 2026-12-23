@@ -159,7 +159,9 @@ export function loadReport(source: DataSource): Promise<Loaded<ReportValue>> {
   return document(source, "report.json", ReportDocument);
 }
 
-const WrittenSchema = z.looseObject({ program: z.string() });
+// The one field read before the whole shape, so another version's rows are
+// not ready and not invalid.
+const WrittenSchema = RowsDocument.pick({ program: true }).loose();
 
 /**
  * The page's rows, the program's own document and no part of the published
@@ -198,7 +200,7 @@ export type ProofGridValue = z.output<typeof ProofGridSchema>;
 
 /**
  * The proof grid, fetched on demand and only where the page is hosted: it is
- * never inlined and never part of a load of the bundle.
+ * never inlined and never part of a load of the rows.
  */
 export async function loadProofGrid(
   source: DataSource,
@@ -238,7 +240,7 @@ export function declaredOrigin(search: string): string | undefined {
 }
 
 /**
- * The folder a hosted bundle's documents sit in, as a `DataSource.base`: `src`
+ * The folder a hosted release's documents sit in, as a `DataSource.base`: `src`
  * read against the page's address, itself when it ends in a slash, else the
  * folder that holds it.
  */

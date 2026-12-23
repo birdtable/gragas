@@ -27,6 +27,7 @@ type session struct {
 	of           string
 	end          kit.Ending
 	code         int
+	quiet        bool
 }
 
 func (s *session) HoldsRulebook(context.Context) (bool, error) { return s.book, nil }
@@ -44,6 +45,7 @@ func (s *session) QueryProject(_ context.Context, q model.QueryAsk) (model.Query
 
 func (s *session) QueryPaths(context.Context) ([]string, error) { return s.stdin, nil }
 func (s *session) JSON() bool                                   { return false }
+func (s *session) Quiet()                                       { s.quiet = true }
 func (s *session) Exit(code int) error                          { s.code = code; return nil }
 
 func (s *session) End(e kit.Ending) int {
@@ -128,37 +130,36 @@ func TestAQueryEndsOnTheWordOfItsError(t *testing.T) {
 	}
 }
 
-// TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame: with --hook a query
-// that could be read exits 0 when it is answered, when a tag is not declared,
-// and when no rules are there yet; every other end keeps its own code, and
-// each end is said as it is without the flag. The table has a row that ends on
+// TestAHookEndsZeroOnEveryEndAndIsToldTheSame: with --hook every end is 0, a
+// wrong call included, each end is said as it is without the flag, and one
+// that answers nothing and only a fault explains is said off standard output. The table has a row that ends on
 // each word of query's own and of a run's faults, so a new word needs a row.
-// Risk: a hook that stops the work for a question nobody could answer, or one
-// that is silent about a line that never works.
-func TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame(t *testing.T) {
+// Risk: a hook that stops a commit or refuses an edit, or one that is silent
+// about a line that never works.
+func TestAHookEndsZeroOnEveryEndAndIsToldTheSame(t *testing.T) {
 	t.Parallel()
 	const sql = "SELECT 1"
 	undeclared := []model.Undeclared{{Dimension: "kind", Warns: true}}
 	words := map[model.Word]bool{}
 	for name, c := range map[string]struct {
-		s      session
-		args   []string
-		word   model.Word
-		hooked int
+		s     session
+		args  []string
+		word  model.Word
+		quiet bool
 	}{
-		"an answer":                              {session{}, nil, model.Done, 0},
-		"rules it could not decide":              {session{answer: model.QueryAnswer{Undeclared: undeclared, Undecided: 3}}, nil, model.Done, 0},
-		"a tag that is not declared":             {session{answer: model.QueryAnswer{Refused: "no kind is declared"}}, nil, model.Refused, 0},
-		"no rulebook":                            {session{err: coreapi.ErrNoBook}, nil, model.NotReady, 0},
-		"two rulebooks":                          {session{err: coreapi.ErrTwoBooks}, nil, model.NotReady, exit.NotReady},
-		"not ready, and no cause is known":       {session{err: coreapi.ErrNotReady}, nil, model.NotReady, exit.NotReady},
-		"a run that writes the rulebook":         {session{err: &coreapi.OpenRecordError{Busy: "a run writes"}}, nil, model.Busy, exit.Busy},
-		"a run that never closed":                {session{err: &coreapi.OpenRecordError{Run: "r"}}, nil, model.NotReady, exit.NotReady},
-		"a query not in the tables' language":    {session{err: &model.QueryRefused{Msg: "no"}}, nil, model.Refused, exit.Refused},
-		"a param typed wrong":                    {session{}, []string{"--param", "=1"}, model.Usage, exit.Usage},
-		"a disk that fails":                      {session{err: errors.New("read")}, nil, model.Failed, exit.Failed},
-		"a refusal that could not be said":       {session{mute: true, answer: model.QueryAnswer{Refused: "no kind is declared"}}, nil, model.Refused, exit.Failed},
-		"a not-ready end that could not be said": {session{mute: true, err: coreapi.ErrNoBook}, nil, model.NotReady, exit.Failed},
+		"an answer":                              {session{}, nil, model.Done, false},
+		"rules it could not decide":              {session{answer: model.QueryAnswer{Undeclared: undeclared, Undecided: 3}}, nil, model.Done, false},
+		"a tag that is not declared":             {session{answer: model.QueryAnswer{Refused: "no kind is declared"}}, nil, model.Refused, false},
+		"no rulebook":                            {session{err: coreapi.ErrNoBook}, nil, model.NotReady, false},
+		"two rulebooks":                          {session{err: coreapi.ErrTwoBooks}, nil, model.NotReady, true},
+		"not ready, and no cause is known":       {session{err: coreapi.ErrNotReady}, nil, model.NotReady, true},
+		"a run that writes the rulebook":         {session{err: &coreapi.OpenRecordError{Busy: "a run writes"}}, nil, model.Busy, true},
+		"a run that never closed":                {session{err: &coreapi.OpenRecordError{Run: "r"}}, nil, model.NotReady, true},
+		"a query not in the tables' language":    {session{err: &model.QueryRefused{Msg: "no"}}, nil, model.Refused, true},
+		"a param typed wrong":                    {session{}, []string{"--param", "=1"}, model.Usage, true},
+		"a disk that fails":                      {session{err: errors.New("read")}, nil, model.Failed, true},
+		"a refusal that could not be said":       {session{mute: true, answer: model.QueryAnswer{Refused: "no kind is declared"}}, nil, model.Refused, false},
+		"a not-ready end that could not be said": {session{mute: true, err: coreapi.ErrNoBook}, nil, model.NotReady, false},
 	} {
 		plain, hook := c.s, c.s
 		plain.pinned, hook.pinned = true, true
@@ -169,8 +170,8 @@ func TestAHookIsStoppedByABrokenLineAloneAndIsToldTheSame(t *testing.T) {
 		if c.s.mute {
 			own = exit.Failed
 		}
-		if plain.end.Word != c.word || plain.code != own || hook.code != c.hooked {
-			t.Errorf("%s: ended %q with %d, and %d in a hook, want %q with %d, and %d", name, plain.end.Word, plain.code, hook.code, c.word, own, c.hooked)
+		if plain.end.Word != c.word || plain.code != own || hook.code != 0 || hook.quiet != c.quiet {
+			t.Errorf("%s: ended %q with %d, and %d in a hook quiet %v, want %q with %d, and 0 quiet %v", name, plain.end.Word, plain.code, hook.code, hook.quiet, c.word, own, c.quiet)
 		}
 		if !reflect.DeepEqual(hook.end, plain.end) {
 			t.Errorf("%s: a hook is told %+v, want what a person is, %+v", name, hook.end, plain.end)

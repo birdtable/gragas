@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -164,4 +165,21 @@ func TestCheckWithNoWaiversFileSaysNothingOfWaivers(t *testing.T) {
 	if kinds := waiverKinds(got); len(kinds) != 0 {
 		t.Errorf("no waivers file: findings %q", kinds)
 	}
+}
+
+// TestTheWaiverFindingsAreAsCommitted: an orphaned waiver and one whose
+// suppression text does not carry its id give the words committed for them.
+// The golden is written only with -update by a person who reads the diff.
+// Risk: the words a person acts on change and nobody reads the change.
+func TestTheWaiverFindingsAreAsCommitted(t *testing.T) {
+	t.Parallel()
+	got := waivedCheck(t, "2026-11-22", waiverRow("w-1", "orphaned", "2027-01-01", ""),
+		waiverRow("w-2", "active", "2027-01-01", "nolint:errcheck // legacy"))
+	var waivers model.ProjectCheck
+	for _, f := range got.Findings {
+		if f.File == waiversFile {
+			waivers.Findings = append(waivers.Findings, f)
+		}
+	}
+	configtest.Golden(t, "check-waivers.golden", []byte(listed(waivers)))
 }

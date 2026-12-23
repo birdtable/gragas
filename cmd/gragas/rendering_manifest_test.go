@@ -70,7 +70,7 @@ func exported(t *testing.T, files map[string]string) (port.Ports, model.Root, st
 		t.Fatal(err)
 	}
 	filestest.WriteFile(t, filepath.Join(dir, coreapi.RenderingManifestFile), b)
-	p := world(t, nil, config.Config{})
+	p := testWorld(t, nil, config.Config{})
 	return p, opened(t, p, dir), dir
 }
 
@@ -168,7 +168,7 @@ func TestTheManifestKeepsAPagesAnchorsInItsOrder(t *testing.T) {
 		t.Errorf("the manifest says anchors %d times, want 1:\n%s", got, b)
 	}
 	filestest.WriteFile(t, filepath.Join(dir, coreapi.RenderingManifestFile), b)
-	p := world(t, nil, config.Config{})
+	p := testWorld(t, nil, config.Config{})
 	got, err := coreapi.ReadRenderingManifest(p, opened(t, p, dir))
 	if err != nil {
 		t.Fatal(err)

@@ -29,9 +29,11 @@ import {
   missingFrame,
   noRowsFrame,
   staleBanner,
+  catalogueLanguage,
 } from "../../messages/index.ts";
 import {
   Banner,
+  Live,
   Dash,
   EmptyFrame,
   ErrorFrame,
@@ -56,7 +58,7 @@ export const changelogSearchSchema = z.strictObject({
   action: z.enum(["some", "none"]).optional(),
 });
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 const format = createFormatter();
 
 export const states = [
@@ -247,25 +249,40 @@ function Change({ row }: Readonly<{ row: ChangeRow }>): ReactElement {
   );
 }
 
+/** The line under a release: its bump, its date and how much changed. */
+function releaseLine(block: ReleaseBlock, bump: string): string {
+  return say("part.sentences", {
+    first:
+      block.date.kind === "value"
+        ? say("part.clauses", {
+            first: bump,
+            next: say("changelog.release.date", {
+              date: format.date(Date.parse(block.date.value)),
+            }),
+          })
+        : bump,
+    next: say("changelog.release.changes", { count: block.total }),
+  });
+}
+
 function Release({ block }: Readonly<{ block: ReleaseBlock }>): ReactElement {
   return (
     <li data-part="changelog-release" id={releaseId(block.version)}>
       <h2>{say("changelog.release", { version: block.version })}</h2>
       <p data-part="changelog-bump">
         {block.bump.kind === "dash" ? (
-          <Dash reason={say(block.bump.reason)} />
+          <>
+            <Dash reason={say(block.bump.reason)} />
+            {releaseLine(block, "")}
+          </>
         ) : (
-          say("changelog.release.bump", {
-            bump: say(`changelog.bump.${block.bump.value}`),
-          })
+          releaseLine(
+            block,
+            say("changelog.release.bump", {
+              bump: say(`changelog.bump.${block.bump.value}`),
+            }),
+          )
         )}
-        {block.date.kind === "value"
-          ? `, ${say("changelog.release.date", {
-              date: format.date(Date.parse(block.date.value)),
-            })}`
-          : null}
-        {". "}
-        {say("changelog.release.changes", { count: block.total })}
       </p>
       <ul className="gr-changelog-changes">
         {block.rows.map((row) => (
@@ -295,14 +312,15 @@ function Content({
   return (
     <>
       <p data-part="changelog-counts">
-        {say("changelog.count", {
-          count: view.releaseCount,
-          changes: format.number(view.changeCount, 0),
-        })}
-        {". "}
-        {say("changelog.filter.shown", {
-          count: view.shown,
-          total: format.number(view.changeCount, 0),
+        {say("part.sentences", {
+          first: say("changelog.count", {
+            count: view.releaseCount,
+            changes: format.number(view.changeCount, 0),
+          }),
+          next: say("changelog.filter.shown", {
+            count: view.shown,
+            total: format.number(view.changeCount, 0),
+          }),
         })}
       </p>
       <FilterGroups view={everything} filters={filters} />
@@ -366,13 +384,16 @@ export function ChangelogRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={say("shell.data.failed", { file: region.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <InRulebookLanguage rows={region.value.rows}>
           <Content page={region.value} filters={filters ?? {}} />

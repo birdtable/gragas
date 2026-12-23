@@ -1,3 +1,4 @@
+import { standings } from "@gragas/tokens";
 import { Dash } from "../dash/dash.tsx";
 import { StatusMark } from "../status-mark/status-mark.tsx";
 import type { Meta, Story } from "../stories.ts";
@@ -28,7 +29,7 @@ export const Rows: S = {
         id: "go.errors.1",
         cells: {
           rule: "go.errors.1",
-          standing: <StatusMark standing="enforced" />,
+          standing: <StatusMark standings={standings} standing="enforced" />,
           findings: "0",
         },
       },
@@ -36,7 +37,13 @@ export const Rows: S = {
         id: "go.errors.2",
         cells: {
           rule: "go.errors.2",
-          standing: <StatusMark standing="planned" mark="blocked" />,
+          standing: (
+            <StatusMark
+              standings={standings}
+              standing="planned"
+              mark="blocked"
+            />
+          ),
           findings: <Dash reason="not measured yet" />,
         },
       },
@@ -52,7 +59,7 @@ export const OneRow: S = {
         id: "go.errors.1",
         cells: {
           rule: "go.errors.1",
-          standing: <StatusMark standing="proposed" />,
+          standing: <StatusMark standings={standings} standing="proposed" />,
           findings: "4",
         },
       },

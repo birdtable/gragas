@@ -1,6 +1,6 @@
 // What the element and the two plugins share to walk the atlas: the rulebook
 // served at one folder, and a page read out of the element's shadow root.
-import { http, HttpResponse } from "msw";
+import { answers } from "@gragas/contract/fixtures/answers";
 import { setupWorker } from "msw/browser";
 import { afterAll, beforeAll, expect, vi } from "vitest";
 import type { Host, Loaded, Page } from "../../core/test/atlas-walk.ts";
@@ -16,17 +16,14 @@ export const refuses: Host["refuses"] = {
 export function serveRulebook(): (documents: Loaded["documents"]) => void {
   let served: Loaded["documents"] = [];
   const worker = setupWorker(
-    http.get(`${folder}:file`, ({ params }) => {
-      const found = served.find((d) => d.file === params["file"]);
-      return found === undefined
-        ? new HttpResponse(null, { status: 404 })
-        : HttpResponse.text(found.text, {
-            headers: { "Content-Type": "application/json" },
-          });
+    answers(`${folder}:file`, (file) => {
+      const found = served.find((d) => d.file === file);
+      return found === undefined ? { status: 404 } : { text: found.text };
     }),
   );
   beforeAll(async () => {
     await worker.start({
+      onUnhandledFrame: "error",
       quiet: true,
       serviceWorker: { url: "/mockServiceWorker.js" },
     });

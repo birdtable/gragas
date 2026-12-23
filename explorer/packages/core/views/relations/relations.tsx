@@ -32,8 +32,15 @@ import {
   missingFrame,
   noRowsFrame,
   staleBanner,
+  catalogueLanguage,
 } from "../../messages/index.ts";
-import { Banner, EmptyFrame, ErrorFrame, Link } from "../../parts/index.ts";
+import {
+  Banner,
+  Live,
+  EmptyFrame,
+  ErrorFrame,
+  Link,
+} from "../../parts/index.ts";
 import {
   releaseTools,
   relationsView,
@@ -52,7 +59,7 @@ export const relationsSearchSchema = z.strictObject({
 
 export type RelationsSearch = z.output<typeof relationsSearchSchema>;
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 const format = createFormatter();
 
 export const states = [
@@ -241,10 +248,13 @@ function Content({
         })}
       </h2>
       <p data-part="relations-counts">
-        {say("relations.counts", { count: graph.list.length })}
-        {". "}
-        {format.number(graph.nodes.length, 0)} /{" "}
-        {format.number(graph.list.length, 0)}
+        {say("part.sentences", {
+          first: say("relations.counts", { count: graph.list.length }),
+          next: say("part.ratio", {
+            part: format.number(graph.nodes.length, 0),
+            whole: format.number(graph.list.length, 0),
+          }),
+        })}
       </p>
       <Drawing graph={graph} />
       <section aria-labelledby="relations-list">
@@ -328,13 +338,16 @@ export function RelationsRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={say("shell.data.failed", { file: region.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <Content
           rows={region.value.rows}

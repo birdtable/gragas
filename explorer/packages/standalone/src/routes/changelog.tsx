@@ -1,17 +1,19 @@
 import { startRows } from "@gragas/core";
+import { changelogManifest } from "@gragas/core/views/changelog";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
 
-const manifest = manifests.changelog;
-
 export const Route = createFileRoute("/changelog")({
-  validateSearch: manifest.search,
+  validateSearch: changelogManifest.search,
   loader: ({ context }) => startRows(context.client, context.source),
   component: function ChangelogRoute(): ReactElement {
     return (
-      <ViewHost manifest={manifest} search={Route.useSearch()} params={{}} />
+      <ViewHost
+        manifest={changelogManifest}
+        search={Route.useSearch()}
+        params={{}}
+      />
     );
   },
 });

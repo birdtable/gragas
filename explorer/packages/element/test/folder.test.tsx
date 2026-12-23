@@ -2,7 +2,7 @@
 // loading it defines the element, which reads the folder its src names. React
 // is inside the file, so the page gives it nothing.
 import { createMessages } from "@gragas/core";
-import { http, HttpResponse } from "msw";
+import { answers } from "@gragas/contract/fixtures/answers";
 import { setupWorker } from "msw/browser";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { commands } from "vitest/browser";
@@ -14,20 +14,19 @@ const base = `${location.origin}/hosted-folder/`;
 // The folder's documents, its rows from a rulebook's working files.
 const worker = setupWorker(
   ...fixtureDocuments().map(({ file, text }) =>
-    http.get(`${base}${file}`, () =>
-      HttpResponse.text(
+    answers(`${base}${file}`, {
+      text:
         file === "rows.json"
           ? text.replace('"released":true', '"released":false')
           : text,
-        { headers: { "Content-Type": "application/json" } },
-      ),
-    ),
+    }),
   ),
 );
 const added: Element[] = [];
 
 beforeAll(async () => {
   await worker.start({
+    onUnhandledFrame: "error",
     quiet: true,
     serviceWorker: { url: "/mockServiceWorker.js" },
   });
@@ -62,9 +61,7 @@ test("a page that loads the file draws the folder's rules and marks them unrelea
 });
 
 test("a folder with no rows.json shows the element's error, not an empty view", async () => {
-  worker.use(
-    http.get(`${base}rows.json`, () => new HttpResponse(null, { status: 404 })),
-  );
+  worker.use(answers(`${base}rows.json`, { status: 404 }));
   const root = mount();
   await expect
     .poll(() => root.querySelector('[role="alert"]')?.textContent, {

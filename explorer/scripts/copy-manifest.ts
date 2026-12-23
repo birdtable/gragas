@@ -32,6 +32,10 @@ export const manifestName = "manifest.json";
 const page = "index.html";
 const notices = "NOTICES.txt";
 
+// The copy is static files a browser reads as they are (web.delivery.7): a file
+// of another kind, such as a source map or a program, is not embedded.
+const served = /\.(css|html|js|woff2)$/;
+
 const digest = (bytes: Buffer | string): string =>
   `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
 
@@ -66,6 +70,8 @@ export function writeCopy(
   packagings: readonly Packaging[],
   version: string,
 ): void {
+  if (packagings.length === 0)
+    throw new Error("no packaging to copy: a copy of nothing is not a copy");
   const sorted = [...packagings].sort((a, b) => byName(a.name, b.name));
   clearCopy(
     out,
@@ -76,6 +82,10 @@ export function writeCopy(
     const built = files(dist);
     if (built.includes(page) && !built.includes(notices)) {
       throw new Error(`${name}: ${dist} holds ${page} and no ${notices}`);
+    }
+    const other = built.find((path) => path !== notices && !served.test(path));
+    if (other !== undefined) {
+      throw new Error(`${name}: ${other} is not a static file of the page`);
     }
     const entries: Entry[] = built.map((path) => {
       const bytes = readFileSync(join(dist, path));

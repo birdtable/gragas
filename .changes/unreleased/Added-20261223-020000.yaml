@@ -1,0 +1,5 @@
+kind: Added
+body: >-
+  `gragas query` takes a harness hook's words: `--file-at` reads the file's path from the event on standard input, `--answer-at` and
+  `--answer-with` print the answer as the harness's JSON document, and `--hook` now ends 0 at every end.
+time: 2026-12-23T02:00:00Z

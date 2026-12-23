@@ -73,7 +73,7 @@ func TestABundleOfTablesDoesNotHangOnTheirRowOrder(t *testing.T) {
 
 	written := func() model.Bundle {
 		t.Helper()
-		w := world(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
+		w := testWorld(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
 		host := w.Tree.(*hostfs.Tree)
 		t.Cleanup(func() { _ = host.Close() })
 		w.Tree = inFolder{Tree: w.Tree, dir: dir}

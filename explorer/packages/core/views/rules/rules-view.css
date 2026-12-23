@@ -108,9 +108,17 @@
   }
 }
 
-/* A rule's id is a link in a table cell: its target is at least 24 px tall. */
+/* A rule's id is a link in a table cell: its target is at least 24 px tall,
+   44 under a coarse pointer. */
 [data-part="rules-group"] a {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
+  color: var(--gr-text-action);
+}
+
+@media (pointer: coarse) {
+  [data-part="rules-group"] a {
+    min-height: 44px;
+  }
 }

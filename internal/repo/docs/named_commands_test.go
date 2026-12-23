@@ -30,6 +30,9 @@ var unbuilt = regexp.MustCompile(`gragas ([a-z][a-z-]*)(?: [a-z-]+)?(?: \(| is )
 func notCommands() []string {
 	return []string{
 		"internal/host/git/verbs.go: commit", // the reflog line of a commit
+		// the line of an older init, named for a person to take out
+		"internal/core/api/project_wiring_removed.go: guard",
+		"internal/host/assets/handbook/lines-init-prints.md: guard",
 	}
 }
 

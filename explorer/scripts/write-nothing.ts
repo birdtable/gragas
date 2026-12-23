@@ -80,6 +80,8 @@ async function main(): Promise<void> {
   }
   const before = new Map<string, string>();
   snapshot(root, "", before);
+  if (before.size === 0)
+    throw new Error(`no file under ${root}: a check of nothing is not a pass`);
   const code = await run(cmd, args, process.cwd());
   const after = new Map<string, string>();
   snapshot(root, "", after);

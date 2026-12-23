@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/answer"
 	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
@@ -43,8 +44,30 @@ func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, in namedAsk, judg
 	if q.Offset > len(a.Rows.Rows) {
 		return model.QueryAnswer{}, pastAnswer(q.Offset, len(a.Rows.Rows))
 	}
+	// what a hook prints is whole only once the answer is, so it is held last
+	if q.Printed != nil {
+		a.Guard = settings.SizeGuard.Value
+		return a, nil
+	}
 	a.Rows, a.Cut = asking.Guard(a.Rows, q.Offset, settings.SizeGuard.Value)
 	return a, nil
+}
+
+// heldAnswer is a, its listed names hidden, with the rows a hook asked for held to
+// the guard by all it prints, and a cut's next command marked where it cannot
+// be written.
+func heldAnswer(names *format.Names, q model.QueryAsk, a model.QueryAnswer) model.QueryAnswer {
+	a = maskAnswer(names, a)
+	if q.Printed != nil && a.Rules == nil && a.Refused == "" && a.Guard > 0 {
+		a.Rows, a.Cut = asking.GuardPrinted(a.Rows, q.Offset, a.Guard, func(rows model.StoreRows, cut *model.QueryCut) int {
+			page := a
+			page.Rows, page.Cut = rows, cut
+			holdNext(names, q, cut)
+			return answer.Estimate(q.Printed(page))
+		})
+	}
+	holdNext(names, q, a.Cut)
+	return a
 }
 
 // holdNext marks a cut whose next command would hold a listed name or a login:

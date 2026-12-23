@@ -11,7 +11,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -107,11 +106,6 @@ func TestACleanControlLoadsItsRule(t *testing.T) {
 // ends, before the folder is removed: Windows refuses to remove one held open.
 func opened(t *testing.T, p port.Ports, dir string) model.Root {
 	t.Helper()
-	t.Cleanup(func() {
-		if err := p.Tree.(*hostfs.Tree).Close(); err != nil {
-			t.Errorf("let go of the folders: %v", err)
-		}
-	})
 	root, err := p.Tree.Open(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +125,7 @@ func loadFrom(t *testing.T, rules string) coreapi.BookReport {
 		}
 		filestest.WriteFile(t, full, []byte(c))
 	}
-	p := world(t, nil, config.Config{})
+	p := testWorld(t, nil, config.Config{})
 	root := opened(t, p, dir)
 	r, err := coreapi.LoadBook(t.Context(), p, root)
 	if err != nil {
@@ -165,7 +159,7 @@ func TestAGuideBlockIsCheckedAgainstTheRealBlockSchema(t *testing.T) {
 				}
 				filestest.WriteFile(t, full, []byte(text))
 			}
-			p := world(t, nil, config.Config{})
+			p := testWorld(t, nil, config.Config{})
 			root := opened(t, p, dir)
 			r, err := coreapi.LoadBook(t.Context(), p, root)
 			if err != nil {
@@ -206,7 +200,7 @@ func TestTheNamesListIsReadFromAFolderOutsideTheRepositoryByTheRealTree(t *testi
 	write(repo, "structure.yaml", realStructure)
 	write(repo, "language/go/rules/errors.yaml", strings.Replace(realRules, "statement: ", "statement: Ask alex, then ", 1))
 	write(private, "names.txt", "\\balex\\b\n")
-	p := world(t, nil, config.Config{})
+	p := testWorld(t, nil, config.Config{})
 	root := opened(t, p, repo)
 	r, err := coreapi.LoadBookNamed(t.Context(), p, root, filepath.Join(private, "names.txt"))
 	if err != nil || len(r.Findings) != 1 || len(r.NamesFound()) != 1 || r.Findings[0].Line == 0 || r.NamesOff != "" {

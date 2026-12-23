@@ -104,3 +104,15 @@ it("refuses a page with no licence texts, and leaves no manifest", () => {
   }).toThrow("no NOTICES.txt");
   expect(existsSync(join(out, "manifest.json"))).toBe(false);
 });
+
+it.each(["explorer.js.map", "src/a.ts", "bin/serve", "index.php"])(
+  "refuses %s, which is no static file of the page (web.delivery.7)",
+  (path) => {
+    const out = tree({ "manifest.json": "{}" });
+    const dist = tree({ "index.js": "element", [path]: "planted" });
+    expect(() => {
+      writeCopy(out, [{ name: "element", dist }], "v9.8.7");
+    }).toThrow(`${path} is not a static file`);
+    expect(existsSync(join(out, "manifest.json"))).toBe(false);
+  },
+);

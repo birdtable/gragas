@@ -4,7 +4,7 @@
 // used (web.content.4). A test replaces the source with `setClock` and restores
 // it with the function it returns; no `Date` is read outside this file.
 
-/** A day as `YYYY-MM-DD`, in UTC, the form the bundle's dates have. */
+/** A day as `YYYY-MM-DD`, in UTC, the form the release's dates have. */
 export type Day = string;
 
 export type ClockSource = () => number;

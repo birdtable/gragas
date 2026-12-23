@@ -5,6 +5,7 @@
 // cover each view's other states (core/views/stories.test.tsx). The same
 // pages are then drawn with their text spacing raised, where nothing may cut
 // its text off (web.accessibility.6; zoom is page.test.ts's).
+// Holds web.accessibility.1.
 import { load } from "js-yaml";
 import type { ReactElement } from "react";
 import { flushSync } from "react-dom";
@@ -24,7 +25,7 @@ import * as z from "zod";
 import knownText from "../../../accessibility-known.yaml?raw";
 import { findings, type Settled } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
-import atlasText from "../../../conformance/atlas.json?raw";
+import { schemes, sizes, widthsOf, matrix } from "../../core/test/matrix.ts";
 import { viewIds } from "../src/views.ts";
 import { measured, weighed } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
@@ -38,13 +39,7 @@ import {
   type View,
 } from "./open-view.tsx";
 
-const AtlasSchema = z.object({
-  widths: z.array(z.number()),
-  schemes: z.array(z.string()),
-});
-const atlas = AtlasSchema.parse(JSON.parse(atlasText));
-const widths = atlas.widths;
-const schemes = z.array(z.enum(themes)).parse(atlas.schemes);
+const widths = widthsOf("axe-sweep");
 
 /** The rows the list may hold: a fix lowers it with its row, nothing raises it. */
 const most = 0;
@@ -106,7 +101,7 @@ afterAll(async () => {
 
 describe("the sweep", () => {
   test("covers the eleven views and the here view", () => {
-    expect(views).toHaveLength(12);
+    expect([...views].sort()).toEqual(Object.keys(matrix.screens).sort());
   });
 
   test("the known list names only its pages, and does not grow", () => {
@@ -193,6 +188,12 @@ describe("the sweep of the pages with no view", () => {
     }
   }
 
+  test("is of the matrix's pages", () => {
+    expect([...pages.map((p) => p.name), "here unavailable"]).toEqual(
+      matrix.noView,
+    );
+  });
+
   // The iframe entry's page for #/here is in its own build (compose-embed.ts),
   // so it is drawn alone here, not through the router.
   for (const theme of schemes) {
@@ -248,21 +249,21 @@ const overlays: readonly Readonly<{
   {
     name: "a facet's list",
     view: "rules",
-    width: 1440,
+    width: sizes.wide,
     press: [".gr-facet-trigger"],
     shows: ".gr-facet-popup",
   },
   {
     name: "a facet's list in the sheet",
     view: "rules",
-    width: 390,
+    width: sizes.phone,
     press: [sheetTrigger, `${sheet} .gr-facet-trigger`],
     shows: ".gr-facet-popup",
   },
   ...(["rules", "standing", "tools"] as const).map((view) => ({
     name: "the filter sheet",
     view,
-    width: 390,
+    width: sizes.phone,
     press: [sheetTrigger],
     shows: sheet,
   })),
@@ -382,7 +383,7 @@ describe("raised text spacing", () => {
   }
 
   test("a box too low for its raised lines is found", async () => {
-    await page.viewport(390, 900);
+    await page.viewport(sizes.phone, 900);
     await open("rules");
     const box = document.createElement("div");
     const low = document.createElement("style");
@@ -406,9 +407,8 @@ describe("plants", () => {
     expect(controlled("aria-valid-attr-value", box)).toBe(false);
   });
 
-  const row =
-    '{ view: rules, theme: dark, width: 390, rule: label, owner: o, ticket: "#1", end: 2027-01-31 }';
-  const at = { view: "rules", theme: "dark", width: 390 } as const;
+  const row = `{ view: rules, theme: dark, width: ${String(sizes.phone)}, rule: label, owner: o, ticket: "#1", end: 2027-01-31 }`;
+  const at = { view: "rules", theme: "dark", width: sizes.phone } as const;
 
   let added: Root | undefined;
   let sheet: HTMLStyleElement | undefined;
@@ -439,6 +439,10 @@ describe("plants", () => {
       name: "a missing label",
       plant: <input type="text" />,
       rule: "label",
+      also: [
+        'name, none: <input type="text">',
+        'label, none seen: <input type="text">',
+      ],
     },
     {
       name: "a low-contrast pair",
@@ -459,10 +463,10 @@ describe("plants", () => {
       ),
       rule: "nested-interactive",
     },
-  ])("$name is found", async ({ plant, rule }) => {
-    expect(against([], at, await planted(plant))).toEqual([
-      `new: rules dark 390: ${rule}`,
-    ]);
+  ])("$name is found", async ({ plant, rule, also = [] }) => {
+    expect(against([], at, await planted(plant))).toEqual(
+      [rule, ...also].map((found) => `new: rules dark 390: ${found}`),
+    );
   });
 
   test.each([

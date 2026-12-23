@@ -387,7 +387,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 	const (
 		member     = "\n  explorer-test:\n"
 		memberVars = "    vars:\n      INPUTS: \"{{.EXPLORER_TEST_INPUTS}}\"\n"
-		call       = "      - task: explorer-test\n        vars: {BROWSER_ENGINES: chromium}\n"
+		call       = "      - task: explorer-test\n        vars: {BROWSER_ENGINES: chromium, SHARD: \"1/2\"}\n"
 	)
 	keyOf := func(k string) string {
 		return "task explorer-test runs a browser and carries the key " + k + ", which a browser member may not"
@@ -437,7 +437,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 		{"a key that is no key of go-task's yet", strings.Replace(real, member, member+"    retries: 3\n", 1), keyOf("retries")},
 		{"the member sets GATE in its own vars", strings.Replace(real, memberVars, memberVars+"      GATE: other/gate\n", 1),
 			"task explorer-test runs a browser and sets GATE in its own vars, which the pin check reads"},
-		{"a call of the member passes GATE", strings.Replace(real, call, strings.Replace(call, "chromium}", "chromium, GATE: other/gate}", 1), 1),
+		{"a call of the member passes GATE", strings.Replace(real, call, strings.Replace(call, "chromium,", "chromium, GATE: other/gate,", 1), 1),
 			"calls the browser member explorer-test with GATE, which the pin check reads"},
 		{"a dotenv at the file", strings.Replace(real, "\nenv:\n", "\ndotenv: [.env]\nenv:\n", 1), "the file has dotenv"},
 		{"an included Taskfile", strings.Replace(real, "\nenv:\n", "\nincludes: {more: ./more.yml}\nenv:\n", 1), "the file has includes"},

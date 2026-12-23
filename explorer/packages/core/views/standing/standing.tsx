@@ -4,6 +4,7 @@
 // one orchestrator; `StandingBody` takes plain props and draws the six states of
 // a data region (web.structure.4), alone when `embedded`: then it is the one
 // stacked bar of the chain and nothing of the breakdown.
+import { standings } from "@gragas/tokens";
 import { Button } from "@base-ui/react/button";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -19,6 +20,7 @@ import {
 import { createFormatter } from "../../formatter/index.ts";
 import {
   Banner,
+  Live,
   Count,
   Dash,
   EmptyFrame,
@@ -87,7 +89,11 @@ function Marked({ bar }: { readonly bar: Bar }): ReactElement {
           data-standing={m.standing}
           data-mark={m.mark}
         >
-          <StatusMark standing={m.standing} mark={m.mark} />{" "}
+          <StatusMark
+            standing={m.standing}
+            standings={standings}
+            mark={m.mark}
+          />{" "}
           <Count value={m.count} />
         </li>
       ))}
@@ -105,7 +111,7 @@ function GroupView({ group }: { readonly group: Group }): ReactElement {
           <Dash reason={say(group.key.reason)} />
         )}
       </h2>
-      <StackedStandingBar segments={group.segments} />
+      <StackedStandingBar segments={group.segments} standings={standings} />
       <Marked bar={group} />
     </section>
   );
@@ -230,11 +236,16 @@ function Ready({
       {embedded ? null : (
         <h2 className="gr-standing-group">{say("standing.chain")}</h2>
       )}
-      <Tile
-        label={say("count.rules", { count: view.chain.total })}
-        value={<Count value={view.chain.total} />}
+      <Live>
+        <Tile
+          label={say("count.rules", { count: view.chain.total })}
+          value={<Count value={view.chain.total} />}
+        />
+      </Live>
+      <StackedStandingBar
+        segments={view.chain.segments}
+        standings={standings}
       />
-      <StackedStandingBar segments={view.chain.segments} />
       <Marked bar={view.chain} />
     </section>
   );
@@ -279,14 +290,20 @@ export function StandingBody({
           {say("standing.empty.hint")}
         </EmptyFrame>
       ) : state.state === "error" || state.state === "disconnected" ? (
-        <ErrorFrame message={say("standing.error")} onRetry={onRetry} />
+        <ErrorFrame
+          lastTried={state.state === "disconnected" ? state.at : undefined}
+          message={say("standing.error")}
+          onRetry={onRetry}
+        />
       ) : (
         <>
-          {state.state === "stale" ? (
-            <Banner tone="warning">
-              {say("standing.stale", { age: format.duration(state.ageMs) })}
-            </Banner>
-          ) : null}
+          <Live>
+            {state.state === "stale" ? (
+              <Banner tone="warning">
+                {say("standing.stale", { age: format.duration(state.ageMs) })}
+              </Banner>
+            ) : null}
+          </Live>
           {embedded ? null : (
             <p className="gr-standing-note">{say("standing.intro")}</p>
           )}

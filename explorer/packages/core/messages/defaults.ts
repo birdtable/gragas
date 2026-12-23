@@ -7,6 +7,11 @@
 //
 // The standing, mark, observation and proof words are spec 17, word for word, and
 // are the words the terminal prints. test/words.test.ts holds them to spec 17.
+import { product } from "./product.ts";
+
+/** The language the words below are written in (web.content.6). */
+export const catalogueLanguage = "en";
+
 export const defaultMessages = {
   "status.proposed": "proposed",
   "status.trial": "trial",
@@ -40,6 +45,27 @@ export const defaultMessages = {
   "proof.reviewed": "reviewed",
   "proof.isolated": "isolated",
   "proof.sandboxed": "sandboxed",
+
+  "frame.unreleased": "Unreleased rulebook: not a published release.",
+  "frame.missing":
+    "{file} was not found. The explorer has nothing to show until it exists.",
+  "frame.missing.rows":
+    "{file} was not found. The explorer has nothing to show until it exists. `gragas explorer` makes it.",
+  "frame.no-rows": "{file} holds no rules.",
+  "frame.not-ready":
+    "{file} is contract {document}, and this explorer reads {reader}. Use the explorer that matches the release.",
+  "frame.not-ready.rows":
+    "{file} was written by gragas {document}, and this page is {reader}. Open the page that program writes.",
+  "frame.other-release":
+    "The report is from release {report}; the rulebook is {bundle}.",
+  "frame.other-release.mark": "Not in this report's release.",
+  "frame.stale": {
+    one: "Showing data from {count} min ago: the last refresh failed.",
+    other: "Showing data from {count} min ago: the last refresh failed.",
+  },
+  "frame.stale.now":
+    "Showing data from under a minute ago: the last refresh failed.",
+  "frame.retry": "Retry",
 
   "state.ready": "ready",
   "state.loading": "loading",
@@ -75,6 +101,15 @@ export const defaultMessages = {
   "part.dismiss": "Dismiss",
   "part.copy": "Copy",
   "part.copied": "Copied",
+  "part.copy.value": "Copy {value}",
+  "part.copied.value": "Copied {value}",
+  // How two parts of a line are joined: a locale changes the order or the
+  // punctuation here, never in a component (web.content.9).
+  "part.sentences": "{first}. {next}",
+  "part.clauses": "{first}, {next}",
+  "part.items": "{first}; {next}",
+  "part.labelled": "{label}: {value}",
+  "part.ratio": "{part} / {whole}",
   "part.filters": "Filters",
   "part.filters.set": "Filters, {count} set",
   "part.filters.clear": "Clear filters",
@@ -85,7 +120,9 @@ export const defaultMessages = {
   "part.panel.close": "Close panel",
   "part.dash.none": "none, {reason}",
   "part.error.heading": "Something went wrong",
-  "part.link.new-tab": "opens in a new tab",
+  "part.offline.heading": "Disconnected",
+  "part.offline.at": "Last tried {time}.",
+  "part.link.new-tab": "(opens in a new tab)",
   "part.banner.info": "Note",
   "part.banner.success": "Done",
   "part.banner.warning": "Warning",
@@ -95,8 +132,8 @@ export const defaultMessages = {
 
   // The words of the standalone shell: the chrome around a view,
   // the names of the eleven views, and the router's default pages.
-  "shell.name": "Gragas rulebook explorer",
-  "shell.title": "{view} · Gragas explorer",
+  "shell.name": `${product} rulebook explorer`,
+  "shell.title": `{view} · ${product} explorer`,
   "shell.nav": "Rulebook views",
   "shell.skip": "Skip to content",
   "shell.unreleased": "Unreleased rulebook: not a published release.",
@@ -440,7 +477,7 @@ export const defaultMessages = {
   "attention.item.date.zero-by": "zero-by",
   "attention.conflicts": "Open conflicts",
   "attention.conflicts.none": "no open conflict",
-  "attention.conflicts.fix": "Fix",
+  "attention.conflicts.fix": "Fix:",
   "shell.view.attention": "Attention",
 
   // The words of the rules view.

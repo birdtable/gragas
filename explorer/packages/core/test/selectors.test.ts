@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { indexById, joinById, shown } from "../index.ts";
+import { indexById, joinById } from "../index.ts";
 
 describe("indexById and joinById", () => {
   const rows = [
@@ -30,16 +30,6 @@ describe("indexById and joinById", () => {
     expect(
       joinById([{ id: "z" }], (row) => row.id, right.byId)[0]?.match,
     ).toBeUndefined();
-  });
-});
-
-describe("a value nobody read", () => {
-  it("shows a dash with its reason", () => {
-    expect(shown(null, "no run yet")).toEqual({
-      kind: "dash",
-      reason: "no run yet",
-    });
-    expect(shown(0, "no run yet")).toEqual({ kind: "value", value: 0 });
   });
 });
 

@@ -35,10 +35,16 @@ export const targetFloor = { fine: 24, coarse: 44 } as const;
 const targetSelector =
   "button, a[href], input, select, textarea, [role='tab'], [role='button']";
 
+/** The floor of the pointer the page sees. */
+const floorHere = (): number =>
+  window.matchMedia("(pointer: coarse)").matches
+    ? targetFloor.coarse
+    : targetFloor.fine;
+
 /** Every pointer target under `root` smaller than `floor` CSS pixels either way. */
 export function targetsBelowFloor(
   root: ParentNode,
-  floor: number = targetFloor.fine,
+  floor: number = floorHere(),
 ): string[] {
   return [...root.querySelectorAll(targetSelector)]
     .filter((el) => {
