@@ -25,15 +25,15 @@ rules:
     # Held over pages at rest and over everything a press opens
     # (packages/standalone/test/keyboard-sweep.test.tsx). Not held: motion a
     # script draws itself (a smooth scroll it asks for, a frame loop); what a
-    # press opens without saying so in the page, a tool's panel apart, which is
-    # listed by hand (overlay-census.test.tsx holds the rest of the list).
+    # press opens without saying so in the page (overlay-census.test.tsx holds
+    # the list of the rest).
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.accessibility.6
     status: active
     # Zoom is held by packages/standalone/test/page.test.ts. Raised spacing is
     # drawn over every page and over everything a press opens. Not held: what a
-    # press opens without saying so in the page, a tool's panel apart, which is
-    # listed by hand (overlay-census.test.tsx holds the rest of the list).
+    # press opens without saying so in the page (overlay-census.test.tsx holds
+    # the list of the rest).
     check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.7
     status: proposed
@@ -461,10 +461,9 @@ rules:
     # name (element/test/element.test.tsx); every response is parsed by a generated schema where
     # it enters, and extra fields pass (core/test/data.test.ts). No cache is
     # hydrated, so none is validated. A part of a path is read where its view
-    # reads it: a relations kind by a schema of the kinds, an id by looking it
-    # up in the release, so an address naming nothing says so (addresses.
-    # test.tsx, which holds words for every route with a part in its path). Not
-    # held: an id has no schema of its own shape.
+    # reads it: a relations kind against the list of kinds; an address naming
+    # nothing says so (addresses.test.tsx, which holds words for every route
+    # with a part in its path). Not held: an id has no schema of its own shape.
     check: explorer/packages/standalone/test/addresses.test.tsx
   - id: web.states.7
     status: proposed
