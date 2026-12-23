@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  Clearing the filters of the changelog or of what needs attention puts the
+  keyboard on the "all" filter. It fell back to the start of the page.
+time: 2026-12-23T04:38:00Z

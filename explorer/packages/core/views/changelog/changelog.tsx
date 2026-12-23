@@ -149,10 +149,28 @@ function FilterGroups({
       />
       {filters.change === undefined && filters.action === undefined ? null : (
         <p>
-          <Link href="#/changelog">{say("changelog.filter.clear")}</Link>
+          <ClearFilters />
         </p>
       )}
     </div>
+  );
+}
+
+// A clear link goes once nothing is filtered: focus first goes to the first
+// "all" of the filters, which stays.
+function ClearFilters(): ReactElement {
+  return (
+    <Link
+      href="#/changelog"
+      onFollow={(link) => {
+        link
+          .closest("[data-view]")
+          ?.querySelector<HTMLElement>("[data-part='changelog-filter'] a")
+          ?.focus();
+      }}
+    >
+      {say("changelog.filter.clear")}
+    </Link>
   );
 }
 
@@ -327,7 +345,7 @@ function Content({
       {view.releases.length === 0 ? (
         <EmptyFrame title={say("changelog.no-match")}>
           <p>
-            <Link href="#/changelog">{say("changelog.filter.clear")}</Link>
+            <ClearFilters />
           </p>
         </EmptyFrame>
       ) : (
