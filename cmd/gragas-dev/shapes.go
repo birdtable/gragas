@@ -114,10 +114,20 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
 		return exitFailed
 	}
-	not, err := shapesPublished(ctx, environ, stderr, *dir, *remote, strings.TrimSpace(baseSha))
+	// symbolic-ref ends 1 on a detached HEAD, which has no branch.
+	head, err := shapesGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD")
 	if err != nil {
-		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
-		return exitFailed
+		head = ""
+	}
+	// A detached HEAD with no pushed ref is no push: a run's checkout of a commit by its sha. In a run dispatched on a
+	// branch the remote holds that branch's commits already, so leaving out what it holds would read nothing: they are
+	// read from the base.
+	not := []string{"^" + baseSha}
+	if head != "" || len(shapesPushedLocals(environ)) > 0 {
+		if not, err = shapesPublished(ctx, environ, stderr, *dir, *remote, baseSha); err != nil {
+			talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
+			return exitFailed
+		}
 	}
 	log, err := shapesGitRevs(ctx, environ, *dir, not, "log", "--format=%H%x00%B%x01", "HEAD")
 	if err != nil {
@@ -132,7 +142,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitFailed
 	}
 	log += more
-	if head, err := shapesGit(ctx, environ, *dir, "symbolic-ref", "--short", "-q", "HEAD"); err == nil && head != "" {
+	if head != "" {
 		branches = append([]string{head}, branches...)
 	}
 	pushed, err := shapesPushedRefs(environ)
