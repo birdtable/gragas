@@ -168,6 +168,69 @@ func TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAnother(t *testing.T) {
 	notMade(t, "the config's Home", err, tl, before, "no longer the folder it was")
 }
 
+// behindLink moves the folder at dir beside itself and puts a link to it at dir,
+// so dir still leads to the same folder.
+func behindLink(t *testing.T, dir string) {
+	t.Helper()
+	dir = filepath.FromSlash(dir)
+	was, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dir, dir+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Link(t, dir+"-moved", dir)
+	if now, err := os.Stat(dir); err != nil || !os.SameFile(was, now) {
+		t.Fatalf("the link at %s leads to another folder: %v", dir, err)
+	}
+}
+
+// TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAtAnotherRealPath: the real
+// path of a folder a held step may write is compared before the start, beside
+// its identity, so the same folder moved, with a link to it at its old path,
+// refuses the step.
+func TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAtAnotherRealPath(t *testing.T) {
+	t.Parallel()
+	for _, claim := range []string{"the scratch folder", "the config's Home"} {
+		home := private(t)
+		r, tl, s, mark := heldStep(t, home)
+		folder := s.Scratch.Dir
+		if claim == "the config's Home" {
+			folder = home
+		}
+		onceFilesArePlaced(t, tl, func([]string) { behindLink(t, folder) })
+		before := len(tl.Ran())
+		_, err := stepRunOf(t, r)
+		notMade(t, claim, err, tl, before, "no longer the folder it was")
+		if fileThere(mark) {
+			t.Errorf("%s: the tool ran", claim)
+		}
+	}
+}
+
+// TestAHeldRunIsNotMadeWithAFolderToWriteThatIsNotKept: a held run is made when
+// each folder it may write is kept as it was found, and is refused when one of
+// them is not, with the tool not started.
+func TestAHeldRunIsNotMadeWithAFolderToWriteThatIsNotKept(t *testing.T) {
+	t.Parallel()
+	dir, home, other, mark := private(t), private(t), private(t), private(t)+"/ran"
+	prog := program(t, private(t)+"/lint-a", answering(fake.AppendArgs(mark), fake.Out("tool ran\n")))
+	tl := tool.New(tool.Config{Path: pathFolder(), Lang: "C", Self: self(t)})
+	all := []string{dir, home, other}
+	for _, kept := range [][]string{{home, other}, {dir, other}, {dir, home}} {
+		before := len(tl.Ran())
+		_, err := tool.HeldStartOf(tl, t.Context(), prog, all, kept)
+		notMade(t, fmt.Sprintf("kept %q", kept), err, tl, before, "could not be resolved to its real path")
+		if fileThere(mark) {
+			t.Fatalf("kept %q: the tool ran", kept)
+		}
+	}
+	if _, err := tool.HeldStartOf(tl, t.Context(), prog, all, all); err != nil || !fileThere(mark) {
+		t.Errorf("each folder kept: %v, the tool ran %v; want it run", err, fileThere(mark))
+	}
+}
+
 // TestAHeldStepIsNotMadeWithAKeptFolderExchangedSinceItsFirstUse: a cache
 // folder and the config's Home are the ones their first run used, for each
 // later step of the process, a cache folder until a sweep takes the caches away.

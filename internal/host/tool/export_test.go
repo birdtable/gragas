@@ -51,6 +51,17 @@ func StartOf(t *Tool, ctx context.Context, name, path, dir, home string) (model.
 	return t.start(ctx, launch{name: name, shape: shapeStep, path: path, dir: dir, home: home, env: t.cfg.Path, wait: time.Minute, max: 64})
 }
 
+// HeldStartOf starts the program at path behind the block, in the first folder
+// of rw and with the second as its Home. It may write each folder of rw, and
+// each of kept is kept as it was found.
+func HeldStartOf(t *Tool, ctx context.Context, path string, rw, kept []string) (model.Output, error) {
+	l := launch{name: "lint-a", shape: shapeStep, path: path, dir: rw[0], home: rw[1], env: t.cfg.Path, wait: time.Minute, hold: heldIn(rw, nil)}
+	for _, dir := range kept {
+		l.stood = append(l.stood, found("the folder", dir))
+	}
+	return t.start(ctx, l)
+}
+
 // OverMemory is the end of a run named name, whose peak was peak MiB of
 // kind when read, held to mib, judged after the run alone when judgedAfter.
 func OverMemory(name string, peak int, kind string, read, judgedAfter bool, mib int) *Ended {
