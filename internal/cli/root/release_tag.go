@@ -111,10 +111,10 @@ func (s *session) tagApplyLine(c *cobra.Command, folder string) string {
 // that changed under its tag, or a failure.
 func (s *session) tagFailed(err error) int {
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
 	}
 	if r, ok := coreapi.AsRefusal(err); ok {
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
+		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
 	}
 	if errors.Is(err, coreapi.ErrTagMoved) {
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})

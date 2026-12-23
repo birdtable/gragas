@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -124,24 +125,44 @@ func percentDecoded(word string) (string, bool) {
 
 // saidStop is what an upgrade ends on as it may be said: its sentence and its
 // hint with each login and each name of the list at namesFile hidden, its word
-// kept, and so for a refusal beneath it. Nothing to upgrade is no refusal, and is left as it is.
+// kept, and so for a refusal beneath it. A line to type that would lose a word
+// gives way to the command's help. Nothing to upgrade is no refusal, and is left as it is.
 func saidStop(owned port.Owned, namesFile string, names *format.Names, err error) error {
 	word := func(text string) string { return upgradeWord(names, text) }
+	way := func(hint string, advice bool) string {
+		said := word(hint)
+		if approvalLine(hint) {
+			said = names.Mask(hint)
+		}
+		if !advice && said != hint {
+			return "gragas upgrade --help"
+		}
+		return said
+	}
 	if err == nil || errors.Is(err, ErrNothingToUpgrade) {
 		return err
 	}
 	if stop, ok := errors.AsType[*upgradeStop](err); ok {
 		out := *stop
-		out.msg, out.hint = word(stop.msg), word(stop.hint)
+		out.msg, out.hint = word(stop.msg), way(stop.hint, stop.advice)
 		// the plan under the lock hands a stop on whole, its cause with it
 		out.cause = saidBeneath(stop.cause, names)
 		return &out
 	}
 	if ref, ok := errors.AsType[*apply.RefusedError](err); ok {
-		return &apply.RefusedError{Reason: word(ref.Reason), Hint: word(ref.Hint), Advice: ref.Advice}
+		return &apply.RefusedError{Reason: word(ref.Reason), Hint: way(ref.Hint, ref.Advice), Advice: ref.Advice}
 	}
 	if nr, ok := errors.AsType[*apply.NotReadyError](err); ok {
-		return &apply.NotReadyError{Reason: word(nr.Reason), Hint: word(nr.Hint), Advice: nr.Advice}
+		return &apply.NotReadyError{Reason: word(nr.Reason), Hint: way(nr.Hint, nr.Advice), Advice: nr.Advice}
 	}
 	return fetchSaid(owned, namesFile, err)
+}
+
+// approvalLine is whether line is the one that approves a plugin (PluginNext):
+// the "@" between a plugin's name and its version, each in its closed form, is
+// no login.
+func approvalLine(line string) bool {
+	ref, approves := strings.CutPrefix(line, "gragas plugin approve ")
+	name, version, _ := strings.Cut(ref, "@")
+	return approves && pluginbundle.NameFormed(name) && pluginbundle.VersionShaped(version)
 }

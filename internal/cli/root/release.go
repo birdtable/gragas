@@ -151,7 +151,7 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 		}
 		return ending{}, true
 	case out.Refusal != nil:
-		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), steps: out.Refusal.Steps(), prose: true}, false
+		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), steps: out.Refusal.Steps(), prose: out.Refusal.Advice()}, false
 	}
 	if out.Cause != nil {
 		s.sayFault(out.Cause)

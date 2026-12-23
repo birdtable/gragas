@@ -140,7 +140,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		if was, at := files[i-1].Path, files[i].Path; was == at || strings.HasPrefix(at, was+"/") {
 			return nil, nil, &release.Refusal{
 				Msg:  fmt.Sprintf("two files of the release land at %s", was),
-				Hint: "rename the owner's input that is named as a file or folder gragas writes",
+				Hint: "rename the owner's input that is named as a file or folder gragas writes", Advice: true,
 			}
 		}
 	}
@@ -195,7 +195,7 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 		if pb.Read != pb.Locked {
 			return nil, nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the plugin of %s reads as %s, not the %s the lock holds", tool, pb.Read, pb.Locked),
-				Hint: "install the plugin again, so its files are the ones the lock names",
+				Hint: "install the plugin again, so its files are the ones the lock names", Advice: true,
 			}
 		}
 		at := path.Join(folderPlugins, tool, ref.Version)
@@ -267,7 +267,7 @@ func writeFolder(ctx context.Context, p port.Ports, out, version string, files [
 func ReleasesFolder(p port.Ports, out string) (model.Root, error) {
 	root, name, err := typedFolder(p.Tree, out)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", name), Hint: "make the folder the releases are written in, then run this again"}
+		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", name), Hint: "make the folder the releases are written in, then run this again", Advice: true}
 	}
 	if err != nil {
 		return "", fmt.Errorf("open %s: %w", name, err)
@@ -281,7 +281,7 @@ func writeLocked(p port.Ports, root model.Root, out, version string, files []mod
 	if _, err := p.Tree.Stat(root, version); err == nil {
 		return &release.Refusal{
 			Msg:  fmt.Sprintf("the release %s is written already in %s", version, out),
-			Hint: "a release folder is written once; make the next release, or write this one to another folder",
+			Hint: "a release folder is written once; make the next release, or write this one to another folder", Advice: true,
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("look for %s in %s: %w", version, out, err)

@@ -42,14 +42,14 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 			return saidBy("/", l.PinPath, say) + " names the rulebook's folder " + saidBy("/", l.Pin.Source, say) + ", read as it stands: there is no release to upgrade"
 		}}
 	case lock == nil:
-		return &upgradeStop{word: model.NotReady, hint: project.InitLine, cause: errNoLock,
+		return &upgradeStop{word: model.NotReady, wayOn: toType(project.InitLine), cause: errNoLock,
 			msg: fmt.Sprintf("no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)}
 	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
-		return refusedUpgrade(statusLine, "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)
+		return refusedUpgrade(toType(statusLine), "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)
 	case !versionText(lock.ReleaseVersion()):
-		return refusedUpgrade(statusLine, "%s holds release %s of %s, which is not the version of a release a source lists", file, lock.ReleaseVersion(), l.Pin.Rulebook)
+		return refusedUpgrade(toType(statusLine), "%s holds release %s of %s, which is not the version of a release a source lists", file, lock.ReleaseVersion(), l.Pin.Rulebook)
 	case given != "" && !versionText(given):
-		return refusedUpgrade("name the release to upgrade to by its version, as 1.2.0", "the command gives the release %q, which is not a version", said.say(given))
+		return refusedUpgrade(advise("name the release to upgrade to by its version, as 1.2.0"), "the command gives the release %q, which is not a version", said.say(given))
 	case given == "" && model.CompareVersions(l.Pin.Version, lock.ReleaseVersion()) < 0:
 		return olderTarget(l, l.Pin.Version, howChosen{"the release ", l.PinPath, " names"}, lock.ReleaseVersion(), file)
 	}
@@ -66,10 +66,10 @@ func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, 
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case source:
-		return notReadyUpgrade(project.InitLine, "release %s of %s, which %s names, holds no bundle: %s, and %s then sets the project up on it",
+		return notReadyUpgrade(toType(project.InitLine), "release %s of %s, which %s names, holds no bundle: %s, and %s then sets the project up on it",
 			l.Pin.Version, l.Pin.Rulebook, l.PinPath, release.MadeFirst, project.InitLine)
 	case RefusedRelease(err):
-		return refusedOver(err, holdHint(sourceOf(l.Pin, l.PinPath)), "%v", err)
+		return refusedOver(err, advise(holdHint(sourceOf(l.Pin, l.PinPath))), "%v", err)
 	}
 	return noLock
 }
@@ -77,7 +77,7 @@ func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, 
 // olderTarget is the stop of a target older than the release the lock in file
 // holds.
 func olderTarget(l project.Loaded, to string, how howChosen, from, file string) error {
-	return refusedUpgrade(statusLine, "release %s of %s, %s, is older than %s, which %s holds: an upgrade moves a project forward", to, l.Pin.Rulebook, how, from, file)
+	return refusedUpgrade(toType(statusLine), "release %s of %s, %s, is older than %s, which %s holds: an upgrade moves a project forward", to, l.Pin.Rulebook, how, from, file)
 }
 
 // choose is the target: the installed build's version, the one given, the
@@ -94,11 +94,11 @@ func (r upgradeRead) choose(builds []installedBuild, src upgradeSource) (upgrade
 	case len(builds) > 0:
 		b := builds[0]
 		if r.given != "" && r.given != b.version {
-			return upgradeTarget{}, refusedUpgrade(install(r.given)+"leave the version out",
+			return upgradeTarget{}, refusedUpgrade(advise(install(r.given)+"leave the version out"),
 				"the command gives release %s, and release %s is installed at %s", r.given, b.version, b.at)
 		}
 		if r.given == "" && pin != from && pin != b.version {
-			return upgradeTarget{}, refusedUpgrade(install(pin)+"put "+r.l.PinPath+" back to release "+from,
+			return upgradeTarget{}, refusedUpgrade(advise(install(pin)+"put "+r.l.PinPath+" back to release "+from),
 				"%s names release %s, and release %s is installed at %s", r.l.PinPath, pin, b.version, b.at)
 		}
 		return upgradeTarget{version: b.version, how: howChosen{before: "installed at ", at: b.at}, installed: true}, nil
@@ -141,10 +141,10 @@ func (r upgradeRead) open(t upgradeTarget, src upgradeSource) error {
 		other += ", as " + n
 	}
 	if w, out := release.Listed(src.list, t.version); out {
-		return refusedUpgrade(other, "%s", withdrawnTarget(t.version, w.Date, t.how.String(), r.said.say(w.Reason)))
+		return refusedUpgrade(advise(other), "%s", withdrawnTarget(t.version, w.Date, t.how.String(), r.said.say(w.Reason)))
 	}
 	if !slices.Contains(src.versions, t.version) {
-		return refusedUpgrade(other, "the source of %s lists no release %s, %s", r.l.Pin.Rulebook, t.version, t.how)
+		return refusedUpgrade(advise(other), "the source of %s lists no release %s, %s", r.l.Pin.Rulebook, t.version, t.how)
 	}
 	if model.CompareVersions(t.version, r.lock.ReleaseVersion()) < 0 {
 		return olderTarget(r.l, t.version, t.how, r.lock.ReleaseVersion(), r.lockFile)
@@ -158,7 +158,7 @@ func (r upgradeRead) open(t upgradeTarget, src upgradeSource) error {
 // refused, for the project would be left between the two.
 func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer string) error {
 	if pin := r.l.Pin.Version; pin != t.version {
-		return refusedUpgrade("leave the version out, or put "+r.l.PinPath+" back to release "+t.version,
+		return refusedUpgrade(advise("leave the version out, or put "+r.l.PinPath+" back to release "+t.version),
 			"%s holds release %s, %s, and %s names release %s", r.lockFile, t.version, t.how, r.l.PinPath, pin)
 	}
 	if err := r.heldBuilds(builds, t.version, r.lock.Files, theLock); err != nil {
@@ -194,7 +194,7 @@ func (r upgradeRead) heldBuilds(builds []installedBuild, version string, files [
 	if len(wrong) == 0 {
 		return nil
 	}
-	return refusedUpgrade("install release "+version+" again with the project's package manager, and change no installed file by hand", "%s", strings.Join(wrong, "; "))
+	return refusedUpgrade(advise("install release "+version+" again with the project's package manager, and change no installed file by hand"), "%s", strings.Join(wrong, "; "))
 }
 
 // givenHeld refuses a content hash given on the command that is not the one
@@ -203,7 +203,7 @@ func (r upgradeRead) givenHeld(version, hash, file string) error {
 	if r.givenHash == "" || r.givenHash == hash {
 		return nil
 	}
-	return refusedUpgrade("leave "+contentHashFlag+" out: "+file+" holds the release already",
+	return refusedUpgrade(advise("leave "+contentHashFlag+" out: "+file+" holds the release already"),
 		"the command gives the content hash %s, and %s holds release %s to %s: one release has one fingerprint", release.Shown(r.said.say(r.givenHash)), file, version, hash)
 }
 
@@ -229,7 +229,7 @@ func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []insta
 		return pinnedRelease{}, err
 	}
 	if id := got.book.Identity; id.Name != pin.rulebook || id.Version != t.version {
-		return pinnedRelease{}, refusedUpgrade(hint, "what the source gives as release %s of %s is the rulebook %s %s", t.version, pin.rulebook, id.Name, id.Version)
+		return pinnedRelease{}, refusedUpgrade(advise(hint), "what the source gives as release %s of %s is the rulebook %s %s", t.version, pin.rulebook, id.Name, id.Version)
 	}
 	files := make([]model.LockFile, 0, len(got.held.List.Files))
 	for _, f := range got.held.List.Files {
@@ -248,14 +248,14 @@ func (r upgradeRead) changelog(to pinnedRelease) (*model.Changelog, error) {
 	}
 	data, err := listedFile(r.p.Tree, to.held, FolderChangelog, "what it asks of a project is not known")
 	if err != nil {
-		return nil, refusedOver(err, "gragas upgrade", "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
+		return nil, refusedOver(err, toType("gragas upgrade"), "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
 	}
 	log, err := contract.ReadChangelog(data, contract.Schemas{Check: r.ask.Releases.Contracts, Files: r.p.Assets})
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {
-		return nil, notReadyUpgrade("install a gragas that reads this release "+againLine, "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
+		return nil, notReadyUpgrade(advise("install a gragas that reads this release "+againLine), "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
 	}
 	if err != nil {
-		return nil, refusedUpgrade(r.maintainer("to mend release "+to.pin.version), "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
+		return nil, refusedUpgrade(advise(r.maintainer("to mend release "+to.pin.version)), "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
 	}
 	return &log, nil
 }

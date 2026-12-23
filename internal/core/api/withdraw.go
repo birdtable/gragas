@@ -89,7 +89,10 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.WithdrawRelease, names *format.Names) (withdrawing, error) {
 	asked := names.Mask(req.Release)
 	if err := release.Reason(req.Reason); err != nil {
-		line := "gragas withdraw " + asked + ` --reason "<one sentence>"`
+		line := "gragas withdraw " + req.Release + ` --reason "<one sentence>"`
+		if losesWord(line, names.Mask) {
+			line = "gragas withdraw --help" // a person would type the mask
+		}
 		return withdrawing{}, &release.Refusal{Msg: saidSentence(err.Error(), names.Mask), Hint: line, Word: model.Usage}
 	}
 	l, err := loadWritten(ctx, p, ask.Root, names)
@@ -117,7 +120,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	case err == nil:
 		w.exists = true
 		if w.list, err = release.ParseWithdrawn(w.data); err != nil {
-			return withdrawing{}, &release.Refusal{Msg: listRefused(err, names.Mask), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again"}
+			return withdrawing{}, &release.Refusal{Msg: listRefused(err, names.Mask), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again", Advice: true}
 		}
 	}
 	if err != nil {

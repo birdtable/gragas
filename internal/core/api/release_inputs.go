@@ -33,7 +33,7 @@ func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, c
 		if !ok {
 			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the rule map toward %s is made toward a rulebook that is not held: rulebook.yaml pins no parent or import of that name", m.Toward),
-				Hint: "pin " + m.Toward + " in rulebook.yaml, as the parent or as an import, with its version, source and content_hash",
+				Hint: "pin " + m.Toward + " in rulebook.yaml, as the parent or as an import, with its version, source and content_hash", Advice: true,
 			}
 		}
 		r, err := readPinned(ctx, p, rs, pin)
@@ -44,7 +44,7 @@ func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, c
 		if held.Identity.Name != m.Toward {
 			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the release pinned for the rule map toward %s is the rulebook %s", m.Toward, held.Identity.Name),
-				Hint: "hold " + pin.field + " to the content hash of " + m.Toward + " " + pin.version,
+				Hint: "hold " + pin.field + " to the content hash of " + m.Toward + " " + pin.version, Advice: true,
 			}
 		}
 		out = append(out, release.Toward{Book: held, Compare: cmp})

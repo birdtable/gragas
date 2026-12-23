@@ -23,7 +23,7 @@ func (ua UpgradeAsk) notByInit(err error) error {
 	stop, stopped := errors.AsType[*upgradeStop](err)
 	none, missing := errors.AsType[*project.NotReady](err)
 	if old || stopped && stop.hint == project.InitLine || missing && none.Next == project.InitLine {
-		return notReadyUpgrade("gragas validate", "%s", InRulebook)
+		return notReadyUpgrade(toType("gragas validate"), "%s", InRulebook)
 	}
 	return err
 }

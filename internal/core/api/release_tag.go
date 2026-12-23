@@ -68,7 +68,7 @@ const tagHint = "gragas release --apply writes a release folder; tag the folder 
 func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, error) {
 	folder, name, err := typedFolder(p.Tree, ask.Folder)
 	if errors.Is(err, fs.ErrNotExist) {
-		return TagPlan{}, &release.Refusal{Msg: fmt.Sprintf("there is no folder %s to tag", name), Hint: tagHint}
+		return TagPlan{}, &release.Refusal{Msg: fmt.Sprintf("there is no folder %s to tag", name), Hint: tagHint, Advice: true}
 	}
 	if err != nil {
 		return TagPlan{}, fmt.Errorf("open the release folder: %w", err)
@@ -148,12 +148,12 @@ func tagRefusal(err error) error {
 	if r, ok := errors.AsType[*release.Refused](err); ok {
 		r = refusedSaid(r, loginsSaid)
 		if r.Cause == release.FileChanged {
-			return &release.Refusal{Msg: r.Msg, Hint: "run this again when nothing writes to the folder"}
+			return &release.Refusal{Msg: r.Msg, Hint: "run this again when nothing writes to the folder", Advice: true}
 		}
-		return &release.Refusal{Msg: "the folder is not a release: " + r.Msg, Hint: tagHint}
+		return &release.Refusal{Msg: "the folder is not a release: " + r.Msg, Hint: tagHint, Advice: true}
 	}
 	if r, ok := errors.AsType[*release.NotReady](err); ok {
-		return &release.Refusal{Word: model.NotReady, Msg: r.Msg, Hint: "update gragas to one that reads contract " + r.Theirs}
+		return &release.Refusal{Word: model.NotReady, Msg: r.Msg, Hint: "update gragas to one that reads contract " + r.Theirs, Advice: true}
 	}
 	return fmt.Errorf("read the release folder: %w", err)
 }

@@ -33,8 +33,8 @@ func (w Waived) Unchanged() bool { return w.Already }
 // not what the waivers file holds, or a rule the release does not hold.
 type WaiveRefused struct{ askRefused }
 
-func waiveRefused(field bool, hint said, format string, args ...any) error {
-	return &WaiveRefused{refusedAsk(field, hint, said{format, args})}
+func waiveRefused(field bool, hint wayOn, format string, args ...any) error {
+	return &WaiveRefused{refusedAsk("gragas waive", field, hint, said{format, args})}
 }
 
 // The most bytes a field of one line may hold.
@@ -64,7 +64,7 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 	}
 	rule, ok := ruleNamed(rules, req.Rule)
 	if !ok {
-		return Waived{}, waiveRefused(false, said{"gragas explain %s", []any{req.Rule}},
+		return Waived{}, waiveRefused(false, toType("gragas explain %s", req.Rule),
 			"no rule of the release the lock names has the id or alias %s", req.Rule)
 	}
 	for _, x := range w.Waivers {
@@ -95,7 +95,7 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 // before the project is.
 func WaiveFields(req model.WaiveRule, today string) error {
 	refuse := func(format string, args ...any) error {
-		return waiveRefused(true, said{format: WaiveLine}, format, args...)
+		return waiveRefused(true, toType(WaiveLine), format, args...)
 	}
 	switch {
 	case strings.TrimSpace(req.Rule) == "":
@@ -165,7 +165,7 @@ func ruleNamed(rules []model.Rule, name string) (model.Rule, bool) {
 // counting closed and orphaned waivers too; w-1 in a file with none. An id of
 // another form is not counted, and the id made is never one w holds.
 func nextWaiverID(w model.Waivers) (string, error) {
-	byHand := said{format: "edit the waivers file by hand"}
+	byHand := advise("edit the waivers file by hand")
 	high := 0
 	held := map[string]bool{}
 	for _, x := range w.Waivers {

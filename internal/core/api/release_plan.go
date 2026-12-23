@@ -196,7 +196,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 // refused one, writes nothing and is refused.
 func WriteRelease(ctx context.Context, p port.Ports, out string, plan ReleasePlan) error {
 	if plan.Nothing || len(plan.Refused) > 0 || plan.Fingerprint == "" {
-		return &release.Refusal{Msg: "the plan has no release folder to write", Hint: "make a plan that is not refused, with a change since the previous release"}
+		return &release.Refusal{Msg: "the plan has no release folder to write", Hint: "make a plan that is not refused, with a change since the previous release", Advice: true}
 	}
 	return writeFolder(ctx, p, out, plan.Version, plan.Files, plan.Fingerprint)
 }

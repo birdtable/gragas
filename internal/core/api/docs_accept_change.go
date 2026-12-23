@@ -70,7 +70,7 @@ func DocsAccept(ctx context.Context, p port.Ports, ask model.ChangeAsk, req mode
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			made, err := readAcceptance(ctx, p, docs)
 			if err != nil {
-				return model.Plan{}, &apply.RefusedError{Reason: err.Error(), Hint: "run the command again"}
+				return model.Plan{}, &apply.RefusedError{Reason: err.Error(), Hint: "run the command again", Advice: true}
 			}
 			cur = made
 			if data, err = made.manifest(who, at); err != nil {
