@@ -32,12 +32,13 @@ type Placement struct {
 	Good, Bad []model.File
 }
 
-// Place puts the pair at the representative path binding declares, inside a
-// scratch folder the caller makes: the good example in Good, the bad one in
-// Bad, and every config file at its own path beside it, so a path-scoped
-// config reaches the example. A side that is a tree has each of its files
-// placed below that path, which is then a folder. A binding with no declared
-// path places nothing and is not run, no pair path. It is a pure function: it
+// Place puts the pair inside a scratch folder the caller makes: the good
+// example in Good, the bad one in Bad, and every config file at its own path
+// beside it, so a path-scoped config reaches the example. A side that is one
+// file lies at the path binding declares. A side that is a tree is the
+// project's root: each of its files lies at its own path, and the declared
+// path, a file or a folder, says where the finding has to be. A binding with
+// no declared path places nothing and is not run, no pair path. It is a pure function: it
 // makes no folder and reads no file, and the pair's bytes are placed and never
 // executed here. A plant marker in an example, @@plant:PART|PART@@, is placed
 // as its parts joined: the joined bytes are in the placed copy alone, never in
@@ -88,14 +89,14 @@ func mirrorOf(config []model.File) ([]model.File, error) {
 	return slices.Clone(config), nil
 }
 
-// beside is the files of one side of a pair placed at at, a file or a tree,
-// and the config files, sorted by path.
+// beside is the files of one side of a pair, a file placed at at or a tree
+// placed at the root, and the config files, sorted by path.
 func beside(mirror []model.File, at string, e Example) ([]model.File, error) {
 	of := []model.File{{Path: at, Data: e.Data}}
 	if len(e.Files) > 0 {
 		of = make([]model.File, len(e.Files))
 		for i, f := range e.Files {
-			of[i] = model.File{Path: at + "/" + f.Path, Data: f.Data}
+			of[i] = model.File{Path: f.Path, Data: f.Data}
 		}
 	}
 	files := slices.Clone(mirror)

@@ -32,7 +32,8 @@ const MostTreeFiles = 64
 // extension, which is the pair's language to the tool that reads it. A side
 // that is a tree is the folder good/ or bad/: Name is "good" or "bad", Data is
 // nil and Files are its files, by their paths inside it, sorted. A tree is for
-// an entry that needs more than one file to fire.
+// an entry that needs more than one file to fire, and it is placed as the
+// project's root.
 type Example struct {
 	Name  string
 	Data  []byte

@@ -11,9 +11,9 @@ import (
 // finding of the binding's key at the placed path and the good one draws none.
 // Only a finding's key and path decide: its message, URL and column are never
 // read, so a tool's text cannot say pass. A finding at another path is another
-// file's and counts for nothing. For a pair of trees the placed path is their
-// folder, and a finding at any file below it is the example's. A side that hit
-// a limit is not run, limit hit.
+// file's and counts for nothing. For a pair of trees the declared path may be
+// a folder, and a finding at any file below it counts; one at another file of
+// the tree does not. A side that hit a limit is not run, limit hit.
 func judge(b model.Binding, tree bool, good, bad []found, limit model.Reason) verdict {
 	if limit != "" {
 		return verdict{truth: model.TruthNotRun, reason: limit}
