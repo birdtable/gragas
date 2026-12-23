@@ -37,12 +37,7 @@ func (s *session) errorHandler(tree *cobra.Command, args []string) func(io.Write
 func usageMessage(tree *cobra.Command, args []string, err error) (lines []string, next string) {
 	msg := strings.TrimSpace(strings.SplitN(err.Error(), "\n", 2)[0])
 	c, _, ferr := tree.Find(args)
-	if why := coreapi.AddressRepeated(args); why != "" {
-		msg = why // cobra's text repeats the word it did not take
-	}
-	if coreapi.HoldsLogin(msg) || coreapi.BareLogin(msg) || quotesALogin(msg, args, err) {
-		msg = unrepeated(err) // and a login may stand after other text of it
-	}
+	msg = leftOut(msg, args, err)
 	switch {
 	case strings.HasPrefix(msg, "unknown command"):
 		if len(args) > 0 {
@@ -61,6 +56,18 @@ func usageMessage(tree *cobra.Command, args []string, err error) (lines []string
 		return seeLine(msg, c.CommandPath()+" --help")
 	}
 	return seeLine(msg, "gragas --help")
+}
+
+// leftOut is msg, a text that says words of args back, or what is said in its
+// place when one of them is an address that may hold a login.
+func leftOut(msg string, args []string, err error) string {
+	if why := coreapi.AddressRepeated(args); why != "" {
+		msg = why // cobra's text repeats the word it did not take
+	}
+	if coreapi.HoldsLogin(msg) || coreapi.BareLogin(msg) || quotesALogin(msg, args, err) {
+		msg = unrepeated(err) // and a login may stand after other text of it
+	}
+	return msg
 }
 
 // quotesALogin says whether msg quotes a typed word that holds a login: quoting

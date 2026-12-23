@@ -73,3 +73,29 @@ func TestHelpStaysAsItWasWhereNothingIsToHide(t *testing.T) {
 		t.Errorf("a command's help differs under a list:\n%s%s\nwant\n%s%s", listedOut, listedDiag, out, diag)
 	}
 }
+
+// TestHelpOfACommandSaysNothingOfAListedWordAfterIt: a word after a command is
+// not said at all, on screen or under --json.
+//
+// Risk: a private name on a screen or in a log.
+func TestHelpOfACommandSaysNothingOfAListedWordAfterIt(t *testing.T) {
+	t.Parallel()
+	for _, words := range [][]string{{"explain", "zorbquux"}, {"explain", "zorbquux", "--json"}} {
+		code, out, diag := helpSaid(t, "zorbquux", words...)
+		if said := out + diag; code != 0 || !strings.Contains(said, "standing and marks") || strings.Contains(said, "zorbquux") {
+			t.Errorf("%v: exit %d, want explain's help and no name:\n%s", words, code, said)
+		}
+	}
+}
+
+// TestHelpOfAHiddenWordStillWantsAFlagsValue: the word said in place of a
+// listed name is not taken as the value of a flag that stands after it.
+//
+// Risk: a command line with a value missing that ends well.
+func TestHelpOfAHiddenWordStillWantsAFlagsValue(t *testing.T) {
+	t.Parallel()
+	code, out, diag := helpSaid(t, "zorbquux", "zorbquux", "--config")
+	if said := out + diag; code != 2 || !strings.Contains(said, "--config") || strings.Contains(said, "zorbquux") {
+		t.Errorf("exit %d, want the missing value said and no name:\n%s", code, said)
+	}
+}

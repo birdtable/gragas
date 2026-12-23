@@ -108,11 +108,12 @@ func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args 
 	}
 }
 
-// helpWordsSaid is args with what help will say back held to the names list:
-// words that are no command and no topic are printed by the help command, so
-// they are given to it as one word with each listed name hidden. Words that
-// are a command or a topic, and words no line of the list holds, stay. Under a
-// list that cannot be read the words are not said.
+// helpWordsSaid is args with what help will say back held to what may be said:
+// words that are no command are printed by the help command, so they are given
+// to it as one word, in the first one's place. An address that may hold a login
+// is left out by the rule of a usage error, and each listed name is hidden.
+// Words that are a command, and words with nothing to hide, stay. Under a list
+// that cannot be read the words are not said.
 func (s *session) helpWordsSaid(tree *cobra.Command, args []string) []string {
 	at := positionalAt(tree, args)
 	if len(at) < 2 || args[at[0]] != "help" {
@@ -122,21 +123,28 @@ func (s *session) helpWordsSaid(tree *cobra.Command, args []string) []string {
 	for _, i := range at[1:] {
 		words = append(words, args[i])
 	}
-	if _, _, err := tree.Find(words); err == nil {
+	_, _, err := tree.Find(words)
+	if err == nil {
 		return args
 	}
 	joined := strings.Join(words, " ")
-	said := coreapi.HideLines(s.p.World.Owned, s.p.Config.NamesFile, []string{joined})[0]
+	said := leftOut(joined, words, err)
+	if said == joined {
+		said = coreapi.HideLines(s.p.World.Owned, s.p.Config.NamesFile, []string{joined})[0]
+	}
 	if said == joined {
 		return args
 	}
 	var out []string
 	for i, a := range args {
-		if !slices.Contains(at[1:], i) {
+		switch {
+		case i == at[1]:
+			out = append(out, said)
+		case !slices.Contains(at[2:], i):
 			out = append(out, a)
 		}
 	}
-	return append(out, said)
+	return out
 }
 
 // helpAsJSON answers a help request under --json: the document on standard
