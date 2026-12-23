@@ -60,11 +60,15 @@ type planRun struct {
 
 // plan runs pr's change through the form of internal/cli/run and returns the
 // exit code. A names list that cannot be read ends the run not ready before
-// the plan is made, given --apply too: no plan could be drawn under it.
+// the plan is made, given --apply too: no plan could be drawn under it. So does a
+// line said before the plan that was withheld: nothing is written after it.
 func (s *session) plan(ctx context.Context, pr planRun) int {
 	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
 	if unread != nil {
 		return s.end(ending{word: model.NotReady, what: unread.Error()})
+	}
+	if s.cutBy != nil {
+		return s.end(ending{word: model.NotReady, what: notWhole + s.cutBy.Error()})
 	}
 	hidden, why := s.hides(pr.argv, pr.next)
 	if why != "" {

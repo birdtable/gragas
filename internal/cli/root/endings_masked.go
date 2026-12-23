@@ -10,10 +10,10 @@ import (
 
 // masked is e with every listed name hidden in what it says. It works on the
 // words as they are made, since Reason takes an inner error out of a masked
-// one. A list that cannot be read is said alone, and after a write with that
-// the change may have been made. Where the settings did not take the list's
-// path there is no list, and their refusal of it, which names the variable and
-// holds no part of the path, is what is said.
+// one. A list that cannot be read is said alone, and, once a write may have
+// begun, with that the change may have been made. Where the settings did not
+// take the list's path there is no list, and their refusal of it, which names
+// the variable and holds no part of the path, is what is said.
 func (s *session) masked(e ending) ending {
 	s.unhidden()
 	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
@@ -21,7 +21,7 @@ func (s *session) masked(e ending) ending {
 		switch refusal := config.NamesPathRefusal(s.p.Config.NamesFile); refusal {
 		case "":
 			what := err.Error()
-			if s.applied && !s.json {
+			if s.applied && !s.unwritten && !s.json {
 				what += "; the change may have been made: the run's record says what was"
 			}
 			return ending{word: e.word, what: what}

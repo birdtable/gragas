@@ -42,7 +42,7 @@ func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, r
 // block here is no fault of init. It asks nothing and writes no setting.
 func (s *session) sayBlock(ctx context.Context, behind []string) {
 	c := s.p.Config
-	if s.json || len(behind) == 0 || c.Settings.SandboxSet || c.SettingsFile == "" || s.p.World.Sandbox.Works(ctx) != nil {
+	if s.json || s.cutBy != nil || len(behind) == 0 || c.Settings.SandboxSet || c.SettingsFile == "" || s.p.World.Sandbox.Works(ctx) != nil {
 		return
 	}
 	s.sayReport(blockLine(behind, c.SettingsFile))
@@ -66,9 +66,7 @@ func blockLine(behind []string, file string) string {
 func (s *session) sayProjectWiring(w model.ProjectWiring) {
 	w = coreapi.SaidWiring(s.p.World.Owned, s.p.Config.NamesFile, w)
 	s.data = w
-	for _, l := range wiringBlock(w) {
-		s.sayReport(l)
-	}
+	s.sayReport(wiringBlock(w)...)
 }
 
 // wiringBlock is the lines said for w: a head, then per wiring line its

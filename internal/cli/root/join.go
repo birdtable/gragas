@@ -28,7 +28,10 @@ type kitSession struct{ s *session }
 
 var _ kit.Session = kitSession{}
 
-func (k kitSession) Say(line string)     { k.s.sayReport(line) }
+// Say says a line of the command's report, and none once one was withheld:
+// what is on the screen is then a beginning, never a report with a gap.
+func (k kitSession) Say(line string) { k.s.sayReport(line) }
+
 func (k kitSession) JSON() bool          { return k.s.json }
 func (k kitSession) Document(v any)      { k.s.document(v) }
 func (k kitSession) SARIF() bool         { return k.s.sarif }

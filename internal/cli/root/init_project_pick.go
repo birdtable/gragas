@@ -38,8 +38,13 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 	if len(got.Layers) == 0 {
 		return s.askPartList(ctx, cmd, typed)
 	}
-	for _, line := range pickerLines(got.Layers) {
-		s.sayReport(line)
+	// a number picks a part of a list that was shown: where it is withheld, the
+	// parts are asked for by name, and nothing is missing from the run's report
+	before := s.cutBy
+	if !s.sayReport(pickerLines(got.Layers)...) {
+		s.warn("the parts are not listed: %v", s.cutBy)
+		s.cutBy = before
+		return s.askPartList(ctx, cmd, typed)
 	}
 	for {
 		answer, ok := s.askFor(ctx, cmd, "The numbers of the parts to follow, comma separated; an empty answer keeps the ticked ones", "--parts")
