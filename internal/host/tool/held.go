@@ -444,13 +444,23 @@ func linkedReal(sc model.Scratch) map[string]string {
 		if p == "" {
 			continue
 		}
-		at, err := confine.Resolve(filepath.FromSlash(p))
+		at, err := realPath(p)
 		if err != nil {
 			at = ""
 		}
 		real[p] = at
 	}
 	return real
+}
+
+// realPath is the path p leads to, in either slash form, with every link
+// followed.
+func realPath(p string) (string, error) {
+	at, err := confine.Resolve(filepath.FromSlash(p))
+	if err != nil {
+		return "", fmt.Errorf("its real path: %w", err)
+	}
+	return at, nil
 }
 
 // stillLinked is the real path of each linked folder of paths, the one it had
@@ -462,7 +472,7 @@ func (b *bound) stillLinked(name string, paths []string) ([]string, error) {
 		if p == "" {
 			continue
 		}
-		at, err := confine.Resolve(filepath.FromSlash(p))
+		at, err := realPath(p)
 		if err != nil || at != b.linked[p] {
 			return nil, refused(name+" asks for the sandboxed level, and the linked folder "+hosttrust.Quote(p)+" no longer has the real path it had when the runner was bound",
 				"run the command again")
@@ -554,16 +564,23 @@ func (t *Tool) StartCheck(ctx context.Context, dir string) (err error) {
 		return notPassed("its listener on this machine's loopback could not be opened", err)
 	}
 	defer func() { err = errors.Join(err, closed("its listener", ln.close())) }()
-	hold := &holding{rw: []string{filepath.Clean(filepath.FromSlash(dir))}, ro: []string{filepath.Dir(real)}}
+	at, err := standing("its folder", dir)
+	if err != nil {
+		return notPassed("the folder it runs in could not be read", err)
+	}
+	hold := &holding{rw: []string{at.path}, ro: []string{filepath.Dir(real)}}
 	file, remove, err := outsideFile(t.cfg.Mounts, slices.Concat(hold.rw, hold.ro))
 	if err != nil {
 		return notPassed("its file outside every granted folder could not be made", err)
 	}
 	defer func() { err = errors.Join(err, closed("its file's folder", remove())) }()
 	l := launch{name: "gragas's start check", shape: "probe", path: filepath.ToSlash(real), argv: []string{exit.ProbeWord, nonce, ln.addr(), file},
-		dir: filepath.ToSlash(dir), env: t.cfg.Path, wait: probeWait, max: 256}
+		dir: filepath.ToSlash(dir), env: t.cfg.Path, wait: probeWait, max: 256, stood: []stood{at}}
 	if err := t.probe(ctx, l, ln, exit.ProbeReached, 1); err != nil {
 		return notPassed("the control, gragas's own binary with no block, did not reach the listener and the file", err)
+	}
+	if t.leaver() != "" {
+		return notPassed("the control, gragas's own binary with no block", errors.New("it "+leftOrUnread+"; "+leftFix))
 	}
 	l.hold = hold
 	if err := t.probe(ctx, l, ln, exit.ProbeDenied, 0); err != nil {

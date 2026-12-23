@@ -45,6 +45,10 @@ type launch struct {
 	// homeCache is the folder the Home's cache is kept in between steps of
 	// the grant (proc.HomeEnvCache), "" for one fresh with the Home.
 	homeCache string
+	// stood is each folder of the run a program with no block could have
+	// written, as it was found: a held run is started only while they are those
+	// folders (stood.go).
+	stood []stood
 	// hold is the folders a run at the sandboxed level is held to behind
 	// go-proc's block, through the held child (held.go); nil is a run with
 	// no block.
@@ -76,6 +80,10 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	if err := makeHome(h); err != nil {
 		return model.Output{}, err
 	}
+	l, h, err := t.ready(l, h)
+	if err != nil {
+		return model.Output{}, err
+	}
 	env, err := t.env(l.env, h, l.cache, l.homeCache)
 	if err != nil {
 		return model.Output{}, err
@@ -102,6 +110,9 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	// The limits are set on the run as it starts, the held child's included,
 	// so they hold the tool once the child execs it behind the block.
 	c, judgedAfter, err := memoryHold(l, cmd)
+	if err == nil {
+		err = l.stillThere()
+	}
 	if err != nil {
 		return model.Output{}, errors.Join(err, w.close())
 	}
@@ -127,7 +138,7 @@ func (t *Tool) heldOutcome(ctx context.Context, l launch, w *wrapper, said strin
 	if said == HeldArmed || errors.Is(err, proc.ErrRefused) || ctx.Err() != nil || neverRan(err) {
 		return nil
 	}
-	t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Held: said})
+	t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Left: res.Left, Held: said})
 	return w.verdict(l, said, res)
 }
 
@@ -422,11 +433,15 @@ func peakMiB(res proc.Result) (int, string, bool) {
 	return int((res.Peak + 1<<20 - 1) >> 20), string(res.PeakKind), true
 }
 
-// record keeps one run's record.
+// record keeps one run's record, and the first that may have left a process
+// running by its tool's name, however the run ended (noneLeft).
 func (t *Tool) record(r Ran) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.ran = append(t.ran, r)
+	if r.Left && t.leftBy == "" {
+		t.leftBy = r.Tool
+	}
 }
 
 // env is the whole environment of a run: PATH, the run's own, and LANG,

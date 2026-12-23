@@ -268,6 +268,11 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		return "", err
 	}
 	l := launch{name: name, shape: shapeVersion, path: path, argv: argv, script: script != "", dir: filepath.ToSlash(dir), root: string(root), env: env, wait: cmp.Or(t.cfg.VersionWait, versionDeadline)}
+	own, err := standing("its folder", dir)
+	if err != nil {
+		return "", err
+	}
+	l.stood = []stood{own}
 	if t.cfg.Home == "" {
 		// The probe is given a Home of its own, made for this run and removed
 		// with it, as a step is: a program that needs one to start is found,
@@ -278,6 +283,11 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		}
 		defer end()
 		l.home = filepath.ToSlash(home)
+		homed, err := standing("its Home", home)
+		if err != nil {
+			return "", err
+		}
+		l.stood = append(l.stood, homed)
 	}
 	if t.cfg.Block {
 		if l.hold, err = t.versionHolding(l, at); err != nil {

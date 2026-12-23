@@ -51,11 +51,11 @@ func probeModes() []string { return []string{"probe dials", "probe reads", "host
 // whether the mode is one it knows.
 func fakeAnswer(mode string) (string, bool) {
 	switch mode {
-	case "armed", "probe dials", "probe reads", "host refuses", "no nonce":
+	case "armed", "probe dials", "probe reads", "host refuses", "no nonce", "leaves":
 		return string(exit.HeldArmed), true
 	case "no block":
 		return string(exit.HeldNoBlock), true
-	case "not started", "lies":
+	case "not started", "lies", "not started, leaves":
 		return string(exit.HeldNotStarted), true
 	case "empty":
 		return "", true
@@ -78,6 +78,8 @@ func heldChild() (code int, ok bool) {
 		return fakeProbe(os.Args[2:]), true
 	case exit.HeldWord:
 		return fakeChild(os.Args[2:]), true
+	case leaveWord:
+		return leave(), true
 	}
 	return 0, false
 }
@@ -122,6 +124,9 @@ func fakeChild(args []string) int {
 		fmt.Fprintln(os.Stderr, "fake held child:", err)
 		return exit.Failed
 	}
+	if strings.HasSuffix(mode, "leaves") && leave() != exit.Done {
+		return exit.Failed
+	}
 	switch {
 	case answer == string(exit.HeldArmed):
 		// The exec, as near as a test comes without the block: the tool with
@@ -163,6 +168,9 @@ func fakeProbe(args []string) int {
 	}
 	if mode == "no nonce" {
 		nonce = strings.Repeat("0", len(nonce))
+	}
+	if mode == "leaves" && os.Getenv(fakeBlocked) == "" && leave() != exit.Done {
+		return exit.Failed
 	}
 	dial, read := exit.ProbeDenied, exit.ProbeDenied
 	switch blocked := os.Getenv(fakeBlocked) != ""; {

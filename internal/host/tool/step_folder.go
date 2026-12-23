@@ -8,11 +8,24 @@ import (
 	"path/filepath"
 
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // The scratch folder is named by a path, and what stands at a name can change
 // between two steps. So Bind keeps the identity of the folder it found there,
 // and every step reaches the folder through a root that is held to it.
+
+// scratchStood is the scratch folder of sc, whose identity is folder, and the
+// made folder it is a folder of. One that does not resolve is kept with no real
+// path, which no held step is given.
+func scratchStood(sc model.Scratch, folder fs.FileInfo) []stood {
+	at := found("the scratch folder", sc.Dir)
+	at.info = folder
+	if sc.Made == "" {
+		return []stood{at}
+	}
+	return []stood{at, found("the made folder", sc.Made)}
+}
 
 // boundFolder opens the folder at dir, slash-separated, and answers its
 // identity, read from the open folder so that no later look at the name changes

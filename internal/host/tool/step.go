@@ -47,8 +47,11 @@ type bound struct {
 	folder fs.FileInfo
 	// linked is each linked folder's real path as Bind found it (linkedReal).
 	linked map[string]string
-	mu     sync.Mutex
-	found  map[string]model.Found
+	// stood is the scratch folder, and the made folder it is a folder of, as
+	// Bind found them.
+	stood []stood
+	mu    sync.Mutex
+	found map[string]model.Found
 }
 
 // Bind is the runner of the steps of one read under s (port.Steps). A scope
@@ -85,7 +88,7 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 	if err := root.Close(); err != nil {
 		return nil, fmt.Errorf("the scratch folder %s: %w", hosttrust.Quote(s.Scratch.Dir), err)
 	}
-	b := &bound{t: t, scope: s, folder: folder, linked: linkedReal(s.Scratch), found: map[string]model.Found{}}
+	b := &bound{t: t, scope: s, folder: folder, linked: linkedReal(s.Scratch), stood: scratchStood(s.Scratch, folder), found: map[string]model.Found{}}
 	f, err := b.program(ctx, 0, 0, s.Manifest.Tool)
 	if err != nil {
 		return nil, err
@@ -207,7 +210,8 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 		return plugin.Result{}, err
 	}
 	l := launch{name: r.Program, shape: shapeStep, path: f.Path, argv: argv, script: f.Script != "", dir: scratch.Dir, root: string(b.scope.Root),
-		env: in.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home}
+		env: in.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home,
+		stood: slices.Concat(b.stood, cache.stood)}
 	l.wait = min(l.wait, time.Duration(scratch.Seconds)*time.Second) // Bind held Seconds to 1 or more
 	end, err := b.housed(&l, f, level)
 	defer end()
@@ -246,6 +250,11 @@ func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func()
 			return end, herr
 		}
 		end, l.home = ended, filepath.ToSlash(home)
+		at, err := standing("the step's Home", home)
+		if err != nil {
+			return end, err
+		}
+		l.stood = append(l.stood, at)
 	}
 	if level == plugin.LevelSandboxed {
 		linked, err := b.stillLinked(l.name, append([]string{b.scope.Scratch.Linked}, b.scope.Scratch.LinkedAbove...))
