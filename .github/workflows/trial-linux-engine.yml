@@ -1,0 +1,61 @@
+# A throwaway: release-build.sh's engine part in go-release's engine image, on both Linux systems, as
+# birdtable/ci's go-lib/release-container.sh runs it. Nothing is published and no secret is read. Its
+# branch is never merged.
+name: trial-linux-engine
+
+on:
+  push:
+    branches: ['trial/linux-engine']
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux_amd64, os: ubuntu-22.04 }
+          - { target: linux_arm64, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: engine, in engine-image
+        shell: bash
+        env:
+          ENGINE_IMAGE: buildpack-deps:jammy@sha256:7b731556cb32e12f5fb5b1a312c7c7b98f5adeb869a37800d7a89623164f6a18
+          TARGET: ${{ matrix.target }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          VERSION="0.0.0-dry.${SHA:0:7}"
+          DRY_RUN=1
+          export VERSION DRY_RUN
+          goroot=$(go env GOROOT)
+          modcache=$(go env GOMODCACHE)
+          mkdir -p "$modcache"
+          inner='
+          set -euo pipefail
+          mkdir -p "$HOME" "$GOCACHE"
+          chown "$RUN_AS" "$HOME" "$GOCACHE"
+          exec setpriv --reuid="${RUN_AS%:*}" --regid="${RUN_AS#*:}" --clear-groups bash -euo pipefail -c "bash .github/scripts/release-build.sh engine"
+          '
+          docker run --rm \
+            -v "$PWD:$PWD" -w "$PWD" \
+            -v "$goroot:$goroot:ro" \
+            -v "$modcache:$modcache" \
+            -e TARGET -e VERSION -e DRY_RUN -e CGO_ENABLED=1 -e "RUN_AS=$(id -u):$(id -g)" \
+            -e HOME=/tmp/engine-home -e GOCACHE=/tmp/engine-gocache -e "GOMODCACHE=$modcache" \
+            -e GOTOOLCHAIN=local -e "GOROOT=$goroot" \
+            -e "PATH=$goroot/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+            "$ENGINE_IMAGE" bash -c "$inner"
