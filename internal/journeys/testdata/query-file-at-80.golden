@@ -1,0 +1,12 @@
+$ gragas query --file-at tool_input.file_path --hook
+--- exit 0
+--- stdout
+(no scope) (1, per file): rules with no scope, which apply wherever their part is
+  go.errors.2  Name errors.
+command (1, per package): a command
+  needs: kind.cli
+  go.errors.1  Wrap errors.
+1 proposed rule not shown: ask with --all
+
+  done       2 rules in 2 groups
+--- stderr
