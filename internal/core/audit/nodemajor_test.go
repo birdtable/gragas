@@ -64,10 +64,10 @@ func TestNodeMajorNamesWhatItDoesNotRead(t *testing.T) {
 		"      - uses: actions/setup-node@v4\n        with:\n          node-version-file: .tool-versions\n"
 	for _, c := range []struct{ name, path, text, want string }{
 		{"lts", ".nvmrc", "lts/*\n", ".nvmrc"},
-		{"matrix", ".github/workflows/ci.yml", matrix, "matrix.node"},
-		{"version file", ".github/workflows/ci.yml", matrix, ".tool-versions"},
+		{"matrix", ".github/workflows/ci.yml", matrix, "node-version names no major"},
+		{"version file", ".github/workflows/ci.yml", matrix, "a file of another name"},
 		{"arg image", "Dockerfile", "ARG V=20\nFROM node:${V}\n", "Dockerfile"},
-		{"types latest", "package.json", `{"devDependencies": {"@types/node": "latest"}}`, "latest"},
+		{"types latest", "package.json", `{"devDependencies": {"@types/node": "latest"}}`, "@types/node names no major"},
 		{"not json", "package.json", "{", "package.json"},
 	} {
 		got, why := nodeRun("-/.nvmrc", "22\n", "-/.node-version", "22\n", c.path, c.text)
@@ -103,5 +103,43 @@ func TestNodeMajorReadsTabsAndBounds(t *testing.T) {
 	got, _ = nodeRun(".nvmrc", "22\n", "package.json", `{"engines": {"node": ">22"}}`)
 	if len(got) != 1 {
 		t.Errorf(">22 with 22: found %q, want one", got)
+	}
+}
+
+func TestNodeMajorReadsImageNames(t *testing.T) {
+	t.Parallel()
+	got, why := nodeRun(".nvmrc", "22\n", "Dockerfile", "FROM registry.example:5000/library/node:20\nFROM golang:${V}\n")
+	if len(got) != 1 || why != "" {
+		t.Errorf("a registry with a port: found %q, rows %q, want one finding and no row", got, why)
+	}
+	for name, from := range map[string]string{
+		"another folder": "FROM mirror.example/node:20\n",
+		"continued":      "FROM --platform=linux/amd64 \\\n  node:20\n",
+	} {
+		got, why := nodeRun(".nvmrc", "22\n", ".node-version", "22\n", "Dockerfile", from)
+		if len(got) != 0 || !strings.Contains(why, "Dockerfile:1") {
+			t.Errorf("%s: found %q, rows %q, want a row", name, got, why)
+		}
+	}
+}
+
+func TestNodeMajorCapsAlternatives(t *testing.T) {
+	t.Parallel()
+	for n, read := range map[int]bool{64: true, 65: false} {
+		engines := strings.Repeat("20 || ", n-1) + "20"
+		got, why := nodeRun(".nvmrc", "22\n", ".node-version", "22\n", "package.json", `{"engines": {"node": "`+engines+`"}}`)
+		if (len(got) == 1) != read || strings.Contains(why, "alternatives") == read {
+			t.Errorf("%d alternatives: found %d, rows %q", n, len(got), why)
+		}
+	}
+}
+
+func TestNodeMajorCutsAReadValue(t *testing.T) {
+	t.Parallel()
+	fs, _ := audit.CheckNodeMajor(audit.RepoRules{audit.KeyNodeMajor: "x.y.1"}, []audit.NodeFile{
+		{Path: ".nvmrc", Text: "22\n"}, {Path: "package.json", Text: `{"engines": {"node": "20.0.0-` + strings.Repeat("a", 500) + `"}}`},
+	})
+	if len(fs) != 1 || len(fs[0].Missing) > 200 {
+		t.Errorf("findings = %+v, want one with its value cut", fs)
 	}
 }

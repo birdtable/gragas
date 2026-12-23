@@ -153,7 +153,10 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 		return out
 	}
 	if len(files) == 0 {
-		for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts} {
+		for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts, audit.KeyNodeMajor} {
+			if k == audit.KeyNodeMajor && !out.rules.Has(k) {
+				continue
+			}
 			out.row(k, "git answered an empty list of tracked files, so there is nothing to judge")
 		}
 		return out

@@ -67,13 +67,30 @@ type nodeRead struct {
 
 // declare takes the text what of a declaration, as a range of versions.
 func (r *nodeRead) declare(file string, line int, what, text string) {
+	if strings.Count(text, "||") >= maxAlternatives {
+		r.skip(file, line, fmt.Sprintf("%s holds more than %d alternatives and is not read", what, maxAlternatives))
+		return
+	}
 	spans, ok := nodeSpans(text)
 	if !ok {
-		r.skip(file, line, what+" "+strconv.Quote(text)+" names no major that can be read")
+		r.skip(file, line, what+" names no major that can be read")
 		return
+	}
+	if len(text) > maxQuoted {
+		text = strings.ToValidUTF8(text[:maxQuoted], "") + "..."
 	}
 	r.said = append(r.said, nodeSaid{path: file, line: line, what: what + " " + strconv.Quote(text), spans: spans})
 }
+
+const (
+	// maxAlternatives bounds the "||" parts of one range, and maxRanges the
+	// different ranges compared, so a file cannot make the comparison long.
+	maxAlternatives = 64
+	maxRanges       = 256
+	// maxQuoted bounds what a line repeats of a value that was read. A value
+	// that was not read is never repeated: it may be a login.
+	maxQuoted = 60
+)
 
 func (r *nodeRead) skip(file string, line int, why string) {
 	r.unread = append(r.unread, fmt.Sprintf("%s:%d: %s", file, line, why))
@@ -90,15 +107,12 @@ func CheckNodeMajor(rules RepoRules, files []NodeFile) ([]Finding, []NotChecked)
 	for _, f := range files {
 		r.file(f)
 	}
-	var out []Finding
-	for i, d := range r.said {
-		if j := slices.IndexFunc(r.said[:i], func(e nodeSaid) bool { return !d.agrees(e) }); j >= 0 {
-			e := r.said[j]
-			out = append(out, found(rules, KeyNodeMajor, d.path, d.line,
-				fmt.Sprintf("%s and %s of %s:%d hold no Node major in common", d.what, e.what, e.path, e.line)))
-		}
-	}
+	out, over := r.compare(rules)
 	var rows []NotChecked
+	if over {
+		rows = append(rows, Unjudged(KeyNodeMajor, fmt.Sprintf(
+			"more than %d different ranges of Node majors are declared; those after them were not compared", maxRanges)))
+	}
 	for _, why := range r.unread {
 		rows = append(rows, Unjudged(KeyNodeMajor, why))
 	}
@@ -107,6 +121,30 @@ func CheckNodeMajor(rules RepoRules, files []NodeFile) ([]Finding, []NotChecked)
 			"fewer than two declarations of a Node version were read (%d), so no two were compared; a host's deploy settings are not read", len(r.said))))
 	}
 	return sorted(out), rows
+}
+
+// compare holds each declaration to the first of each different range before
+// it, and says whether there were more ranges than it compares.
+func (r *nodeRead) compare(rules RepoRules) (out []Finding, over bool) {
+	var ranges []nodeSaid
+	seen := map[string]bool{}
+	for _, d := range r.said {
+		key := fmt.Sprint(d.spans)
+		if !seen[key] && len(ranges) == maxRanges {
+			over = true
+			continue
+		}
+		if j := slices.IndexFunc(ranges, func(e nodeSaid) bool { return !d.agrees(e) }); j >= 0 {
+			e := ranges[j]
+			out = append(out, found(rules, KeyNodeMajor, d.path, d.line,
+				fmt.Sprintf("%s and %s of %s:%d hold no Node major in common", d.what, e.what, e.path, e.line)))
+		}
+		if !seen[key] {
+			seen[key] = true
+			ranges = append(ranges, d)
+		}
+	}
+	return out, over
 }
 
 func (r *nodeRead) file(f NodeFile) {
@@ -131,7 +169,7 @@ func (r *nodeRead) versionFile(f NodeFile) {
 			continue
 		}
 		if !nodeExact.MatchString(l) {
-			r.skip(f.Path, i+1, "the version "+strconv.Quote(l)+" names no major that can be read")
+			r.skip(f.Path, i+1, "the version names no major that can be read")
 			return
 		}
 		r.declare(f.Path, i+1, "the version", l)
@@ -161,9 +199,19 @@ func (r *nodeRead) packageJSON(f NodeFile) {
 			continue
 		}
 		if v, ok := sub.Get(at[1]); ok {
-			r.declare(f.Path, sub.KeyLine(at[1]), at[0]+"."+at[1], fmt.Sprint(v))
+			r.declare(f.Path, sub.KeyLine(at[1]), at[0]+"."+at[1], scalar(v))
 		}
 	}
+}
+
+// scalar is v's text, "" for a mapping or a list, which names no version and
+// whose print may be far longer than its file.
+func scalar(v any) string {
+	switch v.(type) {
+	case *ordered.Map, []any:
+		return ""
+	}
+	return fmt.Sprint(v)
 }
 
 var fromLine = regexp.MustCompile(`(?i)^\s*FROM\s+(?:--\S+\s+)*(\S+)`)
@@ -176,19 +224,32 @@ func (r *nodeRead) dockerfile(f NodeFile) {
 		if m == nil {
 			continue
 		}
-		ref, _, _ := strings.Cut(m[1], "@")
-		if strings.Contains(ref, "$") {
-			r.skip(f.Path, i+1, "the image "+strconv.Quote(m[1])+" is named by a build argument")
-			continue
-		}
-		name, tag, _ := strings.Cut(ref, ":")
-		if path.Base(name) != "node" || name != "node" && path.Base(path.Dir(name)) != "library" {
-			continue
-		}
+		r.image(f.Path, i+1, m[1])
+	}
+}
+
+// image reads the image ref of a FROM line. The tag follows the last "/", since
+// a registry's port has a ":" of its own.
+func (r *nodeRead) image(file string, line int, ref string) {
+	if ref == `\` {
+		r.skip(file, line, "a FROM that goes on in the next line is not read")
+		return
+	}
+	ref, _, _ = strings.Cut(ref, "@")
+	at := strings.LastIndex(ref, "/") + 1
+	last, tag, _ := strings.Cut(ref[at:], ":")
+	name := ref[:at] + last
+	switch {
+	case last != "node" && !strings.Contains(name, "$"):
+	case strings.Contains(ref, "$"):
+		r.skip(file, line, "the image is named by a build argument")
+	case name != "node" && path.Base(path.Dir(name)) != "library":
+		r.skip(file, line, "an image named node from another folder than library is not read")
+	default:
 		if major := imageMajor.FindStringSubmatch(tag); major != nil {
-			r.declare(f.Path, i+1, "the image's Node", major[1])
+			r.declare(file, line, "the image's Node", major[1])
 		} else {
-			r.skip(f.Path, i+1, "the image "+strconv.Quote(m[1])+" names no Node major")
+			r.skip(file, line, "the node image names no Node major")
 		}
 	}
 }
@@ -220,12 +281,12 @@ func (r *nodeRead) actions(f NodeFile) {
 
 func (r *nodeRead) setupNode(file string, with *ordered.Map) {
 	if v, ok := with.Get("node-version"); ok && fmt.Sprint(v) != "" {
-		r.declare(file, with.KeyLine("node-version"), "setup-node's node-version", fmt.Sprint(v))
+		r.declare(file, with.KeyLine("node-version"), "setup-node's node-version", scalar(v))
 		return
 	}
 	// A version file of the names read here is a declaration of its own.
 	if v := with.Str("node-version-file"); v != "" && !slices.Contains([]string{".nvmrc", ".node-version", "package.json"}, path.Base(v)) {
-		r.skip(file, with.KeyLine("node-version-file"), "setup-node reads its version from "+strconv.Quote(v)+", which is not read")
+		r.skip(file, with.KeyLine("node-version-file"), "setup-node reads its version from a file of another name, which is not read")
 	}
 }
 

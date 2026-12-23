@@ -74,3 +74,46 @@ func TestNodeMajorNotMadeHaltsOnlyWhenBound(t *testing.T) {
 	}
 	t.Errorf("unjudged = %+v, want gragas node-major with its one binding", got.Unjudged)
 }
+
+// TestAValueNotReadIsNeverQuoted: a declaration that names no major may hold
+// anything, a login among it, so the row says where it is and never its text.
+func TestAValueNotReadIsNeverQuoted(t *testing.T) {
+	t.Parallel()
+	const login = "ci:made-up@git.example"
+	a := trackedAudit(t, map[string]string{
+		"package.json": `{"devDependencies": {"@types/node": "git+https://` + login + `/t.git"}, "engines": {"node": {"a": "` + login + `"}}}`,
+		".nvmrc":       "TOKEN=" + login + "\n",
+		"Dockerfile":   "FROM made-up.example:5000/node:${V}\nFROM made-up.example/library/node:x\n",
+		".github/workflows/ci.yml": "jobs:\n  a:\n    steps:\n      - uses: actions/setup-node@v4\n        with:\n          node-version: " + login +
+			"\n      - uses: actions/setup-node@v4\n        with:\n          node-version-file: " + login + "\n",
+	}, nil)
+	a.Rules = map[string]string{audit.KeyNodeMajor: "t.node"}
+	got := coreapi.CheckRepo(context.Background(), a)
+	rows := 0
+	for _, n := range got.NotChecked {
+		if strings.Contains(n.Tool, audit.KeyNodeMajor) {
+			rows++
+		}
+		if strings.Contains(n.Why, "made-up") {
+			t.Errorf("row quotes the value: %q", n.Why)
+		}
+	}
+	if rows < 7 {
+		t.Errorf("%d node-major rows, want one for each declaration and one for the count", rows)
+	}
+}
+
+// TestNoTrackedFileSaysTheNodeCheckTooWasNotMade: an empty list gives each
+// bound check its row.
+func TestNoTrackedFileSaysTheNodeCheckTooWasNotMade(t *testing.T) {
+	t.Parallel()
+	a := trackedAudit(t, map[string]string{}, nil)
+	a.Rules = map[string]string{audit.KeyNodeMajor: "t.node"}
+	got := coreapi.CheckRepo(context.Background(), a)
+	for _, n := range got.NotChecked {
+		if strings.Contains(n.Tool, audit.KeyNodeMajor) {
+			return
+		}
+	}
+	t.Errorf("rows = %+v, want one of node-major", got.NotChecked)
+}
