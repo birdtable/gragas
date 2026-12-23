@@ -39,6 +39,7 @@ import {
   ErrorFrame,
   Link,
   ServerText,
+  Identifier,
 } from "../../parts/index.ts";
 import { hasRelease } from "../../selectors/index.ts";
 import {
@@ -162,7 +163,7 @@ function EntityLink({ row }: Readonly<{ row: ChangeRow }>): ReactElement {
       <span className="gr-changelog-mark">
         {say(`changelog.kind.${row.entityKind}`)}{" "}
       </span>
-      {row.id}
+      <Identifier value={row.id} />
     </>
   );
   if (row.ruleView) {

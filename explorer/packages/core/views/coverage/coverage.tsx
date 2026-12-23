@@ -36,6 +36,7 @@ import {
   Link,
   StackedStandingBar,
   StatusMark,
+  Identifier,
 } from "../../parts/index.ts";
 import { rowsRegion } from "../../selectors/index.ts";
 import {
@@ -225,7 +226,9 @@ function Upstream({ view }: Readonly<{ view: CoverageData }>): ReactElement {
       <Collapsible.Panel>
         <ul>
           {set.rules.map((r) => (
-            <li key={r.id}>{r.id}</li>
+            <li key={r.id}>
+              <Identifier value={r.id} />
+            </li>
           ))}
         </ul>
       </Collapsible.Panel>

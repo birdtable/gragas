@@ -285,9 +285,11 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.parts.8
     status: proposed
-    # No check of the whole rule: views draw code through the copyable-value
-    # part (web-rules.test.ts), but no other kind of value is tied to its part.
-    task: on the private tracker
+    # Held: views draw code through the copyable-value part; a rule's id, a
+    # version and a digest through the identifier part; a standing through the
+    # status mark. Not held: a version inside a sentence of the messages.
+    # The page holds no secrets and no permissions.
+    check: explorer/test/web-rules.test.ts
   - id: web.parts.9
     status: proposed
     not-this-product: "the page raises no notifications"

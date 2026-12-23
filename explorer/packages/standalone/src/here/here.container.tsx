@@ -27,6 +27,7 @@ import {
   EmptyFrame,
   ErrorFrame,
   StatusMark,
+  Identifier,
 } from "@gragas/core/parts";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type ChangeEvent, type ReactElement } from "react";
@@ -84,7 +85,9 @@ function RuleRow({ rule }: Readonly<{ rule: HereRule }>): ReactElement {
   const { layer, decision } = rule.provenance;
   return (
     <li data-part="here-rule" data-observation={rule.observation}>
-      <span className="gr-here-id">{rule.rule}</span>{" "}
+      <span className="gr-here-id">
+        <Identifier value={rule.rule} />
+      </span>{" "}
       <StatusMark standing={rule.standing} standings={standings} />
       {rule.marks.filter(known).map((m) => (
         <span key={m} data-mark={m}>
@@ -208,7 +211,7 @@ function Content({
           })}
         </p>
         <p className="gr-here-id">
-          {say("here.source.lock", { lock: report.lock_digest })}
+          {say("here.source.lock")} <Identifier value={report.lock_digest} />
         </p>
         <p>{say("here.source.local")}</p>
         <OpenFile label={say("here.open")} onOpen={onOpen} refused={refused} />
