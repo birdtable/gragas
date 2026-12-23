@@ -28,7 +28,7 @@ func atSetting() []string {
 func namedRows(p model.ProjectCheck) []string {
 	var out []string
 	for _, n := range p.NotChecked {
-		if strings.Contains(n.Msg, "nothing loads") || strings.Contains(n.Msg, "does not load") || strings.Contains(n.Msg, "no config of its own") || strings.Contains(n.Msg, "is named in none") || strings.Contains(n.Msg, "is loaded is not known") || strings.Contains(n.Msg, "is named is not known") {
+		if strings.Contains(n.Msg, "nothing loads") || strings.Contains(n.Msg, "lists neither") || strings.Contains(n.Msg, "names neither") || strings.Contains(n.Msg, "no config of its own") || strings.Contains(n.Msg, "is named in none") || strings.Contains(n.Msg, "is loaded is not known") || strings.Contains(n.Msg, "is named is not known") {
 			if n.Tool != "" {
 				out = append(out, "A TOOL FIELD: "+n.Msg)
 			}
@@ -56,10 +56,11 @@ func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 	t.Parallel()
 	const unnamed = "standin: " + placedAt + " is named in none of the files check looks at ("
 	const untold = ", so check can't tell whether its rules are in force here; add to "
-	const unloaded = "standin: standin.yml at /ruleDirs does not load " + placedAt + ", and none of the files check looks at names it" + untold
+	const unloaded = "standin: standin.yml at /ruleDirs lists neither " + placedAt + " nor a folder that holds it, and none of the files check looks at names it" + untold
 	const unconfigured = "standin: no config of its own was found (standin.yml, standin.yaml), and none of the files check looks at names " + placedAt + untold
 	for name, c := range map[string]struct {
 		at    bool
+		str   bool // the place holds one text, not a list
 		files map[string]string
 		want  []string // what the one row holds, none for no row
 	}{
@@ -83,10 +84,19 @@ func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 		"at, no config":               {at: true, want: []string{unconfigured}},
 		"at, in a Makefile":           {at: true, files: map[string]string{"Makefile": "lint:\n\t" + namedRun + "\n"}, want: []string{unconfigured}},
 		"argv, in a trailing comment": {files: map[string]string{wiredPreCommit: "true # " + namedRun + "\n"}, want: []string{unnamed}},
-		"at, only in a comment":       {at: true, files: map[string]string{"standin.yml": "# " + placedAt + "\nruleDirs: [rules]\n"}, want: []string{unloaded}},
-		"at, a folder above hidden":   {at: true, files: map[string]string{"standin.yml": "ruleDirs: [.]\n"}, want: []string{unloaded}},
+		"argv, a longer path":         {files: map[string]string{wiredPreCommit: namedRun + ".bak\n"}, want: []string{unnamed}},
+		"argv, a path then a quote":   {files: map[string]string{"package.json": `{"scripts":{"lint":"` + namedRun + `"}}`}},
+		"at, a text that names another": {at: true, str: true, files: map[string]string{"standin.yml": "ruleDirs: rules\n"},
+			want: []string{"standin.yml at /ruleDirs names neither " + placedAt + " nor a folder that holds it, and none of the files"}},
+		"at, a hook past the cap": {at: true, files: map[string]string{"standin.yml": "ruleDirs: [rules]\n", wiredPreCommit: strings.Repeat("a", 8<<20+1)},
+			want: []string{"standin: whether " + placedAt + " is named is not known: " + wiredPreCommit + " is larger than"}},
+		"at, only in a comment":     {at: true, files: map[string]string{"standin.yml": "# " + placedAt + "\nruleDirs: [rules]\n"}, want: []string{unloaded}},
+		"at, a folder above hidden": {at: true, files: map[string]string{"standin.yml": "ruleDirs: [.]\n"}, want: []string{unloaded}},
 		"at, a config not read": {at: true, files: map[string]string{"standin.yml": "ruleDirs: [\n"},
 			want: []string{"standin: whether " + placedAt + " is loaded is not known: standin.yml"}},
+		"at, a pattern that may reach it": {at: true, files: map[string]string{"standin.yml": "ruleDirs: ['.gragas/presets/standin/*.yml']\n"},
+			want: []string{"is loaded is not known: standin.yml at /ruleDirs has a pattern"}},
+		"at, a pattern elsewhere": {at: true, files: map[string]string{"standin.yml": "ruleDirs: ['rules/*.yml']\n"}, want: []string{unloaded}},
 		"at, not a list": {at: true, files: map[string]string{"standin.yml": "ruleDirs: rules\n"},
 			want: []string{"is loaded is not known", "/ruleDirs is not a list"}},
 	} {
@@ -95,6 +105,9 @@ func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 			in := placedProject{files: c.files, wrap: readerOfStandin(t)}
 			if c.at {
 				in.manifest = atSetting()
+			}
+			if c.str {
+				in.manifest[1] = strings.Replace(in.manifest[1], `"list"`, `"string"`, 1)
 			}
 			got, _, err := in.check(t)
 			if err != nil {
@@ -150,5 +163,46 @@ func TestCheckHidesAListedNameOfAFileItLookedIn(t *testing.T) {
 	said := namedRows(got)
 	if len(said) != 1 || strings.Contains(said[0], "githooks") || !strings.Contains(said[0], "/pre-commit") {
 		t.Fatalf("check says %q, want one row with the listed name hidden", said)
+	}
+}
+
+// A config that is a link is never taken for no config. Planted failure: the
+// link passed over.
+func TestCheckNeverTakesALinkedConfigForNone(t *testing.T) {
+	t.Parallel()
+	for name, target := range map[string]string{"inside the project": "other.yml", "outside it": "../other.yml"} {
+		in := placedProject{
+			manifest: atSetting(),
+			files:    map[string]string{"other.yml": "ruleDirs: [rules]\n"},
+			wrap:     readerOfStandin(t),
+			links:    map[string]string{"standin.yml": target},
+		}
+		got, _, err := in.check(t)
+		if err != nil {
+			t.Fatal(err)
+		}
+		said := namedRows(got)
+		if len(said) != 1 || strings.Contains(said[0], "no config of its own") {
+			t.Errorf("%s: check says %q, want one row that knows of the config", name, said)
+		}
+	}
+}
+
+// A hook file that is a link is not read, so what it names is not known.
+// Planted failure: the link taken for a file that is not there.
+func TestCheckKnowsNothingOfALinkedHook(t *testing.T) {
+	t.Parallel()
+	in := placedProject{
+		files: map[string]string{"hook": namedRun + "\n"},
+		wrap:  readerOfStandin(t),
+		links: map[string]string{wiredPreCommit: "../hook"},
+	}
+	got, _, err := in.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := namedRows(got)
+	if len(said) != 1 || !strings.Contains(said[0], "is named is not known: "+wiredPreCommit+" is a link") {
+		t.Errorf("check says %q, want that the linked hook was not read", said)
 	}
 }

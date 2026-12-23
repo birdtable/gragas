@@ -44,7 +44,8 @@ type placedProject struct {
 	install   func(w *porttest.World, root model.Root) *porttest.StandinPlugin
 	release   map[string]string // laid over the release's own files
 	wrap      func(p *port.Ports, a *coreapi.ProjectAsk)
-	manifest  []string // changes to the release's manifest, as shipsPlugin takes them
+	manifest  []string          // changes to the release's manifest, as shipsPlugin takes them
+	links     map[string]string // links of the project, by path, to their targets
 }
 
 // check runs gragas check in the project.
@@ -126,6 +127,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	files[".gragas/lock.json"] = lock
 	files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.0.0"}` + "\n"
 	w.Seed(string(l.Root), files)
+	for at, target := range c.links {
+		w.Link(l.Root, at, target)
+	}
 	ports := w.Ports()
 	if c.wrap != nil {
 		c.wrap(&ports, &a)

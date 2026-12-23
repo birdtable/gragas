@@ -109,6 +109,8 @@ func placedNamedIn(repo fs.FS, folder string, places []string, rel string) (read
 	for _, file := range files {
 		text, err := readCapped(repo, file)
 		switch {
+		case err != nil && linked(repo, file):
+			unread = append(unread, file+" is a link or is reached through one, which check does not follow")
 		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, file):
 		case errors.Is(err, errPastCap):
 			unread = append(unread, file+" is larger than the read cap")
@@ -121,60 +123,6 @@ func placedNamedIn(repo fs.FS, folder string, places []string, rel string) (read
 		}
 	}
 	return read, unread, false
-}
-
-// namesPath says whether a line of text, up to its comment, names rel for the
-// project in folder. A path written under another folder is another project's;
-// one under a variable, an absolute path or .. can't be told and counts.
-func namesPath(text, folder, rel string) bool {
-	for l := range strings.SplitSeq(text, "\n") {
-		l = uncommented(l)
-		for i := 0; ; {
-			j := strings.Index(l[i:], rel)
-			if j < 0 {
-				break
-			}
-			if at := i + j; ownPrefix(l[:at], folder) {
-				return true
-			}
-			i += j + len(rel)
-		}
-	}
-	return false
-}
-
-// uncommented is line up to its comment, which a # opens at the start of the
-// line or after a blank, as in a shell and in YAML.
-func uncommented(line string) string {
-	for i := range len(line) {
-		if line[i] == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t') {
-			return line[:i]
-		}
-	}
-	return line
-}
-
-// ownPrefix says whether what stands before a placed path leaves it this
-// project's.
-func ownPrefix(before, folder string) bool {
-	start := len(before)
-	for start > 0 && pathByte(before[start-1]) {
-		start--
-	}
-	prefix := before[start:]
-	if start > 0 && strings.IndexByte("$})%", before[start-1]) >= 0 {
-		return true
-	}
-	if prefix == "" || strings.HasPrefix(prefix, "/") || slices.Contains(strings.Split(prefix, "/"), "..") {
-		return true
-	}
-	clean := path.Join(prefix)
-	return clean == "." || clean == folder
-}
-
-// pathByte says whether b is part of a path written bare.
-func pathByte(b byte) bool {
-	return b == '/' || b == '.' || b == '_' || b == '-' || '0' <= b && b <= '9' || 'a' <= b && b <= 'z' || 'A' <= b && b <= 'Z'
 }
 
 // loadedAt reads the one place of tool's config that at names, for a placed
@@ -206,18 +154,44 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 			unknown(config + why)
 			return
 		}
+		dir, pattern := path.Dir(config), false
 		for _, item := range items {
-			if holdsPlaced(path.Dir(config), item, placed) {
+			if holdsPlaced(dir, item, placed) {
 				return
 			}
+			pattern = pattern || mayReach(dir, item, placed)
 		}
-		found = config + " at " + plugin.Shown(at.At) + " does not load " + placed + ", and none of the files check looks at names it"
+		if pattern {
+			unknown(config + " at " + plugin.Shown(at.At) + " has a pattern that may reach it")
+			return
+		}
+		verb := " lists"
+		if at.Form == plugin.WiringFormString {
+			verb = " names"
+		}
+		found = config + " at " + plugin.Shown(at.At) + verb + " neither " + placed + " nor a folder that holds it, and none of the files check looks at names it"
 	}
 	if len(unread) > 0 {
 		c.unnamedUnknown(tool, placed, unread)
 		return
 	}
 	c.unchecked(tool + ": " + found + ", so check can't tell whether its rules are in force here" + paste)
+}
+
+// linked says whether name, or a folder above it, is a link.
+func linked(repo fs.FS, name string) bool {
+	for p := name; p != "."; p = path.Dir(p) {
+		entries, err := fs.ReadDir(repo, path.Dir(p))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.Name() == path.Base(p) && e.Type()&fs.ModeSymlink != 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // firstConfig is the first of names that is there, under folder and then the
@@ -232,6 +206,8 @@ func firstConfig(repo fs.FS, folder string, names []string) (string, []byte, err
 			file := path.Join(root, name)
 			text, err := readCapped(repo, file)
 			switch {
+			case err != nil && linked(repo, file):
+				return "", nil, errors.New(file + " is a link or is reached through one, which check does not follow")
 			case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, file):
 			case err != nil:
 				return "", nil, fmt.Errorf("%s: %w", file, err)
@@ -278,22 +254,4 @@ func valuesAt(data []byte, at *plugin.SettingAt) (items []string, why string) {
 		}
 	}
 	return nil, ": " + plugin.Shown(at.At) + " is not a " + string(at.Form)
-}
-
-// holdsPlaced says whether item, a path a config in dir writes, is the placed
-// file or a folder that holds it inside .gragas/: a tool that walks a folder
-// passes over a hidden one below it. A path that can't be resolved counts
-// when it ends the same way.
-func holdsPlaced(dir, item, placed string) bool {
-	unresolved := strings.HasPrefix(item, "/") || strings.ContainsAny(item, "$%{}")
-	full := path.Join(dir, item)
-	if unresolved {
-		full = path.Join(item)
-	}
-	for p := placed; strings.Contains(p, ".gragas"); p = path.Dir(p) {
-		if full == p || unresolved && strings.HasSuffix(full, "/"+p) {
-			return true
-		}
-	}
-	return false
 }
