@@ -78,7 +78,8 @@ rules:
     task: on the private tracker
   - id: web.accessibility.17
     status: proposed
-    # No report prints APCA beside the ratio.
+    # No report prints APCA: the token check prints a ratio only for a pair
+    # below its floor, and no APCA package is a dependency.
     task: on the private tracker
   - id: web.accessibility.18
     status: proposed
