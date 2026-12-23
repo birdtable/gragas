@@ -182,7 +182,9 @@ rules:
     check: explorer/test/explorer-copy.test.ts
   - id: web.delivery.8
     status: proposed
-    # Not held: nothing throws when the base URL is used and not set.
+    # Every shipped source is scanned for a variable read and for a written
+    # address. Not held: nothing throws for an unset base, which reads the
+    # documents beside the page; an address put together from parts.
     check: explorer/packages/standalone/test/env.test.ts
   - id: web.delivery.9
     status: proposed
