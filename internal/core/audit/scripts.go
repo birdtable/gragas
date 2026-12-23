@@ -45,6 +45,10 @@ type reach struct {
 	unread  []string
 	// hooks are the files a hook runs, each from the root.
 	hooks map[string]bool
+	// at is the file being read, which each row names.
+	at string
+	// kept is each text that was read, for the names that stand in it.
+	kept []readText
 }
 
 // CheckScripts is the script check's findings and rows.
@@ -85,8 +89,20 @@ func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 		}
 		return out, rows
 	}
-	for _, p := range in.Tracked {
-		if r.checked(p) && !r.seen[p] && !held[p] {
+	found, named := r.uncalledOf(rules, held)
+	return append(out, found...), append(rows, named...)
+}
+
+// uncalledOf is each script nothing reaches: a finding, or a row where what was
+// read names it.
+func (r *reach) uncalledOf(rules RepoRules, held map[string]bool) (out []Finding, rows []NotChecked) {
+	for _, p := range r.in.Tracked {
+		if !r.checked(p) || r.seen[p] || held[p] {
+			continue
+		}
+		if at := r.namedIn(p); at != "" {
+			rows = append(rows, Unjudged(KeyScripts, p+" is named in "+at+" in a way that is not followed"))
+		} else {
 			out = append(out, found(rules, KeyScripts, p, 0, "no hook file, tier task or workflow run line reaches it "+
 				"(a script people alone call has a row in uncalled of the checks file, with a reason and a date)"))
 		}
@@ -106,7 +122,26 @@ func (r *reach) checked(p string) bool {
 	})
 }
 
-func (r *reach) cannot(why string) { r.unread = append(r.unread, why) }
+func (r *reach) cannot(why string) {
+	if r.at != "" && !strings.Contains(why, r.at) {
+		named := why + " (in " + r.at + ")"
+		for _, start := range []string{"a line", "a command", "a path", "a call", "a task"} {
+			if rest, ok := strings.CutPrefix(why, start+" "); ok {
+				named = start + " in " + r.at + " " + rest
+				break
+			}
+		}
+		why = named
+	}
+	r.unread = append(r.unread, why)
+}
+
+// reading names p as the file being read, until the call it returns.
+func (r *reach) reading(p string) func() {
+	was := r.at
+	r.at = p
+	return func() { r.at = was }
+}
 
 // entries reads the hook files and the workflows, and the tier tasks.
 func (r *reach) entries() {
@@ -123,6 +158,9 @@ func (r *reach) entries() {
 			r.hooks[p] = true
 			r.file(p)
 		}
+	}
+	if r.tasks != nil {
+		defer r.reading(r.tasks.file)()
 	}
 	for _, name := range r.in.Tiers {
 		if r.tasks == nil {
@@ -154,6 +192,7 @@ func (r *reach) document(p string) *ordered.Map {
 }
 
 func (r *reach) workflow(p string) {
+	defer r.reading(p)()
 	doc := r.document(p)
 	if doc == nil || doc.Sub("jobs") == nil {
 		return
@@ -240,6 +279,7 @@ func (r *reach) all(v any, from string) {
 
 // hookConfig reads every string a hook runner's file holds.
 func (r *reach) hookConfig(p string) {
+	defer r.reading(p)()
 	doc := r.document(p)
 	if doc == nil {
 		return
@@ -278,6 +318,9 @@ func (r *reach) task(key string, task *ordered.Map, scopeName string) {
 		return
 	}
 	r.seen[id] = true
+	if sc := r.tasks.scopes[scopeName]; sc != nil {
+		defer r.reading(sc.file)()
+	}
 	prefix := scopeName
 	if prefix != "" {
 		prefix += ":"
@@ -379,6 +422,7 @@ func (r *reach) file(p string) {
 		return
 	}
 	r.seen[p] = true
+	defer r.reading(p)()
 	text, err := r.in.Read(p)
 	if err != nil {
 		// a large data file below a named folder calls nothing
@@ -390,15 +434,16 @@ func (r *reach) file(p string) {
 	if strings.ContainsRune(text, 0) {
 		return
 	}
-	if path.Ext(p) == ".py" {
-		r.imports(p, text)
-	}
 	from := path.Dir(p)
 	at := from
 	if r.hooks[p] {
 		at = ""
 	}
-	r.scan(text, from, at, isShell(p, text))
+	shell := isShell(p, text)
+	if !shell {
+		r.quoted(text, at)
+	}
+	r.scan(text, from, at, shell)
 }
 
 var (
@@ -420,14 +465,16 @@ func (r *reach) text(s, from string) { r.scan(s, from, from, true) }
 // scan reads a command or a file for what it reaches: its words from the root
 // and from the folder from, and in a shell the calls of a runner, run in at.
 func (r *reach) scan(s, from, at string, shell bool) {
+	r.kept = append(r.kept, readText{r.at, s})
 	s = strings.NewReplacer(`"`, "", `'`, "", "\\\n", " ").Replace(taskExe.ReplaceAllString(s, "task"))
 	s = strings.ReplaceAll(s, atTop, ".")
 	s = expression.ReplaceAllString(whereAt.ReplaceAllString(s, "${1}"+started), "$$T")
-	moved := false
-	for _, line := range strings.FieldsFunc(s, func(c rune) bool { return strings.ContainsRune("\n;|&()<>`", c) }) {
-		words := strings.Fields(line)
-		if shell && len(words) > 1 && words[0] == "cd" {
-			moved = cdLeaves(words[1], from)
+	moved, outer := false, []bool{}
+	makefile := isMakefile(r.at)
+	for _, c := range signedCommands(s) {
+		words := c.words(makefile)
+		if to, ok := cd(words); shell && ok {
+			moved = cdLeaves(to, from)
 		} else if moved && r.calls(words) {
 			r.cannot("a line calls something after a cd, which is not followed")
 		}
@@ -439,6 +486,8 @@ func (r *reach) scan(s, from, at string, shell bool) {
 				r.word(strings.TrimRight(part, ":"), from)
 			}
 		}
+		// a cd in a subshell ends with it
+		moved, outer = subshell(c.end, moved, outer)
 	}
 }
 
@@ -462,7 +511,7 @@ func (r *reach) runner(before []string, name string, after []string, from string
 
 // makeCall reads the root's Makefile whole: each target's commands count.
 func (r *reach) makeCall(after []string, from string) {
-	if slices.ContainsFunc(after, func(a string) bool { return a == "-C" || a == "-f" }) || from != "" && from != "." {
+	if slices.ContainsFunc(after, func(a string) bool { return hasAnyPrefix(a, "-C", "-f", "--directory", "--file", "--makefile") }) || from != "" && from != "." {
 		r.cannot("a line runs make for another file or folder, which is not read")
 		return
 	}
@@ -486,7 +535,7 @@ func (r *reach) taskCall(after []string) {
 		switch {
 		case a == "--":
 			return
-		case a == "-t" || a == "-d" || a == "--taskfile" || a == "--dir":
+		case hasAnyPrefix(a, "-t", "-d", "--taskfile", "--dir"):
 			r.cannot("a call of the task runner names another Taskfile or folder")
 			return
 		case strings.HasPrefix(a, "-") || strings.Contains(a, "="):
@@ -506,8 +555,8 @@ func (r *reach) scriptCall(after []string, from string) {
 	if len(after) == 0 {
 		return
 	}
-	if strings.HasPrefix(after[0], "-") {
-		if r.runsScript(after) {
+	if optioned(after) {
+		{
 			r.cannot("a line gives the package manager an option before the script's name, which is not followed")
 		}
 		return
@@ -533,6 +582,7 @@ func (r *reach) scriptCall(after []string, from string) {
 		return
 	}
 	r.seen["script "+script] = true
+	defer r.reading("package.json")()
 	for _, k := range []string{"pre" + script, script, "post" + script} {
 		r.text(r.scripts[k], "")
 	}
@@ -579,7 +629,6 @@ func (r *reach) named(c, w string) {
 			}
 		}
 	case strings.HasPrefix(w, "./") || strings.HasPrefix(w, "../"):
-		r.typed(c)
 		// An import may leave the ending out.
 		for _, ext := range scriptExt() {
 			if r.tracked[c+ext] {

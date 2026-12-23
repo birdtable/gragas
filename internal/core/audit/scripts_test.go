@@ -165,20 +165,32 @@ func TestACallThatIsNotFollowedSaysSo(t *testing.T) {
 	const pkg = `{"scripts": {"lint": "true"}}`
 	call := func(line string) []string { return []string{flow, runs(line)} }
 	for name, tree := range map[string][]string{
-		"another CI's file":      {".gitlab-ci.yml", "a: {script: [gate/a.sh]}\n"},
-		"a computed name":        {flow, runs("gate/all.sh"), "gate/all.sh", `for n in lint; do "$(dirname "$0")/$n.sh"; done` + "\n"},
-		"a name with no ending":  {flow, runs("gate/all.sh"), "gate/all.sh", `"$HERE/$n"` + "\n"},
-		"a cd":                   call("cd web && ../gate/a.sh"),
-		"a cd in a script":       {flow, runs("cd tools && ./x.sh"), "tools/x.sh", "true\n"},
-		"npm with a prefix":      {flow, runs("npm --prefix web run lint"), "package.json", pkg},
-		"npm with an option":     {flow, runs("npm -s run lint"), "package.json", pkg},
-		"pnpm in a folder":       {flow, runs("pnpm -C web lint"), "package.json", pkg},
-		"a shell's command":      call(`bash -c "task y"`),
-		"env":                    call("env A=1 task y"),
-		"time":                   call("time make lint"),
-		"an import":              {flow, runs("python gate/b.py"), "gate/b.py", "import helper\n", "gate/helper.py", "x = 1\n"},
-		"an import from":         {flow, runs("python gate/b.py"), "gate/b.py", "from helper import x\n", "gate/helper.py", "x = 1\n"},
-		"a js name for a ts one": {flow, runs("node gate/b.mjs"), "gate/b.mjs", `import "./x.js"` + "\n", "gate/x.ts", "1\n"},
+		"another CI's file":          {".gitlab-ci.yml", "a: {script: [gate/a.sh]}\n"},
+		"a computed name":            {flow, runs("gate/all.sh"), "gate/all.sh", `for n in lint; do "$(dirname "$0")/$n.sh"; done` + "\n"},
+		"a name with no ending":      {flow, runs("gate/all.sh"), "gate/all.sh", `"$HERE/$n"` + "\n"},
+		"a cd":                       call("cd web && ../gate/a.sh"),
+		"a cd in a script":           {flow, runs("cd tools && ./x.sh"), "tools/x.sh", "true\n"},
+		"npm with a prefix":          {flow, runs("npm --prefix web run lint"), "package.json", pkg},
+		"npm with an option":         {flow, runs("npm -s run lint"), "package.json", pkg},
+		"pnpm in a folder":           {flow, runs("pnpm -C web lint"), "package.json", pkg},
+		"a prefix, script elsewhere": {flow, runs("npm --prefix web test:x"), "package.json", pkg},
+		"a workspace":                {flow, runs("yarn workspace web lint"), "package.json", pkg},
+		"a cd after do":              call("for d in web; do cd web && ../gate/a.sh; done"),
+		"pushd":                      call("pushd web && ../gate/a.sh"),
+		"a cd in a shell's command":  call(`bash -c "cd web && ../gate/a.sh"`),
+		"a cd in a Makefile":         {flow, runs("make x"), "Makefile", "x:\n\t@cd web && ../gate/a.sh\n"},
+		"a silent call":              {flow, runs("make x"), "Makefile", "x:\n\t@task y\n"},
+		"a zsh file":                 {flow, runs("gate/b.zsh"), "gate/b.zsh", "npm run nope\n"},
+		"make joined":                call("make -Cweb"),
+		"make long":                  call("make --directory=web"),
+		"task joined":                call("task --dir=web y"),
+		"task short":                 call("task -dweb y"),
+		"sudo":                       call("sudo make lint"),
+		"timeout":                    call("timeout 60 task y"),
+		"env after then":             call("if true; then env A=1 task y; fi"),
+		"a shell's command":          call(`bash -c "task y"`),
+		"env":                        call("env A=1 task y"),
+		"time":                       call("time make lint"),
 	} {
 		got, why := scriptRun(nil, append(tree, "gate/a.sh", "true\n")...)
 		if len(got) != 0 || !strings.Contains(why, "no script was judged") {
@@ -212,6 +224,84 @@ func TestAHookAndALanguageAreReadAsTheyRun(t *testing.T) {
 	} {
 		got, why := scriptRun(nil, flow, runs("gate/b.sh"), "gate/b.sh", script, "gate/a.sh", "true\n")
 		if !slices.Equal(got, []string{"gate/a.sh"}) || why != "" {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+}
+
+// TestARunnerAnotherLanguageRunsIsFollowed: a quoted call of a known task,
+// script or target is a call, and any other string is not.
+// Risk: a script that is run is reported as one that nothing calls.
+func TestARunnerAnotherLanguageRunsIsFollowed(t *testing.T) {
+	t.Parallel()
+	const pkg = `{"scripts": {"x": "gate/a.sh"}}`
+	const tf = "tasks:\n  y:\n    cmds: [gate/a.sh]\n"
+	from := func(line string) []string {
+		return []string{flow, runs("go run tool.go"), "tool.go", line + "\n", "Taskfile.yml", tf, "package.json", pkg}
+	}
+	for name, line := range map[string]string{
+		"one string":  `execSync("task y")`,
+		"a list":      `spawn("npm", ["run", "x"])`,
+		"two strings": `exec.Command("task", "y")`,
+	} {
+		got, why := scriptRun(nil, append(from(line), "gate/a.sh", "true\n")...)
+		if len(got) != 0 || why != "" {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+	for name, line := range map[string]string{
+		"a message":        `log("make sure that it runs", "task %s failed")`,
+		"make and a slice": `x := append(make([]T, 0), "y")`,
+		"a variable":       "task := f()\nif task != nil {}",
+	} {
+		got, why := scriptRun(nil, append(from(line), "Makefile", "lint:\n", "gate/a.sh", "true\n")...)
+		if !slices.Equal(got, []string{"gate/a.sh"}) || why != "" {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+	for name, line := range map[string]string{
+		"a name added":  `execSync("task " + name)`,
+		"a name given":  `exec.Command("task", name)`,
+		"a name inside": "spawnSync(`npm run ${name}`)",
+	} {
+		got, why := scriptRun(nil, append(from(line), "gate/a.sh", "true\n")...)
+		if len(got) != 0 || !strings.Contains(why, "a line in tool.go calls") {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+}
+
+// TestANameThatStandsInWhatWasReadIsNoFinding: that script alone gets a row.
+// Risk: a script that is run is reported as one that nothing calls.
+func TestANameThatStandsInWhatWasReadIsNoFinding(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ file, script, text string }{
+		"a list in another language": {"gate/x.sh", "gate/run.mjs", `spawn("bash", ["gate/x.sh"])`},
+		"an import":                  {"gate/helper.py", "gate/run.py", "from helper import (a, b)"},
+		"a js name for a ts one":     {"gate/x.ts", "gate/run.mjs", `import "./x.js"`},
+	} {
+		got, why := scriptRun(nil, flow, runs("run "+c.script), c.script, c.text+"\n", c.file, "true\n", "gate/dead.sh", "true\n")
+		want := c.file + " is named in " + c.script + " in a way that is not followed"
+		if !slices.Equal(got, []string{"gate/dead.sh"}) || why != want {
+			t.Errorf("%s: found %v, rows %q", name, got, why)
+		}
+	}
+	// a part nothing reaches was not read
+	got, why := scriptRun(nil, "Taskfile.yml", "tasks:\n  y:\n    cmds: [gate/x.sh]\n", "gate/x.sh", "true\n")
+	if !slices.Equal(got, []string{"gate/x.sh"}) || why != "" {
+		t.Errorf("an uncalled task: found %v, rows %q", got, why)
+	}
+}
+
+// TestACdInASubshellEndsWithIt: what follows runs where it stood.
+func TestACdInASubshellEndsWithIt(t *testing.T) {
+	t.Parallel()
+	for name, line := range map[string]string{
+		"a subshell":     "(cd web && npm ci) && gate/a.sh",
+		"an own install": "pnpm -C web install && gate/a.sh",
+	} {
+		got, why := scriptRun(nil, flow, runs(line), "gate/a.sh", "true\n")
+		if len(got) != 0 || why != "" {
 			t.Errorf("%s: found %v, rows %q", name, got, why)
 		}
 	}
