@@ -103,7 +103,7 @@ func readAcceptance(ctx context.Context, p port.Ports, ask docsAsk) (docsAccepta
 	if err != nil {
 		return none, err
 	}
-	noExport := docsNotReady("%s holds no export of the profile %s: run gragas docs into it first", names.Mask(ask.Out), names.Mask(want.profile))
+	noExport := docsNotReady("%s holds no export of the profile %s: run gragas docs into it first", textSaid(names, copyPath(ask.Out)), textSaid(names, want.profile))
 	folder, err := p.Tree.Open(ask.Out)
 	if err != nil {
 		return none, noExport
@@ -133,7 +133,7 @@ func readAcceptance(ctx context.Context, p port.Ports, ask docsAsk) (docsAccepta
 		}
 	}
 	got := docsAcceptance{record: want.record, last: *last, before: apply.DigestBytes(data), base: base,
-		profile: want.profile, shown: names.Mask(want.profile), fields: slices.Sorted(maps.Keys(left))}
+		profile: want.profile, shown: textSaid(names, want.profile), fields: slices.Sorted(maps.Keys(left))}
 	if len(got.fields) == 0 || slices.ContainsFunc(last.Accepted, func(a model.Acceptance) bool {
 		return slices.Equal(a.Fields, got.fields) && recordedYes(got.profile, a, got.record.entries)
 	}) {

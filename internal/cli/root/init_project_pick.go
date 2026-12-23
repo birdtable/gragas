@@ -32,7 +32,7 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 	}
 	got, err := read(f, f.kinds)
 	if err != nil {
-		s.sayReport("The release could not be read, so its parts are not listed: " + err.Error())
+		s.sayQuoted("The release could not be read, so its parts are not listed: " + err.Error())
 		return s.askPartList(ctx, cmd, typed)
 	}
 	if len(got.Layers) == 0 {

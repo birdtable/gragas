@@ -164,6 +164,48 @@ func TestAKeptCommandWithALoginIsSaidInWords(t *testing.T) {
 	}
 }
 
+// TestAListedPlanThatIsNoDigestIsNotCut: journal list cuts a digest alone for
+// its table, and says any other text of a record's plan with no login and no
+// listed name in it.
+//
+// Risk: a part of a password or of a listed name is printed.
+func TestAListedPlanThatIsNoDigestIsNotCut(t *testing.T) {
+	t.Parallel()
+	const plan = "build zorbquux someone:zq12pw@host.example"
+	for _, asJSON := range []bool{false, true} {
+		args := []string{"journal", "list"}
+		if asJSON {
+			args = append([]string{"--json"}, args...)
+		}
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			t.Parallel()
+			j := newJournal(t, map[string]string{"a.txt": "old"}, args...)
+			j.sc.out.SeedOutside(namesAt(), "zorbquux\n")
+			j.p.Config.NamesFile = namesAt()
+			extra, err := coreapi.ExtraBytes(model.RunExtra{Command: "gragas sync", Plan: plan, Engine: "t"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := j.p.World.FileJournal.Begin(j.root, "r1", extra); err != nil {
+				t.Fatal(err)
+			}
+			j.sc.out.Kill(j.root)
+			var out strings.Builder
+			j.p.Stdout = &out
+			code := j.run()
+			said := j.told() + sayOf(j) + out.String()
+			if !strings.Contains(said, "r1") {
+				t.Fatalf("exit %d, and the run is not listed:\n%s", code, said)
+			}
+			for _, part := range []string{"zorb", "someone", "zq12"} {
+				if strings.Contains(said, part) {
+					t.Errorf("%q is said:\n%s", part, said)
+				}
+			}
+		})
+	}
+}
+
 // notItsOwner is a file journal whose open run another account owns.
 type notItsOwner struct{ port.FileJournal }
 

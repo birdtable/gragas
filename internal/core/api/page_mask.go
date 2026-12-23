@@ -31,14 +31,14 @@ func maskedFiles(files []model.File, names *format.Names) ([]model.File, error) 
 	for _, f := range files {
 		shown := names.Mask(f.Path)
 		if seen[shown] {
-			return nil, docsNotReady("two files have the path %s once the listed names are hidden: rename one", shown)
+			return nil, docsNotReady("two files have the path %s once the listed names are hidden: rename one", textSaid(names, copyPath(f.Path)))
 		}
 		seen[shown] = true
 		var data []byte
 		if ext := strings.ToLower(path.Ext(f.Path)); ext == ".json" || ext == ".jsonl" {
 			var err error
 			if data, err = maskedJSON(f.Data, names); err != nil {
-				return nil, docsNotReady("%s %w", shown, err)
+				return nil, docsNotReady("%s %w", textSaid(names, copyPath(f.Path)), err)
 			}
 		} else {
 			data = []byte(names.Mask(string(f.Data)))

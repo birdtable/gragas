@@ -16,7 +16,16 @@ func loginsThen(mask func(string) string) func(string) string {
 }
 
 // textSaid is text without its logins, and then without the names of the list.
-func textSaid(names *format.Names, text string) string { return loginsThen(names.Mask)(text) }
+func textSaid(names *format.Names, text string) string {
+	said, _ := saidHiding(names, text)
+	return said
+}
+
+// saidHiding is textSaid, and whether it hid anything.
+func saidHiding(names *format.Names, text string) (string, bool) {
+	said := loginsThen(names.Mask)(text)
+	return said, said != text
+}
 
 // saidWhole is f as say lets each of its words be said. Its place is hidden
 // whole where it holds a login.

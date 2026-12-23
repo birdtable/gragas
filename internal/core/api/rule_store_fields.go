@@ -218,7 +218,7 @@ func (b *ruleStoreBook) shown(moved []movedLine, entry []byte) ([]string, error)
 	out := make([]string, 0, len(rows))
 	for _, r := range rows {
 		// A line of the ids file is an id and no row of a table.
-		line := b.names.Mask(strings.TrimSpace(string(r.line)))
+		line := textSaid(b.names, strings.TrimSpace(string(r.line)))
 		if r.file != format.LockFile {
 			var err error
 			if line, err = maskRow(b.names, r.line); err != nil {
@@ -240,5 +240,5 @@ func (b *ruleStoreBook) hasPart(part string) error {
 	if _, none := format.NoPart(model.RuleID(part), parts); !none {
 		return nil
 	}
-	return &model.RuleRefused{Msg: b.names.Mask(fmt.Sprintf("the rulebook has no part %q", part)), Hint: b.names.Mask("give --concern a part of tags.jsonl: " + strings.Join(parts, ", "))}
+	return &model.RuleRefused{Msg: textSaid(b.names, fmt.Sprintf("the rulebook has no part %q", part)), Hint: b.names.Mask("give --concern a part of tags.jsonl: " + sayNoLogin(strings.Join(parts, ", ")))}
 }

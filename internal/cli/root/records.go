@@ -151,6 +151,7 @@ func (k kitSession) JournalList(ctx context.Context) (model.JournalListing, erro
 	if err != nil {
 		return got, fmt.Errorf("list journal: %w", err)
 	}
+	coreapi.ShownPlans(k.s.p.World.Owned, k.s.p.Config.NamesFile, got)
 	return got, nil
 }
 

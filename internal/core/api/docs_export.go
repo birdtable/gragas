@@ -59,7 +59,7 @@ func readDocs(ctx context.Context, p port.Ports, ask docsAsk) (want docsWanted, 
 		return docsWanted{}, nil, maskErr(src.names, err)
 	}
 	if len(refused) > 0 {
-		return docsWanted{}, nil, docsNotReady("%s", src.names.Mask(refused[0].Msg))
+		return docsWanted{}, nil, docsNotReady("%s", textSaid(src.names, refused[0].Msg))
 	}
 	chapters, err := chapterPages(p.Assets)
 	if err != nil {

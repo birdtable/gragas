@@ -58,7 +58,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 				return model.Plan{}, err
 			}
 			cur = w
-			return w.plan(ask.Command, history, names.Mask), nil
+			return w.plan(ask.Command, history, loginsThen(names.Mask)), nil
 		},
 		Render: func(d model.Delta) ([]model.Target, error) {
 			if len(d.Changes) == 0 {
@@ -79,7 +79,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 		},
 	}
 	ch := NewChange(p, ask.Root, spec)
-	ch.closing = func() (string, string) { return "release " + names.Mask(req.Release) + " is withdrawn", "" }
+	ch.closing = func() (string, string) { return "release " + textSaid(names, req.Release) + " is withdrawn", "" }
 	return ch, nil, nil
 }
 
@@ -87,13 +87,14 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 // its history, the rulebook's tags and the withdrawn list as the tree holds
 // it. An absent list withdraws nothing.
 func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.WithdrawRelease, names *format.Names) (withdrawing, error) {
-	asked := names.Mask(req.Release)
+	say := loginsThen(names.Mask)
+	asked := say(req.Release)
 	if err := release.Reason(req.Reason); err != nil {
 		line := "gragas withdraw " + req.Release + ` --reason "<one sentence>"`
-		if losesWord(line, names.Mask) {
+		if losesWord(line, say) {
 			line = "gragas withdraw --help" // a person would type the mask
 		}
-		return withdrawing{}, &release.Refusal{Msg: saidSentence(err.Error(), names.Mask), Hint: line, Word: model.Usage}
+		return withdrawing{}, &release.Refusal{Msg: saidSentence(err.Error(), say), Hint: line, Word: model.Usage}
 	}
 	l, err := loadWritten(ctx, p, ask.Root, names)
 	if err != nil {
@@ -105,7 +106,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	}
 	tags, err := p.History.Tags(ctx, ask.Root)
 	if err != nil {
-		return withdrawing{}, fmt.Errorf("read the rulebook's tags: %w", err)
+		return withdrawing{}, maskErr(names, fmt.Errorf("read the rulebook's tags: %w", err))
 	}
 	if !slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == "v"+req.Release }) {
 		return withdrawing{}, &release.Refusal{
@@ -120,7 +121,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	case err == nil:
 		w.exists = true
 		if w.list, err = release.ParseWithdrawn(w.data); err != nil {
-			return withdrawing{}, &release.Refusal{Msg: listRefused(err, names.Mask), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again", Advice: true}
+			return withdrawing{}, &release.Refusal{Msg: listRefused(err, say), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again", Advice: true}
 		}
 	}
 	if err != nil {

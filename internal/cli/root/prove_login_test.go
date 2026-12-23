@@ -1,12 +1,16 @@
 package root
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestAProveNamesAnEntryWithoutItsLogin: prove, planned and run, on the screen
@@ -70,6 +74,40 @@ func TestAProvesNotesSayNoLogin(t *testing.T) {
 	}
 	if got.Unserved[1] != tool {
 		t.Errorf("the run's own list was changed: %q", got.Unserved)
+	}
+}
+
+// TestAReleaseThatCannotBeReadIsSaidWithoutItsLogin: where the picker of parts
+// has no release to list, why it could not be read is said with the login
+// hidden, with a names list and with none, and the parts are asked for.
+//
+// Risk: the password of a rulebook's address on a person's screen.
+func TestAReleaseThatCannotBeReadIsSaidWithoutItsLogin(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ list, why string }{
+		"a login under no list":     {"", loginSaid},
+		"a login under a list":      {"elsewhere\n", loginSaid},
+		"a package and its version": {"elsewhere\n", "no release lint-b@1.2.3"},
+	} {
+		j := newJournal(t, nil, "init")
+		j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"core"}})
+		if c.list != "" {
+			j.sc.out.SeedOutside("/names", c.list)
+			j.p.Config.NamesFile = "/names"
+		}
+		s, cmd := &session{p: j.p}, &cobra.Command{Use: "init"}
+		cmd.Flags().StringSlice("parts", nil, "the parts to follow")
+		parts := s.askParts(t.Context(), cmd, initFlags{}, func(initFlags, []string) (coreapi.ProjectChoices, error) {
+			return coreapi.ProjectChoices{}, errors.New(c.why)
+		})
+		told := strings.Join(j.sc.out.Said, "\n") + j.told()
+		want := c.why
+		if c.why == loginSaid {
+			want = "it may hold a login"
+		}
+		if !slices.Equal(parts, []string{"core"}) || strings.Contains(told, "zq12pw") || !strings.Contains(told, "could not be read") || !strings.Contains(told, want) {
+			t.Errorf("%s: parts %q, want core, and %q with no password:\n%s", name, parts, want, told)
+		}
 	}
 }
 

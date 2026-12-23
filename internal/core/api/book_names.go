@@ -77,10 +77,10 @@ func (r *BookReport) add(f format.Finding) {
 	r.Findings = append(r.Findings, model.Finding{Entity: entityOf(f), Msg: f.Msg, Fix: f.Fix, File: file, Line: line})
 }
 
-// maskedError is an error a load ended on while a list was held, said with
-// each name of the list hidden: a format error can quote a value or name a
-// path that holds one, and a load's ending reaches the screen as its findings
-// do. errors.Is and errors.As still see what it wraps.
+// maskedError is an error said in other words than its own: a format error can
+// quote a value or name a path that holds a listed name or a login, and a
+// load's ending reaches the screen as its findings do. errors.Is and errors.As
+// still see what it wraps.
 type maskedError struct {
 	err  error
 	text string
@@ -89,17 +89,22 @@ type maskedError struct {
 func (e *maskedError) Error() string { return e.text }
 func (e *maskedError) Unwrap() error { return e.err }
 
-// maskErr is err with the names of the list masked, or err with no list.
+// maskErr is err as it may be said (textSaid), with a list and with none. An
+// error whose words that does not change is handed back as it is.
 func maskErr(names *format.Names, err error) error {
-	if names == nil || err == nil {
-		return err
+	if err == nil {
+		return nil
 	}
-	return &maskedError{err: err, text: names.Mask(err.Error())}
+	if said, hid := saidHiding(names, err.Error()); hid {
+		return &maskedError{err: err, text: said}
+	}
+	return err
 }
 
 // MaskRefusal is a rule command's error as it may be said: a store's refusal
-// quotes rows' ids, so each name of the list at namesFile is hidden. A list
-// that cannot be read is the error instead, so nothing is said unmasked.
+// quotes rows' ids, so each login is hidden and each name of the list at
+// namesFile. A list that cannot be read is the error instead, so nothing is
+// said unmasked.
 func MaskRefusal(owned port.Owned, namesFile string, err error) error {
 	if err == nil {
 		return nil
@@ -108,8 +113,13 @@ func MaskRefusal(owned port.Owned, namesFile string, err error) error {
 	if unread != nil {
 		return unread
 	}
-	if refused, ok := errors.AsType[*model.RuleRefused](err); ok && names != nil {
-		return &model.RuleRefused{Msg: names.Mask(refused.Msg), Hint: names.Mask(refused.Hint), NotReady: refused.NotReady}
+	if refused, ok := errors.AsType[*model.RuleRefused](err); ok {
+		msg, inMsg := saidHiding(names, refused.Msg)
+		hint, inHint := saidHiding(names, refused.Hint)
+		if _, inError := saidHiding(names, err.Error()); inMsg || inHint || inError {
+			return &model.RuleRefused{Msg: msg, Hint: hint, NotReady: refused.NotReady}
+		}
+		return err
 	}
 	return maskErr(names, err)
 }

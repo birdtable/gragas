@@ -104,14 +104,21 @@ func pastAnswer(offset, rows int) error {
 	return &model.QueryUsage{Msg: fmt.Sprintf("--offset %d is past the answer, which has %s", offset, model.Plural(rows, "row"))}
 }
 
-// maskQueryErr is err with each name of the list hidden, also in the words of a
-// refusal, which a command prints by themselves: the engine's can quote a row.
+// maskQueryErr is err with each login and each name of the list hidden, also in
+// the words of a refusal, which a command prints by themselves: the engine's
+// can quote a row. An error with nothing to hide is handed back as it is.
 func maskQueryErr(names *format.Names, err error) error {
-	if usage, ok := errors.AsType[*model.QueryUsage](err); ok && names != nil {
-		return &model.QueryUsage{Msg: names.Mask(usage.Msg)}
+	if usage, ok := errors.AsType[*model.QueryUsage](err); ok {
+		if msg, hid := saidHiding(names, usage.Msg); hid {
+			return &model.QueryUsage{Msg: msg}
+		}
 	}
-	if refused, ok := errors.AsType[*model.QueryRefused](err); ok && names != nil {
-		return &model.QueryRefused{Msg: names.Mask(refused.Msg), Err: maskErr(names, refused.Err)}
+	if refused, ok := errors.AsType[*model.QueryRefused](err); ok {
+		msg, hid := saidHiding(names, refused.Msg)
+		cause := maskErr(names, refused.Err)
+		if _, hidCause := errors.AsType[*maskedError](cause); hid || hidCause {
+			return &model.QueryRefused{Msg: msg, Err: cause}
+		}
 	}
 	return maskErr(names, err)
 }
