@@ -45,7 +45,14 @@ func ownerOf(o *mc.BindingOwner) *model.BindingOwner {
 	if o == nil {
 		return nil
 	}
-	return &model.BindingOwner{What: string(o.What), Place: string(o.Place), Per: string(o.Per)}
+	out := &model.BindingOwner{What: string(o.What)}
+	if o.Place != nil {
+		out.Place = string(*o.Place)
+	}
+	if o.Per != nil {
+		out.Per = string(*o.Per)
+	}
+	return out
 }
 
 func checkerOf(c *mc.Slug) string {

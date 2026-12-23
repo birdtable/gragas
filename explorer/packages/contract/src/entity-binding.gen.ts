@@ -12,8 +12,8 @@ export type BindingOwnerPer = z.infer<typeof BindingOwnerPer>;
 
 export const BindingOwner = z.strictObject({
   what: Text,
-  place: BindingOwnerPlace.optional(),
-  per: BindingOwnerPer.optional(),
+  place: BindingOwnerPlace.default("file"),
+  per: BindingOwnerPer.default("repository"),
 });
 export type BindingOwner = z.infer<typeof BindingOwner>;
 

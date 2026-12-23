@@ -836,7 +836,16 @@ func ownerOf(o *model.BindingOwner) *mc.BindingOwner {
 	if o == nil {
 		return nil
 	}
-	return &mc.BindingOwner{What: mc.Text(o.What), Place: mc.BindingOwnerPlace(o.Place), Per: mc.BindingOwnerPer(o.Per)}
+	out := &mc.BindingOwner{What: mc.Text(o.What)}
+	if o.Place != "" {
+		place := mc.BindingOwnerPlace(o.Place)
+		out.Place = &place
+	}
+	if o.Per != "" {
+		per := mc.BindingOwnerPer(o.Per)
+		out.Per = &per
+	}
+	return out
 }
 
 func slugOrNil(s string) *mc.Slug {

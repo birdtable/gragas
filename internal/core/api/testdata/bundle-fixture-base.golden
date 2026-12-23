@@ -159,6 +159,11 @@
     {
       "checker": "wrapcheck-plugin",
       "key": "staticcheck.SA4006",
+      "owner": {
+        "per": "repository",
+        "place": "file",
+        "what": "the one file that reads a key"
+      },
       "pair": 1,
       "pair_path": "pkg/b.go",
       "rule": "go.errors.3",

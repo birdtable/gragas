@@ -200,18 +200,20 @@ type BindingOwner struct {
 	What Text `json:"what"`
 	// Decides: whether a project may name a folder.
 	// Since contract 2.6.
-	Place BindingOwnerPlace `json:"place,omitempty"`
+	// Absent means "file".
+	Place *BindingOwnerPlace `json:"place,omitempty"`
 	// Decides: how many places a project may name.
 	// Since contract 2.6.
-	Per BindingOwnerPer `json:"per,omitempty"`
+	// Absent means "repository".
+	Per *BindingOwnerPer `json:"per,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote BindingOwner.
 func (v BindingOwner) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["what"] = v.What.ToCanon()
-	keep(o, "place", v.Place.ToCanon(), v.Place != "")
-	keep(o, "per", v.Per.ToCanon(), v.Per != "")
+	keepPtr(o, "place", v.Place, BindingOwnerPlace.ToCanon)
+	keepPtr(o, "per", v.Per, BindingOwnerPer.ToCanon)
 	return o
 }
 
@@ -227,7 +229,7 @@ func (v *BindingOwner) fromAt(c canon.Value, at string) error {
 	}
 	return first(
 		field(o, at, "what", &v.What, readVia[Text]),
-		field(o, at, "place", &v.Place, readVia[BindingOwnerPlace]),
-		field(o, at, "per", &v.Per, readVia[BindingOwnerPer]),
+		field(o, at, "place", &v.Place, ptrRead(readVia[BindingOwnerPlace])),
+		field(o, at, "per", &v.Per, ptrRead(readVia[BindingOwnerPer])),
 	)
 }

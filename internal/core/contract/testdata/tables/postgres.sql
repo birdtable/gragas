@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   pair_path TEXT CHECK (pair_path <> ''),
   tightens TEXT CHECK (tightens <> ''),
   checker TEXT CHECK (checker <> ''),
+  owner TEXT,
   PRIMARY KEY (rule_id, n)
 );
 COMMENT ON TABLE bindings IS E'bindings are the checks that hold a rule, one per tool entry. A binding''s entry and its value are named entry and entry_value, since key and value are reserved words. The rule''s line carries no position for a binding, so n is derived at load from its place in the list, as a source''s is.';
@@ -52,6 +53,7 @@ COMMENT ON COLUMN bindings.pair IS E'the number of the pair that proves the bind
 COMMENT ON COLUMN bindings.pair_path IS E'the path the pair stands at in the fixture it runs in';
 COMMENT ON COLUMN bindings.tightens IS E'the rule of a parent or an import this binding tightens';
 COMMENT ON COLUMN bindings.checker IS E'the checker-code declaration the entry comes from';
+COMMENT ON COLUMN bindings.owner IS E'what, place and per of the one place the rule gives the ban''s subject to, as JSON';
 CREATE UNIQUE INDEX IF NOT EXISTS bindings_entry ON bindings (rule_id, tool_id, target, entry);
 CREATE TABLE IF NOT EXISTS decisions (
   decision_id TEXT NOT NULL CHECK (decision_id <> ''),
@@ -381,7 +383,7 @@ COMMENT ON COLUMN rules.strength IS E'how binding the rule is';
 COMMENT ON COLUMN rules.status IS E'where it is in its life';
 COMMENT ON COLUMN rules.origin IS E'written for this rulebook, carried from an older one, or borrowed from an import';
 COMMENT ON COLUMN rules.replaced_by_rule_id IS E'the rule that replaces this one, when it is retired';
-COMMENT ON COLUMN rules.review_by IS E'the day the rule is to be reviewed by, YYYY-MM-DD; a date past is a finding';
+COMMENT ON COLUMN rules.review_by IS E'the day the rule is to be reviewed by, YYYY-MM-DD; a release''s health numbers count a date past';
 COMMENT ON COLUMN rules.zero_by IS E'the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding';
 CREATE TABLE IF NOT EXISTS saved_queries (
   name TEXT NOT NULL CHECK (name <> ''),
