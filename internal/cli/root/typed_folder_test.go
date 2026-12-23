@@ -3,6 +3,7 @@ package root
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -77,10 +78,17 @@ func below(t *testing.T, dir string) map[string]string {
 // opens as a folder.
 func releasing(t *testing.T, typed string, args ...string) *typedRun {
 	t.Helper()
+	return releasingOver(t, typed, nil, args...)
+}
+
+// releasingOver is releasing with more among the rulebook's files.
+func releasingOver(t *testing.T, typed string, more map[string]string, args ...string) *typedRun {
+	t.Helper()
 	files := below(t, "../../host/assets/fixture/base")
 	const layout = "language/go/rules/layout.yaml"
 	files[layout] = strings.Replace(files[layout], "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
 	delete(files, "rulemap/fixture-other.yaml")
+	maps.Copy(files, more)
 	j := newJournal(t, files, args...)
 	w := j.sc.out
 	assets := map[string]string{"release/actions.json": readFile(t, "../../host/assets/release/actions.json")}

@@ -302,7 +302,9 @@ func (r *reach) taskFile() {
 	if doc == nil {
 		return
 	}
-	t := &tierRun{in: TierInput{Repo: r.in.Src, Tiers: Tiers{Taskfiles: r.in.TaskFiles}}, file: file, doc: doc, res: &Result{}}
+	// its findings are only counted here, so they quote nothing
+	quiet := func(string) string { return "" }
+	t := &tierRun{in: TierInput{Repo: r.in.Src, Tiers: Tiers{Taskfiles: r.in.TaskFiles}, Say: quiet}, file: file, doc: doc, res: &Result{}}
 	t.loadScopes()
 	// A local include that is not there is a finding of the tier read.
 	if len(t.res.Findings) > 0 {
