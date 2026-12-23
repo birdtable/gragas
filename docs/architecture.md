@@ -210,6 +210,12 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `golang.org/x/mod/modfile` | a Go library | a package the gomod adapter reads a go.mod with (4) |
 | `internal/host/assets/contract/schema/vN/` | this repository | a pattern: one folder per contract major version |
 | `plugins/lock.json` | a rulebook or a project | the plugin lock of the rulebook or project the engine works on |
+| `.githooks/pre-push` | a project | a pre-push hook the project tracks, run where `core.hooksPath` names its folder |
+| `.husky/pre-push` | a project | the pre-push hook of a project that uses husky |
+| `package.json` | a project | the npm manifest of a folder of the project, whose scripts a command of a hook or a CI job can name |
+| `Taskfile.dist.yml` | a project | one of the names task reads a Taskfile by |
+| `actions/checkout` | GitHub Actions | the action a CI job takes the project's files with |
+| `yarn.lock` | a project | the lockfile yarn writes, as an example of a word that is a file of the project |
 | `adapters/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `profiles/` | a rulebook or a project | a folder of the rulebook or project the engine works on |
 | `rulebook/` | the old in-tree book | retired: gragas reads the rulebook release its pin names, and older records still name the in-tree book |
