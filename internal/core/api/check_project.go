@@ -83,19 +83,6 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	return out, nil
 }
 
-// movedTagWarning is the warning that the tag of the release the lock holds
-// names another commit than the lock keeps, "" when it does not, when the
-// lock holds no commit, or when no release was read from a bundle (got nil: a
-// folder pin, or a release with none). got is the copy the check read and
-// verified, with the lock's commit in the want (heldAtLock). The fingerprint
-// still holds the release, so this warns and ends nothing.
-func movedTagWarning(l project.Loaded, got *pinnedRelease) string {
-	if got == nil || got.moved == nil {
-		return ""
-	}
-	return fmt.Sprintf("warning: the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", l.Pin.Version, got.moved.Locked, got.moved.Now)
-}
-
 // dateOf is the day today names, "" with no clock.
 func dateOf(today func() string) string {
 	if today == nil {
@@ -123,7 +110,30 @@ func dateOf(today func() string) string {
 //
 // The pinned release is read and verified once, by projectBook, and that copy
 // is returned: nil where the book was read from source files.
+//
+// A file of a folder that went away reads as one never written, so an answer
+// stands only while the project's folder, as opened before it was judged, and
+// the rulebook's, as loaded, are still there; else the run ends on an error.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, *pinnedRelease, error) {
+	folder, err := p.Tree.OpenIn(l.Root, l.Folder)
+	if err != nil {
+		return model.ProjectCheck{}, nil, maskedRefusal(p.Owned, ask.NamesFile, fmt.Errorf("open the project's folder: %w", err))
+	}
+	out, got, halt := judgeProject(ctx, p, l, ask)
+	for _, at := range []struct {
+		whose string
+		root  model.Root
+	}{{"project", folder}, {"rulebook", l.Rulebook}} {
+		if _, err := p.Tree.FS(at.root); err != nil {
+			return model.ProjectCheck{}, nil, errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile,
+				fmt.Errorf("the %s's folder went away or was replaced while it was checked: %w", at.whose, err)))
+		}
+	}
+	return out, got, halt
+}
+
+// judgeProject is checkProject's answer, before the look at the folder.
+func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, *pinnedRelease, error) {
 	rep, got, err := projectBook(ctx, p, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -260,22 +270,4 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
 	return out, got, halt
-}
-
-// partsLacking is the parts, in the pin's order, that the book's structure
-// does not hold.
-func partsLacking(b model.Book, parts []string) []string {
-	have := map[string]bool{}
-	for _, layer := range b.Structure.Layers {
-		for _, part := range layer.Parts {
-			have[part.Slug] = true
-		}
-	}
-	var out []string
-	for _, p := range parts {
-		if !have[p] {
-			out = append(out, p)
-		}
-	}
-	return out
 }
