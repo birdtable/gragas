@@ -106,6 +106,20 @@ func proveOnly(jobs []proof.Job, chosen map[model.RuleID]bool) ([]proof.Job, map
 	return in, outside
 }
 
+// alongside is how many cases of jobs are of rules not chosen; chosen nil is
+// every rule.
+func alongside(jobs []proof.Job, chosen map[model.RuleID]bool) int {
+	n := 0
+	for _, j := range jobs {
+		for _, c := range j.Cases {
+			if chosen != nil && !chosen[c.Rule] {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 // cellsAt are the cells of grid whose keys are in keys.
 func cellsAt(grid []model.Cell, keys map[model.CellKey]bool) []model.Cell {
 	var out []model.Cell

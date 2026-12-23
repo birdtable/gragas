@@ -269,3 +269,54 @@ func TestEveryProofKindHasItsOwnCheck(t *testing.T) {
 		t.Errorf("ProofCheck of a gate kind = %q, want none", model.ProofCheck(model.GateTrial))
 	}
 }
+
+// TestClassifyCallsAFailOfAnUnheldRuleNotRun: a failed cell of a proposed or a
+// retired rule is one not run, each with its own fix, as no tool config holds
+// the rule. Where an active or a trial rule binds the same tool and key the
+// config does hold it, and the fail stands. An active rule's fail stands.
+//
+// Risk: a rule nobody switched on reads as a broken proof, or a held rule's
+// failure is hidden. Planted: the status not read, and read with no look at the
+// other rules.
+func TestClassifyCallsAFailOfAnUnheldRuleNotRun(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		status model.Status
+		beside model.Status
+		bare   bool // the tool's plugin writes no preset
+		want   model.GateKind
+		says   string
+		fix    string
+	}{
+		"active":                    {status: model.Active, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
+		"trial":                     {status: model.Trial, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
+		"proposed":                  {status: model.Proposed, want: model.GateProofNotRun, says: "not proven: the rule is proposed, so no tool config holds it", fix: "make the rule trial or active, then gragas prove --apply"},
+		"retired":                   {status: model.Retired, want: model.GateProofNotRun, says: "not proven: the rule is retired, so no tool config holds it", fix: "take the binding out of the rule"},
+		"proposed beside an active": {status: model.Proposed, beside: model.Active, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
+		"retired beside a trial":    {status: model.Retired, beside: model.Trial, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
+		"proposed beside retired":   {status: model.Proposed, beside: model.Retired, want: model.GateProofNotRun, says: "the rule is proposed", fix: "make the rule trial"},
+		"proposed, no preset":       {status: model.Proposed, bare: true, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
+		"retired, no preset":        {status: model.Retired, bare: true, want: model.GateProofFailing, says: "it failed under", fix: "mend the binding"},
+	} {
+		b := paired()
+		b.Rules = b.Rules[:1]
+		b.Rules[0].Bindings = b.Rules[0].Bindings[:1]
+		b.Rules[0].Status = tc.status
+		cells := []model.Cell{cellFor(b, 0, "1", model.TruthFail)}
+		if tc.beside != "" {
+			other := b.Rules[0]
+			other.ID, other.Status = other.ID+"-beside", tc.beside
+			b.Rules = append(b.Rules, other)
+		}
+		var got []model.GateFinding
+		noPreset := map[string]bool{b.Rules[0].Bindings[0].Tool: tc.bare}
+		for _, f := range proof.ClassifyAged(b, cells, nil, noPreset) {
+			if f.Entity == "rule:"+string(b.Rules[0].ID) {
+				got = append(got, f)
+			}
+		}
+		if len(got) != 1 || got[0].Kind != tc.want || !strings.Contains(got[0].Msg, tc.says) || !strings.HasPrefix(got[0].Fix, tc.fix) {
+			t.Errorf("%s: %+v, want one %q saying %q with the fix %q", name, got, tc.want, tc.says, tc.fix)
+		}
+	}
+}

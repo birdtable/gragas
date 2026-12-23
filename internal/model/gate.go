@@ -300,7 +300,8 @@ const (
 	// version: its bad example was not caught, or its good one was.
 	GateProofFailing GateKind = "proof failing"
 	// GateProofNotRun is a cell of a binding that was not run, with its
-	// reason, or a version of the tested set the binding has no cell for.
+	// reason, a version of the tested set the binding has no cell for, or a
+	// failed cell of a rule no tool config holds, which proves nothing.
 	GateProofNotRun GateKind = "proof not run"
 	// GateProofNoPair is a binding below rung 6 with no example pair to be
 	// proven on.

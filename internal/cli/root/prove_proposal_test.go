@@ -51,3 +51,24 @@ func equalBlock(a, b model.Block) bool {
 	}
 	return a == b
 }
+
+// TestProveSaysWhenCasesOfOtherRulesRunToo: a run held to some rules says how
+// many cases of other rules its plan holds, and nothing where it holds none.
+//
+// Risk: a person who named one rule sees another run, with no word why.
+func TestProveSaysWhenCasesOfOtherRulesRunToo(t *testing.T) {
+	t.Parallel()
+	for n, want := range map[int]string{
+		0: "",
+		1: "1 case of another rule runs too: it places examples in the same tool run as the named rules'",
+		2: "2 cases of other rules run too: they place examples in the same tool run as the named rules'",
+	} {
+		var got []model.Block
+		if want != "" {
+			got = []model.Block{model.Note{Text: want}}
+		}
+		if have := alongside(coreapi.Proved{Alongside: n}); !slices.Equal(have, got) {
+			t.Errorf("%d: the notes are %#v, want %#v", n, have, got)
+		}
+	}
+}

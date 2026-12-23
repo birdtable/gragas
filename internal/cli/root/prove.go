@@ -111,7 +111,20 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 // proveLead is what the plan and the end of a run each say first: the linked
 // tools, the raised examples and the tools this machine cannot run.
 func (s *session) proveLead(got coreapi.Proved) []model.Block {
-	return slices.Concat(s.linked(got), raisedNotes(got), s.unserved(got), unconfigured(got))
+	return slices.Concat(s.linked(got), raisedNotes(got), alongside(got), s.unserved(got), unconfigured(got))
+}
+
+// alongside notes the cases of rules the person did not name that the plan
+// runs.
+func alongside(got coreapi.Proved) []model.Block {
+	switch n := got.Alongside; n {
+	case 0:
+		return nil
+	case 1:
+		return []model.Block{model.Note{Text: "1 case of another rule runs too: it places examples in the same tool run as the named rules'"}}
+	default:
+		return []model.Block{model.Note{Text: model.Plural(n, "case") + " of other rules run too: they place examples in the same tool run as the named rules'"}}
+	}
 }
 
 // unconfigured notes each binding that was not run for want of a config.
