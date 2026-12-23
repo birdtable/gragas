@@ -34,6 +34,7 @@ func TestATextIsSaidWithoutItsLogins(t *testing.T) {
 		"read user:<name>@host/dir now":                              "read " + loginNotShown + " now",
 		"open " + fmt.Sprintf("%q", `u:zq"12pw@host`) + "!":          "open " + loginNotShown,
 		"open " + fmt.Sprintf("%+q", "u:zqé12pw@host") + "!":         "open " + `"` + loginNotShown + `"!`,
+		`set {"mail":me@host.example} now`:                           `set {"mail"` + loginNotShown + " now",
 		"clone https://u:zq12 pw@host/r: refused":                    loginNotShown,
 		"clone https://me@corp.example:zq12 pw@host.example/r now":   loginNotShown,
 		`clone https:\/\/me@corp.example:zq12 pw@host.example/r now`: loginNotShown,

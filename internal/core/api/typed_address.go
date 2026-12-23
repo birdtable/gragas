@@ -24,7 +24,8 @@ func linkFlags() []string {
 // login, or reads as a login with no scheme (BareLogin). A word is judged as
 // ShownArgs judges it, but for the value of a flag that may hold a link
 // (linkFlags), whose address is refused only for a user or a password before
-// its host, wherever it stands. It names the flag and nothing of the value.
+// its host, wherever it stands. An address further on in any of them is refused
+// for a login too (loginTyped). It names the flag and nothing of the value.
 func AddressTyped(argv []string) string { return typedIn(argv, loginHeld) }
 
 // AddressRepeated is AddressTyped for a command line that was not understood,
@@ -75,7 +76,7 @@ func addressFault(flag, value string) string {
 	if !format.AddressLogin(strings.TrimRight(address, ",.;:!)")) {
 		return ""
 	}
-	return "holds a user or a password before its host"
+	return addressLogin
 }
 
 // fileFault is why a file's name, as a person typed it, may not be shown, ""

@@ -10,7 +10,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -23,6 +25,67 @@ const (
 	// bareLogin is a login with no scheme, in a sentence
 	bareLogin = "see someone:" + typedPassword + "@host.example today"
 )
+
+// typedLogins are words that hold an address with a login: alone, in the middle
+// of a sentence, with a user alone, with a scheme in capitals, as the second
+// address of two, and after a scheme that is not the web's.
+func typedLogins() []string {
+	return []string{
+		typedLogin, "Old code, see " + typedLogin + " for it.", "see https://" + typedPassword + "@host.example/a.git",
+		"see HTTPS://" + typedPassword + "@host.example/a.git", "https://host.example/a and https://" + typedPassword + "@host.example/b",
+		"see ssh://someone:" + typedPassword + "@host.example/r",
+	}
+}
+
+// writingOtherwise are the commands that write and are not in changing, each
+// with its arguments: init, whose rows are its own, and those whose words go in
+// no plan.
+func writingOtherwise() map[string][]string {
+	return map[string][]string{
+		"init": nil, "cache clear": nil, "contract fixture": {"finding"}, "docs": nil, "explorer": nil, "fetch": nil, "journal recover": nil,
+		"plugin approve": {"bundle"}, "prove": {"go.style.1"}, "release tag": {"out"}, "validate": nil,
+	}
+}
+
+// TestEveryCommandThatWritesIsJudgedForALogin: each command of the tree that
+// writes is among those the rows below give a login, in changing or in
+// writingOtherwise and not in both.
+//
+// Risk: a new command takes a login into its plan and no row says so.
+func TestEveryCommandThatWritesIsJudgedForALogin(t *testing.T) {
+	t.Parallel()
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		if _, may := c.Annotations[writes]; may {
+			name := strings.Join(strings.Fields(c.CommandPath())[1:], " ")
+			_, plans := changing()[name]
+			_, other := writingOtherwise()[name]
+			if plans == other {
+				t.Errorf("%s writes: in changing %t, in writingOtherwise %t, want one of them", name, plans, other)
+			}
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk((&session{rec: &recorder{}}).newRoot(t.Context()))
+}
+
+// runsWith are the command lines that give login to c, in the place of each of
+// its arguments and as each of its flags that take words, beside more.
+func runsWith(c *cobra.Command, login string, args, more []string) [][]string {
+	words := strings.Fields(c.CommandPath())[1:]
+	var runs [][]string
+	for i := range args {
+		typed := slices.Clone(args)
+		typed[i] = login
+		runs = append(runs, slices.Concat(words, typed, more))
+	}
+	for _, flag := range stringFlags(c) {
+		runs = append(runs, slices.Concat(words, args, more, []string{flag, login}))
+	}
+	return runs
+}
 
 // changing are the commands that plan a change from words typed, each with its
 // arguments.
@@ -43,29 +106,20 @@ func needed() map[string][]string {
 	}
 }
 
-// TestAPlanTakesNoAddressTyped: an address with a login, typed as any argument
-// or any flag of a command that plans a change, ends the run as a usage error
+// TestAPlanTakesNoAddressTyped: an address with a login, typed anywhere in any
+// argument or any flag of a command that plans a change, ends the run as a usage error
 // before a plan is made, and is in no answer, no run record and no file.
-// Planted failure: the words of a change not judged before its plan.
 func TestAPlanTakesNoAddressTyped(t *testing.T) {
 	t.Parallel()
 	tree := (&session{rec: &recorder{}}).newRoot(t.Context())
 	for name, args := range changing() {
-		words := strings.Fields(name)
-		c, rest, err := tree.Find(words)
+		c, rest, err := tree.Find(strings.Fields(name))
 		if err != nil || len(rest) > 0 {
 			t.Fatalf("%s is no command: %v", name, err)
 		}
 		var runs [][]string
-		for _, login := range []string{typedLogin, bareLogin} {
-			for i := range args {
-				typed := slices.Clone(args)
-				typed[i] = login
-				runs = append(runs, slices.Concat(words, typed, needed()[name]))
-			}
-			for _, flag := range stringFlags(c) {
-				runs = append(runs, slices.Concat(words, args, needed()[name], []string{flag, login}))
-			}
+		for _, login := range append(typedLogins(), bareLogin) {
+			runs = append(runs, runsWith(c, login, args, needed()[name])...)
 		}
 		for _, run := range runs {
 			for _, given := range [][]string{nil, {"--apply"}, {"--apply", "--json"}} {
@@ -89,6 +143,174 @@ func TestAPlanTakesNoAddressTyped(t *testing.T) {
 					}
 					if strings.Contains(all, typedPassword) || len(j.runs()) > 0 {
 						t.Errorf("the run says or keeps the address:\n%s", all)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestACommandWithNoPlanOfItsWordsSaysNoLogin: a command that writes and plans
+// nothing of the words typed says and records no login given to it, and keeps
+// none in a journal.
+//
+// Risk: a command left out of the rows above keeps a login.
+func TestACommandWithNoPlanOfItsWordsSaysNoLogin(t *testing.T) {
+	t.Parallel()
+	tree := (&session{rec: &recorder{}}).newRoot(t.Context())
+	for name, args := range writingOtherwise() {
+		c, rest, err := tree.Find(strings.Fields(name))
+		if err != nil || len(rest) > 0 {
+			t.Fatalf("%s is no command: %v", name, err)
+		}
+		if name == "init" {
+			continue // TestInitTakesNoLoginInAnyFlag
+		}
+		for _, login := range typedLogins() {
+			for _, run := range runsWith(c, login, args, nil) {
+				t.Run(strings.Join(run, " "), func(t *testing.T) {
+					t.Parallel()
+					j := newJournal(t, nil, append([]string{"--json"}, run...)...)
+					j.sc.out.SeedBundles(string(j.root), map[model.PluginRef]model.PluginBundle{})
+					var log porttest.Fake
+					var out strings.Builder
+					j.p.Runs, j.p.Stdout = log.RunLog(), &out
+					code := j.run()
+					all := j.told() + sayOf(j) + out.String()
+					for _, r := range log.Runs {
+						all += fmt.Sprintf("%+v", *r)
+					}
+					for _, r := range j.runs() {
+						all += string(r.Extra)
+					}
+					if code == exit.Done || strings.Contains(all, typedPassword) {
+						t.Errorf("exit %d, want a run that ends on it and says and keeps no login:\n%s", code, all)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestInitTakesNoLoginInAnyFlag: a login given to init, for a rulebook, for a project and
+// for the harnesses of a project, ends the run before anything is written. As a
+// flag that the form leaves out of its lines it is not judged, and there too no
+// answer, no run record, no journal and no file holds it.
+//
+// Risk: the owner of a new rulebook, which is shared, holds a password.
+func TestInitTakesNoLoginInAnyFlag(t *testing.T) {
+	t.Parallel()
+	c, _, err := (&session{rec: &recorder{}}).newRoot(t.Context()).Find([]string{"init"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	leftOut := map[string][]string{"a rulebook": projectOnly(), "a project": rulebookOnly()}
+	for form, more := range map[string][]string{
+		"a rulebook":    {"--kind", "rulebook", "--name", "demo", "--owner", "team-a"},
+		"a project":     {"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"},
+		"its harnesses": {"--kind", "project"},
+	} {
+		for _, login := range typedLogins() {
+			for _, run := range runsWith(c, login, nil, more) {
+				for _, given := range [][]string{nil, {"--apply"}} {
+					t.Run(form+"/"+strings.Join(slices.Concat(run, given), " "), func(t *testing.T) {
+						t.Parallel()
+						j, _ := releasedInit(t, nil, slices.Concat(run[1:], given)...)
+						var log porttest.Fake
+						j.p.Runs = log.RunLog()
+						before := len(j.sc.out.Writes)
+						code := j.run()
+						all := j.told() + sayOf(j)
+						for _, r := range log.Runs {
+							all += fmt.Sprintf("%+v", *r)
+						}
+						for _, r := range j.runs() {
+							all += string(r.Extra)
+						}
+						for _, w := range j.sc.out.Writes[before:] {
+							all += w.Path + string(w.Data)
+						}
+						if strings.Contains(all, typedPassword) {
+							t.Errorf("exit %d, want the login said and kept nowhere:\n%s", code, all)
+						}
+						unread := slices.Contains(leftOut[form], strings.TrimPrefix(run[len(run)-2], "--"))
+						if !unread && (code != exit.Usage || len(j.runs()) > 0 || len(j.sc.out.Writes) > before) {
+							t.Errorf("exit %d, %d runs, %d writes, want a usage error that writes nothing:\n%s", code, len(j.runs()), len(j.sc.out.Writes)-before, all)
+						}
+					})
+				}
+			}
+		}
+	}
+}
+
+// TestInitBesideAnotherRunSaysNoLogin: init that ends on another run, one that
+// writes the folder now or one left open, says and records no login given as a
+// flag that its form leaves out of its lines, though it repeats its own command.
+//
+// Risk: the command to type again holds what no form judged.
+func TestInitBesideAnotherRunSaysNoLogin(t *testing.T) {
+	t.Parallel()
+	forms := map[string]struct {
+		others []string
+		start  func(args ...string) *journalProcess
+	}{
+		"a rulebook": {projectOnly()[1:], func(args ...string) *journalProcess {
+			return initProcess(t, nil, append([]string{"--kind", "rulebook", "--name", "demo", "--owner", "team-a"}, args...)...)
+		}},
+		"a project": {rulebookOnly()[1:], func(args ...string) *journalProcess {
+			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}, args...)...)
+			return j
+		}},
+	}
+	for name, c := range map[string]struct {
+		open, held bool
+		given      []string
+		word       model.Word
+	}{
+		"a run left open":                  {open: true, word: model.NotReady},
+		"a run that writes":                {open: true, held: true, word: model.Busy},
+		"a run that writes, applied":       {open: true, held: true, given: []string{"--apply"}, word: model.Busy},
+		"the lock held, applied":           {held: true, given: []string{"--apply"}, word: model.Busy},
+		"a run that writes, applied, json": {open: true, held: true, given: []string{"--apply", "--json"}, word: model.Busy},
+	} {
+		for form, f := range forms {
+			for _, other := range f.others {
+				t.Run(name+"/"+form+"/"+other, func(t *testing.T) {
+					t.Parallel()
+					j := f.start(append([]string{"--" + other, typedLogin}, c.given...)...)
+					if c.open {
+						extra, err := coreapi.ExtraBytes(model.RunExtra{Command: "gragas init", Plan: dig("p"), Engine: "t"})
+						if err != nil {
+							t.Fatal(err)
+						}
+						if _, err := j.p.World.FileJournal.Begin(j.root, "r1", extra); err != nil {
+							t.Fatal(err)
+						}
+						j.sc.out.Kill(j.root)
+					}
+					if c.held {
+						j.sc.out.HoldLock(j.root, model.RootLock, 5)
+					}
+					var log porttest.Fake
+					var out strings.Builder
+					j.p.Runs, j.p.Stdout = log.RunLog(), &out
+					code := j.run()
+					all := j.told() + sayOf(j) + out.String()
+					if !slices.Contains(c.given, "--json") && j.sc.closing() != c.word {
+						t.Errorf("exit %d, word %q, want %q:\n%s", code, j.sc.closing(), c.word, all)
+					}
+					if c.word == model.Busy && !strings.Contains(all, "gragas init --kind") {
+						t.Errorf("want the command to type again:\n%s", all)
+					}
+					for _, r := range log.Runs {
+						all += fmt.Sprintf("%+v", *r)
+					}
+					for _, r := range j.runs() {
+						all += string(r.Extra)
+					}
+					if strings.Contains(all, typedPassword) {
+						t.Errorf("exit %d, want the login said and kept nowhere:\n%s", code, all)
 					}
 				})
 			}

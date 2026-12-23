@@ -9,7 +9,7 @@ import (
 
 // saysLogin is whether word, a path or one word of a refusal, holds a login,
 // with a scheme before it or with none.
-func saysLogin(word string) bool { return holdsLogin(word) || bareLogin(word) }
+func saysLogin(word string) bool { return holdsLogin(word) || bareLogin(word) || loginWord(word) }
 
 // bareLogin is whether word holds a user, a colon, a password and an @ before a
 // host, with no scheme to know an address by. The user starts after the last
