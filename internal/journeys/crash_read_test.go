@@ -60,13 +60,22 @@ func judgeReader(stage string, open []listedRun, read result) []string {
 	return []string{fmt.Sprintf("%s with %v open, gragas %s exited %d; want %s\n%s", stage, held, reader, read.code, want, said)}
 }
 
-// judgeNext is what is wrong after the command line ran, answering res, over a
-// root a killed read left with the run dead open: it ends done, dead is rolled
-// back, no run is open and the root's end, end, is want.
-func judgeNext(line []string, res result, dead string, listed []listedRun, end, want string) []string {
+// A nextRun is a command line run over a root a killed read left, the code it
+// exits and the end it leaves the root at.
+type nextRun struct {
+	line []string
+	code int
+	want string
+}
+
+// judgeNext is what is wrong after next ran, answering res, over a root a
+// killed read left with the run dead open: it exits next's code, dead is rolled
+// back, no run is open and the root's end, end, is next's.
+func judgeNext(next nextRun, res result, dead string, listed []listedRun, end string) []string {
+	line, code, want := next.line, next.code, next.want
 	var bad []string
-	if res.code != 0 {
-		bad = append(bad, fmt.Sprintf("gragas %v over the dead read's run %s exited %d\n%s%s", line, dead, res.code, res.stdout, res.stderr))
+	if res.code != code {
+		bad = append(bad, fmt.Sprintf("gragas %v over the dead read's run %s exited %d, want %d\n%s%s", line, dead, res.code, code, res.stdout, res.stderr))
 	}
 	if !slices.ContainsFunc(listed, func(run listedRun) bool { return run.Run == dead && run.State == "rolled back" }) {
 		bad = append(bad, fmt.Sprintf("gragas %v did not roll the dead read's run %s back: %+v", line, dead, listed))
@@ -82,16 +91,14 @@ func judgeNext(line []string, res result, dead string, listed []listedRun, end, 
 
 // nextClears is what is wrong with the next run of w's command over a root
 // killed at boundary at inside its read, with no journal recover between:
-// with --apply it ends as the whole run does, and without it the root stays
-// as it was before. Each has a root of its own, killed the same way.
+// with --apply it ends done (0) and leaves the root as the whole run does, and
+// without it, a dry run with something to write, it ends declined (6) and the
+// root stays as it was before. Each has a root of its own, killed the same way.
 func nextClears(t *testing.T, w workload, whole whole, at int, stage string) []string {
 	t.Helper()
 	dry := slices.DeleteFunc(slices.Clone(w.Args), func(arg string) bool { return arg == "--apply" })
 	var bad []string
-	for _, next := range []struct {
-		line []string
-		want string
-	}{{w.Args, "after"}, {dry, "before"}} {
+	for _, next := range []nextRun{{w.Args, 0, "after"}, {dry, 6, "before"}} {
 		r := seeded(t, w)
 		r.killAt(t, at, stage, "", w.Args...)
 		open := openOf(r.runs(t))
@@ -99,8 +106,10 @@ func nextClears(t *testing.T, w workload, whole whole, at int, stage string) []s
 			bad = append(bad, fmt.Sprintf("the same kill left %+v open, not one read's run", open))
 			continue
 		}
-		res := r.runTo(t, nil, next.line...)
-		bad = append(bad, judgeNext(next.line, res, open[0].Run, r.runs(t), endState(r.snapshot(t), whole), next.want)...)
+		// The child's clock stands still and a read's run is named by it and
+		// the tool, so the next run takes a second later than the child's own.
+		res := r.runTo(t, []string{"-at", "1794132001"}, next.line...)
+		bad = append(bad, judgeNext(next, res, open[0].Run, r.runs(t), endState(r.snapshot(t), whole))...)
 	}
 	return bad
 }
@@ -137,21 +146,27 @@ func TestTheCrashJudgesOfAnOpenRunGoRedOnTheirPlants(t *testing.T) {
 		}
 	}
 	rolled := []listedRun{{Run: read.Run, State: "rolled back"}}
+	declined := result{code: 6}
+	apply := nextRun{[]string{"prove", "--apply"}, 0, "after"}
+	dry := nextRun{[]string{"prove"}, 6, "before"}
 	for _, tc := range []struct {
 		name   string
+		next   nextRun
 		res    result
 		listed []listedRun
 		end    string
 		red    bool
 	}{
-		{"rolled back", passed, rolled, "before", false},
-		{"still open", passed, []listedRun{read}, "before", true},
-		{"gone from the journal", passed, nil, "before", true},
-		{"another run left open", passed, append(slices.Clone(rolled), write), "before", true},
-		{"the command failed", result{code: 4}, rolled, "before", true},
-		{"the root moved", passed, rolled, "after", true},
+		{"applied", apply, passed, rolled, "after", false},
+		{"applied, ended declined", apply, declined, rolled, "after", true},
+		{"a dry run declined", dry, declined, rolled, "before", false},
+		{"a dry run ended done", dry, passed, rolled, "before", true},
+		{"still open", dry, declined, []listedRun{read}, "before", true},
+		{"gone from the journal", dry, declined, nil, "before", true},
+		{"another run left open", dry, declined, append(slices.Clone(rolled), write), "before", true},
+		{"the root moved", dry, declined, rolled, "after", true},
 	} {
-		if bad := judgeNext([]string{"prove"}, tc.res, read.Run, tc.listed, tc.end, "before"); (len(bad) > 0) != tc.red {
+		if bad := judgeNext(tc.next, tc.res, read.Run, tc.listed, tc.end); (len(bad) > 0) != tc.red {
 			t.Errorf("%s: judged %q, want red %t", tc.name, bad, tc.red)
 		}
 	}
