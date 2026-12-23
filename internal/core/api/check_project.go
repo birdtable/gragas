@@ -199,16 +199,20 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 
 	tiers := audit.Result{}
+	var race audit.RaceRead
+	tasksRead := false
 	switch {
 	case ask.Tiers.Refused != "":
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract was not checked: " + ask.Tiers.Refused})
 	case ask.Tiers.Count() == 0:
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract was not checked: no tier table is held"})
 	default:
-		tiers = audit.CheckTiers(audit.TierInput{
+		in := audit.TierInput{
 			Repo: repo, Sources: sources, Tiers: ask.Tiers.table, SystemsFile: SystemsFile,
 			Systems: declaredSystems(repo), Exempt: liveRows(repo, date), CI: ciRuns(repo, rep.names), PushHook: pushHook(repo, rep.names), Say: sayBy(rep.names),
-		})
+		}
+		tiers = audit.CheckTiers(in)
+		race, tasksRead = audit.ReadRace(in), true
 		halt = errors.Join(halt, tiers.Halt)
 	}
 	for _, f := range tiers.Findings {
@@ -240,7 +244,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	halt = errors.Join(halt, unheld)
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook}).AddTo(out)
+	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race}).AddTo(out)
 	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

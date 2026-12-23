@@ -22,6 +22,7 @@ const (
 	KeyDebt      = "debt"
 	KeyDirective = "directive"
 	KeyNodeMajor = "node-major"
+	KeyRace      = "go-race"
 )
 
 // The names a check is called by when it could not be made: not a rule's key,
@@ -42,7 +43,7 @@ func Computed(key string) bool {
 // ComputedKeys are the keys Computed says yes to, in the order they are
 // declared: the list the gragas preset's computes keys are held equal to.
 func ComputedKeys() []string {
-	return []string{KeyLink, KeyFold, KeyNames, KeyReplace, KeyDebt, KeyDirective, KeyNodeMajor}
+	return []string{KeyLink, KeyFold, KeyNames, KeyReplace, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace}
 }
 
 // RepoRules are the rule ids the checks report under, by the key of the gragas
