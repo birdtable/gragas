@@ -140,7 +140,7 @@ func TestPresetsAnswerHidesAListedNameInEachField(t *testing.T) {
 	if err := coreapi.ReadUpstreamLists(t.Context(), w.Ports(), root, reads, "", &lists); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := answerUnder(t, lists, "", lint); len(got.Notes) != 1 || !strings.HasPrefix(got.Notes[0], "book/upstream/<name>: not read, so kept as it is: the read of <name> could not be ") || strings.Contains(got.Notes[0], "lint-a") || !strings.Contains(lists.Notes[0], "lint-a") {
+	if got, _ := answerUnder(t, lists, "", lint); len(got.Notes) != 1 || got.Notes[0] != "book/upstream/<name>: not read, so kept as it is: <name> is not ready on this machine: a tool or a sandbox level the step needs is missing here: <name> is not here at a version inside >=1.0.0" || strings.Contains(got.Notes[0], "lint-a") || !strings.Contains(lists.Notes[0], "lint-a") {
 		t.Errorf("the notes are %q, and %q in the report", got.Notes, lists.Notes)
 	}
 }
