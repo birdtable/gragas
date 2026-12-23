@@ -70,13 +70,26 @@ func (g Glob) Match(path string) bool {
 	if path == "" {
 		return allDoubleStars(g.text)
 	}
-	if ok, err := doublestar.Match(g.text, path); err == nil && ok {
-		return true
+	return match(g.text, path, doublestar.Match)
+}
+
+// match is Match of a path below the root, by try. The ending /** parts but one
+// are taken off first: x/**/** holds what x/** holds, so a glob is tried twice at most.
+func match(glob, path string, try func(pattern, name string) (bool, error)) bool {
+	for strings.HasSuffix(glob, "/**/**") {
+		glob = strings.TrimSuffix(glob, "/**")
 	}
-	if folder, ok := strings.CutSuffix(g.text, "/**"); ok {
-		return Glob{text: folder}.Match(path)
+	for {
+		if ok, err := try(glob, path); err == nil && ok {
+			return true
+		}
+		// a glob that ends in /** holds the folder it opens
+		folder, ok := strings.CutSuffix(glob, "/**")
+		if !ok {
+			return false
+		}
+		glob = folder
 	}
-	return false
 }
 
 // allDoubleStars is whether every part of the glob is **.
