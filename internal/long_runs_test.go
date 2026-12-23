@@ -116,34 +116,49 @@ func releaseLeaves(tasks map[string]releaseTfTask, name string, lists map[string
 	return out
 }
 
-// releaseHalves are the two tasks that run test-uncached's packages in the parts: all but cmd/gragas, and cmd/gragas.
+// releaseHalves are the two tasks that run test-uncached's packages in the parts: all but cmd/gragas and
+// internal/core/api, and those two.
 func releaseHalves() []string { return []string{"test-uncached-apart", "test-uncached-gragas"} }
 
-// releaseHalvesProblems is what is wrong with the two halves against test-uncached: each must be its command and its
-// time, with only the packages changed, so the parts test what a person's release tests and under the same flags.
+// releaseHalvesProblems is what is wrong with the two halves against test-uncached: every command of theirs must be its
+// command and its time, with only the packages changed, so the parts test what a person's release tests and under the
+// same flags. The second half runs its two packages one after the other, cmd/gragas first: side by side, or beside the
+// rest, internal/core/api outran its own test's two minutes under -race.
 func releaseHalvesProblems(tasks map[string]releaseTfTask) []string {
-	line := func(name string) (cmd, timeout string) {
-		var c struct {
-			Cmd     string `json:"cmd"`
-			Timeout string `json:"timeout"`
+	type line struct {
+		Cmd     string `json:"cmd"`
+		Timeout string `json:"timeout"`
+	}
+	lines := func(name string) []line {
+		if len(tasks[name].Deps) != 0 {
+			return nil
 		}
-		if len(tasks[name].Cmds) != 1 || len(tasks[name].Deps) != 0 || json.Unmarshal(tasks[name].Cmds[0], &c) != nil {
-			return "", ""
+		var out []line
+		for _, raw := range tasks[name].Cmds {
+			var l line
+			if json.Unmarshal(raw, &l) != nil {
+				return nil
+			}
+			out = append(out, l)
 		}
-		return c.Cmd, c.Timeout
+		return out
 	}
 	const rest = "$({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}})"
-	whole, limit := line("test-uncached")
-	if !strings.Contains(whole, rest) {
+	whole := lines("test-uncached")
+	if len(whole) != 1 || !strings.Contains(whole[0].Cmd, rest) {
 		return []string{"test-uncached is not one command over every package but the heavy ones"}
 	}
 	var out []string
-	for name, packages := range map[string]string{
-		"test-uncached-apart":  strings.Replace(rest, "{{.HEAVY}}", "{{.HEAVY}} {{.GRAGAS_CMD}}", 1),
-		"test-uncached-gragas": "{{.GRAGAS_CMD}}",
+	for name, runs := range map[string][]string{
+		"test-uncached-apart":  {strings.Replace(rest, "{{.HEAVY}}", "{{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}}", 1)},
+		"test-uncached-gragas": {"{{.GRAGAS_CMD}}", "{{.CORE_API}}"},
 	} {
-		if cmd, timeout := line(name); cmd != strings.Replace(whole, rest, packages, 1) || timeout != limit {
-			out = append(out, name+" is not test-uncached's command and time over "+packages)
+		want := make([]line, len(runs))
+		for i, packages := range runs {
+			want[i] = line{Cmd: strings.Replace(whole[0].Cmd, rest, packages, 1), Timeout: whole[0].Timeout}
+		}
+		if !slices.Equal(lines(name), want) {
+			out = append(out, name+" is not test-uncached's command and time over "+strings.Join(runs, ", then "))
 		}
 	}
 	return out
@@ -465,9 +480,10 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 
 // TestTheReleaseTierPartsAreTheReleaseBody holds the parts the night's rows run to the whole tier a person's release
 // runs: every task of release-body is run by a part, a part runs nothing release-body does not, each member of
-// release-members is run by exactly one part, and test-uncached by two that share its packages. Plants: a member left out of each
-// part, a member in two, a task only a part runs, the whole scan in a second part, the self-check left out, and the package
-// the tests part leaves apart run by no part or by another name. Risk: a member added to release-members and to no part,
+// release-members is run by exactly one part, and test-uncached by two that share its packages, each run once. Plants: a member
+// left out of each part, a member in two, a task only a part runs, the whole scan in a second part, the self-check left out, the
+// packages the tests part leaves apart run by no part or by another name, and internal/core/api run by neither half, by both,
+// or before cmd/gragas. Risk: a member added to release-members and to no part,
 // which the night then never runs.
 func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	t.Parallel()
@@ -484,13 +500,19 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	}
 	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached-apart\n      - task: gate-tests\n      - task: pty\n"
 	const checksMembers = "  release-checks-members:\n    internal: true\n    deps:\n      - task: push-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: full-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: names\n"
+	const run = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            "
+	const gragasRun, apiRun = run + "{{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.CORE_API}}\n        timeout: 30m\n"
+	const apartPackages = "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}}"
 	for _, plant := range []struct{ name, from, to string }{
+		{"internal/core/api run by neither half", apiRun, ""},
+		{"internal/core/api run by both halves", apartPackages, "tests packages {{.HEAVY}} {{.GRAGAS_CMD}}"},
+		{"internal/core/api before cmd/gragas", gragasRun + apiRun, apiRun + gragasRun},
 		{"a member left out of the tests part", testsMembers, strings.Replace(testsMembers, "      - task: pty\n", "", 1)},
 		{"a member left out of the checks part", checksMembers, strings.Replace(checksMembers, "      - task: names\n", "", 1)},
 		{"the whole scan in the checks part too", checksMembers, checksMembers + "      - task: secrets-full\n"},
 		{"the package apart run by no part", "      - task: test-uncached-gragas\n", ""},
 		{"a half without -race", "-- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}", "-- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}"},
-		{"a package left out of both halves", "tests packages {{.HEAVY}} {{.GRAGAS_CMD}}", "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} ./internal"},
+		{"a package left out of both halves", apartPackages, apartPackages + " ./internal"},
 		{"the heavy part left out", "      - task: test-heavy\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
@@ -577,7 +599,7 @@ func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 		t.Error(p)
 	}
 	for _, plant := range []struct{ name, tf, sh string }{
-		{"the tests part sets no limit", strings.Replace(taskfile, "    desc: a part of the release tier, the tests but cmd/gragas, as the night's extra check\n    vars: {CALL_LIMIT: 4m0s}\n", "    desc: a part of the release tier, the tests but cmd/gragas, as the night's extra check\n", 1), script},
+		{"the tests part sets no limit", strings.Replace(taskfile, "the tests but cmd/gragas and internal/core/api, as the night's extra check\n    vars: {CALL_LIMIT: 4m0s}\n", "the tests but cmd/gragas and internal/core/api, as the night's extra check\n", 1), script},
 		{"the heavy part hands none down", strings.Replace(taskfile, "heavy CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "heavy", 1), script},
 		{"the checks part hands none down", strings.Replace(taskfile, "checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "checks", 1), script},
 		{"the gragas part hands none down", strings.Replace(taskfile, "gragas CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "gragas", 1), script},
