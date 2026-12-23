@@ -82,6 +82,9 @@ function patched(query: ToolsQuery, patch: ToolsQuery): ToolsQuery {
   return next;
 }
 
+/** A host that takes no search. */
+const nowhere = (): void => undefined;
+
 const href = (rule: string): string =>
   `#${destinationPath({ route: "rule", id: rule })}`;
 
@@ -111,6 +114,7 @@ function Holders({ entry }: { readonly entry: EntryRow }): ReactElement {
 function entryRows(entries: readonly EntryRow[]): Row[] {
   return entries.map((entry) => ({
     id: entry.id,
+    from: entry,
     cells: {
       entry: entry.key,
       kind: entry.kind,
@@ -260,6 +264,9 @@ function Ready({
   };
   const rows: Row[] = view.tools.map((tool) => ({
     id: tool.tool,
+    // The button writes the whole query through onQuery, so the row is drawn
+    // again with either.
+    from: [tool, query, onQuery],
     cells: {
       tool: (
         <Button
@@ -486,9 +493,8 @@ export function ToolsPage({
     <ToolsBody
       state={state}
       query={search}
-      onQuery={(next, how) => {
-        onSearch?.(next, how);
-      }}
+      // The host's own function, so a row keeps what it drew while it stays.
+      onQuery={onSearch ?? nowhere}
       onBack={onBack}
       onRetry={() => {
         void retryLoad(client, state.file);

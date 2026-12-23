@@ -240,6 +240,7 @@ function rowOf(
   );
   return {
     id: rule.id,
+    from: [rule, layerOf(rule, parts), ruleHref(rule.id)],
     cells: {
       rule: link,
       statement: <ServerText text={rule.statement} />,
