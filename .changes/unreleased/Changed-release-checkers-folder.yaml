@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas release` takes the built checkers as one folder, `--checkers <folder>`, holding a folder for each checker, in place of `--checker name=folder`. Consumer action: put each built checker in a folder of its name below one folder, and give that folder as `--checkers` in any release script."
+time: 2026-12-23T22:10:00Z

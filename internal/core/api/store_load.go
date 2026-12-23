@@ -19,6 +19,9 @@ import (
 // context declares, the derived tables among them, and the views the link
 // context keeps, which only core/api may bring together (arch.ports.6).
 func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
+	if err := readRuleLines(files); err != nil {
+		return nil, err
+	}
 	checks, err := loadChecks()
 	if err != nil {
 		return nil, err

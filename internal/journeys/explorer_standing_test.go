@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,8 +10,8 @@ import (
 
 // standinBook is a table rulebook with one active rule for each of values,
 // go.errors.1 first, each bound to the standin's one entry at its value. No
-// command binds a rule of a table rulebook, so the rows are written into its
-// tables, in the canonical form the loader holds them to.
+// command binds a rule of a rulebook, so the pairs and the bindings are
+// written into the rule's line.
 func standinBook(t *testing.T, values ...string) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = docsBook(t), ruleEnv(t)
@@ -28,11 +29,15 @@ func standinBook(t *testing.T, values ...string) (dir string, env map[string]str
 		if r := ruleRun(t, dir, "new", "--concern", "go.errors", "--strength", "must", "--statement", "Return errors, do not panic, "+value+".", "--apply"); r.code != 0 {
 			t.Fatalf("rule new: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 		}
-		add("example_pairs.jsonl", `{"number":1,"rule_id":"`+id+`","target":"source"}`)
-		add("bindings.jsonl", `{"checker":null,"entry":"no-bad","entry_value":`+value+`,"n":1,"options":null,"pair":1,"pair_path":"src/x.txt","reason":null,"remedy":null,"rule_id":"`+
-			id+`","rung":0,"run_point":"push","severity":"error","target":"source","tightens":null,"tool_id":"standin"}`)
+		editRule(t, dir, id, map[string]any{
+			"status": "active",
+			"pairs":  []map[string]any{{"number": 1, "target": "source"}},
+			"bindings": []map[string]any{{
+				"tool": "standin", "target": "source", "entry": "no-bad", "value": json.RawMessage(value),
+				"severity": "error", "rung": 0, "run_point": "push", "pair": 1, "pair_path": "src/x.txt",
+			}},
+		})
 	}
-	write(t, dir, "rules.jsonl", strings.ReplaceAll(read(t, dir, "rules.jsonl"), `"status":"proposed"`, `"status":"active"`))
 	return dir, env
 }
 
@@ -76,7 +81,7 @@ func TestExplorerMarksABindingInAnOpenConflictBlocked(t *testing.T) {
 func TestExplorerSaysInItsOwnWordsThatGitFailed(t *testing.T) {
 	t.Parallel()
 	dir, env := standinBook(t, "true")
-	write(t, dir, "rules.jsonl", strings.ReplaceAll(read(t, dir, "rules.jsonl"), `"status":"active"`, `"status":"trial"`))
+	editRule(t, dir, "go.errors.1", map[string]any{"status": "trial"})
 	write(t, dir, ".git/HEAD", "")
 	ends(t, "explorer", crashRun(t, dir, env, []string{"-git-fails", "fatal: planted words"}, "explorer", "--packaging", "standalone", "--out", "site"), 0, "done")
 	page := read(t, dir, "site/index.html")

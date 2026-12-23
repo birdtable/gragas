@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -45,18 +46,8 @@ func tablesProject(t *testing.T) (config.Config, string, func(...string) (int, s
 		if code, said := run(args...); code != 0 {
 			t.Fatalf("gragas %v: exit %d\n%s", args, code, said)
 		}
-		if args[0] == "init" {
-			firstRuleFile(t, dir)
-		}
 	}
 	return cfg, dir, run, commit
-}
-
-// firstRuleFile adds the empty rule file of the part that `init` makes, which
-// `rule new` needs to know the part's layer.
-func firstRuleFile(t *testing.T, dir string) {
-	t.Helper()
-	writeFiles(t, dir, map[string]string{"core/base/rules/general.jsonl": ""})
 }
 
 // TestEveryCommandRunsOverARulebookKeptAsTables: with no rulebook.yaml
@@ -129,10 +120,10 @@ func TestTheShallowerOfTwoFormsIsTheRulebook(t *testing.T) {
 	writeIn(t, dir, "other/rulebook.yaml", "never read: [\n")
 	ran("two deeper old-form fixtures")
 	// The other way round: the old form is the shallower, two table books below.
-	rows := readIn(t, dir, "rulebook.jsonl")
-	writeIn(t, dir, "fixture/rulebook.jsonl", rows)
-	writeIn(t, dir, "other/rulebook.jsonl", rows)
-	for _, name := range []string{"rulebook.jsonl", "fixture/rulebook.yaml", "other/rulebook.yaml"} {
+	rows := readIn(t, dir, "rulebook.json")
+	writeIn(t, dir, "fixture/rulebook.json", rows)
+	writeIn(t, dir, "other/rulebook.json", rows)
+	for _, name := range []string{"rulebook.json", "fixture/rulebook.yaml", "other/rulebook.yaml"} {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +143,7 @@ func TestCheckOverAMoveOfForm(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
 	old := filepath.Join(dir, "rulebook.yaml")
-	tables := filepath.Join(dir, "rulebook.jsonl")
+	tables := filepath.Join(dir, "rulebook.json")
 	kept, err := os.ReadFile(tables)
 	if err != nil {
 		t.Fatal(err)
@@ -190,23 +181,17 @@ func TestCheckOverAMoveOfForm(t *testing.T) {
 func TestTablesAreHeldToIDsLockAndTheProseLint(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
-	rules := filepath.Join(dir, "rules.jsonl")
-	data, err := os.ReadFile(rules)
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := readIn(t, dir, "rules.jsonl")
 	for name, body := range map[string]string{
-		"rules.jsonl": strings.Replace(string(data), "Say why.", "We say {nowhere} why.", 1),
+		"rules.jsonl": strings.Replace(data, "Say why.", "We say {nowhere} why.", 1),
 		"ids.lock":    "base.general.1\nbase.general.9\n",
 	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeIn(t, dir, name, body)
 	}
 	commit()
 	for _, command := range []string{"validate", "check"} {
 		code, said := run(command)
-		for _, want := range []string{"base.general.9 was issued and is gone", "says we or our", "the term {nowhere} is not defined", "rules.jsonl:1"} {
+		for _, want := range []string{"base.general.9 was issued and is gone", "says we or our", "the term {nowhere} is not defined", ruleRows + ":1"} {
 			if code == 0 || !strings.Contains(said, want) {
 				t.Errorf("gragas %s: exit %d, want %q\n%s", command, code, want, said)
 			}
@@ -227,8 +212,8 @@ func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("release --apply: exit %d\n%s", code, said)
 	}
-	if got := readIn(t, dir, "rulebook.jsonl"); !strings.Contains(got, `"min_engine":"0.6.0"`) {
-		t.Errorf("rulebook.jsonl after the release: %s", got)
+	if got := readIn(t, dir, "rulebook.json"); !strings.Contains(got, `"min_engine": "0.6.0"`) {
+		t.Errorf("rulebook.json after the release: %s", got)
 	}
 }
 
@@ -239,18 +224,18 @@ func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
 func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
-	row := readIn(t, dir, "rulebook.jsonl")
-	without := strings.Replace(row, `"min_engine":"0.6.0",`, "", 1)
+	row := readIn(t, dir, "rulebook.json")
+	without := regexp.MustCompile(`\n *"min_engine": "0\.6\.0",`).ReplaceAllString(row, "")
 	if without == row {
 		t.Fatalf("init's row names no min_engine to leave out: %s", row)
 	}
-	writeIn(t, dir, "rulebook.jsonl", without)
+	writeIn(t, dir, "rulebook.json", without)
 	commit()
 	releases := t.TempDir()
 	for _, args := range [][]string{{"release", "--releases", releases}, {"release", "--releases", releases, "--apply"}} {
 		code, said := run(args...)
 		flat := strings.Join(strings.Fields(said), " ")
-		for _, want := range []string{"not ready", "names no min_engine, the oldest gragas that reads it", `"min_engine":"0.6.0" or later`, "rulebook.jsonl"} {
+		for _, want := range []string{"not ready", "names no min_engine, the oldest gragas that reads it", `"min_engine":"0.6.0" or later`, "rulebook.json"} {
 			if code != 4 || !strings.Contains(flat, want) {
 				t.Errorf("gragas %v: exit %d, want 4 and %q\n%s", args, code, want, said)
 			}
@@ -271,8 +256,8 @@ func TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn(t *testing.T) {
 	const row = `{"name":"lint-adapter","version":"2.0.0"}` + "\n"
 	writeIn(t, dir, "tested_adapters.jsonl", row)
 	// a release names the oldest engine that reads it: said here if init did not
-	if id := readIn(t, dir, "rulebook.jsonl"); !strings.Contains(id, `"min_engine"`) {
-		writeIn(t, dir, "rulebook.jsonl", strings.Replace(id, "{", `{"min_engine":"0.1.0",`, 1))
+	if id := readIn(t, dir, "rulebook.json"); !strings.Contains(id, `"min_engine"`) {
+		writeIn(t, dir, "rulebook.json", strings.Replace(id, "{", `{"min_engine":"0.1.0",`, 1))
 	}
 	commit()
 	releases := t.TempDir()
@@ -302,13 +287,9 @@ func TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn(t *testing.T) {
 func TestCheckNamesARulePastItsZeroByDate(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
-	at := filepath.Join(dir, "rules.jsonl")
-	line, err := os.ReadFile(at)
-	if err != nil {
-		t.Fatal(err)
-	}
+	line := readIn(t, dir, "rules.jsonl")
 	const overdue = "its zero-by 2026-01-01 has passed"
-	active := strings.Replace(string(line), `"status":"proposed"`, `"status":"active"`, 1)
+	active := strings.Replace(line, `"status":"proposed"`, `"status":"active"`, 1)
 	for _, c := range []struct {
 		row  string
 		want bool
@@ -316,9 +297,7 @@ func TestCheckNamesARulePastItsZeroByDate(t *testing.T) {
 		{active, false},
 		{strings.Replace(active, "}\n", `,"zero_by":"2026-01-01"}`+"\n", 1), true},
 	} {
-		if err := os.WriteFile(at, []byte(c.row), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeIn(t, dir, "rules.jsonl", c.row)
 		commit()
 		if _, said := run("check"); strings.Contains(said, overdue) != c.want {
 			t.Errorf("check over %s says the date passed = %v, want %v\n%s", c.row, !c.want, c.want, said)
@@ -347,6 +326,9 @@ func TestTheRuleCommandsChangeTheRulebooksOwnTables(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := os.Rename(filepath.Join(dir, "core"), filepath.Join(book, "core")); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		from, made string
 		args       []string
@@ -358,12 +340,12 @@ func TestTheRuleCommandsChangeTheRulebooksOwnTables(t *testing.T) {
 		{dir, `"retired"`, []string{"rule", "retire", "base.general.3", "--apply"}},
 	} {
 		_, code, said := loadsOf(t, cfg, c.from, c.args...)
-		rules, err := os.ReadFile(filepath.Join(book, "rules.jsonl"))
-		if code != 0 || err != nil || !strings.Contains(string(rules), c.made) {
-			t.Errorf("gragas %v in %s: exit %d, %v, want rulebook/rules.jsonl to hold %s\n%s\n%s", c.args, c.from, code, err, c.made, rules, said)
+		rules := readIn(t, book, "rules.jsonl")
+		if code != 0 || !strings.Contains(rules, c.made) {
+			t.Errorf("gragas %v in %s: exit %d, want rulebook/'s rule lines to hold %s\n%s\n%s", c.args, c.from, code, c.made, rules, said)
 		}
 	}
-	for _, name := range []string{"rules.jsonl", "history.jsonl"} {
+	for _, name := range []string{"core", "history.jsonl"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s beside rulebook/: %v, want none", name, err)
 		}

@@ -14,10 +14,9 @@ func TestAStoreRefusalIsSaidOnOneLine(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
 	for name, row := range map[string]string{
-		"sources.jsonl":       `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}`,
-		"rule_sources.jsonl":  `{"rule_id":"base.general.1","source_id":"s1","backs":"statement","n":1}`,
-		"decisions.jsonl":     `{"decision_id":"d1","title":"t","text":"x","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"me","decided_on":"2026-12-01"}`,
-		"example_pairs.jsonl": `{"number":1,"rule_id":"base.general.1"}`,
+		"sources.jsonl":      `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}`,
+		"rule_sources.jsonl": `{"rule_id":"base.general.1","source_id":"s1","backs":"statement","n":1}`,
+		"decisions.jsonl":    `{"decision_id":"d1","text":"x","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"me","decided_on":"2026-12-01"}`,
 	} {
 		writeIn(t, dir, name, row+"\n")
 	}

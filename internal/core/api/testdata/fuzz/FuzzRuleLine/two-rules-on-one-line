@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"go.style.1\"} {\"id\":\"go.style.2\"}")

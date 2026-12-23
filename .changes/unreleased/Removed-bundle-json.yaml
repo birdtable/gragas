@@ -1,0 +1,3 @@
+kind: Removed
+body: "A release folder holds no `bundle.json`: it holds the rulebook's own files, `rulebook.json` among them. Consumer action: what read `bundle.json` from a release reads `rulebook.json` and the rule files."
+time: 2026-12-23T22:11:00Z

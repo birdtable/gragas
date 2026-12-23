@@ -40,7 +40,7 @@ func TestATableRulebooksOtherFilesAreHeldToTheNamesList(t *testing.T) {
 			t.Parallel()
 			w := porttesting.NewWorld(t)
 			w.SeedSchemas("v3/rulemap.schema.json", "v3/history.schema.json")
-			root := w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", c.path: c.data})
+			root := w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.json": "{}\n", c.path: c.data})
 			w.SeedOutside("/work/scratch/names.txt", "\\b"+plant+"\\b\n")
 			p := w.Ports()
 			p.Store = storeOfNoRows(contract.Tables())
@@ -86,7 +86,7 @@ func (r readingTree) ReadWithin(root model.Root, path string, limit int64, names
 }
 
 // TestEveryFileATableRulebookIsReadFromIsHeldToTheNamesList: a list that
-// holds the two extensions makes a path finding of each file the names check
+// holds the extensions makes a path finding of each file the names check
 // is given, so a file the load reads and the check is not given is a file
 // with no finding, whichever part of the load read it.
 func TestEveryFileATableRulebookIsReadFromIsHeldToTheNamesList(t *testing.T) {
@@ -94,10 +94,10 @@ func TestEveryFileATableRulebookIsReadFromIsHeldToTheNamesList(t *testing.T) {
 	w := porttesting.NewWorld(t)
 	w.SeedSchemas("v3/rulemap.schema.json", "v3/history.schema.json")
 	root := w.Seed("/book", map[string]string{
-		"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": "{}\n",
+		"history.jsonl": "", "rulebook.json": "{}\n", "lang/go/rules/style.jsonl": "{}\n",
 		"rulemap/other.yaml": "format: 3\ntoward: other\nrows: []\n",
 	})
-	w.SeedOutside("/work/scratch/names.txt", "\\byaml\\b\n\\bjsonl\\b\n")
+	w.SeedOutside("/work/scratch/names.txt", "\\byaml\\b\n\\bjsonl\\b\n\\bjson\\b\n")
 	p := w.Ports()
 	p.Store = storeOfNoRows(contract.Tables())
 	tree := readingTree{Tree: p.Tree, read: map[string]bool{}}
@@ -112,7 +112,7 @@ func TestEveryFileATableRulebookIsReadFromIsHeldToTheNamesList(t *testing.T) {
 			found = append(found, f.Entity)
 		}
 	}
-	mask := strings.NewReplacer("yaml", format.MaskedName, "jsonl", format.MaskedName)
+	mask := strings.NewReplacer("yaml", format.MaskedName, "jsonl", format.MaskedName, "json", format.MaskedName)
 	for path := range tree.read {
 		read = append(read, mask.Replace(path))
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/exit"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -28,7 +29,7 @@ func TestPresetUnderAListThatCannotBeReadSaysWhatValidateSays(t *testing.T) {
 		for what, list := range map[string]string{"a line that is no pattern": filepath.Join(at, "names"), "a folder": at} {
 			cfg.NamesFile = list
 			run := func(args ...string) (int, string) {
-				code, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil)}, args...)
+				code, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}, args...)
 				return code, out + diag
 			}
 			code, want := run("validate")

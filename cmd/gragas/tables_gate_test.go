@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,13 +17,9 @@ import (
 func TestTablesAreHeldToTheirParentAndImports(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
-	for name, row := range map[string]string{
-		"rulebook_extends.jsonl": `{"content_hash":"t2:` + strings.Repeat("a", 64) + `","other_rulebook":"house","version":"1.0.0"}`,
-		"rulebook_imports.jsonl": `{"content_hash":"t2:` + strings.Repeat("b", 64) + `","other_rulebook":"web","takes":["part:ui"],"version":"2.0.0"}`,
-	} {
-		writeIn(t, dir, name, row+"\n")
-	}
-	edit(t, dir, "rulebook.jsonl", `"kind":"base"`, `"kind":"overlay"`)
+	edit(t, dir, "rulebook.json", "{", `{"extends":[{"content_hash":"t2:`+strings.Repeat("a", 64)+`","other_rulebook":"house","version":"1.0.0"}],`+
+		`"imports":[{"content_hash":"t2:`+strings.Repeat("b", 64)+`","other_rulebook":"web","takes":["part:ui"],"version":"2.0.0"}],`)
+	edit(t, dir, "rulebook.json", `"kind": "base"`, `"kind": "overlay"`)
 	commit()
 	for _, command := range []string{"validate", "check"} {
 		code, said := run(command)
@@ -50,6 +47,10 @@ func TestTablesBreakingAContractAreAFinding(t *testing.T) {
 
 func writeIn(t *testing.T, dir, name, body string) {
 	t.Helper()
+	if isRows(name) {
+		writeRows(t, filepath.Join(dir, path.Dir(name)), map[string]string{path.Base(name): body})
+		return
+	}
 	p := filepath.Join(dir, name)
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatal(err)
@@ -61,6 +62,9 @@ func writeIn(t *testing.T, dir, name, body string) {
 
 func readIn(t *testing.T, dir, name string) string {
 	t.Helper()
+	if isRows(name) {
+		return readRows(t, filepath.Join(dir, path.Dir(name)), path.Base(name))
+	}
 	b, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
 		t.Fatal(err)
@@ -127,9 +131,9 @@ func TestCheckOverAMoveOfFormHoldsHistoryAndFolder(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			_, dir, run, commit := tablesProject(t)
-			tables := readIn(t, dir, "rulebook.jsonl")
+			tables := readIn(t, dir, "rulebook.json")
 			history := readIn(t, dir, "history.jsonl")
-			if err := os.Remove(filepath.Join(dir, "rulebook.jsonl")); err != nil {
+			if err := os.Remove(filepath.Join(dir, "rulebook.json")); err != nil {
 				t.Fatal(err)
 			}
 			writeIn(t, dir, filepath.Join(c.base, "rulebook.yaml"), "never read: [\n")
@@ -138,7 +142,7 @@ func TestCheckOverAMoveOfFormHoldsHistoryAndFolder(t *testing.T) {
 			if err := os.Remove(filepath.Join(dir, c.base, "rulebook.yaml")); err != nil {
 				t.Fatal(err)
 			}
-			writeIn(t, dir, "rulebook.jsonl", tables)
+			writeIn(t, dir, "rulebook.json", tables)
 			writeIn(t, dir, "history.jsonl", c.head(history))
 			commitHead(t, dir)
 			code, said := run("check")

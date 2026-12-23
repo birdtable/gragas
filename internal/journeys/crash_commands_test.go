@@ -166,7 +166,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		if res := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); res.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
 		}
-		for _, name := range []string{"rulebook.jsonl", "tags.jsonl"} {
+		for _, name := range []string{"rulebook.json", "tags.jsonl"} {
 			byHand(t, filepath.Join(dir, name))
 		}
 	}
@@ -196,28 +196,40 @@ func seeded(t *testing.T, w workload) *commandRoot {
 // the folder releases.
 func behindRepo(t *testing.T) string {
 	t.Helper()
-	old := parentBundle(t)
+	old := parentFiles(t)
 	dir := t.TempDir()
 	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.jsonl": waiverOf("std.errors.3")}
-	for v, bundle := range map[string]string{"0.9.0": old, "1.0.0": nextBundle(t, old)} {
-		files["releases/"+v+"/bundle.json"] = bundle
-		files["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, map[string]string{"bundle.json": bundle}) + "\n"
+	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)} {
+		for name, body := range release {
+			files["releases/"+v+"/"+name] = body
+		}
+		files["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, release) + "\n"
 	}
 	put(t, dir, files)
-	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, map[string]string{"bundle.json": old}))
+	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, old))
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	return dir
 }
 
-// byHand rewrites the first line of the table file at path as a person would,
-// with a space the canonical form has not.
+// byHand rewrites the file at path as a person would, with a space the
+// canonical form has not: after the first brace of a table's line, or after the
+// first colon of a document laid out over lines. A file it cannot change fails
+// the test, so no seed proves one file less without saying so.
 func byHand(t *testing.T, path string) {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	filestest.WriteFile(t, path, []byte(strings.Replace(string(data), `{"`, `{ "`, 1)))
+	was := string(data)
+	now := strings.Replace(was, `{"`, `{ "`, 1)
+	if now == was {
+		now = strings.Replace(was, `": `, `":  `, 1)
+	}
+	if now == was {
+		t.Fatalf("nothing to change by hand in %s", path)
+	}
+	filestest.WriteFile(t, path, []byte(now))
 }
 
 // boundRepo is the promote book with go.errors.2 active and bound to

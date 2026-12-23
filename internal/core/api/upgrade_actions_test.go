@@ -108,7 +108,7 @@ func TestAnUpgradeWhoseChangelogChangesAfterItsCheckIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r == nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), "changelog.json changed after the release was held to its fingerprint") || !strings.HasPrefix(r.Hint(), "ask the maintainer of fixture-parent for release 1.4.0") {
+	if r == nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), "changelog.json changed after the release was held to its fingerprint") || !strings.HasSuffix(r.Hint(), "and run gragas upgrade again") {
 		t.Errorf("the upgrade ended %+v, want the changed changelog refused", r)
 	}
 }

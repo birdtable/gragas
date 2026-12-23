@@ -107,7 +107,7 @@ func (s releaseSource) readAs(t *testing.T, version string, fetch bool) string {
 
 // bundled is the files of a release this engine reads, and more over them.
 func bundled(more map[string]string) map[string]string {
-	out := map[string]string{"bundle.json": "{\"contract\":\"" + model.ContractVersion + "\",\"format\":3}\n", "rulebook.yaml": "rulebook: example\n"}
+	out := map[string]string{"rulebook.json": "{\"contract\":3,\"name\":\"example\",\"version\":\"1.0.0\"}\n"}
 	maps.Copy(out, more)
 	return out
 }
@@ -120,10 +120,10 @@ func bundled(more map[string]string) map[string]string {
 func TestARefusedReleaseIsRefusedInTheSameWordsWhenReadAgain(t *testing.T) {
 	t.Parallel()
 	s := newReleaseSource(t)
-	none := map[string]string{"rulebook.yaml": "rulebook: example\n"}
+	none := map[string]string{"notes.txt": "not a release\n"}
 	other := "t2:" + strings.Repeat("0", 64)
 	old := bundled(map[string]string{"release/bundle.json": "{}\n"})
-	malformed := bundled(map[string]string{"bundle.json": "not json\n"})
+	malformed := bundled(map[string]string{"rulebook.json": "not json\n"})
 	for _, c := range []struct {
 		version string
 		files   map[string]string
@@ -136,8 +136,8 @@ func TestARefusedReleaseIsRefusedInTheSameWordsWhenReadAgain(t *testing.T) {
 		{"1.0.3", bundled(nil), "", "tag-not-annotated", "lightweight"},
 		{"1.0.4", bundled(nil), "release example 1.0.4\n", "hash-empty", "fingerprint"},
 		{"1.0.5", old, porttest.TagMessage("example", "1.0.5", stated), "legacy-layout", "release entry"},
-		{"1.0.6", none, porttest.TagMessage("example", "1.0.6", stated), "file-missing", "bundle.json"},
-		{"1.0.7", malformed, porttest.TagMessage("example", "1.0.7", stated), "file-not-plain", "bundle.json"},
+		{"1.0.6", none, porttest.TagMessage("example", "1.0.6", stated), "file-missing", "rulebook.json"},
+		{"1.0.7", malformed, porttest.TagMessage("example", "1.0.7", stated), "file-not-plain", "rulebook.json"},
 	} {
 		s.tag(t, c.version, c.files, c.message)
 		first := s.read(t, c.version)
@@ -153,24 +153,23 @@ func TestARefusedReleaseIsRefusedInTheSameWordsWhenReadAgain(t *testing.T) {
 
 // TestAReleaseFetchedAgainIsReadFromItsNewFolder: a copy in the cache that a
 // hand changed is removed and fetched afresh in the same run, and what the
-// Tree then reads is the new folder's. The release's bundle holds no more than
-// its two versions, so a read of it whole ends on the bundle's own fault, and
-// the second does as the first. Planted failure: gitFor with no LetGo,
+// Tree then reads is the new folder's. The release's changelog.json is none, so
+// a read of it whole ends on that fault, and the second does as the first. Planted failure: gitFor with no LetGo,
 // after which the second ends on a folder that is missing.
 func TestAReleaseFetchedAgainIsReadFromItsNewFolder(t *testing.T) {
 	t.Parallel()
 	s := newReleaseSource(t)
-	files := bundled(nil)
+	files := bundled(map[string]string{"changelog.json": "not json\n"})
 	s.tag(t, "1.0.0", files, porttest.TagMessage("example", "1.0.0", stated))
 	first := s.read(t, "1.0.0")
-	if !strings.Contains(first, "the bundle of the project") {
-		t.Fatalf("the first read = %s; want the release read as far as its bundle", first)
+	if !strings.Contains(first, "changelog.json") {
+		t.Fatalf("the first read = %s; want the release read as far as its changelog", first)
 	}
 	held, err := s.git.Held(t.Context(), s.dir, "1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	filestest.WriteFile(t, filepath.Join(filepath.FromSlash(string(held.Root)), "rulebook.yaml"), []byte("rulebook: changed\n"))
+	filestest.WriteFile(t, filepath.Join(filepath.FromSlash(string(held.Root)), "rulebook.json"), []byte("rulebook: changed\n"))
 	if again := s.read(t, "1.0.0"); again != first {
 		t.Fatalf("read again = %s; want what the first read ends on, %s", again, first)
 	}
@@ -178,8 +177,8 @@ func TestAReleaseFetchedAgainIsReadFromItsNewFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.tree.Read(root, "rulebook.yaml"); err != nil || string(got) != files["rulebook.yaml"] {
-		t.Errorf("the Tree reads %q, %v; want the new folder's %q", got, err, files["rulebook.yaml"])
+	if got, err := s.tree.Read(root, "rulebook.json"); err != nil || string(got) != files["rulebook.json"] {
+		t.Errorf("the Tree reads %q, %v; want the new folder's %q", got, err, files["rulebook.json"])
 	}
 }
 

@@ -10,14 +10,16 @@ import (
 )
 
 // rulebookLists are the keys of rulebook.json that hold lists and objects.
-var rulebookLists = []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "tested_adapters", "guides", "layers", "parts", "waivers"}
+func rulebookLists() []string {
+	return []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "tested_adapters", "guides", "layers", "parts", "waivers"}
+}
 
 // RulebookFile is the table rulebook.json is read into, one row: a column for
 // each column of rulebook under its own name, and one for each list. It is not
 // published: FillRulebookFile writes the published tables from it.
 func RulebookFile() ddl.Table {
 	columns := rulebookKeys()
-	for _, name := range rulebookLists {
+	for _, name := range rulebookLists() {
 		columns = append(columns, ddl.Column{Name: name, Type: ddl.JSON, Nullable: true})
 	}
 	return ddl.Table{Name: "rulebook_file", Comment: "rulebook.json as it is written", Columns: columns, PrimaryKey: []string{"name"}}

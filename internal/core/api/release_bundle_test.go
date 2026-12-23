@@ -528,6 +528,10 @@ func knownDifferences() map[string]string {
 
 		"rendering_manifest": noRender,
 
+		// the base fixture leaves a place for the project to fill, and the
+		// fixture bundle holds none
+		"bindings[10].options.ignorePackageGlobs[1]": apart,
+
 		"rules[6].pairs[0].bad":  pairText,
 		"rules[6].pairs[0].good": pairText,
 

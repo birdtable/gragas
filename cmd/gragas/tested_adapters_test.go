@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +43,6 @@ func TestAReleaseKeepsItsTestedAdapters(t *testing.T) {
 	if code, said := run("init", "--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply"); code != 0 {
 		t.Fatalf("gragas init: exit %d\n%s", code, said)
 	}
-	writeIn(t, dir, "core/base/rules/general.jsonl", "")
 	if code, said := run("rule", "new", "--concern", "base.general", "--statement", "Say why.", "--strength", "must", "--apply"); code != 0 {
 		t.Fatalf("gragas rule new: exit %d\n%s", code, said)
 	}
@@ -50,16 +51,16 @@ func TestAReleaseKeepsItsTestedAdapters(t *testing.T) {
 	// Keys in order and no space, the form gragas writes.
 	with := func(rows string) string {
 		t.Helper()
-		var doc map[string]any
+		var doc map[string]json.RawMessage
 		if err := json.Unmarshal([]byte(source), &doc); err != nil {
 			t.Fatal(err)
 		}
 		doc["tested_adapters"] = json.RawMessage("[" + rows + "]")
-		data, err := json.Marshal(doc)
-		if err != nil {
-			t.Fatal(err)
+		keys := make([]string, 0, len(doc))
+		for _, key := range slices.Sorted(maps.Keys(doc)) {
+			keys = append(keys, `"`+key+`":`+string(doc[key]))
 		}
-		return string(data) + "\n"
+		return "{" + strings.Join(keys, ",") + "}\n"
 	}
 	writeIn(t, dir, "rulebook.json", with(`{"name":"vet-adapter","version":"3.0.0"},{"name":"lint-adapter","version":"1.0.0"}`))
 	out := t.TempDir()

@@ -350,7 +350,7 @@ func TestATagNamedInSQLIsOnlyARow(t *testing.T) {
 	addTo(t, dir, "book/tag_matchers.jsonl", row(map[string]any{"tag_id": tag, "matcher_kind": "path", "pattern": "a/main.go"}))
 	addTo(t, dir, "book/scopes.jsonl", row(map[string]any{"scope_id": scope, "description": "d"}))
 	addTo(t, dir, "book/scope_tags.jsonl", row(map[string]any{"scope_id": scope, "tag_id": tag, "is_excluded": false}))
-	addTo(t, dir, "book/rule_scopes.jsonl", row(map[string]any{"rule_id": "go.errors.2", "scope_id": scope}))
+	editRule(t, filepath.Join(dir, "book"), "go.errors.2", map[string]any{"scopes": []string{scope}})
 	addTo(t, dir, "a/other.go", "package main")
 	before := readTree(t, dir)
 

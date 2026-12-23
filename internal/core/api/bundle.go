@@ -1,10 +1,10 @@
 package coreapi
 
-// The one read of a pinned release's bundle (A50): the parent an overlay
+// The one read of a pinned release's content (A50): the parent an overlay
 // extends, and each import, at the version and content hash rulebook.yaml
-// pins. Every command that reads a parent's or an import's bundle reads it
+// pins. Every command that reads what a parent or an import says reads it
 // through readPinned, and nothing else in the engine calls release.Fetch,
-// release.Held or contract.ReadBundle on one (TestOnePathReadsAPinnedRelease
+// release.Held or tableContent on one (TestOnePathReadsAPinnedRelease
 // holds it). The release is fetched by release.Fetch into the releases
 // cache, or read from it by release.Held when the run fetches nothing,
 // either way held to the content hash the maintainer gave and to its digest

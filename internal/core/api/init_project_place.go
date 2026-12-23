@@ -84,6 +84,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 func besideBook(tree port.Tree, root model.Root) []string {
 	const reads = "gragas check in this folder reads the project from then on"
 	for _, at := range []struct{ file, line string }{
+		{"rulebook/rulebook.json", reads + ", and the rulebook from inside rulebook/"},
 		{"rulebook/rulebook.jsonl", reads + ", and the rulebook from inside rulebook/"},
 		{"rulebook/rulebook.yaml", reads + ", and the rulebook from inside rulebook/"},
 		{"rulebook/parts.yaml", reads + ", and not the rulebook in rulebook/"},

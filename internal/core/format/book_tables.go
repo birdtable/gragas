@@ -1,6 +1,7 @@
 package format
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -153,8 +154,8 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 		return Loaded{}, err
 	}
 	book.Structure = structureOfTags(book.Vocabulary)
-	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "rule_tags.jsonl"), book.Rules)}
-	out.Findings = append(out.Findings, placed(join(dir, "rules.jsonl"), book.Rules, book.Vocabulary)...)
+	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "tags.jsonl"), book.Rules)}
+	out.Findings = append(out.Findings, placed(join(dir, "tags.jsonl"), book.Rules, book.Vocabulary)...)
 	if err := tableRuleMaps(tree, store.Schema, root, dir, &out); err != nil {
 		return Loaded{}, err
 	}
@@ -226,7 +227,7 @@ func tableFiles(tree port.Tree, root model.Root, dir string, release []string, m
 	}
 	slices.SortFunc(entries, func(a, b model.Entry) int { return strings.Compare(a.Path, b.Path) })
 	files := make([]model.StoreFile, 0, len(entries))
-	var lines, guides []byte
+	var lines, guides model.StoreFile
 	var total int64
 	for _, e := range entries {
 		limit, err := tableLimit(e, total, maxBytes)
@@ -245,15 +246,14 @@ func tableFiles(tree port.Tree, root model.Root, dir string, release []string, m
 			if err != nil {
 				return nil, err
 			}
-			files, guides = withWritten(files, guides, file, line)
+			below, _ := Below(dir, e.Path)
+			files, guides = withWritten(files, guides, model.StoreFile{Name: file, Data: line, From: []model.FileLines{{Path: below, Lines: 1}}})
 			continue
 		}
 		if ruleFile(dir, e.Path) {
 			// every rule file is one table's, so their lines are one file
-			lines = append(lines, data...)
-			if len(data) > 0 && data[len(data)-1] != '\n' {
-				lines = append(lines, '\n')
-			}
+			below, _ := Below(dir, e.Path)
+			lines = joined(lines, below, data)
 			continue
 		}
 		files = append(files, model.StoreFile{Name: path.Base(e.Path), Data: data})
@@ -263,21 +263,37 @@ func tableFiles(tree port.Tree, root model.Root, dir string, release []string, m
 
 // withWritten adds the row of a file written whole: a guide's to guides, any
 // other as a table file of its own.
-func withWritten(files []model.StoreFile, guides []byte, file string, line []byte) ([]model.StoreFile, []byte) {
-	if file == guideFilesFile {
-		return files, append(guides, line...)
+func withWritten(files []model.StoreFile, guides, row model.StoreFile) ([]model.StoreFile, model.StoreFile) {
+	if row.Name == guideFilesFile {
+		guides.Data = append(guides.Data, row.Data...)
+		guides.From = append(guides.From, row.From...)
+		return files, guides
 	}
-	return append(files, model.StoreFile{Name: file, Data: line}), guides
+	return append(files, row), guides
+}
+
+// joined adds the file at p, whose bytes are data, to the lines of f.
+func joined(f model.StoreFile, p string, data []byte) model.StoreFile {
+	n := bytes.Count(data, []byte("\n"))
+	f.Data = append(f.Data, data...)
+	if len(data) > 0 && data[len(data)-1] != '\n' {
+		f.Data = append(f.Data, '\n')
+		n++
+	}
+	f.From = append(f.From, model.FileLines{Path: p, Lines: n})
+	return f
 }
 
 // gathered adds to files the two the store reads that are made of many: the
 // rule files' lines and the guides.
-func gathered(files []model.StoreFile, lines, guides []byte) []model.StoreFile {
-	if len(lines) > 0 {
-		files = append(files, model.StoreFile{Name: ruleLinesFile, Data: lines})
+func gathered(files []model.StoreFile, lines, guides model.StoreFile) []model.StoreFile {
+	if len(lines.Data) > 0 {
+		lines.Name = ruleLinesFile
+		files = append(files, lines)
 	}
-	if len(guides) > 0 {
-		files = append(files, model.StoreFile{Name: guideFilesFile, Data: guides})
+	if len(guides.Data) > 0 {
+		guides.Name = guideFilesFile
+		files = append(files, guides)
 	}
 	return files
 }
@@ -463,7 +479,7 @@ func owners(file string, rules []model.Rule) []Finding {
 		case len(tags) == 1:
 			rules[i].Owner = strings.TrimPrefix(tags[0], OwnerDimension+".")
 		case len(tags) > 1:
-			out = append(out, Finding{File: file, Msg: fmt.Sprintf("rule %s has the owner tags %s: a rule has one owner, so keep one", rules[i].ID, strings.Join(tags, " and "))})
+			out = append(out, Finding{of: rules[i].ID, File: file, Msg: fmt.Sprintf("rule %s has the owner tags %s: a rule has one owner, so keep one", rules[i].ID, strings.Join(tags, " and "))})
 		}
 	}
 	return out

@@ -8,4 +8,26 @@ package model
 type StoreFile struct {
 	Name string
 	Data []byte
+	// From are the files Data is joined from, in its order, none for a file
+	// handed as it is: a finding is said at their lines (Place).
+	From []FileLines
+}
+
+// FileLines is how many lines of a joined StoreFile one file gave it, and the
+// file's path under the rulebook's folder.
+type FileLines struct {
+	Path  string
+	Lines int
+}
+
+// Place is the file and the line that line n of f, counted from 1, stands on.
+func (f StoreFile) Place(n int) (string, int) {
+	left := n
+	for _, p := range f.From {
+		if left <= p.Lines {
+			return p.Path, left
+		}
+		left -= p.Lines
+	}
+	return f.Name, n
 }

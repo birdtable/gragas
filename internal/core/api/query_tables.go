@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -142,7 +144,11 @@ func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model
 	if listedDigest(held, format.RulebookFile) == "" {
 		return nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds no %s, and a query reads a rulebook kept as tables", pin.Version, pin.Rulebook, format.RulebookFile)}
 	}
-	files, err := format.ReleaseStoreFiles(listedTree{Tree: tree, held: held}, held.Root, standingTables(), contract.MaxDocument)
+	read := map[string]bool{}
+	files, err := format.ReleaseStoreFiles(listedTree{Tree: tree, held: held, read: read}, held.Root, standingTables(), contract.MaxDocument)
+	if err == nil {
+		err = everyListedRead(held, read)
+	}
 	if refused, ok := errors.AsType[*release.Refused](err); ok {
 		return nil, &ParentError{Msg: fmt.Sprintf("%s (the release %s of %s)", refused.Msg, pin.Version, pin.Rulebook), Err: err}
 	}
@@ -156,6 +162,31 @@ func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model
 type listedTree struct {
 	port.Tree
 	held release.Fetched
+	// read are the paths read so far.
+	read map[string]bool
+}
+
+// everyListedRead refuses a release that lists a file of its book which was
+// not read: it is gone from the folder since the release was held.
+func everyListedRead(held release.Fetched, read map[string]bool) error {
+	for _, e := range held.List.Files {
+		if bookFile(e.Path) && !read[e.Path] {
+			return &release.Refused{Cause: release.FileChanged, Msg: e.Path + " changed after the release was held to its fingerprint, and it is not read"}
+		}
+	}
+	return nil
+}
+
+// bookFile says whether a load of a release's tables reads the file at p.
+func bookFile(p string) bool {
+	steps := strings.Split(p, "/")
+	switch {
+	case len(steps) == 1:
+		return p == format.RulebookFile || path.Ext(p) == ".jsonl" && p != format.HistoryFile
+	case len(steps) == 3:
+		return steps[2] == format.GuideFile
+	}
+	return format.RuleFile("", p)
 }
 
 // ReadWithin refuses a file the list does not hold as it is.
@@ -167,6 +198,7 @@ func (t listedTree) ReadWithin(root model.Root, at string, maxBytes int64, names
 	if digest.Hex(data) != listedDigest(t.held, at) {
 		return nil, &release.Refused{Cause: release.FileChanged, Msg: at + " changed after the release was held to its fingerprint, and it is not read"}
 	}
+	t.read[at] = true
 	return data, nil
 }
 

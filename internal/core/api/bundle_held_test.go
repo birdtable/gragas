@@ -25,6 +25,11 @@ func bundleDoesNotHold() map[string]string {
 		"Book.Clashed":          "a finding of the load, which belongs to the source and not to a release",
 		// The n of the tables' rows: a query of a release places them itself.
 		"Book.Rules[].Bindings[].Place": "a bundle lists a rule's bindings in order and holds no n",
+		// Held by the tables, which a release is.
+		"Book.Rules[].Bindings[].Fills":  "what a project fills is in the rule's line, which a release holds",
+		"Book.Rules[].Bindings[].Misses": "what a binding misses is in the rule's line, which a release holds",
+		"Book.ToolParts":                 "the parts of a tool are in the tools table, which a release holds",
+		"Book.Signs":                     "the signs of a part are in the tag tables, which a release holds",
 		// No place in the contract.
 		"Book.Identity.Budgets":                          "the prose lint's, run on the source",
 		"Book.Identity.CommittedGenerated":               "the source repository's generated files",

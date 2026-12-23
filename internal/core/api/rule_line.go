@@ -6,8 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
+	"github.com/birdtable/go-files/jsonl"
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // The rule line: a rule whole, as one line of
@@ -86,19 +92,88 @@ type lineBinding struct {
 	Owner    json.RawMessage `json:"owner,omitzero"`
 }
 
-// readRuleLine is the rule of one line. A key no field holds is refused, so
-// that a line written again never loses one.
+// readRuleLine is the rule of one line. A key no field holds, a key named
+// twice and a key in another letter case are refused, so that nothing a line
+// says is dropped and a line written again never loses a key. With an error
+// the rule holds what was read before it, for the caller to name it by.
 func readRuleLine(line []byte) (ruleLine, error) {
 	var r ruleLine
 	d := json.NewDecoder(bytes.NewReader(line))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&r); err != nil {
-		return ruleLine{}, fmt.Errorf("read the rule line: %w", err)
+		return r, fmt.Errorf("read the rule line: %w", err)
 	}
 	if _, err := d.Token(); !errors.Is(err, io.EOF) {
-		return ruleLine{}, errors.New("read the rule line: it holds more than one value")
+		return r, errors.New("read the rule line: it holds more than one value")
+	}
+	v, err := canon.Decode(line)
+	if _, ok := v.(canon.Object); err == nil && !ok {
+		err = errors.New("it is no JSON object")
+	}
+	if err == nil {
+		err = exactKeys(v)
+	}
+	if err != nil {
+		return r, fmt.Errorf("read the rule line: %w", err)
 	}
 	return r, nil
+}
+
+// exactKeys refuses a key of v in another letter case than its field's, which
+// encoding/json takes for the field: every field of a line is named in lower
+// case. A field of free text takes any key.
+func exactKeys(v canon.Value) error {
+	switch x := v.(type) {
+	case canon.Array:
+		for _, e := range x {
+			if err := exactKeys(e); err != nil {
+				return err
+			}
+		}
+	case canon.Object:
+		for k, e := range x {
+			if strings.Trim(k, "abcdefghijklmnopqrstuvwxyz_") != "" {
+				return fmt.Errorf("unknown field %q", k)
+			}
+			switch k {
+			case "relations", "value", "fills", "options", "owner":
+				continue
+			}
+			if err := exactKeys(e); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// readRuleLines holds each line a load hands the store to readRuleLine: the
+// store drops a key no column takes and keeps one of two, without a word, and
+// takes some lines that are no JSON the same way. Only an empty line is passed
+// over. A line is named by its rule file and its number in it, and by its rule
+// where the id reads.
+func readRuleLines(files []model.StoreFile) error {
+	for _, f := range files {
+		if f.Name != format.RuleLinesFile {
+			continue
+		}
+		n := 0
+		for line := range bytes.SplitSeq(f.Data, []byte("\n")) {
+			n++
+			if len(bytes.TrimSpace(line)) == 0 {
+				continue
+			}
+			if r, err := readRuleLine(line); err != nil {
+				named := ""
+				if r.ID != "" {
+					named = ", rule " + string(r.ID)
+				}
+				file, at := f.Place(n)
+				return fmt.Errorf("%w: rule line %d of %s%s: %w", port.ErrRulebookRefused, at, file, named, err)
+			}
+		}
+	}
+	return nil
 }
 
 // writeRuleLine is r's line, its newline with it. The store's other tables are
@@ -112,4 +187,64 @@ func writeRuleLine(r ruleLine) ([]byte, error) {
 		return nil, fmt.Errorf("write the rule line: %w", err)
 	}
 	return out.Bytes(), nil
+}
+
+// lineForm says whether line, of the file name under the rulebook's folder,
+// stands in another form than gragas writes it in, and gives that form. A rule
+// file's line has its keys in the order of its fields, any other table's has
+// them sorted. A form that would drop something the line says is not given. A
+// rule line the reader refuses is the load's to say, and is left as it is.
+func lineForm(name string, line []byte) (form []byte, edited bool) {
+	if !format.RuleFile("", name) {
+		if !handEdited(line) {
+			return nil, false
+		}
+		written, err := jsonl.Marshal(json.RawMessage(bytes.TrimSuffix(line, []byte("\n"))))
+		if err != nil {
+			return nil, true
+		}
+		return written, true
+	}
+	r, err := readRuleLine(line)
+	if err != nil {
+		return nil, false
+	}
+	written, err := writeRuleLine(r)
+	if err != nil || bytes.Equal(written, line) {
+		return nil, false
+	}
+	was, err := jsonValue(string(line))
+	if err != nil {
+		return nil, true
+	}
+	is, err := jsonValue(string(written))
+	if err != nil || !keeps(was, is) {
+		return nil, true
+	}
+	return written, true
+}
+
+// keeps is whether is says all that was says. A key with nothing to hold may be
+// left out, as writeRuleLine leaves it.
+func keeps(was, is any) bool {
+	switch w := was.(type) {
+	case map[string]any:
+		m, ok := is.(map[string]any)
+		if !ok && is != nil {
+			return false
+		}
+		for k, v := range w {
+			if !keeps(v, m[k]) {
+				return false
+			}
+		}
+		return true
+	case []any:
+		a, ok := is.([]any)
+		return (ok || is == nil) && slices.EqualFunc(w, a, keeps)
+	}
+	if is == nil {
+		return was == nil || was == "" || was == false || was == json.Number("0")
+	}
+	return was == is
 }

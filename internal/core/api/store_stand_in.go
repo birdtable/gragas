@@ -23,8 +23,8 @@ func DocumentBook(data []byte) (model.Book, bool) {
 	}
 	book := bundleBook(doc)
 	// a table holds a parent's source as it is written
-	if e := doc.Identity.Extends; e != nil {
-		book.Identity.Extends.Source = string(e.Source)
+	if e := book.Identity.Extends; e != nil {
+		e.Source = string(doc.Identity.Extends.Source)
 	}
 	return book, true
 }

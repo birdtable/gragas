@@ -83,7 +83,7 @@ func TestDocsWritesTheExportAndRefusesWhatIsNotItsOwn(t *testing.T) {
 
 	export(5, "export into a new folder", "--profile", "markdown", "--out", "site/docs")
 	export(4, "the known ones are docusaurus, markdown", "--profile", "nope", "--out", "other")
-	export(2, "names a file", "--profile", "docusaurus", "--out", "rulebook.jsonl")
+	export(2, "names a file", "--profile", "docusaurus", "--out", "rulebook.json")
 	export(2, "needs --profile and --out", "--profile", "docusaurus")
 	if _, err := os.Stat(filepath.Join(dir, "other")); !os.IsNotExist(err) {
 		t.Error("a run that wrote nothing left its folder")
@@ -173,7 +173,7 @@ func TestDocsOfTheNarrowProfileEndsOnTheFieldsItLeavesOut(t *testing.T) {
 func TestAnExplorerAddressWithAHashIsAFindingOfValidateAndOfDocs(t *testing.T) {
 	t.Parallel()
 	dir := docsBook(t)
-	write(t, dir, "rulebook.jsonl", replaced(t, read(t, dir, "rulebook.jsonl"), `"kind":`, `"explorer_url":"https://example.test/#/x","kind":`, 1))
+	write(t, dir, "rulebook.json", replaced(t, read(t, dir, "rulebook.json"), `"kind":`, `"explorer_url":"https://example.test/#/x","kind":`, 1))
 	ends(t, "validate", fixedClockRun(t, dir, "200", "validate"), 1, "explorer_url holds")
 	ends(t, "docs", docsRun(t, dir, "200", "--profile", "docusaurus", "--out", "pages"), 1, "explorer_url holds")
 }
@@ -244,10 +244,8 @@ func releasedBookAt(t *testing.T) (dir string, env map[string]string, releases s
 		t.Fatalf("%s holds %d entries (%v); want the one release folder", out, len(written), err)
 	}
 	folder := filepath.Join(out, written[0].Name())
-	var bundle struct {
-		Identity struct{ Name, Version string }
-	}
-	if err := json.Unmarshal([]byte(folderFiles(t, folder)["bundle.json"]), &bundle); err != nil {
+	var made struct{ Name, Version string }
+	if err := json.Unmarshal([]byte(folderFiles(t, folder)["rulebook.json"]), &made); err != nil {
 		t.Fatal(err)
 	}
 	ends(t, "release tag", run(t, book, env, "release", "tag", folder, "--apply"), 0, "done")
@@ -255,16 +253,16 @@ func releasedBookAt(t *testing.T) (dir string, env map[string]string, releases s
 	gitIn(t, book, env, "clone", "-q", "--bare", book, bare)
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")
-	ref := "refs/tags/v" + bundle.Identity.Version
+	ref := "refs/tags/v" + made.Version
 	gitIn(t, bare, env, "fetch", "-q", book, ref+":"+ref)
 	dir = newFolder(t)
-	ends(t, "init from the release", run(t, dir, env, "init", "--kind", "project", "--rulebook", bundle.Identity.Name,
-		"--from", bare, "--version", bundle.Identity.Version, "--parts", "go", "--apply"), 0, "done")
+	ends(t, "init from the release", run(t, dir, env, "init", "--kind", "project", "--rulebook", made.Name,
+		"--from", bare, "--version", made.Version, "--parts", "go", "--apply"), 0, "done")
 	releases = t.TempDir()
-	if err := os.CopyFS(filepath.Join(releases, bundle.Identity.Version), os.DirFS(folder)); err != nil {
+	if err := os.CopyFS(filepath.Join(releases, made.Version), os.DirFS(folder)); err != nil {
 		t.Fatal(err)
 	}
-	write(t, releases, bundle.Identity.Version+".tag", gitIn(t, bare, env, "tag", "-l", "--format=%(contents)", "v"+bundle.Identity.Version))
+	write(t, releases, made.Version+".tag", gitIn(t, bare, env, "tag", "-l", "--format=%(contents)", "v"+made.Version))
 	return dir, env, releases
 }
 
@@ -282,13 +280,13 @@ func TestDocsOfAProjectWritesThePinnedRelease(t *testing.T) {
 	var changed int
 	cache := appFolders(t, env).Cache
 	for path, data := range tree(t, cache) {
-		if filepath.Base(path) == "rules.jsonl" {
+		if filepath.Base(filepath.Dir(path)) == "rules" && filepath.Ext(path) == ".jsonl" {
 			changed++
 			filestest.WriteFile(t, filepath.Join(cache, filepath.FromSlash(path)), []byte(data+"\n"))
 		}
 	}
 	if changed == 0 {
-		t.Fatal("the cache holds no table of rules")
+		t.Fatal("the cache holds no rule file")
 	}
 	before := tree(t, filepath.Join(dir, "pages"))
 	ends(t, "docs of a changed release", run(t, dir, env, args...), 4, "not ready", "it is not read")

@@ -45,18 +45,22 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 
 	var held string
 	err = filepath.WalkDir(cfg.CacheDir, func(at string, d fs.DirEntry, err error) error {
-		if err == nil && d.Name() == "rules.jsonl" {
+		if err != nil || d.IsDir() || filepath.Base(filepath.Dir(at)) != "rules" {
+			return err
+		}
+		data, err := os.ReadFile(at)
+		if strings.Contains(string(data), "handled or passed on") {
 			held = at
 		}
 		return err
 	})
 	if err != nil || held == "" {
-		t.Fatalf("no rules.jsonl in the cache: %v", err)
+		t.Fatalf("no rule file in the cache holds the rule: %v", err)
 	}
 	if err := os.Chmod(held, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	edit(t, filepath.Dir(held), "rules.jsonl", "handled or passed on", "ignored")
+	edit(t, filepath.Dir(held), filepath.Base(held), "handled or passed on", "ignored")
 	// a pin that has moved on reads the lock's release, each file held to the
 	// lock's own digest of it
 	next := filepath.Join(versions, "1.1.0")

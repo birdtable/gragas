@@ -1,0 +1,5 @@
+{"id":"std.errors.1","statement":"Return an error; do not stop the program.","strength":"must","status":"active","origin":"authored","tags":["core","std","std.errors"],"bindings":[{"tool":"golangci-lint","target":"source","entry":"wrapcheck","value":true,"severity":"warning","rung":1,"run_point":"commit"}]}
+{"id":"std.errors.2","statement":"Name the operation that failed in the message.","strength":"should","status":"active","origin":"authored","tags":["core","std","std.errors"]}
+{"id":"std.errors.3","statement":"Wrap an error with the call that failed.","strength":"should","status":"active","origin":"authored","tags":["core","std","std.errors"]}
+{"id":"std.errors.4","statement":"Check every error a call returns.","strength":"must","status":"active","origin":"authored","tags":["core","std","std.errors"],"bindings":[{"tool":"golangci-lint","target":"source","entry":"errorlint","value":true,"severity":"error","rung":1,"run_point":"commit"}]}
+{"id":"std.errors.5","statement":"Log an error where it is handled, once.","strength":"should","status":"retired","origin":"authored","tags":["core","std","std.errors"]}

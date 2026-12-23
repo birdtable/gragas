@@ -114,6 +114,10 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 			// the tag states no hash, so a person who has it gives it
 			hint += "; if release " + pin.version + " is one, ask for its content hash and give it with " + contentHashFlag
 		}
+		if ref, ok := errors.AsType[*release.Refused](err); ok && ref.Cause == release.FileChanged {
+			// it changed in this machine's cache, which is no fault of the release
+			hint = "change nothing in the releases cache, " + againLine
+		}
 		return pinnedRelease{}, refusedOver(err, advise(hint), "%s: %s", what, why)
 	}
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {

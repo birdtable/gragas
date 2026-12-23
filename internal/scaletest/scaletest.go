@@ -116,7 +116,7 @@ func Fill() []string { return []string{link.FillWords()} }
 
 // Load loads the book into s with every table, check and view of the product.
 func (b Book) Load(ctx context.Context, s port.Store) (port.Rulebook, error) {
-	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables())
+	tables := slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables())
 	rb, err := s.Load(ctx, tables, contract.TableChecks(), link.Definitions(), b.files)
 	if err != nil {
 		return nil, fmt.Errorf("scaletest: load %d rules: %w", b.rules, err)

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -52,7 +53,7 @@ func TestAFindingOfARowSaysOnlyWhatMayBeShown(t *testing.T) {
 	checks := []port.TableCheck{{Name: "one", Query: "SELECT other_rulebook, version FROM rulebook_extends"}}
 	files := []model.StoreFile{{Name: "rulebook_extends.jsonl", Data: []byte(`{"other_rulebook":"` + at + `","version":"1"}` + "\n")}}
 	refusal := &model.BrokenChecks{Checks: []model.BrokenCheck{{Check: "one", Rows: [][]string{{strconv.Quote(at), `"1"`}}}}}
-	got := refusedTables("", files, checks, refusal)
+	got := refusedTables("", files, nil, checks, refusal)
 	if want := `the check "one" found this row: (not shown) "1"`; len(got) != 1 || got[0].Line != 1 || got[0].Msg != want {
 		t.Errorf("found %+v, want line 1 and %s", got, want)
 	}
@@ -65,5 +66,19 @@ func TestARefusedLoadSaysEveryFinding(t *testing.T) {
 	got := refusalText([]model.Finding{tableFinding("", "rules.jsonl", 2, "one", ""), tableFinding("", "tags.jsonl", 1, "two", "")})
 	if want := "rules.jsonl:2: one; tags.jsonl:1: two"; got != want {
 		t.Errorf("said %q, want %q", got, want)
+	}
+}
+
+// TestARowOfARuleIsNamedOnTheRulesLine: a check's row of a table filled from
+// the rule files is said at its rule's file and line, found by the rule's id.
+// Risk: a refused binding names no file.
+func TestARowOfARuleIsNamedOnTheRulesLine(t *testing.T) {
+	t.Parallel()
+	checks := []port.TableCheck{{Name: "one", Query: "SELECT rule_id, n FROM bindings"}}
+	sites := map[string]format.Site{"rule:a.b.2": {File: "book/a/b/rules/two.jsonl", Line: 3}}
+	refusal := &model.BrokenChecks{Checks: []model.BrokenCheck{{Check: "one", Rows: [][]string{{`"a.b.2"`, `"1"`}}}}}
+	got := refusedTables("book", nil, sites, checks, refusal)
+	if len(got) != 1 || got[0].File != "book/a/b/rules/two.jsonl" || got[0].Line != 3 {
+		t.Errorf("found %+v, want line 3 of the second rule file", got)
 	}
 }

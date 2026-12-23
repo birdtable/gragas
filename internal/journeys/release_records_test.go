@@ -23,11 +23,11 @@ func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 	env := ruleEnv(t)
 	env["COLUMNS"] = "80"
 	book := filepath.Join(dir, "book")
-	put(t, book, releasable(t))
+	put(t, book, withOwnerCheckers(releasable(t)))
 	put(t, filepath.Join(dir, "owner"), map[string]string{
-		"rulebook.pkg":             "the owner's package\n",
-		"checker/main.wasm":        "a checker's compiled output\n",
-		"analyzers/analyzers.wasm": "the Go analyzers' compiled output\n",
+		"rulebook.pkg":              "the owner's package\n",
+		"checkers/sample/main.wasm": "a checker's compiled output\n",
+		"analyzers/analyzers.wasm":  "the Go analyzers' compiled output\n",
 	})
 	releases := filepath.Join(dir, "releases")
 	if err := os.MkdirAll(releases, 0o755); err != nil {
@@ -41,7 +41,7 @@ func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 
 	r := run(t, book, env, "release", "--releases", releases,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
-		"--checker", "sample="+filepath.Join(dir, "owner", "checker"),
+		"--checkers", filepath.Join(dir, "owner", "checkers"),
 		"--go-analyzers", filepath.Join(dir, "owner", "analyzers"), "--apply")
 	if r.code != 0 {
 		t.Fatalf("release --apply: exit %d, want done\n%s%s", r.code, r.stdout, r.stderr)

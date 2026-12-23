@@ -45,7 +45,7 @@ func TestARuleOfTablesExemptedByAPathTagIsLiftedOnlyThere(t *testing.T) {
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}
-	w.Store = hoststore.New(contract.TableFiles(), nil)
+	w.Store = hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)
 	root, err := w.Tree.Open(".")
 	if err != nil {
 		t.Fatal(err)

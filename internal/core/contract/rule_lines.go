@@ -11,7 +11,7 @@ func LineTables() []ddl.Table {
 // RuleLines is the table a rule file is read into, one row a line:
 // <layer>/<part>/rules/<concern>.jsonl of a rulebook and of its release. It is
 // not published: FillRuleLines writes the published tables from it, so a reader
-// of rules.jsonl and its neighbours reads one form, whatever holds the file. A
+// of the published rules table and its neighbours reads one form, whatever holds the file. A
 // key left out of a line is null.
 func RuleLines() ddl.Table {
 	text := func(name string) ddl.Column { return ddl.Column{Name: name, Type: ddl.Text, Nullable: true} }

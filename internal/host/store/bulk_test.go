@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-sql/load"
 	"github.com/duckdb/duckdb-go/v2"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -31,7 +32,7 @@ func parents(n, bad int) []byte {
 
 // parentsData is a load of data into the parents of db.
 func parentsData(db *sql.DB, data []byte) tableData {
-	return tableData{db, testTables(), fileOf(), map[string][]byte{"parents.jsonl": data}}
+	return tableData{db, testTables(), fileOf(), map[string][]byte{"parents.jsonl": data}, nil}
 }
 
 // tablesIn is an open database that holds the tests' tables, empty.
@@ -137,5 +138,28 @@ func TestAFailureThatIsNoRefusedRowMakesNoSecondLoad(t *testing.T) {
 				t.Fatalf("err %v, exact %d; want the failure and no second load", err, exact)
 			}
 		})
+	}
+}
+
+// TestARefusedLineOfAJoinedFileIsSaidInItsOwnFile: a file joined from two is
+// refused at the file and line the refused line came from, for a line the
+// loader refuses and for one that ends in CR LF.
+// Risk: a finding names a file no folder holds, at a line counted through the
+// join.
+func TestARefusedLineOfAJoinedFileIsSaidInItsOwnFile(t *testing.T) {
+	t.Parallel()
+	from := []model.FileLines{{Path: "a/one.jsonl", Lines: 3}, {Path: "b/two.jsonl", Lines: 3}}
+	db := tablesIn(t)
+	data := parents(6, 5)
+	in := parentsData(db, data)
+	in.handed = map[string]model.StoreFile{"parents.jsonl": {Name: "parents.jsonl", Data: data, From: from}}
+	err := loadTwice(t.Context(), in, load.Bulk, load.Lines)
+	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `the file "b/two.jsonl": line 2 was not loaded`) {
+		t.Errorf("err %v, want line 2 of b/two.jsonl", err)
+	}
+	ends := []byte(strings.Replace(string(parents(6, 0)), `"p4"}`+"\n", `"p4"}`+"\r\n", 1))
+	_, err = filesByName(testTables(), fileOf(), []model.StoreFile{{Name: "parents.jsonl", Data: ends, From: from}})
+	if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), `the file "b/two.jsonl" ends its lines in CR LF`) {
+		t.Errorf("err %v, want the CR LF said of b/two.jsonl", err)
 	}
 }

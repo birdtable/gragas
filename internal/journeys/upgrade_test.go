@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,20 +19,40 @@ import (
 func replaced(t *testing.T, s, old, with string, n int) string {
 	t.Helper()
 	if got := strings.Count(s, old); got != n {
-		t.Fatalf("the stand-in bundle holds %q %d times, want %d", old, got, n)
+		t.Fatalf("the stand-in release holds %q %d times, want %d", old, got, n)
 	}
 	return strings.ReplaceAll(s, old, with)
 }
 
-// nextBundle is the parent stand-in moved to release 1.0.0: std.errors.2
-// tightened from should to must, and std.errors.3 retired.
-func nextBundle(t *testing.T, bundle string) string {
+// nextRelease is the parent stand-in moved to release 1.0.0: std.errors.2
+// tightened from should to must and std.errors.3 retired.
+func nextRelease(t *testing.T, files map[string]string) map[string]string {
 	t.Helper()
-	b := replaced(t, bundle, `"version": "0.9.0"`, `"version": "1.0.0"`, 2)
-	b = replaced(t, b, "\"Name the operation that failed in the message.\",\n      \"strength\": \"should\",",
-		"\"Name the operation that failed in the message.\",\n      \"strength\": \"must\",", 1)
-	return replaced(t, b, "\"Wrap an error with the call that failed.\",\n      \"strength\": \"should\",\n      \"status\": \"active\",\n      \"standing\": \"planned\",",
-		"\"Wrap an error with the call that failed.\",\n      \"strength\": \"should\",\n      \"status\": \"retired\",\n      \"standing\": \"retired\",", 1)
+	next := maps.Clone(files)
+	next["rulebook.json"] = replaced(t, next["rulebook.json"], "0.9.0", "1.0.0", 1)
+	moveRule(t, next, "std.errors.2", `"strength":"should"`, `"strength":"must"`)
+	moveRule(t, next, "std.errors.3", `"status":"active"`, `"status":"retired"`)
+	return next
+}
+
+// moveRule replaces old with with on the one line of files that holds the rule
+// id.
+func moveRule(t *testing.T, files map[string]string, id, old, with string) {
+	t.Helper()
+	found := 0
+	for name, body := range files {
+		lines := strings.Split(body, "\n")
+		for i, line := range lines {
+			if strings.Contains(line, `"id":"`+id+`"`) {
+				lines[i] = replaced(t, line, old, with, 1)
+				found++
+			}
+		}
+		files[name] = strings.Join(lines, "\n")
+	}
+	if found != 1 {
+		t.Fatalf("the parent stand-in holds %d lines of %s, want 1", found, id)
+	}
 }
 
 // waiverOf is a waivers file in gragas's own form with one waiver of rule.
@@ -41,21 +62,21 @@ func waiverOf(rule string) string {
 
 // upgradeRepo is a bare repository on this machine whose tags v0.9.0 and
 // v1.0.0 each hold a release of fixture-parent as its publisher keeps one,
-// the bundle at the root of the tree and the tag annotated, as parentRepo lays out one. It answers
-// the bare repository's path as a pin's source spells it.
-func upgradeRepo(t *testing.T, env map[string]string, bundles map[string]string) string {
+// its files at the root of the tree and the tag annotated, as parentRepo lays
+// out one. It answers the bare repository's path as a pin's source spells it.
+func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[string]string) string {
 	t.Helper()
 	work := t.TempDir()
 	gitIn(t, work, env, "init", "-q")
 	gittest.SetConfig(t, work, "gc.auto", "0")
 	gittest.SetConfig(t, work, "maintenance.auto", "false")
 	for _, v := range []string{"0.9.0", "1.0.0"} {
-		write(t, work, "bundle.json", bundles[v])
+		put(t, work, releases[v])
 		// the bytes committed are the bytes hashed, whatever core.autocrlf the
 		// machine's git has
 		gitIn(t, work, env, "-c", "core.autocrlf=false", "add", "-A")
 		gitIn(t, work, env, "-c", "core.autocrlf=false", "commit", "-q", "-m", "release "+v)
-		gitIn(t, work, env, "tag", "-a", "-m", "release fixture-parent "+v+"\n\nfingerprint: "+fingerprintOf(t, map[string]string{"bundle.json": bundles[v]}), "v"+v)
+		gitIn(t, work, env, "tag", "-a", "-m", "release fixture-parent "+v+"\n\nfingerprint: "+fingerprintOf(t, releases[v]), "v"+v)
 	}
 	bare := filepath.Join(t.TempDir(), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
@@ -85,14 +106,18 @@ func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
 	ends(t, "fetch --apply of release "+v, run(t, dir, env, "fetch", "--apply"), 0)
 }
 
-// upgradeLock is a lock of release v of rulebook, held to the digest of
-// bundle, with the fingerprint of the tree that holds only it.
-func upgradeLock(t *testing.T, dir, rulebook, v, bundle string) {
+// upgradeLock is a lock of release v of rulebook, held to the digest of each
+// of files, with the fingerprint of the tree that holds only them.
+func upgradeLock(t *testing.T, dir, rulebook, v string, files map[string]string) {
 	t.Helper()
-	sum := sha256.Sum256([]byte(bundle))
+	listed := make([]string, 0, len(files))
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		sum := sha256.Sum256([]byte(files[name]))
+		listed = append(listed, `{"digest":"sha256:`+hex.EncodeToString(sum[:])+`","path":`+strconv.Quote(name)+`}`)
+	}
 	// The canonical line of the record, its members in the order RFC 8785 gives.
-	line := `{"commit":"","files":[{"digest":"sha256:` + hex.EncodeToString(sum[:]) + `","path":"bundle.json"}],` +
-		`"fingerprint":"` + fingerprintOf(t, map[string]string{"bundle.json": bundle}) + `","format":1,"plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `"}` + "\n"
+	line := `{"commit":"","files":[` + strings.Join(listed, ",") + `],` +
+		`"fingerprint":"` + fingerprintOf(t, files) + `","format":1,"plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `"}` + "\n"
 	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 
@@ -117,9 +142,9 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	shortFolders(t, env)
 	env["COLUMNS"] = "80"
 	env["GRAGAS_NAMES_FILE"] = ""
-	old := parentBundle(t)
-	bundles := map[string]string{"0.9.0": old, "1.0.0": nextBundle(t, old)}
-	source := upgradeRepo(t, env, bundles)
+	old := parentFiles(t)
+	releases := map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)}
+	source := upgradeRepo(t, env, releases)
 	dir := projectRepo(t, "gate")
 	if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
 		t.Fatal(err)
@@ -170,14 +195,15 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
 
 	for _, tc := range []struct {
-		what, rulebook, v, bundle string
-		says                      []string
+		what, rulebook, v string
+		files             map[string]string
+		says              []string
 	}{
-		{"a lock its copy does not match", "fixture-parent", "0.9.0", bundles["1.0.0"], []string{"refused", "hash-mismatch", "put .gragas/lock.json back as it was committed"}},
+		{"a lock its copy does not match", "fixture-parent", "0.9.0", releases["1.0.0"], []string{"refused", "hash-mismatch", "put .gragas/lock.json back as it was committed"}},
 		{"a lock of a newer release", "fixture-parent", "1.1.0", old, []string{"refused", "an upgrade moves a project forward"}},
 		{"a lock of another rulebook", "other", "0.9.0", old, []string{"refused", "a switch, not an upgrade"}},
 	} {
-		upgradeLock(t, dir, tc.rulebook, tc.v, tc.bundle)
+		upgradeLock(t, dir, tc.rulebook, tc.v, tc.files)
 		ends(t, tc.what, run(t, dir, env, "upgrade"), 5, tc.says...)
 	}
 

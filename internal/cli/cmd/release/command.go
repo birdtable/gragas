@@ -48,8 +48,8 @@ The version is computed from the previous release, read from the
 folder it was written to (--previous), never from the repository's
 history. A first release takes the version the rulebook declares.
 
-The folder holds bundle.json, changelog.json (every release so far),
-health.json,
+The folder holds rulebook.json and the rulebook's other files as it
+keeps them, changelog.json (every release so far), health.json,
 proof.json, the rule maps, the presets, the plugins'
 manifests and modules, the pairs, and the owner's inputs: the package
 file at its root, each built checker under checkers/<name>/ and the Go
@@ -91,7 +91,7 @@ func tag(s kit.Session) *cobra.Command {
 commit, whose tree is the folder's files and whose parent is the
 commit HEAD names (none when there is no commit yet), and the
 annotated tag v<version> on it. The version is the one the folder's
-bundle.json states; a folder that is not a release is refused, as a
+rulebook.json states; a folder that is not a release is refused, as a
 fetch refuses it. The tag's message is
 
   release <name> <version>

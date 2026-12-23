@@ -6,24 +6,25 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// FuzzRuleSites (tests.generated.1): whatever the rules table file holds,
+// FuzzRuleSites (tests.generated.1): whatever a rule file holds,
 // reading where its rules stand does not panic, and every site it answers is a
 // written line of that file.
 func FuzzRuleSites(f *testing.F) {
-	for _, s := range []string{"", "\n\n", `{"rule_id":"a.b.1"}` + "\n\n" + `{"rule_id":"a.b.2","review_by":"2027-01-01"}` + "\n", `{"rule_id":7}`, "{", "null"} {
+	for _, s := range []string{"", "\n\n", `{"id":"a.b.1"}` + "\n\n" + `{"id":"a.b.2","review_by":"2027-01-01"}` + "\n", `{"id":7}`, "{", "null"} {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		sites, err := ruleSites("book", []model.StoreFile{{Name: "rules.jsonl", Data: data}})
+		sites, err := ruleSites("book", []model.StoreFile{{Name: format.RuleLinesFile, Data: data, From: []model.FileLines{{Path: "a/b/rules/c.jsonl", Lines: bytes.Count(data, []byte("\n")) + 1}}}})
 		if err != nil {
 			return
 		}
 		lines := bytes.Split(data, []byte("\n"))
 		for entity, s := range sites {
-			if s.File != "book/rules.jsonl" || s.Line < 1 || s.Line > len(lines) || len(bytes.TrimSpace(lines[s.Line-1])) == 0 {
+			if s.File != "book/a/b/rules/c.jsonl" || s.Line < 1 || s.Line > len(lines) || len(bytes.TrimSpace(lines[s.Line-1])) == 0 {
 				t.Errorf("%s stands at %s:%d, no written line of the file", entity, s.File, s.Line)
 			}
 		}

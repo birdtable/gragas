@@ -27,7 +27,7 @@ func fixturePages(t *testing.T, name string, more map[string]string) []model.Doc
 		files = append(files, model.StoreFile{Name: table + ".jsonl", Data: append(data, more[table]...)})
 	}
 	p := testWorld(t, nil, config.Config{})
-	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), nil, standingViews(t), files)
+	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.LineTables()), nil, standingViews(t), files)
 	if err != nil {
 		t.Fatal(err)
 	}

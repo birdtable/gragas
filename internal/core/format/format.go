@@ -73,6 +73,9 @@ type Finding struct {
 	// Names is whether the names check made it (NamesIn): a caller tells a
 	// names finding by this mark, never by its words.
 	Names bool
+	// of is the rule a finding of a load from tables is of, "" for none:
+	// CheckTables puts it at that rule's site.
+	of model.RuleID
 }
 
 func (f Finding) String() string {
@@ -174,7 +177,6 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 // Nothing reads a row to find the folder. The same folders are skipped and the
 // same errors answered as Find. A rulebook kept in rulebook.json is found with the
 // tables' book by one depth rule, and both in one folder are two books.
-// same errors answered as Find.
 func FindTables(tree port.Tree, root model.Root, file string) (string, error) {
 	if file == "" || strings.Contains(file, "/") {
 		return "", fmt.Errorf("the rulebook's table file %q is not a file name", file)

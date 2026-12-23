@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"regexp"
 	"strings"
 	"unicode"
@@ -17,6 +18,12 @@ import (
 func InitFiles() []string {
 	return []string{RulebookFile,
 		"dimensions.jsonl", "tags.jsonl", "tag_relations.jsonl"}
+}
+
+// InitRuleFile is the first part's rule file, which init writes empty: the
+// part's folder says its layer, so rule new has a place for a first rule.
+func InitRuleFile(f model.InitForm) string {
+	return path.Join(f.Layer.Slug, f.Part.Slug, "rules", "general.jsonl")
 }
 
 // InitProblem is the first thing wrong with the form, "" when there is none.
@@ -75,9 +82,9 @@ func InitRecord(tree port.Tree, schema port.Schema, root model.Root, f model.Ini
 
 // InitInputs reads the files init could meet, for the plan's input
 // set: the digest of each, the empty digest for one that is not there.
-func InitInputs(tree port.Tree, root model.Root) ([]model.Input, error) {
+func InitInputs(tree port.Tree, root model.Root, ruleFile string) ([]model.Input, error) {
 	var out []model.Input
-	for _, p := range append(InitFiles(), AttributesFile, HistoryFile) {
+	for _, p := range append(InitFiles(), ruleFile, AttributesFile, HistoryFile) {
 		b, err := tree.Read(root, p)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):

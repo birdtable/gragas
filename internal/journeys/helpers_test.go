@@ -59,14 +59,15 @@ func overlayRepo(t *testing.T) string {
 	return dir
 }
 
-// parentBundle is the parent stand-in, the bundle of fixture-parent 0.9.0.
-func parentBundle(t *testing.T) string {
+// parentFiles is the parent stand-in, release 0.9.0 of fixture-parent: the
+// files of a release, each by its path from the release's root.
+func parentFiles(t *testing.T) map[string]string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "parent", "bundle.json"))
-	if err != nil {
-		t.Fatal(err)
+	files := folderFiles(t, filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "parent", "release"))
+	if _, ok := files["rulebook.json"]; !ok {
+		t.Fatal("the parent stand-in holds no rulebook.json")
 	}
-	return string(b)
+	return files
 }
 
 // fingerprintOf is the t2: tree sum of files, as the release holding them at
@@ -94,17 +95,17 @@ func fingerprintOf(t *testing.T, files map[string]string) string {
 }
 
 // parentRepo is a bare repository on this machine whose tag v0.9.0 holds a
-// release of fixture-parent as its publisher keeps one: bundle as
-// bundle.json at the root of the tree, the tag annotated with the release's
+// release of fixture-parent as its publisher keeps one: files at the root of
+// the tree, the tag annotated with the release's
 // name, version and fingerprint. It answers the bare repository's path as a
 // pin's source spells it, and the fingerprint, the content hash the publisher
 // gives. The journeys reach gragas only as its binary, so the fingerprint is
 // the tree sum of the files, worked out here by the package that links it.
-func parentRepo(t *testing.T, env map[string]string, bundle string) (source, hash string) {
+func parentRepo(t *testing.T, env map[string]string, files map[string]string) (source, hash string) {
 	t.Helper()
-	hash = fingerprintOf(t, map[string]string{"bundle.json": bundle})
+	hash = fingerprintOf(t, files)
 	work := t.TempDir()
-	write(t, work, "bundle.json", bundle)
+	put(t, work, files)
 	gitIn(t, work, env, "init", "-q")
 	gittest.SetConfig(t, work, "gc.auto", "0")
 	gittest.SetConfig(t, work, "maintenance.auto", "false")
@@ -137,12 +138,12 @@ func pinParent(t *testing.T, dir, source, hash string) {
 // folders short (shortFolders).
 func localParent(t *testing.T, dir string, env map[string]string) string {
 	t.Helper()
-	source, hash := parentRepo(t, env, parentBundle(t))
+	source, hash := parentRepo(t, env, parentFiles(t))
 	pinParent(t, dir, source, hash)
 	return source
 }
 
-// cachedParent says whether the releases cache holds a release's bundle:
+// cachedParent says whether the releases cache holds a release:
 // a folder a fetch kept.
 func cachedParent(t *testing.T, env map[string]string) bool {
 	t.Helper()
@@ -151,7 +152,7 @@ func cachedParent(t *testing.T, env map[string]string) bool {
 		if err != nil {
 			return err
 		}
-		if !d.IsDir() && d.Name() == "bundle.json" {
+		if !d.IsDir() && d.Name() == "rulebook.json" {
 			found = true
 		}
 		return nil

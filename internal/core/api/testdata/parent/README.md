@@ -13,6 +13,12 @@ release into the releases cache and read it there through `readPinned`
 through the program's own schemas, and `internal/host/jsonschema` checks it
 against the bundle schema.
 
+`release/` is the same parent 0.9.0 as a release: `rulebook.json`, the tables
+of its tags and tools, and its rules one a line, bindings inside the line, in
+`core/std/rules/errors.jsonl`. It holds nothing else, so a test takes the folder
+whole and its fingerprint is that of these files. It is written by hand and
+says what `bundle.json` says of the five rules and their two bindings.
+
 | Rule | Status | Binding | Used by |
 |---|---|---|---|
 | `std.errors.1` | active | golangci-lint source wrapcheck, warning, rung 1, commit | tightened to error by the base fixture's `bindings/std-errors-1.yaml`; bind and rebind in the journeys |

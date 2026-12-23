@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 )
@@ -79,7 +80,7 @@ func TestNoCommandSaysARefusedRowWithoutTheNamesMaskUnreadInTheFolderAlone(t *te
 // What check says of each kind of bad row: the table it refused, or that only
 // a part of one that does not read is taken.
 const (
-	rulesFile = "rules.jsonl"
+	rulesFile = "rules/general.jsonl"
 	partSaid  = "only a part is taken"
 )
 
@@ -222,7 +223,7 @@ func refusedRows(t *testing.T, dir string) {
 
 func unreadTake(t *testing.T, dir string) {
 	t.Helper()
-	writeIn(t, dir, "rulebook_imports.jsonl", `{"other_rulebook":"web","version":"1.0.0","content_hash":"t2:`+strings.Repeat("b", 64)+`","takes":["layer:`+listedName+`.general"]}`+"\n")
+	edit(t, dir, "rulebook.json", "{", `{"imports":[{"other_rulebook":"web","version":"1.0.0","content_hash":"t2:`+strings.Repeat("b", 64)+`","takes":["layer:`+listedName+`.general"]}],`)
 }
 
 // named is a project of tables whose names list holds listedName.
@@ -232,6 +233,8 @@ type named struct {
 	run    func(...string) (int, string)
 	commit func()
 	rules  string
+	// identity is the rulebook.json an import is added to
+	identity string
 }
 
 func namedProject(t *testing.T) named {
@@ -242,7 +245,7 @@ func namedProject(t *testing.T) named {
 	// One store for every command of this project: a command that reads the
 	// rows the one before it read gets that load, or its refusal, again, and
 	// the load is most of a run's time. A changed byte is another load.
-	store := hoststore.Once(hoststore.New(contract.TableFiles(), nil))
+	store := hoststore.Once(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...))
 	t.Cleanup(func() {
 		if err := store.Close(); err != nil {
 			t.Error(err)
@@ -252,7 +255,7 @@ func namedProject(t *testing.T) named {
 		t.Helper()
 		return ranOver(t.Context(), t, cfg, dir, store, args...)
 	}
-	return named{cfg: cfg, dir: dir, run: run, commit: commit, rules: readIn(t, dir, "rules.jsonl")}
+	return named{cfg: cfg, dir: dir, run: run, commit: commit, rules: readIn(t, dir, "rules.jsonl"), identity: readIn(t, dir, "rulebook.json")}
 }
 
 func (p named) spoil(t *testing.T, bad badRow) {
@@ -265,9 +268,7 @@ func (p named) spoil(t *testing.T, bad badRow) {
 func (p named) mend(t *testing.T) {
 	t.Helper()
 	writeIn(t, p.dir, "rules.jsonl", p.rules)
-	if err := os.Remove(filepath.Join(p.dir, "rulebook_imports.jsonl")); err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
+	writeIn(t, p.dir, "rulebook.json", p.identity)
 }
 
 // sayNot runs one command as text and as JSON and fails where either says the

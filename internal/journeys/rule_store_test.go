@@ -75,7 +75,7 @@ func fixedClockRun(t *testing.T, dir, cols string, args ...string) result {
 
 // TestRuleNewThenValidateIsCleanAndOnlyApplyWrites: in a rulebook init made,
 // rule new without --apply shows its plan and writes nothing, and with --apply
-// it adds one line to rules.jsonl and one entry to history.jsonl, after which
+// it adds the concern's rule file with its line and one entry to history.jsonl, after which
 // validate still ends done with no finding (its count of rules is not the store's yet).
 // Risk: the editor writes a line the store refuses, or writes without --apply.
 func TestRuleNewThenValidateIsCleanAndOnlyApplyWrites(t *testing.T) {
@@ -96,8 +96,8 @@ func TestRuleNewThenValidateIsCleanAndOnlyApplyWrites(t *testing.T) {
 		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	changed := changedFiles(before, readTree(t, dir))
-	if !slices.Equal(changed, []string{"history.jsonl", "rules.jsonl"}) {
-		t.Fatalf("rule new --apply changed %v, want history.jsonl and rules.jsonl", changed)
+	if !slices.Equal(changed, []string{"core/go/rules/errors.jsonl", "history.jsonl"}) {
+		t.Fatalf("rule new --apply changed %v, want the concern's rule file and history.jsonl", changed)
 	}
 	if v := validateRun(t, dir, "80"); v.code != 0 || !strings.Contains(v.stdout, "0 findings") {
 		t.Fatalf("validate: exit %d\n%s%s", v.code, v.stdout, v.stderr)
@@ -235,7 +235,7 @@ func TestValidateNamesTheFileAndLineOfASecondRowOfOneKey(t *testing.T) {
 	if r := ruleRun(t, dir, "new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must", "--apply"); r.code != 0 {
 		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	rules := filepath.Join(dir, "rules.jsonl")
+	rules := filepath.Join(dir, "core", "go", "rules", "errors.jsonl")
 	line, err := os.ReadFile(rules)
 	if err != nil {
 		t.Fatal(err)
@@ -245,7 +245,7 @@ func TestValidateNamesTheFileAndLineOfASecondRowOfOneKey(t *testing.T) {
 	}
 	v := validateRun(t, dir, "200")
 	out := v.stdout + v.stderr
-	if v.code == 0 || !strings.Contains(out, "rules.jsonl") || !strings.Contains(out, "line 2") {
-		t.Errorf("validate: exit %d\n%s%s\nwant it red, naming rules.jsonl and line 2", v.code, v.stdout, v.stderr)
+	if v.code == 0 || !strings.Contains(out, "core/go/rules/errors.jsonl") || !strings.Contains(out, "line 2") {
+		t.Errorf("validate: exit %d\n%s%s\nwant it red, naming the rule file and line 2", v.code, v.stdout, v.stderr)
 	}
 }

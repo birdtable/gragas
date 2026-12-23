@@ -832,9 +832,20 @@ func TestARulesOwnerIsItsOwnerTag(t *testing.T) {
 	if !slices.Equal(rules[0].Tags, tags["a.b.1"]) {
 		t.Errorf("tags %v, want the store's rows %v", rules[0].Tags, tags["a.b.1"])
 	}
-	want := []Finding{{File: "rule_tags.jsonl", Msg: "rule a.b.2 has the owner tags owner.alex and owner.kim: a rule has one owner, so keep one"}}
+	want := []Finding{{of: "a.b.2", File: "tags.jsonl", Msg: "rule a.b.2 has the owner tags owner.alex and owner.kim: a rule has one owner, so keep one"}}
 	if !slices.Equal(got.Findings, want) {
 		t.Errorf("findings %v, want %v", got.Findings, want)
+	}
+	// the finding stands at the rule's own site, in the second rule file
+	w := porttest.NewWorld(t)
+	sites := map[string]Site{"rule:a.b.2": {File: "a/b/rules/two.jsonl", Line: 3}}
+	if err := CheckTables(w.Ports().Tree, w.Seed("/book", map[string]string{}), &got, sites); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f Finding) bool {
+		return strings.Contains(f.Msg, "owner tags") && f.File == "a/b/rules/two.jsonl" && f.Line == 3
+	}) {
+		t.Errorf("findings %v, want the owner tags at the rule's site", got.Findings)
 	}
 }
 

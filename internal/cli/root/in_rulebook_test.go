@@ -151,7 +151,7 @@ func TestInitStartsNoRulebookBesideTheOldLayout(t *testing.T) {
 			if strings.HasSuffix(c.says, old) && (strings.Contains(told, "gragas init") || !strings.Contains(told, "docs/format/README.md")) {
 				t.Errorf("the next step names a command, or not the page\n%s", told)
 			}
-			if wrote := j.has("rulebook.jsonl"); wrote != (c.code == exit.Done) {
+			if wrote := j.has("rulebook.json"); wrote != (c.code == exit.Done) {
 				t.Errorf("a new rulebook was written: %v\n%s", wrote, told)
 			}
 		})

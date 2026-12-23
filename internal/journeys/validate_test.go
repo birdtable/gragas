@@ -141,14 +141,12 @@ func TestTheValidateGoldens(t *testing.T) {
 		if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 		}
-		path := filepath.Join(dir, "rulebook.jsonl")
+		path := filepath.Join(dir, "rulebook.json")
 		was, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(strings.Replace(string(was), `{"`, `{ "`, 1)), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		byHand(t, path)
 		r := validateRun(t, dir, "80", "--apply")
 		if now, err := os.ReadFile(path); r.code != 0 || err != nil || string(now) != string(was) {
 			t.Errorf("exit %d, %v, the file holds %q\n%s%s", r.code, err, now, r.stdout, r.stderr)

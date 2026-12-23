@@ -68,8 +68,8 @@ func TestAReviewerHasItsReviewFileAndKeepsItCurrent(t *testing.T) {
 	// the next release holds go.style.3 by a tool, and its pair reads otherwise
 	w := j.sc.out
 	next := map[string]string{
-		rulebookFile:  releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
-		"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n",
+		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
+		storedAt:     storedRule, "history.jsonl": "",
 	}
 	maps.Copy(next, reviewPairFiles("package better\n"))
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", next)

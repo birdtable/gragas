@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"go.style.1\",\"statement\":\"a <b> & c\",\"strength\":\"must\",\"status\":\"active\",\"bindings\":[{\"tool\":\"t\",\"target\":\"go\",\"entry\":\"e\",\"value\":{\"z\":1.50,\"a\":[null]},\"severity\":\"error\",\"rung\":2,\"run_point\":\"commit\"}]}")

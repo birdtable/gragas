@@ -487,7 +487,7 @@ layers:
       - internal/host/jsonschema
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: a built release holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+    why: "supply.intake.2, arch.layers.13: the release gragas pins for itself, of the older form, holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge
@@ -1229,7 +1229,7 @@ external:
     owner: internal/core/project
     pure: true
     also:
-      - {owner: internal/core/api, why: "the rule editor's plan reads rules.jsonl and history.jsonl and writes the lines of its change through it, in place of a codec of its own"}
+      - {owner: internal/core/api, why: "the rule editor's plan reads the rulebook's tables and writes the history entry through it, in place of a codec of its own"}
       - {owner: internal/core/asking, why: "the saved queries are rows of JSON lines, the shipped ones and the rulebook's, read through it"}
       - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
       - {owner: internal/scaletest, why: "the generator reads its seed rows and writes the rows it repeats through it, in place of a codec of its own", files: [scaletest.go]}

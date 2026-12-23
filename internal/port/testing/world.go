@@ -39,6 +39,8 @@ type Reporter interface {
 type World struct {
 	t  Reporter
 	mu sync.Mutex
+	// remembered holds what Remember keeps.
+	remembered sync.Map
 
 	roots    map[model.Root]*tree
 	outside  map[string]string

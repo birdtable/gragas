@@ -67,7 +67,14 @@ func coverageTables() map[string][]string {
 func TestThePageRowsCountCoverageAsTheBundleDoes(t *testing.T) {
 	t.Parallel()
 	cfg, dir, _, _ := tablesProject(t)
+	// the rows of the rule tables go into the rule lines together, so that a
+	// binding's rule is there when it is written
+	ruleRowsOf := map[string]string{}
 	for name, rows := range coverageTables() {
+		if isRows(name) {
+			ruleRowsOf[name] = readIn(t, dir, name) + strings.Join(rows, "\n") + "\n"
+			continue
+		}
 		f, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
 			t.Fatal(err)
@@ -77,12 +84,13 @@ func TestThePageRowsCountCoverageAsTheBundleDoes(t *testing.T) {
 			t.Fatal(werr, err)
 		}
 	}
+	writeRows(t, dir, ruleRowsOf)
 	writeIn(t, dir, "upstream/t.flat.json", `{"version":1,"tool":"t","sets":[{"preset":"preset","entries":["member","unexplained"]}],"observed":["member","unexplained"]}`)
 	w := testWorld(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}
-	w.Store = hoststore.New(contract.TableFiles(), nil)
+	w.Store = hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)
 	root, err := w.Tree.Open(".")
 	if err != nil {
 		t.Fatal(err)

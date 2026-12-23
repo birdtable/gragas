@@ -3,7 +3,6 @@ package root
 import (
 	"encoding/json"
 	"fmt"
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"maps"
 	"os"
 	"path"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"

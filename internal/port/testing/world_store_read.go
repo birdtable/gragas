@@ -1,6 +1,10 @@
 package porttest
 
-import "github.com/birdtable/gragas/internal/model"
+import (
+	"maps"
+
+	"github.com/birdtable/gragas/internal/model"
+)
 
 // bookReader turns the bytes of one file of a loaded rulebook into its rows.
 type bookReader func(data []byte) (map[string]model.StoreRows, bool)
@@ -38,12 +42,8 @@ func (w *World) seedFor(files []model.StoreFile) (StoreSeed, bool) {
 		}
 		if held {
 			over := map[string]model.StoreRows{}
-			for q, r := range seed.Selects {
-				over[q] = r
-			}
-			for q, r := range rows {
-				over[q] = r
-			}
+			maps.Copy(over, seed.Selects)
+			maps.Copy(over, rows)
 			seed.Selects = over
 			return seed, true
 		}

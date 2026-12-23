@@ -75,7 +75,7 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		if err != nil {
 			return model.Plan{}, err
 		}
-		inputs, err := format.InitInputs(p.Tree, root)
+		inputs, err := format.InitInputs(p.Tree, root, format.InitRuleFile(f))
 		if err != nil {
 			return model.Plan{}, fmt.Errorf("read the init inputs: %w", err)
 		}
@@ -89,12 +89,14 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 			return model.Plan{}, fmt.Errorf("%s could not be read: %w", format.AttributesFile, err)
 		}
 		held, contrary := format.WithByteHeld(format.WithHistoryUnion(attrs), format.ByteTables())
-		want = append(want, model.Target{Path: format.AttributesFile, Data: held})
+		ruleFile := format.InitRuleFile(f)
+		want = append(want, model.Target{Path: ruleFile, Data: []byte{}}, model.Target{Path: format.AttributesFile, Data: held})
 		targets = nil
 		for _, t := range want {
 			have, err := p.Tree.Read(root, t.Path)
 			switch {
-			case err == nil && string(have) == string(t.Data):
+			// a rule file that is there holds rules: never written over
+			case err == nil && (t.Path == ruleFile || string(have) == string(t.Data)):
 				continue
 			case err == nil:
 				t.Before = apply.DigestBytes(have)
@@ -121,7 +123,7 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	return NewChange(p, root, Spec{
 		Command: command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(format.InitFiles(), format.AttributesFile, format.HistoryFile),
+		Scope: append(format.InitFiles(), format.InitRuleFile(f), format.AttributesFile, format.HistoryFile),
 		Plan:  plan, Render: render, Record: format.InitRecord(p.Tree, p.Schema, root, f),
 	}), nil
 }

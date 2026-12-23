@@ -16,9 +16,7 @@ func TestAQueryWithALoginIsAnsweredWithoutIt(t *testing.T) {
 	const login, link = "https://someone:kumquat@host.example/r", "https://host.example/r?id=3"
 	const hidden, further = "Conversion Error: the database's words may repeat an address", "the same command with --offset 1"
 	dir, run := queryProject(t)
-	writeFiles(t, dir, map[string]string{
-		"book/saved_queries.jsonl": `{"description":"see ` + login + `","name":"ids","sql":"SELECT rule_id FROM rules"}` + "\n",
-	})
+	edit(t, dir, "book/rules.jsonl", `"statement":"Say why."`, `"statement":"see `+login+`"`)
 	for _, c := range []struct {
 		name string
 		args []string
@@ -27,7 +25,7 @@ func TestAQueryWithALoginIsAnsweredWithoutIt(t *testing.T) {
 	}{
 		{"a value of the SELECT", []string{"SELECT '" + login + "'::INTEGER"}, 5, hidden},
 		{"a value given by name", []string{"SELECT $s::INTEGER", "--param", "s=" + login}, 5, hidden},
-		{"a row of the rulebook", []string{"SELECT description::INTEGER FROM saved_queries"}, 5, hidden},
+		{"a row of the rulebook", []string{"SELECT statement::INTEGER FROM rules WHERE rule_id = 'go.a.1'"}, 5, hidden},
 		{"a table's name", []string{`SELECT * FROM "` + login + `"`}, 5, "Catalog Error: the database's words may repeat"},
 		{"a long SELECT", []string{"SELECT " + strings.Repeat("1, ", 60) + "'" + login + "', nosuch, " + strings.Repeat("1, ", 60) + "1"}, 5, "Binder Error: the database's words may repeat"},
 		{"a password read as a column", []string{"SELECT someone:kumquat@host.example"}, 5, "Binder Error: the database's words may repeat"},

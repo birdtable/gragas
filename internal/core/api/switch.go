@@ -59,8 +59,7 @@ type switching struct {
 // release sa names. A pin that names a folder, a target of the rulebook the
 // project pins already, and a target that is not a version are refused; a
 // release the cache does not hold, or holds unlike its content hash, is
-// refused as readPinned says. A target that asks for a newer gragas than this
-// build ends not ready. The thing a switch removes is the rulebook the
+// refused as readPinned says. The thing a switch removes is the rulebook the
 // project leaves for the target, so the apply asks for the target's name
 // (cli.commands.3); this build plans and writes nothing.
 func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk) (*Change, *model.Refusal, error) {
@@ -125,7 +124,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 		return switching{}, heldOr(err, fromPin)
 	}
 	toPin := pinned{role: "target", rulebook: sa.Rulebook, version: sa.Version, source: sa.Source,
-		hash: sa.ContentHash, field: "the switch's content hash", engine: &sa.Project.Engine}
+		hash: sa.ContentHash, field: "the switch's content hash"}
 	to, err := readPinned(ctx, p, rs, toPin)
 	if err != nil {
 		return switching{}, heldOr(err, toPin)
@@ -145,7 +144,6 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 			return link.Guess(rank, left, arrived)
 		},
 		Waivers: rec.Waivers.Waivers, Baselines: rec.Baselines.Baselines,
-		Engine: engineLines(to.held, sa.Project.Engine, sayer(rs.Say).say),
 	}}
 	files := []string{l.PinPath}
 	if f := sa.Project.Files.Lock; f != "" {
@@ -166,17 +164,12 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	return s, nil
 }
 
-// heldOr is err as a switch ends on it: a release that asks for a newer gragas
-// ends not ready, naming the one to install; a release refused, one whose copy
+// heldOr is err as a switch ends on it: a release refused, one whose copy
 // is not held to pin's content hash or whose bundle changed after it was,
 // ends refused, naming the field to hold to its maintainer's hash, since
 // fetching it again does not mend it; one that holds no bundle ends refused
 // on wayOut's words. Any other error is itself.
 func heldOr(err error, pin pinned) error {
-	if what, asks, ok := NewerEngine(err); ok {
-		return &switchStop{word: model.NotReady, msg: "release " + pin.version + " of " + pin.rulebook + ": " + what, cause: err,
-			wayOn: advise("install gragas " + asks + " or later, and run gragas switch again")}
-	}
 	if !RefusedRelease(err) {
 		return err
 	}

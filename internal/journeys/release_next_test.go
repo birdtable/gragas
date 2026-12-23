@@ -48,7 +48,7 @@ func newBuiltSource(t *testing.T, env map[string]string) builtSource {
 func (s builtSource) release(t *testing.T, previous string) builtRelease {
 	t.Helper()
 	out := t.TempDir()
-	args := []string{"release", "--releases", out, "--package", filepath.Join(s.book, "rulebook.yaml")}
+	args := []string{"release", "--releases", out, "--checkers", t.TempDir(), "--package", filepath.Join(s.book, "rulebook.yaml")}
 	if previous != "" {
 		args = append(args, "--previous", previous)
 	}
@@ -59,16 +59,14 @@ func (s builtSource) release(t *testing.T, previous string) builtRelease {
 	}
 	folder := filepath.Join(out, written[0].Name())
 	files := folderFiles(t, folder)
-	var bundle struct {
-		Identity struct{ Name, Version string }
-	}
-	if err := json.Unmarshal([]byte(files["bundle.json"]), &bundle); err != nil || bundle.Identity.Name == "" {
-		t.Fatalf("the release's bundle.json names no release: %v", err)
+	var book struct{ Name, Version string }
+	if err := json.Unmarshal([]byte(files["rulebook.json"]), &book); err != nil || book.Name == "" {
+		t.Fatalf("the release's rulebook.json names no release: %v", err)
 	}
 	ends(t, "release tag --apply", run(t, s.book, s.env, "release", "tag", folder, "--apply"), 0, "done")
-	ref := "refs/tags/v" + bundle.Identity.Version
+	ref := "refs/tags/v" + book.Version
 	gitIn(t, s.bare, s.env, "fetch", "-q", s.book, ref+":"+ref)
-	return builtRelease{name: bundle.Identity.Name, version: bundle.Identity.Version, fingerprint: fingerprintOf(t, files), folder: folder, files: files}
+	return builtRelease{name: book.Name, version: book.Version, fingerprint: fingerprintOf(t, files), folder: folder, files: files}
 }
 
 // moveOn edits the book for its next release: base.targets.1 tightened from
@@ -163,7 +161,7 @@ func TestAReleaseRefusesAVersionThatIsNeitherTheLastNorTheNext(t *testing.T) {
 	typed := replaced(t, declared, "\nversion: 2.0.0\n", "\nversion: 1.7.0\n", 1)
 	write(t, source.book, "rulebook.yaml", typed)
 	out := t.TempDir()
-	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--package", filepath.Join(source.book, "rulebook.yaml"),
+	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--checkers", t.TempDir(), "--package", filepath.Join(source.book, "rulebook.yaml"),
 		"--previous", first.folder, "--apply"), 5, "refused", "rulebook.yaml", "1.7.0", first.version, "2.0.0")
 	if written, err := os.ReadDir(out); err != nil || len(written) != 0 {
 		t.Errorf("a refused release left %d entries in its folder (%v)", len(written), err)

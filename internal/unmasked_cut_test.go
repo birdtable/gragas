@@ -30,7 +30,6 @@ const (
 	whyOwn        = "gragas's own values or its own files, not words of a rulebook or a project"
 	whyRawLines   = "the plan's lines as they are compared: a screen draws the shown form beside them"
 	whyKeys       = "the jobs are keyed from it, and its messages take the book's say"
-	whyLast       = "the last release, read to be compared with through a schema that holds the names list"
 	whyCutsSaid   = "its callers say the word before they call it, or give it gragas's own"
 	whySchemaCut  = "it cuts a schema message built of words already said, or of the library's own"
 	whyDevOnly    = "a developers' tool or a test's, which no release of gragas runs"
@@ -74,13 +73,11 @@ func unmaskedPlaces() map[string]string {
 		"internal/core/api.ContractValidate: contract.Schemas with no say":         whySchema,
 		"internal/core/api.EncodeBundle: contract.Schemas with no say":             whySchema,
 		"internal/core/api.ReadRenderingManifest: contract.Schemas with no say":    whySchema,
-		"internal/core/api.bundleDerivationOf: contract.Schemas with no say":       whySchema,
 		"internal/core/api.gridDecoder: contract.Schemas with no say":              whySchema,
-		"internal/core/api.previousTrials: contract.Schemas with no say":           whySchema,
-		"internal/core/api.readPinned: contract.Schemas with no say":               whySchema,
 		"internal/core/api.readPrevious: contract.Schemas with no say":             whySchema,
 		"internal/core/api.readUpstream: contract.Schemas with no say":             whySchema,
 		"internal/core/api.releaseTrials: contract.Schemas with no say":            whySchema,
+		"internal/core/api.tableContent: contract.Schemas with no say":             whySchema,
 		"internal/core/api.upgradeRead.changelog: contract.Schemas with no say":    whySchema,
 		"internal/core/api.Validate: coreapi.Releases with no say":                 whyNoRelease,
 		"internal/cli/root.session.answers: coreapi.ProjectInit with no say":       whyNoRelease,
@@ -98,7 +95,6 @@ func unmaskedPlaces() map[string]string {
 		"internal/host/git.versionsFolder: nil for the say of versionOf":           whyOwn,
 		"internal/core/api.projectPlan: nil for the say of replacedLines":          whyRawLines,
 		"internal/core/api.inputsNow: coreapi.ProveAsk with no say":                whyKeys,
-		"internal/core/api.readPrevious: coreapi.BundleAsk with no say":            whyLast,
 		"cmd/gragas-crash.pluginHost: plugin.Config with no say":                   whyDevOnly,
 		"cmd/gragas-crash.runTree: tool.Config with no say":                        whyDevOnly,
 		"cmd/gragas-dev.pinPlace: git.Config with no say":                          whyDevOnly,

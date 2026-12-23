@@ -37,7 +37,7 @@ func TestInitWithALineWithheldWritesNothing(t *testing.T) {
 		"a rulebook": {func(t *testing.T, args ...string) *journalProcess {
 			t.Helper()
 			return initProcess(t, nil, args...)
-		}, rulebook, "rulebook.jsonl"},
+		}, rulebook, "rulebook.json"},
 	} {
 		for _, apply := range []bool{false, true} {
 			run := func(at int) (j *journalProcess, code, reads int) {

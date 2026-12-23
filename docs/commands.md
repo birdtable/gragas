@@ -26,7 +26,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | release (tag) | R | plan | <releases>/<version>/, the version and the tested set in the rulebook, and a line of history.jsonl (release), the tag v<version> and its commit (release tag) | done, declined, refused, not ready, busy | plan |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
-| init | A | plan | the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore and .gragas/.gitattributes where one is missing and the history line of a project, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, the table files (rulebook.jsonl and the rest), .gitattributes and the first line of history.jsonl of a rulebook | done, declined, refused, not ready | plan |
+| init | A | plan | the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore and .gragas/.gitattributes where one is missing and the history line of a project, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, rulebook.json, the table files, the first part's rule file, .gitattributes and the first line of history.jsonl of a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | nothing | done, findings, refused | check |
 | waive | P | plan | .gragas/waivers.jsonl | done, declined, refused, not ready | plan |

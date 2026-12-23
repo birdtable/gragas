@@ -35,7 +35,7 @@ func TestReleaseFixtureLoadsWithARuleForAFileAndOneForAPackage(t *testing.T) {
 		}
 		files = append(files, model.StoreFile{Name: e.Name(), Data: data})
 	}
-	store := hoststore.New(contract.TableFiles(), nil)
+	store := hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)
 	if err := coreapi.ValidateRulebook(t.Context(), store, files); err != nil {
 		t.Fatal(err)
 	}

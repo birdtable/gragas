@@ -209,7 +209,7 @@ func TestAQueryInAHookEndsZeroWhateverIsWrong(t *testing.T) {
 	for name, broken := range map[string]map[string]string{
 		"a broken pin": {".gragas/pin.json": "{"},
 		"a rulebook that cannot be read": {".gragas/pin.json": `{"format":1,"rulebook":"my-rules","source":"book","tags":[]}`,
-			"book/rules.jsonl": "{\n"},
+			"book/core/base/rules/general.jsonl": "{\n"},
 	} {
 		writeFiles(t, dir, broken)
 		for _, c := range []struct{ line, stdin string }{{commit, "a/main.go\n"}, {hookLine, writeEvent("a/main.go")}} {

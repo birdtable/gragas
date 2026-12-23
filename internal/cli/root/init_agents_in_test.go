@@ -126,7 +126,7 @@ func withHarnessOf(t *testing.T, made func(module []byte) []byte, more map[strin
 // its lock lists.
 func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more map[string]string, args ...string) *journalProcess {
 	t.Helper()
-	release := map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}
+	release := map[string]string{storedAt: storedRule, "history.jsonl": ""}
 	maps.Copy(release, pairs)
 	listed := make([]string, 0, len(pairs))
 	for _, name := range slices.Sorted(maps.Keys(pairs)) {
@@ -198,7 +198,7 @@ func TestInitOptsAPinnedProjectIn(t *testing.T) {
 // Risk: a person set up by init who is never told one of the lines.
 func TestInitPrintsTheCommitLineAndTheBeforeEditLine(t *testing.T) {
 	t.Parallel()
-	release := map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}
+	release := map[string]string{storedAt: storedRule, "history.jsonl": ""}
 	_, hash := releasedInit(t, release)
 	j, _ := releasedInit(t, release, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0",
 		"--content-hash", hash, "--parts", "base", "--apply")
@@ -337,8 +337,8 @@ func nextRelease(t *testing.T, j *journalProcess) {
 	t.Helper()
 	w := j.sc.out
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{
-		rulebookFile:  releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
-		"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n",
+		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
+		storedAt:     storedRule, "history.jsonl": "",
 	})
 	seed := agentStore(t)
 	for q, rows := range seed.Selects {

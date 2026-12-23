@@ -73,10 +73,11 @@ func TestCheckKnowsEveryIDARulebookHasIssued(t *testing.T) {
 		t.Errorf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 
-	write(t, dir, "rules.jsonl", "not a row\n")
+	const rules = "core/go/rules/errors.jsonl"
+	write(t, dir, rules, "not a row\n")
 	commitAll(t, dir, env)
 	r = run(t, dir, env, "check", "--json")
-	if strings.Contains(r.stdout, "is cited") || !strings.Contains(r.stdout, "rules.jsonl") {
+	if strings.Contains(r.stdout, "is cited") || !strings.Contains(r.stdout, rules) {
 		t.Errorf("rules that cannot be read: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 }

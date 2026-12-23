@@ -34,6 +34,10 @@ func TestABundleOfTablesDoesNotHangOnTheirRowOrder(t *testing.T) {
 	}
 	add := func(name string, rows ...string) {
 		t.Helper()
+		if isRows(name) {
+			writeIn(t, dir, name, readIn(t, dir, name)+strings.Join(rows, "\n")+"\n")
+			return
+		}
 		f, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
 			t.Fatal(err)
@@ -77,7 +81,7 @@ func TestABundleOfTablesDoesNotHangOnTheirRowOrder(t *testing.T) {
 		host := w.Tree.(*hostfs.Tree)
 		t.Cleanup(func() { _ = host.Close() })
 		w.Tree = inFolder{Tree: w.Tree, dir: dir}
-		w.Store = hoststore.New(contract.TableFiles(), nil)
+		w.Store = hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)
 		root, err := w.Tree.Open(".")
 		if err != nil {
 			t.Fatal(err)
@@ -112,15 +116,9 @@ func TestABundleOfTablesDoesNotHangOnTheirRowOrder(t *testing.T) {
 		t.Errorf("two loads of one rulebook give two bundles\n%+v\n%+v", first, again)
 	}
 	for _, name := range []string{"rule_relations.jsonl", "tags.jsonl", "decisions.jsonl", "scope_tags.jsonl", "exemptions.jsonl"} {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+		lines := strings.Split(strings.TrimRight(readIn(t, dir, name), "\n"), "\n")
 		slices.Reverse(lines)
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeIn(t, dir, name, strings.Join(lines, "\n")+"\n")
 	}
 	if moved := written(); !reflect.DeepEqual(first, moved) {
 		t.Errorf("the rows' order changed what is written\n%+v\n%+v", first, moved)

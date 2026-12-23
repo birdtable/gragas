@@ -62,6 +62,14 @@ func releasable(t *testing.T) map[string]string {
 	return files
 }
 
+// withOwnerCheckers adds the rows of the checkers an owner builds: one whose
+// folder --checkers holds, and the analyzers, whose source --go-analyzers names.
+func withOwnerCheckers(files map[string]string) map[string]string {
+	files["checkers.jsonl"] = `{"name":"go-analyzers","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n" +
+		`{"name":"sample","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n"
+	return files
+}
+
 // TestAReleaseOfASettledConflictIsRefusedAndWritesNothing: two rules state one
 // key differently and a decision names the winner; release --apply ends refused,
 // names both rules and what to do, and leaves the releases folder empty. Risk: a
@@ -83,7 +91,7 @@ func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
-	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--apply")
+	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--checkers", t.TempDir(), "--apply")
 	// the list wraps, so the words are held without their line breaks
 	said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
 	if r.code != 5 {
@@ -110,11 +118,11 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	t.Parallel()
 	dir := t.TempDir()
 	book := filepath.Join(dir, "book")
-	put(t, book, releasable(t))
+	put(t, book, withOwnerCheckers(releasable(t)))
 	put(t, filepath.Join(dir, "owner"), map[string]string{
-		"rulebook.pkg":             "the owner's package\n",
-		"checker/main.wasm":        "a checker's compiled output\n",
-		"analyzers/analyzers.wasm": "the Go analyzers' compiled output\n",
+		"rulebook.pkg":              "the owner's package\n",
+		"checkers/sample/main.wasm": "a checker's compiled output\n",
+		"analyzers/analyzers.wasm":  "the Go analyzers' compiled output\n",
 	})
 	out, later := filepath.Join(dir, "out"), filepath.Join(dir, "later")
 	for _, d := range []string{out, later} {
@@ -127,7 +135,7 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	env := map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}
 	plan := []string{"release", "--releases", out,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
-		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),
+		"--checkers", filepath.Join(dir, "owner", "checkers"),
 		"--go-analyzers", filepath.Join(dir, "owner", "analyzers")}
 
 	r := run(t, book, env, plan...)
@@ -154,13 +162,13 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 		t.Fatalf("%s holds %d entries (%v); want the one release folder", out, len(written), err)
 	}
 	folder := filepath.Join(out, written[0].Name())
-	if _, err := os.Stat(filepath.Join(folder, "bundle.json")); err != nil {
-		t.Fatalf("the release folder holds no bundle.json: %v", err)
+	if _, err := os.Stat(filepath.Join(folder, "rulebook.json")); err != nil {
+		t.Fatalf("the release folder holds no rulebook.json: %v", err)
 	}
 
 	again := []string{"release", "--releases", later, "--previous", folder,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
-		"--checker", "sample=" + filepath.Join(dir, "owner", "checker"),
+		"--checkers", filepath.Join(dir, "owner", "checkers"),
 		"--go-analyzers", filepath.Join(dir, "owner", "analyzers")}
 	r = run(t, book, env, again...)
 	uitest.Golden(t, "release-nothing-80", releaseShown(again, r, dir))
@@ -194,32 +202,30 @@ func TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers(t *testi
 		t.Fatal(err)
 	}
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
-	r := run(t, book, map[string]string{"COLUMNS": "120", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--apply")
+	r := run(t, book, map[string]string{"COLUMNS": "120", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--checkers", t.TempDir(), "--apply")
 	const why = "no live rule has a review-by"
 	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "review-currency: "+why) {
 		t.Fatalf("release --apply: exit %d, want 0 with the reason printed\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	written, err := filepath.Glob(filepath.Join(out, "*", "bundle.json"))
+	written, err := filepath.Glob(filepath.Join(out, "*", "health.json"))
 	if err != nil || len(written) != 1 {
-		t.Fatalf("%s holds the bundles %q (%v), want one", out, written, err)
+		t.Fatalf("%s holds the health files %q (%v), want one", out, written, err)
 	}
 	data, err := os.ReadFile(written[0])
 	if err != nil {
 		t.Fatal(err)
 	}
 	var b struct {
-		Health struct {
-			Numbers []map[string]any `json:"numbers"`
-		} `json:"health"`
+		Numbers []map[string]any `json:"numbers"`
 	}
 	if err := json.Unmarshal(data, &b); err != nil {
 		t.Fatal(err)
 	}
-	if len(b.Health.Numbers) != 7 {
-		t.Fatalf("the bundle holds %d health numbers, want seven", len(b.Health.Numbers))
+	if len(b.Numbers) != 7 {
+		t.Fatalf("the release holds %d health numbers, want seven", len(b.Numbers))
 	}
-	if n := b.Health.Numbers[4]; n["name"] != "review-currency" || n["value"] != nil || n["reason"] != why {
-		t.Errorf("the bundle says %v, want review-currency with the reason %q and no value", n, why)
+	if n := b.Numbers[4]; n["name"] != "review-currency" || n["value"] != nil || n["reason"] != why {
+		t.Errorf("the release says %v, want review-currency with the reason %q and no value", n, why)
 	}
 }
 

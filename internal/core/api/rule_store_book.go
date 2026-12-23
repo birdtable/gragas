@@ -263,15 +263,17 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 			rules[rel] = withWrite(rules[rel], w)
 		}
 	}
-	var lines []byte
+	lines := model.StoreFile{Name: format.RuleLinesFile}
 	for _, name := range slices.Sorted(maps.Keys(rules)) {
-		lines = append(lines, rules[name]...)
-		if len(lines) > 0 && lines[len(lines)-1] != '\n' {
-			lines = append(lines, '\n')
+		data := rules[name]
+		if len(data) > 0 && !bytes.HasSuffix(data, []byte("\n")) {
+			data = append(bytes.Clone(data), '\n')
 		}
+		lines.Data = append(lines.Data, data...)
+		lines.From = append(lines.From, model.FileLines{Path: name, Lines: bytes.Count(data, []byte("\n"))})
 	}
 	files := slices.DeleteFunc(slices.Clone(b.files), func(f model.StoreFile) bool { return path.Base(f.Name) == format.RuleLinesFile })
-	files = append(files, model.StoreFile{Name: format.RuleLinesFile, Data: lines})
+	files = append(files, lines)
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
 		return &model.RuleRefused{Msg: textSaid(b.names, "the rulebook would not hold: "+err.Error()), Hint: "nothing was written; fix what it names"}
 	}

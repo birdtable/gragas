@@ -12,7 +12,7 @@ import (
 // unchanged.
 func crlfRefusal(name string) error {
 	return fmt.Errorf("store: the file %q ends its lines in CR LF, as git writes them where core.autocrlf is true: "+
-		"delete it, which drops any change to it not yet committed, then, in its folder, run git config core.autocrlf false "+
+		"delete it, which drops any change to it not yet committed, then, in the rulebook's folder, run git config core.autocrlf false "+
 		"and git checkout -- %s; so that git keeps it so, the .gitattributes there holds the line /%s text eol=lf; "+
 		"other tables may need the same: %w", name, name, name, port.ErrRulebookRefused)
 }

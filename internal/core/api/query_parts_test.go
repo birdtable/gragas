@@ -170,6 +170,10 @@ func TestAReleasesTablesAreReadAsItsListHoldsThem(t *testing.T) {
 			t.Errorf("a rule file not as listed = %v, %v, want not ready naming it", got, err)
 		}
 	}
+	const gone = "core/go/rules/b.jsonl"
+	if got, err := tables(entry(format.RulebookFile, book), entry(ruleFile, rules), entry(gone, rules), entry("tags.jsonl", tags)); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), gone+" changed after the release") {
+		t.Errorf("a listed file that is gone = %v, %v, want not ready naming it", got, err)
+	}
 }
 
 // TestAQueryReadsARulebookKeptAsTablesAlone: a rulebook kept as YAML is not

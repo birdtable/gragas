@@ -40,16 +40,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	r := BookReport{Dir: dir, tables: true, names: names, clashed: map[model.RuleID]format.Site{}}
 	switch {
 	case errors.Is(err, port.ErrRulebookRefused), errors.Is(err, format.ErrBadTables):
-		checks, cerr := loadChecks()
-		if cerr != nil {
-			return BookReport{}, cerr
-		}
-		r.files = files
-		r.Findings = refusedTables(dir, files, checks, err)
-		r.Resolve = format.NewTable(nil).Resolve
-		r.Refused = true
-		masked(names, &r)
-		return r, nil
+		return refusedBook(r, files, err)
 	case err != nil:
 		return BookReport{}, maskErr(names, err)
 	}
@@ -83,7 +74,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	}
 	// The same contract with the parent and the imports as in the old form.
 	broken, unchecked, err := format.TableContracts(l, composed, r.sites, format.TableFiles{
-		Extends: contract.TableFiles()["rulebook_extends"], Imports: contract.TableFiles()["rulebook_imports"], Bindings: contract.TableFiles()["bindings"]})
+		Extends: format.RulebookFile, Imports: format.RulebookFile})
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
@@ -92,7 +83,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		r.prose = append(r.prose, f.Prose)
 	}
 	r.note(unchecked)
-	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, contract.TableFiles()["rulebook"]))
+	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, format.RulebookFile))
 	for _, f := range slices.Concat(bad, listed, namesInTables(names, l.Book, read())) {
 		r.add(f)
 	}
@@ -123,6 +114,26 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	return r, nil
 }
 
+// refusedBook is r for a rulebook the load refused with cause: the finding in
+// the store's words, and no rule.
+func refusedBook(r BookReport, files []model.StoreFile, cause error) (BookReport, error) {
+	checks, err := loadChecks()
+	if err != nil {
+		return BookReport{}, err
+	}
+	r.files = files
+	// Without the sites a row of a rule is said in the store's words.
+	sites, err := ruleSites(r.Dir, files)
+	if err != nil {
+		sites = nil
+	}
+	r.Findings = refusedTables(r.Dir, files, sites, checks, cause)
+	r.Resolve = format.NewTable(nil).Resolve
+	r.Refused = true
+	masked(r.names, &r)
+	return r, nil
+}
+
 // namesInTables holds every line and path of the files the load of the tables
 // read, the rule maps and history.jsonl among them, to the private list, nil
 // for no list. A term's literal is a name a rulebook may write.
@@ -138,26 +149,27 @@ func namesInTables(names *format.Names, book model.Book, files []model.File) []f
 	return out
 }
 
-// ruleSites is the line of the rules table file each rule is written on, by
-// entity (rule:<id>). The store has read the file, so it is well formed.
+// ruleSites is the line of its rule file each rule is written on, by entity
+// (rule:<id>), over the files the Store is handed: the rule files' lines are
+// joined in one of them, which says whose each line is.
 func ruleSites(dir string, files []model.StoreFile) (map[string]format.Site, error) {
-	name := contract.TableFiles()["rules"]
 	sites := map[string]format.Site{}
 	for _, f := range files {
-		if f.Name != name {
+		if f.Name != format.RuleLinesFile {
 			continue
 		}
 		for i, line := range bytes.Split(f.Data, []byte("\n")) {
 			if len(bytes.TrimSpace(line)) == 0 {
 				continue
 			}
+			name, n := f.Place(i + 1)
 			var row struct {
-				RuleID model.RuleID `json:"rule_id"`
+				ID model.RuleID `json:"id"`
 			}
 			if err := json.Unmarshal(line, &row); err != nil {
-				return nil, fmt.Errorf("%s:%d: %w", path.Join(dir, name), i+1, err)
+				return nil, fmt.Errorf("%s:%d: %w", path.Join(dir, name), n, err)
 			}
-			sites["rule:"+string(row.RuleID)] = format.Site{File: path.Join(dir, name), Line: i + 1}
+			sites["rule:"+string(row.ID)] = format.Site{File: path.Join(dir, name), Line: n}
 		}
 	}
 	return sites, nil

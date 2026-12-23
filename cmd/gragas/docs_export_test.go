@@ -34,7 +34,7 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 		files = append(files, model.StoreFile{Name: table + ".jsonl", Data: read(table + ".jsonl")})
 	}
 	p := testWorld(t, nil, config.Config{})
-	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), nil, standingViews(t), files)
+	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.LineTables()), nil, standingViews(t), files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 			files[i].Data = regexp.MustCompile(`,"(docs|explorer)_url":"[^"]*"`).ReplaceAll(f.Data, nil)
 		}
 	}
-	rb, err = p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), nil, standingViews(t), files)
+	rb, err = p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.LineTables()), nil, standingViews(t), files)
 	if err != nil {
 		t.Fatal(err)
 	}

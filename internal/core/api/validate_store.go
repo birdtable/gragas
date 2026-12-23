@@ -124,7 +124,12 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFil
 		if cerr != nil {
 			return nil, maskErr(names, cerr)
 		}
-		found := refusedTables(dir, files, checks, err)
+		// Without the sites a row of a rule is said in the store's words.
+		sites, serr := ruleSites(dir, files)
+		if serr != nil {
+			sites = nil
+		}
+		found := refusedTables(dir, files, sites, checks, err)
 		for i := range found {
 			found[i] = saidWhole(found[i], loginsThen(names.Mask))
 		}

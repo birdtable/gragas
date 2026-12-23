@@ -6,7 +6,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -17,9 +16,6 @@ import (
 
 // builtCheckers is the folder a release test hands --checkers.
 const builtCheckers = "/built"
-
-// heldLast is the book each world's rulebook last held, by world.
-var heldLast sync.Map //nolint:gochecknoglobals // one test world's memory of its last book, safe across parallel tests
 
 // releasableWorld is fixtureWorldOf with the rulebook kept as tables, which a
 // release is made from.
@@ -88,10 +84,9 @@ func keptAsTables(t *testing.T, w *porttest.World, root model.Root) model.Book {
 	book := report.Book
 	// the release before this one, read from its folder, is of the book held last
 	last := book
-	if held, ok := heldLast.Load(w); ok {
+	if held, ok := w.Remember("book", book); ok {
 		last = held.(model.Book)
 	}
-	heldLast.Store(w, book)
 	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
 		var file struct{ Name, Version string }
 		if json.Unmarshal(data, &file) != nil || file.Name != last.Identity.Name {

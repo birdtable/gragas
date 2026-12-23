@@ -38,6 +38,8 @@ func TestARulebooksFolderHoldsAClosedListOfFiles(t *testing.T) {
 		"a third":                    {file("blocked_bindings.jsonl"), nil},
 		"an unknown table":           {file("extra.jsonl"), nil},
 		"an unknown file":            {file("notes.md"), nil},
+		"saved queries":              {file("saved_queries.jsonl"), nil},
+		"a tag's search terms":       {file("tag_terms.jsonl"), nil},
 		"a name in another case":     {file("Tags.jsonl"), nil},
 		"a folder of a table's name": {model.Entry{Path: "book/tags.jsonl", Dir: true}, nil},
 		"a link of a table's name":   {model.Entry{Path: "book/tags.jsonl", Link: true}, nil},

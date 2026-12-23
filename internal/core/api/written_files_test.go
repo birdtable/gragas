@@ -17,14 +17,14 @@ func TestARewriteMendsALineOfARuleFileAlone(t *testing.T) {
 	w := porttest.NewWorld(t)
 	root := w.Seed("/book", map[string]string{
 		"rulebook.json":         "{\n  \"name\": \"example\"\n}\n",
-		"core/go/rules/a.jsonl": "{\"rule_id\": \"go.a.1\"}\n",
+		"core/go/rules/a.jsonl": "{\"id\": \"go.a.1\",\"statement\":\"s\",\"strength\":\"must\",\"status\":\"active\"}\n",
 		"tags.jsonl":            "{\"tag_id\":\"a\"}\n",
 	})
 	plan, err := coreapi.PlanTableRewrite(context.Background(), w.Ports(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Lines != 1 || len(plan.Writes) != 1 || plan.Writes[0].Path != "core/go/rules/a.jsonl" || string(plan.Writes[0].Data) != "{\"rule_id\":\"go.a.1\"}\n" {
+	if plan.Lines != 1 || len(plan.Writes) != 1 || plan.Writes[0].Path != "core/go/rules/a.jsonl" || string(plan.Writes[0].Data) != "{\"id\":\"go.a.1\",\"statement\":\"s\",\"strength\":\"must\",\"status\":\"active\"}\n" {
 		t.Errorf("the plan = %d lines, %v, want the rule file's one line", plan.Lines, plan.Writes)
 	}
 }

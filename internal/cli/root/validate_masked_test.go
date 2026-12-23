@@ -23,7 +23,7 @@ func TestValidateSaysNoListedFolderAndWritesTheTrueOne(t *testing.T) {
 		{"validate", "--apply"}, {"validate", "--apply", "--json"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			t.Parallel()
-			j := newJournal(t, map[string]string{"blivet/rulebook.jsonl": "{}\n", "blivet/history.jsonl": "", table: edited}, args...)
+			j := newJournal(t, map[string]string{"blivet/rulebook.json": "{}\n", "blivet/history.jsonl": "", table: edited}, args...)
 			j.sc.out.SeedOutside(namesAt(), "blivet\n")
 			j.p.Config.NamesFile = namesAt()
 			store := porttest.NewWorld(t)

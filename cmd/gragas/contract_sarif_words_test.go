@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/exit"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -56,7 +57,7 @@ func sarifMessages(t *testing.T, text, names string) string {
 		writeIn(t, lists, "names", names)
 		cfg.NamesFile = filepath.Join(lists, "names")
 	}
-	stores := runStores{plain: hoststore.New(contract.TableFiles(), nil)}
+	stores := runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}
 	code, out, diag := ranApart(t.Context(), t, cfg, dir, stores, "contract", "validate", "doc.json", "--sarif")
 	if code != exit.Findings {
 		t.Fatalf("exit %d, want %d; stdout:\n%s\nstderr:\n%s", code, exit.Findings, out, diag)

@@ -1,0 +1,3 @@
+{"description":"Core","dimension_id":"layer","position":1,"tag_id":"core"}
+{"description":"Standard","dimension_id":"part","position":1,"tag_id":"std"}
+{"description":"Errors","dimension_id":"concern","position":1,"tag_id":"std.errors"}
