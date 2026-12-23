@@ -32,13 +32,13 @@ const RecoverSchema = 1
 // An open record that cannot be rolled back ends failed and stays open.
 func JournalRecover(ctx context.Context, ports port.Ports, root model.Root, ask RecoverAsk) (Recovery, error) {
 	out := apply.Run(ctx, ports, root, apply.Spec{
-		Command: "gragas journal recover --apply", Engine: ask.Engine, Run: ask.Run,
+		Command: "gragas journal recover --apply", Engine: ask.Engine, Run: ask.Run, Said: saidCommand,
 		Plan:   func(context.Context) (model.Plan, error) { return model.Plan{}, nil },
 		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
 	})
 	got := Recovery{Schema: RecoverSchema, Word: out.Word, Run: out.Run, Recovered: []Recovered{}}
 	for _, r := range out.Recovered {
-		got.Recovered = append(got.Recovered, Recovered{Run: r.Run, Command: r.Command})
+		got.Recovered = append(got.Recovered, Recovered{Run: r.Run, Command: saidCommand(r.Command)})
 	}
 	if out.Refusal != nil {
 		got.Observed, got.Hint = out.Refusal.Observed(), out.Refusal.Hint()

@@ -201,7 +201,7 @@ func refuseOpenRun(ctx context.Context, p port.Ports, root model.Root) error {
 	}
 	open := &OpenRecordError{Run: st.Open[0].Run}
 	if st.Held != nil {
-		open.Busy = st.Says()
+		open.Busy = st.Says(saidCommand)
 	}
 	return open
 }

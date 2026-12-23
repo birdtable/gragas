@@ -19,7 +19,7 @@ func histories(ctx context.Context, p port.Ports, ask CheckAsk, at port.Tree, fi
 	if err != nil {
 		return err
 	}
-	in.TipRef = ask.BaseRef
+	in.TipRef, in.Said = ask.BaseRef, saidCommand
 	in.TipHistory, err = readOr(tip, ask.Root, file)
 	return err
 }

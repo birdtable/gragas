@@ -36,10 +36,10 @@ type (
 	JournalListing = model.JournalListing
 )
 
-// runOf is run as a listing shows it.
+// runOf is run as a listing shows it; saidCommand says the command.
 func runOf(run model.FileRun) JournalRun {
 	e := apply.ExtraOf(run)
-	out := JournalRun{Run: run.ID, Command: e.Command, Plan: e.Plan, State: e.State(run), Began: run.Began, Files: []string{}}
+	out := JournalRun{Run: run.ID, Command: saidCommand(e.Command), Plan: e.Plan, State: e.State(run), Began: run.Began, Files: []string{}}
 	for _, k := range run.Kept {
 		out.Files = append(out.Files, k.Path)
 	}

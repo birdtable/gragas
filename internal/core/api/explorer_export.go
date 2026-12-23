@@ -242,7 +242,7 @@ func writeExplorer(ctx context.Context, p port.Ports, req model.ExplorerRequest,
 	var cur docsPlanned
 	journal, base := docsJournal(ask, root)
 	out := apply.Run(ctx, p, journal, apply.Spec{
-		Command: "gragas explorer", Engine: req.Engine, Run: req.Run, Line: line,
+		Command: "gragas explorer", Engine: req.Engine, Run: req.Run, Line: line, Said: saidCommand,
 		Scope: []string{path.Join(base, "**")},
 		Plan: func(context.Context) (model.Plan, error) {
 			made, err := planDocs(p, root, want)

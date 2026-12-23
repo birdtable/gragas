@@ -184,6 +184,9 @@ type Spec struct {
 	// handed in, since this package imports no shell. A hint made with it is a
 	// line; with none, or when it refuses, the hint is in words.
 	Line func(argv []string) (string, error)
+	// Said is the command of another run, as the journal keeps it, as a refusal
+	// or a failure of this one names it; nil names each as it is kept.
+	Said func(command string) string
 	// Engine is the engine's version, for the journal.
 	Engine string
 	// Run is the run id the journal files this run under. The caller made it.
@@ -376,7 +379,7 @@ func Preview(ctx context.Context, p port.Ports, root model.Root, s Spec) (out Ou
 	if s.Plan == nil || s.Render == nil || s.Run == "" || s.Applies == "" {
 		return r.fail(FailWiring, errors.New("a preview needs a run id, a plan function, a render function and the line that applies it")), false
 	}
-	if out, ok := Ready(ctx, p, root, Check{Run: s.Run, Command: s.Command, Recover: s.Applies}); !ok {
+	if out, ok := Ready(ctx, p, root, Check{Run: s.Run, Command: s.Command, Recover: s.Applies, Said: s.Said}); !ok {
 		return out, false
 	}
 	if out, ok := r.seal(); !ok {

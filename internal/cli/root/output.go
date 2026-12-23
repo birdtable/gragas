@@ -192,9 +192,10 @@ func errorLines(err error) []string {
 // handed to the run record when the run really writes.
 func (s *session) change(verb, path string) string { return s.changeShown(verb, path, path) }
 
-// changeShown is change where the answer says path as shown, and the run
-// record holds it as it is.
+// changeShown is change where the answer says path as shown. The run record
+// holds path itself. A login in either is hidden (coreapi.SaidPath).
 func (s *session) changeShown(verb, path, shown string) string {
+	path, shown = coreapi.SaidPath(path), coreapi.SaidPath(shown)
 	line := verb + " " + path
 	s.changes = append(s.changes, verb+" "+shown)
 	col := len("quarantine") + 1

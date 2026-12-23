@@ -108,7 +108,7 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 			s.data = nil
 			return s.end(ending{word: model.NotReady, what: unread})
 		}
-		s.changes = []string{"would make " + shown.Folder}
+		s.changes = []string{"would make " + coreapi.SaidPath(shown.Folder)}
 		what := "nothing was changed"
 		if next == "" {
 			what += "; the command that applies it holds a name on the names list and is not given"

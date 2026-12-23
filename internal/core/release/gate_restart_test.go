@@ -107,3 +107,27 @@ func TestTheRestartedFindingNamesTheBranchsCommands(t *testing.T) {
 		t.Errorf("entries that name no command: %+v, want a fix with no command to run", got)
 	}
 }
+
+// TestTheRestartedFindingSaysACommandAsItIsTold: where the gate is told how a
+// kept command is said, the fix holds each command as that says it, whole and
+// with its --apply, in order.
+//
+// Risk: a person types a command with a hidden word in it.
+func TestTheRestartedFindingSaysACommandAsItIsTold(t *testing.T) {
+	t.Parallel()
+	branch := branchEntries()
+	branch[0].command, branch[1].command = "gragas one", "gragas two"
+	in := cleanGate(t)
+	_, ds := historyOf(t, baseEntries()...)
+	in.History, _ = historyOf(t, append(baseEntries(), branch...)...)
+	in.TipRef, in.TipHistory = "origin/main", restartedOf(t, ds[len(ds)-1])
+	in.Said = func(command string) string {
+		if command == "gragas one --apply" {
+			return "words"
+		}
+		return command
+	}
+	if got := release.Gate(in); len(got) != 1 || !strings.HasSuffix(got[0].Fix, ", then run there words; gragas two --apply") {
+		t.Errorf("the fix %+v; want the first command in words and the second as it is", got)
+	}
+}

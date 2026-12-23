@@ -166,7 +166,8 @@ func byFullPath(what, name string) string {
 // KeptArgs is argv as a record holds it, and whether a folder is left out: the
 // value of each of flags, and each word that is one of folders, is left out
 // where FolderUnkept refuses it, and any other word or value where it holds a
-// login (holdsLogin, BareLogin). argv is not changed.
+// login (holdsLogin, BareLogin, sayNoLogin). A name with a colon in it is no
+// flag's, so that word is judged whole. argv is not changed.
 func KeptArgs(argv, flags, folders []string) (kept []string, left bool) {
 	kept = slices.Clone(argv)
 	before := ""
@@ -178,7 +179,7 @@ func KeptArgs(argv, flags, folders []string) (kept []string, left bool) {
 			folder = true
 		case given && slices.Contains(flags, name):
 			at, folder = len(name)+1, true
-		case given && strings.HasPrefix(name, "--") && !holdsLogin(name) && !BareLogin(name):
+		case given && strings.HasPrefix(name, "--") && !strings.Contains(name, ":"):
 			at = len(name) + 1
 		}
 		if unkept(word[at:], folder) {
@@ -197,5 +198,5 @@ func unkept(text string, folder bool) bool {
 	}
 	// the user of a release's ssh address is no login
 	source := strings.HasPrefix(text, "ssh://") && model.SecretFault(text) == ""
-	return !source && holdsLogin(text) || BareLogin(text)
+	return !source && holdsLogin(text) || BareLogin(text) || sayNoLogin(text) != text
 }

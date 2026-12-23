@@ -46,7 +46,11 @@ func restartedSince(in GateIn, now Chain, since []HistoryEntry) (model.GateFindi
 	var commands []string
 	for _, e := range since {
 		if e.Command != "" {
-			commands = append(commands, e.Command+" --apply")
+			command := e.Command + " --apply"
+			if in.Said != nil {
+				command = in.Said(command)
+			}
+			commands = append(commands, command)
 		}
 	}
 	fix := fmt.Sprintf("make the branch again from %s: git switch --create <branch>-2 %s", in.TipRef, in.TipRef)

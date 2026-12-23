@@ -38,6 +38,9 @@ type GateIn struct {
 	// since the merge base holds the branch to the restart.
 	TipRef     string
 	TipHistory []byte
+	// Said is a kept command as a fix tells a person to type it, or the words
+	// that stand for one that is not shown; nil says each as it is kept.
+	Said func(command string) string
 	// Releases are the rulebook's releases, each with the digests of the
 	// entries its history.jsonl holds.
 	Releases []Release
