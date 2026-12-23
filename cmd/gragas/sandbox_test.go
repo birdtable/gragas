@@ -22,7 +22,11 @@ import (
 // them.
 func TestTheSandboxMakesItsFoldersInTheCacheAsTheScratchKind(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	// Prepare names its folder by the real path, and a system's temp folder may lie behind a link.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := config.Config{CacheDir: dir, StateDir: filepath.Join(dir, "state"), ConfigDir: filepath.Join(dir, "config")}
 	p := testWorld(t, nil, cfg)
 	sc, err := p.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a/b.go"}}})
