@@ -28,7 +28,7 @@ export type Row = Readonly<{
    * values are deeply equal to the last ones keeps what it drew
    * (react.performance.1). Without it the row is drawn every time.
    */
-  from?: unknown;
+  from?: object;
 }>;
 
 export type ListTableProps = Readonly<{

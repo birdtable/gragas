@@ -96,11 +96,11 @@ test("at phone width stacks each row and says the same facts as the table", asyn
 });
 
 test("a row keeps what it drew only while what it is drawn from reads the same", () => {
-  const of = (n: string, from?: unknown): ReactElement => (
+  const of = (n: string, from?: object): ReactElement => (
     <ListTable
       caption="Rules"
       columns={columns}
-      rows={[{ id: "a", from, cells: { rule: "a", n } }]}
+      rows={[{ id: "a", ...(from && { from }), cells: { rule: "a", n } }]}
     />
   );
   const count = (): string | null | undefined =>
