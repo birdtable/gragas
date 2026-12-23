@@ -6,14 +6,14 @@
 import { HealthNumbersReason } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
-import releaseText from "../../../../../internal/host/assets/contract/fixture/bundle.json?raw";
+import reportText from "../../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { rowsOf } from "../../test/rows.ts";
 import { createSay } from "../../messages/index.ts";
 import { healthNames, healthView, reasonKeys } from "./model/selectors.ts";
 
 const page = rowsOf();
 // What the release claims is not among the page's rows: it is read from the
-// fixture release as the engine wrote it.
+// fixture's clean report, which carries the release it is pinned to.
 const { release } = z
   .object({
     release: z.object({
@@ -22,7 +22,7 @@ const { release } = z
       }),
     }),
   })
-  .parse(JSON.parse(releaseText));
+  .parse(JSON.parse(reportText));
 const view = healthView(page);
 
 describe("the fixture overlay", () => {

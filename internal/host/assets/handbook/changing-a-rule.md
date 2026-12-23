@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-22
+as-of: 2026-12-23
 ---
 
 # Changing a rule
@@ -31,3 +31,17 @@ gragas preset --check    write nothing, and fail where a file differs
 ```
 
 A file that is written only once, and whose mark line you removed, is yours and is never overwritten.
+
+## Run the check on a schedule
+
+A date can pass while nobody pushes. In a rulebook, a must or a should that nothing holds yet may carry a date by which something must. From the day after, the check finds it:
+
+```text
+gragas check
+```
+
+It ends findings, with exit code 1, when it finds that or anything else it counts, and done, with exit code 0, when it does not. gragas keeps no timer, so put the command on a schedule in your own CI, with the full history and the base branch, as for any other run of the check. In a rulebook, a check with no base branch to compare with ends not ready, with exit code 4, likely the first result of a new job: [making and releasing a rulebook](releasing-a-rulebook.md) says under "What can stop you" how to set `base-ref`.
+
+No run of the check flags a review date that has passed, and the trial window is counted in releases, not in days.
+
+A project's waivers, baselines and written exceptions also run out by date. The check there lists them but still ends done, unless `gragas check --fail-on` names their kinds.

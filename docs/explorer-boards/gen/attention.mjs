@@ -19,7 +19,7 @@ const KINDS = [
   ["Trial past its window", 1],
   ["Blocked binding", 0],
   ["High override rate", "two batches needed"],
-  ["Held by a linter, still in review text", 0],
+  ["Bound to a linter, still in review text", 0],
 ];
 const ITEMS = [
   {
@@ -148,7 +148,7 @@ export const view = {
       "Every rule carries its standing as a word and a symbol; marks sit beside it. A kind is a word with a count, never colour alone.",
   },
   differs: [
-    "The canvas had no attention board: it is new. It is drawn from S13 and its eight kinds, and the attention item for a rule a linter now holds that still sits in review text.",
+    "The canvas had no attention board: it is new. It is drawn from S13 and its eight kinds, and the attention item for a rule now bound to a linter that still sits in review text.",
   ],
   parts: [
     {

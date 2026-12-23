@@ -1,7 +1,7 @@
 // A tool's button says whether its panel is open, and which part that is
 // (web.accessibility.5), in the shell and in the embed; and a press renders the
 // rows it concerns and no other (react.performance.1).
-import { rowsRendered } from "./rows-rendered.ts";
+import { rowsRendered } from "../../core/test/rows-rendered.ts";
 import { afterEach, describe, expect, test } from "vitest";
 import { addresses, close, draw } from "./open-view.tsx";
 

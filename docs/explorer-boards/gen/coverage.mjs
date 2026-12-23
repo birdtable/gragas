@@ -1,5 +1,5 @@
 // The coverage view: rules to bindings and entries to rules, both ways (spec 17.1, S7). A
-// rule is held when it has an effective binding; an entry is explained when a rule says why.
+// rule is bound to a tool when it has an effective binding; an entry is explained when a rule says why.
 import { esc, stand, obs, markChip } from "./lib.mjs";
 import {
   m,
@@ -46,7 +46,7 @@ const UNEXPLAINED = [
 const meter = (label, n, of, what) =>
   `<div class="cov" data-part="coverage-meter"><div class="cv"><b>${n}</b> of ${of}</div><div class="cl">${esc(label)}</div><div class="meter" role="img" aria-label="${n} of ${of} ${esc(label.toLowerCase())}"><div class="fill" style="width:${Math.round((100 * n) / of)}%"></div></div><div class="tx2">${esc(what)}</div></div>`;
 const meters = () =>
-  `<section class="metres" data-part="coverage-meters">${meter("Rules held", 14, 18, "Rules with an effective binding.")}${meter("Entries explained", 17, 21, "Entries in an effective config that a rule explains.")}</section>`;
+  `<section class="metres" data-part="coverage-meters">${meter("Rules bound to a tool", 14, 18, "Rules with an effective binding.")}${meter("Entries explained", 17, 21, "Entries in an effective config that a rule explains.")}</section>`;
 const ruleRow = (r, w) =>
   `<a class="brow${w === 390 ? " stack" : ""}" data-part="coverage-rule-row"><div class="main2"><div class="id">${r.id}</div><div class="tx">${esc(r.tx)}</div></div><div class="tags">${stand(r.s)}${r.marks.map(markChip).join("")}</div></a>`;
 const entryRow = (e, w) =>
@@ -62,7 +62,7 @@ function defaultBody(w) {
     "coverage-head",
     ["Coverage"],
     "Coverage",
-    "<b>14</b> of 18 rules held, <b>17</b> of 21 entries explained",
+    "<b>14</b> of 18 rules bound to a tool, <b>17</b> of 21 entries explained",
   );
   if (w === 1440)
     return `<main class="main">${h}<div class="body"><aside class="rail">${meters()}${sets()}</aside><div class="col">${rules(w)}${entries(w)}</div></div></main>`;
@@ -75,7 +75,7 @@ const empty = () =>
     "There is nothing to cover yet",
     [
       "Coverage compares rules with the entries of the tools that enforce them. This rulebook has no binding, so both counts are zero.",
-      "A rule is held once a binding names it.",
+      "A rule is bound to a tool once a binding names it.",
     ],
     act("open-rules", "Open the rules"),
   );
@@ -85,7 +85,7 @@ const error = () =>
     ["Coverage"],
     "Coverage could not be read",
     [
-      "The bundle has bindings but no effective config, so entries cannot be matched to rules. Rules held are known: 14 of 18.",
+      "The bundle has bindings but no effective config, so entries cannot be matched to rules. The rules bound to a tool are known: 14 of 18.",
       'Build the bundle again with <span class="mono">gragas explorer</span>.',
     ],
     act("open-tools", "Open the tools"),
@@ -118,9 +118,9 @@ export const view = {
   },
   note: {
     purpose:
-      "A rulebook owner opens this view to see how far the rules and the tool configs agree, both ways. It answers: which rules are held by a tool, and which entries explain nothing?",
+      "A rulebook owner opens this view to see how far the rules and the tool configs agree, both ways. It answers: which rules are bound to a tool, and which entries explain nothing?",
     conveys: [
-      "Rules held: how many rules have an effective binding, as a count and a bar, never colour alone.",
+      "Rules bound to a tool: how many rules have an effective binding, as a count and a bar, never colour alone.",
       "Entries explained: how many entries in an effective config a rule explains.",
       "The rules with no effective binding, each with its standing word and symbol and its marks.",
       "The entries no rule explains, as unmapped, and the upstream preset counted as one covered set.",

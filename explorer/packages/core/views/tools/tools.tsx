@@ -1,6 +1,6 @@
 // The tools view's page: the heading, the filters and the grouping,
 // the counts, a table of the tools with a standing bar each, the entries of each
-// group with the rules that hold them, the entries nothing holds, and a side
+// group with the rules bound to them, the entries no rule is bound to, and a side
 // panel for the open tool. `ToolsPage` is the one orchestrator: it reads the
 // loaded rows and the address and hands plain values to `ToolsBody`, which
 // draws the six states of a data region and nothing else (web.structure.4).
