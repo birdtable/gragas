@@ -39,7 +39,7 @@ func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 	w := r.sc.out
 	w.Seed(checker, map[string]string{"index.js": "export default {}\n"})
 	p := porttest.NewStandinPlugin()
-	p.Facts.Tool, p.Facts.Extends = "golangci-lint", true
+	p.Facts.Tool, p.Facts.Extends = "stylelint", true
 	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 				case document:
 					says = append(says, "checkers/<name>/index.js", "/owner/<name>")
 				default:
-					says = append(says, folder, "checkers/<name>/ from /owner/<name> at ", "golangci-lint says: ")
+					says = append(says, folder, "checkers/<name>/ from /owner/<name> at ", "stylelint says: ")
 				}
 				if want == exit.Declined {
 					says = append(says, "the command that applies it holds a name on the names list and is not given")
