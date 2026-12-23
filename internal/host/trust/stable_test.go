@@ -131,6 +131,7 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = removeHeld() })
+	t.Cleanup(func() { _ = removeLeft() }) // the sweep takes the Home, and this closes the folder it was made in
 	// A run whose Home holds a folder its program left read-only and that
 	// no step removed: the sweep removes it whole.
 	stuck := filepath.Join(left, "stuck")
@@ -143,7 +144,6 @@ func TestSweepHomesRemovesTheHomesNoRunHolds(t *testing.T) {
 	if err := os.Chmod(stuck, 0o555); err != nil {
 		t.Fatal(err)
 	}
-	_ = removeLeft
 	old := time.Unix(1, 0) // long past, so older than any sweep age
 	if err := os.Chtimes(left, old, old); err != nil {
 		t.Fatal(err)
