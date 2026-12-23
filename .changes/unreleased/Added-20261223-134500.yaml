@@ -1,5 +1,5 @@
 kind: Added
 body: >-
   `gragas check` says, among what it did not check, when nothing it looks at
-  names a placed file, or when the tool's config does not load it.
+  names a placed file, or when the tool's config does not list it.
 time: 2026-12-23T13:45:00Z
