@@ -435,6 +435,8 @@ tasks:
     cmds:
       - task: tools-check
         timeout: 1m
+      # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
+      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
       - task: full-members
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
         timeout: 55m
@@ -597,6 +599,8 @@ tasks:
         timeout: 2m
       - task: warm
         timeout: 17m
+      # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
+      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
       - task: release-members
         timeout: 113m
       # self-check fetches into this tree's .gragas/, so it runs after the members, never beside the tests.
@@ -679,6 +683,8 @@ tasks:
         timeout: 2m
       - task: warm
         timeout: 17m
+      # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
+      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
       - task: release-checks-members
       - task: self-check
 
@@ -1905,6 +1911,8 @@ tasks:
   ci-explorer-test-a:
     desc: The first third of explorer-test in Chromium, as the caller's extra check until the shared web input holds it (WebKit runs in the night's ci-release-checks, the release tier)
     cmds:
+      # A red page test leaves pack-paths unrun, so a failed run runs it here (red again if pack-paths was the red one).
+      - defer: '{{if .EXIT_CODE}}{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node -- scripts/pack-paths.ts{{end}}'
       - task: explorer-test
         vars: {BROWSER_ENGINES: chromium, SHARD: "1/3"}
         timeout: 10m

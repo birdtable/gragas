@@ -217,6 +217,24 @@ func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 			out = append(out, "member "+task+" of release-members is run "+strconv.Itoa(n)+" times by the parts, not 1")
 		}
 	}
+	// a red member leaves the self-check's own line unreached: a defer ahead of the members runs it then
+	deferred := false
+	for _, raw := range tasks["release-checks-part"].Cmds {
+		var cmd struct {
+			Defer string `json:"defer"`
+			Task  string `json:"task"`
+		}
+		if json.Unmarshal(raw, &cmd) != nil {
+			continue
+		}
+		deferred = deferred || cmd.Defer == "{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}"
+		if cmd.Task == "release-checks-members" {
+			break
+		}
+	}
+	if !deferred {
+		out = append(out, "release-checks-part does not defer the self-check ahead of its members, so a red member leaves it unrun")
+	}
 	slices.Sort(out)
 	return out
 }
@@ -517,6 +535,7 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
 		{"the self-check left out of the checks part", "      - task: release-checks-members\n      - task: self-check\n", "      - task: release-checks-members\n"},
+		{"the deferred self-check left out of the checks part", "      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'\n      - task: release-checks-members\n", "      - task: release-checks-members\n"},
 	} {
 		planted := strings.Replace(taskfile, plant.from, plant.to, 1)
 		if planted == taskfile {
