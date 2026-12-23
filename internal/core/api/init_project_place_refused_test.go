@@ -51,8 +51,8 @@ func TestProjectInitOverAPlacedFileItCannotRead(t *testing.T) {
 		t.Parallel()
 		out := ended(t, func(tree port.Tree) port.Tree { return &swapped{Tree: tree, at: conf} })
 		if out.Word != model.Refused || out.Refusal == nil || out.Refusal.Hint() != "gragas init --kind project" ||
-			!strings.Contains(out.Refusal.Observed(), "release 0.9.0 of fixture-parent: "+conf+" changed after") {
-			t.Errorf("outcome = %+v, want the changed file refused", out)
+			!strings.Contains(out.Refusal.Observed(), "release 0.9.0 of fixture-parent: "+conf+" changed after") || out.Refusal.Advice() {
+			t.Errorf("outcome = %+v, want the changed file refused, with a line to type", out)
 		}
 	})
 	t.Run("a broken disk", func(t *testing.T) {

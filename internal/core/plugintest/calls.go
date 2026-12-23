@@ -276,14 +276,3 @@ func differ(out, saved []byte) string {
 	}
 	return ""
 }
-
-// clipAt is how much of an answer a failure shows.
-const clipAt = 200
-
-// clip is s cut to clipAt bytes, marked where it is cut.
-func clip(s string) string {
-	if len(s) <= clipAt {
-		return s
-	}
-	return s[:clipAt] + "..."
-}

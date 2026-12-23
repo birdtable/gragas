@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"os/exec"
@@ -173,7 +174,7 @@ func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter b
 	if peak, kind, read := peakMiB(res); read {
 		rec.PeakMiB, rec.PeakKind = peak, kind
 	}
-	if errors.Is(err, proc.ErrRefused) {
+	if errors.Is(err, proc.ErrRefused) && startError(err) == nil {
 		t.record(rec)
 		return model.Output{}, startRefused(l, err)
 	}
@@ -184,6 +185,11 @@ func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter b
 	}
 	if neverRan(err) {
 		t.record(rec)
+		// the system's own error alone: go-proc's words round it call it a
+		// refused run, which it is not
+		if failed := startError(err); failed != nil && errors.Is(err, proc.ErrRefused) {
+			return model.Output{}, failed
+		}
 		return model.Output{}, err
 	}
 	deadline := endedBy(err, proc.WhyDeadline)
@@ -344,6 +350,20 @@ func treeMemory(mib int) uint64 {
 // joins or wraps: a run ended at its cap may also be one a process outside
 // its tree held the output of, so each Why is asked for on its own.
 func endedBy(err error, why string) bool { return errors.Is(err, proc.Ended{Why: why}) }
+
+// startError is the system's own failure to start the program, where err holds
+// one, else nil. go-proc matches such an error to proc.ErrRefused too, and it
+// is no refusal: no setting and no grant mends it. A run go-proc says this
+// system cannot hold (proc.ErrNotHeld) is one, though the start's error is in it.
+func startError(err error) *fs.PathError {
+	if errors.Is(err, proc.ErrNotHeld) {
+		return nil
+	}
+	if failed, ok := errors.AsType[*fs.PathError](err); ok && failed.Op == "fork/exec" {
+		return failed
+	}
+	return nil
+}
 
 // neverRan is whether err says the program never ran: go-proc's Run
 // returns no error for the program's own exit, whatever its code, and an

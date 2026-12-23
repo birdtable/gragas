@@ -115,7 +115,7 @@ func planRefusal(err error, pin pinned, again string) error {
 	if again != "" {
 		hint += ", then run " + again
 	}
-	return &release.Refusal{Msg: err.Error(), Hint: hint}
+	return &release.Refusal{Msg: err.Error(), Hint: hint, Advice: true}
 }
 
 // NextOf is the line a *ParentError in err names to type, or or when it

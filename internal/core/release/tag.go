@@ -98,7 +98,7 @@ func bundleNames(bundle []byte) (name, version string, err error) {
 	own, ownIsText := identity.Val("version").(string)
 	if !ownIsText || own != version {
 		return "", "", refuse(FileNotPlain, "%s states the release %s and the identity %s, so it is no one release a tag could name",
-			BundlePath, clip(version), clip(own))
+			BundlePath, cut(version), cut(own))
 	}
 	return name, version, nil
 }

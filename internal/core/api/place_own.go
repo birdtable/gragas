@@ -143,7 +143,7 @@ func (o ownSettings) read(tool, name string, held []model.LockFile) (ownFile, bo
 	if slices.ContainsFunc(held, func(h model.LockFile) bool { return model.SameName(h.Path, at) }) {
 		at := saidFolder(f.path, o.say)
 		return f, false, &apply.RefusedError{Reason: at + " is where the project keeps its own settings for " + o.say(tool) + ", and the lock holds it as a file gragas placed",
-			Hint: "move " + at + " away, type " + o.again + ", then put it back"}
+			Hint: "move " + at + " away, type " + o.again + ", then put it back", Advice: true}
 	}
 	f.data = append(f.data, data...)
 	return f, true, nil
@@ -151,7 +151,7 @@ func (o ownSettings) read(tool, name string, held []model.LockFile) (ownFile, bo
 
 // refused is a run refused for the settings file at name, which why quotes.
 func (o ownSettings) refused(name, why string) error {
-	return &apply.RefusedError{Reason: o.saidOf(name, why), Hint: "mend " + saidFolder(name, o.say) + ", or move it away to do without its settings, then type " + o.again}
+	return &apply.RefusedError{Reason: o.saidOf(name, why), Hint: "mend " + saidFolder(name, o.say) + ", or move it away to do without its settings, then type " + o.again, Advice: true}
 }
 
 // notOwnFile is why what is at a settings file's path is not read, "" when err

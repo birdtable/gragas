@@ -10,3 +10,6 @@ func KeptAfter(tools []Counting, p, piece string, n int) int {
 	}
 	return len(s.keep)
 }
+
+// Short is short, for the row of where it cuts.
+func Short(s string) string { return short(s) }

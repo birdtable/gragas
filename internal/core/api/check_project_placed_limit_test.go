@@ -33,7 +33,7 @@ func cappedEntries(install func(*porttest.World, model.Root) *porttest.StandinPl
 }
 
 // TestCheckSaysNotCheckedWhereTheEntriesRequestIsOverItsCap: the whole request
-// for a config's entries is held to 64 KiB, whichever the tool, and what a read
+// for a config's entries is held to 256 KiB, whichever the tool, and what a read
 // gave is in it. A request at the cap is read; one byte past it, the entries are
 // not checked, with the size as the reason, and no rule is said to be lost.
 // Planted: the cap raised by one byte (the two rows past it red).

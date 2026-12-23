@@ -14,22 +14,23 @@ import (
 // it failed.
 func (f ProjectInit) refusedPlan(err error, again string) error {
 	if ref, ok := errors.AsType[*release.Refusal](err); ok {
-		return &apply.RefusedError{Reason: ref.Msg, Hint: ref.Hint}
+		return &apply.RefusedError{Reason: ref.Msg, Hint: ref.Hint, Advice: ref.Advice}
 	}
 	ref, ok := errors.AsType[*release.Refused](err)
 	switch {
 	case !ok:
 		return err
 	case RefusedRelease(err):
-		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, f.Rulebook, f.refusedHint(ref))}
+		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, f.Rulebook, f.refusedHint(ref)), Advice: true}
 	}
 	// the release is the one asked for, and what it places is refused
-	hint := "ask the maintainer of " + f.Rulebook + " to mend release " + f.Version + ", or name another one with --version"
+	why := "release " + f.Version + " of " + f.Rulebook + ": " + err.Error()
 	if ref.Cause == release.FileChanged {
 		// it changed in this machine's cache, which is no fault of the release
-		hint = again
+		return &apply.RefusedError{Reason: why, Hint: again}
 	}
-	return &apply.RefusedError{Reason: "release " + f.Version + " of " + f.Rulebook + ": " + err.Error(), Hint: hint}
+	return &apply.RefusedError{Reason: why, Advice: true,
+		Hint: "ask the maintainer of " + f.Rulebook + " to mend release " + f.Version + ", or name another one with --version"}
 }
 
 // refusedHint is the next step over ref, a release refused though it was

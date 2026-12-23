@@ -93,8 +93,11 @@ const (
 type NotReadyError struct {
 	// Reason is what was seen, as the closing line says it.
 	Reason string
-	// Hint is the line to type; empty, it is the command again.
+	// Hint is the line to type, or what to do; empty, it is the command again.
 	Hint string
+	// Advice is whether Hint is words to act on. Left out, Hint is a line to
+	// type, which is given whole or not at all.
+	Advice bool
 }
 
 func (e *NotReadyError) Error() string { return "not ready: " + e.Reason }
@@ -106,8 +109,10 @@ func (e *NotReadyError) Error() string { return "not ready: " + e.Reason }
 type RefusedError struct {
 	// Reason is what was seen, as the closing line says it.
 	Reason string
-	// Hint is what to do; empty, it is the command again.
+	// Hint is the line to type, or what to do; empty, it is the command again.
 	Hint string
+	// Advice is whether Hint is words to act on, as a NotReadyError says it.
+	Advice bool
 }
 
 func (e *RefusedError) Error() string { return "refused: " + e.Reason }
@@ -131,27 +136,29 @@ func (e *UsageError) Error() string { return "usage: " + e.Reason }
 // done.
 func (r *run) planFailed(err error, msg string) Outcome {
 	if use, ok := errors.AsType[*UsageError](err); ok {
-		hint := use.Hint
-		if hint == "" {
-			hint = r.s.Command
-		}
-		return r.refusal(model.Usage, use.Reason, nil, hint)
+		return r.stopped(model.Usage, use.Reason, use.Hint, false)
 	}
 	if ref, ok := errors.AsType[*RefusedError](err); ok {
-		hint := ref.Hint
-		if hint == "" {
-			hint = r.s.Command
-		}
-		return r.refuse(ref.Reason, nil, hint)
+		return r.stopped(model.Refused, ref.Reason, ref.Hint, ref.Advice)
 	}
 	if nr, ok := errors.AsType[*NotReadyError](err); ok {
-		hint := nr.Hint
-		if hint == "" {
-			hint = r.s.Command
-		}
-		return r.refusal(model.NotReady, nr.Reason, nil, hint)
+		return r.stopped(model.NotReady, nr.Reason, nr.Hint, nr.Advice)
 	}
 	return r.fail(FailPlan, fmt.Errorf("%s: %w", msg, err))
+}
+
+// stopped ends the run on a plan error's own word, reason and hint. With no
+// hint the command again is the line to type, whatever advice says.
+func (r *run) stopped(w model.Word, reason, hint string, advice bool) Outcome {
+	if hint == "" {
+		hint, advice = r.s.Command, false
+	}
+	out := r.refusal(w, reason, nil, hint)
+	if advice && out.Refusal != nil {
+		said := out.Refusal.AsAdvice()
+		out.Refusal, r.out.Refusal = &said, &said
+	}
+	return out
 }
 
 // PlanFunc is the context's plan function: it reads the tree, decides, and

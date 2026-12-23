@@ -87,10 +87,10 @@ func TestRuleEditLeavesAFieldNotGivenAlone(t *testing.T) {
 func TestRuleRetireNamesTheRuleAndWhatTakesItsPlace(t *testing.T) {
 	t.Parallel()
 	s := &session{}
-	if err := exec(t, s, "retire", "go.errors.1", "--replaced-by", "go.errors.2"); err != nil {
+	if err := exec(t, s, "retire", "go.errors.1", "--replaced-by", "go.errors.2", "--reason", "no source holds"); err != nil {
 		t.Fatal(err)
 	}
-	if g := s.gotRetire; g == nil || g.ID != "go.errors.1" || g.ReplacedBy != "go.errors.2" {
+	if g := s.gotRetire; g == nil || g.ID != "go.errors.1" || g.ReplacedBy != "go.errors.2" || g.Reason != "no source holds" {
 		t.Errorf("rule retire handed %+v", g)
 	}
 }

@@ -181,7 +181,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				if out.Word != want || len(out.Changes) != 0 || tree.reads.Load() == 0 {
 					t.Fatalf("outcome = %+v after %d reads, want a plan that could not be made", out, tree.reads.Load())
 				}
-				next, refused := coreapi.OverARefusedRelease(out)
+				next, _, refused := coreapi.OverARefusedRelease(out)
 				if refused != (fault == nil) || !strings.HasPrefix(next, c.next) && fault == nil {
 					t.Errorf("a release refused %v, next %q (%v); want %v, %q", refused, next, out.Cause, fault == nil, c.next)
 				}
@@ -301,7 +301,7 @@ func TestARunNotPutBackWholeIsNoReleaseRefused(t *testing.T) {
 		"put back, a fault":   {coreapi.Outcome{Word: model.Failed, Failure: &write, Cause: errors.New("input/output error"), RolledBack: true}, false},
 		"no cause was handed": {coreapi.Outcome{Word: model.Failed, RolledBack: true}, false},
 	} {
-		if _, got := coreapi.OverARefusedRelease(c.out); got != c.want {
+		if _, _, got := coreapi.OverARefusedRelease(c.out); got != c.want {
 			t.Errorf("%s: a release refused %v, want %v", name, got, c.want)
 		}
 	}

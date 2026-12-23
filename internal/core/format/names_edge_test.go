@@ -220,3 +220,114 @@ func TestAMarkAtTheStartOfTheListIsNoPartOfItsFirstLine(t *testing.T) {
 		}
 	}
 }
+
+// TestALineWithATabOrAnUnseenSignIsWarnedOfByItsNumber: a line of the list with
+// a tab, or a space or sign that does not show, is taken, and warned of by its
+// number alone. A plain line, a comment, a blank line, an escape written out, a
+// CRLF line end and a byte order mark that starts the file are not warned of.
+//
+// Risk: a name is written with a sign nobody sees, is never found, and
+// nothing says so; or the warning quotes the private list.
+func TestALineWithATabOrAnUnseenSignIsWarnedOfByItsNumber(t *testing.T) {
+	t.Parallel()
+	for what, tc := range map[string]struct {
+		line string
+		warn bool
+	}{
+		"a tab before":        {"\tzorbquux", true},
+		"a tab after":         {"zorbquux\t", true},
+		"a tab inside":        {"zorb\tquux", true},
+		"a no-break space":    {"zorb\u00a0quux", true},
+		"a zero-width sign":   {"zorb\u200bquux", true},
+		"a mark inside":       {"zorb\ufeffquux", true},
+		"a plain line":        {"zorbquux", false},
+		"plain spaces":        {"  zorb quux ", false},
+		"an escape":           {`zorb` + `\tquux`, false},
+		"a comment":           {"# zorb\tquux", false},
+		"a line of tabs only": {"\t\t", false},
+		"a CRLF line end":     {"zorbquux\r", false},
+	} {
+		names, err := ParseNames([]byte("\ufeff# first\nplain\n" + tc.line + "\nlast\n"))
+		if err != nil {
+			t.Errorf("%s: refused: %v", what, err)
+			continue
+		}
+		got := names.Unsure()
+		if !tc.warn {
+			if len(got) != 0 {
+				t.Errorf("%s: warned of: %q", what, got)
+			}
+			continue
+		}
+		if len(got) != 1 || !strings.HasPrefix(got[0], "line 3 of the names file holds ") || strings.Contains(got[0], "zorb") || strings.Contains(got[0], "quux") {
+			t.Errorf("%s: %q; want one warning that names line 3 and nothing of the line", what, got)
+		}
+	}
+}
+
+// TestTheFirstThreeUnsureLinesAreSaidAndTheOthersCounted: of the lines warned
+// of, the first three are said one by one and the others by their count in one
+// line. No count is said where there is no other.
+//
+// Risk: a list with a tab on every line fills the screen, or lines past the
+// third are passed over in silence.
+func TestTheFirstThreeUnsureLinesAreSaidAndTheOthersCounted(t *testing.T) {
+	t.Parallel()
+	for lines, want := range map[int][]string{
+		3: {"line 1 of ", "line 2 of ", "line 3 of "},
+		4: {"line 1 of ", "line 2 of ", "line 3 of ", "beside these three: 1"},
+		5: {"line 1 of ", "line 2 of ", "line 3 of ", "beside these three: 2"},
+	} {
+		got := mustNames(t, strings.Repeat("\tzorb\n", lines)).Unsure()
+		if len(got) != len(want) {
+			t.Errorf("%d lines: %q, want %d warnings", lines, got, len(want))
+			continue
+		}
+		for i := range want {
+			if !strings.Contains(got[i], want[i]) || strings.Contains(got[i], "zorb") {
+				t.Errorf("%d lines: warning %d is %q, want %q in it and nothing of the line", lines, i+1, got[i], want[i])
+			}
+		}
+	}
+}
+
+// TestANameWrittenWithAnUnseenSignIsFoundByItsEscape: a name that is really
+// written with a sign that does not show is listed by the sign's escape: it is
+// found and not warned of, and the warning of the bare sign offers the escape.
+//
+// Risk: the warning has the sign taken out of a name that needs it, and the
+// name is no longer found.
+func TestANameWrittenWithAnUnseenSignIsFoundByItsEscape(t *testing.T) {
+	t.Parallel()
+	const text = "a zorb\u200cquux b"
+	names := mustNames(t, `zorb`+`\u200cquux`)
+	if names.Find(text) != "zorb\u200cquux" || names.Mask(text) == text || len(names.Unsure()) != 0 {
+		t.Errorf("by its escape: found %q, warned of %q; want it found and not warned of", names.Find(text), names.Unsure())
+	}
+	if got := mustNames(t, "zorb\u200cquux").Unsure(); len(got) != 1 || !strings.Contains(got[0], "write its escape, \\uXXXX") {
+		t.Errorf("by the bare sign: %q; want one warning that offers the escape", got)
+	}
+}
+
+// TestTheAdviceFitsTheSignTheLineHolds: a sign that four digits can write is to
+// be written by its escape, one past U+FFFF by .{1,2} in its place, and a line
+// with both is given both. Nothing of the line is said.
+//
+// Risk: the warning advises an escape that cannot be written, and the line
+// stays as it is or is refused.
+func TestTheAdviceFitsTheSignTheLineHolds(t *testing.T) {
+	t.Parallel()
+	const short, long = `write its escape, \uXXXX`, `.{1,2} in its place, which may find a little more`
+	for what, c := range map[string]struct{ line, ends string }{
+		"four digits":          {"zorb\u200cquux", short},
+		"the last of them":     {"zorb\ufff0quux", short},
+		"past them":            {"zorb\U000e0061quux", "write " + long},
+		"past them, two signs": {"zorb\U000e0061\U000e0101quux", "write " + long},
+		"both":                 {"zorb\tquux\U000e0061", short + ", or, for a sign past U+FFFF, " + long},
+	} {
+		got := mustNames(t, c.line).Unsure()
+		if len(got) != 1 || !strings.HasPrefix(got[0], "line 1 of the names file holds ") || !strings.HasSuffix(got[0], "where the name is written with it, "+c.ends) || strings.Contains(got[0], "zorb") {
+			t.Errorf("%s: %q; want one warning that ends %q", what, got, c.ends)
+		}
+	}
+}

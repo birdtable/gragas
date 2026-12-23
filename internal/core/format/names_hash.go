@@ -142,6 +142,8 @@ var (
 	oneCode = regexp.MustCompile(code)
 	// ends is a line end or a tab as quoting writes it.
 	ends = regexp.MustCompile(`[\x5c]+[nrt]`)
+	// slashed is more ways a sign is written.
+	slashed = regexp.MustCompile(`[\x5c]+/|[\x5c]*(?:%2[fF]|&(?:amp;)?(?:#(?:0*47|[xX]0*2[fF])|sol);)`)
 )
 
 // An apostrophe as a POSIX shell's quoting writes it, the quote closed, the
@@ -209,12 +211,23 @@ func read(text string, joined bool) string {
 		}
 		return shown
 	})
-	return strings.Map(func(r rune) rune {
+	out = strings.Map(func(r rune) rune {
 		if unseen(r) {
 			return -1
 		}
 		return r
 	}, out)
+	// after the codes, so a sign written by its own code is met; most texts
+	// hold no such form, and are not walked for one
+	if !holdsAny(out, "\x5c/", "%2f", "%2F", "&#", "&sol;", "&amp;#", "&amp;sol;") {
+		return out
+	}
+	return slashed.ReplaceAllLiteralString(out, "/")
+}
+
+// holdsAny is whether text holds one of the parts.
+func holdsAny(text string, parts ...string) bool {
+	return slices.ContainsFunc(parts, func(p string) bool { return strings.Contains(text, p) })
 }
 
 // findRead is whether text holds a name only as it shows. given is

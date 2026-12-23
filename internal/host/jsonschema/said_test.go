@@ -46,7 +46,7 @@ func TestAProblemSaysTheDocumentsWordsAsTheCallerSaysThem(t *testing.T) {
 		"a key on the way":             {`{"held": {"https://bob:zq@example.com/x": "a"}}`, "schema at held/[login]: 'a'"},
 		"the library's own sentence":   {`{"twice": ["https://bob:zq@example.com/x", "https://bob:zq@example.com/x"]}`, "schema at twice: "},
 		"an ordinary value":            {`{"tool": "no"}`, "schema at tool: 'no' does not match '^ok?$'"},
-		"an ordinary long word is cut": {`{"tool": "` + strings.Repeat("y", 300) + `"}`, "schema at tool: '" + strings.Repeat("y", 100)},
+		"an ordinary long word is cut": {`{"tool": "` + strings.Repeat("y", 300) + `"}`, "schema at tool: ..."},
 
 		"a login split over a list":      {`{"tool": ["https://bob:zq1x", "zq@example.com"]}`, "tool: a value that is not shown is not of type"},
 		"a name plain and escaped, list": {`{"tool": ["zorbquux", "a\nzorbquux"]}`, "tool: a value that is not shown is not of type"},

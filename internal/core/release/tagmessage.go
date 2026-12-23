@@ -33,13 +33,13 @@ const fingerprintLine = "fingerprint: "
 // so a message it answers is one ParseTagMessage answers m for.
 func WriteTagMessage(m TagMessage) (string, error) {
 	if m.Rulebook == "" || len(strings.Fields(m.Rulebook)) != 1 || strings.TrimSpace(m.Rulebook) != m.Rulebook {
-		return "", refuse(TagMessageBad, "the rulebook's name %q is empty or holds white space, so no tag's first line can name it", clip(m.Rulebook))
+		return "", refuse(TagMessageBad, "the rulebook's name %q is empty or holds white space, so no tag's first line can name it", cut(m.Rulebook))
 	}
 	if !semverRE.MatchString(m.Version) {
-		return "", refuse(TagMessageBad, "the version %q is not major.minor.patch", clip(m.Version))
+		return "", refuse(TagMessageBad, "the version %q is not major.minor.patch", cut(m.Version))
 	}
 	if rest, ok := strings.CutPrefix(m.Fingerprint, TreeHash); !ok || !isHex64(rest) {
-		return "", refuse(TagMessageBad, "the fingerprint %q is no tree sum: it is %q and 64 lowercase hex digits", clip(m.Fingerprint), TreeHash)
+		return "", refuse(TagMessageBad, "the fingerprint %q is no tree sum: it is %q and 64 lowercase hex digits", cut(m.Fingerprint), TreeHash)
 	}
 	return "release " + m.Rulebook + " " + m.Version + "\n\n" + fingerprintLine + m.Fingerprint + "\n", nil
 }
@@ -67,17 +67,17 @@ func TagStates(info model.TagInfo, rulebook, version string) (string, error) {
 		if at < 0 {
 			return "", nil
 		}
-		return "", refuse(TagMessageBad, "the tag has a fingerprint line, and its first line is %q, not \"release <rulebook name> <version>\"", clip(lines[0]))
+		return "", refuse(TagMessageBad, "the tag has a fingerprint line, and its first line is %q, not \"release <rulebook name> <version>\"", cut(lines[0]))
 	}
 	switch {
 	case err != nil:
 		return "", err
 	case msg.Rulebook != rulebook:
-		return "", refuse(TagMessageBad, "the tag says it is a release of %q, and the pin names %q", clip(msg.Rulebook), clip(rulebook))
+		return "", refuse(TagMessageBad, "the tag says it is a release of %q, and the pin names %q", cut(msg.Rulebook), cut(rulebook))
 	case msg.Version != version:
-		return "", refuse(TagMessageBad, "the tag says it is release %s, and the pin names %s", clip(msg.Version), clip(version))
+		return "", refuse(TagMessageBad, "the tag says it is release %s, and the pin names %s", cut(msg.Version), cut(version))
 	case msg.Fingerprint == "" && at >= 0:
-		return "", refuse(TagMessageBad, "the tag's line %q is not %q and the fingerprint", clip(lines[at]), fingerprintLine)
+		return "", refuse(TagMessageBad, "the tag's line %q is not %q and the fingerprint", cut(lines[at]), fingerprintLine)
 	}
 	return msg.Fingerprint, nil
 }
@@ -94,7 +94,7 @@ func ParseTagMessage(msg string) (TagMessage, error) {
 	lines := tagLines(msg)
 	first := strings.Fields(lines[0])
 	if len(first) != 3 || first[0] != "release" || !semverRE.MatchString(first[2]) {
-		return TagMessage{}, notStated(TagMessageBad, "the tag's first line is %q, not \"release <rulebook name> <version>\" with the version major.minor.patch", clip(lines[0]))
+		return TagMessage{}, notStated(TagMessageBad, "the tag's first line is %q, not \"release <rulebook name> <version>\" with the version major.minor.patch", cut(lines[0]))
 	}
 	out := TagMessage{Rulebook: first[1], Version: first[2]}
 	for _, l := range lines[1:] {
@@ -107,7 +107,7 @@ func ParseTagMessage(msg string) (TagMessage, error) {
 		}
 		rest, ok := strings.CutPrefix(value, TreeHash)
 		if !ok || !isHex64(rest) {
-			return TagMessage{}, refuse(TagMessageBad, "the tag's fingerprint is %q, which is no tree sum: it is %q and 64 lowercase hex digits", clip(value), TreeHash)
+			return TagMessage{}, refuse(TagMessageBad, "the tag's fingerprint is %q, which is no tree sum: it is %q and 64 lowercase hex digits", cut(value), TreeHash)
 		}
 		out.Fingerprint = value
 	}

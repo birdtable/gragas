@@ -68,6 +68,7 @@ type Refusal struct {
 	observed string
 	valid    []string
 	steps    []string
+	advice   bool
 }
 
 // NewRefusal builds a refusal. The word must be usage, busy, not ready,
@@ -101,6 +102,17 @@ func (r Refusal) Steps() []string { return slices.Clone(r.steps) }
 // Hint is the steps as the one string a JSON document holds, joined by
 // newlines. Nothing splits it again: Steps is the list.
 func (r Refusal) Hint() string { return strings.Join(r.steps, "\n") }
+
+// AsAdvice is the refusal with its hint said to be advice, words to act on. A
+// refusal that is not said to be so gives a line to type.
+func (r Refusal) AsAdvice() Refusal {
+	r.advice = true
+	return r
+}
+
+// Advice is whether the hint is words to act on, which may be shown with a name
+// hidden in them. A line to type is given whole or not at all.
+func (r Refusal) Advice() bool { return r.advice }
 
 // StepsOf is the lines to type that err carries and its words leave out: the
 // steps of a fix that takes two or more, nil for any other error. A fix of one

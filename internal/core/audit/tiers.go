@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -577,7 +578,7 @@ func hasBackground(text string) bool { return background.MatchString(text) }
 func short(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if len(s) > 60 {
-		return s[:57] + "..."
+		return model.CutWords(s, 57, "...")
 	}
 	return s
 }

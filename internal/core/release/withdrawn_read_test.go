@@ -207,11 +207,13 @@ func TestARefusalIsMaskedBeforeItIsQuoted(t *testing.T) {
 			t.Errorf("%q: masked = %q, %v, want %q", data, got, ok, want)
 		}
 	}
+	long := hash(strings.Repeat("a", 72) + " zorbquux")
+	if got, ok := long.Masked(listed); !ok || !strings.Contains(got, ` <name>"`) {
+		t.Errorf("a hash masked, then cut: masked = %q, %v", got, ok)
+	}
 	_, unread := release.ParseWithdrawn([]byte("format: [\n"))
 	for name, r := range map[string]*release.Refused{
 		"the parser's text": refused(unread),
-		"a word cut":        hash(strings.Repeat("a", 74) + " zorbquux"),
-		"one cut short":     hash("zorbquux" + strings.Repeat("\x80", 90)),
 		"one made whole":    {Cause: release.WithdrawnMalformed, Msg: "zorbquux"},
 	} {
 		if got, ok := r.Masked(mask); ok || got != "" {

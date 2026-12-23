@@ -41,7 +41,7 @@ func (s *session) alreadyPinned() int {
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
 	old, built, err := coreapi.UnlockedPin(ctx, world, root, s.releases(true, ""), f.rulebook)
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
-		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: true}), false
+		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: r.Advice()}), false
 	}
 	switch {
 	case errors.Is(err, coreapi.ErrNotReady):

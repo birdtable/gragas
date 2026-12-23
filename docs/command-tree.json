@@ -1911,6 +1911,12 @@
           "usage": "Write the files"
         },
         {
+          "name": "reason",
+          "type": "string",
+          "default": "",
+          "usage": "Why it is done, on one line, as the record keeps it"
+        },
+        {
           "name": "replaced-by",
           "type": "string",
           "default": "",

@@ -53,7 +53,7 @@ func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	if rulebook != "" && rulebook != pin.Rulebook {
 		return nil, false, &release.Refusal{
 			Msg:  fmt.Sprintf("%s names the rulebook %s, and the command gives %s: moving to another rulebook is a switch, and init makes none", projectPinPath, pin.Rulebook, rulebook),
-			Hint: "leave --rulebook out",
+			Hint: "leave --rulebook out", Advice: true,
 		}
 	}
 	return &pin, false, nil
@@ -134,7 +134,7 @@ func (f ProjectInit) keeping(pin model.Pin) (ProjectInit, error) {
 		flags := strings.Join(other, ", ")
 		return f, &release.Refusal{
 			Msg:  fmt.Sprintf("%s has no lock beside it, and init makes the lock of what that pin says: the command says something else with %s", projectPinPath, flags),
-			Hint: "leave " + flags + " out",
+			Hint: "leave " + flags + " out", Advice: true,
 		}
 	}
 	f.kept = true

@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // Names is a list of names that rule text must not hold, such as the names of
@@ -23,6 +25,8 @@ type Names struct {
 	patterns []name
 	// hashes are the names written as the SHA-256 of their words (names_hash.go).
 	hashes map[[digest.Size]byte]struct{}
+	// unsure is the lines Unsure warns of.
+	unsure []unsureLine
 }
 
 // BadNames is a names file with a pattern that does not compile, or one that
@@ -78,6 +82,10 @@ func ParseNames(data []byte) (*Names, error) {
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
 		}
+		if u := unsureIn(sc.Text()); u != (unsureLine{}) {
+			u.line = line
+			n.unsure = append(n.unsure, u)
+		}
 		if isHashLine(text) {
 			n.addHash(text)
 			continue
@@ -115,6 +123,60 @@ func (n *Names) Len() int {
 	}
 	return len(n.patterns) + len(n.hashes)
 }
+
+// Unsure is the warning of the lines that hold a tab, or a space or sign that
+// does not show, by the line's number and with nothing of the line: the first
+// three one by one, then the count of the others.
+func (n *Names) Unsure() []string {
+	if n == nil {
+		return nil
+	}
+	const single = 3
+	var out []string
+	for i, u := range n.unsure {
+		if i == single {
+			return append(out, fmt.Sprintf("such lines of the names file beside these three: %d", len(n.unsure)-single))
+		}
+		out = append(out, fmt.Sprintf(`line %d of the names file holds a tab, or a space or sign that does not show, and may not find its name: take it out, write a plain space, or, where the name is written with it, write %s`, u.line, u.instead()))
+	}
+	return out
+}
+
+// unsureLine is a line Unsure warns of: its number, and whether it holds such a
+// sign that an escape of four digits can write, and one past U+FFFF.
+type unsureLine struct {
+	line        int
+	short, long bool
+}
+
+// unsureIn is the kinds of such signs that text holds, with no number.
+func unsureIn(text string) unsureLine {
+	var u unsureLine
+	for _, r := range text {
+		if unsureSign(r) {
+			u.short, u.long = u.short || r <= 0xFFFF, u.long || r > 0xFFFF
+		}
+	}
+	return u
+}
+
+// instead is what a line may hold where such a sign stood. A sign past U+FFFF
+// can't be written as \uXXXX. .{1,2} in its place finds the name, and any other
+// one or two characters there too.
+func (u unsureLine) instead() string {
+	const short, long = `its escape, \uXXXX`, `.{1,2} in its place, which may find a little more`
+	switch {
+	case !u.long:
+		return short
+	case !u.short:
+		return long
+	}
+	return short + ", or, for a sign past U+FFFF, " + long
+}
+
+// unsureSign is whether r is a tab, or a space or sign that does not show, the
+// plain space aside.
+func unsureSign(r rune) bool { return r != ' ' && (unicode.IsSpace(r) || model.Unshowable(r)) }
 
 // ReadNames is ParseNames over a reader, for a caller that holds the file
 // open and not its bytes.

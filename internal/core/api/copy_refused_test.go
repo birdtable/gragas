@@ -134,7 +134,7 @@ func TestACopyThatChangesBeforeThePlanIsRefused(t *testing.T) {
 			}
 			plantedIn(t, w, upFrom, "1.0.0")
 			out := ch.Apply(t.Context(), "")
-			next, refused := coreapi.OverARefusedRelease(out)
+			next, _, refused := coreapi.OverARefusedRelease(out)
 			if want := "gragas fetch --apply"; !refused || next != want || len(out.Changes) != 0 {
 				t.Errorf("a release refused %v, next %q (%+v); want true, %q", refused, next, out, want)
 			}
@@ -188,7 +188,7 @@ func TestASwitchOverACopyThatChangedIsRefused(t *testing.T) {
 		plantedIn(t, w, switchFrom, "0.9.0")
 		ch.Confirm("globex")
 		out := ch.Apply(t.Context(), "")
-		if way, refused := coreapi.OverARefusedRelease(out); !refused || way != next || len(out.Changes) != 0 {
+		if way, _, refused := coreapi.OverARefusedRelease(out); !refused || way != next || len(out.Changes) != 0 {
 			t.Errorf("a release refused %v, next %q (%+v); want true, %q", refused, way, out, next)
 		}
 	})

@@ -3,7 +3,8 @@
 // With no answer from the server it is a status instead: it says it is
 // disconnected and when it last tried (web.states.11). A status that arrives
 // with its words in it is often not read out, so the region is mounted empty and
-// the words are put into it a moment later.
+// the words are put into it a moment later. Their room is there from the first
+// paint, so Retry never moves under a pointer.
 import { Button } from "@base-ui/react/button";
 import { useEffect, useState, type ReactElement } from "react";
 import { createFormatter } from "../../formatter/index.ts";
@@ -42,22 +43,39 @@ export function ErrorFrame({
       clearTimeout(late);
     };
   }, [offline]);
+  const words = offline
+    ? [
+        { kind: "gr-frame-title", text: say("part.offline.heading") },
+        { kind: "gr-frame-hint", text: message },
+        {
+          kind: "gr-frame-hint",
+          text: say("part.offline.at", { time: format.dateTime(lastTried) }),
+        },
+      ]
+    : [];
   return (
     <div data-part="error-frame" role={offline ? undefined : "alert"}>
       {offline ? (
-        <div role="status">
-          {said ? (
-            <>
-              <p className="gr-frame-title">{say("part.offline.heading")}</p>
-              <p className="gr-frame-hint">{message}</p>
-              <p className="gr-frame-hint">
-                {say("part.offline.at", {
-                  time: format.dateTime(lastTried),
-                })}
+        <>
+          {/* The same words, never shown or read out: they only take the
+              room. */}
+          <div className="gr-frame-room" aria-hidden="true">
+            {words.map(({ kind, text }) => (
+              <p key={kind + text} className={kind}>
+                {text}
               </p>
-            </>
-          ) : null}
-        </div>
+            ))}
+          </div>
+          <div role="status">
+            {said
+              ? words.map(({ kind, text }) => (
+                  <p key={kind + text} className={kind}>
+                    {text}
+                  </p>
+                ))
+              : null}
+          </div>
+        </>
       ) : (
         <>
           <p className="gr-frame-title">{say("part.error.heading")}</p>

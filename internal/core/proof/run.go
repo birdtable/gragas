@@ -648,17 +648,24 @@ type sandboxGone struct{ err error }
 func (g *sandboxGone) Error() string { return g.err.Error() }
 func (g *sandboxGone) Unwrap() error { return g.err }
 
-// uncountedError is a side's run that cannot be counted, in the words of why.
-// It is a value, so errors.Is says that two runs failed the same way.
-type uncountedError string
+// uncountedError is a side's run that cannot be counted, in two texts: the
+// one two faults are compared by, as the run made it, and the one said.
+type uncountedError struct{ compared, said string }
 
-func (e uncountedError) Error() string { return ErrOutput.Error() + ": " + string(e) }
+func (e uncountedError) Error() string { return ErrOutput.Error() + ": " + e.said }
+
+// Is says that two runs failed the same way, by the compared text alone.
+func (e uncountedError) Is(target error) bool {
+	other, ok := target.(uncountedError)
+	return ok && other.compared == e.compared
+}
 
 // Unwrap makes every one match ErrOutput.
 func (uncountedError) Unwrap() error { return ErrOutput }
 
 func uncounted(format string, args ...any) error {
-	return uncountedError(fmt.Sprintf(format, args...))
+	why := fmt.Sprintf(format, args...)
+	return uncountedError{compared: why, said: why}
 }
 
 // held says whether the side can be counted, or refuses the batch (ErrOutput).
@@ -677,7 +684,8 @@ func held(s Side) error {
 		}
 	}
 	if !s.Ran {
-		return uncounted("the plugin says the tool did not run over the examples: %s", quoted(s.Why))
+		const why = "the plugin says the tool did not run over the examples: "
+		return uncountedError{compared: why + compared(s.Why), said: why + quoted(s.Why)}
 	}
 	read := slices.ContainsFunc(s.Findings, func(f plugin.Finding) bool { return f.Path != nil })
 	ran := false
@@ -696,12 +704,32 @@ func held(s Side) error {
 	return nil
 }
 
-// quoted is what a plugin said of a run that did not happen, as a screen may
-// print it, cut after mostQuoted characters.
-func quoted(why string) string {
-	const mostQuoted = 400
+// mostQuoted is how many characters of what a plugin said are taken.
+const mostQuoted = 400
+
+// compared is what a plugin said of a run that did not happen, as two such runs
+// are told apart by it. Which cases run alone goes by it, so it changes with
+// Judging alone. No message holds it.
+func compared(why string) string {
 	if runes := []rune(why); len(runes) > mostQuoted {
-		return plugin.Shown(string(runes[:mostQuoted])) + fmt.Sprintf("... (cut at %d characters)", mostQuoted)
+		return plugin.Shown(string(runes[:mostQuoted])) + quotedMark()
+	}
+	return plugin.Shown(why)
+}
+
+// quotedMark ends a text cut at mostQuoted.
+func quotedMark() string { return fmt.Sprintf("... (cut at %d characters)", mostQuoted) }
+
+// quoted is what a plugin said of a run that did not happen, as a screen may
+// print it, cut between two words within mostQuoted characters.
+func quoted(why string) string {
+	n := 0
+	// by the index of the text itself: a byte that is no UTF-8 is one of it
+	for at := range why {
+		if n == mostQuoted {
+			return plugin.Shown(model.CutWords(why, at, "")) + quotedMark()
+		}
+		n++
 	}
 	return plugin.Shown(why)
 }

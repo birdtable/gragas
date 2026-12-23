@@ -12,35 +12,38 @@ import (
 // OverARefusedRelease is whether out, a run that failed, ended over a release
 // gragas refuses and left every file as it was: the plan could not be made, or
 // what was written was put back. next is the way on its error names, "" for
-// none. A run that was not put back whole is a failure whatever its cause.
-func OverARefusedRelease(out Outcome) (next string, ok bool) {
+// none, and advice whether that is words to act on and no line to type. A run
+// that was not put back whole is a failure whatever its cause.
+func OverARefusedRelease(out Outcome) (next string, advice, ok bool) {
 	planned := out.Failure != nil && out.Failure.Kind() == apply.FailPlan
 	if !planned && !out.RolledBack {
-		return "", false
+		return "", false, false
 	}
 	_, refused := errors.AsType[*release.Refused](out.Cause)
 	if _, changed := errors.AsType[*project.CopyRefused](out.Cause); !refused && !changed {
-		return "", false
+		return "", false, false
 	}
-	return refusedNext(out.Cause), true
+	next, advice = refusedNext(out.Cause)
+	return next, advice, true
 }
 
 // refusedNext is the way on a command's own stop in err names, or the line of
-// the release that could not be read.
-func refusedNext(err error) string {
+// the release that could not be read, and whether it is advice: of a preset's
+// stop alone, which says so.
+func refusedNext(err error) (next string, advice bool) {
 	if stop, ok := errors.AsType[*switchStop](err); ok {
-		return stop.hint
+		return stop.hint, false
 	}
 	if stop, ok := errors.AsType[*upgradeStop](err); ok {
-		return stop.hint
+		return stop.hint, false
 	}
 	if stop, ok := errors.AsType[*model.PresetStop](err); ok {
-		return stop.Next
+		return stop.Next, stop.Advice
 	}
 	if stop, ok := errors.AsType[*ledgerStop](err); ok {
-		return stop.hint
+		return stop.hint, false
 	}
-	return NextOf(err, "")
+	return NextOf(err, ""), false
 }
 
 // lockedHint is the way on from err, the release the project l is held to

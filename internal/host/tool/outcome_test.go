@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -33,6 +34,7 @@ func TestEachAnswerOfGoProcIsTheAdaptersOwnOutcomeOnEverySystem(t *testing.T) {
 		return proc.Result{Code: 0, Peak: mib << 20, PeakRead: true, PeakKind: proc.PeakTreeCharged}
 	}
 	notExec := &fs.PathError{Op: "fork/exec", Path: "/tools/lint-a", Err: fs.ErrPermission}
+	unread := errors.New("a process of the tree could not be read")
 	for name, c := range map[string]struct {
 		mib  int
 		res  proc.Result
@@ -74,6 +76,16 @@ func TestEachAnswerOfGoProcIsTheAdaptersOwnOutcomeOnEverySystem(t *testing.T) {
 			why: tool.EndedDeadline, says: "ran past its deadline of 3s", recEnded: tool.EndedDeadline, recPeak: -1},
 		"a file that cannot be exec'd is a start that failed, no memory verdict": {mib: 512, res: proc.Result{Code: -1}, err: notExec,
 			says: "fork/exec /tools/lint-a", is: fs.ErrPermission, recPeak: -1},
+		"a start that failed and that go-proc calls a refusal is a start that failed": {res: proc.Result{Code: -1}, err: errors.Join(proc.ErrRefused, notExec),
+			says: "fork/exec /tools/lint-a", is: fs.ErrPermission, recPeak: -1},
+		"a working folder that is gone is a start that failed": {res: proc.Result{Code: -1}, err: errors.Join(proc.ErrRefused, &fs.PathError{Op: "fork/exec", Path: "/tools/lint-a", Err: fs.ErrNotExist}),
+			says: "fork/exec /tools/lint-a", is: fs.ErrNotExist, recPeak: -1},
+		"a pipe that could not be made goes on whole": {res: proc.Result{Code: -1}, err: os.NewSyscallError("pipe", fs.ErrPermission),
+			says: "pipe: ", is: fs.ErrPermission, recPeak: -1},
+		"a failed start with an end beside it is a run that started": {res: proc.Result{Code: -1}, err: errors.Join(proc.ErrRefused, notExec, proc.Ended{Why: proc.WhyEscaped}),
+			says: "lint-a ended" + escapedSays, is: proc.Ended{Why: proc.WhyEscaped}, recPeak: -1},
+		"something left behind with a plain error and an exit of 0 ends in an error": {res: proc.Result{Code: 0, Left: true}, err: unread,
+			says: unread.Error(), is: unread, recPeak: -1},
 	} {
 		// No subtest: t.Run reads as the adapter's Run, which signals.
 		var told []string
