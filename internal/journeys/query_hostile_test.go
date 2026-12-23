@@ -30,6 +30,50 @@ func addTo(t *testing.T, dir, name string, rows ...string) {
 	}
 }
 
+// namesAsked is one query of names, for answersTheNames.
+type namesAsked struct {
+	dir, stdin          string
+	env                 map[string]string
+	args, asked, absent []string
+}
+
+// answersTheNames asks args with --json, on the screen and in a hook: each ends
+// 0, its rows are the paths asked, each once and byte for byte, and its note
+// names absent, those with no file, as not there yet.
+func answersTheNames(t *testing.T, c namesAsked) {
+	t.Helper()
+	dir, env, stdin, args, asked, absent := c.dir, c.env, c.stdin, c.args, c.asked, c.absent
+	sorted := func(in []string) []string { return slices.Sorted(slices.Values(in)) }
+	note := "not there yet, answered by the path alone: " + strings.Join(absent, ", ")
+
+	r := queryRun(t, dir, env, stdin, append(slices.Clone(args), "--json")...)
+	var doc struct {
+		Rows       [][]string `json:"rows"`
+		NotChecked []string   `json:"not_checked"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil || r.code != 0 {
+		t.Fatalf("query %q: exit %d, %v\n%s%s", args, r.code, err, r.stdout, r.stderr)
+	}
+	var rows []string
+	for _, row := range doc.Rows {
+		rows = append(rows, row...)
+	}
+	if !slices.Equal(sorted(rows), sorted(asked)) || !slices.Equal(doc.NotChecked, []string{note}) {
+		t.Errorf("query %q: rows %q, want %q; notes %q, want %q", args, rows, asked, doc.NotChecked, note)
+	}
+
+	for _, more := range [][]string{nil, {"--hook"}} {
+		r := queryRun(t, dir, env, stdin, append(slices.Clone(args), more...)...)
+		_, below, _ := strings.Cut(r.stdout, "\npath\n")
+		table, after, found := strings.Cut(below, "\nnot there yet")
+		said, _, _ := strings.Cut("not there yet"+after, "\n\n")
+		if r.code != 0 || !found || !slices.Equal(sorted(strings.Split(table, "\n")), sorted(asked)) ||
+			strings.Join(strings.Fields(said), " ") != strings.Join(strings.Fields(note), " ") {
+			t.Errorf("query %q %q: exit %d, want 0, the rows %q and %q\n%s%s", args, more, r.code, asked, note, r.stdout, r.stderr)
+		}
+	}
+}
+
 // TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas: the built binary, in
 // a project, refuses a query of each kind that is refused in a rulebook's
 // folder, and the statement forms that one does not ask: a table read from a
@@ -120,14 +164,25 @@ func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
 
 	names := []string{"-w", "--output=made", "--stdin", ":(top)a/main.go", ":!a", "a/*", `"a/main.go"`, `a/"x".go`, "' OR '1'='1"}
 	for _, name := range names[:2] { // the shape of a git option, as an argument of its own
-		if doc := queryJSON(t, dir, env, "", files, "--file="+name); len(doc.Rows) != 0 {
-			t.Errorf("the name %q finds %v, want no file", name, doc.Rows)
+		answersTheNames(t, namesAsked{dir: dir, env: env, args: []string{files, "--file=" + name}, asked: []string{name}, absent: []string{name}})
+	}
+	// The tree refuses a name with a colon, so these two have no row and are not
+	// named as not there yet. A mend of that turns this red.
+	colon := []string{":(top)a/main.go", ":!a"}
+	for _, name := range colon {
+		for _, more := range [][]string{{"--json"}, nil, {"--hook"}} {
+			r := queryRun(t, dir, env, name+"\n", append([]string{files, "--files-from", "-"}, more...)...)
+			if r.code != 0 || strings.Contains(r.stdout, "not there yet") || strings.Contains(r.stdout, "main.go") || strings.Contains(r.stdout, ":!a") {
+				t.Errorf("the name %q %q: exit %d, want 0, no row and no note\n%s%s", name, more, r.code, r.stdout, r.stderr)
+			}
 		}
 	}
-	lines := strings.Join(append(names, "a/"+sqlName), "\n") + "\n"
-	if doc := queryJSON(t, dir, env, lines, files, "--files-from", "-"); len(doc.Rows) != 1 || !slices.Equal(doc.Rows[0], []any{"a/" + sqlName}) {
-		t.Errorf("the hostile names find %v, want the one file that has its name", doc.Rows)
-	}
+	all := append(slices.Clone(names), "a/"+sqlName)
+	asked := slices.DeleteFunc(slices.Clone(all), func(n string) bool { return slices.Contains(colon, n) })
+	answersTheNames(t, namesAsked{
+		dir: dir, env: env, stdin: strings.Join(all, "\n") + "\n",
+		args: []string{files, "--files-from", "-"}, asked: asked, absent: asked[:len(asked)-1],
+	})
 	if r := queryRun(t, dir, env, "", "--file", "a/"+sqlName); r.code != 0 || !strings.Contains(r.stdout, "go.errors.1") || !strings.Contains(r.stdout, "go.errors.2") {
 		t.Errorf("the rules for the file named in SQL: exit %d, want 0 and both rules\n%s%s", r.code, r.stdout, r.stderr)
 	}
@@ -253,5 +308,73 @@ func TestAQueryGivenMorePathsThanItTakesIsRefusedByTheBinary(t *testing.T) {
 	}
 	if changed := changedFiles(before, readTree(t, dir)); len(changed) != 0 {
 		t.Errorf("the rulebook changed under the queries: %v", changed)
+	}
+}
+
+// TestAQueryOfAPathNoFileCanHaveIsRefusedEveryWay: the built binary, in a
+// project, refuses such a path given with --file, on standard input with
+// --files-from or in the event --file-at reads, on the screen, with --json and
+// in a hook.
+// Risk: one way of giving a path answers what another refuses.
+func TestAQueryOfAPathNoFileCanHaveIsRefusedEveryWay(t *testing.T) {
+	t.Parallel()
+	dir, env := queryRulesProject(t), ruleEnv(t)
+	env["GRAGAS_NAMES_FILE"], env["COLUMNS"] = "", "200"
+	for _, path := range []string{
+		"https://someone:made-up@host/x", "a/https://someone:made-up@host/x",
+		"a/https://someone:made-up@host", "a/https:/x/../someone:made-up@host/r",
+	} {
+		event := `{"tool_input":{"file_path":"` + path + `"}}`
+		for way, c := range map[string]struct {
+			stdin string
+			args  []string
+			code  int
+		}{
+			"--file":       {"", []string{"--file", path}, 5},
+			"--files-from": {path + "\n", []string{"--files-from", "-"}, 5},
+			// every event path that cannot be asked about ends 1, in the event's own words
+			"--file-at": {event, []string{"--file-at", "tool_input.file_path"}, 1},
+		} {
+			for form, more := range map[string][]string{"the screen": nil, "--json": {"--json"}, "--hook": {"--hook"}} {
+				want := c.code
+				if form == "--hook" {
+					want = 0
+				}
+				r := queryRun(t, dir, env, c.stdin, append(slices.Clone(c.args), more...)...)
+				said := r.stdout + r.stderr
+				if r.code != want || !strings.Contains(said, "holds an address") && way != "--file-at" ||
+					strings.Contains(said, "made-up") || strings.Contains(said, "someone") {
+					t.Errorf("%s %q, %s: exit %d, want %d, refused and no login\n%s", way, path, form, r.code, want, said)
+				}
+			}
+		}
+	}
+	// a wrong word of the line that holds one is not quoted, and an ordinary one is
+	for _, c := range []struct {
+		args []string
+		says string
+	}{
+		{[]string{"SELECT 1", "--param", "at https://someone:made-up@host/x"}, "no equals sign"},
+		{[]string{"SELECT 1", "--param", "at https://someone:made-up@host/x?a=b"}, "not a name"},
+		{[]string{"SELECT 1", "--param", "a/https://someone:made-up@host/x"}, "no equals sign"},
+		{[]string{"SELECT 1", "--files-from", "a/https://someone:made-up@host/x"}, "takes - alone, for standard input"},
+		{[]string{"SELECT 1", "--param", "words"}, `"words" has no equals sign`},
+	} {
+		for _, more := range [][]string{nil, {"--json"}} {
+			r := queryRun(t, dir, env, "", append(slices.Clone(c.args), more...)...)
+			said := strings.Join(strings.Fields(strings.ReplaceAll(r.stdout+r.stderr, `\"`, `"`)), " ")
+			if r.code != 2 || !strings.Contains(said, c.says) || strings.Contains(said, "made-up") || strings.Contains(said, "someone") {
+				t.Errorf("%q %q: exit %d, want 2 saying %q and no login\n%s", c.args, more, r.code, c.says, said)
+			}
+		}
+	}
+	// what only looks like one is still asked about
+	for _, path := range []string{
+		"node_modules/@scope/pkg/index.js", "C:/work/@scope/a.go", "src/a:b/c.go", "app/[id]/@modal/page.tsx",
+		"git@host:org/r", ":(top)a/main.go", ":/a/main.go", "a/b?c#d%20e.md", "fixtures/https:/host/a%20b",
+	} {
+		if r := queryRun(t, dir, env, "", "--file", path, "--json"); r.code != 0 {
+			t.Errorf("--file %q: exit %d, want 0\n%s%s", path, r.code, r.stdout, r.stderr)
+		}
 	}
 }

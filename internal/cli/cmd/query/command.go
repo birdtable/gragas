@@ -405,7 +405,7 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 		return q, fmt.Errorf("read --%s: %w", filesFlag, err)
 	}
 	if from != stdin {
-		return q, &model.QueryUsage{Msg: fmt.Sprintf("--files-from takes - alone, for standard input, and not %q", coreapi.ShownWord(from))}
+		return q, &model.QueryUsage{Msg: "--files-from takes - alone, for standard input"}
 	}
 	more, err := s.QueryPaths(c.Context())
 	if err != nil {

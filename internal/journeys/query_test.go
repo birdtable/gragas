@@ -342,6 +342,11 @@ func TestTheQueryGoldens(t *testing.T) {
 		}), 4, []string{"SELECT rule_id FROM rules"}, ""},
 		{"query-rules-80", project, 0, []string{"--file", "a/main.go", "--file", "a/none.go"}, ""},
 		{"query-rules-all-80", project, 0, []string{"--file", "a/main.go", "--all"}, ""},
+		{"query-file-at-80", project, 0, []string{"--file-at", "tool_input.file_path", "--hook"}, `{"tool_input":{"file_path":"a/main.go"}}`},
+		{"query-answer-at-80", project, 0, []string{
+			"--file-at", "tool_input.file_path", "--hook",
+			"--answer-at", "hookSpecificOutput.additionalContext", "--answer-with", "hookSpecificOutput.hookEventName=PreToolUse",
+		}, `{"tool_input":{"file_path":"a/main.go"}}`},
 	} {
 		r := queryRun(t, c.dir, env, c.stdin, c.args...)
 		if r.code != c.code {

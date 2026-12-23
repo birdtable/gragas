@@ -85,6 +85,29 @@ func harnessManifest(module []byte) []byte {
 		`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
 }
 
+// seedAgentAssets gives w what an opt-in reads of the binary: the shipped
+// queries and the contract's schemas.
+func seedAgentAssets(t *testing.T, w *porttest.World) {
+	t.Helper()
+	assets := map[string]string{}
+	queries, err := os.ReadDir("../../host/assets/queries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range queries {
+		assets["queries/"+q.Name()] = readFile(t, path.Join("../../host/assets/queries", q.Name()))
+	}
+	const schemas = "../../host/assets/contract/schema/v2"
+	entries, err := os.ReadDir(schemas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
+	}
+	w.SeedAssets(assets)
+}
+
 // withHarness is a pinned project whose lock names the harness plugin helper,
 // installed and approved, over a release with one rule no tool checks.
 func withHarness(t *testing.T, more map[string]string, args ...string) *journalProcess {
@@ -114,23 +137,7 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	w := j.sc.out
 	sum := seedPlugin(j, manifest, module)
 	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
-	assets := map[string]string{}
-	queries, err := os.ReadDir("../../host/assets/queries")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range queries {
-		assets["queries/"+q.Name()] = readFile(t, path.Join("../../host/assets/queries", q.Name()))
-	}
-	const schemas = "../../host/assets/contract/schema/v2"
-	entries, err := os.ReadDir(schemas)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
-	}
-	w.SeedAssets(assets)
+	seedAgentAssets(t, w)
 	w.SeedStore(agentStore(t))
 	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + digest.Prefixed(module) +
 		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0"}` + "\n"
@@ -179,31 +186,37 @@ func TestInitOptsAPinnedProjectIn(t *testing.T) {
 	}
 }
 
-// TestInitPrintsTheCommitLineAndTheBeforeEditLine: in one project, the opt-in
-// of a harness and the project's own init say the two hook lines in one output.
-// --agents goes with no other answer, so it takes both runs.
+// TestInitPrintsTheCommitLineAndTheBeforeEditLine: a person sets a project up
+// with its own init, which says the commit line, and then opts a harness in,
+// which says the before-edit line. --agents goes with no other answer, so it
+// takes both runs.
 // Risk: a person set up by init who is never told one of the lines.
 func TestInitPrintsTheCommitLineAndTheBeforeEditLine(t *testing.T) {
 	t.Parallel()
-	j := withHarness(t, nil, "--agents", "helper", "--apply")
-	if code := j.run(); code != exit.Done {
-		t.Fatalf("the opt-in: exit %d\n%s", code, j.told()+sayOf(j))
-	}
-	optedIn := j.told()
-	j.p.Args = []string{"init", "--kind", "project"}
-	code := j.run()
-	said := optedIn + j.told() + sayOf(j)
-	if code != exit.Done && code != exit.Declined {
-		t.Fatalf("the project's init: exit %d\n%s", code, said)
-	}
-	for _, want := range []string{
-		"rules-for-files --files-from - --hook",
-		"rules-for-files --file-at tool_input.file_path --hook",
-	} {
-		if !strings.Contains(said, want) {
-			t.Errorf("no %q in\n%s", want, said)
+	release := map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}
+	_, hash := releasedInit(t, release)
+	j, _ := releasedInit(t, release, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0",
+		"--content-hash", hash, "--parts", "base", "--apply")
+	module := []byte("harness module")
+	sum := seedPlugin(j, harnessManifest(module), module)
+	w := j.sc.out
+	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
+	seedAgentAssets(t, w)
+	w.SeedStore(agentStore(t))
+	w.Seed(".", map[string]string{".git": gitFile})
+	says := func(line string) {
+		t.Helper()
+		w.Said, w.Shown = nil, nil
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("%q: exit %d\n%s", j.p.Args, code, j.told()+sayOf(j))
+		}
+		if said := j.told() + sayOf(j); !strings.Contains(said, line) {
+			t.Errorf("%q: no %q in\n%s", j.p.Args, line, said)
 		}
 	}
+	says("rules-for-files --files-from - --hook")
+	j.p.Args = []string{"init", "--agents", "helper", "--apply"}
+	says("rules-for-files --file-at tool_input.file_path --hook")
 }
 
 // TestInitOptsInAHarnessOfOneFile: a harness with no hook and no file pattern,

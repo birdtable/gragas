@@ -31,11 +31,16 @@ func QueryParams(typed []string) ([]model.QueryParam, error) {
 	seen := map[string]bool{}
 	for _, t := range typed {
 		name, value, ok := strings.Cut(t, "=")
+		// judged whole, before the cut at the =: such a word is not quoted
+		unquoted := ShownWord(t) != t || holdsLogin(t)
 		switch {
+		case !ok && unquoted:
+			return nil, &model.QueryUsage{Msg: "--param takes name=value, and a word given has no equals sign"}
+		case !queryName(name) && unquoted:
+			return nil, &model.QueryUsage{Msg: "--param: a word given is not a name: a name is lower-case letters, digits and underscores, a letter first"}
 		case !ok:
-			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param takes name=value, and %q has no equals sign", ShownWord(t))}
+			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param takes name=value, and %q has no equals sign", t)}
 		case !queryName(name):
-			name, _, _ = strings.Cut(ShownWord(t), "=") // an address is judged whole: it may hold an = itself
 			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--param %q is not a name: a name is lower-case letters, digits and underscores, a letter first", name)}
 		case name == model.QueryFiles:
 			return nil, &model.QueryUsage{Msg: "--param cannot be named files: $files is the list of the paths given with --file or --files-from"}
@@ -66,6 +71,9 @@ func queryPaths(asked []string, here, folder string) ([]string, error) {
 		}
 		rel := path.Join(here, a)
 		switch {
+		case ShownWord(a) != a || holdsLogin(a) || holdsLogin(rel):
+			// not refuse, which quotes the path
+			return nil, &model.QueryRefused{Msg: "a path given holds an address, which no file here has"}
 		case a == "":
 			return nil, refuse("is empty")
 		case !utf8.ValidString(a) || strings.ContainsFunc(a, model.Unshowable):

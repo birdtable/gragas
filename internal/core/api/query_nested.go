@@ -17,7 +17,7 @@ import (
 // to answer, and the refusal is explain's: the line that answers the first
 // one's folder, naming the other folders. A line a word of which would change
 // under the mask of names is not repeated (holdNext): the command's help is
-// the line.
+// the line. Nor is one that typedLogin holds back.
 func ownFiles(p port.Ports, l project.Loaded, q model.QueryAsk, files []string, names *format.Names) (own, notes []string, err error) {
 	var first *project.InNested
 	// no list given stays none, and an empty one stays a list
@@ -45,7 +45,7 @@ func ownFiles(p port.Ports, l project.Loaded, q model.QueryAsk, files []string, 
 		}
 	}
 	if len(own) == 0 && first != nil {
-		if names != nil && slices.ContainsFunc(first.Line, func(w string) bool { return names.Mask(w) != w }) {
+		if typedLogin(q) || names != nil && slices.ContainsFunc(first.Line, func(w string) bool { return names.Mask(w) != w }) {
 			first.Line = []string{"gragas", "query", "--help"}
 		}
 		if names != nil {

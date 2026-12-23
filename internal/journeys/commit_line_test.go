@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestTheCommitLineNamesNoRemovedFile: the git part of the pre-commit line that
@@ -26,6 +27,8 @@ func TestTheCommitLineNamesNoRemovedFile(t *testing.T) {
 	}
 	dir, env := t.TempDir(), ruleEnv(t)
 	gitIn(t, dir, env, "init", "-q")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	put(t, dir, map[string]string{"kept": "a\n", "gone": "b\n"})
 	commitAll(t, dir, env)
 	filestest.WriteFile(t, filepath.Join(dir, "kept"), []byte("c\n"))
