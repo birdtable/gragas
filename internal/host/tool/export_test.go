@@ -62,6 +62,13 @@ func HeldStartOf(t *Tool, ctx context.Context, path string, rw, kept []string) (
 	return t.start(ctx, l)
 }
 
+// ProgramFoldersOf is the folders a held step of the project root is granted
+// read-only for the program at path, or the refusal of one; root "" is no
+// project.
+func ProgramFoldersOf(t *Tool, root, path string) ([]string, error) {
+	return t.programFolders(launch{name: "lint-a", shape: shapeStep, root: root}, model.Found{Path: path})
+}
+
 // OverMemory is the end of a run named name, whose peak was peak MiB of
 // kind when read, held to mib, judged after the run alone when judgedAfter.
 func OverMemory(name string, peak int, kind string, read, judgedAfter bool, mib int) *Ended {

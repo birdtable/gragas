@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -113,4 +114,42 @@ func TestReleaseOnceTheScratchFoldersAreGoneHasNothingToDo(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestReleaseIsRefusedWhereTheCacheFolderDoesNotResolve: the scratch folders'
+// base is gone and the cache folder is a link whose text goes up from a folder
+// that is not there. Where the system finds no place at such a link, Release
+// is refused with the reason, since the folder it is given cannot be compared
+// with the base. A system that takes the text by its spelling finds the place,
+// and Release has nothing to do there.
+// Risk: a folder taken as released that was compared with nothing.
+func TestReleaseIsRefusedWhereTheCacheFolderDoesNotResolve(t *testing.T) {
+	t.Parallel()
+	top := cache(t)
+	real, link := filepath.Join(top, "real"), filepath.Join(top, "link")
+	if err := os.Mkdir(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Link(t, real, link)
+	s := sandbox.New(sandbox.Config{Dir: link})
+	sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Isolated})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sandbox.Abandon(s, sc); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.RemoveAll(filepath.Join(real, sandbox.Folder)), os.Remove(link)); err != nil {
+		t.Fatal(err)
+	}
+	testenv.Link(t, filepath.FromSlash("gone/../real"), link)
+	_, unresolved := os.Stat(link)
+	err = s.Release(sc)
+	switch {
+	case unresolved == nil && err != nil:
+		t.Errorf("Release = %v, want nothing to do where the cache folder resolves", err)
+	case unresolved != nil && (!errors.Is(err, port.ErrRefused) || !errors.Is(err, fs.ErrNotExist)):
+		t.Errorf("Release = %v, want refused with the reason, %v", err, unresolved)
+	}
+	t.Logf("the cache folder resolves: %v", unresolved == nil)
 }

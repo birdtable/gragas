@@ -21,6 +21,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/tool"
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -324,6 +325,43 @@ func TestAHeldStepIsNotMadeWhenAFolderItIsGrantedIsAtAnotherRealPath(t *testing.
 			t.Error("the config's Home: the tool ran")
 		}
 	})
+}
+
+// TestAHeldStepIsNotMadeWhenTheMadeFolderAboveItsOwnIsAnother: a step that runs
+// in a folder of the made one reads the made folder, which is compared before
+// the start beside those the step may write. The folder the step runs in stays
+// the one it was bound to here, and the made folder alone is another.
+func TestAHeldStepIsNotMadeWhenTheMadeFolderAboveItsOwnIsAnother(t *testing.T) {
+	t.Parallel()
+	_, tl, s, mark := heldStep(t, private(t))
+	s.Scratch.Made = s.Scratch.Dir
+	s.Scratch.Dir += "/pkg/sub"
+	made, dir := filepath.FromSlash(s.Scratch.Made), filepath.FromSlash(s.Scratch.Dir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r := bind(t, tl, s)
+	if _, err := stepRunOf(t, r); err != nil || !fileThere(mark) {
+		t.Fatalf("the step in the folders it was bound to: %v, the tool ran %v; want it run", err, fileThere(mark))
+	}
+	if err := os.Remove(filepath.FromSlash(mark)); err != nil {
+		t.Fatal(err)
+	}
+
+	was := folderAt(t, dir)
+	exchange(t, made)
+	if err := os.Rename(filepath.Join(made+"-was", "pkg"), filepath.Join(made, "pkg")); err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(was, folderAt(t, dir)) {
+		t.Fatalf("%s is another folder; want the one the step was bound to", dir)
+	}
+	before := len(tl.Ran())
+	_, err := stepRunOf(t, r)
+	notMade(t, "the made folder", err, tl, before, "the made folder "+hosttrust.Quote(made)+" is no longer the folder it was")
+	if fileThere(mark) {
+		t.Error("the made folder: the tool ran")
+	}
 }
 
 // TestAHeldRunIsNotMadeWithAFolderToWriteThatIsNotKept: a held run is made when

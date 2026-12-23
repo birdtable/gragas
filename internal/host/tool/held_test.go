@@ -563,6 +563,39 @@ func TestAHeldStepWhoseProgramFolderHoldsTheRootOrTheHomeIsNotRun(t *testing.T) 
 	}
 }
 
+// TestAProgramFolderIsNotTheRootOfItsVolumeAndResolves: a program in the root
+// of its volume, and one whose path leads to no place, give a held run no
+// folder to read and are refused with the reason; one in a folder of its own
+// gives that folder. No project and no home is named, so neither refuses for
+// another reason, as where they are on another volume than the program.
+// Risk: a step behind the block that reads a whole volume.
+func TestAProgramFolderIsNotTheRootOfItsVolumeAndResolves(t *testing.T) {
+	t.Parallel()
+	tl := tool.New(tool.Config{})
+	folder := private(t)
+	prog := program(t, folder+"/lint-a", answering())
+	if got, err := tool.ProgramFoldersOf(tl, "", prog); err != nil || !slices.Equal(got, []string{realDir(t, filepath.FromSlash(folder))}) {
+		t.Errorf("a program in a folder of its own: %q, %v; want that folder", got, err)
+	}
+	plain := folder + "/plain"
+	if err := os.WriteFile(filepath.FromSlash(plain), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	top := filepath.FromSlash(folder)
+	for filepath.Dir(top) != top {
+		top = filepath.Dir(top)
+	}
+	for _, row := range []struct{ claim, path, says string }{
+		{"in the root of its volume", filepath.Join(top, "gragas-test-no-such-program"), "is the root of its volume"},
+		{"below a plain file", plain + "/lint-a", "could not be resolved"},
+	} {
+		got, err := tool.ProgramFoldersOf(tl, "", row.path)
+		if !errors.Is(err, port.ErrRefused) || !strings.Contains(fmt.Sprint(err), row.says) || len(got) != 0 {
+			t.Errorf("a program %s: %q, %v; want refused, saying %q", row.claim, got, err, row.says)
+		}
+	}
+}
+
 // TestTheStartCheckPassesOnlyOnAControlReachedAndABlockDenied: the start
 // check passes when the probe with no block reaches the listener and the
 // file and the probe behind the block is denied both, the listener taking
