@@ -10,47 +10,64 @@ import (
 )
 
 // TestAProjectClonedWithCRLFEndsIsReadOnceItsRecordsAreCheckedOutAgain: a
-// clone made with core.autocrlf true is refused by check, and with autocrlf
-// off and its committed records deleted and checked out again it is read as a
-// clone made with autocrlf off is.
+// project written out with core.autocrlf true, as a clone made so is, is
+// refused by check, and with autocrlf off and its committed records deleted and
+// checked out again it is read as it was before.
 func TestAProjectClonedWithCRLFEndsIsReadOnceItsRecordsAreCheckedOutAgain(t *testing.T) {
 	t.Parallel()
 	cfg, dir, _ := pinnedProject(t)
-	for _, args := range [][]string{
-		{"config", "core.autocrlf", "false"},
-		{"add", "-A"},
-		{"-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "project"},
-	} {
-		configtest.MustGit(t, dir, nil, args...)
-	}
-	clone := func(autocrlf string) string {
-		to := filepath.Join(t.TempDir(), "clone")
-		configtest.MustGit(t, dir, nil, "clone", "-q", "-c", "core.autocrlf="+autocrlf, "-c", "gc.auto=0", "-c", "maintenance.auto=false", dir, to)
-		return to
-	}
-	check := func(in string) (int, string) {
-		_, code, said := loadsOf(t, cfg, in, "check")
+	check := func() (int, string) {
+		_, code, said := loadsOf(t, cfg, dir, "check")
 		return code, said
 	}
-	wantCode, wantSaid := check(clone("false"))
+	commitAsWritten(t, dir)
+	wantCode, wantSaid := check()
 
-	there := clone("true")
-	code, said := check(there)
+	crlfCheckout(t, dir)
+	code, said := check()
 	t.Logf("with autocrlf false: exit %d\n%s\nwith CR LF: exit %d\n%s", wantCode, wantSaid, code, said)
 	if code == wantCode || !strings.Contains(said, "carriage return") {
-		t.Fatalf("a clone with CR LF ends: exit %d, not refused for them\n%s", code, said)
+		t.Fatalf("a checkout with CR LF ends: exit %d, not refused for them\n%s", code, said)
 	}
 
-	configtest.MustGit(t, there, nil, "config", "core.autocrlf", "false")
+	configtest.MustGit(t, dir, nil, "config", "core.autocrlf", "false")
 	// The single files are named, so that no edit of another file is lost.
 	records := []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/history.jsonl"}
 	for _, record := range records {
-		if err := os.Remove(filepath.Join(there, record)); err != nil {
+		if err := os.Remove(filepath.Join(dir, record)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	configtest.MustGit(t, there, nil, append([]string{"checkout", "--"}, records...)...)
-	if code, said := check(there); code != wantCode {
+	configtest.MustGit(t, dir, nil, append([]string{"checkout", "--"}, records...)...)
+	if code, said := check(); code != wantCode {
 		t.Errorf("after the records are checked out again: exit %d, want %d\n%s", code, wantCode, said)
 	}
+}
+
+// commitAsWritten commits every file of dir with no line end changed.
+func commitAsWritten(t *testing.T, dir string) {
+	t.Helper()
+	for _, args := range [][]string{
+		{"config", "core.autocrlf", "false"},
+		{"add", "-A"},
+		{"-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "as written"},
+	} {
+		configtest.MustGit(t, dir, nil, args...)
+	}
+}
+
+// crlfCheckout has git write every tracked file of dir anew with core.autocrlf
+// true, the bytes a clone made so would hold.
+func crlfCheckout(t *testing.T, dir string) {
+	t.Helper()
+	configtest.MustGit(t, dir, nil, "config", "core.autocrlf", "true")
+	for file := range strings.SplitSeq(string(configtest.MustGit(t, dir, nil, "ls-files", "-z")), "\x00") {
+		if file == "" {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(file))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	configtest.MustGit(t, dir, nil, "checkout", "--", ".")
 }
