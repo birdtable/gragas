@@ -50,8 +50,11 @@ rules:
     # Left: a change the shell alone draws, a count behind an open filter sheet, and a new message.
   - id: web.accessibility.11
     status: proposed
-    # Not held: that a dialog is modal to assistive technology; only the dialog part is
-    # tried.
+    # Held: the dialog part takes focus in, keeps it, gives it back and closes on
+    # Escape, and the dialog, the command palette and the filter sheet hide all
+    # beside them from assistive technology (parts/overlays.test.tsx). Not held:
+    # the palette's and the sheet's focus order, an overlay inside the element's
+    # shadow root, and what a screen reader itself then says.
     check: explorer/packages/core/parts/dialog/dialog.test.tsx
   - id: web.accessibility.12
     status: proposed
