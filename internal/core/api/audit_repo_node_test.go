@@ -117,3 +117,19 @@ func TestNoTrackedFileSaysTheNodeCheckTooWasNotMade(t *testing.T) {
 	}
 	t.Errorf("rows = %+v, want one of node-major", got.NotChecked)
 }
+
+// TestNoTrackedFileEndsNotReadyWhereANodeOrRaceRuleBinds: with no file
+// tracked, a bound node-major or go-race check ends the run not ready, as
+// names, tracked files and counts do.
+//
+// Risk: a repository with nothing added reads as passing both.
+func TestNoTrackedFileEndsNotReadyWhereANodeOrRaceRuleBinds(t *testing.T) {
+	t.Parallel()
+	for _, key := range []string{audit.KeyNodeMajor, audit.KeyRace} {
+		a := trackedAudit(t, map[string]string{}, nil)
+		a.Rules = map[string]string{key: "t.rule"}
+		if p := repoCheck(coreapi.CheckRepo(t.Context(), a)); p.Word() != model.NotReady {
+			t.Errorf("%s: ends %q with %+v; want not ready", key, p.Word(), p.NotChecked)
+		}
+	}
+}
