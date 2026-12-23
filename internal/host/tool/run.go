@@ -352,9 +352,9 @@ func (t *Tool) checkHome(h string, l launch) error {
 func (t *Tool) endOf(l launch, cut, deadline, limit, judgedAfter bool, res proc.Result) *Ended {
 	switch {
 	case cut:
-		return &Ended{Tool: l.name, Why: EndedCap, Says: "printed more than its cap of " + itoa(t.capOf(l)) + " bytes"}
+		return &Ended{Tool: l.name, Why: EndedCap, Says: "printed more than its cap of " + itoa(t.capOf(l)) + " bytes" + l.behind()}
 	case deadline:
-		return &Ended{Tool: l.name, Why: EndedDeadline, Says: "ran past its deadline of " + l.wait.String(), Limit: "the deadline of " + l.wait.String()}
+		return &Ended{Tool: l.name, Why: EndedDeadline, Says: "ran past its deadline of " + l.wait.String() + l.behind(), Limit: "the deadline of " + l.wait.String()}
 	case l.mib < 1:
 		return nil
 	case limit:

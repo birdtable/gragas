@@ -66,7 +66,7 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	}
 	p := world(t, nil, cfg)
 	// Main wires Steps after world; the clear plan counts the tools' cache folders through it.
-	p.Steps = tools(cfg, 0, nil)
+	p.Steps = tools(cfg, 0, nil, p.Sandbox)
 	root := opened(t, p, filepath.Join(base, "project"))
 	// A run that is still going holds the folder it prepared; the clear keeps
 	// it and names it.
@@ -158,7 +158,7 @@ func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testi
 	}
 	a, b := world(t, nil, cfg), world(t, nil, cfg)
 	// Main wires Steps after world; the clear plan counts the tools' cache folders through it.
-	a.Steps, b.Steps = tools(cfg, 0, nil), tools(cfg, 0, nil)
+	a.Steps, b.Steps = tools(cfg, 0, nil, a.Sandbox), tools(cfg, 0, nil, b.Sandbox)
 	rootA := opened(t, a, filepath.Join(base, "a"))
 	rootB := opened(t, b, filepath.Join(base, "b"))
 	hold, err := b.Lock.Take(t.Context(), rootB, model.RootLock)

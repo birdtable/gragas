@@ -416,6 +416,46 @@ func TestWorksAsksTheStartCheckWhateverTheSettingSays(t *testing.T) {
 	}
 }
 
+// TestOnePassedStartCheckStandsForWorksAndPrepare: once Works passed, a second
+// Works makes no folder and runs no check, and a sandboxed Prepare of the same
+// adapter runs none either; a check that failed is asked again. Risk: two
+// probe runs before every version run of a run.
+// Planted: Works that does not look at a passed check first (red: a folder).
+func TestOnePassedStartCheckStandsForWorksAndPrepare(t *testing.T) {
+	t.Parallel()
+	dir, asked := cache(t), 0
+	s := sandbox.New(sandbox.Config{Dir: dir, Block: true, Gives: linuxBlock, StartCheck: func(context.Context, string) error {
+		asked++
+		if asked == 1 {
+			return errors.New("not yet")
+		}
+		return nil
+	}})
+	if err := s.Works(t.Context()); !errors.Is(err, port.ErrUnavailable) {
+		t.Errorf("the first Works = %v, want port.ErrUnavailable", err)
+	}
+	if err := s.Works(t.Context()); err != nil || asked != 2 {
+		t.Fatalf("the second Works = %v, asked %d; want a pass, asked again", err, asked)
+	}
+	base := filepath.Join(dir, sandbox.Folder)
+	if err := os.RemoveAll(base); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Works(t.Context()); err != nil {
+		t.Errorf("Works after a pass = %v", err)
+	}
+	if _, err := os.Lstat(base); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Works after a pass made a folder (%v)", err)
+	}
+	made, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
+	if err != nil || asked != 2 {
+		t.Fatalf("a sandboxed Prepare after Works = %v, asked %d; want it reached with no more checks", err, asked)
+	}
+	if err := s.Release(made); err != nil {
+		t.Error(err)
+	}
+}
+
 // TestWorksEndsWithACancelledRun: a run cancelled during the check is an
 // error, and its folder is gone.
 func TestWorksEndsWithACancelledRun(t *testing.T) {

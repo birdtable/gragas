@@ -1,6 +1,7 @@
 package tool_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit/fake"
 
@@ -39,11 +41,120 @@ func versionIn(t *testing.T, tl *tool.Tool, mode string) string {
 	return dir
 }
 
-// blocked is a Tool with the block set, that finds lint-a for root at prog.
+// blocked is a Tool with the block set and a start check that passes, that
+// finds lint-a for root at prog.
 func blocked(t *testing.T, root, prog string) tool.Config {
 	t.Helper()
 	return tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
-		VersionWait: versionWait, Self: self(t), Block: true}
+		VersionWait: versionWait, Self: self(t), Block: true,
+		BlockWorks: func(context.Context) error { return nil }}
+}
+
+// TestNoToolIsAskedItsVersionBeforeTheStartCheckPassed: with the block set and
+// a start check that does not pass, or none wired, no tool is asked its
+// version, though the held child would say the block was set: the sandbox is
+// missing, the words are those of a version run refused behind the block, no
+// folder is made, nothing starts, and the tools file's place is not tried. A
+// cancel during the check is the cancel. Risk: a version run that counts as
+// held on the child's word alone, where the start check is what proves the
+// block.
+// Planted: versionBy that does not ask BlockWorks (every row red); its nil
+// taken for a pass (the row with none wired red); a cancel told as the
+// sandbox missing (its row red).
+func TestNoToolIsAskedItsVersionBeforeTheStartCheckPassed(t *testing.T) {
+	t.Parallel()
+	for claim, check := range map[string]func(context.Context, context.CancelFunc) error{
+		"the check fails": func(context.Context, context.CancelFunc) error {
+			return fmt.Errorf("the control was denied: %w", port.ErrUnavailable)
+		},
+		"the check fails with an error of another kind": func(context.Context, context.CancelFunc) error { return errors.New("no folder") },
+		"no check is wired":                             nil,
+		"the run is cancelled during the check": func(ctx context.Context, cancel context.CancelFunc) error {
+			cancel()
+			return errors.Join(ctx.Err(), port.ErrUnavailable)
+		},
+	} {
+		root := private(t)
+		prog, other := private(t)+"/lint-a", private(t)+"/lint-a"
+		prog, other = program(t, prog, marking(prog)), program(t, other, marking(other))
+		c := blocked(t, root, prog)
+		c.Machine = map[string]string{"lint-a@1.2.3": other}
+		ctx, cancel := context.WithCancel(t.Context())
+		c.BlockWorks = nil
+		if check != nil {
+			c.BlockWorks = func(ctx context.Context) error { return check(ctx, cancel) }
+		}
+		tl, folders := tool.New(c), 0
+		tool.FreshIn(tl, func(_ []string, prefix string) (string, func() error, error) {
+			folders++
+			d, err := os.MkdirTemp(filepath.FromSlash(private(t)), prefix)
+			return d, func() error { return os.RemoveAll(d) }, err
+		})
+		_, err := tl.Bind(ctx, scriptScope(t, root, stepManifest(), model.Isolated, &notes{}))
+		if ctx.Err() != nil {
+			if !errors.Is(err, context.Canceled) || errors.Is(err, port.ErrUnavailable) || errors.Is(err, port.ErrRefused) {
+				t.Errorf("%s: %v; want the cancel alone", claim, err)
+			}
+		} else {
+			refusedBehind(t, claim, err)
+			if !errors.Is(err, port.ErrUnavailable) || !errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrRefused) {
+				t.Errorf("%s: %v; want the sandbox missing", claim, err)
+			}
+		}
+		cancel()
+		if asked(prog) || asked(other) || len(tl.Ran()) != 0 || folders != 0 {
+			t.Errorf("%s: asked %v and %v, runs %+v, %d folders; want nothing started and no folder made", claim, asked(prog), asked(other), tl.Ran(), folders)
+		}
+	}
+}
+
+// TestTheStartCheckIsAskedOnlyWithTheBlockSet: with the block not set no
+// version run asks the start check, and with it set each one does. Risk: a
+// probe run on the machine of a person who set no block.
+// Planted: BlockWorks asked with no regard to Block (red).
+func TestTheStartCheckIsAskedOnlyWithTheBlockSet(t *testing.T) {
+	t.Parallel()
+	for block, want := range map[bool]int{false: 0, true: 1} {
+		root, checks := private(t), 0
+		c := blocked(t, root, program(t, private(t)+"/lint-a", answering()))
+		c.Block = block
+		c.BlockWorks = func(context.Context) error { checks++; return nil }
+		bind(t, tool.New(c), scriptScope(t, root, stepManifest(), model.Isolated, &notes{}))
+		if checks != want {
+			t.Errorf("block %v: the start check asked %d times, want %d", block, checks, want)
+		}
+	}
+}
+
+// TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock: a tool that runs past
+// its deadline, or prints past its cap, when asked its version behind the
+// block is told with the words that say where it was asked, since one that
+// waits for what the block denies answers the same line typed by hand. With
+// the block not set the words are as they were.
+// Planted: the words left as the open run's (the held rows red).
+func TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock(t *testing.T) {
+	t.Parallel()
+	for why, row := range map[string]struct {
+		body []fake.Step
+		wait time.Duration
+		most int
+	}{
+		tool.EndedDeadline: {[]fake.Step{fake.Sleep(30 * time.Second)}, time.Second, 1 << 20},
+		tool.EndedCap:      {printing(strings.Repeat("x", 4096), 0), versionWait, 64},
+	} {
+		for _, block := range []bool{true, false} {
+			root := private(t)
+			c := blocked(t, root, program(t, private(t)+"/lint-a", row.body))
+			c.Block, c.VersionWait = block, row.wait
+			tl := tool.New(c)
+			tl.Bound(versionWait, row.most)
+			_, err := tl.Bind(t.Context(), scriptScope(t, root, stepManifest(), model.Isolated, &notes{}))
+			e, ok := errors.AsType[*tool.Ended](err)
+			if !ok || e.Why != why || strings.Contains(err.Error(), askedBehind) != block {
+				t.Errorf("%s, block %v: %v; want it ended so, saying %q only behind it", why, block, err, askedBehind)
+			}
+		}
+	}
 }
 
 // TestWithTheBlockSetEveryVersionRunIsHeld: with the block set, the run that

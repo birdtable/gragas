@@ -102,7 +102,7 @@ type Sandbox struct {
 	cfg Config
 	// mu guards started and locks. started is true once a start check
 	// passed: the machine does not change within a process, so one passed
-	// check stands for every later Prepare, and a failed one is asked again.
+	// check stands for every later Prepare and Works, and a failed one is asked again.
 	// locks is the lock each scratch folder this adapter prepared holds until
 	// Release, by the folder's name.
 	mu      sync.Mutex
@@ -172,11 +172,15 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 }
 
 // Works runs the start check in a scratch folder of its own, whatever the
-// sandbox setting is (port.Sandbox), and removes the folder. The setting is not
+// sandbox setting is (port.Sandbox), and removes the folder. Once a check
+// passed, of Works or of Prepare, it answers nil and makes none. The setting is not
 // changed by a pass: check still refuses a sandboxed Prepare without it.
 func (s *Sandbox) Works(ctx context.Context) error {
 	if s.cfg.StartCheck == nil {
 		return fmt.Errorf("the sandboxed level needs its start check, and this build wires none: %w", port.ErrUnavailable)
+	}
+	if s.passed() {
+		return nil
 	}
 	// a system with no block is answered before a folder is made
 	if err := s.given(); err != nil {
@@ -187,6 +191,13 @@ func (s *Sandbox) Works(ctx context.Context) error {
 		return err
 	}
 	return errors.Join(s.startCheck(ctx, filepath.FromSlash(sc.Dir)), s.Release(sc))
+}
+
+// passed is whether a start check passed in this process.
+func (s *Sandbox) passed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.started
 }
 
 // startCheck is the start check of the sandboxed level, run in dir until

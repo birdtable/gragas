@@ -235,7 +235,8 @@ type versionAsk struct {
 // from root and its folder; a Home is judged against root either way, and
 // q.env is the PATH it is given. With Config.Block the run is held behind the
 // block, to that folder, that Home and its program's own folders
-// (versionHolding), whatever the level of the step it is asked for: one that
+// (versionHolding), whatever the level of the step it is asked for, once the
+// start check passed (blockWorks): one that
 // cannot be held is refused, and no run without the block is made in its
 // place. pattern is the
 // version_pattern of a grant, nil for the first
@@ -249,6 +250,11 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	named := cmp.Or(script, path)
 	if script != "" {
 		argv = append([]string{script}, argv...)
+	}
+	if t.cfg.Block {
+		if err := t.blockWorks(ctx, name); err != nil {
+			return "", err
+		}
 	}
 	// the folder is one of the account's own temp folder, apart from the root,
 	// which a later run takes away if this one is killed (hosttrust.FreshFolder)
@@ -273,13 +279,12 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		defer end()
 		l.home = filepath.ToSlash(home)
 	}
-	behind := "" // what a refusal says of where the tool was asked
 	if t.cfg.Block {
 		if l.hold, err = t.versionHolding(l, at); err != nil {
 			return "", err
 		}
-		behind = " when asked its version behind the block"
 	}
+	behind := l.behind()
 	out, err := t.start(ctx, l)
 	if err != nil {
 		return "", err

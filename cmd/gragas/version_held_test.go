@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/host/sandbox"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -39,15 +40,16 @@ func TestTheSandboxSettingHoldsTheVersionRunBehindTheBlock(t *testing.T) {
 	outside := filepath.Join(filestest.Private(t), "outside")
 	filestest.WriteFile(t, outside, []byte("x"))
 	root := filepath.ToSlash(filestest.Private(t))
+	cache := filestest.Private(t)
 	asked := func(setting string) (met string, dialled bool, err error) {
 		addr, dials := loopback(t)
 		pattern := "dial=([a-z]+ read=[a-z]+)"
 		grant := plugin.Tool{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0",
 			VersionArgv:    []string{exit.ProbeWord, strings.Repeat("a", 32), addr, outside},
 			VersionPattern: &pattern}}}}
-		cfg := config.Config{ChildPath: filepath.Dir(bin), Settings: config.Settings{Sandbox: setting,
+		cfg := config.Config{CacheDir: cache, ChildPath: filepath.Dir(bin), Settings: config.Settings{Sandbox: setting,
 			ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": filepath.ToSlash(bin)}}}}
-		_, err = tools(cfg, 0, nil).Bind(t.Context(), plugin.Scope{Manifest: grant, Root: model.Root(root), Floor: plugin.LevelIsolated,
+		_, err = tools(cfg, 0, nil, sandboxFor(cfg)).Bind(t.Context(), plugin.Scope{Manifest: grant, Root: model.Root(root), Floor: plugin.LevelIsolated,
 			Note:    func(context.Context, plugin.Noted) error { return nil },
 			Scratch: model.Scratch{Dir: filepath.ToSlash(filestest.Private(t)), Level: model.Isolated, Seconds: 60}})
 		if err == nil {
@@ -75,6 +77,48 @@ func TestTheSandboxSettingHoldsTheVersionRunBehindTheBlock(t *testing.T) {
 	}
 	if met != "denied read=denied" {
 		t.Errorf("with netblock: %v; want both denied", err)
+	}
+}
+
+// TestOneStartCheckServesEveryVersionRunAndTheSandboxedLevel: the Tool and the
+// Sandbox of one run share one passed start check: two tools asked their
+// versions and one sandboxed Prepare ask it once. A system that gives no
+// block is answered before the check, which is then never asked.
+// Planted: the Tool handed a Sandbox of its own (red: the versions asked none
+// of this one).
+func TestOneStartCheckServesEveryVersionRunAndTheSandboxedLevel(t *testing.T) {
+	t.Parallel()
+	bin, err := filepath.EvalSymlinks(self())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, checks := filepath.ToSlash(filestest.Private(t)), 0
+	at := filepath.ToSlash(bin)
+	cfg := config.Config{ChildPath: filepath.Dir(bin), Settings: config.Settings{Sandbox: netblock,
+		ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": at, "lint-b@1.0.0": at}}}}
+	box := sandbox.New(sandbox.Config{Dir: filestest.Private(t), Block: true, StartCheck: func(context.Context, string) error { checks++; return nil }})
+	steps := tools(cfg, 0, nil, box)
+	for _, id := range []string{"lint-a", "lint-b"} {
+		grant := plugin.Tool{Tool: id, Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: id, Versions: ">=1.0.0 <2.0.0", VersionArgv: []string{exit.ProbeWord}}}}}
+		if _, err := steps.Bind(t.Context(), plugin.Scope{Manifest: grant, Root: model.Root(root), Floor: plugin.LevelIsolated,
+			Note:    func(context.Context, plugin.Noted) error { return nil },
+			Scratch: model.Scratch{Dir: filepath.ToSlash(filestest.Private(t)), Level: model.Isolated, Seconds: 60}}); err == nil {
+			t.Fatalf("%s: the probe was bound as a tool", id)
+		}
+	}
+	versions := checks
+	made, err := box.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
+	if err != nil {
+		if none := blockHere(t); none == nil || checks != 0 {
+			t.Errorf("Prepare = %v, the check asked %d times; want a folder where the machine gives a block", err, checks)
+		}
+		return
+	}
+	if err := box.Release(made); err != nil {
+		t.Error(err)
+	}
+	if versions != 1 || checks != 1 {
+		t.Errorf("the start check was asked %d times for the versions and %d in all, want once, for the first version", versions, checks)
 	}
 }
 

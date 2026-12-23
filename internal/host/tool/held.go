@@ -232,8 +232,7 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result) error {
 	case HeldArmed:
 		return nil
 	case HeldNoBlock:
-		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(res.Stderr),
-			Fix: "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"}}
+		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(res.Stderr), Fix: blockFix}}
 	}
 	why, fix := "", "a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level"
 	if l.shape == shapeVersion {
@@ -262,6 +261,16 @@ func (l launch) asksFor() string {
 		return l.name + " is asked its version behind the block, as the sandbox setting says"
 	}
 	return l.name + " asks for the sandboxed level"
+}
+
+// behind is what a refusal of a version run that was held adds of where the
+// tool was asked, since the same line typed by hand has no block; "" for every
+// other run.
+func (l launch) behind() string {
+	if l.shape == shapeVersion && l.hold != nil {
+		return " when asked its version behind the block"
+	}
+	return ""
 }
 
 // heldRun names l's held run in a refusal of the folder made for it.
@@ -332,6 +341,29 @@ func (b *bound) holding(l launch, f model.Found, linked []string) (*holding, err
 	// folder it runs in alone.
 	return heldIn(append(rw, l.homeCache), slices.Concat(ro, []string{b.scope.Scratch.Made}, linked)), nil
 }
+
+// blockWorks is nil once the start check of the sandboxed level passed in this
+// process (Config.BlockWorks): on a system whose block has no probe of its own
+// that check is what proves it, so the held child's word is not enough for a
+// version run, as it is not for a step. Any other answer, no check wired among
+// them, is the sandbox missing, and name is not asked its version. The
+// caller's cancel is itself.
+func (t *Tool) blockWorks(ctx context.Context, name string) error {
+	err := errors.New("this build wires no start check")
+	if t.cfg.BlockWorks != nil {
+		err = t.cfg.BlockWorks(ctx)
+	}
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		return &noBlock{StepNotReady{Says: launch{name: name, shape: shapeVersion}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: blockFix}}
+	}
+	return nil
+}
+
+// blockFix is the fix line of a block this machine does not give.
+const blockFix = "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"
 
 // versionHolding is the folders the run that asks f its version is held to:
 // read-write, the empty folder made for it and its Home; read-only, the

@@ -39,6 +39,7 @@
 package tool
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -137,6 +138,13 @@ type Config struct {
 	// the step it is asked for, and one that cannot be held is refused and
 	// never run without it. A step's own level decides the step's run alone.
 	Block bool
+	// BlockWorks is nil once the start check of the sandboxed level passed in
+	// this process: the Works of the one Sandbox a run has, so a check passed
+	// for a version run stands for a sandboxed Prepare too. With Block it is
+	// asked before each version run, and one it does not pass for is not
+	// started. Nil with Block is a build that wires no start check, and every
+	// version run is refused. Without Block it is never asked.
+	BlockWorks func(ctx context.Context) error
 }
 
 // Tool locates and runs enforcer tools for one run. Make it with New.

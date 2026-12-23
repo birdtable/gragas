@@ -5,6 +5,7 @@ import (
 	"flag"
 	"io"
 	"maps"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -91,8 +92,16 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	l := cfg.Look(false, 0, root.Flags(line))
 	out := term.New(term.Options{Out: stdout, Columns: l.Columns, ColorBits: l.ColorBits, Accessible: l.Accessible})
 	w := world(out, cfg, clk, b)
+	// Block and Self are set as cmd/gragas sets them. This binary is no held
+	// child and its Sandbox has no start check, so with the sandbox setting on
+	// every version run is refused here before it starts, never run open.
+	self, err := os.Executable()
+	if err != nil {
+		self = ""
+	}
 	w.Steps = tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
-		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Cache: config.ToolsDir(cfg.CacheDir)})
+		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Cache: config.ToolsDir(cfg.CacheDir),
+		Block: cfg.Settings.Sandbox == "netblock", Self: self})
 	w.Assets = explorerCopy(*copyOf)
 	remote, medium := sources(*releases, config.ReleasesDir(cfg.CacheDir))
 	code := root.Execute(ctx, root.Process{
