@@ -34,14 +34,14 @@ func AppendOnly(kept, now Withdrawn) error {
 		switch {
 		case !ok:
 			return refuse(WithdrawnRewritten, "%s no longer withdraws %s, which the list kept on this machine withdraws (%s, %s): a withdrawal is never taken back",
-				WithdrawnPath, k.Release, k.Date, clip(k.Reason))
+				WithdrawnPath, k.Release, k.Date, cut(k.Reason))
 		case n.Reason != k.Reason || n.Date != k.Date:
 			return refuse(WithdrawnRewritten, "%s:%d: the withdrawal of %s says %q of %s, and the list kept on this machine says %q of %s: an entry is never changed",
-				WithdrawnPath, n.Line, k.Release, clip(n.Reason), n.Date, clip(k.Reason), k.Date)
+				WithdrawnPath, n.Line, k.Release, cut(n.Reason), n.Date, cut(k.Reason), k.Date)
 		}
 	}
 	if kept.Archived != nil && (now.Archived == nil || *now.Archived != *kept.Archived) {
-		return refuse(WithdrawnRewritten, "%s no longer says the rulebook is archived with the successor %s, which the list kept on this machine says", WithdrawnPath, clip(kept.Archived.Successor))
+		return refuse(WithdrawnRewritten, "%s no longer says the rulebook is archived with the successor %s, which the list kept on this machine says", WithdrawnPath, cut(kept.Archived.Successor))
 	}
 	return nil
 }

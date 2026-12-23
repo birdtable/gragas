@@ -36,9 +36,14 @@ type withdrawing struct {
 // Withdraw is the change that withdraws req.Release from the rulebook in
 // ask.Root. A release this rulebook has no tag v<release> for, a reason the
 // list cannot hold and a list that does not parse are refused; a release
-// the list withdraws already is a plan with nothing to do.
+// the list withdraws already is a plan with nothing to do. The names list is
+// read once, before anything else: one that cannot be read ends it not ready.
 func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.WithdrawRelease) (*Change, *model.Refusal, error) {
-	first, err := readWithdrawal(ctx, p, ask, req)
+	names, _, err := readBookNames(p.Owned, ask.NamesFile)
+	if err != nil {
+		return nil, nil, unreadNotReady(err)
+	}
+	first, err := readWithdrawal(ctx, p, ask, req, names)
 	if r, refused, err := refusalOf(err); refused || err != nil {
 		return nil, r, err
 	}
@@ -48,12 +53,12 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{release.WithdrawnPath, history}, Name: req.Release,
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			w, err := readWithdrawal(ctx, p, ask, req)
+			w, err := readWithdrawal(ctx, p, ask, req, names)
 			if err != nil {
 				return model.Plan{}, err
 			}
 			cur = w
-			return w.plan(ask.Command, history), nil
+			return w.plan(ask.Command, history, names.Mask), nil
 		},
 		Render: func(d model.Delta) ([]model.Target, error) {
 			if len(d.Changes) == 0 {
@@ -74,21 +79,18 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 		},
 	}
 	ch := NewChange(p, ask.Root, spec)
-	ch.closing = func() (string, string) { return "release " + req.Release + " is withdrawn", "" }
+	ch.closing = func() (string, string) { return "release " + names.Mask(req.Release) + " is withdrawn", "" }
 	return ch, nil, nil
 }
 
 // readWithdrawal reads what a withdraw of req plans against: the book, for
 // its history, the rulebook's tags and the withdrawn list as the tree holds
 // it. An absent list withdraws nothing.
-func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.WithdrawRelease) (withdrawing, error) {
-	line := "gragas withdraw " + req.Release + ` --reason "<one sentence>"`
+func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.WithdrawRelease, names *format.Names) (withdrawing, error) {
+	asked := names.Mask(req.Release)
 	if err := release.Reason(req.Reason); err != nil {
-		return withdrawing{}, &release.Refusal{Msg: err.Error(), Hint: line, Word: model.Usage}
-	}
-	names, _, err := readBookNames(p.Owned, ask.NamesFile)
-	if err != nil {
-		return withdrawing{}, err
+		line := "gragas withdraw " + asked + ` --reason "<one sentence>"`
+		return withdrawing{}, &release.Refusal{Msg: saidSentence(err.Error(), names.Mask), Hint: line, Word: model.Usage}
 	}
 	l, err := loadWritten(ctx, p, ask.Root, names)
 	if err != nil {
@@ -104,7 +106,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	}
 	if !slices.ContainsFunc(tags, func(t model.Tag) bool { return t.Name == "v"+req.Release }) {
 		return withdrawing{}, &release.Refusal{
-			Msg:  fmt.Sprintf("%s is not a release of this rulebook: it has no tag v%s, and a rulebook withdraws only its own releases", req.Release, req.Release),
+			Msg:  fmt.Sprintf("%s is not a release of this rulebook: it has no tag v%s, and a rulebook withdraws only its own releases", asked, asked),
 			Hint: "git tag --list 'v*'"}
 	}
 	w := withdrawing{l: l.Loaded}
@@ -115,7 +117,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	case err == nil:
 		w.exists = true
 		if w.list, err = release.ParseWithdrawn(w.data); err != nil {
-			return withdrawing{}, &release.Refusal{Msg: err.Error(), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again"}
+			return withdrawing{}, &release.Refusal{Msg: listRefused(err, names.Mask), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again"}
 		}
 	}
 	if err != nil {
@@ -130,9 +132,23 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	return w, nil
 }
 
+// listRefused is why err, release.ParseWithdrawn's, refused the list, as mask
+// has it: each word it names is asked for as it was read, before it is cut and
+// quoted. One that carries the text of an error holds words that came ready
+// made, and is said as a sentence.
+func listRefused(err error, mask func(string) string) string {
+	if r, ok := errors.AsType[*release.Refused](err); ok {
+		if said, whole := r.Masked(func(word string) string { return saidSentence(word, mask) }); whole {
+			return said
+		}
+	}
+	return saidSentence(err.Error(), mask)
+}
+
 // plan is the plan of w: nothing to do when the list withdraws the release
-// already, and otherwise one entry added and the history line.
-func (w withdrawing) plan(command, history string) model.Plan {
+// already, and otherwise one entry added and the history line, each word shown
+// as mask has it.
+func (w withdrawing) plan(command, history string, mask func(string) string) model.Plan {
 	in := []model.Input{{Path: release.WithdrawnPath}}
 	if w.exists {
 		in[0].Digest = apply.DigestBytes(w.data)
@@ -144,13 +160,15 @@ func (w withdrawing) plan(command, history string) model.Plan {
 	}
 	e := w.entry
 	out.Delta = model.Delta{Changes: []model.Change{{Entity: "withdrawn:" + e.Release, After: e.Reason}}}
-	out.Sections = []model.Section{
-		{Title: "what changes", Lines: []string{"release " + e.Release + ": published, then withdrawn on " + e.Date}},
-		{Title: "reason", Lines: []string{e.Reason}},
-		{Title: "what is written where", Lines: []string{
-			release.WithdrawnPath + ": one entry added",
-			history + ": appends one entry (withdraw)",
-		}},
-	}
+	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section {
+		return []model.Section{
+			{Title: "what changes", Lines: []string{"release " + say(e.Release) + ": published, then withdrawn on " + e.Date}},
+			{Title: "reason", Lines: []string{say(e.Reason)}},
+			{Title: "what is written where", Lines: []string{
+				release.WithdrawnPath + ": one entry added",
+				saidBy("/", history, say) + ": appends one entry (withdraw)",
+			}},
+		}
+	})
 	return out
 }

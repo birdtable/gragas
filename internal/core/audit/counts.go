@@ -47,6 +47,13 @@ type Counted struct {
 	Text string
 	// AsText says the line was found in the file's text with no lexer.
 	AsText bool
+	// value is what Text writes out after at where Text writes it escaped, kept
+	// as it was read so a finding can hide words of it first; nil where Text
+	// holds its words as read. It keeps pieces of the config's text for as long
+	// as the row lives, the copies of Text beside it notwithstanding: a config
+	// is small.
+	value any
+	at    string
 }
 
 // Counting is what the count reads of one tool, as the tool's plugin gives it
@@ -196,7 +203,7 @@ func goCounted(f Doc, test bool, directives []*regexp.Regexp, kinds []string) []
 		line := fset.Position(pos).Line
 		// A copy: the row outlives the file text, and a substring of it would hold
 		// the whole text for as long as the row is kept.
-		out = append(out, Counted{kind, f.Path, line, strings.Clone(strings.TrimSpace(lines[line-1])), false})
+		out = append(out, Counted{kind, f.Path, line, strings.Clone(strings.TrimSpace(lines[line-1])), false, nil, ""})
 	}
 	var prev, prev2 token.Token
 	var prevLit string
@@ -247,7 +254,7 @@ func exclusionRows(f Doc, c Counting) []Counted {
 	for _, l := range c.Loosening {
 		for _, at := range walk(root, l.At, c.FoldKeys) {
 			if text, ok := l.loosens(at.v); ok {
-				out = append(out, Counted{KindLoosening, f.Path, at.line, strings.Join(l.At, ".") + ": " + strings.Clone(text), false})
+				out = append(out, Counted{KindLoosening, f.Path, at.line, strings.Join(l.At, ".") + ": " + strings.Clone(text), false, escaped(at.v), strings.Join(l.At, ".") + ": "})
 			}
 		}
 	}
@@ -280,7 +287,7 @@ func itemRows(file string, items []any, key int, scalars []ordered.Scalar) []Cou
 			line, next = scalarLine(scalars, next, key, s)
 		}
 		// A copy, as goCounted's rows are: the yaml parse may hand back a piece of the text.
-		out = append(out, Counted{KindExclusion, file, line, strings.Clone(text), false})
+		out = append(out, Counted{KindExclusion, file, line, strings.Clone(text), false, escaped(it), ""})
 	}
 	return out
 }
@@ -350,7 +357,7 @@ func caseTwins(file string, v any, at []string) []Counted {
 			low := strings.ToLower(k)
 			here := append(slices.Clone(at), low)
 			if was, twice := first[low]; twice {
-				out = append(out, Counted{KindLoosening, file, x.KeyLine(k), strings.Join(here, ".") + ": keys of one name to the tool, " + strings.Clone(was) + " and " + strings.Clone(k), false})
+				out = append(out, Counted{KindLoosening, file, x.KeyLine(k), strings.Join(here, ".") + ": keys of one name to the tool, " + strings.Clone(was) + " and " + strings.Clone(k), false, nil, ""})
 			} else {
 				first[low] = k
 			}
@@ -388,7 +395,9 @@ func scalarLine(scalars []ordered.Scalar, next, key int, s string) (line, after 
 // kind whose key no rule binds is no finding. The finding of an
 // exclusion or a loosening holds the config's value; of a directive or a skip
 // it holds no line of the file, since a line may hold a secret.
-func CheckCounts(rules RepoRules, base, head []Counted) []Finding {
+// said, when there is one, gives what is written for a row's words, before
+// they are escaped; it decides no finding.
+func CheckCounts(rules RepoRules, base, head []Counted, said func(any) any) []Finding {
 	var out []Finding
 	have := map[string]int{}
 	total := map[string]int{}
@@ -418,7 +427,7 @@ func CheckCounts(rules RepoRules, base, head []Counted) []Finding {
 			msg += "; it is counted as text, so in a string or an example too"
 		}
 		if c.Kind == KindExclusion || c.Kind == KindLoosening {
-			msg += ": " + c.Text
+			msg += ": " + c.said(said)
 		}
 		out = append(out, found(rules, key, c.File, c.Line, msg))
 	}
@@ -475,4 +484,32 @@ func keyOfKind(kind string) string {
 		return KeyDirective
 	}
 	return KeyDebt
+}
+
+// escaped is v where a row writes it out escaped, nil where it writes its
+// text as read.
+func escaped(v any) any {
+	switch v.(type) {
+	case string, bool, int64, int:
+		return nil
+	}
+	return v
+}
+
+// said is c's text with its words given through say before they are escaped;
+// what is counted and compared is Text, as read.
+func (c Counted) said(say func(any) any) string {
+	switch {
+	case say == nil:
+		return c.Text
+	case c.value == nil:
+		return fmt.Sprint(say(c.Text))
+	}
+	v := say(c.value)
+	if c.Kind == KindLoosening {
+		if text, ok := textOf(v); ok {
+			return c.at + text
+		}
+	}
+	return c.at + ordered.Repr(v)
 }

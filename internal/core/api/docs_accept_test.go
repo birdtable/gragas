@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -46,6 +47,33 @@ func TestAYesHoldsForTheSetItListedAlone(t *testing.T) {
 		m := model.RenderingManifest{Accepted: c.accepted, Renderings: []model.Rendering{{Omitted: []string{"type"}}, {Omitted: []string{"owner", "type"}}}}
 		if got := omissionFindings("x", m, c.history); len(got) != c.found {
 			t.Errorf("%s: %v, want %d findings", name, slices.Clone(got), c.found)
+		}
+	}
+}
+
+// TestAnAcceptedOmissionIsOnePlanUnderEveryNamesList: the plan is made of the
+// true profile, so its digest is the same under every list, and the profile as
+// a list lets it be said stands beside the title.
+//
+// Risk: the digest a person agrees to depends on their names list, or the
+// title says the name. Planted: the delta or the title made of the shown name.
+func TestAnAcceptedOmissionIsOnePlanUnderEveryNamesList(t *testing.T) {
+	t.Parallel()
+	const profile = "zorbquux"
+	of := func(shown string) model.Plan {
+		return docsAcceptance{profile: profile, shown: shown, fields: []string{"owner", "type"}}.plan("docs", "gragas docs", 1)
+	}
+	want, err := apply.Digest(of(profile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, shown := range []string{"<name>", "<name>quux"} {
+		p := of(shown)
+		if got, err := apply.Digest(p); err != nil || got != want {
+			t.Errorf("shown as %s the digest is %s, %v; want %s", shown, got, err, want)
+		}
+		if s := p.Sections[0]; s.Title != "left out by the profile "+profile || s.Shown == nil || s.Shown.Title != "left out by the profile "+shown {
+			t.Errorf("shown as %s the section is %+v, shown %+v", shown, s, s.Shown)
 		}
 	}
 }

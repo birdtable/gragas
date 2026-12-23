@@ -87,6 +87,7 @@ ReleaseAsk
 ReleaseInput
 ReleasePlan
 ReleaseReport
+ReleaseShown
 Releases
 RepoAudit
 RepoBinding

@@ -157,6 +157,10 @@ func nextInChain(file string, data []byte) (int, model.Digest, error) {
 		}
 		v, err := canon.Decode([]byte(line))
 		if err != nil {
+			// canon's detail can quote a key of the file, so it is not said
+			if ce, ok := errors.AsType[*canon.Error](err); ok {
+				err = &canon.Error{Kind: ce.Kind, Offset: ce.Offset}
+			}
 			return 0, "", fmt.Errorf("%s:%d: the line is not JSON, so the next one cannot name it: %w", file, i+1, err)
 		}
 		n, ok := numberOf(v)

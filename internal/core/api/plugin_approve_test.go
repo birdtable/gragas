@@ -195,3 +195,25 @@ func TestShowPluginNamesEveryPresetFile(t *testing.T) {
 		t.Errorf("preset = %q and %q, want standin.conf and %q", got.Preset, got.PresetMore, want)
 	}
 }
+
+// unsummed is Bundles whose bundles have no digest at all.
+type unsummed struct{ *porttest.Bundles }
+
+func (u unsummed) Read(ctx context.Context, root string, ref model.PluginRef) (model.PluginBundle, error) {
+	got, err := u.Bundles.Read(ctx, root, ref)
+	got.Locked, got.Read = "", ""
+	return got, err
+}
+
+// TestAnEmptyDigestApprovesNothingWhateverTheBundlesIs: an answer that leaves
+// the digest out gives an empty one, which is never a yes, over a bundle with
+// no digest too: the judge refuses that one before the compare. Planted: an
+// approval recorded.
+func TestAnEmptyDigestApprovesNothingWhateverTheBundlesIs(t *testing.T) {
+	t.Parallel()
+	w, b := approveWorld(t)
+	got, err := coreapi.PluginApprove(context.Background(), withBundles(w.Ports(), unsummed{b}), "r", "alpha", "")
+	if !coreapi.PluginRefused(err) || got.Recorded {
+		t.Errorf("PluginApprove of no digest = %+v, %v; want a refusal", got, err)
+	}
+}

@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestCheckJudgesAnExceptionByTheFilesTheRepositoryTracks: an entry the book
@@ -152,7 +151,7 @@ func TestCheckMasksAListedNameItQuotesOfTheConfig(t *testing.T) {
 
 // TestExplainMasksAListedNameInAnException: explain's reason and except lines
 // say a value, a glob, an at, a severity and an option's value without the
-// listed name they hold, and a list that cannot be read shows none of them.
+// listed name they hold.
 //
 // Risk: as of check. Planted: explain's lines handed plugin.Shown alone.
 func TestExplainMasksAListedNameInAnException(t *testing.T) {
@@ -164,24 +163,18 @@ func TestExplainMasksAListedNameInAnException(t *testing.T) {
 		{Partial: &partial, At: &at},
 		{Files: []string{"a.go"}, Options: canon.Object{"deny": canon.String(name)}},
 	}}}
-	w := porttest.NewWorld(t)
-	w.SeedOutside("/names", name+"\n")
+	names, err := format.ParseNames([]byte(name + "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	reason := "the value " + name + " differs from the preset's"
-	why, got := coreapi.ExplainedSaid(w.Ports(), "/names", reason, "k", []string{"a.go"}, entries)
+	why, got := coreapi.ExplainedSaid(names, reason, "k", []string{"a.go"}, entries)
 	if strings.Contains(why, name) || !strings.Contains(why, format.MaskedName) {
 		t.Errorf("reason = %q, want it with the name masked", why)
 	}
 	said := strings.Join(got, "\n")
 	if len(got) != 3 || strings.Contains(said, name) || strings.Count(said, format.MaskedName) != 3 {
 		t.Errorf("lines = %q, want three, each with the name masked", got)
-	}
-	w.SeedOutside("/unreadable", "re:(\n")
-	why, got = coreapi.ExplainedSaid(w.Ports(), "/unreadable", reason, "k", []string{"a.go"}, entries)
-	if strings.Contains(why, name) {
-		t.Errorf("with a list that cannot be read, reason = %q", why)
-	}
-	if said = strings.Join(got, "\n"); strings.Contains(said, name) || len(got) != 1 {
-		t.Errorf("with a list that cannot be read, lines = %q, want the one that says so", got)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/rendered"
@@ -59,7 +60,7 @@ type presetsMade struct {
 	dir         string
 	files       []PresetFile
 	handWritten []string
-	notes       []string // the generation's, for a person to read
+	notes       []project.Said // the generation's, for a person to read
 }
 
 // presetFiles is every tool's preset file as the book at root generates it,
@@ -105,7 +106,10 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 	if err != nil {
 		return presetsMade{}, err
 	}
-	made.dir, made.notes = in.rep.Dir, gen.Notes
+	made.dir = in.rep.Dir
+	for _, note := range gen.Said {
+		made.notes = append(made.notes, note)
+	}
 	for _, tool := range listed {
 		// a listed tool a plugin serves is a finding of the load, so the
 		// run ended above; this keeps the answer to the tools nothing writes
@@ -130,14 +134,18 @@ func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *m
 }
 
 // PresetWithLists is Preset that writes too the upstream lists ReadUpstreamLists
-// read into rep.
+// read into rep. A names list that cannot be read ends it before a plan.
 func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep PresetReport) (*Change, *model.Refusal, error) {
+	mask, err := planWords(p.Owned, ask.NamesFile)
+	if err != nil {
+		return nil, nil, err
+	}
 	plan := func(ctx context.Context) (presetPlanned, error) {
-		m, err := presetPlan(ctx, p, ask.Root)
+		m, err := presetPlan(ctx, p, ask.Root, mask)
 		if err != nil {
 			return m, err
 		}
-		return m, rep.planLists(p, ask.Root, &m)
+		return m, rep.planLists(p, ask.Root, mask, &m)
 	}
 	first, err := plan(ctx)
 	if err != nil {
@@ -160,7 +168,7 @@ func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep
 	c := NewChange(p, ask.Root, spec)
 	// an applied run names each file it wrote, on the screen as in --json, and
 	// says of one that was there that it differed
-	c.closing = func() (string, string) { return strings.Join(cur.wrote, "; "), "" }
+	c.closing = func() (string, string) { return strings.Join(eachSaid(cur.wrote, mask), "; "), "" }
 	return c, nil, nil
 }
 
@@ -173,16 +181,16 @@ type presetPlanned struct {
 	sections []model.Section
 	inputs   []model.Input
 	// wrote is what an applied run says of each file it writes
-	wrote []string
+	wrote []project.Said
 }
 
-func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlanned, error) {
+func presetPlan(ctx context.Context, p port.Ports, root model.Root, mask func(string) string) (presetPlanned, error) {
 	made, err := presetFiles(ctx, p, root)
 	if err != nil {
 		return presetPlanned{}, err
 	}
 	var out presetPlanned
-	var lines []string
+	var lines []project.Said
 	for _, f := range made.files {
 		have, err := p.Tree.Read(root, f.Path)
 		in := model.Input{Path: f.Path}
@@ -193,11 +201,11 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlann
 				out.inputs = append(out.inputs, in)
 				continue
 			}
-			lines = append(lines, f.Path+": differs")
-			out.wrote = append(out.wrote, "wrote "+f.Path+", which differed")
+			lines = append(lines, ofFile("", f.Path, ": differs"))
+			out.wrote = append(out.wrote, ofFile("wrote ", f.Path, ", which differed"))
 		case errors.Is(err, fs.ErrNotExist):
-			lines = append(lines, f.Path+": new")
-			out.wrote = append(out.wrote, "wrote "+f.Path+", which is new")
+			lines = append(lines, ofFile("", f.Path, ": new"))
+			out.wrote = append(out.wrote, ofFile("wrote ", f.Path, ", which is new"))
 		default:
 			return presetPlanned{}, fmt.Errorf("%s could not be read: %w", f.Path, err)
 		}
@@ -207,12 +215,15 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root) (presetPlann
 		out.delta.Changes = append(out.delta.Changes, model.Change{Entity: "file:" + f.Path, Field: "content", After: "the preset of " + f.Tool})
 	}
 	if len(lines) == 0 {
-		lines = []string{"nothing to write: every preset file is what the book makes"}
+		lines = []project.Said{func(func(string) string) string { return "nothing to write: every preset file is what the book makes" }}
 	}
-	out.sections = []model.Section{{Title: "Preset files", Lines: lines}}
-	if len(made.notes) > 0 {
-		out.sections = append(out.sections, model.Section{Title: "Notes", Lines: made.notes})
-	}
+	out.sections = inBothForms(mask, func(say func(string) string) []model.Section {
+		s := []model.Section{{Title: "Preset files", Lines: eachSaid(lines, say)}}
+		if len(made.notes) > 0 {
+			s = append(s, model.Section{Title: "Notes", Lines: eachSaid(made.notes, say)})
+		}
+		return s
+	})
 	return out, nil
 }
 
@@ -270,15 +281,14 @@ func comparePresets(p port.Ports, root model.Root, made presetsMade) (PresetRepo
 			out.Owned = append(out.Owned, f.Path)
 			continue
 		}
-		out.Compared++
-		st := PresetFileState{Path: f.Path, Tool: f.Tool, State: PresetSame}
+		st, first := PresetFileState{Path: f.Path, Tool: f.Tool, State: PresetSame}, project.Said(nil)
 		if slices.Contains(differ, f.Path) {
-			st.State, st.First = PresetDiffers, "it is not there"
+			st.State, first = PresetDiffers, inWords("it is not there")
 			if b, ok := have[f.Path]; ok {
-				st.First = firstDifference(b, f.Data)
+				first = firstDifference(b, f.Data, inWords("the book makes"))
 			}
 		}
-		out.Files = append(out.Files, st)
+		out.add(st, first)
 	}
 	return out, nil
 }

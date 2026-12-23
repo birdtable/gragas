@@ -80,6 +80,10 @@ func runApprove(c *cobra.Command, s kit.Session, ref string, digest model.Digest
 		return approveEnding(s, ref, err)
 	}
 	line := fmt.Sprintf("gragas plugin approve %s --digest %s --apply", shown.Name+"@"+shown.Version, shown.Digest)
+	if shown.Digest == "" {
+		// the run withheld it: the screen is where the digest is read
+		line = "gragas plugin approve " + shown.Name + "@" + shown.Version
+	}
 	if !s.Applying() {
 		if s.JSON() {
 			s.Document(shown)

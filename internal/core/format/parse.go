@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -59,7 +61,7 @@ func parse(schema port.Schema, file string, data []byte, name string, steps map[
 	if err != nil || len(bad) > 0 {
 		return nil, bad, err
 	}
-	problems, err := schema.Check(name, []byte(ordered.JSON(plain(doc), -1)))
+	problems, err := schema.Check(name, []byte(ordered.JSON(plain(doc), -1)), saidWord)
 	if err != nil {
 		return nil, nil, fmt.Errorf("check %s: %w", file, err)
 	}
@@ -120,11 +122,30 @@ func lineOf(doc *ordered.Map, p model.Problem) int {
 	if !ok {
 		return 0
 	}
-	place, _, _ := strings.Cut(rest, ": ")
+	// What stands for a hidden key holds ": ", which ends the place.
+	const hidden = "\x00"
+	place, _, _ := strings.Cut(strings.ReplaceAll(rest, wordNotShown, hidden), ": ")
 	if place == "top" {
 		return doc.Line
 	}
-	return ordered.LineAt(doc, strings.Split(place, "/"))
+	at := strings.Split(place, "/")
+	var v any = doc
+	for i, seg := range at {
+		switch x := v.(type) {
+		case *ordered.Map:
+			if seg == hidden {
+				if k := slices.IndexFunc(x.Keys(), func(k string) bool { return saidWord(k) != k }); k >= 0 {
+					at[i] = x.Keys()[k]
+				}
+			}
+			v = x.Val(at[i])
+		case []any:
+			if n, err := strconv.Atoi(seg); err == nil && n >= 0 && n < len(x) {
+				v = x[n]
+			}
+		}
+	}
+	return ordered.LineAt(doc, at)
 }
 
 func lineOfKey(m *ordered.Map, k string) int {
@@ -201,11 +222,14 @@ func plain(v any) any {
 	return v
 }
 
+// wordNotShown is what a refusal writes for a word it does not show.
+const wordNotShown = "(not shown: it may hold a login)"
+
 // saidWord is a word of a file as a refusal writes it out: the word, but for
 // one model.SecretFault refuses, which is not shown.
 func saidWord(word string) string {
 	if model.SecretFault(word) != "" {
-		return "(not shown: it may hold a login)"
+		return wordNotShown
 	}
 	return word
 }

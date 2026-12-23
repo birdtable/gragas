@@ -128,7 +128,13 @@ func TowardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book) (
 // SuppressionLines is the suppression section of waive's plan, for the test
 // of each tool's comment.
 func SuppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived) ([]string, error) {
-	return suppressionLines(ctx, plugins, root, g)
+	return SuppressionSaid(ctx, plugins, root, g, asIs)
+}
+
+// SuppressionSaid is SuppressionLines as say has them.
+func SuppressionSaid(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived, say func(string) string) ([]string, error) {
+	lines, err := suppressionLines(ctx, plugins, root, g, say)
+	return eachSaid(lines, say), err
 }
 
 // PathRules is the answer of an explain of a path from the rows that apply.
@@ -166,6 +172,12 @@ func ResolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 // Told is what a release of b is listed with and not refused over.
 func Told(b model.Bundle) []string { return told(b, proofAge{}, release.Bumped{}, nil) }
 
+// NoteSaid is a ready note of a plan as say lets it be said.
+func NoteSaid(note string, say func(string) string) string { return byWords([]string{note})[0](say) }
+
+// SaidLine is a line of a file as say lets it be said, cut and quoted.
+func SaidLine(line string, say func(string) string) string { return saidLine(line, say) }
+
 // NestedNamedAt is what an explain of the path asked, from the root, says with
 // the names list at names.
 func NestedNamedAt(p port.Ports, root model.Root, names, asked string) error {
@@ -201,10 +213,9 @@ func BookTrials(ctx context.Context, p port.Ports, root model.Root, dir string, 
 }
 
 // ExplainedSaid is the reason and the exceptions explain says of the entries at
-// key, observed with reason, with the names list at names and every tracked
-// file known.
-func ExplainedSaid(p port.Ports, names, reason, key string, tracked []string, entries []plugin.Entry) (string, []string) {
-	r := &projectRead{p: p, ask: ProjectAsk{NamesFile: names}}
+// key, observed with reason, masked by names and with every tracked file known.
+func ExplainedSaid(names *format.Names, reason, key string, tracked []string, entries []plugin.Entry) (string, []string) {
+	r := &projectRead{names: names}
 	seen := model.ObservedEntry{Reason: reason}
 	r.sayMasked(&seen, audit.TrackedFiles{Known: true, Paths: tracked}, "", key, entries)
 	return seen.Reason, seen.Except
@@ -224,8 +235,15 @@ func ChosenPlugins(ctx context.Context, p port.Plugins, root model.Root, tested 
 	return chosenPlugins(ctx, p, root, tested)
 }
 
-// UpgradeLines is upgradeLines, for the tests of package coreapi_test.
-func UpgradeLines(u plugins.UpgradePlan) ([]string, error) { return upgradeLines(u) }
+// UpgradeLines is upgradeLines as the plan holds them, for the tests of package
+// coreapi_test.
+func UpgradeLines(u plugins.UpgradePlan) ([]string, error) { return upgradeLines(u, asIs) }
+
+// UpgradeLinesSaid is upgradeLines as say lets them be said, for the tests of
+// package coreapi_test.
+func UpgradeLinesSaid(u plugins.UpgradePlan, say func(string) string) ([]string, error) {
+	return upgradeLines(u, say)
+}
 
 // NextLock is the lock an upgrade moves lock to with no harness opened.
 func NextLock(lock model.LockRecord) model.LockRecord {
@@ -242,12 +260,22 @@ func ReleaseTrialsOf(p port.Ports, root model.Root, listed []release.Entry, bund
 }
 
 // HookSetUp is hookSetUp, for the tests of the printed hook line.
-func HookSetUp(hook plugin.Hook, line LineMaker) string { return hookSetUp(hook, line) }
+func HookSetUp(hook plugin.Hook, line LineMaker) string { return hookSetUp(hook, line, asIs) }
 
 // MaskedRefusal is the masking every refusal of a project reader is handed on
 // through.
 func MaskedRefusal(owned port.Owned, namesFile string, err error) error {
 	return maskedRefusal(owned, namesFile, err)
+}
+
+// FetchSaid is fetchSaid, for the test.
+func FetchSaid(owned port.Owned, namesFile string, err error) error {
+	return fetchSaid(owned, namesFile, err)
+}
+
+// FetchShown is a fetch's answer as it is said.
+func FetchShown(owned port.Owned, namesFile string, f model.Fetch) (model.Fetch, error) {
+	return fetchShown(owned, namesFile, f, nil)
 }
 
 // AsWritten is asWritten.

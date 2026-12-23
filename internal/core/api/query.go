@@ -28,11 +28,11 @@ func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string,
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	out, err := queryBook(ctx, p, root, contracts, q)
+	out, err := queryBook(ctx, p, root, contracts, q, names)
 	return heldAnswer(names, q, out), maskQueryErr(names, err)
 }
 
-func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema, q model.QueryAsk) (model.QueryAnswer, error) {
+func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema, q model.QueryAsk, names *format.Names) (model.QueryAnswer, error) {
 	files, err := queryPaths(q.Files, "", "")
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -68,7 +68,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if q.Rules {
 		return model.QueryAnswer{}, errors.Join(&model.QueryRefused{Msg: "the rules for a file are asked in a project, which says what its packages are; this folder holds a rulebook"}, rb.Close())
 	}
-	a, err := guarded(ctx, rb, repo, namedAsk{q: q, name: name, files: files}, nil)
+	a, err := guarded(ctx, rb, repo, namedAsk{q: q, name: name, files: files, names: names}, nil)
 	_, refused := errors.AsType[*model.QueryRefused](err)
 	_, setting := errors.AsType[*settingRefused](err)
 	if refused && !setting && name != "" && readsAProject(ctx, p.Store, tables, q, name, files) {
@@ -206,7 +206,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 			base := model.QueryAnswer{Dir: dir, Release: l.Pin.Version, Nested: append(slices.Clip(nested), newNote(absent, rel, q.Files)...)}
 			a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names, base: base})
 		} else {
-			a, err = guarded(ctx, facts.rb, own, namedAsk{q: q, name: name, files: files}, func(a model.QueryAnswer) (model.QueryAnswer, error) {
+			a, err = guarded(ctx, facts.rb, own, namedAsk{q: q, name: name, files: files, names: names}, func(a model.QueryAnswer) (model.QueryAnswer, error) {
 				return judged(ctx, p.Store, facts, q, files, a)
 			})
 		}

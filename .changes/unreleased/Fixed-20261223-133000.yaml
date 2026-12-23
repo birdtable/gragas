@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas help` hides the listed names in a word it says back because it is no command and no topic."
+time: 2026-12-23T13:30:00.000000000Z

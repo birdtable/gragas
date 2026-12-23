@@ -162,7 +162,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 		return l, nil
 	}
 	if lock.Release != l.Pin.Rulebook {
-		return Loaded{}, &PinError{finding(l.PinPath, 0, "the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, lock.Release, lock.Release)}
+		return Loaded{}, &PinError{finding(l.PinPath, 0, "the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", l.Pin.Rulebook, plainWord(lock.Release), plainWord(lock.Release))}
 	}
 	if held == l.Pin.Version {
 		return l, nil
@@ -199,7 +199,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, sumErr)
 	}
 	if sum.Fingerprint != lock.Fingerprint {
-		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{finding(l.PinPath, 0, "the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum.Fingerprint, lock.Fingerprint)}}
+		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{finding(l.PinPath, 0, "the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum.Fingerprint, plainWord(lock.Fingerprint))}}
 	}
 	l.Bumped = l.Pin.Version
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook, l.Sum = held, sum.Fingerprint, root, sum

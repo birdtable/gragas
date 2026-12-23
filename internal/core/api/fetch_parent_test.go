@@ -32,7 +32,7 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 	t.Parallel()
 	ctx := context.Background()
 	w, root := completed(t)
-	plan, err := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
+	plan, err := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	if err != nil || plan.State != model.FetchMissing || !plan.Parent || plan.Rulebook != "fixture-parent" || plan.Version != "0.9.0" || plan.ContentHash != standInHash(t) {
 		t.Fatalf("plan = %+v, %v; want the parent pin, missing", plan, err)
 	}
@@ -60,7 +60,7 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 	if err != nil || again.State != model.FetchHeld {
 		t.Errorf("a second fetch = %+v, %v; want held", again, err)
 	}
-	plan, err = coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
+	plan, err = coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	if err != nil || plan.State != model.FetchHeld {
 		t.Errorf("the plan once fetched = %+v, %v; want held", plan, err)
 	}
@@ -76,7 +76,7 @@ func TestFetchParentRefusesAReleaseAtAnotherHashAndKeepsNothing(t *testing.T) {
 	ctx := context.Background()
 	tag, _ := parentRelease(standIn(t) + "\n")
 	w, root := completedWith(t, tag)
-	plan, err := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
+	plan, err := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	if err != nil || plan.State != model.FetchMissing {
 		t.Errorf("plan = %+v, %v; want missing", plan, err)
 	}
@@ -106,7 +106,7 @@ func TestFetchParentOfARulebookWithNoParentHasNothingToFetch(t *testing.T) {
 	w.Seed(releasesCache, nil)
 	for name, op := range map[string]func(context.Context, *porttest.World, model.Root) (model.Fetch, error){
 		"plan": func(ctx context.Context, w *porttest.World, r model.Root) (model.Fetch, error) {
-			return coreapi.FetchParentPlan(ctx, w.Ports(), r, parentReleases(w))
+			return coreapi.FetchParentPlan(ctx, w.Ports(), r, parentReleases(w), coreapi.FetchAsk{})
 		},
 		"apply": func(ctx context.Context, w *porttest.World, r model.Root) (model.Fetch, error) {
 			return coreapi.FetchParent(ctx, w.Ports(), r, parentReleases(w), coreapi.FetchAsk{})
@@ -164,7 +164,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 		"rulebook.yaml": noHash, "structure.yaml": ruleStructure,
 		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
 	})
-	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w))
+	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	for name, err := range map[string]error{"plan": planErr, "apply": applyErr} {
 		ref, ok := coreapi.AsRefusal(err)

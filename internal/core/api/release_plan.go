@@ -17,6 +17,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -70,8 +71,9 @@ type ReleasePlan struct {
 	Changelog model.ChangelogRelease
 	// Refused is what the release is refused over, each with its cause.
 	Refused []model.BundleRefusal
-	// Told is what the release is listed with and not refused over.
+	// Told is what it is listed with and not refused over, each line by its said.
 	Told []string
+	said []project.Said
 	// Unproven is told's lines of the bindings that ship without a proof,
 	// one a binding or more, so a surface may show a part of them.
 	Unproven []string
@@ -158,7 +160,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	bundleAsk.Release.Version = plan.Version
 	var aged proofAge
-	var notes []string
+	var notes []project.Said
 	bundleAsk.aged, bundleAsk.notes = &aged, &notes
 	if plan.Bundle, err = AssembleBundle(ctx, p, bundleAsk); err != nil {
 		return ReleasePlan{}, err
@@ -173,7 +175,8 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan.Refused = append(refusedOf(plan, got), versionRefusals(rep, plan)...)
 	plan.LeftOut = len(aged.stale)
 	plan.Unproven = unproven(plan.Bundle, aged)
-	plan.Told = append(told(plan.Bundle, aged, got.Bumped, expected), notes...)
+	plan.said = append(byWords(told(plan.Bundle, aged, got.Bumped, expected)), notes...)
+	plan.Told = eachSaid(plan.said, asIs)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil

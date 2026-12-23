@@ -35,9 +35,9 @@ func unfollowed() []string {
 // places below it. A mark in any branch of anyOf or oneOf counts, since a
 // field a branch names is that field wherever it is present. The findings
 // are one per place, sorted by it.
-func deprecated(k Kind, obj canon.Object, ver Version, files port.Assets) ([]model.Finding, error) {
+func deprecated(k Kind, obj canon.Object, ver Version, s Schemas) ([]model.Finding, error) {
 	w := &walker{
-		kind: k, found: ver, files: files, dir: fmt.Sprintf("%s/v%d", SchemaDir, ver.Major),
+		kind: k, found: ver, files: s.Files, say: s.say, dir: fmt.Sprintf("%s/v%d", SchemaDir, ver.Major),
 		loaded: map[string]canon.Value{}, seen: map[string]bool{},
 	}
 	root := fmt.Sprintf("document-%s.schema.json", k)
@@ -56,6 +56,7 @@ type walker struct {
 	kind   Kind
 	found  Version
 	files  port.Assets
+	say    func(string) string // a key of the document, as a finding writes it
 	dir    string
 	loaded map[string]canon.Value
 	seen   map[string]bool // the places already found
@@ -211,13 +212,25 @@ func (w *walker) mark(at, file string, s canon.Object) error {
 		return nil
 	}
 	w.seen[at] = true
+	place := w.place(at)
 	w.out = append(w.out, model.Finding{
-		Entity: string(w.kind) + " " + at,
+		Entity: string(w.kind) + " " + place,
 		Msg: fmt.Sprintf("%s is a shape deprecated since contract %s, and its window of %d minors ended before %s, the contract the %s names",
-			at, from, window, w.found, w.kind),
+			place, from, window, w.found, w.kind),
 		Fix: fmt.Sprintf("write the shape that replaced it; contract %s removes this one", gone),
 	})
 	return nil
+}
+
+// place is the JSON Pointer at as a finding writes it: each of its keys as said,
+// and the pointer they make said once more.
+func (w *walker) place(at string) string {
+	keys := strings.Split(at, "/")
+	for i, key := range keys[1:] {
+		key = strings.ReplaceAll(strings.ReplaceAll(key, "~1", "/"), "~0", "~")
+		keys[i+1] = escape(w.say(key))
+	}
+	return w.say(strings.Join(keys, "/"))
 }
 
 // past is whether a shape deprecated since from, and removed in gone, is

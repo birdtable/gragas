@@ -9,16 +9,47 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // What a refusal quotes of a file is kept beside its sentence, so a caller can
 // hide words of it (Mask) before they are escaped: once escaped, a word joins
 // the escape before it and is not found again.
 
-// said is a finding's sentence and the words it quotes, as they were read.
+// said is a sentence and the words it quotes, as they were read. One can be a
+// word of another.
 type said struct {
 	format string
 	args   []any
+}
+
+func (s said) String() string { return fmt.Sprintf(s.format, s.args...) }
+
+func (s said) masked(mask func(string) string) any { return s.under(mask) }
+
+// under is the sentence with mask over each word it quotes, before the word is
+// escaped.
+func (s said) under(mask func(string) string) string {
+	args := make([]any, len(s.args))
+	for i, a := range s.args {
+		switch v := a.(type) {
+		case word:
+			args[i] = v.masked(mask)
+		case string:
+			args[i] = mask(v)
+		case error:
+			args[i] = mask(v.Error())
+		case int, int64:
+			args[i] = a
+		default:
+			// a string of a type of its own is masked as a string is
+			args[i] = a
+			if s := fmt.Sprint(a); mask(s) != s {
+				args[i] = mask(s)
+			}
+		}
+	}
+	return fmt.Sprintf(s.format, args...)
 }
 
 // word is a quoted value that is not a string as it stands.
@@ -37,26 +68,7 @@ func (f *Finding) Mask(mask func(string) string) {
 		f.Msg = model.Shown(mask(f.Msg))
 		return
 	}
-	args := make([]any, len(f.said.args))
-	for i, a := range f.said.args {
-		switch v := a.(type) {
-		case word:
-			args[i] = v.masked(mask)
-		case string:
-			args[i] = mask(v)
-		case error:
-			args[i] = mask(v.Error())
-		case int, int64:
-			args[i] = a
-		default:
-			// a string of a type of its own is masked as a string is
-			args[i] = a
-			if s := fmt.Sprint(a); mask(s) != s {
-				args[i] = mask(s)
-			}
-		}
-	}
-	f.Msg = model.Shown(fmt.Sprintf(f.said.format, args...))
+	f.Msg = model.Shown(f.said.under(mask))
 }
 
 // jsonWord is a value of the pin, quoted as JSON.
@@ -112,6 +124,31 @@ func maskedValue(v any, mask func(string) string) any {
 		return out
 	}
 	return v
+}
+
+// syntaxWord is the YAML reader's refusal of a file, without the line its
+// finding stands at. Each word of the file it writes out is judged and masked
+// as it was read.
+type syntaxWord struct{ err *ordered.SyntaxError }
+
+func (w syntaxWord) String() string { return w.under(func(s string) string { return s }) }
+
+// A word that may hold a secret is hidden, and mask is laid on any other. Where
+// the words are not apart, mask is laid on the whole refusal too, for a name of
+// more than one word.
+func (w syntaxWord) masked(mask func(string) string) any { return w.under(mask) }
+
+func (w syntaxWord) under(mask func(string) string) string {
+	said := strings.TrimPrefix(w.err.Said(func(s string) string {
+		if model.SecretFault(s) != "" {
+			return hiddenWord
+		}
+		return mask(s)
+	}), fmt.Sprintf("line %d: ", w.err.Line))
+	if !w.err.Apart() {
+		return mask(said)
+	}
+	return said
 }
 
 // plainWord is a string a refusal quotes with its own verb.

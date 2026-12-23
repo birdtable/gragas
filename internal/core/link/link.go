@@ -89,7 +89,8 @@ func (r *reader) yaml(err error) {
 		r.refuse(0, CheckYAML, "the document could not be read: %v", err)
 		return
 	}
-	r.refuse(se.Line, CheckYAML, "%s", strings.TrimPrefix(se.Detail, fmt.Sprintf("line %d: ", se.Line)))
+	said := se.Said(r.shown)
+	r.refuse(se.Line, CheckYAML, "%s", r.shown(strings.TrimPrefix(said, fmt.Sprintf("line %d: ", se.Line))))
 }
 
 // reader gathers the refusals of one document. kind names the document in
@@ -99,6 +100,25 @@ type reader struct {
 	path        string
 	out         []Refusal
 	kind, kinds string
+	// said is CheckerCode.Said.
+	said func(any) any
+}
+
+// repr is the whole value v as a refusal writes it out.
+func (r *reader) repr(v any) string {
+	if r.said != nil {
+		v = r.said(v)
+	}
+	return ordered.Repr(v)
+}
+
+// shown is the word or key s as a refusal writes it out: masked before a
+// verb quotes it.
+func (r *reader) shown(s string) string {
+	if r.said == nil {
+		return s
+	}
+	return fmt.Sprint(r.said(s))
 }
 
 // an is the document as a refusal names it.
@@ -121,7 +141,7 @@ func (r *reader) refuse(line int, c Check, format string, args ...any) {
 // line of the JSON the port was handed, is mapped back to the YAML's.
 func (r *reader) schema(s port.Schema, name string, v any) {
 	doc := ordered.JSON(v, 1)
-	problems, err := s.Check(name, []byte(doc))
+	problems, err := s.Check(name, []byte(doc), r.shown)
 	if err != nil {
 		r.refuse(0, CheckSchema, "the schema could not check it: %v", err)
 		return
@@ -131,7 +151,7 @@ func (r *reader) schema(s port.Schema, name string, v any) {
 	}
 	back := lineMap(v, doc)
 	for _, p := range problems {
-		r.refuse(back[p.Line], CheckSchema, "%s", p.Msg)
+		r.refuse(back[p.Line], CheckSchema, "%s", r.shown(p.Msg))
 	}
 }
 

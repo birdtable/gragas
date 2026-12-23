@@ -119,7 +119,7 @@ func rulebookHealth(row *fields) []RulebookHealth {
 	}
 	h, ok := row.m.Val("health").(*ordered.Map)
 	if !ok {
-		row.fail(row.at("health"), "health must be a mapping of name to number, and it is %s", ordered.Repr(row.m.Val("health")))
+		row.fail(row.at("health"), "health must be a mapping of name to number, and it is %s", reprWord{row.m.Val("health")})
 		return nil
 	}
 	var out []RulebookHealth
@@ -131,11 +131,11 @@ func rulebookHealth(row *fields) []RulebookHealth {
 		case float64:
 			v = n
 		default:
-			row.fail(h.KeyLine(k), "health %q must be a number, and it is %s", k, ordered.Repr(h.Val(k)))
+			row.fail(h.KeyLine(k), "health %q must be a number, and it is %s", plainWord(k), reprWord{h.Val(k)})
 			return nil
 		}
 		if !shortName(k) || v < 0 || v-v != 0 {
-			row.fail(h.KeyLine(k), "health %q is not a name with a finite number from 0: write lower case letters, digits and hyphens, and 0 or more", k)
+			row.fail(h.KeyLine(k), "health %q is not a name with a finite number from 0: write lower case letters, digits and hyphens, and 0 or more", plainWord(k))
 			return nil
 		}
 		out = append(out, RulebookHealth{Name: k, Value: v})

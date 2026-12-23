@@ -1,6 +1,8 @@
 package apply_test
 
 import (
+	"context"
+	"maps"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -57,8 +59,8 @@ func TestThePlanDigestIsPinned(t *testing.T) {
 }
 
 // TestThePlanDigestCoversEveryPartButItsOwnFieldsAndTheRecordBytes: each edit
-// below moves the digest, and the four that cannot (the digest field, the
-// yes's plan, the record's bytes and the order a map was built in) do not.
+// below moves the digest, and those that cannot (the digest field, the yes's
+// plan and its time, the record's bytes and a section's shown form) do not.
 // Risk: a part of the plan a person saw that the digest does not cover, or a
 // digest that depends on itself.
 func TestThePlanDigestCoversEveryPartButItsOwnFieldsAndTheRecordBytes(t *testing.T) {
@@ -99,6 +101,9 @@ func TestThePlanDigestCoversEveryPartButItsOwnFieldsAndTheRecordBytes(t *testing
 		"the yes's plan":      func(p *model.Plan) { p.Yes.Plan = "sha256:y" },
 		"the record bytes":    func(p *model.Plan) { p.Record.Data = []byte("another line") },
 		"the time of the yes": func(p *model.Plan) { p.Yes.At += 2 },
+		// what a names list lets a screen say, under one list and another
+		"the shown form":     func(p *model.Plan) { p.Sections[0].Shown = &model.Section{Title: "<name>", Lines: []string{"<name>"}} },
+		"another shown form": func(p *model.Plan) { p.Sections[0].Shown = &model.Section{Lines: []string{"x: <name>"}} },
 	} {
 		p := basePlan()
 		edit(&p)
@@ -116,5 +121,36 @@ func TestAPlanWithTextThatIsNotUTF8HasNoDigest(t *testing.T) {
 	p.Sections[0].Title = "\xff"
 	if got, err := apply.Digest(p); err == nil {
 		t.Errorf("Digest = %s, want an error", got)
+	}
+}
+
+// TestAShownFormLeavesTheRunAsItIs: a plan applied with a section's shown form
+// and without it journals the same intent, and writes the same bytes at the
+// same paths.
+//
+// Risk: what a run records tells which names list it ran under. Planted: the
+// digest takes the shown form in.
+func TestAShownFormLeavesTheRunAsItIs(t *testing.T) {
+	t.Parallel()
+	ran := func(shown *model.Section) (string, map[string]string) {
+		f := newFixture(t)
+		s := f.plan(edit{path: "rules/a.yaml", data: "status: retired\n"}).spec()
+		made := s.Plan
+		s.Plan = func(ctx context.Context) (model.Plan, error) {
+			p, err := made(ctx)
+			p.Sections = []model.Section{{Title: "what changes", Lines: []string{"a: retired"}, Shown: shown}}
+			return p, err
+		}
+		wantDone(t, f.run(s))
+		return string(f.runOf(runID).Extra), f.snapshot(fixturePaths()...)
+	}
+	none, files := ran(nil)
+	if none == "" || files["rules/a.yaml"] != "status: retired\n" {
+		t.Fatalf("the run kept %q and wrote %q", none, files)
+	}
+	for _, shown := range []*model.Section{{Title: "<name>", Lines: []string{"<name>"}}, {Lines: []string{"a: <name>"}}} {
+		if got, wrote := ran(shown); got != none || !maps.Equal(wrote, files) {
+			t.Errorf("shown as %+v the run kept %q and wrote %q; want %q and %q", *shown, got, wrote, none, files)
+		}
 	}
 }

@@ -117,7 +117,7 @@ type ledgerAsk[F, Q any, G interface{ Unchanged() bool }] struct {
 // file whole, so a file not in gragas's own form is refused; a request that
 // changes nothing writes nothing. A release gragas refuses is a *ledgerStop;
 // one that is not there is not ready.
-func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, la ledgerAsk[F, Q, G]) (ledgerRead[G], error) {
+func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, la ledgerAsk[F, Q, G], mask func(string) string) (ledgerRead[G], error) {
 	k, at, req := la.kind, la.at, la.req
 	var got G
 	var none ledgerRead[G]
@@ -133,11 +133,11 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	}
 	today := p.Clock.Now().UTC().Format("2006-01-02")
 	if err := k.fields(req, today); err != nil {
-		return none, fmt.Errorf("%s: %w", at.label, err)
+		return none, refusedAt(at.label, err, mask)
 	}
 	l, err := loadAtLock(ctx, p, at.start, at.pinFile, at.pask)
 	if hint, refused := copyHint(err); refused {
-		return none, &ledgerStop{msg: Reason(err), hint: hint, cause: err}
+		return none, &ledgerStop{msg: Reason(err), hint: hint, cause: err} // masked where it was loaded
 	}
 	if err != nil {
 		return none, err
@@ -149,7 +149,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	}
 	book, err := bookAtLock(ctx, p, l, at.pask)
 	if RefusedRelease(err) {
-		return none, &ledgerStop{msg: Reason(err), hint: lockedHint(err, l), cause: err}
+		return none, &ledgerStop{msg: saidSentence(Reason(err), mask), hint: saidSentence(lockedHint(err, l), mask), cause: err}
 	}
 	if err != nil {
 		return none, err
@@ -157,7 +157,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	r := ledgerFile{root: l.Root, file: path.Join(l.Folder, at.name)}
 	// a second record beside an old one would leave the old one's content behind
 	if old, there := oldRecord(p.Tree, l, at.name); there {
-		return none, fmt.Errorf("%s: %w", at.label, &unreadRecord{msg: unread(old), hint: carryOver(old, r.file)})
+		return none, fmt.Errorf("%s: %w", at.label, &unreadRecord{msg: saidSentence(unread(old), mask), hint: saidSentence(carryOver(old, r.file), mask)})
 	}
 	var have F
 	r.data, err = p.Tree.Read(l.Root, r.file)
@@ -173,32 +173,47 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 		return none, fmt.Errorf("read %s: %w", r.file, err)
 	}
 	if got, err = k.apply(have, req, book.Rules, today, who); err != nil {
-		return none, fmt.Errorf("%s: %w", at.label, err)
+		return none, refusedAt(at.label, err, mask)
 	}
 	if r.exists && !got.Unchanged() {
 		if err := k.inForm(r.file, r.data, have); err != nil {
-			return none, fmt.Errorf("%s: %w", at.label, err)
+			return none, refusedAt(at.label, err, mask)
 		}
 	}
 	return ledgerRead[G]{ledgerFile: r, got: got}, nil
+}
+
+// refusedAt is err under label, each word its refusals quote as mask has it.
+func refusedAt(label string, err error, mask func(string) string) error {
+	quotes, _ := apart(err)
+	for _, q := range quotes {
+		q.Mask(mask)
+	}
+	return fmt.Errorf("%s: %w", label, err)
 }
 
 // ledgerWrite is how a ledger command plans and writes what its request
 // makes of the file, G: the plan of a reading for the command named, the
 // bytes it writes the file whole with, and the closing words. A plan may
 // read more than the ledger (waive opens the plugins for their suppression),
-// so it takes the plan's context and may end it with an error.
+// so it takes the plan's context and may end it with an error. The names list
+// hides its names in what a screen shows of the plan, and in the closing words.
 type ledgerWrite[G any] struct {
-	plan    func(ctx context.Context, r ledgerRead[G], command string) (model.Plan, error)
+	plan    func(ctx context.Context, r ledgerRead[G], command string, mask func(string) string) (model.Plan, error)
 	render  func(G) ([]byte, error)
-	closing func(G) string
+	closing func(g G, say func(string) string) string
 }
 
 // ledgerChange is the change la asks of its ledger, as rw plans and writes
 // it: read once to find the root and the file, and again inside
-// the plan, so the plan is the file as it stands at the lock. A refusal of the request ends it before any plan.
+// the plan, so the plan is the file as it stands at the lock. A refusal of the request ends it before any plan,
+// and a names list that cannot be read before the request is looked at.
 func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, p port.Ports, ask model.ChangeAsk, la ledgerAsk[F, Q, G], rw ledgerWrite[G]) (*Change, *model.Refusal, error) {
-	first, err := readLedger(ctx, p, ask, la)
+	mask, err := planWords(p.Owned, la.at.pask.NamesFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	first, err := readLedger(ctx, p, ask, la, mask)
 	if r, refused, err := ledgerRefusal(err); refused || err != nil {
 		return nil, r, err
 	}
@@ -207,12 +222,12 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{first.file},
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			r, err := readLedger(ctx, p, ask, la)
+			r, err := readLedger(ctx, p, ask, la, mask)
 			if err != nil {
 				return model.Plan{}, err
 			}
 			cur = r
-			return rw.plan(ctx, r, ask.Command)
+			return rw.plan(ctx, r, ask.Command, mask)
 		},
 		Render: func(d model.Delta) ([]model.Target, error) {
 			if len(d.Changes) == 0 {
@@ -230,7 +245,7 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 		},
 	}
 	ch := NewChange(p, first.root, spec)
-	ch.closing = func() (string, string) { return rw.closing(cur.got), "" }
+	ch.closing = func() (string, string) { return rw.closing(cur.got, mask), "" }
 	return ch, nil, nil
 }
 

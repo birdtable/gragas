@@ -41,7 +41,7 @@ func (s *session) alreadyPinned() int {
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
 	old, built, err := coreapi.UnlockedPin(ctx, world, root, s.releases(true, ""), f.rulebook)
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
-		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint()}), false
+		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: true}), false
 	}
 	switch {
 	case errors.Is(err, coreapi.ErrNotReady):
@@ -138,7 +138,7 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// placed in the cache, then verified before any use, a mismatch being
 	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds}
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, NamesFile: s.p.Config.NamesFile}
 		form.Releases = s.releases(true, "")
 		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
@@ -195,7 +195,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	form := coreapi.ProjectInit{
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds,
+		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile,
 	}
 	// A list was cut at its commas, and an address with one in its login is told
 	// only as it was typed.
@@ -209,7 +209,8 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err := form.Check(world); err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	record, line, err := s.planLines(commandArgv(cmd, initProject, rulebookOnly(), fill))
+	argv := commandArgv(cmd, initProject, rulebookOnly(), fill)
+	record, line, err := s.planLines(argv)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
@@ -218,7 +219,8 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	// plan is refused by the line to apply, not followed
 	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
 		fill["content-hash"] = []string{form.ContentHash}
-		if record, line, err = s.planLines(commandArgv(cmd, initProject, rulebookOnly(), fill)); err != nil {
+		argv = commandArgv(cmd, initProject, rulebookOnly(), fill)
+		if record, line, err = s.planLines(argv); err != nil {
 			return s.usage(err.Error(), helpLine(cmd))
 		}
 		form.Releases = s.releases(true, line)
@@ -233,5 +235,5 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	s.sayProjectWiring(form.Wiring)
 	s.sayBlock(ctx, behind)
-	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, ask: s.canAsk()})
+	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()})
 }

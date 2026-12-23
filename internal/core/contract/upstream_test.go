@@ -19,7 +19,7 @@ const flat = `{"version":1,"tool":"lint","sets":[{"preset":"recommended","entrie
 // UpstreamNotReady naming both.
 func TestTheUpstreamReaderReadsOneFileAndRefusesTheRestWhole(t *testing.T) {
 	t.Parallel()
-	u, err := contract.ReadUpstream("lint", []byte(flat))
+	u, err := contract.ReadUpstream("lint", []byte(flat), contract.Schemas{})
 	if err != nil || len(u.Sets) != 1 || !slices.Equal(u.Observed, []string{"a", "b", "c"}) {
 		t.Fatalf("got %+v, %v", u, err)
 	}
@@ -42,11 +42,11 @@ func TestTheUpstreamReaderReadsOneFileAndRefusesTheRestWhole(t *testing.T) {
 		"a version 2 with none":        `{"version":2,"tool":"lint","sets":[],"observed":[]}`,
 		"not a slug":                   `{"version":1,"tool":"Lint","sets":[],"observed":[]}`,
 	} {
-		if _, err := contract.ReadUpstream("lint", []byte(doc)); err == nil {
+		if _, err := contract.ReadUpstream("lint", []byte(doc), contract.Schemas{}); err == nil {
 			t.Errorf("%s: read", name)
 		}
 	}
-	_, err = contract.ReadUpstream("lint", []byte(`{"version":3,"tool":"lint","sets":[],"observed":[]}`))
+	_, err = contract.ReadUpstream("lint", []byte(`{"version":3,"tool":"lint","sets":[],"observed":[]}`), contract.Schemas{})
 	var newer *contract.UpstreamNotReady
 	if !errors.As(err, &newer) || newer.Found != 3 || newer.Reads != 2 {
 		t.Fatalf("got %v", err)
@@ -63,7 +63,7 @@ func TestANewerVersionIsNotReadyWhateverElseTheFileHolds(t *testing.T) {
 		`{"version":3,"tool":"lint","sets":[],"observed":[{"key":"a"}]}`,
 		`{"version":4}`,
 	} {
-		_, err := contract.ReadUpstream("lint", []byte(doc))
+		_, err := contract.ReadUpstream("lint", []byte(doc), contract.Schemas{})
 		var newer *contract.UpstreamNotReady
 		if !errors.As(err, &newer) || newer.Reads != 2 || newer.Found < 3 {
 			t.Errorf("%s: got %v", doc, err)
@@ -82,7 +82,7 @@ func TestAWrittenUpstreamListIsReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := contract.ReadUpstream("lint", data)
+	got, err := contract.ReadUpstream("lint", data, contract.Schemas{})
 	in.Observed = []string{"a", "b"}
 	if err != nil || !reflect.DeepEqual(got, in) {
 		t.Fatalf("got %+v, %v, want %+v", got, err, in)
@@ -103,7 +103,7 @@ func TestAWrittenUpstreamListIsReadBack(t *testing.T) {
 func FuzzReadUpstream(f *testing.F) {
 	f.Add([]byte(flat))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		u, err := contract.ReadUpstream("lint", data)
+		u, err := contract.ReadUpstream("lint", data, contract.Schemas{})
 		if err != nil {
 			return
 		}
@@ -141,11 +141,11 @@ func TestTheUpstreamCapIsHeldAtItsBoundary(t *testing.T) {
 		return []byte(head + strings.Repeat("a", n-len(head)-2) + `"}`)
 	}
 	at, over := pad(contract.MaxUpstream), pad(contract.MaxUpstream+1)
-	_, err := contract.ReadUpstream("lint", at)
+	_, err := contract.ReadUpstream("lint", at, contract.Schemas{})
 	if err == nil || strings.Contains(err.Error(), "bytes") || strings.Contains(err.Error(), "over") {
 		t.Errorf("a file of %d bytes was held by the cap: %v", len(at), err)
 	}
-	if _, err := contract.ReadUpstream("lint", over); err == nil || !strings.Contains(err.Error(), "over") {
+	if _, err := contract.ReadUpstream("lint", over, contract.Schemas{}); err == nil || !strings.Contains(err.Error(), "over") {
 		t.Errorf("a file of %d bytes: got %v, want the cap's refusal", len(over), err)
 	}
 }

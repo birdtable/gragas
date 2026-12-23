@@ -100,7 +100,7 @@ func ParseHeldChecks(file string, data []byte) (model.HeldChecks, error) {
 		c.path(what, "wired.file", h.Wired.File)
 		switch kind := kindOfWired(h.Wired.File); {
 		case kind == wiredUnknown:
-			c.fail(what, "wired.file %s is not a package.json, a Taskfile, a lefthook file, a script in .husky or .githooks, or a workflow in the root's .github/workflows", h.Wired.File)
+			c.fail(what, "wired.file %s is not a package.json, a Taskfile, a lefthook file, a script in .husky or .githooks, or a workflow in the root's .github/workflows", plainWord(h.Wired.File))
 		case kind == wiredHook && h.Wired.Name != "":
 			c.fail(what, "has a wired.name, and a hook script holds no named entry: take it out")
 		case kind != wiredHook:

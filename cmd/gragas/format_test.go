@@ -91,17 +91,17 @@ func TestMainsSchemaPortChecksEveryValidExampleAndRejectsAnUnknownSchema(t *test
 	}
 	for _, kind := range kindNames() {
 		for i, d := range valid(t, kind) {
-			got, err := s.Check(kinds()[kind], d)
+			got, err := s.Check(kinds()[kind], d, nil)
 			if err != nil || len(got) != 0 {
 				t.Errorf("Check(%s) document %d = %v, %v, want none", kind, i, got, err)
 			}
 		}
 	}
 	// The guard can fail: a document the schema forbids is told, not passed.
-	if got, err := s.Check(kinds()["identity"], []byte(`{"format": 2}`)); err != nil || len(got) == 0 {
+	if got, err := s.Check(kinds()["identity"], []byte(`{"format": 2}`), nil); err != nil || len(got) == 0 {
 		t.Errorf("Check(identity, format 2) = %v, %v, want problems", got, err)
 	}
-	if got, err := s.Check("v4/identity.schema.json", []byte(`{}`)); err != nil || len(got) != 1 {
+	if got, err := s.Check("v4/identity.schema.json", []byte(`{}`), nil); err != nil || len(got) != 1 {
 		t.Errorf("Check of a schema that was not compiled = %v, %v, want one problem", got, err)
 	}
 }
@@ -180,12 +180,12 @@ func TestTheFakeSchemaPortCompilesTheSameNamesAsTheAssetsHold(t *testing.T) {
 	w.SeedSchemas(names...)
 	for _, kind := range kindNames() {
 		for _, d := range valid(t, kind) {
-			if got, err := ports.Schema.Check(kinds()[kind], d); err != nil || len(got) != 0 {
+			if got, err := ports.Schema.Check(kinds()[kind], d, nil); err != nil || len(got) != 0 {
 				t.Errorf("the fake Check(%s) = %v, %v, want none", kind, got, err)
 			}
 		}
 	}
-	if got, err := ports.Schema.Check("v4/identity.schema.json", []byte(`{}`)); err != nil || len(got) != 1 {
+	if got, err := ports.Schema.Check("v4/identity.schema.json", []byte(`{}`), nil); err != nil || len(got) != 1 {
 		t.Errorf("the fake Check of a schema that was not compiled = %v, %v, want one problem", got, err)
 	}
 }

@@ -16,12 +16,12 @@ type parses struct {
 	bytes, parsed int
 }
 
-func (p *parses) Check(name string, doc []byte) ([]model.Problem, error) {
+func (p *parses) Check(name string, doc []byte, say func(string) string) ([]model.Problem, error) {
 	p.bytes++
-	return p.Schema.Check(name, doc)
+	return p.Schema.Check(name, doc, say)
 }
 
-func (p *parses) CheckParsed(string, any) []model.Problem {
+func (p *parses) CheckParsed(string, any, func(string) string) []model.Problem {
 	p.parsed++
 	return nil
 }

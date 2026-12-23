@@ -12,11 +12,11 @@ import (
 // initPlan is what a project init writes for the release got, and its plan:
 // the files the release places, with the project's own settings merged in, the
 // pin and the state file, and the lock last, which holds each placed file by
-// its digest. own is what is at the files init
-// writes itself. A project init already set up is planned only for a placed
-// file that is gone, and otherwise for nothing. Either way the .gitignore of
-// the state file is written where it is missing. o says where the project is and
-// what a refusal of a placed file says to type after.
+// its digest. own is what is at the files init writes itself. A project init
+// already set up is planned only for a placed file that is gone, and otherwise
+// for nothing. Either way the .gitignore of the state file is written where it
+// is missing. o says where the project is, what a refusal of a placed file says
+// to type after and how it says a word.
 func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input) ([]model.Target, model.Plan, error) {
 	made, err := projectOwn(f, own)
 	if err != nil {
@@ -42,7 +42,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if files, err = o.into(ctx, files, locked); err != nil {
 		return nil, model.Plan{}, err
 	}
-	placed, inputs, err := placing(o.tree, o.root, "", files, locked, o.again)
+	placed, inputs, err := placing(o.tree, o.root, "", files, locked, placeWords{o.again, o.say})
 	if err != nil {
 		return nil, model.Plan{}, err
 	}

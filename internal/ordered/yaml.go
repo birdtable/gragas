@@ -62,10 +62,28 @@ type SyntaxError struct {
 // docWord is a word of the document that a Detail writes out as it was read.
 type docWord string
 
+// Apart is whether Said finds each word of the document Detail writes out: the
+// error was made of its parts, carries no text of the parser's, and each part is
+// a docWord or a number.
+func (e *SyntaxError) Apart() bool {
+	return e.format != "" && e.err == nil && !slices.ContainsFunc(e.args, func(a any) bool {
+		switch a.(type) {
+		case docWord, int:
+			return false
+		}
+		return true
+	})
+}
+
 // Said is Detail with say laid on each word of the document it writes out, as
-// the word was read. Detail itself where the error was not made of such parts.
+// the word was read. Where those words are not apart, say is asked of each word
+// of Detail: it is Detail itself where say changes none, and else no word of it
+// is said, only the line.
 func (e *SyntaxError) Said(say func(string) string) string {
-	if e.format == "" {
+	if !e.Apart() {
+		if changesAWord(e.Detail, say) {
+			return lineSaid.FindString(strings.TrimPrefix(e.Detail, "yaml: ")) + unsaid
+		}
 		return e.Detail
 	}
 	args := slices.Clone(e.args)
@@ -75,6 +93,27 @@ func (e *SyntaxError) Said(say func(string) string) string {
 		}
 	}
 	return fmt.Errorf(e.format, args...).Error()
+}
+
+// unsaid stands for a Detail that is not said.
+const unsaid = "what is wrong is not shown, since a word of it may be private"
+
+// lineSaid is the line a Detail starts with.
+var lineSaid = regexp.MustCompile(`^line [0-9]+: `)
+
+// changesAWord is whether say changes a word of text, with the quotes round it,
+// or the point, comma or colon after it, taken as part of it or not.
+func changesAWord(text string, say func(string) string) bool {
+	for _, gaps := range []string{" \t\r\n", " \t\r\n\"'`"} {
+		words := strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(gaps, r) })
+		for _, w := range words {
+			bare := strings.TrimRight(w, ".,:;")
+			if say(w) != w || bare != "" && say(bare) != bare {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (e *SyntaxError) Error() string { return ErrSyntax.Error() + ": " + e.Detail }
@@ -193,7 +232,7 @@ func (c *converter) convert(n *yaml.Node, depth int) (any, error) {
 		}
 		return c.convert(n.Content[0], depth+1)
 	default:
-		return nil, syntax("line %d: unknown node kind %d", n.Line, n.Kind)
+		return nil, syntax("line %d: unknown node kind %d", n.Line, int(n.Kind))
 	}
 }
 
@@ -224,7 +263,7 @@ func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 		}
 		ks, ok := k.(string)
 		if !ok {
-			return nil, syntax("line %d: a mapping key must be a string, got %s", kn.Line, keyShown(k))
+			return nil, syntax("line %d: a mapping key must be a string, got %s", kn.Line, docWord(keyShown(k)))
 		}
 		v, err := c.convert(vn, depth+1)
 		if err != nil {

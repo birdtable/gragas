@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas status` in a project hides a name on the private names list in what it answers: the pin's words, the tools and versions it found, the state file's reasons, its warnings, and what it says was not checked, the withdrawn list's refusal included. With a names list that cannot be read it answers nothing of the project and ends as not ready."
+time: 2026-12-23T02:30:00.000000000Z

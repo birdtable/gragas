@@ -81,7 +81,7 @@ func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, f initFlags,
 		if unknown == "" {
 			return kinds
 		}
-		s.say(unknown)
+		s.sayReport(unknown)
 	}
 }
 

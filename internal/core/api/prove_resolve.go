@@ -61,7 +61,7 @@ func provedFolder(tree port.Tree, root model.Root, m plugin.Tool) (model.Link, [
 		}
 		name, pin := word[:at], word[at+1:]
 		if err := proof.Confine(name); err != nil {
-			return model.Link{}, nil, fmt.Errorf("the install line pins %q: %w", name, err)
+			return model.Link{}, nil, fmt.Errorf("the install line pins \"%s\": %w", model.ShownApart(name), err)
 		}
 		got, err := packageVersion(tree, root, path.Join(link.Path, name))
 		if errors.Is(err, fs.ErrNotExist) {
@@ -71,7 +71,7 @@ func provedFolder(tree port.Tree, root model.Root, m plugin.Tool) (model.Link, [
 			return model.Link{}, nil, fmt.Errorf("read the version of %s below %s: %w", name, link.Path, err)
 		}
 		if got != pin {
-			return model.Link{}, nil, fmt.Errorf("%w: %s is pinned at %s and %s is below %s", errPinned, name, pin, plugin.Shown(got), link.Path)
+			return model.Link{}, nil, fmt.Errorf("%w: %s is pinned at %s and %s is below %s", errPinned, name, pin, model.ShownApart(got), link.Path)
 		}
 		found = append(found, name+"@"+got)
 	}
@@ -96,6 +96,10 @@ func packageVersion(tree port.Tree, root model.Root, dir string) (string, error)
 	}
 	v, err := canon.Decode(data)
 	if err != nil {
+		// canon's detail can quote a key of the file, so it is not said
+		if ce, ok := errors.AsType[*canon.Error](err); ok {
+			err = &canon.Error{Kind: ce.Kind, Offset: ce.Offset}
+		}
 		return "", fmt.Errorf("its package.json: %w", err)
 	}
 	o, ok := v.(canon.Object)

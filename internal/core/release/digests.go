@@ -54,8 +54,15 @@ func clip(s string) string {
 	for cut > 0 && s[cut]&0xC0 == 0x80 {
 		cut--
 	}
-	return s[:cut] + "..."
+	return s[:cut] + clipMark
 }
+
+// clipMark follows a word clip has cut.
+const clipMark = "..."
+
+// clipped is whether s can be a word clip has cut. How long it is says nothing:
+// a word of broken characters is cut shorter.
+func clipped(s string) bool { return strings.HasSuffix(s, clipMark) }
 
 // contractForm is whether c is a contract version, major.minor, each a whole
 // number written with no sign and no leading zero.

@@ -152,7 +152,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
-	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested)...), nested.Projects
+	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, rep.names.Mask)...), nested.Projects
 	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
 	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -233,7 +233,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, row)
 	}
 
-	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date)...)
+	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
@@ -249,11 +249,11 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, err
 	}
 	tools := found.states(rep.Book.Identity.Tested)
-	out, taken := stateChecks(ctx, p, l, stateRun{date, tools}, ask, out)
+	out, taken := stateChecks(ctx, p, l, stateRun{date, tools, rep.names}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, heldSeat(rep.Book, units, ask.Readers, ask.Tiers.holdsIn(repo)), rep.names, out)
-	out = wiringChecks(repo, l.Folder, ask.Tiers, out)
+	out = wiringChecks(repo, l.Folder, ask.Tiers, rep.names.Mask, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

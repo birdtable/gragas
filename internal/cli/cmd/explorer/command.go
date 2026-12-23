@@ -96,7 +96,7 @@ func run(s kit.Session, got model.ExplorerExport, err error) int {
 		s.Document(got)
 	}
 	if got.Word != model.Done {
-		return s.End(kit.Ending{Word: got.Word, What: got.Why, Next: got.Hint})
+		return s.End(kit.Ending{Word: got.Word, What: got.Why, Next: got.Hint, Prose: true})
 	}
 	said := fmt.Sprintf("%s written, %d removed", model.Plural(len(got.Written), "file"), len(got.Removed))
 	if got.Released {

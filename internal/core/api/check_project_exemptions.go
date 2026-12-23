@@ -21,14 +21,15 @@ func (s statFS) Stat(name string) (fs.FileInfo, error) {
 }
 
 // exemptionFindings holds the exemptions file to the book's active rules and
-// to today. No file is none; a file that cannot be read is a finding.
-func exemptionFindings(repo fs.FS, b model.Book, today string) []model.GateFinding {
+// to today. No file is none; a file that cannot be read is a finding. mask goes
+// over each word a finding quotes, before the word is escaped.
+func exemptionFindings(repo fs.FS, b model.Book, today string, mask func(string) string) []model.GateFinding {
 	data, err := fs.ReadFile(repo, project.ExemptionsFile)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil
 	case err != nil:
-		return []model.GateFinding{gateFinding(model.GateExemption, project.ExemptionsFile, project.ExemptionsFile, 0, project.ExemptionsFile+": cannot be read: "+err.Error(), "")}
+		return []model.GateFinding{gateFinding(model.GateExemption, project.ExemptionsFile, project.ExemptionsFile, 0, mask(project.ExemptionsFile+": cannot be read: "+err.Error()), "")}
 	}
 	active := map[string]bool{}
 	for _, r := range b.Rules {
@@ -38,6 +39,7 @@ func exemptionFindings(repo fs.FS, b model.Book, today string) []model.GateFindi
 	}
 	var out []model.GateFinding
 	for _, f := range project.CheckExemptions(data, active, today, statFS{repo}).Findings {
+		f.Mask(mask)
 		out = append(out, gateFinding(model.GateExemption, f.String(), f.Path, f.Line, f.Msg, ""))
 	}
 	return out

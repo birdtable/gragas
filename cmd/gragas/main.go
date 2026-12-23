@@ -429,7 +429,7 @@ func main() {
 	if noQuoting != nil {
 		steps = 0
 	}
-	report := func(msg string) { aside(os.Stderr, "gragas:", msg) }
+	report := func(msg string) { hiddenAside(os.Stderr, w.Owned, cfg.NamesFile, "gragas:", msg) }
 	w.Steps = tools(cfg, steps, report, w.Sandbox)
 	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
 	code := runTree(ctx, root.Process{
@@ -478,7 +478,7 @@ func runTree(ctx context.Context, p root.Process) int {
 	for _, s := range []port.Store{p.World.Store, p.ReadStore} {
 		if kept, ok := s.(io.Closer); ok {
 			if err := kept.Close(); err != nil {
-				aside(os.Stderr, "gragas: the loaded rulebook's folder was not removed:", err)
+				hiddenAside(os.Stderr, p.World.Owned, p.Config.NamesFile, "gragas: the loaded rulebook's folder was not removed:", err)
 			}
 		}
 	}
@@ -577,5 +577,13 @@ func historyFor(cfg config.Config) func(run string) (port.History, error) {
 			return nil, root.ErrNoGit
 		}
 		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts})
+	}
+}
+
+// hiddenAside is aside with each name of the list hidden, for the lines that
+// may quote a folder or an error of the machine's.
+func hiddenAside(w io.Writer, owned port.Owned, namesFile string, a ...any) {
+	for _, line := range coreapi.HideLines(owned, namesFile, []string{strings.TrimSuffix(fmt.Sprintln(a...), "\n")}) {
+		aside(w, line)
 	}
 }

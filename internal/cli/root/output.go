@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -25,6 +26,9 @@ type ending struct {
 	word             model.Word
 	what, next, said string
 	steps            []string
+	// prose says next is advice and no line to type, so the names mask hides
+	// the name in it and keeps it.
+	prose bool
 }
 
 // lines is what is typed next, one line a step.
@@ -46,6 +50,7 @@ func codeOf(w model.Word) int {
 // Under --json nothing is drawn: the document is the answer. Under --sarif it
 // is drawn on standard error, since the SARIF document holds no closing word.
 func (s *session) end(e ending, lead ...model.Block) int {
+	given := e
 	e = s.masked(e)
 	closing, err := model.NewClosing(e.word, e.what, e.lines()...)
 	// A word that refuses carries a line to type. A command that gave none
@@ -64,6 +69,7 @@ func (s *session) end(e ending, lead ...model.Block) int {
 	}
 	// Every screen follows the banner or the reading line, and the look keeps a
 	// blank line between that and what the screen says.
+	closing = s.screenClosing(given, closing)
 	screen, err := model.NewScreen(append(append([]model.Block{gap()}, lead...), closing)...)
 	if err != nil {
 		return s.die("the run could not draw its ending: %v. %s", err, e.what)
@@ -136,6 +142,7 @@ func (s *session) diag(label string, lines ...string) {
 	if s.p.Diagnostics == nil {
 		return
 	}
+	lines = coreapi.HideLines(s.p.World.Owned, s.p.Config.NamesFile, lines)
 	indent := strings.Repeat(" ", len(label))
 	for i, line := range lines {
 		if i == 0 {
@@ -183,16 +190,20 @@ func errorLines(err error) []string {
 // change records one line of what the run writes, or would write, and gives
 // the line a person reads in the gutter the plan uses. The line is also
 // handed to the run record when the run really writes.
-func (s *session) change(verb, path string) string {
+func (s *session) change(verb, path string) string { return s.changeShown(verb, path, path) }
+
+// changeShown is change where the answer says path as shown, and the run
+// record holds it as it is.
+func (s *session) changeShown(verb, path, shown string) string {
 	line := verb + " " + path
-	s.changes = append(s.changes, line)
+	s.changes = append(s.changes, verb+" "+shown)
 	col := len("quarantine") + 1
 	if !s.applied {
 		verb, col = "would "+verb, len("would quarantine")+1
 	} else {
 		s.rec.change(line)
 	}
-	return verb + strings.Repeat(" ", max(col-len(verb), 1)) + path
+	return verb + strings.Repeat(" ", max(col-len(verb), 1)) + shown
 }
 
 // gap is the blank line the look keeps between the line that says what was

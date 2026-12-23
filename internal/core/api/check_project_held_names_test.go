@@ -1,6 +1,8 @@
 package coreapi_test
 
 import (
+	"errors"
+	"fmt"
 	"path"
 	"strings"
 	"testing"
@@ -50,6 +52,72 @@ func hidesTheWords(t *testing.T, where string, want int, rows []model.HeldRow) {
 	}
 }
 
+// TestAReasonIsNotToldOfARowWhoseFileHoldsAListedName: the reason names no
+// file, so the row's file alone is what hides it. Planted failure: the reason
+// is asked without the entry's file.
+func TestAReasonIsNotToldOfARowWhoseFileHoldsAListedName(t *testing.T) {
+	t.Parallel()
+	entry := `{"format":1,"checks":[{"rule":"go.errors.9","command":"make x","wired":{"file":"` + madeUpName + `/.husky/pre-commit"}}]}`
+	w, l := projectOf(t, goRules(rule("go.errors.2", "active", "vet", "unread")), map[string]string{checksFile: jsonLine(entry)}, "go")
+	w.SeedOutside("/names", madeUpHash())
+	names := coreapi.ProjectNames{Checks: checksFile}
+	var err error
+	if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(names)); err != nil {
+		t.Fatalf("the checks file was refused: %v", err)
+	}
+	a := asked()
+	a.Files = names
+	got, err := checkIn(t, w, l, a)
+	if err != nil || len(got.ProjectChecks) != 1 {
+		t.Fatalf("check = %+v, %v; want the one row", got.ProjectChecks, err)
+	}
+	const notShown = "the reason is not shown, since it would repeat a name of the names list or a login"
+	if why := got.ProjectChecks[0].Why; why != notShown {
+		t.Errorf("why = %q, want it not shown", why)
+	}
+}
+
+// TestAnOwnCheckRowShowsNoWordThatMayHoldALogin: a row's command, file and
+// name are each told by their place alone where they may hold a login. Risk: a
+// row shows in clear the login its reason is hidden for. Planted failure: one
+// of the three shown as it was read.
+func TestAnOwnCheckRowShowsNoWordThatMayHoldALogin(t *testing.T) {
+	t.Parallel()
+	const login, notShown = "madeupsecret", "(not shown: it may hold a login)"
+	entry := func(command, file, name string) string {
+		return `{"rule":"go.errors.2","command":"` + command + `","wired":{"file":"` + file + `","name":"` + name + `"}}`
+	}
+	doc := jsonLine(`{"format":1,"checks":[` + strings.Join([]string{
+		entry("make --token="+login, "lefthook.yml", "errors"),
+		entry("make errors", "--token="+login+"/lefthook.yml", "errors"),
+		entry("make errors", "lefthook.yml", "--token="+login),
+		`{"rule":"--token=` + login + `","command":"make errors","wired":{"file":"lefthook.yml","name":"errors"}}`,
+	}, ",") + `]}`)
+	w, l := projectOf(t, goRules(rule("go.errors.2", "active", "vet", "unread")), map[string]string{checksFile: doc, "lefthook.yml": "{}\n"}, "go")
+	names := coreapi.ProjectNames{Checks: checksFile}
+	var err error
+	if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(names)); err != nil {
+		t.Fatalf("the checks file was refused: %v", err)
+	}
+	a := asked()
+	a.Files = names
+	got, err := checkIn(t, w, l, a)
+	if err != nil || len(got.ProjectChecks) != 4 {
+		t.Fatalf("check = %+v, %v; want the four rows", got.ProjectChecks, err)
+	}
+	for i, r := range got.ProjectChecks {
+		if said := r.Rule + r.Command + r.File + r.Name + r.Why; strings.Contains(said, login) {
+			t.Errorf("row %d = %+v, want no login", i, r)
+		}
+		if word := []string{r.Command, r.File, r.Name, r.Rule}[i]; word != notShown {
+			t.Errorf("row %d word = %q, want %q", i, word, notShown)
+		}
+	}
+	if said := fmt.Sprint(got.Findings, got.NotChecked); strings.Contains(said, login) {
+		t.Errorf("findings and not checked = %s, want no login", said)
+	}
+}
+
 // TestCheckHidesAListedNameOfTheChecksFile: what check says of an entry, in a
 // row and in a finding, holds no name of the list. Risk: the checks file puts a
 // listed name in the report behind a character that joins it to its escape.
@@ -78,7 +146,8 @@ func TestCheckHidesAListedNameOfTheChecksFile(t *testing.T) {
 }
 
 // TestStatusAndExplainHideAListedNameOfTheChecksFile: and so with the rows
-// status and explain say. Planted failure: one of them is handed no list.
+// status and explain say. With a list that cannot be read both end. Planted failure: one of them is handed no
+// list.
 func TestStatusAndExplainHideAListedNameOfTheChecksFile(t *testing.T) {
 	t.Parallel()
 	e := explainWorld(t, map[string]string{checksFile: heldWords(untooled), ".husky/pre-commit": "echo\n", "lefthook.yml": "{}\n"})
@@ -91,29 +160,21 @@ func TestStatusAndExplainHideAListedNameOfTheChecksFile(t *testing.T) {
 	}
 	hidesTheWords(t, "explain", 4, got.Says.ProjectChecks)
 
-	statusRows := func() []model.HeldRow {
-		t.Helper()
-		status, err := coreapi.StatusAt(t.Context(), e.Ports(), path.Join(string(e.root)), ".gragas/pin.json",
+	status := func() (model.ProjectStatus, error) {
+		return coreapi.StatusAt(t.Context(), e.Ports(), path.Join(string(e.root)), ".gragas/pin.json",
 			coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Releases: e.ask.Releases, Contracts: e.Ports().Schema, NamesFile: "/names"})
-		if err != nil {
-			t.Fatalf("status: %v", err)
-		}
-		return status.ProjectChecks
 	}
-	hidesTheWords(t, "status", 5, statusRows())
+	said, err := status()
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	hidesTheWords(t, "status", 5, said.ProjectChecks)
 
 	e.SeedOutside("/names", "re:(\n")
-	got, err = e.explain(t, "", untooled)
-	if err != nil || got.Says == nil || len(got.Says.ProjectChecks) != 4 {
-		t.Fatalf("with a list that cannot be read, explain = %+v, %v", got, err)
+	if got, err = e.explain(t, "", untooled); !errors.Is(err, coreapi.ErrNotReady) || got.Says != nil || strings.Contains(err.Error(), madeUpName) {
+		t.Fatalf("with a list that cannot be read, explain = %+v, %v, want not ready", got, err)
 	}
-	unread := statusRows()
-	if len(unread) != 5 {
-		t.Fatalf("with a list that cannot be read, status rows = %q", unread)
-	}
-	for _, r := range append(unread, got.Says.ProjectChecks...) {
-		if said := r.Rule + r.Command + r.File + r.Name + r.Why; strings.Contains(said, madeUpName) {
-			t.Errorf("with a list that cannot be read, row = %q", said)
-		}
+	if said, err = status(); !errors.Is(err, coreapi.ErrNotReady) || said.ProjectChecks != nil || strings.Contains(err.Error(), madeUpName) {
+		t.Fatalf("with a list that cannot be read, status = %+v, %v, want not ready", said, err)
 	}
 }

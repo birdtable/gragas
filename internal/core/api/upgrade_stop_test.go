@@ -53,7 +53,7 @@ func TestAnUpgradeStopsWhereThereIsNothingToMoveForward(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := upgradable(tc.pin, tc.lock, ".gragas/lock.json", tc.given)
+			err := upgradable(tc.pin, tc.lock, ".gragas/lock.json", tc.given, nil)
 			stop, isStop := errors.AsType[*upgradeStop](err)
 			if errors.Is(err, errNoLock) != tc.noLock {
 				t.Errorf("got %v, which says of a missing lock %v, want %v", err, !tc.noLock, tc.noLock)
@@ -167,5 +167,26 @@ func TestAnUpgradeFromAnSSHSourceThatIsNotListedSaysTheWayRound(t *testing.T) {
 				t.Errorf("the way round is %q, want the upgrade run again", stop.hint)
 			}
 		})
+	}
+}
+
+// TestARefusedStopSaysNoLoginFromBeneath: the plan under the lock hands a
+// refused stop on whole, so the refusal its cause holds is said as the stop is.
+// Risk: the command takes an adapter's own words from under the masked stop.
+func TestARefusedStopSaysNoLoginFromBeneath(t *testing.T) {
+	t.Parallel()
+	beneath, err := model.NewRefusal(model.Refused, "https://bob:zq@example.com/book.git is refused", nil, "mend it")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cause := refusedListing{beneath}
+	stop := refusedOver(cause, "mend it", "the release is refused")
+	got := upgradePlanError(saidStop(nil, "", nil, stop))
+	ref, ok := AsRefusal(got)
+	if _, held := errors.AsType[refusedListing](got); !ok || !held {
+		t.Fatalf("%v, want the stop, with the refusal beneath", got)
+	}
+	if strings.Contains(ref.Observed(), "bob:zq") {
+		t.Errorf("says %q", ref.Observed())
 	}
 }

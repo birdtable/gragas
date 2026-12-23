@@ -67,7 +67,7 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 				out.Refused = append(out.Refused, finding(dir, 0, "%s is a YAML pin, which gragas does not read", old))
 			}
 		default:
-			out.Refused = append(out.Refused, finding(dir, 0, "%s", refusedPin(pin, err)))
+			out.Refused = append(out.Refused, finding(dir, 0, "%s", pinRefusal{pin, err}))
 		}
 	}
 	return out
@@ -111,10 +111,27 @@ func (e *InNested) Error() string {
 	return said + also.String()
 }
 
-// refusedPin says why the pin at file, refused with err, makes no project.
-func refusedPin(file string, err error) string {
-	if e, ok := errors.AsType[*PinError](err); ok {
+// pinRefusal is why the pin at file, refused with err, makes no project.
+type pinRefusal struct {
+	file string
+	err  error
+}
+
+func (r pinRefusal) String() string {
+	if e, ok := errors.AsType[*PinError](r.err); ok {
 		return e.Error()
 	}
-	return fmt.Sprintf("%s cannot be read, and a link is not followed: %v", file, err)
+	return fmt.Sprintf("%s cannot be read, and a link is not followed: %v", r.file, r.err)
+}
+
+// masked says the refusal with mask over the words a PinError quotes, each
+// before it is escaped, and over the pin's own path.
+func (r pinRefusal) masked(mask func(string) string) any {
+	if e, ok := errors.AsType[*PinError](r.err); ok {
+		f := e.Finding
+		f.Mask(mask)
+		f.Path = mask(f.Path)
+		return f.String()
+	}
+	return fmt.Sprintf("%s cannot be read, and a link is not followed: %s", mask(r.file), mask(r.err.Error()))
 }

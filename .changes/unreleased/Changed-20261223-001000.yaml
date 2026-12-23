@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas fetch` hides a listed name, and a value that reads as holding a login, in what it answers and refuses; `gragas init` does so in what it says of a withdrawn list."
+time: 2026-12-23T00:10:00.000000000Z

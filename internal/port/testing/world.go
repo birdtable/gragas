@@ -171,6 +171,24 @@ type tree struct {
 	// names are the files with more than one name, by hard links: each
 	// name to the one set of names its file has, which ReadWithin of SoleName refuses.
 	names map[string]map[string]bool
+	// gone is whether RemoveRoot took the folder away.
+	gone bool
+}
+
+// RemoveRoot takes root's folder away with all in it, as a folder deleted
+// while the Tree holds it open: Tree.List and Tree.FS of it are errors from
+// then on, as host/fs answers. The fake holds no empty folder, so a root that
+// only lost its files is there still, and empty.
+func (w *World) RemoveRoot(root model.Root) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if t := w.roots[root]; t != nil {
+		t.gone = true
+		clear(t.files)
+		clear(t.links)
+		clear(t.names)
+		clear(t.exec)
+	}
 }
 
 // Seed makes dir a root holding files, by slash path relative to it, and

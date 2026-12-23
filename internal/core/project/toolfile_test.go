@@ -63,7 +63,7 @@ func TestCountToolFileRefusesWhatItCannotCount(t *testing.T) {
 		how        plugin.ToolBaseline
 		data, says string
 	}{
-		"a json key written twice": {byRule(), `{"a.js":{"r":{"count":1}},"a.js":{"r":{"count":9}}}`, "a.js"},
+		"a json key written twice": {byRule(), `{"a.js":{"r":{"count":1}},"a.js":{"r":{"count":9}}}`, "duplicate key at byte"},
 		"a yaml key written twice": {listed(), "parameters:\n  ignoreErrors: []\n  ignoreErrors:\n    - a\n    - b\n", "ignoreErrors"},
 		"a yaml alias":             {listed(), "x: &e\n  - a\nparameters:\n  ignoreErrors: *e\n", "line"},
 		"yaml as json":             {byRule(), "a.js:\n  r:\n    count: 1\n", "read as json"},

@@ -41,7 +41,7 @@ func TestProjectFileSchemasTakeTheGoldens(t *testing.T) {
 	for _, kind := range []string{"lock", "state", "manifest", "waivers", "baselines"} {
 		for _, name := range []string{"full.json", "least.json"} {
 			doc := goldenJSON(t, kind, name)
-			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc)); err != nil || len(probs) != 0 {
+			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
 				t.Errorf("the %s schema refuses its golden %s: %v, %v", kind, name, probs, err)
 			}
 		}
@@ -55,7 +55,7 @@ func TestProjectFileSchemasTakeTheGoldens(t *testing.T) {
 func TestTheStateSchemaTakesAKeptArchive(t *testing.T) {
 	t.Parallel()
 	doc := `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "https://example.com/next.git", "date": "2026-11-10"}}]}`
-	if probs, err := projectSchema(t).Check("v1/state.schema.json", []byte(doc)); err != nil || len(probs) != 0 {
+	if probs, err := projectSchema(t).Check("v1/state.schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
 		t.Errorf("the state schema refuses a list that keeps its archive: %v, %v", probs, err)
 	}
 }
@@ -73,7 +73,7 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 	for _, p := range []string{"clean", "weakened"} {
 		for file, kind := range files {
 			doc := fileJSON(t, filepath.Join("..", "assets", "fixture", "projects", p, file))
-			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc)); err != nil || len(probs) != 0 {
+			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
 				t.Errorf("the %s schema refuses %s/%s: %v, %v", kind, p, file, probs, err)
 			}
 		}
@@ -108,7 +108,7 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 		{"baselines", "a negative count", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"count": 3`, `"count": -1`, 1) + `]}`},
 		{"baselines", "a bad zero-by", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"2027-01-01"`, `"2027-1-1"`, 1) + `]}`},
 	} {
-		if probs, err := s.Check("v1/"+c.kind+".schema.json", []byte(c.doc)); err != nil || len(probs) == 0 {
+		if probs, err := s.Check("v1/"+c.kind+".schema.json", []byte(c.doc), nil); err != nil || len(probs) == 0 {
 			t.Errorf("the %s schema takes a file with %s: %s (%v)", c.kind, c.why, c.doc, err)
 		}
 	}

@@ -40,7 +40,7 @@ type docsAcceptance struct {
 	before  model.Digest
 	base    string
 	profile string
-	// shown is the profile as the plan may say it.
+	// shown is the profile as a screen may say it.
 	shown  string
 	fields []string
 }
@@ -76,13 +76,7 @@ func DocsAccept(ctx context.Context, p port.Ports, ask model.ChangeAsk, req mode
 			if data, err = made.manifest(who, at); err != nil {
 				return model.Plan{}, err
 			}
-			return model.Plan{
-				Command: ask.Command,
-				Delta: model.Delta{Changes: []model.Change{{Entity: "profile:" + made.shown, Field: "accepted omissions",
-					After: strings.Join(made.fields, ", ")}}},
-				Yes:      &model.Yes{Who: who, At: at, Command: ask.Command},
-				Sections: []model.Section{{Title: "left out by the profile " + made.shown, Lines: made.fields}},
-			}, nil
+			return made.plan(ask.Command, who, at), nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) {
 			return []model.Target{{Path: manifest, Before: cur.before, Data: data}}, nil
@@ -146,6 +140,19 @@ func readAcceptance(ctx context.Context, p port.Ports, ask docsAsk) (docsAccepta
 		return none, nothingToAccept{}
 	}
 	return got, nil
+}
+
+// plan is the plan of the yes of who at the time at, given to command. It is
+// made of the true profile, and the names list has its say in what is shown.
+func (a docsAcceptance) plan(command, who string, at int64) model.Plan {
+	const title = "left out by the profile "
+	return model.Plan{
+		Command: command,
+		Delta: model.Delta{Changes: []model.Change{{Entity: "profile:" + a.profile, Field: "accepted omissions",
+			After: strings.Join(a.fields, ", ")}}},
+		Yes:      &model.Yes{Who: who, At: at, Command: command},
+		Sections: []model.Section{{Title: title + a.profile, Lines: a.fields, Shown: &model.Section{Title: title + a.shown}}},
+	}
 }
 
 // belowHistory is folder as a path below root, the root that holds the

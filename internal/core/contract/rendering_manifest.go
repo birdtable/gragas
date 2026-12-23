@@ -18,7 +18,7 @@ func ReadRenderingManifest(data []byte, s Schemas) (model.RenderingManifest, err
 	if err != nil {
 		return model.RenderingManifest{}, err
 	}
-	if err := strict(RenderingManifest, obj, &doc); err != nil {
+	if err := strict(RenderingManifest, obj, &doc, s.say); err != nil {
 		return model.RenderingManifest{}, err
 	}
 	m := model.RenderingManifest{

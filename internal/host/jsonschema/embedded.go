@@ -57,6 +57,6 @@ func Embedded(a port.Assets, roots ...string) port.Schema {
 // broken is a Schema whose schemas did not compile.
 type broken struct{ err error }
 
-func (b broken) Check(name string, _ []byte) ([]model.Problem, error) {
+func (b broken) Check(name string, _ []byte, _ func(string) string) ([]model.Problem, error) {
 	return nil, fmt.Errorf("check against %s: %w", name, b.err)
 }

@@ -47,7 +47,7 @@ type Records interface {
 	JournalRecover(ctx context.Context) (model.Recovery, error)
 	// TableRewrite plans the canonical form of the rulebook's table files, for
 	// validate. It writes nothing.
-	TableRewrite(ctx context.Context) (model.TableRewrite, error)
+	TableRewrite(ctx context.Context) (plan model.TableRewrite, printed []string, err error)
 	// RewriteTables writes that plan, under the folder's lock and the run
 	// record of the run.
 	RewriteTables(ctx context.Context, plan model.TableRewrite) error

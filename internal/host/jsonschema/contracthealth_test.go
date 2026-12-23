@@ -46,7 +46,7 @@ func TestAHealthNumberHasAValueOrAReason(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := s.Check("v2/entity-health.schema.json", healthDoc(tc.third))
+			got, err := s.Check("v2/entity-health.schema.json", healthDoc(tc.third), nil)
 			if err != nil {
 				t.Fatal(err)
 			}

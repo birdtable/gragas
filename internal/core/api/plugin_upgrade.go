@@ -37,9 +37,13 @@ import (
 // version in the lock or the source that is not semver (02.0.0) are refused,
 // each with the line to type.
 func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
+	mask, err := planWords(p.Owned, ask.NamesFile)
+	if err != nil {
+		return nil, nil, err
+	}
 	name, version, named := strings.Cut(ref, "@")
 	if !pluginbundle.NameFormed(name) || (named && !pluginbundle.VersionShaped(version)) {
-		r, err := model.NewRefusal(model.Usage, fmt.Sprintf("%s is not <name> or <name>@<version> of a plugin", modelplugin.Shown(ref)), nil, "gragas plugin upgrade <source> <name>[@<version>]")
+		r, err := model.NewRefusal(model.Usage, fmt.Sprintf("%s is not <name> or <name>@<version> of a plugin", modelplugin.Shown(saidBy("@", ref, mask))), nil, "gragas plugin upgrade <source> <name>[@<version>]")
 		if err != nil {
 			return nil, nil, fmt.Errorf("make the refusal: %w", err)
 		}
@@ -47,15 +51,15 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 	}
 	add, err := upgradeAddAsk(p, source, name, version, ask)
 	if err != nil {
-		if r, ok := upgradeRefusal(err, source, model.PluginRef{Name: name, Version: version}, ask.Line); ok {
+		err = maskedRefusal(p.Owned, ask.NamesFile, err)
+		if r, ok := upgradeRefusal(err, source, model.PluginRef{Name: name, Version: version}, ask.Line, mask); ok {
 			return nil, &r, nil
 		}
 		return nil, nil, err
 	}
-	version = add.Ref.Version
 	first, err := pluginUpgradePlan(p, add, named)
 	if err != nil {
-		if r, ok := upgradeRefusal(err, source, add.Ref, ask.Line); ok {
+		if r, ok := upgradeRefusal(err, source, add.Ref, ask.Line, mask); ok {
 			return nil, &r, nil
 		}
 		return nil, nil, err
@@ -65,7 +69,6 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 	for _, t := range first.Targets {
 		paths = append(paths, t.Path)
 	}
-	shown := name + "@" + version
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
 		Scope: paths,
@@ -75,11 +78,11 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 				return model.Plan{}, err
 			}
 			cur = u
-			lines, err := upgradeLines(u)
+			section, err := pluginSection(add.Ref, mask, func(say func(string) string) ([]string, error) { return upgradeLines(u, say) })
 			if err != nil {
 				return model.Plan{}, err
 			}
-			return model.Plan{Command: ask.Command, Delta: u.Delta, Sections: []model.Section{{Title: "Plugin " + shown, Lines: lines}}, Inputs: u.Inputs}, nil
+			return model.Plan{Command: ask.Command, Delta: u.Delta, Sections: []model.Section{section}, Inputs: u.Inputs}, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.Targets, nil },
 	}
@@ -90,7 +93,7 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 		}
 		// Trust is not asked: the words say what this upgrade did, and a
 		// digest approved before stays approved
-		return shown + " is installed and not approved by this upgrade", "gragas plugin approve " + shown
+		return upgradeClosing(add.Ref, mask)
 	}
 	return c, nil, nil
 }
@@ -124,15 +127,21 @@ func upgradeAddAsk(p port.Ports, source, name, version string, ask model.ChangeA
 
 // pluginUpgradePlan reads what plugins.PlanUpgrade decides on, the lock, the
 // new version's folder and the old version's files, through the Tree port,
-// and decides.
+// and decides. Its refusals are masked.
 func pluginUpgradePlan(p port.Ports, add PluginAddAsk, named bool) (plugins.UpgradePlan, error) {
+	plan, err := readUpgradePlan(p, add, named)
+	return plan, maskedRefusal(p.Owned, add.Ask.NamesFile, err)
+}
+
+// readUpgradePlan is pluginUpgradePlan, its refusals as they are.
+func readUpgradePlan(p port.Ports, add PluginAddAsk, named bool) (plugins.UpgradePlan, error) {
 	in, err := pluginAddInput(p, add)
 	if err != nil {
 		return plugins.UpgradePlan{}, err
 	}
 	old, err := plugins.UpgradeFrom(in.LockFile, add.Ref.Name, add.Ref.Version)
 	if err != nil {
-		return plugins.UpgradePlan{}, fmt.Errorf("find the plugin to upgrade from: %w", err)
+		return plugins.UpgradePlan{}, &pluginbundle.During{Step: "find the plugin to upgrade from", Err: err}
 	}
 	if in.Held, err = heldKind(p, add.Ask.Root, in, old); err != nil {
 		return plugins.UpgradePlan{}, err
@@ -150,7 +159,7 @@ func pluginUpgradePlan(p port.Ports, add PluginAddAsk, named bool) (plugins.Upgr
 	}
 	plan, err := plugins.PlanUpgrade(up)
 	if err != nil {
-		return plugins.UpgradePlan{}, fmt.Errorf("plan the upgrade: %w", err)
+		return plugins.UpgradePlan{}, &pluginbundle.During{Step: "plan the upgrade", Err: err}
 	}
 	return plan, nil
 }
@@ -193,14 +202,14 @@ func newestIn(p port.Ports, src model.Root, source, name string) (string, error)
 // lock does not hold, an older version not named, an installed bundle that is
 // not what its lock entry pins, and a version, in the lock or the source, that
 // is not semver. Any other error is not one.
-func upgradeRefusal(err error, source string, ref model.PluginRef, line func([]string) (string, error)) (model.Refusal, bool) {
+func upgradeRefusal(err error, source string, ref model.PluginRef, line func([]string) (string, error), say func(string) string) (model.Refusal, bool) {
 	var hint string
 	switch {
 	case errors.Is(err, port.ErrNotInstalled):
 		// source is the host's own spelling, joined here as text and never
 		// cleaned as a slash path, and quoted with the rest of the argv by the
 		// command tree's line maker so the line pastes as typed
-		hint = addHint(line, source+"/"+ref.Name+"/"+ref.Version)
+		hint = addHint(line, source+"/"+ref.Name+"/"+ref.Version, say)
 	case errors.Is(err, plugins.ErrNotPinned), errors.Is(err, plugins.ErrOlder), errors.Is(err, plugins.ErrNotSemver), errors.Is(err, plugins.ErrOtherKind):
 		// the refusal says what to do (name the version, for an older one or
 		// one not semver), and the next line is no step back to paste
@@ -215,12 +224,21 @@ func upgradeRefusal(err error, source string, ref model.PluginRef, line func([]s
 // addHint is the line that adds the plugin at word, made over the whole argv by
 // line, or in words when there is no line maker, the path may not be shown
 // (model.SecretFault) or the maker refuses a word (a path no line can carry).
-// The path is data and is not in the words.
-func addHint(line func([]string) (string, error), word string) string {
+// The path is data and is not in the words. A line that holds a listed name is
+// not given, for a person would paste the mask, and the words say so.
+func addHint(line func([]string) (string, error), word string, say func(string) string) string {
+	const folder = "gragas plugin add <folder>, the folder of the plugin: its path holds "
+	const listed = folder + "a name on the names list, so the line is not given"
+	if saidBy("/", word, say) != word {
+		return listed
+	}
 	if line != nil && model.SecretFault(word) == "" {
 		if l, err := line([]string{"gragas", "plugin", "add", word}); err == nil && l != "" {
+			if say(l) != l {
+				return listed
+			}
 			return l
 		}
 	}
-	return "gragas plugin add <folder>, the folder of the plugin: its path holds a character no line to paste can carry"
+	return folder + "a character no line to paste can carry"
 }

@@ -27,8 +27,23 @@ import (
 // pinned release into the releases cache when a rule's id is asked and the cache
 // has no copy (readForRule); it writes nothing else. A rule that is not there
 // and a path outside the project are an *UnknownRule; a path no part covers is
-// an answer with no rules.
+// an answer with no rules. Its words, and those of its error, are those the
+// names list lets be shown; a list that cannot be read is the error before
+// anything asked is judged.
 func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (model.ProjectExplained, error) {
+	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
+	if err != nil {
+		return model.ProjectExplained{}, err
+	}
+	out, err := explainedProject(ctx, p, start, pinFile, asked, listedAsk{ask, names})
+	if err != nil {
+		return model.ProjectExplained{}, maskedOut(err, names)
+	}
+	return maskedExplained(out, names), nil
+}
+
+// explainedProject is ExplainProject before its words are masked.
+func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask listedAsk) (model.ProjectExplained, error) {
 	if err := noAddress(asked...); err != nil {
 		return model.ProjectExplained{}, err
 	}
@@ -211,7 +226,8 @@ func (r *projectRead) nestedAt(rel string, isDir bool) error {
 	if len(n.Projects) == 0 {
 		if len(n.Refused) > 0 {
 			last := n.Refused[len(n.Refused)-1]
-			r.noProject = last.Path + ": " + last.Msg + "; it is no project of its own, so this project's pin answers"
+			last.Mask(r.names.Mask) // its words, before the escape
+			r.noProject = r.names.Mask(last.Path) + ": " + last.Msg + "; it is no project of its own, so this project's pin answers"
 		}
 		return nil
 	}
@@ -247,52 +263,20 @@ func typedBelow(folder, rel string, isDir bool) string {
 
 // ToolsProject is the tools of the project around start against the release
 // its lock names: each tool the release binds, the config files it reads, and
-// each entry's observation, the entries no rule explains among them.
+// each entry's observation, the entries no rule explains among them. Its words
+// and those of its error are those the names list lets be shown.
 func ToolsProject(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectTools, error) {
-	r, err := readProject(ctx, p, start, pinFile, ask)
+	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
 	if err != nil {
 		return model.ProjectTools{}, err
+	}
+	r, err := readProject(ctx, p, start, pinFile, listedAsk{ask, names})
+	if err != nil {
+		return model.ProjectTools{}, maskedOut(err, names)
 	}
 	out := model.ProjectTools{Release: r.l.Pin.Version, Tools: []model.ProjectTool{}}
 	for _, tool := range r.toolsOf() {
 		out.Tools = append(out.Tools, r.toolRow(ctx, tool))
 	}
-	return out, nil
-}
-
-// ProjectExplainDoc is a project's explain as the document under --json.
-type ProjectExplainDoc struct {
-	Schema   int    `json:"schema"`
-	Contract string `json:"contract"`
-	Command  string `json:"command"`
-	Word     string `json:"word"`
-	model.ProjectExplained
-}
-
-// ProjectExplainDocument is e as the document.
-func ProjectExplainDocument(e model.ProjectExplained) ProjectExplainDoc {
-	if e.Observations == nil {
-		e.Observations = []model.ObservedEntry{}
-	}
-	if e.Rules == nil {
-		e.Rules = []model.PathRule{}
-	}
-	return ProjectExplainDoc{Schema: ExplainProjectSchema, Contract: model.ContractVersion, Command: "explain", Word: string(model.Done), ProjectExplained: e}
-}
-
-// ProjectToolsDoc is a project's tools as the document under --json.
-type ProjectToolsDoc struct {
-	Schema   int    `json:"schema"`
-	Contract string `json:"contract"`
-	Command  string `json:"command"`
-	Word     string `json:"word"`
-	model.ProjectTools
-}
-
-// ProjectToolsDocument is t as the document.
-func ProjectToolsDocument(t model.ProjectTools) ProjectToolsDoc {
-	if t.Tools == nil {
-		t.Tools = []model.ProjectTool{}
-	}
-	return ProjectToolsDoc{Schema: ToolsProjectSchema, Contract: model.ContractVersion, Command: "tools", Word: string(model.Done), ProjectTools: t}
+	return maskedTools(out, names), nil
 }

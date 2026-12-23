@@ -214,3 +214,26 @@ func TestCheckInARulebookHidesAListedNameInWhatIsNotAvailable(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckInARulebookSaysTheListDidNotRunWithNoRulebook: with no rulebook in
+// the working folder, a list that is not there is a notice, as with one.
+//
+// Risk: the names check is off and nothing says so.
+func TestCheckInARulebookSaysTheListDidNotRunWithNoRulebook(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedSchemas(allSchemas()...)
+	w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
+	none := map[string]string{"go.mod": "module example\n"}
+	root := w.Seed(checkRepoRoot, none)
+	w.SeedRepo(root, checkRepo(checkFiles(checkRules, ""), none))
+	p := w.Ports()
+	out, ref, err := coreapi.CheckRulebook(context.Background(), p, coreapi.CheckAsk{Root: root, BaseRef: "origin/main", NamesFile: "/nowhere",
+		OpenHistory: func() (port.History, error) { return p.History, nil }})
+	if err != nil || ref != nil {
+		t.Fatal(err, ref)
+	}
+	if !slices.ContainsFunc(out.Validation.Notices, func(n model.Notice) bool { return strings.Contains(n.Msg, "names check did not run") }) {
+		t.Errorf("notices %+v; want one that the names check did not run", out.Validation.Notices)
+	}
+}

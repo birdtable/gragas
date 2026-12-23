@@ -164,6 +164,11 @@ func (k kitSession) JournalRestore(ctx context.Context, run string) (model.Resto
 	if err != nil {
 		return got, fmt.Errorf("restore journal run: %w", err)
 	}
+	if len(got.Moved) == 0 && len(got.Damaged) == 0 {
+		if err := coreapi.ShownRestore(k.s.p.World.Owned, k.s.p.Config.NamesFile, got); err != nil {
+			return model.Restoration{}, fmt.Errorf("%w", err)
+		}
+	}
 	return got, nil
 }
 

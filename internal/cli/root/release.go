@@ -2,7 +2,6 @@ package root
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -72,32 +71,42 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 }
 
 // releaseEnded draws the plan and ends the run: nothing to release, refused
-// with the causes, declined on the apply line, or the folder written.
+// with the causes, declined on the apply line, or the folder written. A names
+// list that cannot be read ends it not ready before any of that.
 func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port.Ports, req model.ReleaseRequest, plan coreapi.ReleasePlan) int {
-	if plan.Nothing {
-		return s.end(ending{word: model.Done, what: "nothing to release: nothing changed since " + plan.Previous})
-	}
-	if len(plan.Refused) > 0 {
-		var why []string
-		for _, r := range plan.Refused {
-			why = append(why, r.Subject+": "+r.Why)
-		}
-		return s.end(ending{word: model.Refused, what: "the release is refused", next: "gragas check"},
-			model.Heading{Text: "refused"}, model.List{Items: why})
-	}
 	folder := filepath.Join(req.Releases, plan.Version)
 	if name, typed := coreapi.FolderTyped(req.Releases); !typed {
 		folder = plan.Version + " in " + name
 	}
-	report := plan.ReportOf(folder)
+	shown, err := coreapi.MaskRelease(world.Owned, s.p.Config.NamesFile, plan, folder)
+	if err != nil {
+		s.applied, s.unwritten = false, true // the flag alone set applied
+		return s.proveNotReady(err)
+	}
+	if plan.Nothing {
+		return s.reported(ending{word: model.Done, what: "nothing to release: nothing changed since " + shown.Plan.Previous})
+	}
+	if len(plan.Refused) > 0 {
+		var why []string
+		for _, r := range shown.Plan.Refused {
+			why = append(why, r.Subject+": "+r.Why)
+		}
+		return s.reported(ending{word: model.Refused, what: "the release is refused", next: "gragas check"},
+			model.Heading{Text: "refused"}, model.List{Items: why})
+	}
+	report := shown.Plan.ReportOf(shown.Folder)
 	s.data = report
-	lead := releaseBlocks(plan, folder)
+	lead := releaseBlocks(shown.Plan, shown.Folder)
 	if !s.applied {
 		if _, err := coreapi.ReleasesFolder(world, req.Releases); err != nil {
 			return s.releaseFailed(err)
 		}
-		s.changes = []string{"would make " + folder}
-		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.releaseApplyLine(c)},
+		s.changes = []string{"would make " + shown.Folder}
+		what, next := "nothing was changed", s.releaseApplyLine(c)
+		if next == "" {
+			what += "; the command that applies it holds a name on the names list and is not given"
+		}
+		return s.reported(ending{word: model.Declined, what: what, next: next},
 			append(lead, model.DryRunFooter{Flag: applyFlag})...)
 	}
 	if err := coreapi.WriteRelease(ctx, world, req.Releases, plan); err != nil {
@@ -105,11 +114,11 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 	}
 	report.Written = true
 	s.data = report
-	s.change("make", folder)
-	if e, ok := s.releaseRecords(ctx, c, world, plan); !ok {
-		return s.end(e, lead...)
+	s.changeShown("make", folder, shown.Folder)
+	if e, ok := s.releaseRecords(ctx, c, world, plan, shown); !ok {
+		return s.reported(s.apart(e), lead...)
 	}
-	return s.end(ending{word: model.Done, what: "wrote " + folder + " at " + plan.Fingerprint + ", and the release's records", next: "land the records and the folder by a pull request"}, lead...)
+	return s.reported(ending{word: model.Done, what: "wrote " + shown.Folder + " at " + plan.Fingerprint + ", and the release's records", next: "land the records and the folder by a pull request"}, lead...)
 }
 
 // releaseRecords writes the release's records to the rulebook once its
@@ -117,7 +126,7 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 // one history entry, through the one write path, with no commit. ok is
 // false with the ending of a run whose records were not written: the folder
 // stands, and the owner removes it before releasing again.
-func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world port.Ports, plan coreapi.ReleasePlan) (ending, bool) {
+func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world port.Ports, plan coreapi.ReleasePlan, shown coreapi.ReleaseShown) (ending, bool) {
 	root, ok := s.folder()
 	if !ok {
 		return ending{word: model.Failed, what: "the rulebook's folder could not be read"}, false
@@ -138,14 +147,14 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 	switch {
 	case out.Word == model.Done:
 		for _, p := range out.Changes {
-			s.change("write", p)
+			s.changeShown("write", p, shown.Path(p))
 		}
 		return ending{}, true
 	case out.Refusal != nil:
-		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), steps: out.Refusal.Steps()}, false
+		return ending{word: out.Refusal.Word(), what: "the folder is written and the records are not: " + out.Refusal.Observed(), steps: out.Refusal.Steps(), prose: true}, false
 	}
 	if out.Cause != nil {
-		s.diag("error: ", errorLines(out.Cause)...)
+		s.sayFault(out.Cause)
 	}
 	return ending{word: model.Failed, what: "the folder is written and the records are not: run " + out.Run + " failed", steps: model.StepsOf(out.Cause)}, false
 }
@@ -231,13 +240,10 @@ func releaseTold(plan coreapi.ReleasePlan) []string {
 	return append(out, plan.Told...)
 }
 
-// releaseApplyLine is the dry run's line to type: the same run with
-// --apply, or the command's help where no line can carry a word of it, or may
-// hold a folder of it.
+// releaseApplyLine is the dry run's line to type, with --apply: the command's
+// help where no line can or may carry a word of it, none where one is listed.
 func (s *session) releaseApplyLine(c *cobra.Command) string {
-	argv := []string{"gragas", "release"}
-	folders := folderFlags(c)
-	hidden := false
+	argv, folders, hidden := []string{"gragas", "release"}, folderFlags(c), false
 	c.Flags().Visit(func(f *pflag.Flag) {
 		if f.Name == "apply" {
 			return
@@ -252,23 +258,15 @@ func (s *session) releaseApplyLine(c *cobra.Command) string {
 			argv = append(argv, "--"+f.Name, v)
 		}
 	})
-	line, err := s.line(append(argv, applyFlag))
+	argv = append(argv, applyFlag)
+	line, err := s.line(argv)
 	if err != nil || hidden {
 		return helpLine(c)
 	}
+	if hidden, _ := s.hides(argv, line); hidden {
+		return ""
+	}
 	return line
-}
-
-// releaseFailed ends a run the core could not plan or write: a refusal with
-// its hint, a busy folder, or a failure.
-func (s *session) releaseFailed(err error) int {
-	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps()})
-	}
-	if errors.Is(err, coreapi.ErrFolderBusy) {
-		return s.end(ending{word: model.Busy, what: err.Error(), next: "let it finish, then run this again"})
-	}
-	return s.proveNotReady(err)
 }
 
 // ownerInputs are the request's owner inputs as the core takes them: the

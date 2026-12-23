@@ -59,7 +59,7 @@ func TestAnUpgradeNamesTheActionsOfEachReleaseAfterTheLocks(t *testing.T) {
 			if to == "" && len(c.log.Releases) > 0 {
 				to = c.log.Releases[0].Version
 			}
-			got := project.ActionLines(c.from, to, c.log)
+			got := project.ActionLines(c.from, to, c.log, asItIs)
 			if c.why != "" {
 				if want := "every entry of the changelog is shown: " + c.why; len(got) == 0 || got[0] != want {
 					t.Fatalf("the lines are %q, want the first %q", got, want)
@@ -95,7 +95,7 @@ func TestAnActionsLineSaysWhatTheReleaseSaysOfIt(t *testing.T) {
 		`go.tight.5\nlock: tight\x1b[2K in 1.4.0; a\rb; to do: check\nagain; remedy: c\nd; diff: e\nf`,
 		"go.bare.9: added in 1.4.0",
 	}
-	if got := project.ActionLines("1.3.0", "1.4.0", log); !slices.Equal(got, want) {
+	if got := project.ActionLines("1.3.0", "1.4.0", log, asItIs); !slices.Equal(got, want) {
 		t.Errorf("the lines are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

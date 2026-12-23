@@ -45,7 +45,7 @@ func (s *session) sayBlock(ctx context.Context, behind []string) {
 	if s.json || len(behind) == 0 || c.Settings.SandboxSet || c.SettingsFile == "" || s.p.World.Sandbox.Works(ctx) != nil {
 		return
 	}
-	s.say(blockLine(behind, c.SettingsFile))
+	s.sayReport(blockLine(behind, c.SettingsFile))
 }
 
 // blockLine names the setting, the file it goes in and what it allows. It says
@@ -62,11 +62,12 @@ func blockLine(behind []string, file string) string {
 }
 
 // sayProjectWiring holds w as the run's document and says its lines, in the
-// order of the value.
+// order of the value. A line the names mask would change is not given.
 func (s *session) sayProjectWiring(w model.ProjectWiring) {
+	w = coreapi.SaidWiring(s.p.World.Owned, s.p.Config.NamesFile, w)
 	s.data = w
 	for _, l := range wiringBlock(w) {
-		s.say(l)
+		s.sayReport(l)
 	}
 }
 

@@ -68,7 +68,7 @@ func result(s *session, tree *cobra.Command, args []string, err error, code int)
 		r.Msg = fmt.Sprintf("exit status %d", code)
 	}
 	// a failure with no ending says its words here first
-	said := s.masked(ending{what: r.Msg, next: r.Next})
+	said := s.masked(ending{what: r.Msg, next: r.Next, prose: true})
 	r.Msg, r.Next = said.what, said.next
 	r.Error = &coreapi.Error{Kind: kindOf(code, r.Ended), Msg: r.Msg, Hint: r.Next}
 	return r
@@ -101,6 +101,10 @@ func (s *session) document(v any) {
 		s.die("the answer could not be rendered: %v", err)
 		return
 	}
+	b, ok := s.hidden(kindName(v), b)
+	if !ok {
+		return
+	}
 	if _, err := fmt.Fprintln(s.p.Stdout, string(b)); err != nil {
 		s.die("the answer could not be written: %v", err)
 	}
@@ -111,6 +115,10 @@ func (s *session) document(v any) {
 // encoder of its documents, so nothing here renders it again.
 func (s *session) encoded(doc []byte) {
 	s.printed = true
+	doc, ok := s.hidden(coreapi.Encoded, doc)
+	if !ok {
+		return
+	}
 	if _, err := s.p.Stdout.Write(doc); err != nil {
 		s.die("the answer could not be written: %v", err)
 	}
@@ -125,4 +133,16 @@ func renderJSON(v any) ([]byte, error) {
 		return nil, fmt.Errorf("the document could not be rendered: %w", err)
 	}
 	return append(b, '\n'), nil
+}
+
+// alone writes r as it is, a result that holds only why no document could be
+// given: the one answer no mask reads, since its list could not be.
+func (s *session) alone(r coreapi.Result) {
+	b, err := json.MarshalIndent(r, "", "  ")
+	if err == nil {
+		_, err = fmt.Fprintln(s.p.Stdout, string(b))
+	}
+	if err != nil {
+		s.die("the answer could not be written: %v", err)
+	}
 }

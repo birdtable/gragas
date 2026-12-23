@@ -52,7 +52,7 @@ func TestAContractPathIsRelativeAndClimbsNowhere(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := s.Check(shape+".schema.json", doc)
+			got, err := s.Check(shape+".schema.json", doc, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

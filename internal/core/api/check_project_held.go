@@ -50,6 +50,9 @@ func ownCheckRows(tree port.Tree, l project.Loaded, seat func(string) project.Se
 		v := project.JudgeHeld(read, []model.HeldCheck{h}, seat)
 		row := model.HeldRow{Rule: h.Rule, Command: h.Command, File: h.Wired.File, Name: h.Wired.Name, State: model.HeldIsWired}
 		for _, word := range []*string{&row.Rule, &row.Command, &row.File, &row.Name} {
+			if holdsLoginWord(*word) {
+				*word = loginNotShown
+			}
 			*word = heldShown(names, *word)
 		}
 		switch {
@@ -68,6 +71,9 @@ func ownCheckRows(tree port.Tree, l project.Loaded, seat func(string) project.Se
 	}
 	return rows, outside
 }
+
+// loginNotShown stands where words may hold a login.
+const loginNotShown = "(not shown: it may hold a login)"
 
 // heldShown is a word of the checks file as a person is told it. The list goes
 // over the raw word: once escaped, a name joins the escape before it.

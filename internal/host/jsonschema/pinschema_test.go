@@ -40,7 +40,7 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base"], "format": 1, "tags": ["part:base", "kind:service"]}`,
 		`{"rulebook": "rulebook", "source": "https://example.com/r.git", "tags": ["part:base", "kind:service", "kind:library"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "key": "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"}`,
 	} {
-		if probs, err := s.Check(pinSchema, []byte(doc)); err != nil || len(probs) != 0 {
+		if probs, err := s.Check(pinSchema, []byte(doc), nil); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)
 		}
 	}
@@ -105,7 +105,7 @@ func TestPinSchema(t *testing.T) {
 		"a release from /mirrors/../etc/r.git":                     `{"rulebook": "r", "source": "/mirrors/../etc/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 		"a release from /mirrors/r.git/":                           `{"rulebook": "r", "source": "/mirrors/r.git/", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 	} {
-		if probs, err := s.Check(pinSchema, []byte(doc)); err != nil || len(probs) == 0 {
+		if probs, err := s.Check(pinSchema, []byte(doc), nil); err != nil || len(probs) == 0 {
 			t.Errorf("the pin schema accepts a pin with its %s: %s (%v)", name, doc, err)
 		}
 	}
@@ -115,7 +115,7 @@ func TestPinSchemaRefusesAnEmptyDocument(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
 	for _, doc := range []string{`{}`, `null`, `[]`} {
-		if probs, err := s.Check(pinSchema, []byte(doc)); err != nil || len(probs) == 0 {
+		if probs, err := s.Check(pinSchema, []byte(doc), nil); err != nil || len(probs) == 0 {
 			t.Errorf("the pin schema accepts %s: %v", doc, err)
 		}
 	}

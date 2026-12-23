@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -50,17 +51,17 @@ func readBundle(data []byte, s Schemas, cur Version) (mc.BundleDocument, error) 
 	case len(findings) > 0:
 		return out, &Refused{Kind: Bundle, Why: "it fails its contract", Findings: findings}
 	}
-	if err := strict(Bundle, obj, &out); err != nil {
+	if err := strict(Bundle, obj, &out, s.say); err != nil {
 		return mc.BundleDocument{}, err
 	}
 	if n, bad := splitStatus(out.History); bad {
 		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: fmt.Sprintf("history step %d records two statuses", n)}
 	}
-	if why := readHealthFault(out.Health); why != "" {
+	if why := readHealthFault(out.Health, s.say); why != "" {
 		return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "its health holds " + why}
 	}
 	if h := out.Release.Health; h != nil {
-		if why := readHealthFault(*h); why != "" {
+		if why := readHealthFault(*h, s.say); why != "" {
 			return mc.BundleDocument{}, &Refused{Kind: Bundle, Why: "its release's health holds " + why}
 		}
 	}
@@ -88,9 +89,15 @@ func splitStatus(steps []mc.HistoryEntry) (int, bool) {
 // strict reads obj, a document of kind k, into into by its generated
 // FromCanon, which matches a key to a field by its exact name and refuses a
 // key no field has.
-func strict(k Kind, obj canon.Object, into interface{ FromCanon(canon.Value) error }) error {
+func strict(k Kind, obj canon.Object, into interface{ FromCanon(canon.Value) error }, say func(string) string) error {
 	if err := into.FromCanon(obj); err != nil {
-		return &Refused{Kind: k, Why: "its fields are not the model's: " + clip(err.Error()), Err: err}
+		// the cause is the said text, so that what unwraps it says no more
+		why, said := "its fields are not the model's, and "+keyNotShown, keyNotShown
+		if !holdsUnsaid(obj, say) {
+			said = say(err.Error())
+			why = "its fields are not the model's: " + clip(said)
+		}
+		return &Refused{Kind: k, Why: why, Err: errors.New(said)}
 	}
 	return nil
 }

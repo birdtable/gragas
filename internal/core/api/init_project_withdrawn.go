@@ -53,13 +53,19 @@ type initList struct {
 func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.Root, of model.IdentityKind) (ProjectInit, error) {
 	held, present, err := heldState(p.Tree, root, projectStatePath)
 	if err != nil {
+		return f, fetchSaid(p.Owned, f.NamesFile, err)
+	}
+	// the list's words are said by the names list, and kept as they are
+	names, _, err := readBookNames(p.Owned, f.NamesFile)
+	if err != nil {
 		return f, err
 	}
+	book := memberSaid(names, f.Rulebook)
 	today := p.Clock.Now().UTC().Format(time.DateOnly)
-	ask := FetchAsk{State: projectStatePath, Today: func() string { return today }}
+	ask := FetchAsk{State: projectStatePath, Today: func() string { return today }, NamesFile: f.NamesFile}
 	w, kept, err := readList(ctx, p, ask, model.Fetch{Source: f.Source, Version: f.Version}, held, present)
 	if r, ok := errors.AsType[withdrawnRefused](err); ok {
-		return f, &apply.RefusedError{Reason: r.Msg, Hint: "ask the maintainer of " + f.Rulebook + " to mend " + release.WithdrawnPath}
+		return f, &apply.RefusedError{Reason: r.Msg, Hint: "ask the maintainer of " + book + " to mend " + release.WithdrawnPath}
 	}
 	if newer, ok := errors.AsType[*release.NotReady](err); ok {
 		return f, &apply.NotReadyError{Reason: newer.Msg, Hint: "install a gragas that reads this list"}
@@ -71,22 +77,24 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	asOf := "as the list read on " + today + " says"
 	if w.Cached {
 		asOf = asOfCachedList
-		f.list.rows = append(f.list.rows, project.NotCheckedWithdrawn+": the source of "+f.Rulebook+" could not be reached")
+		f.list.rows = append(f.list.rows, project.NotCheckedWithdrawn+": the source of "+book+" could not be reached")
 	} else if w.NotChecked != "" {
 		f.list.rows = append(f.list.rows, w.NotChecked)
 	}
 	switch {
 	case of == model.KindArchived:
-		f.list.rows = append(f.list.rows, archivedRelease(f.Rulebook))
+		f.list.rows = append(f.list.rows, archivedRelease(book))
 	case kept.archived != nil:
-		f.list.rows = append(f.list.rows, archivedByList(f.Rulebook, asOf, *kept.archived))
+		archive := *kept.archived
+		archive.Successor = memberSaid(names, archive.Successor)
+		f.list.rows = append(f.list.rows, archivedByList(book, asOf, archive))
 	}
 	switch {
 	case w.Release == nil:
 	case f.kept:
 		f.list.rows = append(f.list.rows, withdrawnWarning(f.Version, asOf))
 	default:
-		return f, &apply.RefusedError{Reason: withdrawnTarget(f.Version, w.Release.Date, "given on the command", w.Release.Reason), Hint: "name another release with --version"}
+		return f, &apply.RefusedError{Reason: withdrawnTarget(f.Version, w.Release.Date, "given on the command", memberSaid(names, w.Release.Reason)), Hint: "name another release with --version"}
 	}
 	return f, nil
 }

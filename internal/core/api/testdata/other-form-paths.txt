@@ -1,0 +1,10 @@
+D:\out\zorblax\1.2.0
+D:\out/zorblax\a
+C:\owner\
+C:\out\
+\1.2.0
+C:\out\<name>\1.2.0
+C:\owner\<name>
+C:\out\made\up
+at: 'D:\out\zorblax'
+at: 'D:\out\<name>'

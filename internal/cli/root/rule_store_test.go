@@ -291,10 +291,8 @@ func TestANameThatQuotingSplitsIsHiddenInARulePlan(t *testing.T) {
 				}
 				rows := 0
 				for line := range strings.SplitSeq(j.told(), "\n") {
-					if row := strings.Contains(line, ".jsonl "); row {
+					if strings.Contains(line, ".jsonl ") {
 						rows++
-					} else if want == model.Declined {
-						continue // the line to run again keeps what the person typed
 					}
 					if strings.Contains(line, "blax") {
 						t.Errorf("a name of the list is told: %s", line)
@@ -327,6 +325,44 @@ func TestANameThatQuotingSplitsIsHiddenInARulePlan(t *testing.T) {
 	}
 }
 
+// TestARulesLineToTypeIsNotGivenWithAListedName: a dry run whose words hold a
+// listed name gives no line to type and says to type it again by hand, and one
+// whose words hold none gives the line.
+//
+// Risk: a line to paste that writes the mask into the rule. Planted: the line
+// given as the ending masks it, the line alone looked at and not its words, and
+// the words alone.
+func TestARulesLineToTypeIsNotGivenWithAListedName(t *testing.T) {
+	t.Parallel()
+	const byHand = "type the same command again by hand with --apply: it holds a name on the names list"
+	for _, tc := range []struct {
+		name, list, statement string
+		given                 bool
+	}{
+		{"a name found by its hash", endingsList, "Ask zorbquux first.", false},
+		{"a name that quoting splits", "zor'blax\n", "Ask zor'blax first.", false},
+		{"a name over two words", "go.style --statement\n", "Name returns.", false},
+		{"a name on an anchored line, one part of a folder", "^zorblax$\n", "See docs/zorblax/a.md first.", false},
+		{"no listed name", endingsList, "Name returns.", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			j := ruleStoreRun(t, "new", "--concern", "go.style", "--strength", "should", "--statement", tc.statement)
+			names := filepath.Join(t.TempDir(), "names")
+			j.sc.out.SeedOutside(names, tc.list)
+			j.p.Config.NamesFile = names
+			j.run()
+			told := j.told()
+			line := slices.ContainsFunc(strings.Split(told, "\n"), func(l string) bool {
+				return strings.Contains(l, "gragas rule new ") && strings.Contains(l, applyFlag) && !strings.Contains(l, ".jsonl ")
+			})
+			if j.sc.closing() != model.Declined || line != tc.given || strings.Contains(told, byHand) == tc.given {
+				t.Errorf("a line to type is given: %v, want %v, and the words for typing it by hand where it is not:\n%s", line, tc.given, told)
+			}
+		})
+	}
+}
+
 // TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing: words no line
 // can hold end as a wrong use, a names list that may not be read ends not
 // ready, and neither writes a file, --apply or not. A names list that is not
@@ -348,6 +384,11 @@ func TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing(t *testing.T) {
 			j.p.Config.NamesFile = list
 			j.sc.out.SeedRefused(list, porttest.Refused{Why: "is writable by its group"})
 		}, model.NotReady, "another account can write it"},
+		{"a names list with a line that is no pattern, and no --apply", "Name returns.", func(j *journalProcess) {
+			j.p.Config.NamesFile = list
+			j.sc.out.SeedOutside(list, "(\n")
+			j.p.Args = slices.DeleteFunc(slices.Clone(j.p.Args), func(a string) bool { return a == applyFlag })
+		}, model.NotReady, "the names file"},
 		{"a names list that is not there", "Name returns.", func(j *journalProcess) { j.p.Config.NamesFile = list }, model.Done, "the names check did not run"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

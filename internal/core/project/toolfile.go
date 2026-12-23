@@ -85,6 +85,10 @@ func toolFileRoot(format plugin.BaselineFormat, data []byte) (any, error) {
 	case plugin.BaselineFormatJSON:
 		v, err := canon.Decode(data)
 		if err != nil {
+			// canon's detail can quote a key of the file, so it is not said
+			if ce, ok := errors.AsType[*canon.Error](err); ok {
+				err = &canon.Error{Kind: ce.Kind, Offset: ce.Offset}
+			}
 			return nil, fmt.Errorf("read as json: %w", err)
 		}
 		return v, nil

@@ -75,19 +75,21 @@ type LockEntry struct {
 func DecodePluginLock(b []byte) ([]LockEntry, error) {
 	v, err := canon.Decode(b)
 	if err != nil {
-		return nil, refuseLock("it is not one JSON document: %v", err)
+		return nil, lockRefused(quoting(nil, func(mask func(string) string) string {
+			return "it is not one JSON document: " + notJSON(err, b, mask)
+		}))
 	}
 	if o, ok := v.(canon.Object); ok {
 		if n, is := o["contract"].(canon.Int); is && n != PluginLockVersion {
 			return nil, refuseLock("its contract is %d, and this gragas reads %d", n, PluginLockVersion)
 		}
 		if err := leadingZeros(o); err != nil {
-			return nil, refuseLock("%v", err)
+			return nil, lockRefused(err)
 		}
 	}
 	var l plugin.Lock
 	if err := l.FromCanon(v); err != nil {
-		return nil, refuseLock("%v", err)
+		return nil, lockRefused(ofForm(err))
 	}
 	out := make([]LockEntry, 0, len(l.Plugins))
 	for i, x := range l.Plugins {
@@ -126,9 +128,12 @@ func leadingZeros(o canon.Object) error {
 			continue
 		}
 		if zeroLed.MatchString(string(version)) && !versionForm.MatchString(string(version)) {
-			return fmt.Errorf("plugin %s's version %q has a leading zero, so it cannot be ordered: "+
-				"remove the entry and the folder %s, then add the plugin again from a bundle whose version has none (gragas plugin add <folder>)",
-				plugin.Shown(string(name)), string(version), FolderOf(model.PluginRef{Name: string(name), Version: string(version)}))
+			return quoting(nil, func(mask func(string) string) string {
+				ref := model.PluginRef{Name: mask(string(name)), Version: mask(string(version))}
+				return fmt.Sprintf("plugin %s's version %q has a leading zero, so it cannot be ordered: "+
+					"remove the entry and the folder %s, then add the plugin again from a bundle whose version has none (gragas plugin add <folder>)",
+					plugin.Shown(ref.Name), ref.Version, FolderOf(ref))
+			})
 		}
 	}
 	return nil
@@ -164,6 +169,13 @@ func sortEntries(es []LockEntry) {
 
 func refuseLock(format string, a ...any) error {
 	return fmt.Errorf("%w: %s: %w", errPluginLock, fmt.Sprintf(format, a...), fs.ErrInvalid)
+}
+
+// lockRefused is why, the refusal of what a lock holds, as the lock's.
+func lockRefused(why error) error {
+	return quoting(fmt.Errorf("%w: %w: %w", errPluginLock, why, fs.ErrInvalid), func(mask func(string) string) string {
+		return fmt.Sprintf("%v: %s: %v", errPluginLock, beneath(why, mask), fs.ErrInvalid)
+	})
 }
 
 // FolderOf is the folder a bundle is installed in below a rulebook's root:

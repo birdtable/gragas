@@ -146,6 +146,13 @@ type session struct {
 	applied bool
 	// printed is whether a command wrote a document of its own.
 	printed bool
+	// unsaid is the word a run whose answer could not be given ends on at
+	// least, "" for none.
+	unsaid model.Word
+	// unwritten is that the run ended before it could write
+	unwritten bool
+	// saidUnhidden is whether the run has said its names list hides nothing.
+	saidUnhidden bool
 	// data is the answer's data under --json, set by the command.
 	data any
 	// ended is the closing word the run drew, nil before one is; changes are
@@ -235,6 +242,9 @@ func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (c
 	if s.p.ReadStore != nil {
 		s.p.ReadStore = coreapi.MaskedStore(s.p.ReadStore, s.p.World.Owned, s.p.Config.NamesFile)
 	}
+	// Every schema check says a document's words under it too.
+	s.p.World.Schema = coreapi.SaidSchema(s.p.World.Schema, s.p.World.Owned, s.p.Config.NamesFile)
+	s.p.Contract = coreapi.SaidSchema(s.p.Contract, s.p.World.Owned, s.p.Config.NamesFile)
 	shown, left := coreapi.ShownArgs(args)
 	s.rec = &recorder{cfg: p.Config, folders: p.World.Tree, lock: p.World.Lock, runs: p.Runs, argv: append([]string{"gragas"}, shown...), build: s.build.String(), again: s.again}
 	if left {
@@ -270,10 +280,11 @@ func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (c
 	s.narrowRootHelp(ctx, tree, args)
 	s.arrive(tree, args)
 	if s.json && wantsHelp(tree, args) {
-		code = s.helpAsJSON(ctx, tree, args)
+		code = s.unsaidCode(s.helpAsJSON(ctx, tree, args))
 		s.finish(ctx, code)
 		return code
 	}
+	tree.SetArgs(s.helpWordsSaid(tree, args))
 	// Last before the draw: a panic up to here ends the run in the defer above,
 	// and a check run for the banner must not end it and go on.
 	s.guard(ctx, &tree, tree, args)
@@ -285,6 +296,8 @@ func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (c
 	if s.json && !s.printed && !s.quiet {
 		s.answer(result(s, tree, args, err, code))
 	}
+	// only now is every answer written
+	code = s.unsaidCode(code)
 	s.finish(ctx, code)
 	return code
 }
@@ -308,7 +321,7 @@ func (s *session) guard(ctx context.Context, tree **cobra.Command, c *cobra.Comm
 			return run(c, a)
 		}
 	}
-	c.PersistentPreRunE, c.RunE = guarded(c.PersistentPreRunE), guarded(c.RunE)
+	c.PersistentPreRunE, c.RunE = guarded(c.PersistentPreRunE), guarded(s.listFirst(c.RunE))
 	if c.Args != nil {
 		c.Args = cobra.PositionalArgs(guarded(c.Args))
 	}
@@ -384,7 +397,7 @@ func (s *session) sayAside(lines []string) {
 	if s.p.Diagnostics == nil {
 		return
 	}
-	for _, line := range lines {
+	for _, line := range coreapi.HideLines(s.p.World.Owned, s.p.Config.NamesFile, lines) {
 		if err := s.p.Diagnostics.Say(line); err != nil {
 			return
 		}
@@ -516,13 +529,25 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 // positional is rest without its flags and their values, as c would parse it.
 func positional(c *cobra.Command, rest []string) []string {
 	var out []string
+	for _, i := range positionalAt(c, rest) {
+		out = append(out, rest[i])
+	}
+	return out
+}
+
+// positionalAt is where in rest each word of positional stands.
+func positionalAt(c *cobra.Command, rest []string) []int {
+	var out []int
 	for i := 0; i < len(rest); i++ {
 		a := rest[i]
 		if a == "--" {
-			return append(out, rest[i+1:]...)
+			for i++; i < len(rest); i++ {
+				out = append(out, i)
+			}
+			return out
 		}
 		if !strings.HasPrefix(a, "-") || a == "-" {
-			out = append(out, a)
+			out = append(out, i)
 			continue
 		}
 		name, _, inline := strings.Cut(strings.TrimLeft(a, "-"), "=")

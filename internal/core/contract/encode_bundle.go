@@ -250,7 +250,7 @@ func (w *bundleWriter) derived(doc *mc.BundleDocument) {
 // the reason it has none, never 0 for an absent one. A set that is not the
 // seven is refused, naming each number it is refused over.
 func (w *bundleWriter) health() *mc.Health {
-	if faults := healthFaults(w.b.Health); len(faults) > 0 {
+	if faults := healthFaults(w.b.Health, saidWord); len(faults) > 0 {
 		for _, f := range faults {
 			w.refuse("%s", f)
 		}

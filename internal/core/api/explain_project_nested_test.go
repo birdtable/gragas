@@ -86,4 +86,10 @@ func TestExplainOfANestedProjectHidesAListedName(t *testing.T) {
 			t.Errorf("%q: line %q, err %v; want %q with the name hidden", asked, said, err, typed)
 		}
 	}
+	w.SeedOutside("/names", "^zorbquux$\n")
+	for asked, says := range map[string]string{"x/zorbquux/b/a.go": "x/<name>/b/a.go", "zorbquux/a.go": "<name>/a.go"} {
+		if err := coreapi.NestedNamedAt(w.Ports(), root, "/names", asked); err == nil || strings.Contains(err.Error(), "zorbquux") || !strings.Contains(err.Error(), says) {
+			t.Errorf("under an anchored line %q is said as %v, want %s in it", asked, err, says)
+		}
+	}
 }

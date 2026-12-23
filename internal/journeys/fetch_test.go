@@ -191,3 +191,29 @@ func TestFetchAndCheckOverAPinThatDoesNotLoadEndNotReadyOnItsEdit(t *testing.T) 
 	}
 	ends(t, "fetch with no pin", run(t, dir, env, "fetch"), 4, "not ready", "no .gragas/pin.json")
 }
+
+// TestFetchSaysNoNameOfTheNamesList: the built binary's fetch, planned and
+// applied, on the screen and in JSON, with a made-up names list that holds the
+// pinned rulebook's name. Risk: a listed name said on a fetch that succeeds.
+func TestFetchSaysNoNameOfTheNamesList(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := releaseRepo(t, env)
+	dir := projectRepo(t, "gate")
+	releasePin(t, dir, source, "")
+	m := contentHashLine.FindStringSubmatch(flat(run(t, dir, env, "fetch", "--apply").stdout))
+	if m == nil {
+		t.Fatal("fetch of a first pin names no content_hash line")
+	}
+	releasePin(t, dir, source, m[1])
+	list := filepath.Join(filestest.Private(t), "list.txt")
+	filestest.WriteFile(t, list, []byte("example\n"))
+	env["GRAGAS_NAMES_FILE"] = list
+	for _, args := range [][]string{{"fetch"}, {"fetch", "--json"}, {"fetch", "--apply"}, {"fetch", "--apply", "--json"}, {"fetch"}} {
+		r := run(t, dir, env, args...)
+		if r.code != 0 || strings.Contains(r.stdout+r.stderr, "example") {
+			t.Errorf("%v: exit %d\n%s%s", args, r.code, r.stdout, r.stderr)
+		}
+	}
+}

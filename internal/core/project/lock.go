@@ -144,9 +144,9 @@ func lockFault(l model.LockRecord) fault {
 	case l.Release == "":
 		return faultf("release is empty: name the rulebook the lock holds")
 	case !lockVersion.MatchString(l.Version):
-		return faultf("version %q is not a semantic version written whole with no v", l.Version)
+		return faultf("version %q is not a semantic version written whole with no v", plainWord(l.Version))
 	case l.Commit != "" && !isCommit(l.Commit):
-		return faultf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", l.Commit)
+		return faultf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", plainWord(l.Commit))
 	case l.Fingerprint == "":
 		return faultf("fingerprint is empty: name the key the release is signed by")
 	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins):
@@ -159,11 +159,11 @@ func lockFault(l model.LockRecord) fault {
 		for i, f := range set.in {
 			switch {
 			case !validLockPath(f.Path):
-				return faultf("%s: %q is not a slash path inside the project", set.name, f.Path)
+				return faultf("%s: %q is not a slash path inside the project", set.name, plainWord(f.Path))
 			case !isLockDigest(f.Digest):
-				return faultf("%s: %s has the digest %q, which is not %s and 64 lower-case hex digits", set.name, f.Path, f.Digest, digest.Prefix)
+				return faultf("%s: %s has the digest %q, which is not %s and 64 lower-case hex digits", set.name, plainWord(f.Path), plainWord(f.Digest), digest.Prefix)
 			case i > 0 && set.in[i-1].Path >= f.Path:
-				return faultf("%s: %s is not after %s: write each path once, in byte order", set.name, f.Path, set.in[i-1].Path)
+				return faultf("%s: %s is not after %s: write each path once, in byte order", set.name, plainWord(f.Path), plainWord(set.in[i-1].Path))
 			}
 		}
 	}
@@ -172,11 +172,11 @@ func lockFault(l model.LockRecord) fault {
 		case p.Name == "":
 			return faultf("plugins: a plugin has no name")
 		case !lockVersion.MatchString(p.Version):
-			return faultf("plugins: %s has the version %q, which is not a semantic version written whole with no v", p.Name, p.Version)
+			return faultf("plugins: %s has the version %q, which is not a semantic version written whole with no v", plainWord(p.Name), plainWord(p.Version))
 		case !isLockDigest(p.Digest):
-			return faultf("plugins: %s has the digest %q, which is not %s and 64 lower-case hex digits", p.Name, p.Digest, digest.Prefix)
+			return faultf("plugins: %s has the digest %q, which is not %s and 64 lower-case hex digits", plainWord(p.Name), plainWord(p.Digest), digest.Prefix)
 		case i > 0 && l.Plugins[i-1].Name >= p.Name:
-			return faultf("plugins: %s is not after %s: write each name once, in byte order", p.Name, l.Plugins[i-1].Name)
+			return faultf("plugins: %s is not after %s: write each name once, in byte order", plainWord(p.Name), plainWord(l.Plugins[i-1].Name))
 		}
 	}
 	return writtenFault(l)
@@ -199,19 +199,19 @@ func writtenFault(l model.LockRecord) fault {
 		cased[strings.ToLower(w.Path)] = w.Path
 		switch {
 		case !validLockPath(w.Path):
-			return faultf("written: %q is not a slash path inside the project", w.Path)
+			return faultf("written: %q is not a slash path inside the project", plainWord(w.Path))
 		case ofGragasOrGit(w.Path):
-			return faultf("written: %s lies in .gragas or .git, where no plugin's file is written: take the row out", w.Path)
+			return faultf("written: %s lies in .gragas or .git, where no plugin's file is written: take the row out", plainWord(w.Path))
 		case !harnessPath(w.Path):
-			return faultf("written: %s is no file a harness writes, which ends in .md or .mdc and has no device's name: take the row out", w.Path)
+			return faultf("written: %s is no file a harness writes, which ends in .md or .mdc and has no device's name: take the row out", plainWord(w.Path))
 		case !isLockDigest(string(w.Digest)):
-			return faultf("written: %s has the digest %q, which is not %s and 64 lower-case hex digits", w.Path, w.Digest, digest.Prefix)
+			return faultf("written: %s has the digest %q, which is not %s and 64 lower-case hex digits", plainWord(w.Path), plainWord(w.Digest), digest.Prefix)
 		case !slices.ContainsFunc(l.Plugins, func(p model.LockPlugin) bool { return p.Name == w.Plugin }):
-			return faultf("written: %s names the plugin %q, which is none of plugins", w.Path, w.Plugin)
+			return faultf("written: %s names the plugin %q, which is none of plugins", plainWord(w.Path), plainWord(w.Plugin))
 		case i > 0 && l.Written[i-1].Path >= w.Path:
-			return faultf("written: %s is not after %s: write each path once, in byte order", w.Path, l.Written[i-1].Path)
+			return faultf("written: %s is not after %s: write each path once, in byte order", plainWord(w.Path), plainWord(l.Written[i-1].Path))
 		case twice:
-			return faultf("written: %s and %s are one path on a disk that reads names without regard to case: take one row out", other, w.Path)
+			return faultf("written: %s and %s are one path on a disk that reads names without regard to case: take one row out", plainWord(other), plainWord(w.Path))
 		}
 	}
 	return fault{}

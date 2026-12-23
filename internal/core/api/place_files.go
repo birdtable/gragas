@@ -98,14 +98,21 @@ func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*p
 	return m.Tool, nil
 }
 
+// placeWords are the words of a refusal to place: the line to type after it,
+// and how each path and each line it quotes is said.
+type placeWords struct {
+	again string
+	say   func(string) string
+}
+
 // placing is what placing files does to the project in folder, whose lock
 // holds the tool files held, and the inputs it was decided from: each path a
 // file is or was placed at, with what is there. A file that was changed, that
 // nobody placed, or that is no plain file is refused by name, all of them in
-// one refusal, with the lines that would go; again is the line to type after.
+// one refusal, with the lines that would go.
 // The project's own settings from was made with are inputs too, and what was
 // said of them is told when something becomes of a file.
-func placing(tree port.Tree, root model.Root, folder string, from toPlace, held []model.LockFile, again string) (project.Placing, []model.Input, error) {
+func placing(tree port.Tree, root model.Root, folder string, from toPlace, held []model.LockFile, to placeWords) (project.Placing, []model.Input, error) {
 	have, inputs, inWay, err := placedNow(tree, root, folder, from.files, held)
 	if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
@@ -118,7 +125,7 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	}
 	if len(inWay) == 0 {
 		if len(out.Lines) > 0 {
-			out.Lines = append(out.Lines, from.notes...)
+			out.Lines, out.Said = append(out.Lines, from.notes...), append(out.Said, from.said...)
 		}
 		for _, in := range from.inputs {
 			if !slices.Contains(inputs, in) {
@@ -130,10 +137,11 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	slices.SortFunc(inWay, func(a, b project.PlaceRefusal) int { return strings.Compare(a.Path, b.Path) })
 	var why, paths []string
 	for _, f := range inWay {
-		why, paths = append(why, f.Path+" "+f.Why+wouldGo(f)), append(paths, f.Path)
+		at := saidBy("/", f.Path, to.say)
+		why, paths = append(why, at+" "+f.Why+wouldGo(f, to.say)), append(paths, at)
 	}
 	return project.Placing{}, nil, &apply.RefusedError{Reason: strings.Join(why, "; "),
-		Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + again}
+		Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + to.again}
 }
 
 // mostGone is how many of a refused file's lines a refusal shows.
@@ -142,7 +150,7 @@ const mostGone = 10
 // wouldGo says which lines of a refused file the release's file does not have,
 // which placing it would lose: the first mostGone, and how many more. A line
 // that ends otherwise is not lost. It says nothing of what is no plain file.
-func wouldGo(f project.PlaceRefusal) string {
+func wouldGo(f project.PlaceRefusal, say func(string) string) string {
 	if f.Have == nil {
 		return ""
 	}
@@ -162,7 +170,7 @@ func wouldGo(f project.PlaceRefusal) string {
 	}
 	shown := make([]string, 0, len(gone))
 	for _, line := range gone {
-		shown = append(shown, quoteLine(line))
+		shown = append(shown, saidLine(line, say))
 	}
 	return ", and what it holds that would go is " + strings.Join(shown, ", ") + more
 }

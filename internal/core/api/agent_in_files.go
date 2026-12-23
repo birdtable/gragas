@@ -116,9 +116,28 @@ func plainPaths(tree port.Tree, root model.Root, fresh []model.AgentFile, writte
 	return nil
 }
 
-// agentsInPlan is the plan of an opt-in as a person reads it.
-func agentsInPlan(open []harnessHere, targets []model.Target, files agentFiles, line LineMaker) model.Plan {
+// agentsInPlan is the plan of an opt-in as a person reads it, and its section's
+// shown form beside it, with each word as say has it; nil gives none.
+func agentsInPlan(open []harnessHere, targets []model.Target, files agentFiles, line LineMaker, say func(string) string) model.Plan {
 	var pl model.Plan
+	for _, t := range targets {
+		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: "written by gragas"})
+	}
+	s := agentsSection(open, targets, files, line, asIs)
+	if len(s.Lines) == 0 {
+		return pl
+	}
+	if say != nil {
+		shown := agentsSection(open, targets, files, line, say)
+		s.Shown = &shown
+	}
+	pl.Sections = []model.Section{s}
+	return pl
+}
+
+// agentsSection says what is done to each target and what is left, its words as
+// say has them.
+func agentsSection(open []harnessHere, targets []model.Target, files agentFiles, line LineMaker, say func(string) string) model.Section {
 	var lines []string
 	for _, t := range targets {
 		verb := "replace "
@@ -128,52 +147,49 @@ func agentsInPlan(open []harnessHere, targets []model.Target, files agentFiles, 
 		case t.Before == "":
 			verb = "write "
 		}
-		line := verb + t.Path
+		line := verb + saidBy("/", t.Path, say)
 		if slices.Contains(files.asked, t.Path) {
 			line += ", which gragas did not write"
 		}
 		lines = append(lines, line)
-		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: "written by gragas"})
 	}
 	if len(files.asked) > 0 {
 		lines = append(lines, "a file replaced this way is then gragas's own: --no-agents removes it and does not bring the old text back")
 	}
 	names, plugins := make([]string, len(open)), make([]string, len(open))
 	for i, h := range open {
-		names[i], plugins[i] = h.entry.Name+" "+h.entry.Version, h.entry.Name
+		names[i], plugins[i] = say(h.entry.Name)+" "+say(h.entry.Version), h.entry.Name
 	}
-	lines = append(lines, hookLines(open, line)...)
-	lines = append(lines, keptLines(files, line, plugins...)...)
-	if len(lines) > 0 {
-		pl.Sections = []model.Section{{Title: "what changes for " + strings.Join(names, ", "), Lines: lines}}
-	}
-	return pl
+	lines = append(lines, hookLines(open, line, say)...)
+	return model.Section{Title: "what changes for " + strings.Join(names, ", "), Lines: append(lines, keptLines(files, line, say, plugins...)...)}
 }
 
 // keptLines names each listed file of files that no target touches.
-func keptLines(files agentFiles, line LineMaker, names ...string) []string {
+func keptLines(files agentFiles, line LineMaker, say func(string) string, names ...string) []string {
 	var out []string
 	for _, p := range files.left {
-		out = append(out, p+" is in the lock's list and is no name gragas writes a file by: it is left as it is")
+		out = append(out, saidBy("/", p, say)+" is in the lock's list and is no name gragas writes a file by: it is left as it is")
 	}
 	for _, p := range files.cased {
-		out = append(out, p+" differs in case only from a file written now: it is no longer in gragas's list and, if it is a file of its own, is yours to keep or delete")
+		out = append(out, saidBy("/", p, say)+" differs in case only from a file written now: it is no longer in gragas's list and, if it is a file of its own, is yours to keep or delete")
 	}
-	return append(out, editedLines(files.edited, line, names...)...)
+	return append(out, editedLines(files.edited, line, say, names...)...)
 }
 
 // editedLines names each file of edited as left, and says how to have gragas's
 // own text of it again, through the harness plugins names. Nil where none was
-// edited.
-func editedLines(edited []string, line LineMaker, names ...string) []string {
+// edited. A line that say would change is not given: a person would type the
+// mask.
+func editedLines(edited []string, line LineMaker, say func(string) string, names ...string) []string {
 	var out []string
 	for _, p := range edited {
-		out = append(out, p+", edited since gragas wrote it: it is left as it is")
+		out = append(out, saidBy("/", p, say)+", edited since gragas wrote it: it is left as it is")
 	}
 	if len(out) > 0 {
 		again := "opt the harness in again"
-		if line != nil {
-			if typed, err := line([]string{"gragas", "init", "--kind", "project", "--agents", strings.Join(names, ",")}); err == nil {
+		hidden := slices.ContainsFunc(names, func(name string) bool { return say(name) != name })
+		if line != nil && !hidden {
+			if typed, err := line([]string{"gragas", "init", "--kind", "project", "--agents", strings.Join(names, ",")}); err == nil && say(typed) == typed {
 				again = "run `" + typed + "` again"
 			}
 		}
@@ -184,10 +200,10 @@ func editedLines(edited []string, line LineMaker, names ...string) []string {
 
 // lostFiles names each file under folder whose text a run does not keep: one
 // gragas did not write.
-func lostFiles(folder string, files agentFiles) []string {
+func lostFiles(folder string, files agentFiles, say func(string) string) []string {
 	var out []string
 	for _, p := range files.asked {
-		out = append(out, path.Join(folder, p)+", which gragas did not write")
+		out = append(out, saidBy("/", path.Join(folder, p), say)+", which gragas did not write")
 	}
 	return out
 }

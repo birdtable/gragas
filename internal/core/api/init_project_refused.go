@@ -42,3 +42,13 @@ func (f ProjectInit) refusedHint(ref *release.Refused) string {
 	}
 	return "ask the maintainer of " + f.Rulebook + " about release " + f.Version + ", or name another one with --version"
 }
+
+// typedAgain is line, init's own, as a sentence of a refusal says to type it
+// after: whole, or init's help where say would hide a word of it, since a
+// person would type the mask.
+func typedAgain(line string, say func(string) string) string {
+	if losesWord(line, say) {
+		return "gragas init --help"
+	}
+	return line
+}

@@ -104,23 +104,23 @@ func TestAKeepListIsAFindingWhenItChangesAndAnItemAddedNeverLowersTheCount(t *te
 		return formedRows("linters:\n  exclusions:\n    paths-except: [" + items + "]\n")
 	}
 	two, one, three := keep("a.go, b.go"), keep("a.go"), keep("a.go, b.go, c.go")
-	if got := audit.CheckCounts(rules(), two, one); len(got) != 1 || !strings.Contains(got[0].Missing, "is a new loosening (1 against 1 at the merge base): linters.exclusions.paths-except: [\"a.go\"]") {
+	if got := audit.CheckCounts(rules(), two, one, nil); len(got) != 1 || !strings.Contains(got[0].Missing, "is a new loosening (1 against 1 at the merge base): linters.exclusions.paths-except: [\"a.go\"]") {
 		t.Errorf("an item taken off: %+v, want one new loosening at an unchanged total, naming the shorter list", got)
 	}
 	if len(three) != len(two) || len(three) != 1 {
 		t.Errorf("an item added: %d rows against %d, want one before and one after", len(three), len(two))
 	}
-	if got := audit.CheckCounts(rules(), two, three); len(got) != 1 {
+	if got := audit.CheckCounts(rules(), two, three, nil); len(got) != 1 {
 		t.Errorf("an item added: %+v, want the changed value a finding, the safe side", got)
 	}
-	if got := audit.CheckCounts(rules(), two, keep("")); len(got) != 0 {
+	if got := audit.CheckCounts(rules(), two, keep(""), nil); len(got) != 0 {
 		t.Errorf("the list emptied: %+v, want none", got)
 	}
 	rev := func(r string) []audit.Counted { return formedRows("issues:\n  new-from-rev: " + r + "\n") }
-	if got := audit.CheckCounts(rules(), rev("v1.0.0"), rev("v2.0.0")); len(got) != 1 || !strings.Contains(got[0].Missing, "is a new loosening (1 against 1 at the merge base): issues.new-from-rev: v2.0.0") {
+	if got := audit.CheckCounts(rules(), rev("v1.0.0"), rev("v2.0.0"), nil); len(got) != 1 || !strings.Contains(got[0].Missing, "is a new loosening (1 against 1 at the merge base): issues.new-from-rev: v2.0.0") {
 		t.Errorf("a revision moved: %+v, want one new loosening at an unchanged total, naming it", got)
 	}
-	if got := audit.CheckCounts(rules(), rev("v1.0.0"), rev("v1.0.0")); len(got) != 0 {
+	if got := audit.CheckCounts(rules(), rev("v1.0.0"), rev("v1.0.0"), nil); len(got) != 0 {
 		t.Errorf("the same revision: %+v, want none", got)
 	}
 }

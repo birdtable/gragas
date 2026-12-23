@@ -69,8 +69,7 @@ func OpenNext(err error) string {
 // not the error. namesFile, when not empty, turns the names check on. No
 // parent or import is read, so each pin is a not-fetched notice.
 func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile string) (model.Validation, error) {
-	_, v, err := validated(ctx, p, root, namesFile, Releases{})
-	return v, err
+	return ValidateReleased(ctx, p, root, namesFile, Releases{})
 }
 
 // ValidateReleased is Validate with the parent and the imports the rulebook
@@ -79,7 +78,9 @@ func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile stri
 // be read is a notice naming why, and one refused is a finding; neither is
 // the run's error.
 func ValidateReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (model.Validation, error) {
-	_, v, err := validated(ctx, p, root, namesFile, rs)
+	rep, v, err := validated(ctx, p, root, namesFile, rs)
+	// check reads files by the folder as validated gives it; here it is printed
+	maskValidation(rep.names, &v)
 	return v, err
 }
 
@@ -100,15 +101,13 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	if err != nil {
 		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
 	}
-	_, unknown, refused, err := projectSettings(repo)
+	_, unknown, refused, err := projectSettings(repo, memberSay(rep.names))
 	if err != nil {
 		return BookReport{}, model.Validation{}, fmt.Errorf("validate: %w", err)
 	}
-	// these come after the report was masked, and quote the file's words
-	for _, f := range append(unknown, refused...) {
-		f.Msg, f.Entity, f.File = rep.names.Mask(f.Msg), rep.names.Mask(f.Entity), rep.names.Mask(f.File)
-		rep.Findings = append(rep.Findings, f)
-	}
+	// these come after the report was masked; their words were masked as they
+	// were read
+	rep.Findings = append(append(rep.Findings, unknown...), refused...)
 	findings := rep.Findings
 	if written := writtenTables(rep.Dir, rep.files); len(written) > 0 {
 		for i := range written {

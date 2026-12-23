@@ -498,6 +498,10 @@ func sourceChecks(t *testing.T, tb *layers.Table, w world) map[string]func(*test
 		"start sites":      func(*testing.T) []string { return startSites(all) },
 		"git importers":    func(*testing.T) []string { return gitImporters(all) },
 		"private keys":     func(*testing.T) []string { return keyReads(all) },
+		"output writes":    func(*testing.T) []string { return outputSites(all, outputSiteRows()) },
+		"ending leads":     func(*testing.T) []string { return endLeads(all, endLeadRows()) },
+		"say callers":      func(*testing.T) []string { return sayCallers(all, sayCallerRows()) },
+		"block kinds":      func(*testing.T) []string { return blockKinds(all, wordlessBlocks()) },
 	}
 }
 

@@ -17,6 +17,9 @@ import (
 // to follow, named by where it is fetched from, its version and the hash its
 // tree must have, and the parts in play.
 type ProjectInit struct {
+	// NamesFile is the names list what init says of a withdrawn list is held
+	// to, "" for none.
+	NamesFile string
 	// Rulebook is the rulebook's short name.
 	Rulebook string
 	// Source is where the release is fetched from: a git host, a mirror or a
@@ -176,6 +179,10 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		say, err := planWords(p.Owned, f.NamesFile)
+		if err != nil {
+			return model.Plan{}, err
+		}
 		inputs, err := projectInitInputs(p.Tree, root)
 		if err != nil {
 			return model.Plan{}, err
@@ -195,7 +202,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, err
 		}
 		var pl model.Plan
-		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: l.Command}, f, got, inputs)
+		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say}, f, got, inputs)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}

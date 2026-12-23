@@ -228,8 +228,8 @@ func TestPresetInAProjectWithNothingToPlaceIsNotReady(t *testing.T) {
 			_, err := change()
 			for _, err := range []error{cerr, err} {
 				stop, ok := errors.AsType[*model.PresetStop](err)
-				if !ok || stop.Word != model.NotReady || !strings.Contains(stop.Why, c.says) || stop.Next != c.next {
-					t.Errorf("got %v, want not ready with %q, then %s", err, c.says, c.next)
+				if !ok || stop.Word != model.NotReady || !strings.Contains(stop.Why, c.says) || stop.Next != c.next || stop.Advice {
+					t.Errorf("got %v, want not ready with %q, then the line to type %s", err, c.says, c.next)
 				}
 			}
 		})
@@ -246,8 +246,8 @@ func TestPresetRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 	w, root, check, _ := presetIn(t, u)
 	_, err := check()
 	stop, ok := errors.AsType[*model.PresetStop](err)
-	if !ok || stop.Word != model.Refused || !strings.Contains(stop.Why, "release 1.0.0 of fixture-parent") || !strings.Contains(stop.Next, "maintainer") {
-		t.Errorf("got %v, want the release refused by name", err)
+	if !ok || stop.Word != model.Refused || !strings.Contains(stop.Why, "release 1.0.0 of fixture-parent") || !strings.Contains(stop.Next, "maintainer") || !stop.Advice {
+		t.Errorf("got %v, want the release refused by name, and advice", err)
 	}
 	if _, there := w.File(root, placedAt); there {
 		t.Error("the file was placed")
