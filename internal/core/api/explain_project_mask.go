@@ -1,7 +1,7 @@
 package coreapi
 
-// The names list over what explain and tools in a project answer. The mask is
-// laid on a copy when the answer is whole, so that it never decides which entry
+// The logins and the listed names in what explain and tools in a project answer.
+// Both are hidden in a copy when the answer is whole, so that it never decides which entry
 // was asked, and the screen and --json say the same.
 
 import (
@@ -35,20 +35,27 @@ type listedAsk struct {
 	names *format.Names
 }
 
-// maskedOut is the error explain, tools or status in a project ends on with each listed
-// name hidden: what a refusal in it quotes before it is escaped, then the whole
-// text, which names files too. Its sentence stands, so it is not maskedRefusal,
+// maskedOut is the error explain, tools or status in a project ends on with each
+// login, with a list or with none, and each listed name hidden: what a refusal
+// in it quotes before it is escaped, then the whole text, which names files too. Its sentence stands, so it is not maskedRefusal,
 // which says an error of several by its members alone. What a reader takes from
 // beneath it is masked too (saidUnder, saidBeneath).
 func maskedOut(err error, names *format.Names) error {
-	if names == nil {
-		return err
-	}
+	say := loginsThen(names.Mask)
 	quotes, _ := apart(err)
 	for _, q := range quotes {
-		q.Mask(names.Mask)
+		q.Mask(say)
 	}
-	return saidBeneath(&saidUnder{error: maskErr(names, err), names: names}, names)
+	return saidBeneath(&saidUnder{error: &maskedError{err: err, text: say(err.Error())}, say: underSay(names)}, underSay(names))
+}
+
+// underSay is what hides the words a reader takes from beneath a masked error.
+// Under a list a word that may be a login goes too (memberSaid).
+func underSay(names *format.Names) func(string) string {
+	if names == nil {
+		return sayNoLogin
+	}
+	return func(text string) string { return memberSaid(names, sayNoLogin(text)) }
 }
 
 // saidUnder is a masked error under which a reader finds a parent's refusal and
@@ -56,14 +63,14 @@ func maskedOut(err error, names *format.Names) error {
 // so errors.Is still looks there.
 type saidUnder struct {
 	error
-	names *format.Names
+	say func(string) string
 }
 
 func (e *saidUnder) Unwrap() error { return e.error }
 
 // As answers for the two types a command says by themselves.
 func (e *saidUnder) As(target any) bool {
-	say := memberSay(e.names)
+	say := e.say
 	switch t := target.(type) {
 	case **ParentError:
 		found, ok := errors.AsType[*ParentError](e.error)
@@ -88,28 +95,26 @@ func (e *saidUnder) As(target any) bool {
 	return true
 }
 
-// maskedExplained is e with each listed name hidden in what was typed and in
-// what the project, its files or a plugin can have written; with no list it is
-// e. NoProject, each Reason and Except, and the project's own checks were
+// maskedExplained is e with each login, with a list or with none, and each
+// listed name hidden in what was typed and in what the project, its files or a
+// plugin can have written. NoProject, each Reason and Except, and the project's own checks were
 // masked where they were made, before they were escaped.
 // What the rulebook says stays as it is: a rule, its statement, its reasoning,
 // its pair's files, and the entries, the layers and the links it gives.
 func maskedExplained(e model.ProjectExplained, names *format.Names) model.ProjectExplained {
-	if names == nil {
-		return e
-	}
-	e.Asked, e.Release = names.Mask(e.Asked), names.Mask(e.Release)
-	e.Observations, e.NotRead = maskedObserved(e.Observations, names), slices.Clone(e.NotRead)
+	say := loginsThen(names.Mask)
+	e.Asked, e.Release = say(e.Asked), say(e.Release)
+	e.Observations, e.NotRead = maskedObserved(e.Observations, say), slices.Clone(e.NotRead)
 	for i := range e.NotRead {
 		n := &e.NotRead[i]
-		n.Tool, n.Why = names.Mask(n.Tool), names.Mask(n.Why)
+		n.Tool, n.Why = say(n.Tool), say(n.Why)
 	}
 	if e.Says != nil {
 		says := *e.Says
-		says.NoPair = names.Mask(says.NoPair) // a failed read names the build's folder
+		says.NoPair = say(says.NoPair) // a failed read names the build's folder
 		if says.Pair != nil {
 			pair := *says.Pair
-			pair.Installed = names.Mask(pair.Installed)
+			pair.Installed = say(copyPath(pair.Installed))
 			says.Pair = &pair
 		}
 		e.Says = &says
@@ -119,26 +124,24 @@ func maskedExplained(e model.ProjectExplained, names *format.Names) model.Projec
 
 // maskedTools is t with its rows masked as maskedExplained masks them.
 func maskedTools(t model.ProjectTools, names *format.Names) model.ProjectTools {
-	if names == nil {
-		return t
-	}
-	t.Release, t.Tools = names.Mask(t.Release), slices.Clone(t.Tools)
+	say := loginsThen(names.Mask)
+	t.Release, t.Tools = say(t.Release), slices.Clone(t.Tools)
 	for i := range t.Tools {
 		row := &t.Tools[i]
-		row.Tool, row.Unknown = names.Mask(row.Tool), names.Mask(row.Unknown)
-		row.Files = maskedEach(row.Files, names)
-		row.Observations = maskedObserved(row.Observations, names)
+		row.Tool, row.Unknown = say(row.Tool), say(row.Unknown)
+		row.Files = maskedEach(row.Files, func(file string) string { return say(copyPath(file)) })
+		row.Observations = maskedObserved(row.Observations, say)
 	}
 	return t
 }
 
 // maskedObserved is a copy of all with the tool, the key and the sentence of
-// each entry masked.
-func maskedObserved(all []model.ObservedEntry, names *format.Names) []model.ObservedEntry {
+// each entry as say gives them.
+func maskedObserved(all []model.ObservedEntry, say func(string) string) []model.ObservedEntry {
 	out := slices.Clone(all)
 	for i := range out {
 		o := &out[i]
-		o.Tool, o.Key, o.Text = names.Mask(o.Tool), names.Mask(o.Key), names.Mask(o.Text)
+		o.Tool, o.Key, o.Text = say(o.Tool), say(o.Key), say(o.Text)
 	}
 	return out
 }

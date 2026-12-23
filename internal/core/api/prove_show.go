@@ -68,6 +68,7 @@ func ProveShow(ctx context.Context, p port.Ports, root model.Root, say func(stri
 		return out, err
 	}
 	out.Word, out.Why, out.Findings = proveWord(in.rep, grid.Cells, noPreset)
+	out.Findings = saidFindings(out.Findings, sayNoLogin)
 	return out, nil
 }
 
@@ -169,7 +170,7 @@ func ProofRows(cells []model.Cell, names map[string]ProofName) []ProofCellRow {
 	for _, c := range cells {
 		n := nameOf(names, c.Binding)
 		out = append(out, ProofCellRow{Binding: c.Binding, Rule: n.Rule, Entry: n.Entry, Tool: c.Tool, ToolVersion: c.ToolVersion,
-			Result: string(c.Result), Reason: string(c.Reason), Rung: c.Rung})
+			Result: string(c.Result), Reason: sayNoLogin(string(c.Reason)), Rung: c.Rung})
 	}
 	return out
 }

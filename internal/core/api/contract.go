@@ -82,7 +82,7 @@ func ContractValidate(p port.Ports, name, kind string) (model.ContractCheck, err
 		if f.File == "" {
 			f.File = name
 		}
-		out.Findings = append(out.Findings, f)
+		out.Findings = append(out.Findings, saidWhole(f, sayNoLogin)) // it quotes the document
 	}
 	return out, nil
 }

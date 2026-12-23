@@ -102,3 +102,27 @@ func TestWhyAToolIsLeftOutHidesAListedName(t *testing.T) {
 		}
 	}
 }
+
+// TestAToolThatIsRefusedIsSaidWithoutItsLogin: why prove left a tool out is in
+// its answer without a login the tool's version or its install line holds.
+//
+// Risk: the answer goes to the screen and to the document as it is.
+func TestAToolThatIsRefusedIsSaidWithoutItsLogin(t *testing.T) {
+	t.Parallel()
+	const login = "someone:zq12pw@host.example/r"
+	for name, c := range map[string]struct{ pin, installed string }{
+		"an installed version": {"lint-a@2.5.0", "2.4.0 " + login},
+		"a package's name":     {"../ " + login + " @1.0.0", "2.5.0"},
+	} {
+		pw := linkedWorld(t, map[string]string{"lint-a": c.installed}, true)
+		pw.standin.Facts.Wiring = &plugin.Wiring{Install: []string{"npm", "install", c.pin}}
+		got, err := coreapi.Prove(t.Context(), pw.ports, named(pw.root, true))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if said := got.Missing["lint-a"]; strings.Contains(said, "zq12pw") || !strings.Contains(said, "it may hold a login") {
+			t.Errorf("%s: %q", name, said)
+		}
+	}
+}

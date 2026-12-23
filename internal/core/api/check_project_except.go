@@ -45,9 +45,10 @@ func against(ctx context.Context, book model.Book, plugins AuditPlugins, show fu
 	}, done
 }
 
-// maskedShown is text masked by names, then escaped for a line.
+// maskedShown is text without its logins and the names of the list, then escaped
+// for a line.
 func maskedShown(names *format.Names) func(string) string {
-	return func(text string) string { return plugin.Shown(names.Mask(text)) }
+	return func(text string) string { return plugin.Shown(textSaid(names, text)) }
 }
 
 // showFiles makes each file of tool's rows what show makes of it. It runs

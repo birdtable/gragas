@@ -94,7 +94,7 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 // why, in words that may be another's.
 func listNote(file, what, why string) project.Said {
 	return func(say func(string) string) string {
-		return saidBy("/", file, say) + ": " + what + saidWords(why, say)
+		return saidBy("/", file, say) + ": " + what + saidWords(sayNoLogin(why), say)
 	}
 }
 

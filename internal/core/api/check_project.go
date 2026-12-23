@@ -163,7 +163,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = []string{}
 	}
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
-	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, rep.names.Mask)...), nested.Projects
+	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, loginsThen(rep.names.Mask))...), nested.Projects
 	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
 	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -269,7 +269,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
-	out = wiringChecks(repo, l.Folder, ask.Tiers, rep.names.Mask, out)
+	out = wiringChecks(repo, l.Folder, ask.Tiers, loginsThen(rep.names.Mask), out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

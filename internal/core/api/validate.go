@@ -112,7 +112,7 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	findings := rep.Findings
 	if written := writtenTables(rep.Dir, rep.files); len(written) > 0 {
 		for i := range written {
-			written[i].Msg, written[i].Entity = rep.names.Mask(written[i].Msg), rep.names.Mask(written[i].Entity)
+			written[i].Msg, written[i].Entity = textSaid(rep.names, written[i].Msg), textSaid(rep.names, written[i].Entity)
 		}
 		findings = append(slices.Clone(findings), written...)
 	}

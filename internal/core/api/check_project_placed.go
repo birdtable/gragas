@@ -201,7 +201,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	if m, ok := c.from.merges[tool]; ok {
 		one.merges[tool] = m
 	}
-	merged, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.names.Mask}).into(ctx, one, c.l.Records.Lock.Tools)
+	merged, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).into(ctx, one, c.l.Records.Lock.Tools)
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, one.merges[tool].Project), r.Reason, r.Hint)
 		return nil
@@ -209,7 +209,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	if err != nil {
 		why := err.Error()
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
-			why = withLine(r.Reason, r.Hint, c.names.Mask)
+			why = withLine(r.Reason, r.Hint, c.say)
 		}
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
@@ -269,10 +269,10 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 		// it is as the lock holds it, or it would be named already: gragas
 		// placed it, and would now write another
 		c.outOfDate(at, "the placed file "+at+" is out of date: "+makes+" writes another: "+
-			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.names.Mask))
+			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.say))
 	default:
 		c.differs(at, "the placed file "+at+" is not "+whose+": "+
-			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.names.Mask), fix)
+			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.say), fix)
 	}
 }
 
@@ -293,7 +293,7 @@ func (c *placedCheck) dropped() {
 	}
 	for _, f := range gone.Files {
 		if !c.named(f.Path) {
-			c.differs(f.Path, "the placed file "+f.Path+": "+gone.firsts[f.Path](c.names.Mask), placeAgain)
+			c.differs(f.Path, "the placed file "+f.Path+": "+gone.firsts[f.Path](c.say), placeAgain)
 		}
 	}
 }

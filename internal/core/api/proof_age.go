@@ -143,6 +143,12 @@ const (
 	shownUncompared model.Reason = "age not compared"
 )
 
+// notCompared is the reason of a cell whose age was not compared, and why, without
+// a login.
+func notCompared(why string) model.Reason {
+	return shownUncompared + ": " + model.Reason(sayNoLogin(why))
+}
+
 // shownCells is the cells as a listing shows them: a cell proven on other
 // inputs than today's reads as not run, as check reads it, and one whose age
 // could not be compared keeps its result and says so. A comparison that fails
@@ -157,11 +163,11 @@ func shownCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepo
 		switch {
 		case !hasResult(c):
 		case err != nil:
-			out[i].Reason = shownUncompared + ": " + model.Reason(err.Error())
+			out[i].Reason = notCompared(err.Error())
 		case aged.stale[c.Key()]:
 			out[i].Result, out[i].Reason = model.TruthNotRun, shownStale
 		case aged.unknown[c.Key()] != "":
-			out[i].Reason = shownUncompared + ": " + model.Reason(aged.unknown[c.Key()])
+			out[i].Reason = notCompared(aged.unknown[c.Key()])
 		}
 	}
 	return out, nil

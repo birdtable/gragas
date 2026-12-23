@@ -258,6 +258,9 @@ func ownSays(e model.OwnEntry, release string, names *format.Names) string {
 	return says
 }
 
+// say is text as a finding of c says it.
+func (c *placedCheck) say(text string) string { return textSaid(c.names, text) }
+
 // severityOf is e's severity, "" for none.
 func severityOf(e plugin.Entry) string {
 	if e.Severity == nil {

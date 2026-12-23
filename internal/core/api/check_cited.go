@@ -151,7 +151,7 @@ func citedRules(ctx context.Context, p port.Ports, a citedAsk, issued []model.Ru
 	return found, unread, ctx.Err()
 }
 
-func (a citedAsk) shown(text string) string { return model.Shown(a.names.Mask(text)) }
+func (a citedAsk) shown(text string) string { return model.Shown(textSaid(a.names, text)) }
 
 func (a citedAsk) notice(msg string) model.Notice { return model.Notice{Msg: a.shown(msg)} }
 

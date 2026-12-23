@@ -1,10 +1,12 @@
 package coreapi
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -184,5 +186,30 @@ func TestAPasswordCutByASpaceHidesItsLine(t *testing.T) {
 	const text = "clone a\nclone https://me@corp.example:zq12 pw@host.example/r now\nthen stop\n"
 	if got, want := linesNoLogin(text), "clone a\n"+loginNotShown+"\nthen stop\n"; got != want {
 		t.Errorf("said %q, want %q", got, want)
+	}
+}
+
+// TestAPackageAndItsVersionAreSaid: a text and an error that name a package by
+// its version, with a scope and with none, are said as they stand, with a names
+// list and with none.
+//
+// Risk: a refusal that does not say which package to mend.
+func TestAPackageAndItsVersionAreSaid(t *testing.T) {
+	t.Parallel()
+	list, err := format.ParseNames([]byte("zorbquux\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for under, names := range map[string]*format.Names{"with no list": nil, "with a list": list} {
+		for _, text := range []string{
+			"the plugin lint-a@1.2.3 is not installed: gragas plugin add lint-a@1.2.3",
+			"the lock names @scope/lint-a@1.2.3-rc.1, (lint-a@2.0.0) and lint-a@1.2.3.",
+		} {
+			for way, said := range map[string]string{"textSaid": textSaid(names, text), "maskErr": maskErr(names, errors.New(text)).Error()} {
+				if said != text {
+					t.Errorf("%s: %s says %q, want %q", under, way, said, text)
+				}
+			}
+		}
 	}
 }

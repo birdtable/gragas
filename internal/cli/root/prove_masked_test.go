@@ -1,7 +1,9 @@
 package root
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -9,6 +11,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -94,6 +97,55 @@ func TestAProveHidesAListedToolThatWasNotRun(t *testing.T) {
 				}
 				if _, wrote := r.sc.out.File(r.root, "proof/grid.json"); wrote != slices.Contains(mode, "--apply") {
 					t.Errorf("the grid written: %v, under %v", wrote, mode)
+				}
+			})
+		}
+	}
+}
+
+// noSandbox is a sandbox that prepares no folder with a fixture and says why.
+type noSandbox struct {
+	port.Sandbox
+	why string
+}
+
+func (n noSandbox) Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error) {
+	if len(p.Fixtures) == 0 {
+		return n.Sandbox.Prepare(ctx, p)
+	}
+	return model.Scratch{}, fmt.Errorf("%s: %w", n.why, port.ErrUnavailable)
+}
+
+// TestAProveSaysWhyThereIsNoSandboxAndNoLogin: a prove whose cases find no
+// sandbox says the sandbox's own line, with a names list and with none: a login
+// in it is hidden, and a line with none is said as it is.
+//
+// Risk: a password in what a system answered stays in a build's log.
+func TestAProveSaysWhyThereIsNoSandboxAndNoLogin(t *testing.T) {
+	t.Parallel()
+	const plain = "the start check of the sandbox answered 1"
+	for _, list := range []string{"", "zorbquux\n"} {
+		for name, why := range map[string]string{"a login": loginSaid, "none": plain} {
+			t.Run(fmt.Sprintf("%s, list %t", name, list != ""), func(t *testing.T) {
+				t.Parallel()
+				r := proving(t, "--apply", "--level", "sandboxed")
+				r.p.World.Sandbox = noSandbox{Sandbox: r.p.World.Sandbox, why: why}
+				var code int
+				var said string
+				if list == "" {
+					code = r.run()
+					said = r.told() + sayOf(r.journalProcess) + r.out.String()
+				} else {
+					code, said = saidIn(t, r, list)
+				}
+				if _, wrote := r.sc.out.File(r.root, "proof/grid.json"); code != codeOf(model.Findings) || !wrote {
+					t.Fatalf("exit %d, the grid written: %v, want findings and a grid:\n%s", code, wrote, said)
+				}
+				if why == plain && !strings.Contains(said, plain) {
+					t.Errorf("the line is not said as it is:\n%s", said)
+				}
+				if why == loginSaid && (strings.Contains(said, "zq12pw") || strings.Contains(said, "someone") || !strings.Contains(said, "it may hold a login")) {
+					t.Errorf("a login is said, or nothing in its place:\n%s", said)
 				}
 			})
 		}

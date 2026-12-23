@@ -146,7 +146,7 @@ func saidStop(owned port.Owned, namesFile string, names *format.Names, err error
 		out := *stop
 		out.msg, out.hint = word(stop.msg), way(stop.hint, stop.advice)
 		// the plan under the lock hands a stop on whole, its cause with it
-		out.cause = saidBeneath(stop.cause, names)
+		out.cause = saidBeneath(stop.cause, memberSay(names))
 		return &out
 	}
 	if ref, ok := errors.AsType[*apply.RefusedError](err); ok {

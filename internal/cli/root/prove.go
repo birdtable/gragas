@@ -40,7 +40,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 	s.applied = applyGiven(c)
 	ask := coreapi.ProveAsk{Root: root, Say: s.releases(false, "").Say, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
-		Hint: func(line string) { s.sayReport(line) }, Judged: s.proveProgress(), Reads: s.reads()}
+		Hint: s.sayQuoted, Judged: s.proveProgress(), Reads: s.reads()}
 	got, err := coreapi.Prove(ctx, s.p.World, ask)
 	if err != nil {
 		return s.proveFailed(c, err)

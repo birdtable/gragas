@@ -9,6 +9,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // approves is whether the run draws what a person approves: its blocks are
@@ -25,15 +26,35 @@ func (s *session) approves() bool {
 // run keeps why (cutBy), which its ending says, and the answer is false; so it is
 // for every line after that one.
 func (s *session) sayReport(lines ...string) bool {
+	return s.sayBy(coreapi.MaskWords, lines)
+}
+
+// sayQuoted is sayReport for a line that quotes what a system or a program said:
+// each login in it is hidden first, with a list and with none.
+func (s *session) sayQuoted(line string) {
+	s.sayBy(coreapi.MaskEnding, []string{line})
+}
+
+// sayBy says lines, each through the mask read gives.
+func (s *session) sayBy(read func(port.Owned, string) (func(string) string, error), lines []string) bool {
+	if s.json {
+		return true
+	}
+	mask, unread := read(s.p.World.Owned, s.p.Config.NamesFile)
+	return s.sayThrough(mask, unread, lines)
+}
+
+// sayThrough says lines, each through mask, or, where the list was not read,
+// none (sayReport).
+func (s *session) sayThrough(mask func(string) string, unread error, lines []string) bool {
 	if s.json {
 		return true
 	}
 	if s.cutBy != nil {
 		return false
 	}
-	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
-	if err != nil {
-		s.cutBy = err
+	if unread != nil {
+		s.cutBy = unread
 		return false
 	}
 	for _, line := range lines {

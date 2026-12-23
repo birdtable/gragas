@@ -193,7 +193,7 @@ func baseBook(ctx context.Context, p port.Ports, ask CheckAsk, s sides, was book
 	if err != nil {
 		return nil, err
 	}
-	return &model.Notice{Entity: names.Mask(was.identity()), Msg: names.Mask(why)}, nil
+	return &model.Notice{Entity: textSaid(names, was.identity()), Msg: textSaid(names, why)}, nil
 }
 
 // identityFile is the file the report's rulebook says who it is in.

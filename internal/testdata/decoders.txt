@@ -39,7 +39,7 @@ internal/core/api/explorer_copy.go	ReadExplorerCopy	FuzzExplorerCopy
 internal/core/api/mask_document.go	documentMask.hide	FuzzMaskDocument
 internal/core/api/mask_document.go	markHidden	FuzzMaskDocument
 internal/core/api/page_documents.go	readJSON	FuzzPageDocuments
-internal/core/api/page_mask.go	maskedJSON	FuzzMaskedJSON
+internal/core/api/page_mask.go	saidJSON	FuzzMaskedJSON
 internal/core/api/page_mask.go	spelt	FuzzMaskedJSON
 internal/core/api/query_tables.go	placeBindings	FuzzPlaceBindings
 internal/core/project/held_checks.go	packageScripts	FuzzHeldWiring

@@ -54,13 +54,12 @@ func firstDifference(have, want []byte, makes project.Said) project.Said {
 // saidLine is line as say lets it be said, each value in it apart, then word by
 // word and with its own end off while it is asked for, and then quoted. A line
 // that holds a login in an address is not said at all, with a names list or with
-// none: it is judged whole, since the cut can take the @ that tells a login from
-// a host.
+// none, and a login with no scheme is hidden in it: the line is judged whole.
 func saidLine(line string, say func(string) string) string {
 	if holdsLogin(line) {
 		return loginNotShown
 	}
-	return quoteLine(saidWords(saidValues(line, say), say))
+	return quoteLine(saidWords(saidValues(sayNoLogin(line), say), say))
 }
 
 // saidValues is a line of a file as say lets it be said between the marks that

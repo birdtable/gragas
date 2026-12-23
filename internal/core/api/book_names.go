@@ -47,25 +47,23 @@ func checkerNames(names *format.Names, l format.Loaded, code link.CheckerCode) [
 	return out
 }
 
-// masked hides each name of the list in every finding and notice of r, so
-// that no line the report says holds one while a list is held, whatever check
-// made it: a path can hold a name, and a schema's or a contract's words can
-// quote a value that does. It masks as the repository audit
+// masked hides each login, with a list and with none, and each name of the list
+// in every finding and notice of r, so that no line the report says holds one,
+// whatever check made it: a path can hold either, and a schema's or a
+// contract's words can quote a value that does. It masks as the repository audit
 // does. Dir is left as it is: a caller reads files by it,
 // and a name in it is a path finding on every file below it.
 func masked(names *format.Names, r *BookReport) {
-	if names == nil {
-		return
-	}
+	say := loginsThen(names.Mask)
 	for i, f := range r.Findings {
-		r.Findings[i].Entity, r.Findings[i].File = names.Mask(f.Entity), names.Mask(f.File)
+		r.Findings[i].Entity, r.Findings[i].File = say(f.Entity), say(copyPath(f.File))
 		if slices.Contains(r.namesAt, i) {
 			continue // a names finding's words are the check's own and hold no name
 		}
-		r.Findings[i].Msg, r.Findings[i].Fix = names.Mask(f.Msg), names.Mask(f.Fix)
+		r.Findings[i].Msg, r.Findings[i].Fix = say(f.Msg), say(f.Fix)
 	}
 	for i, n := range r.Notices {
-		r.Notices[i].Entity, r.Notices[i].File, r.Notices[i].Msg = names.Mask(n.Entity), names.Mask(n.File), names.Mask(n.Msg)
+		r.Notices[i].Entity, r.Notices[i].File, r.Notices[i].Msg = say(n.Entity), say(copyPath(n.File)), say(n.Msg)
 	}
 }
 

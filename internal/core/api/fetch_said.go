@@ -30,22 +30,22 @@ func fetchSaid(owned port.Owned, namesFile string, err error) error {
 			return out, hid
 		}
 		return names.Mask(out), true
-	}), names)
+	}), memberSay(names))
 }
 
-// saidBeneath is err with a refusal that AsRefusal finds in it made again with
-// no login and no name of the list: a command reads such a refusal from under
+// saidBeneath is err with a refusal that AsRefusal finds in it made again in the
+// words say gives: a command reads such a refusal from under
 // the masked error and prints its words. A refusal already masked comes out
 // the same.
-func saidBeneath(err error, names *format.Names) error {
+func saidBeneath(err error, say func(string) string) error {
 	ref, ok := AsRefusal(err)
 	if !ok {
-		return saidStepped(err, names)
+		return saidStepped(err, say)
 	}
-	out := &saidRefusal{err: err, word: ref.Word(), observed: memberSaid(names, ref.Observed()), steps: ref.Steps()}
+	out := &saidRefusal{err: err, word: ref.Word(), observed: say(ref.Observed()), steps: ref.Steps()}
 	changed := out.observed != ref.Observed()
 	for i, step := range out.steps {
-		out.steps[i] = memberSaid(names, step)
+		out.steps[i] = say(step)
 		changed = changed || out.steps[i] != step
 	}
 	if !changed {
@@ -56,11 +56,11 @@ func saidBeneath(err error, names *format.Names) error {
 
 // saidStepped is err with the lines to type that model.StepsOf takes from it,
 // masked, when it is no refusal: everything else of it is kept.
-func saidStepped(err error, names *format.Names) error {
+func saidStepped(err error, say func(string) string) error {
 	steps := model.StepsOf(err)
 	out, changed := &saidSteps{error: err, steps: slices.Clone(steps)}, false
 	for i, step := range steps {
-		out.steps[i] = memberSaid(names, step)
+		out.steps[i] = say(step)
 		changed = changed || out.steps[i] != step
 	}
 	if !changed {

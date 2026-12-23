@@ -149,6 +149,7 @@ type Proved struct {
 // held to some rules (Only) keeps every other rule's cells as they stand, but
 // for the placed cases run beside a chosen one (proveOnly).
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
+	defer func() { out = out.said() }()
 	rep, dir, err := proveBook(ctx, p, ask.Root, ask.Say, &out)
 	if err != nil {
 		return out, err
