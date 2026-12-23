@@ -2,8 +2,9 @@
 // header cell, numbers align right, and no rows is the empty frame, never a
 // header with nothing under it. At the compact breakpoint each row is a
 // stack of its cells, each named by its column (web.layout.1).
-import type { ReactElement, ReactNode } from "react";
+import { memo, type ReactElement, type ReactNode } from "react";
 import { EmptyFrame } from "../empty-frame/empty-frame.tsx";
+import { same } from "../same.ts";
 import { say } from "../say.ts";
 import "../base.css";
 import "./list-table.css";
@@ -22,6 +23,12 @@ export type Column = Readonly<{
 export type Row = Readonly<{
   id: string;
   cells: Readonly<Record<string, ReactNode>>;
+  /**
+   * The plain values the cells are drawn from, every one of them: a row whose
+   * values are deeply equal to the last ones keeps what it drew
+   * (react.performance.1). Without it the row is drawn every time.
+   */
+  from?: unknown;
 }>;
 
 export type ListTableProps = Readonly<{
@@ -29,6 +36,54 @@ export type ListTableProps = Readonly<{
   columns: readonly Column[];
   rows: readonly Row[];
 }>;
+
+type HeadProps = Readonly<{ columns: readonly Column[] }>;
+
+const Head = memo(
+  function Head({ columns }: HeadProps): ReactElement {
+    return (
+      <tr role="row">
+        {columns.map((column) => (
+          <th
+            role="columnheader"
+            key={column.key}
+            scope="col"
+            data-numeric={column.numeric === true ? "" : undefined}
+          >
+            {column.label}
+          </th>
+        ))}
+      </tr>
+    );
+  },
+  (before, after) => same(before.columns, after.columns),
+);
+
+type BodyRowProps = HeadProps & Readonly<{ row: Row }>;
+
+const BodyRow = memo(
+  function BodyRow({ row, columns }: BodyRowProps): ReactElement {
+    return (
+      <tr role="row" data-row={row.id}>
+        {columns.map((column) => (
+          <td
+            role="cell"
+            key={column.key}
+            data-label={column.label}
+            data-numeric={column.numeric === true ? "" : undefined}
+          >
+            {row.cells[column.key]}
+          </td>
+        ))}
+      </tr>
+    );
+  },
+  (before, after) =>
+    after.row.from !== undefined &&
+    before.row.id === after.row.id &&
+    same(before.row.from, after.row.from) &&
+    same(before.columns, after.columns),
+);
 
 export function ListTable({
   caption,
@@ -47,33 +102,11 @@ export function ListTable({
       <table role="table">
         <caption>{caption}</caption>
         <thead role="rowgroup">
-          <tr role="row">
-            {columns.map((column) => (
-              <th
-                role="columnheader"
-                key={column.key}
-                scope="col"
-                data-numeric={column.numeric === true ? "" : undefined}
-              >
-                {column.label}
-              </th>
-            ))}
-          </tr>
+          <Head columns={columns} />
         </thead>
         <tbody role="rowgroup">
           {rows.map((row) => (
-            <tr role="row" key={row.id} data-row={row.id}>
-              {columns.map((column) => (
-                <td
-                  role="cell"
-                  key={column.key}
-                  data-label={column.label}
-                  data-numeric={column.numeric === true ? "" : undefined}
-                >
-                  {row.cells[column.key]}
-                </td>
-              ))}
-            </tr>
+            <BodyRow key={row.id} row={row} columns={columns} />
           ))}
         </tbody>
       </table>
