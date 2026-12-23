@@ -75,7 +75,10 @@ export function builtFolder(): Promise<string> {
     process.once("exit", () => {
       rmSync(builtDir, { recursive: true, force: true });
     });
-    return `/@fs${outDir}/gragas-element.js`;
+    // As above: on Windows join writes backslashes, and the drive needs a slash
+    // before it.
+    const served = normalizePath(outDir).replace(/^\//, "");
+    return `/@fs/${served}/gragas-element.js`;
   });
   return onePromise;
 }
