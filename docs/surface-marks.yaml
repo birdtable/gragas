@@ -916,3 +916,5 @@ changes:
     reason: "model.UncalledScript, a script a checks file names as called by a person or another system, with its reason and date. Experimental."
   - step: "dfb800c8dff1f1136b31b83f4ef97b29ef97d803b5989d841f844240ed92b575"
     reason: "the join of the SARIF contract with the chain of 2.6: the exports of both sides together, no export of its own."
+  - step: "edd151eb4f1f3c34b15eeaebf9ef0b9352090253da69797f51a7c756ca428e13"
+    reason: "contract 2.6: model.BindingOwner, the owner of a binding: what it holds, and its place and per. Experimental."

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:bf7f87c4e137237e2b54e89a419a7582b13efd4c49661dcf51257ebede4e5cdd`
+Listing digest: `sha256:1e78f9b2729590312ac7fc8285ecc38bbfec2348f8ef312d6f20c1af2730abff`
 
-Listing sum: `c28e745e51a1d4c1f105d27092583446c240b2d18adf5a8d39244804b0ac3941`
+Listing sum: `b05fc649a0c110f6a264bd5c8c473fda1449b5256548d40c8acc0f5b7aeec754`
 
 ## internal/port
 
@@ -1178,7 +1178,7 @@ Listing sum: `c28e745e51a1d4c1f105d27092583446c240b2d18adf5a8d39244804b0ac3941`
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
 - `Binding.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Binding.
-- `BindingOwner` (type) **experimental**: `` struct{What Text `json:"what"`; Place BindingOwnerPlace `json:"place,omitempty"`; Per BindingOwnerPer `json:"per,omitempty"`} `` - BindingOwner is has the shape the schema gives it.
+- `BindingOwner` (type) **experimental**: `` struct{What Text `json:"what"`; Place *BindingOwnerPlace `json:"place,omitempty"`; Per *BindingOwnerPer `json:"per,omitempty"`} `` - BindingOwner is has the shape the schema gives it.
 - `BindingOwner.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member BindingOwner has no field for, under its exact name, is refused.
 - `BindingOwner.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote BindingOwner.
 - `BindingOwnerPer` (type) **experimental**: `string` - BindingOwnerPer is has the shape the schema gives it.
@@ -2455,3 +2455,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `fde3367a4e949899b5377432368891b619eff1810da6b67cc8093a4720bc05e2` contract 2.6: a SARIF document names its contract in properties, the new SarifDocumentProperties, and DocumentsEngine names 0.6.0, the first gragas of it. Experimental.
 - step `68cb4a1cebc73d1a50e766fe21a48dd592504cbc44a47f08cce7d8ec247aa48c` model.UncalledScript, a script a checks file names as called by a person or another system, with its reason and date. Experimental.
 - step `dfb800c8dff1f1136b31b83f4ef97b29ef97d803b5989d841f844240ed92b575` the join of the SARIF contract with the chain of 2.6: the exports of both sides together, no export of its own.
+- step `edd151eb4f1f3c34b15eeaebf9ef0b9352090253da69797f51a7c756ca428e13` contract 2.6: model.BindingOwner, the owner of a binding: what it holds, and its place and per. Experimental.

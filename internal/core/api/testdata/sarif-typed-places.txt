@@ -1,0 +1,4 @@
+https://user:hunter2@host.example/doc.json	
+C:/Users/someone/a doc.json	a%20doc.json
+docs/https:/user:hunter2@host.example/a.json	a.json
+/else/https:/user:hunter2/x@host.example	(not%20shown)

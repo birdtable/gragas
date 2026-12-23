@@ -103,12 +103,20 @@ func TestAPlacesEncodingMovesNoFinding(t *testing.T) {
 func TestContractSARIFSaysNoLoginAndNoFolderOfADrive(t *testing.T) {
 	t.Parallel()
 	got := model.ContractCheck{Findings: []model.Finding{{Msg: "m"}}}
-	for file, want := range map[string]string{
-		"https://user:hunter2@host.example/doc.json":   uriEscaped(coreapi.ShownWord("https://user:hunter2@host.example/doc.json")),
-		"C:/Users/someone/a doc.json":                  "a%20doc.json",
-		"docs/https:/user:hunter2@host.example/a.json": "a.json",
-		"/else/https:/user:hunter2/x@host.example":     "(not%20shown)",
-	} {
+	typed, err := os.ReadFile(path.Join("testdata", "sarif-typed-places.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// each row is what is typed, a tab and the place; no place is the words
+	// shown for what is typed, encoded
+	for row := range strings.Lines(string(typed)) {
+		file, want, ok := strings.Cut(strings.TrimRight(row, "\r\n"), "\t")
+		if !ok {
+			t.Fatalf("no tab in %q", row)
+		}
+		if want == "" {
+			want = uriEscaped(coreapi.ShownWord(file))
+		}
 		w := porttest.NewWorld(t)
 		w.Seed(".", nil)
 		w.Seed(path.Dir(file), map[string]string{path.Base(file): "{}"})
