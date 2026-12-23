@@ -138,8 +138,29 @@ func checked(s Schemas, name string, data, body []byte) ([]model.Problem, error)
 func named(k Kind, obj canon.Object, say func(string) string) (Version, *model.Finding) {
 	f := &model.Finding{Entity: string(k), Fix: fmt.Sprintf("name the contract the %s is written in, such as \"contract\": %q", k, Current().String())}
 	raw, present := obj["contract"]
+	old := Version{} // set where only a document of an older contract may hold it so
+	if k == SARIF {
+		var in canon.Value
+		moved := false
+		if bag, isBag := obj["properties"].(canon.Object); isBag {
+			in, moved = bag["contract"]
+		}
+		f.Fix = fmt.Sprintf("name the contract the %s is written in once, as properties.contract, such as %q", k, Current().String())
+		switch {
+		case moved && present:
+			f.Msg = fmt.Sprintf("the %s names its contract version twice, at the top and in properties", k)
+			return Version{}, f
+		case moved:
+			raw, present = in, true
+		default:
+			old = Version{Major: 2, Minor: 6} // SARIF has no contract member at the top
+		}
+	}
 	if !present {
 		f.Msg = fmt.Sprintf("the %s names no contract version: it has no contract field", k)
+		if k == SARIF {
+			f.Msg = fmt.Sprintf("the %s names no contract version: it has no properties.contract", k)
+		}
 		return Version{}, f
 	}
 	text, isString := raw.(canon.String)
@@ -150,6 +171,10 @@ func named(k Kind, obj canon.Object, say func(string) string) (Version, *model.F
 	ver, err := ParseVersion(string(text))
 	if err != nil {
 		f.Msg = fmt.Sprintf("the %s's contract field: %v", k, notAVersion(say(string(text))))
+		return Version{}, f
+	}
+	if old != (Version{}) && ver.Major == old.Major && ver.Minor >= old.Minor {
+		f.Msg = fmt.Sprintf("the %s names contract %s at the top, where a document from %d.%d names it in properties.contract", k, ver, old.Major, old.Minor)
 		return Version{}, f
 	}
 	return ver, nil

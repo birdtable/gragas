@@ -571,7 +571,12 @@ func sameBinding(a, b model.Binding) bool {
 	return a.Tool == b.Tool && a.Target == b.Target && a.Key == b.Key && a.Severity == b.Severity &&
 		a.Rung == b.Rung && a.RunPoint == b.RunPoint && a.Pair == b.Pair && a.PairPath == b.PairPath &&
 		a.Tightens == b.Tightens && a.Checker == b.Checker && a.Remedy == b.Remedy &&
-		sameValue(a.Value, b.Value) && sameValue(a.Options, b.Options)
+		sameValue(a.Value, b.Value) && sameValue(a.Options, b.Options) && sameOwner(a.Owner, b.Owner)
+}
+
+// sameOwner says whether two bindings give the same place, or none.
+func sameOwner(a, b *model.BindingOwner) bool {
+	return a == nil && b == nil || a != nil && b != nil && a.What == b.What && a.Filled() == b.Filled()
 }
 
 // sameValue says whether two values a binding holds are the same.

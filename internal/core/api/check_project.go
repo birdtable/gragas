@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -83,19 +84,6 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	return out, nil
 }
 
-// movedTagWarning is the warning that the tag of the release the lock holds
-// names another commit than the lock keeps, "" when it does not, when the
-// lock holds no commit, or when no release was read from a bundle (got nil: a
-// folder pin, or a release with none). got is the copy the check read and
-// verified, with the lock's commit in the want (heldAtLock). The fingerprint
-// still holds the release, so this warns and ends nothing.
-func movedTagWarning(l project.Loaded, got *pinnedRelease) string {
-	if got == nil || got.moved == nil {
-		return ""
-	}
-	return fmt.Sprintf("warning: the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", l.Pin.Version, got.moved.Locked, got.moved.Now)
-}
-
 // dateOf is the day today names, "" with no clock.
 func dateOf(today func() string) string {
 	if today == nil {
@@ -123,7 +111,30 @@ func dateOf(today func() string) string {
 //
 // The pinned release is read and verified once, by projectBook, and that copy
 // is returned: nil where the book was read from source files.
+//
+// A file of a folder that went away reads as one never written, so an answer
+// stands only while the project's folder, as opened before it was judged, and
+// the rulebook's, as loaded, are still there; else the run ends on an error.
 func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, *pinnedRelease, error) {
+	folder, err := p.Tree.OpenIn(l.Root, l.Folder)
+	if err != nil {
+		return model.ProjectCheck{}, nil, maskedRefusal(p.Owned, ask.NamesFile, fmt.Errorf("open the project's folder: %w", err))
+	}
+	out, got, halt := judgeProject(ctx, p, l, ask)
+	for _, at := range []struct {
+		whose string
+		root  model.Root
+	}{{"project", folder}, {"rulebook", l.Rulebook}} {
+		if _, err := p.Tree.FS(at.root); err != nil {
+			return model.ProjectCheck{}, nil, errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile,
+				fmt.Errorf("the %s's folder went away or was replaced while it was checked: %w", at.whose, err)))
+		}
+	}
+	return out, got, halt
+}
+
+// judgeProject is checkProject's answer, before the look at the folder.
+func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, *pinnedRelease, error) {
 	rep, got, err := projectBook(ctx, p, l, ask)
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -171,12 +182,17 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	default:
 		var rows []model.NotChecked
 		show := maskedShown(rep.names)
+		tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
+		owned, found, open := ownerChecks(repo, l, bs, tracked, ask.Files.Owners, show)
+		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
+		owned, found, open = ownersSinceBase(ctx, l, ask, owned, show)
+		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		judge, done := against(ctx, rep.Book, ask.Plugins, show)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, sources), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
-			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: trackedFiles(ctx, l.Root, ask.OpenHistory),
+			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, sc)
 		halt = errors.Join(tool.Halt, done())
 		showFiles(&tool, show)
@@ -234,6 +250,8 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
+	seat := heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout)
+	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), nil), rep.listed()}, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	installed, rows := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
@@ -242,7 +260,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	halt = errors.Join(halt, unheld)
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race}).AddTo(out)
+	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race, nested.Projects}).AddTo(out)
 	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
@@ -250,7 +268,7 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools, rep.names}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
-	out = heldChecks(p.Tree, l, ask, heldSeat(rep.Book, units, ask.Readers, ask.Tiers.holdsIn(repo)), rep.names, out)
+	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
 	out = wiringChecks(repo, l.Folder, ask.Tiers, rep.names.Mask, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -258,22 +276,4 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
 	return out, got, halt
-}
-
-// partsLacking is the parts, in the pin's order, that the book's structure
-// does not hold.
-func partsLacking(b model.Book, parts []string) []string {
-	have := map[string]bool{}
-	for _, layer := range b.Structure.Layers {
-		for _, part := range layer.Parts {
-			have[part.Slug] = true
-		}
-	}
-	var out []string
-	for _, p := range parts {
-		if !have[p] {
-			out = append(out, p)
-		}
-	}
-	return out
 }

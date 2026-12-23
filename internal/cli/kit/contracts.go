@@ -26,6 +26,10 @@ type Contracts interface {
 	// ContractValidate checks the file at file as a document of kind, or of
 	// the kind its fields name when kind is empty.
 	ContractValidate(ctx context.Context, file, kind string) (model.ContractCheck, error)
+	// ContractSARIF is got, ContractValidate's answer about the file at file,
+	// as one SARIF document. An error that matches coreapi.ErrNotReady is a
+	// names list that cannot be read.
+	ContractSARIF(ctx context.Context, file string, got model.ContractCheck) ([]byte, error)
 	// ContractFields lists the fields of the contract's entity with the
 	// version each came in.
 	ContractFields(ctx context.Context, entity string) (model.ContractFields, error)

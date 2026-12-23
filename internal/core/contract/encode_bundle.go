@@ -457,6 +457,7 @@ func (w *bundleWriter) binding(rule model.RuleID, x model.Binding) mc.Binding {
 		Remedy:     mc.TextOrEmpty(x.Remedy),
 		PairPath:   mc.PathOrEmpty(x.PairPath),
 		Checker:    slugOrNil(x.Checker),
+		Owner:      ownerOf(x.Owner),
 	}
 	if len(x.Options) > 0 {
 		o, err := objectOf(x.Options)
@@ -829,6 +830,22 @@ func listed[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+func ownerOf(o *model.BindingOwner) *mc.BindingOwner {
+	if o == nil {
+		return nil
+	}
+	out := &mc.BindingOwner{What: mc.Text(o.What)}
+	if o.Place != "" {
+		place := mc.BindingOwnerPlace(o.Place)
+		out.Place = &place
+	}
+	if o.Per != "" {
+		per := mc.BindingOwnerPer(o.Per)
+		out.Per = &per
+	}
+	return out
 }
 
 func slugOrNil(s string) *mc.Slug {

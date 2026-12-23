@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+  `gragas check` in a repository where git tracks no file yet ends not ready where a rule binds a
+  check or a file set, and says to `git add` the project's files.
+time: 2026-12-23T04:20:00.000000000Z

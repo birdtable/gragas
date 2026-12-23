@@ -127,9 +127,17 @@ func configBindings(r model.Rule) []audit.Binding {
 		if bd.Rung != 0 || bd.Tool == "" || bd.Key == "" || bd.Tool == audit.Program && audit.Computed(bd.Key) {
 			continue
 		}
-		out = append(out, audit.Binding{Rule: string(r.ID), Tool: bd.Tool, Key: bd.Key, Off: bd.Severity == model.SeverityOff, Reason: bd.Reason})
+		out = append(out, audit.Binding{Rule: string(r.ID), Tool: bd.Tool, Key: bd.Key, Off: bd.Severity == model.SeverityOff, Reason: bd.Reason, Owner: ownerPlace(bd.Owner)})
 	}
 	return out
+}
+
+// ownerPlace is the place o lets a project name, "" for none.
+func ownerPlace(o *model.BindingOwner) string {
+	if o == nil {
+		return ""
+	}
+	return o.Filled().Place
 }
 
 // byKind is whether r's scope or one of its exemptions names a kind.

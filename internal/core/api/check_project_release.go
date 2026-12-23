@@ -134,3 +134,16 @@ func heldAtPin(tree port.Tree, l project.Loaded) error {
 	}
 	return nil
 }
+
+// movedTagWarning is the warning that the tag of the release the lock holds
+// names another commit than the lock keeps, "" when it does not, when the
+// lock holds no commit, or when no release was read from a bundle (got nil: a
+// folder pin, or a release with none). got is the copy the check read and
+// verified, with the lock's commit in the want (heldAtLock). The fingerprint
+// still holds the release, so this warns and ends nothing.
+func movedTagWarning(l project.Loaded, got *pinnedRelease) string {
+	if got == nil || got.moved == nil {
+		return ""
+	}
+	return fmt.Sprintf("warning: the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", l.Pin.Version, got.moved.Locked, got.moved.Now)
+}

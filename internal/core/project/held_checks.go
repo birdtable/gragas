@@ -107,6 +107,19 @@ func ParseHeldChecks(file string, data []byte) (model.HeldChecks, error) {
 			c.str(what, "wired.name", h.Wired.Name)
 		}
 	}
+	for _, f := range out.CheckFolders {
+		c.str("check_folders", "folder", f)
+		c.path("check_folders", "folder", f)
+	}
+	for i, u := range out.Uncalled {
+		what := named("uncalled row of", u.Path, i)
+		c.str(what, "path", u.Path)
+		c.path(what, "path", u.Path)
+		c.str(what, "reason", u.Reason)
+		if !isDate(u.Until) {
+			c.fail(what, "until is not a date (YYYY-MM-DD), so the row would never end")
+		}
+	}
 	if c.err != nil {
 		return model.HeldChecks{}, c.err
 	}

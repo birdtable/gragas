@@ -822,7 +822,7 @@ func TestAPlantedReadOfADisplayOnlyFieldFails(t *testing.T) {
 		"a display-only field indexed in an if's init":                           {"func f(c mc.BundleDocumentCoverage) bool {\n\tif v := c.RulesToBindings[0]; v == \"\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads BundleDocumentCoverage.RulesToBindings"}},
 		"a display-only field passed to a call in a for's init is clean":         {"func f(d mc.SarifDocument, g func(string) int) {\n\tfor n := g(d.Version); n > 0; n-- {\n\t}\n}\n", nil},
 		"a display-only field passed to a call in an if's init is clean":         {"func f(d mc.SarifDocument, g func(string) error) bool {\n\tif err := g(d.Version); err != nil {\n\t\treturn true\n\t}\n\treturn false\n}\n", nil},
-		"a deciding field in an if is clean":                                     {"func f(d mc.SarifDocument) bool {\n\tif d.Contract == \"1.0\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", nil},
+		"a deciding field in an if is clean":                                     {"func f(d mc.BundleDocument) bool {\n\tif d.Contract == \"1.0\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", nil},
 		"a display-only field written, not read, is clean":                       {"func f(d mc.SarifDocument) mc.SarifDocument {\n\td.Version = \"2.1.0\"\n\treturn d\n}\n", nil},
 	} {
 		got, err := plantedReads(t, w, c.body)

@@ -53,7 +53,7 @@ func maskedShown(names *format.Names) func(string) string {
 // showFiles makes each file of tool's rows what show makes of it. It runs
 // after a package's folder is joined on, so the folder is shown too.
 func showFiles(tool *audit.Result, show func(string) string) {
-	for _, list := range [][]audit.Finding{tool.Findings, tool.Unjudged, tool.Unmatched} {
+	for _, list := range [][]audit.Finding{tool.Findings, tool.Unjudged, tool.Unmatched, tool.Given} {
 		for i := range list {
 			list[i].File = show(list[i].File)
 		}
@@ -80,6 +80,9 @@ func notJudged(out *model.ProjectCheck, tool audit.Result) {
 	}
 	for _, f := range tool.Unmatched {
 		out.Unmatched = append(out.Unmatched, ConfigFinding(f).String())
+	}
+	for _, f := range tool.Given {
+		out.Given = append(out.Given, ConfigFinding(f).String())
 	}
 }
 

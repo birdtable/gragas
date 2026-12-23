@@ -26,6 +26,7 @@ const (
 	FieldRemedy  = "remedy"
 	FieldPair    = "pair"
 	FieldChecker = "checker"
+	FieldOwner   = "owner"
 )
 
 // Against is why a borrower's binding is not the borrowed one tightened: the
@@ -81,7 +82,18 @@ func Tighten(rank Rank, was, next model.Binding) (same bool, against *Against) {
 			return false, &Against{f.field, fmt.Sprintf("the %s would change, and no plugin ranks a %s, so the change cannot be compared with the borrowed binding", f.field, f.field)}
 		}
 	}
+	// an owner left out tightens; one added, or changed, loosens
+	if addsOwner(was, next) {
+		return false, &Against{FieldOwner, "the owner would be added or changed, and a borrowed ban holds in every file its own binding holds it in"}
+	}
+	tighter = tighter || was.Owner != nil && next.Owner == nil
 	return !tighter, nil
+}
+
+// addsOwner is whether next gives a place where was gives none, or another one:
+// its ban holds in fewer files.
+func addsOwner(was, next model.Binding) bool {
+	return next.Owner != nil && (was.Owner == nil || next.Owner.Filled() != was.Owner.Filled())
 }
 
 // valueStep is whether next's value is tighter than was's, or why it is not

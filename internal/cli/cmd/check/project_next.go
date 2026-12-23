@@ -20,6 +20,7 @@ type nextRow struct {
 func nextOrder() []nextRow {
 	return []nextRow{
 		{model.CauseHistory, "name git in the programs.git setting, and run in the top folder of the repository", "nothing of the history is read until it opens"},
+		{model.CauseNoFiles, "git add the project's files", "the names, the counts and the file sets are read over the files git tracks"},
 		{model.CauseBase, "fetch the base ref, or set base-ref (GRAGAS_BASE_REF) to one this clone has", "the counts are held against the merge base"},
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},

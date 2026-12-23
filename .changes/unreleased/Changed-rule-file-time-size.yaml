@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  Where reading a rule file runs over the plugin's time limit, `gragas check` says how large the file is.
+time: 2026-12-23T15:10:00Z

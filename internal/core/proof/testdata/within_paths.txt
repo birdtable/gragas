@@ -11,6 +11,14 @@ a relative finding is inside a drive-letter folder	C:/scratch/2	src/a.go	src/a.g
 a relative finding is inside a rooted folder	/scratch/2	src/a.go	src/a.go
 a leading dot is dropped	C:/scratch/2	./src/a.go	src/a.go
 a leading dot after the prefix is dropped	C:/scratch/2	C:/scratch/2/./src/a.go	src/a.go
+a backslash is read as a slash	C:/scratch/2	svc\\a.go	svc/a.go
+a rooted folder reads a backslash as a slash	/scratch/2	svc\\a.go	svc/a.go
+a leading dot before a backslash is dropped	C:/scratch/2	.\\svc\\a.go	svc/a.go
+a backslash path in the folder is read inside it	C:/scratch/2	C:\\scratch\\2\\svc\\a.go	svc/a.go
+a backslash after the prefix is read as a slash	C:/scratch/2	C:/scratch/2/src\\x.go	src/x.go
+a path with both kinds is read	C:/scratch/2	C:\\scratch/2\\svc/a.go	svc/a.go
+a folder spelt with backslashes holds a slashed rest	C:\\t\\x	C:\\t\\x/svc/a.go	svc/a.go
+a folder spelt with backslashes holds a backslash rest	C:\\t\\x	C:\\t\\x\\svc\\a.go	svc/a.go
 #
 # A finding outside the folder, in any spelling, is refused.
 a relative climb is refused	C:/scratch/2	../x.go	refused
@@ -28,8 +36,12 @@ a drive-relative path is refused	C:/scratch/2	C:x.go	refused
 a drive letter after the prefix is refused	C:/scratch/2	C:/scratch/2/C:/x.go	refused
 a slash UNC path is refused	C:/scratch/2	//server/share/x.go	refused
 a backslash UNC path is refused	C:/scratch/2	\\\\server\\share\\x.go	refused
-a backslash path in the folder is refused	C:/scratch/2	C:\\scratch\\2\\x.go	refused
-a backslash after the prefix is refused	C:/scratch/2	C:/scratch/2/src\\x.go	refused
+a relative climb with a backslash is refused	C:/scratch/2	..\\x.go	refused
+a climb with a backslash after the prefix is refused	C:/scratch/2	C:\\scratch\\2\\..\\x.go	refused
+a climb with both kinds is refused	C:/scratch/2	svc\\../..\\x.go	refused
+a backslash path elsewhere on the drive is refused	C:/scratch/2	C:\\x.go	refused
+a doubled backslash inside is refused	C:/scratch/2	svc\\\\a.go	refused
+a backslash rooted path is refused	C:/scratch/2	\\x.go	refused
 a prefix with no separator after it is refused	C:/scratch/2	C:/scratch/22/x.go	refused
 a rooted prefix with no separator after it is refused	/scratch/2	/scratch/22/x.go	refused
 the drive-letter folder itself is refused	C:/scratch/2	C:/scratch/2	refused

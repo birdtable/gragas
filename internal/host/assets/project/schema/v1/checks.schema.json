@@ -8,6 +8,24 @@
   "required": ["format", "checks"],
   "properties": {
     "format": {"const": 1, "description": "The number of the file's form, from 1."},
+    "check_folders": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "description": "The folders of the check scripts, from the root. Each tracked file below them is asked for a caller: a hook file, a tier or a workflow run line, through the calls between."
+    },
+    "uncalled": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "reason", "until"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1, "description": "A file of those folders that only people or another system call."},
+          "reason": {"type": "string", "minLength": 1, "description": "Who calls it."},
+          "until": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The last day the row holds."}
+        }
+      }
+    },
     "checks": {
       "type": "array",
       "items": {

@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   pair_path TEXT CHECK (pair_path <> ''),
   tightens TEXT CHECK (tightens <> ''),
   checker TEXT CHECK (checker <> ''),
+  owner TEXT,
   PRIMARY KEY (rule_id, n),
   FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (tool_id) REFERENCES tools (tool_id) DEFERRABLE INITIALLY DEFERRED,

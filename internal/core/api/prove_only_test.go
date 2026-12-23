@@ -72,8 +72,8 @@ func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Word != model.Done || got.Run != 2 || got.Kept != 0 {
-		t.Fatalf("got %+v, want done with both cases run", got)
+	if got.Word != model.Done || got.Run != 2 || got.Kept != 0 || got.Alongside != 1 {
+		t.Fatalf("got %+v, want done with both cases run, one of them another rule's", got)
 	}
 	if len(told) < 2 || told[0] != [2]int{0, 2} || told[1][0] == 0 || told[len(told)-1] != [2]int{2, 2} {
 		t.Errorf("judged %v, want 0 of 2 once, first, and 2 of 2 last", told)
@@ -82,7 +82,7 @@ func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !full.Current || full.Run != 0 || full.Kept != 2 {
+	if !full.Current || full.Run != 0 || full.Kept != 2 || full.Alongside != 0 {
 		t.Fatalf("a full dry run after it is %+v, want both cells kept", full)
 	}
 	again := proveAsk(pw.root, true)
@@ -91,7 +91,7 @@ func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kept.Run != 0 || kept.Kept != 2 || kept.Wrote {
+	if kept.Run != 0 || kept.Kept != 2 || kept.Wrote || kept.Alongside != 0 {
 		t.Fatalf("a second run held to the rule is %+v, want nothing run or written", kept)
 	}
 }

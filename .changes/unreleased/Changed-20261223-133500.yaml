@@ -6,7 +6,8 @@ body: >-
   ast-grep's rules, that it reads Conftest's rules and lists a bound rule no
   policy file holds, and that for every tool but ast-grep it counts a rule as
   held when it is switched on: each is so only for a rule bound at rung 0.
-  Nothing is reported where the project switches such a rule off, or where
-  neither its config nor its command names a placed file: look at both
-  yourself.
+  The count doesn't say whether the project switches such a rule off, or
+  whether a placed file is in use: look at the first yourself; for the second,
+  check now has rows of its own, which say when nothing it looks at names a
+  placed file or the tool's config doesn't list it.
 time: 2026-12-23T13:35:00Z

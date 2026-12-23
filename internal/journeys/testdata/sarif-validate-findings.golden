@@ -1,5 +1,7 @@
 {
-  "contract": "2.5",
+  "properties": {
+    "contract": "2.6"
+  },
   "runs": [
     {
       "results": [

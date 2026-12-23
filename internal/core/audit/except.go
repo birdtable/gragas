@@ -99,6 +99,9 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 		switch {
 		case why != "":
 			unjudged(b.Key + " " + where + ": " + why)
+		case w != "" && reached && !b.Off && ownerOf(in, b, base, x) != nil:
+			o := ownerOf(in, b, base, x)
+			res.Given = append(res.Given, say(b.Key+" "+where+" "+w+": given to "+in.show(o.Named)+o.Since))
 		case w != "" && reached:
 			weaker(b.Key + " " + where + " " + w)
 		case w != "":

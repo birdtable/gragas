@@ -102,6 +102,6 @@ func (u uncompared) row() string {
 		was, them, their = "was", "it", "its rule"
 	}
 	return fmt.Sprintf("tool rules: %d of the %d %s bound to a tool %s not compared with this project's own config (%s). "+
-		"A tool holds %s only where its config or its command names the files gragas placed and leaves %s on, and check looks at neither",
+		"A tool holds %s only where its config or its command names the files gragas placed and leaves %s on, and this count doesn't say whether it does",
 		u.not, u.bound, rules, was, by, them, their)
 }

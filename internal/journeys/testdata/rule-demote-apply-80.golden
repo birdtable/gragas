@@ -4,7 +4,7 @@ $ gragas rule demote go.errors.1 --reason superseded --apply
 gragas  v0.0.0-crash (ccccccc) go<version>
 rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"trial","strength":"must"}
 rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
-history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"trial"},"command":"gragas rule demote go.errors.1 --reason superseded","entity":"rule:go.errors.1","format":3,"kind":"demote","number":4,"plan":"sha256:c9e121e54cb7996e0bd169e8a64e7ce77cef36b7b4c84af6f6c1cf14edd6ff3f","previous":"sha256:2c76db2b132c300e86fd90e4ce4a4a78a1b7f3bb3ed907c26570d494de9351f7","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"trial"},"command":"gragas rule demote go.errors.1 --reason superseded","entity":"rule:go.errors.1","format":3,"kind":"demote","number":4,"plan":"sha256:c9e121e54cb7996e0bd169e8a64e7ce77cef36b7b4c84af6f6c1cf14edd6ff3f","previous":"sha256:08179ad480a8887ce824ef7595cb8b6ac9f6991859693e29221dad906b0d46c7","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   done       demote go.errors.1
 --- stderr

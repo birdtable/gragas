@@ -1,0 +1,3 @@
+kind: Fixed
+body: A report written with `--sarif` names each file as a URI reference, as SARIF 2.1.0 asks, so a path with a space, a bracket, a `#`, a `%` or a colon is read as that file.
+time: 2026-12-23T14:20:00.000000000Z

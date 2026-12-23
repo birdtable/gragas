@@ -35,7 +35,8 @@ func TestAnAddressTypedIsNamedByItsFlag(t *testing.T) {
 			taken = append(taken, []string{flag, link}, []string{flag + "=" + link})
 		}
 		refused[flag] = append(refused[flag], []string{flag, bad}, []string{flag + "=" + bad}, []string{flag, bad + "?id=3"}, []string{flag, "https://made-up@host.example is it"},
-			[]string{flag, "https://someone:made-up, see"}, []string{flag, "https://someone:made-up@host.example."}, []string{flag, "see " + bad})
+			[]string{flag, "https://someone:made-up, see"}, []string{flag, "https://someone:made-up@host.example."}, []string{flag, "see " + bad},
+			[]string{flag, "//someone:made-up/r"})
 	}
 	for _, words := range taken {
 		if why := coreapi.AddressTyped(append([]string{"gragas", "some"}, words...)); why != "" {

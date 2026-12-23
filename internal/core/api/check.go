@@ -60,17 +60,42 @@ type CheckAsk struct {
 // has removed or doubled it, and that is the gate's finding, so what the
 // branch holds never switches the gate off. With a base ref named, a merge
 // base that cannot be found is not ready here too.
+//
+// A file missing from a folder that went away reads as one never written, so
+// an answer stands only while the rulebook's folder is the one opened before
+// it was read; else the run ends on an error.
 func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.RulebookCheck, *model.Refusal, error) {
 	// The one rulebook first, before the names file or the journal is read.
-	if _, err := findBook(p.Tree, ask.Root); err != nil {
+	book, err := findBook(p.Tree, ask.Root)
+	if err != nil {
 		if !noOneBook(err) || ask.BaseRef == "" || ask.OpenHistory == nil {
 			return model.RulebookCheck{}, nil, fmt.Errorf("find the rulebook: %w", err)
 		}
 		return checkGone(ctx, p, ask, err)
 	}
+	folder, err := p.Tree.OpenIn(ask.Root, book.dir)
+	if err != nil {
+		return model.RulebookCheck{}, nil, MaskRefusal(p.Owned, ask.NamesFile, fmt.Errorf("open the rulebook's folder: %w", err))
+	}
+	out, ref, err := checkBook(ctx, p, ask, book.dir)
+	if err != nil {
+		return out, ref, err
+	}
+	if _, err := p.Tree.FS(folder); err != nil {
+		return model.RulebookCheck{}, nil, MaskRefusal(p.Owned, ask.NamesFile, fmt.Errorf("the rulebook's folder went away or was replaced while it was checked: %w", err))
+	}
+	return out, ref, nil
+}
+
+// checkBook is CheckRulebook's answer for the rulebook in dir, the one of the
+// working folder.
+func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (model.RulebookCheck, *model.Refusal, error) {
 	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts})
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
+	}
+	if rep.Dir != dir {
+		return model.RulebookCheck{}, nil, errors.New("the rulebook moved while it was checked: run the check again")
 	}
 	out := model.RulebookCheck{Validation: withUnionNotice(p.Tree, ask.Root, v), BaseRef: ask.BaseRef, Unavailable: release.NotAvailable()}
 	if rep.Refused {

@@ -145,8 +145,18 @@ func projectLead(p model.ProjectCheck) []model.Block {
 		out = append(out, model.Heading{Text: "Findings"}, gateTable(p.Findings))
 	}
 	out = append(out, kit.HeldBlocks(p.ProjectChecks)...)
+	if len(p.FileSets) > 0 {
+		items := make([]string, len(p.FileSets))
+		for i, s := range p.FileSets {
+			items[i] = fmt.Sprintf("%s: the set of %s matched %s", s.Rule, s.In, model.Plural(s.Folders, "folder"))
+		}
+		out = append(out, model.Heading{Text: "File sets"}, model.List{Items: items})
+	}
 	if len(p.Exempt) > 0 {
 		out = append(out, model.Heading{Text: "Exempt"}, model.List{Items: slices.Clone(p.Exempt)})
+	}
+	if len(p.Given) > 0 {
+		out = append(out, model.Heading{Text: "Given to an owner"}, model.List{Items: slices.Clone(p.Given)})
 	}
 	if len(p.NotChecked) > 0 {
 		items := make([]string, len(p.NotChecked))

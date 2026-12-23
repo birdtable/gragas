@@ -66,7 +66,7 @@ const (
 // validate's findings, listed under Findings, and have no kind here.
 const (
 	// GateConflict is a tool entry two bindings name with different values,
-	// options or severity, which no decision settles (S8).
+	// options, severity or owner, which no decision settles (S8).
 	GateConflict GateKind = "entry conflict"
 	// GateZeroBy is a must or should rule that no effective binding holds
 	// (planned) past the zero-by date it names. A rule with no zero-by has
@@ -300,7 +300,8 @@ const (
 	// version: its bad example was not caught, or its good one was.
 	GateProofFailing GateKind = "proof failing"
 	// GateProofNotRun is a cell of a binding that was not run, with its
-	// reason, or a version of the tested set the binding has no cell for.
+	// reason, a version of the tested set the binding has no cell for, or a
+	// failed cell of a rule no tool config holds, which proves nothing.
 	GateProofNotRun GateKind = "proof not run"
 	// GateProofNoPair is a binding below rung 6 with no example pair to be
 	// proven on.
@@ -337,6 +338,8 @@ const (
 	// CauseHistory: the repository's history could not be opened or read (no
 	// git is named, git refused, or its files could not be listed or read).
 	CauseHistory GateCause = "history"
+	// CauseNoFiles: git tracks no file of the repository's own yet.
+	CauseNoFiles GateCause = "no-tracked-file"
 	// CauseBase: the merge base of HEAD and the base ref could not be found.
 	CauseBase GateCause = "base"
 	// CauseNamesList: the names list that is named could not be read.
@@ -356,7 +359,7 @@ const (
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CauseTool, CauseHistory, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
+	return []GateCause{CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
 }
 
 // NotChecked is a row of the project check that says something was not
@@ -400,9 +403,14 @@ type ProjectCheck struct {
 	// ProjectChecks are the entries of the project's checks file, nil when it
 	// has none.
 	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
+	// FileSets are the file sets the check judged, nil when there is none.
+	FileSets []FileSetRow `json:"file_sets,omitempty"`
 	// Unmatched are the exceptions of a tool's config that are weaker than the
 	// rulebook's, or not judged, and match no tracked file today.
 	Unmatched []string `json:"unmatched,omitempty"`
+	// Given are the exceptions held because they lie inside the owner the
+	// project names.
+	Given []string `json:"given,omitempty"`
 	// Nested are the folders below the pin's that are projects of their own,
 	// which the check read no manifest or config set of. The document names
 	// each in a row of NotChecked; this is what the closing line counts.

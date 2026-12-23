@@ -125,7 +125,7 @@ $ gragas --help
                                           against its rules,
                                           or a rulebook
                                           against its gate
-    contract [command] [--flags]          Check documents,
+    contract [command]                    Check documents,
                                           read fields, write
                                           a fixture
     coverage                              List the rules

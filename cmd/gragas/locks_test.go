@@ -31,8 +31,8 @@ type inFolder struct {
 }
 
 func (f inFolder) Open(dir string) (model.Root, error) {
-	if dir == "" || dir == "." {
-		dir = f.dir
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(f.dir, dir)
 	}
 	r, err := f.Tree.Open(dir)
 	if err != nil {

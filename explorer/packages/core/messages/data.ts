@@ -31,11 +31,11 @@ export function notReadyFrame(
 
 export function otherReleaseBanner(
   reportRelease: string,
-  bundleRelease: string,
+  rulebookRelease: string,
 ): string {
   return say("frame.other-release", {
     report: reportRelease,
-    bundle: bundleRelease,
+    rulebook: rulebookRelease,
   });
 }
 

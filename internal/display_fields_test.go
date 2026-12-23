@@ -41,7 +41,7 @@ func projectCheckers() map[string]func(file string) bool {
 // which must be in a walked file: a file renamed out of the walk, or a step
 // of the check moved to another file, is red, never walked past unseen.
 func checkFuncs() []string {
-	return []string{"CheckProjectAt", "checkProject", "releaseChecks", "engineReady", "stateChecks", "withdrawnChecks", "readWithdrawn"}
+	return []string{"CheckProjectAt", "checkProject", "judgeProject", "releaseChecks", "engineReady", "stateChecks", "withdrawnChecks", "readWithdrawn"}
 }
 
 // displayMarked is whether doc marks a field display only: a sentence that

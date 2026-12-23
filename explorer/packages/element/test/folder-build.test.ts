@@ -3,7 +3,7 @@
 // head of the file carries the licence notice of each library inlined.
 import { fileURLToPath } from "node:url";
 import { build, type Rolldown } from "vite";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { noticeHead } from "../folder-notices.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -25,8 +25,16 @@ async function chunk(): Promise<Rolldown.OutputChunk> {
 }
 
 describe("the folder build", () => {
-  it("writes one file, with React's notice at its head", async () => {
-    const made = await chunk();
+  let made: Rolldown.OutputChunk;
+
+  // A whole production build, React inside: it is setup, so no test's limit
+  // counts it. Its own limit is wide because it takes seconds on a slow machine
+  // that runs the other packages' tests beside it.
+  beforeAll(async () => {
+    made = await chunk();
+  }, 30_000);
+
+  it("writes one file, with React's notice at its head", () => {
     expect(made.imports).toEqual([]);
     expect(made.code.startsWith("/*!\n## ")).toBe(true);
     const head = made.code.slice(0, made.code.indexOf("\n*/\n"));

@@ -71,7 +71,7 @@ $ gragas
     baseline <id> [--flags]               Record today's findings so only new ones fail
     cache [command]                       List or clear what gragas keeps in its cache
     check [--flags]                       Check a project against its rules, or a rulebook against its gate
-    contract [command] [--flags]          Check documents, read fields, write a fixture
+    contract [command]                    Check documents, read fields, write a fixture
     coverage                              List the rules bound to a tool and those bound to none
     docs [--flags]                        Write the rulebook's pages for a docs site into a folder
     explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what is bound to it

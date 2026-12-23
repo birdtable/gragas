@@ -77,6 +77,9 @@ type Proved struct {
 	Current bool
 	// Run is how many cases the plan runs, and Kept how many cells it keeps.
 	Run, Kept int
+	// Alongside is how many cases of the plan are of rules Only does not name:
+	// they place examples in a tool run of a named rule's case (proveOnly).
+	Alongside int
 	// Unserved are the tools the book binds that no case of the run is for:
 	// no plugin serves the tool, or the tested set names no version of it.
 	Unserved []string
@@ -235,6 +238,7 @@ func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[mode
 		return out, nil
 	}
 	err := w.plan(jobs, held, outside, &out)
+	out.Alongside = alongside(w.planned.Jobs, chosen)
 	if err == nil && w.ask.Apply {
 		out, err = w.write(ctx, out)
 	}

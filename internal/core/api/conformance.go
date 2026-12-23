@@ -82,6 +82,7 @@ type Conformance struct {
 	NotChecked []ConfigNotChecked
 	Unjudged   []ConfigFinding
 	Unmatched  []ConfigFinding
+	Given      []ConfigFinding
 	Halt       error
 }
 
@@ -138,6 +139,9 @@ func conformanceOf(parts []string, res audit.Result) Conformance {
 	}
 	for _, f := range res.Unmatched {
 		out.Unmatched = append(out.Unmatched, ConfigFinding(f))
+	}
+	for _, f := range res.Given {
+		out.Given = append(out.Given, ConfigFinding(f))
 	}
 	return out
 }

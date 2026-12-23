@@ -169,14 +169,16 @@ Holds: [entity-baseline](#entity-baseline), [entity-release](#entity-release), [
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | $schema |  | 1.0 | `null` | nothing writes this yet: the address of the SARIF schema |
-| contract | contract | 1.0 | required | the version of the contract the document is written in ([shown](fixture/sarif.json)) |
+| contract |  | 1.0 | `null` | the version of the contract a document of 2.5 and before is written in |
+| properties | object | 2.6 | `{}` | the document's own property bag ([shown](fixture/sarif.json)) |
+| properties.contract |  | 2.6 | `null` | the version of the contract the document is written in ([shown](fixture/sarif.json)) |
 | runs | array | 1.0 | required | one run of one tool per document ([shown](fixture/sarif.json)) |
 | runs[].results | array | 1.0 | required | one result per finding or notice, in the order given ([shown](fixture/sarif.json)) |
 | runs[].results[].level | enum | 1.0 | `"error"` | `note` for a notice; a finding writes none ([shown](fixture/sarif.json)) |
 | runs[].results[].locations | array | 1.0 | `[]` | where it is, none for a result about no file ([shown](fixture/sarif.json)) |
 | runs[].results[].locations[].physicalLocation | object | 1.0 | required | the file and line ([shown](fixture/sarif.json)) |
 | runs[].results[].locations[].physicalLocation.artifactLocation | object | 1.0 | required | the file ([shown](fixture/sarif.json)) |
-| runs[].results[].locations[].physicalLocation.artifactLocation.uri | path | 1.0 | required | its path, relative and with forward slashes ([shown](fixture/sarif.json)) |
+| runs[].results[].locations[].physicalLocation.artifactLocation.uri | path | 1.0 | required | its path as a URI reference: relative, with forward slashes, percent-encoded ([shown](fixture/sarif.json)) |
 | runs[].results[].locations[].physicalLocation.region | object | 1.0 | `{}` | the line, none where there is none ([shown](fixture/sarif.json)) |
 | runs[].results[].locations[].physicalLocation.region.startLine |  | 1.0 | `null` | the line's number ([shown](fixture/sarif.json)) |
 | runs[].results[].message | object | 1.0 | required | the result's message ([shown](fixture/sarif.json)) |
@@ -229,6 +231,7 @@ Holds: [entity-proof-result](#entity-proof-result). Held by: [document-bundle](#
 | key | text | 1.0 | required | authored: the tool's setting the binding sets; at rung 6 the review question |
 | no_pair |  | 2.1 | `null` | nothing writes this yet: why the binding has no pair to prove it, in words |
 | options | object | 1.0 | `{}` | authored: further settings of the entry |
+| owner |  | 2.6 | `null` | authored: the one place the rule gives what the entry bans to |
 | pair |  | 1.0 | `null` | authored: the number of the example pair that proves it |
 | pair_path | pathOrEmpty | 1.0 | `""` | authored: where the pair stands in the fixture it is run in |
 | pair_path_bad | pathOrEmpty | 2.1 | `""` | nothing writes this yet: the path the bad side of the pair stands at, where it is not `pair_path` |

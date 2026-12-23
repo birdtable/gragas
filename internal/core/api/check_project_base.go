@@ -1,0 +1,88 @@
+package coreapi
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// What the project check compares with the merge base: the project's file sets
+// and its own checks.
+
+// baseRules is what the two comparisons ask of the rules and the names list.
+type baseRules struct {
+	book model.Book
+	seat func(string) project.Seat
+	// bare is seat without the project's own file sets.
+	bare func(string) project.Seat
+	list NameList
+}
+
+// inForce is whether a set of the rule id is held here.
+func (b baseRules) inForce(l project.Loaded, id string) bool {
+	part, _, _ := strings.Cut(id, ".")
+	return slices.Contains(l.Pin.Parts(), part) && slices.ContainsFunc(b.book.Rules, func(r model.Rule) bool {
+		return string(r.ID) == id && (r.Status == model.Active || r.Status == model.Trial)
+	})
+}
+
+// wentOut is the line for an entry taken out whose rule is not in force now:
+// gragas reads no rules of the merge base, so it cannot say it was then.
+func wentOut(what, rule, did string) model.NotChecked {
+	return model.NotChecked{Msg: what + " for " + rule + " was " + did + " since the merge base; the rule is not in force here now, and whether it was then was not checked"}
+}
+
+// baseChecks holds the layout file and the checks file to the merge base's.
+// Where a base ref is named and no merge base is found, one line says so for
+// both, also with neither file there: without the base nobody can say that
+// none was taken out.
+func baseChecks(ctx context.Context, l project.Loaded, rules baseRules, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+	if ask.Files.Layout == "" && ask.Files.Checks == "" {
+		return out
+	}
+	if ask.BaseRef != "" {
+		if _, _, why := mergeBase(ctx, l, ask); why != "" {
+			return unbased(rules.list, why, out)
+		}
+	}
+	out = layoutBaseChecks(ctx, l, rules, ask, out)
+	return checksBaseChecks(ctx, l, rules, ask, out)
+}
+
+// unbased says that neither file was compared, in the line the baselines gave
+// for the same reason where there is one.
+func unbased(list NameList, why string, out model.ProjectCheck) model.ProjectCheck {
+	const both = "a file set or a check of the project's was taken out since the merge base was not checked: "
+	for i, n := range out.NotChecked {
+		if rest, ok := strings.CutPrefix(n.Msg, notCheckedGrowth); ok {
+			out.NotChecked[i].Msg = "whether a baseline grew, or " + both + rest
+			return out
+		}
+	}
+	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether " + both + maskName(list, why)})
+	return out
+}
+
+// mergeBase is the history and the merge base of HEAD and the base ref, or why
+// there is none.
+func mergeBase(ctx context.Context, l project.Loaded, ask ProjectAsk) (h port.History, base, why string) {
+	if ask.OpenHistory == nil {
+		return nil, "", "this build reads no git history"
+	}
+	if ask.BaseRef == "" {
+		return nil, "", "no base ref is named: set " + BaseRefKey + " in the settings file, or " + BaseRefVar
+	}
+	h, err := ask.OpenHistory()
+	if err != nil {
+		return nil, "", "the history could not be opened: " + err.Error()
+	}
+	base, err = h.Base(ctx, l.Root, ask.BaseRef, "HEAD")
+	if err != nil {
+		return nil, "", "no merge base of " + ask.BaseRef + " and HEAD: " + err.Error()
+	}
+	return h, base, ""
+}

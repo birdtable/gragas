@@ -419,6 +419,15 @@ func (k kitSession) ContractValidate(_ context.Context, file, kind string) (mode
 	return got, nil
 }
 
+// ContractSARIF is the check of one document as one SARIF document.
+func (k kitSession) ContractSARIF(_ context.Context, file string, got model.ContractCheck) ([]byte, error) {
+	doc, err := coreapi.ContractSARIF(k.s.p.World, got, filepath.ToSlash(file), k.s.p.Config.NamesFile, k.Build().Version)
+	if err != nil {
+		return nil, fmt.Errorf("contract validate: %w", err)
+	}
+	return doc, nil
+}
+
 // ContractFields lists one entity's fields with their versions.
 func (k kitSession) ContractFields(_ context.Context, entity string) (model.ContractFields, error) {
 	got, err := coreapi.ContractFields(k.s.p.World, entity)
@@ -535,7 +544,7 @@ func projectFiles() coreapi.ProjectNames {
 	return coreapi.ProjectNames{
 		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
 		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
-		Checks: config.ProjectPath(config.ProjectChecks, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
+		Checks: config.ProjectPath(config.ProjectChecks, ""), Layout: config.ProjectPath(config.ProjectLayout, ""), Owners: config.ProjectPath(config.ProjectOwners, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
 	}
 }
 

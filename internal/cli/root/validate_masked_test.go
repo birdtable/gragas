@@ -42,3 +42,28 @@ func TestValidateSaysNoListedFolderAndWritesTheTrueOne(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateSARIFHidesAListedFolderWithASpace: the finding's place hides a
+// listed name that its encoding changes, keeps the rest of the path, and is a
+// URI reference.
+//
+// Risk: the list is held to the finished document alone, where the whole place
+// gives way to a bare <name>, which is no URI reference. Planted:
+// maskValidation leaves a finding's File.
+func TestValidateSARIFHidesAListedFolderWithASpace(t *testing.T) {
+	t.Parallel()
+	j := newJournal(t, map[string]string{"bli vet/rulebook.jsonl": "{}\n", "bli vet/history.jsonl": "",
+		"bli vet/tag_matchers.jsonl": "{ \"a\": 1}\n"}, "validate", "--sarif")
+	j.sc.out.SeedOutside(namesAt(), "bli vet\n")
+	j.p.Config.NamesFile = namesAt()
+	store := porttest.NewWorld(t)
+	store.SeedStore(porttest.StoreSeed{Others: func(string) model.StoreRows { return model.StoreRows{} }})
+	j.p.World.Store = store.Ports().Store
+	var out strings.Builder
+	j.p.Stdout = &out
+	j.run()
+	all := j.told() + sayOf(j) + out.String()
+	if strings.Contains(all, "bli") || !strings.Contains(out.String(), `"uri": "%3Cname%3E/`) {
+		t.Errorf("the folder is said, or its place is not a URI reference:\n%s", all)
+	}
+}

@@ -384,6 +384,12 @@
     "summary": "SARIF 2.1.0 with the engine's extension (document)"
   },
   {
+    "name": "SarifDocumentProperties",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "SarifDocumentRunsToolDriverRulesShortDescription",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
@@ -490,6 +496,24 @@
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": "Binding of a rule to a tool key (entity, spec 16.1)"
+  },
+  {
+    "name": "BindingOwnerPlace",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "BindingOwnerPer",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "BindingOwner",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
   },
   {
     "name": "ChangelogEntry",

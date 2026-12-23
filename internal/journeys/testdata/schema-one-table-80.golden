@@ -15,7 +15,8 @@ origin               text             written for this rulebook, carried from an
 replaced_by_rule_id  text       yes   the rule that replaces this one, when it
                                       is retired
 review_by            text       yes   the day the rule is to be reviewed by,
-                                      YYYY-MM-DD; a date past is a finding
+                                      YYYY-MM-DD; a release's health numbers
+                                      count a date past
 zero_by              text       yes   the day by which a binding is to hold the
                                       rule, YYYY-MM-DD; a must or should rule
                                       still planned after it is a finding

@@ -877,9 +877,10 @@ func TestTheProofGridsSumFollowsTheGridAlone(t *testing.T) {
 	planted := seeded(t, w)
 	filestest.WriteFile(t, filepath.Join(planted.dir, "pairs", "go.errors.1", "1", "bad.txt"), []byte("fine too\n"))
 	// A run that ends in error exits 1 too, so the failed proof it prints is
-	// what tells the findings from it.
+	// what tells the findings from it. The stand-in's rule is proposed, so the
+	// finding says it is not proven.
 	res := planted.runTo(t, nil, w.Args...)
-	if res.code != 1 || !strings.Contains(res.stdout, "proof failing") {
+	if res.code != 1 || !strings.Contains(strings.Join(strings.Fields(res.stdout), " "), "not proven: the rule is proposed") {
 		t.Fatalf("prove over a pair the stand-in does not judge exited %d, want findings (1) naming the failed proof\n%s%s", res.code, res.stdout, res.stderr)
 	}
 	got, ok := planted.snapshot(t)[proofGrid]

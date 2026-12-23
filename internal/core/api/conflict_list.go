@@ -15,7 +15,8 @@ import (
 const ConflictsSchema = 1
 
 // ListConflicts lists the entry conflicts of the rulebook at root: each tool
-// entry that two bindings name with different values, options or severity,
+// entry that two bindings name with different values, options, severity or
+// owner,
 // the values compared through the rank op of the installed plugin that serves
 // the tool, at the version the tested set names where the plugin serves it
 // and for each the rule a decision names as the winner, if one does. A folder
@@ -60,7 +61,7 @@ func ResolutionLines() []string {
 	return []string{
 		"split the entry: give each rule an entry of its own, since different options are usually different entries",
 		"rebind one rule to another entry or value, in that rule's bindings list",
-		"declare a conflicts relation on both rules and record a decision that names the winning binding, in decisions.yaml",
+		"declare a conflicts relation on both rules and record a decision that names the winning binding, in decisions.yaml; no decision settles a difference in owner, so leave the owner out of the binding that tightens",
 	}
 }
 
@@ -96,7 +97,7 @@ func ConflictsDocument(l model.ConflictsListing) ConflictsDoc {
 }
 
 // conflictsCheckText is the sentence SARIF shows beside model.ConflictsCheck.
-const conflictsCheckText = "The conflicts check: two rules bind one tool entry to different values, options or severity, so the presets cannot hold both"
+const conflictsCheckText = "The conflicts check: two rules bind one tool entry to different values, options, severity or owner, so the presets cannot hold both"
 
 // ConflictsSARIF is the open conflicts of l as one SARIF document of the
 // contract (cli.output.2), a result for each, with no file or line: a conflict
