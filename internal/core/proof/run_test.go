@@ -398,6 +398,10 @@ func TestOutputThatCannotBeTrustedRefusesTheWholeBatch(t *testing.T) {
 		"a finding at an absolute path outside": "no-x /work/scratch/passwd\n",
 	}
 	for _, p := range foreignPaths(t) {
+		// A backslash that stays inside is read as a slash: within's table holds it.
+		if strings.Contains(p, `\`) && proof.Confine(strings.ReplaceAll(p, `\`, "/")) == nil {
+			continue
+		}
 		bad["a finding at the foreign path "+p] = "no-x " + p + "\n"
 	}
 	for name, out := range bad {
@@ -699,7 +703,7 @@ func FuzzRunPaths(f *testing.F) {
 		default:
 			t.Fatalf("Run(%q) = %+v, %v", p, got, err)
 		}
-		if err == nil && got[0].Result == model.TruthPass && p != "src/a.go" && p != "./src/a.go" && p != scratch(2)+"/src/a.go" {
+		if s := strings.ReplaceAll(p, `\`, "/"); err == nil && got[0].Result == model.TruthPass && s != "src/a.go" && s != "./src/a.go" && s != scratch(2)+"/src/a.go" {
 			t.Fatalf("a finding at %q proved src/a.go", p)
 		}
 		r.free(t)
