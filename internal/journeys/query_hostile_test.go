@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -166,19 +167,12 @@ func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
 	for _, name := range names[:2] { // the shape of a git option, as an argument of its own
 		answersTheNames(t, namesAsked{dir: dir, env: env, args: []string{files, "--file=" + name}, asked: []string{name}, absent: []string{name}})
 	}
-	// The tree refuses a name with a colon, so these two have no row and are not
-	// named as not there yet. A mend of that turns this red.
-	colon := []string{":(top)a/main.go", ":!a"}
-	for _, name := range colon {
-		for _, more := range [][]string{{"--json"}, nil, {"--hook"}} {
-			r := queryRun(t, dir, env, name+"\n", append([]string{files, "--files-from", "-"}, more...)...)
-			if r.code != 0 || strings.Contains(r.stdout, "not there yet") || strings.Contains(r.stdout, "main.go") || strings.Contains(r.stdout, ":!a") {
-				t.Errorf("the name %q %q: exit %d, want 0, no row and no note\n%s%s", name, more, r.code, r.stdout, r.stderr)
-			}
-		}
-	}
+	// A colon or a backslash in a name with no file yet: where the system takes
+	// it for part of a local name, it is answered by its path alone and named,
+	// in every form, as any other such name is.
+	namedAsNotThereYet(t, dir, env, files)
 	all := append(slices.Clone(names), "a/"+sqlName)
-	asked := slices.DeleteFunc(slices.Clone(all), func(n string) bool { return slices.Contains(colon, n) })
+	asked := slices.DeleteFunc(slices.Clone(all), func(n string) bool { return !localName(n) })
 	answersTheNames(t, namesAsked{
 		dir: dir, env: env, stdin: strings.Join(all, "\n") + "\n",
 		args: []string{files, "--files-from", "-"}, asked: asked, absent: asked[:len(asked)-1],
@@ -195,6 +189,78 @@ func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
 			t.Errorf("%s changed under the hostile queries: %v", what, changed)
 		}
 	}
+}
+
+// localName is whether this system takes n for a local name, with no separator
+// but the slash.
+func localName(n string) bool { return filepath.IsLocal(n) && filepath.ToSlash(n) == n }
+
+// namedAsNotThereYet asks about names with a colon or a backslash and no file,
+// by each way of giving a path and in each form, and wants each one named.
+func namedAsNotThereYet(t *testing.T, dir string, env map[string]string, files string) {
+	t.Helper()
+	for _, name := range []string{":(top)a/main.go", ":!a", "a" + `\` + "new.go"} {
+		if !localName(name) {
+			continue
+		}
+		event := `{"tool_input":{"file_path":` + strconv.Quote(name) + `}}`
+		for _, more := range [][]string{{"--json"}, nil, {"--hook"}} {
+			for _, from := range []struct {
+				stdin string
+				args  []string
+			}{
+				{args: []string{"--file=" + name}},
+				{stdin: name + "\n", args: []string{"--files-from", "-"}},
+				{stdin: event, args: []string{"--file-at", "tool_input.file_path"}},
+			} {
+				args := slices.Concat([]string{files}, from.args, more)
+				r := queryRun(t, dir, env, from.stdin, args...)
+				if r.code != 0 || !strings.Contains(r.stdout, "not there yet, answered by the path alone") {
+					t.Errorf("%q: exit %d, want 0 and the note\n%s%s", args, r.code, r.stdout, r.stderr)
+				}
+			}
+		}
+	}
+}
+
+// TestAQueryOfAProjectBelowItsRepositorysRootNamesWhatIsNotThereYet: a project
+// in a folder of its repository names a path with a colon or a backslash and no
+// file, and a link that leads nowhere, as a project at the root does.
+// Risk: the project's folder is looked at another way than the root, one that
+// refuses such a name or a link.
+func TestAQueryOfAProjectBelowItsRepositorysRootNamesWhatIsNotThereYet(t *testing.T) {
+	t.Parallel()
+	outer, env := newFolder(t), ruleEnv(t)
+	env["GRAGAS_NAMES_FILE"] = ""
+	dir := filepath.Join(outer, "sub")
+	if err := os.CopyFS(dir, os.DirFS(queryRulesProject(t))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	const files = "SELECT path FROM files WHERE list_contains($files, path)"
+	namedAsNotThereYet(t, dir, env, files)
+	// git writes the link, to a file that is not there. Where it writes a plain
+	// file in its place the path is there, and only the other is not.
+	put(t, outer, map[string]string{"target.txt": "nowhere"})
+	id := strings.TrimSpace(gitIn(t, outer, env, "hash-object", "-w", "target.txt"))
+	gitIn(t, outer, env, "update-index", "--add", "--cacheinfo", "120000,"+id+",sub/a/gone.go")
+	gitIn(t, outer, env, "checkout-index", "--", "sub/a/gone.go")
+	gitIn(t, outer, env, "update-index", "--force-remove", "sub/a/gone.go")
+	made, err := os.Lstat(filepath.Join(dir, "a", "gone.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := []string{"a/gone.go", "a/new.go", "a/main.go"}
+	absent := asked[:2]
+	if made.Mode().IsRegular() {
+		absent = asked[1:2]
+	}
+	answersTheNames(t, namesAsked{
+		dir: dir, env: env, stdin: strings.Join(asked, "\n") + "\n",
+		args: []string{files, "--files-from", "-"}, asked: asked, absent: absent,
+	})
 }
 
 // TestAQueryPastEachLimitIsRefusedByTheBinary: a query past the rows, the
