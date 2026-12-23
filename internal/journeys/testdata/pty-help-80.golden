@@ -103,7 +103,7 @@ $ gragas --help
                                           cache
     check [--flags]                       Check a project against its rules, or
                                           a rulebook against its gate
-    contract [command] [--flags]          Check documents, read fields, write a
+    contract [command]                    Check documents, read fields, write a
                                           fixture
     coverage                              List the rules bound to a tool and
                                           those bound to none

@@ -150,8 +150,7 @@ $ gragas --help
                          rulebook
                          against its
                          gate
-    contract [command] [--flags]
-                         Check
+    contract [command]   Check
                          documents, read
                          fields, write a
                          fixture

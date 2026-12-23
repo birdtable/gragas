@@ -95,15 +95,16 @@
     {
       "anchors": [
         "changing-a-rule",
-        "write-the-tool-presets-again"
+        "write-the-tool-presets-again",
+        "run-the-check-on-a-schedule"
       ],
       "attribution": [],
       "language": "en",
       "omitted": [],
       "path": "handbook/changing-a-rule.md",
       "rules": [],
-      "source_hash": "sha256:0a5251e138da20dd09dbfee0061c11a775646c7f0278dc6a985d2471476c5e31",
-      "written_hash": "sha256:0a5251e138da20dd09dbfee0061c11a775646c7f0278dc6a985d2471476c5e31"
+      "source_hash": "sha256:b11d53dd6fa806baba57139708b106c758c76ee75b4557dab543fbfc8f768602",
+      "written_hash": "sha256:b11d53dd6fa806baba57139708b106c758c76ee75b4557dab543fbfc8f768602"
     },
     {
       "anchors": [
