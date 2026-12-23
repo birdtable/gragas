@@ -2,6 +2,8 @@ package journeys
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -172,7 +174,7 @@ func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
 	// in every form, as any other such name is.
 	namedAsNotThereYet(t, dir, env, files)
 	all := append(slices.Clone(names), "a/"+sqlName)
-	asked := slices.DeleteFunc(slices.Clone(all), func(n string) bool { return !localName(n) })
+	asked := answerable(t, all, "-w", "--output=made", "--stdin", "' OR '1'='1", "a/"+sqlName)
 	answersTheNames(t, namesAsked{
 		dir: dir, env: env, stdin: strings.Join(all, "\n") + "\n",
 		args: []string{files, "--files-from", "-"}, asked: asked, absent: asked[:len(asked)-1],
@@ -191,18 +193,42 @@ func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
 	}
 }
 
-// localName is whether this system takes n for a local name, with no separator
-// but the slash.
-func localName(n string) bool { return filepath.IsLocal(n) && filepath.ToSlash(n) == n }
+// answerable are those of names a file of this system can have: local, with no
+// separator but the slash, and, in a folder without it, one the system says is
+// not there rather than that it is no name. The filter is held: a system that
+// writes a file named * takes every one of names, and another takes exactly
+// those of everywhere.
+func answerable(t *testing.T, names []string, everywhere ...string) []string {
+	t.Helper()
+	empty := t.TempDir()
+	out := slices.DeleteFunc(slices.Clone(names), func(n string) bool {
+		if !filepath.IsLocal(n) || filepath.ToSlash(n) != n {
+			return true
+		}
+		// its folders are made first: under a folder that is not there a
+		// system may not look at the name at all
+		at := filepath.Join(empty, n)
+		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+			return true
+		}
+		_, err := os.Lstat(at)
+		return !errors.Is(err, fs.ErrNotExist)
+	})
+	want := everywhere
+	if os.WriteFile(filepath.Join(t.TempDir(), "*"), nil, 0o600) == nil {
+		want = names
+	}
+	if !slices.Equal(out, want) {
+		t.Fatalf("the names a file here can have: %q, want %q", out, want)
+	}
+	return out
+}
 
 // namedAsNotThereYet asks about names with a colon or a backslash and no file,
 // by each way of giving a path and in each form, and wants each one named.
 func namedAsNotThereYet(t *testing.T, dir string, env map[string]string, files string) {
 	t.Helper()
-	for _, name := range []string{":(top)a/main.go", ":!a", "a" + `\` + "new.go"} {
-		if !localName(name) {
-			continue
-		}
+	for _, name := range answerable(t, []string{":(top)a/main.go", ":!a", "a" + `\` + "new.go"}) {
 		event := `{"tool_input":{"file_path":` + strconv.Quote(name) + `}}`
 		for _, more := range [][]string{{"--json"}, nil, {"--hook"}} {
 			for _, from := range []struct {
