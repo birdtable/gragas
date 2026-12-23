@@ -1,7 +1,6 @@
 package root
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -18,9 +17,10 @@ import (
 // cannot be read: under --json the list's fault is then the whole answer,
 // under --sarif there is no document, and in neither does the run end done. A
 // query's --answer-at document is made without --json and passes here as it
-// is: its names are hidden in core/api before its text is made. Where the settings did not take the list's path, their refusal
-// stands for the list's fault (pathRefused).
-func (s *session) hidden(kind string, doc []byte) ([]byte, bool) {
+// is: its names are hidden in core/api before its text is made. Where the
+// settings did not take the list's path, their refusal stands for the list's
+// fault (pathRefused); had is the run's Result where doc is one.
+func (s *session) hidden(kind string, doc []byte, had coreapi.Result) ([]byte, bool) {
 	if !s.json && !s.sarif {
 		return doc, true
 	}
@@ -43,7 +43,7 @@ func (s *session) hidden(kind string, doc []byte) ([]byte, bool) {
 		s.diag("error: ", "no SARIF document was written: "+err.Error())
 		return nil, false
 	}
-	msg, next, refused := s.pathRefused(doc)
+	msg, next, refused := s.pathRefused(had)
 	if !refused {
 		msg = err.Error()
 	}
@@ -63,18 +63,17 @@ func (s *session) hidden(kind string, doc []byte) ([]byte, bool) {
 
 // pathRefused is what the settings say of a names file's path they did not
 // take, and its next line: no list is named then, so this is said and not that
-// one could not be read. Where doc, the answer given up, ends on a word other
+// one could not be read. Where had, the answer given up, ends on a word other
 // than done, that word and its next line stand, as the run's code does; a run
 // that comes to its answer without the settings' step, as help does, is
 // refused. Neither text holds a part of the path.
-func (s *session) pathRefused(doc []byte) (msg, next string, refused bool) {
+func (s *session) pathRefused(had coreapi.Result) (msg, next string, refused bool) {
 	p := config.NamesPathProblem(s.p.Config.NamesFile)
 	if p == nil {
 		return "", "", false
 	}
 	s.unsaid, next = model.Refused, p.Next
-	var had coreapi.Result
-	if json.Unmarshal(doc, &had) == nil && had.Ended != "" && had.Ended != string(model.Done) {
+	if had.Ended != "" && had.Ended != string(model.Done) {
 		s.unsaid, next = model.Word(had.Ended), had.Next
 	}
 	return p.What, next, true
