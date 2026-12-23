@@ -704,9 +704,9 @@ rules:
     check: internal/dev/tokens/tokens_test.go
   - id: web.tokens.20
     status: proposed
-    # No check of the whole rule: a standing's colour paints only its own role
-    # (parts-css.test.ts), but nothing reads what the other colours mean.
-    task: on the private tracker
+    # A standing's colour paints only its own role, and each role token only
+    # what the table of parts-css.test.ts says it means.
+    check: explorer/packages/core/test/parts-css.test.ts
   - id: web.tokens.21
     status: proposed
     # Held: every build takes the one target, tsc's own output too, and the

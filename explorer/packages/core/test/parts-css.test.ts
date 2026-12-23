@@ -347,6 +347,65 @@ describe("a standing's colour keeps its one meaning (web.tokens.20)", () => {
   });
 });
 
+// web.tokens.20, the role tokens: what each may paint. A green stays a success
+// and nothing else; the neutral inks paint any text. A role token the table
+// does not name is refused, so a new one says what it means first.
+const neutral = new Set(["text-ink", "text-muted", "text-prose", "text-faint"]);
+const meanings: Readonly<
+  Record<string, (selector: string, property: string) => boolean>
+> = {
+  "text-good": (s) => s.includes('[data-tone="success"]'),
+  "text-attn": (s) => s.includes('[data-tone="warning"]'),
+  "text-note": (s) => s.includes('[data-tone="info"]'),
+  "text-bad": (s) =>
+    /\[data-tone="error"\]|\[data-part="error-frame"\]/.test(s),
+  "text-action": (s) =>
+    /(^|\s)a($|[\s:[.])|\.gr-(button|chip-remove|tab)\b|\[data-part="link"\]/.test(
+      s,
+    ),
+  focus: (_, property) => property.startsWith("outline"),
+};
+const misused: Check = (css) =>
+  rulesOf(css).flatMap(({ selectors, declarations }) =>
+    declarations.flatMap(([property, value]) =>
+      [...value.matchAll(/--gr-(text-[a-z]+|focus)\b/g)].flatMap(([, role]) =>
+        neutral.has(role ?? "")
+          ? []
+          : selectors
+              .filter((s) => meanings[role ?? ""]?.(s, property) !== true)
+              .map((s) => `${s}: ${role ?? ""}`),
+      ),
+    ),
+  );
+
+describe("a role token keeps its one meaning (web.tokens.20)", () => {
+  const all = [
+    ...every,
+    ...sourceFiles(
+      fileURLToPath(new URL("../../standalone/src/", import.meta.url)),
+      [".css"],
+    ),
+  ];
+
+  it("holds in every stylesheet", () => {
+    expect(all.flatMap((file) => misused(read(file)))).toEqual([]);
+  });
+
+  it.each([
+    ".meter { color: var(--gr-text-good); }",
+    '[data-tone="warning"] { color: var(--gr-text-good); }',
+    ".title { color: var(--gr-text-bad); }",
+    ".card { border-color: var(--gr-text-attn); }",
+    ".note { color: var(--gr-text-note); }",
+    "p { color: var(--gr-text-action); }",
+    ".area { color: var(--gr-text-action); }",
+    ".a { background: var(--gr-focus); }",
+    "a { color: var(--gr-text-new); }",
+  ])("fails its plant: %s", (css) => {
+    expect(misused(css)).toHaveLength(1);
+  });
+});
+
 // web.accessibility.14, the press: a pressed control is under the pointer, so
 // with no style of its own for a press it keeps the colours hover measured
 // (parts/states-contrast.test.tsx).
