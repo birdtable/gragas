@@ -662,7 +662,6 @@ rules:
     check: internal/dev/tokens/tokens.go
   - id: web.tokens.10
     status: proposed
-    # Not held: that a hand edit of the generated CSS or theme is refused.
     check: internal/dev/tokens/tokens_test.go
   - id: web.tokens.11
     status: proposed
