@@ -127,7 +127,7 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 
 	cfg := config.Config{StateDir: filepath.Join(t.TempDir(), "state")}
 	cfg.Settings.Programs.Git = git
-	p := world(nil, cfg)
+	p := world(t, nil, cfg)
 	t.Cleanup(func() {
 		if err := p.Store.(io.Closer).Close(); err != nil {
 			t.Error(err)

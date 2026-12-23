@@ -93,7 +93,7 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 	}
 	writeFiles(t, dir, files)
 
-	p := world(nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
+	p := world(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
 	t.Cleanup(func() {
 		if err := p.Store.(io.Closer).Close(); err != nil {
 			t.Error(err)

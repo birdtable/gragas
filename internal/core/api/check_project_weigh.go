@@ -15,7 +15,7 @@ import (
 // link.Observe gives the entry against the rule's own binding of the key.
 // Weaker is a finding, and so is a difference it gives no word to, since a
 // rule that differs may be one that finds nothing.
-func weigh(book model.Book) audit.Weigh {
+func weigh(book model.Book, show func(string) string) audit.Weigh {
 	return func(b audit.Binding, e plugin.Entry) (string, []string) {
 		for _, r := range book.Rules {
 			if string(r.ID) != b.Rule {
@@ -32,7 +32,7 @@ func weigh(book model.Book) audit.Weigh {
 				case got.Word == model.ObservedWeaker:
 					return b.Key + " is weaker than the rulebook's rule", nil
 				case got.Word == "":
-					return b.Key + " differs from the rulebook's rule: " + got.Reason, nil
+					return b.Key + " differs from the rulebook's rule: " + show(got.Reason), nil
 				}
 				return "", refers(e)
 			}

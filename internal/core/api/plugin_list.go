@@ -11,7 +11,7 @@ import (
 )
 
 // ListPlugins lists the plugins the lock of root names, each with the tool its
-// manifest serves, its digest as the bundle lies on disk and whether that
+// manifest serves or that it is a harness, its digest as the bundle lies on disk and whether that
 // digest is approved on this machine. It reads through
 // Bundles.List and Bundles.Read and judges nothing it shows as fit to run: a
 // bundle whose bytes are not its lock's, or whose manifest is refused, is a row
@@ -31,12 +31,15 @@ func ListPlugins(ctx context.Context, b port.Bundles, t port.Trust, root model.R
 			return out, err
 		}
 		row := model.PluginRow{Name: ref.Name, Version: ref.Version, Digest: bundle.Read}
-		m, err := pluginbundle.Judge(ref, bundle)
+		m, err := pluginbundle.Installable(ref, bundle)
 		judged := err == nil
-		if err != nil {
+		switch {
+		case err != nil:
 			row.Note = modelplugin.Shown(err.Error())
-		} else {
-			row.Tool = m.Tool
+		case m.Harness != nil:
+			row.Harness = true
+		default:
+			row.Tool = m.Tool.Tool
 		}
 		if unused := notNewest(refs, ref); unused != "" {
 			row.Note = strings.TrimPrefix(row.Note+"; "+modelplugin.Shown(unused), "; ")

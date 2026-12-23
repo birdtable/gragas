@@ -5,13 +5,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { defaultMessages } from "../../messages/index.ts";
-import { bundleOf, rowsOf } from "../../test/rows.ts";
+import { rowsOf } from "../../test/rows.ts";
 import {
   ruleHistory,
   ruleView,
   type RuleView,
   type Rows,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 
 function found(rows: Rows, id: string): RuleView {
   const view = ruleView(rows, id);
@@ -19,8 +19,7 @@ function found(rows: Rows, id: string): RuleView {
   return view;
 }
 
-const bundle = bundleOf();
-const rows = rowsOf(bundle).rows;
+const rows = rowsOf().rows;
 
 describe("a rule of the fixture's rows", () => {
   const view = found(rows, "go.errors.1");

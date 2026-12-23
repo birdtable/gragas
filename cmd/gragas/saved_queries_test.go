@@ -127,7 +127,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 // validate says the rulebook's row is not used.
 func TestARulebooksQueryWithAShippedNameIsAFinding(t *testing.T) {
 	t.Parallel()
-	p := world(nil, config.Config{})
+	p := world(t, nil, config.Config{})
 	book := []model.StoreFile{rowsFile("saved_queries",
 		`{"name":"rules-for-files","description":"mine","sql":"SELECT 1"}`,
 		`{"name":"mine","description":"mine","sql":"SELECT 1"}`)}

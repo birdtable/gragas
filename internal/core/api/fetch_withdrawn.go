@@ -121,12 +121,9 @@ func heldState(tree port.Tree, root model.Root, file string) (model.ProjectState
 	if err != nil {
 		return model.ProjectState{}, true, fmt.Errorf("read %s: %w", file, err)
 	}
-	held, err := project.ParseState(file, data)
-	if _, newer := errors.AsType[*project.NewerFile](err); newer {
-		return model.ProjectState{}, true, projectNotReady(err)
-	}
+	held, err := rewrittenState(file, data)
 	if err != nil {
-		return model.ProjectState{}, true, nil
+		return model.ProjectState{}, true, projectNotReady(err)
 	}
 	return held, true, nil
 }

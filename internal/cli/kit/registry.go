@@ -315,3 +315,7 @@ func (c Context) Word() string {
 	}
 	return string(c)
 }
+
+// ConfirmUsage is the help of --confirm, one meaning in every command that
+// removes something.
+const ConfirmUsage = "The name of what is removed, again, as it cannot be taken back"

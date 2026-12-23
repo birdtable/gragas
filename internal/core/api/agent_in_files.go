@@ -1,0 +1,213 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// agentFiles is what an opt-in writes: the targets of the harnesses' folders,
+// the lock's two lists after it, the files asked about and edited, and what
+// the plan was made from.
+type agentFiles struct {
+	targets []model.Target
+	plugins []model.LockPlugin
+	written []model.WrittenFile
+	// edited and left are listed files no target touches, and cased those a
+	// fresh one's name differs from in case only
+	asked, edited, left []string
+	cased               []string
+	inputs              []model.Input
+}
+
+// agentsPlan plans the files of each harness of open, from the rules of the
+// release lock names, over the lock's own lists.
+func agentsPlan(ctx context.Context, p port.Ports, root model.Root, open []harnessHere, lock model.LockRecord, ask ProjectAsk) (agentFiles, error) {
+	l, err := loadAtLock(ctx, p, string(root), projectPinPath, ask)
+	if err != nil {
+		return agentFiles{}, err
+	}
+	_, tables, _, err := pinnedTables(ctx, p, l, ask)
+	if err != nil {
+		return agentFiles{}, err
+	}
+	return agentsFrom(ctx, p, agentSource{root: root, start: string(root), open: open, lock: lock, tables: tables, names: ask.Files, namesFile: ask.NamesFile, pairs: lockPairs(p, l)})
+}
+
+// agentSource is what the files of the harnesses are planned from: the harnesses
+// opened, in root, the folder of the project found from start, the lock whose
+// lists they join and the rules' tables.
+type agentSource struct {
+	root      model.Root
+	start     string
+	open      []harnessHere
+	lock      model.LockRecord
+	tables    []model.StoreFile
+	names     ProjectNames
+	namesFile string    // of the list a refusal is masked by
+	pairs     pairsFunc // of the release the tables are of
+}
+
+// agentsFrom plans the files of each harness of src.
+func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFiles, err error) {
+	root, lock := src.root, src.lock
+	facts, err := loadFacts(ctx, p, factsFrom{namesFile: src.namesFile, start: src.start}, src.names, src.tables, nil)
+	if err != nil {
+		return out, storeNotReady(err)
+	}
+	defer func() { err = errors.Join(err, facts.rb.Close()) }()
+	if err := wholeBook(ctx, facts.rb); err != nil {
+		return out, err
+	}
+	out.plugins, out.written = slices.Clone(lock.Plugins), lock.Written
+	for _, h := range src.open {
+		fresh, err := AgentFresh(ctx, p.Assets, facts.rb, src.pairs, h.spec)
+		if err != nil {
+			return out, err
+		}
+		if err := plainPaths(p.Tree, root, fresh, out.written, h.entry.Name); err != nil {
+			return out, err
+		}
+		plan, err := PlanAgentRefresh(p.Tree, root, h.entry.Name, h.spec, out.written, fresh)
+		if err != nil {
+			return out, err
+		}
+		out.written = plan.Written
+		out.targets = append(out.targets, plan.Targets...)
+		out.asked = append(out.asked, plan.Asked...)
+		out.edited = append(out.edited, plan.Edited...)
+		out.left = append(out.left, plan.Left...)
+		out.cased = append(out.cased, plan.Cased...)
+		for _, t := range plan.Targets {
+			out.inputs = append(out.inputs, model.Input{Path: t.Path, Digest: t.Before})
+		}
+		out.plugins = append(slices.DeleteFunc(out.plugins, func(e model.LockPlugin) bool { return e.Name == h.entry.Name }), h.entry)
+	}
+	return out, nil
+}
+
+// plainPaths refuses a link or a folder where a file of the harness name is
+// written or was: gragas places no file through either.
+func plainPaths(tree port.Tree, root model.Root, fresh []model.AgentFile, written []model.WrittenFile, name string) error {
+	var paths []string
+	for _, f := range fresh {
+		paths = append(paths, f.Path)
+	}
+	for _, w := range written {
+		if w.Plugin == name {
+			paths = append(paths, w.Path)
+		}
+	}
+	for _, at := range paths {
+		_, _, why, err := readPlaced(tree, root, at)
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			return &apply.RefusedError{Reason: at + " " + why}
+		}
+	}
+	return nil
+}
+
+// agentsInPlan is the plan of an opt-in as a person reads it.
+func agentsInPlan(open []harnessHere, targets []model.Target, files agentFiles, line LineMaker) model.Plan {
+	var pl model.Plan
+	var lines []string
+	for _, t := range targets {
+		verb := "replace "
+		switch {
+		case t.Delete:
+			verb = "remove "
+		case t.Before == "":
+			verb = "write "
+		}
+		line := verb + t.Path
+		if slices.Contains(files.asked, t.Path) {
+			line += ", which gragas did not write"
+		}
+		lines = append(lines, line)
+		pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + t.Path, Field: "content", After: "written by gragas"})
+	}
+	if len(files.asked) > 0 {
+		lines = append(lines, "a file replaced this way is then gragas's own: --no-agents removes it and does not bring the old text back")
+	}
+	names, plugins := make([]string, len(open)), make([]string, len(open))
+	for i, h := range open {
+		names[i], plugins[i] = h.entry.Name+" "+h.entry.Version, h.entry.Name
+		if hook := h.spec.Hook; hook != nil {
+			lines = append(lines, "the before-edit hook in "+hook.File+" is not set up: this gragas cannot print its line yet")
+		}
+	}
+	lines = append(lines, keptLines(files, line, plugins...)...)
+	if len(lines) > 0 {
+		pl.Sections = []model.Section{{Title: "what changes for " + strings.Join(names, ", "), Lines: lines}}
+	}
+	return pl
+}
+
+// keptLines names each listed file of files that no target touches.
+func keptLines(files agentFiles, line LineMaker, names ...string) []string {
+	var out []string
+	for _, p := range files.left {
+		out = append(out, p+" is in the lock's list and is no name gragas writes a file by: it is left as it is")
+	}
+	for _, p := range files.cased {
+		out = append(out, p+" differs in case only from a file written now: it is no longer in gragas's list and, if it is a file of its own, is yours to keep or delete")
+	}
+	return append(out, editedLines(files.edited, line, names...)...)
+}
+
+// editedLines names each file of edited as left, and says how to have gragas's
+// own text of it again, through the harness plugins names. Nil where none was
+// edited.
+func editedLines(edited []string, line LineMaker, names ...string) []string {
+	var out []string
+	for _, p := range edited {
+		out = append(out, p+", edited since gragas wrote it: it is left as it is")
+	}
+	if len(out) > 0 {
+		again := "opt the harness in again"
+		if line != nil {
+			if typed, err := line([]string{"gragas", "init", "--kind", "project", "--agents", strings.Join(names, ",")}); err == nil {
+				again = "run `" + typed + "` again"
+			}
+		}
+		out = append(out, "for gragas's own text of a file edited, delete it and "+again)
+	}
+	return out
+}
+
+// lostFiles names each file under folder whose text a run does not keep: one
+// gragas did not write.
+func lostFiles(folder string, files agentFiles) []string {
+	var out []string
+	for _, p := range files.asked {
+		out = append(out, path.Join(folder, p)+", which gragas did not write")
+	}
+	return out
+}
+
+// alsoLeft is what the applied run says of the files it left, after its other
+// words: "" where none was. A run given --apply prints no plan.
+func alsoLeft(kept []string) string {
+	if len(kept) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(kept, "; ")
+}
+
+// putBack is what the applied run says of the files lost, after its other
+// words: "" where none was.
+func putBack(lost []string, run string) string {
+	if len(lost) == 0 {
+		return ""
+	}
+	return "; replaced or removed " + strings.Join(lost, " and ") + ": `gragas journal restore " + run + "` says how to put the old text back"
+}

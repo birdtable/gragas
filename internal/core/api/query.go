@@ -190,7 +190,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	facts, err := loadFacts(ctx, p, start, ask.Files, tables, named)
+	facts, err := loadFacts(ctx, p, factsFrom{namesFile: ask.NamesFile, start: start}, ask.Files, tables, named)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}

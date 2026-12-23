@@ -520,18 +520,53 @@ const loading: Check = (files) =>
 
 // web.testing.5: a picture is evidence and never decides a test. A screenshot
 // is taken and attached; no assertion reads one, and no config sets one.
+// web.testing.9 is held by the same matchers and by the tree holding no
+// snapshot or picture file: there is none today, so none can change unseen.
 const pictureMatchers =
-  /^(toHaveScreenshot|toMatchScreenshot|toMatchImageSnapshot)$/;
+  /^(toHaveScreenshot|toMatchScreenshot|toMatchImageSnapshot|toMatch(File|Inline|Aria)?Snapshot|toMatchAriaInlineSnapshot|toThrowErrorMatching(Inline)?Snapshot)$/;
 const pictured: Check = (files) =>
   nodes(files, (node) => {
     const matcher = named(node, pictureMatchers);
-    if (matcher !== undefined) return `a picture assertion, ${matcher}`;
+    if (matcher !== undefined)
+      return `a picture or snapshot assertion, ${matcher}`;
     return ts.isCallExpression(node) &&
       node.expression.getText() === "expect" &&
       /\bscreenshot\(/.test(node.arguments[0]?.getText() ?? "")
       ? "an assertion on a screenshot"
       : undefined;
   });
+
+const goldenFile =
+  /(^|\/)__(snapshots|screenshots)__\/|\.(snap|png|jpe?g|webp|gif|avif)$/;
+const goldenFiles = (paths: readonly string[]): string[] =>
+  paths.filter((p) => goldenFile.test(p));
+
+// web.structure.4: a page's own business rules live in its model folder. Two
+// signs are read: a module of selectors, filters or search of a page outside
+// model/, and a page's component that sorts or adds up rows itself. A rule of
+// another shape written in a component is not seen.
+const pageFiles = /^packages\/(core\/views|standalone\/src\/here)\//;
+const decisions = /(^|\/)(selectors|filters|search)\.tsx?$/;
+const outsideModel = (files: readonly File[]): string[] =>
+  files
+    .filter(
+      (f) =>
+        pageFiles.test(f.path) &&
+        decisions.test(f.path) &&
+        !/\/model\//.test(f.path),
+    )
+    .map((f) => `${f.path}: a page's decisions outside its model folder`);
+const ordering = /^(sort|toSorted|reduce|reduceRight)$/;
+const decidesInAComponent: Check = (files) =>
+  nodes(
+    files.filter((f) => pageFiles.test(f.path) && /\.tsx$/.test(f.path)),
+    (node) =>
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ordering.test(node.expression.name.text)
+        ? `a component that calls ${node.expression.name.text}`
+        : undefined,
+  );
 
 // web.permissions.17: the explorer signs nobody in. No route and no field asks
 // who a visitor is, no identity client is shipped, and nothing keeps or sends a
@@ -588,6 +623,63 @@ describe("web.testing.5", () => {
     "const o = { expect: { toMatchScreenshot: {} } };",
   ])("a plant is red: %s", (text) => {
     expect(pictured(plant(text, "test/a.test.ts"))).toHaveLength(1);
+  });
+});
+
+describe("web.testing.9", () => {
+  const why =
+    "explorer holds no snapshot or picture file, and no test compares with one. The change which adds the first one edits this check and names its count.";
+
+  it("holds: no snapshot or picture file in the tree", () => {
+    const tree = under(".").map((f) => f.slice(2));
+    expect(tree).toContain("test/web-rules.test.ts");
+    expect(goldenFiles(tree).map((f) => `${f}: ${why}`)).toEqual([]);
+  });
+
+  it.each([
+    "packages/core/test/__snapshots__/a.test.ts.snap",
+    "packages/core/test/__screenshots__/a/one.png",
+    "test/a.snap",
+    "docs/page.jpeg",
+  ])("a plant is red: %s", (file) => {
+    expect(goldenFiles([file])).toEqual([file]);
+  });
+
+  it.each([
+    "expect(x).toMatchSnapshot();",
+    "expect(x).toMatchInlineSnapshot();",
+    "expect(x).toMatchAriaSnapshot();",
+    "expect(x).toMatchAriaInlineSnapshot();",
+    'await expect(x).toMatchFileSnapshot("a");',
+    "expect(f).toThrowErrorMatchingSnapshot();",
+  ])("a plant is red: %s", (text) => {
+    expect(pictured(plant(text, "test/a.test.ts"))).toHaveLength(1);
+  });
+});
+
+describe("web.structure.4", () => {
+  it("holds: a page's decisions are in its model folder", () => {
+    expect(
+      sources.filter((f) => /\/model\//.test(f.path)).length,
+    ).toBeGreaterThan(10);
+    expect(outsideModel(sources)).toEqual([]);
+    expect(decidesInAComponent(sources)).toEqual([]);
+  });
+
+  it.each([
+    "packages/core/views/plant/selectors.ts",
+    "packages/core/views/plant/filters.ts",
+    "packages/standalone/src/here/search.ts",
+  ])("a plant is red: %s", (at) => {
+    expect(outsideModel(plant("", at))).toHaveLength(1);
+  });
+
+  it.each([
+    "const n = view.groups.reduce((a, g) => a + g.items.length, 0);",
+    "const r = [...rows].sort(byId);",
+    "const r = rows.toSorted(byId);",
+  ])("a plant is red: %s", (text) => {
+    expect(decidesInAComponent(plant(text))).toHaveLength(1);
   });
 });
 

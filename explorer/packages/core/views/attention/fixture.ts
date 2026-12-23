@@ -1,13 +1,9 @@
-// The fixture bundle the Go side ships and the page's rows made from it, for
-// this view's stories and browser journey; no hand-written document.
-import type { LoadFailure, RowsDocumentValue } from "../../data/index.ts";
-import { bundleOf, rowsOf } from "../../test/rows.ts";
+// The page's rows of the fixture release, for this view's stories and
+// browser journey; no hand-written document.
+import type { LoadFailure } from "../../data/index.ts";
+import { rowsOf } from "../../test/rows.ts";
 
-export { bundleOf, rowsOf };
-
-export function dataOf(bundle = bundleOf()): RowsDocumentValue {
-  return rowsOf(bundle);
-}
+export { rowsOf };
 
 /** The failure the Error and Stale stories show. */
 export function snapshot(): LoadFailure {

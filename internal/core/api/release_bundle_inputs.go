@@ -66,7 +66,7 @@ func bundlePresets(ctx context.Context, p port.Ports, ask BundleAsk, book model.
 
 // trialShipped is the releases that shipped each rule on trial, by its id,
 // in release order and without a "v": the versions the last release's bundle
-// lists for it (ask.Shipped), then this release when the history in the tree
+// lists for it (ask.Shipped, shippedUnder), then this release when the history in the tree
 // at hist holds an entry that left the rule on trial (release.TrialShipped).
 // The history is read from the tree, never from git. A rule not on trial now
 // is not listed: its trial is over; nor is one shipped on trial by none.
@@ -85,7 +85,7 @@ func trialShipped(p port.Ports, ask BundleAsk, book model.Book, hist string) (ma
 		if r.Status != model.Trial {
 			continue
 		}
-		names := slices.Clone(ask.Shipped[r.ID])
+		names := shippedUnder(ask.Shipped, r)
 		if len(release.TrialShipped(now, r, []release.Release{this})) > 0 && !slices.Contains(names, this.Name) {
 			names = append(names, this.Name)
 		}
@@ -94,4 +94,16 @@ func trialShipped(p port.Ports, ask BundleAsk, book model.Book, hist string) (ma
 		}
 	}
 	return out, nil
+}
+
+// shippedUnder is the versions shipped lists for r, in release order and each
+// once: those of its id and of each id it was renumbered from, as the gate
+// counts them.
+func shippedUnder(shipped map[model.RuleID][]string, r model.Rule) []string {
+	out := slices.Clone(shipped[r.ID])
+	for _, a := range r.Aliases {
+		out = append(out, shipped[a]...)
+	}
+	slices.SortFunc(out, model.CompareVersions)
+	return slices.Compact(out)
 }

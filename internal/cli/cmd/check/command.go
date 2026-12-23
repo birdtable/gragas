@@ -51,7 +51,9 @@ bindings of the rulebook the pin names, its tier contract
 and its exemptions. It ends done with the findings listed;
 --fail-on names the kinds of finding that end it on
 findings; installed-file-differs takes
-placed-file-out-of-date in. A tool with bindings that could not be asked
+placed-file-out-of-date in. A setting of a tool's config
+that differs from the rulebook's in no known direction is
+not-judged, not a weaker one. A tool with bindings that could not be asked
 ends it not ready. --sarif writes every finding, whatever
 --fail-on names, as one SARIF document.`
 
@@ -106,7 +108,7 @@ func New(s kit.Session) *cobra.Command {
 			return s.Exit(run(s, kinds, r, ref, err))
 		},
 	}
-	c.Flags().StringSlice(failOnFlag, nil, "end on findings when one is of this kind, below a pin or, for an exported file, in a rulebook ("+kindList()+")")
+	c.Flags().StringSlice(failOnFlag, nil, "end on findings when one is of this kind, below a pin or, for an exported file or a cited rule, in a rulebook ("+kindList()+"; "+string(model.GateCitedRuleMissing)+" reads only code spans of a concern the book has, so a clean run does not say every citation is right)")
 	return c
 }
 

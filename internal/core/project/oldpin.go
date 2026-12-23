@@ -37,7 +37,7 @@ func oldPinKeys() []string {
 // is set up again, with the line the pin fills.
 func oldPin(tree port.Tree, names port.FileNames, root model.Root, old, dir string) error {
 	argv, msg := oldPinInit(tree, names, root, old, dir)
-	return &OldPin{PinError: PinError{Finding{Path: old, Msg: "is the pin in YAML, which this gragas does not read: " + msg}}, Init: argv}
+	return &OldPin{PinError: PinError{finding(old, 0, "is the pin in YAML, which this gragas does not read: %s", msg)}, Init: argv}
 }
 
 // oldPinInit is the init line's words for the YAML pin at old, and how the

@@ -216,11 +216,11 @@ func TestTheDryRunPlanNamesTheToolsWithNoAdapterInOneRow(t *testing.T) {
 }
 
 // TestThePointerLineNamesTheFourCommands: the line AGENTS.md carries names
-// help, status and explain by a path and by an id, each as an agent types it,
+// query, schema, status and explain by an id, each as an agent types it,
 // and holds no character a screen does not show as written.
 func TestThePointerLineNamesTheFourCommands(t *testing.T) {
 	t.Parallel()
-	for _, c := range []string{"`gragas --help`", "`gragas status`", "`gragas explain <path>`", "`gragas explain <id>`"} {
+	for _, c := range []string{"`gragas query`", "`gragas schema`", "`gragas status`", "`gragas explain <id>`"} {
 		if !strings.Contains(coreapi.PointerLine, c) {
 			t.Errorf("the pointer line %q does not name %s", coreapi.PointerLine, c)
 		}

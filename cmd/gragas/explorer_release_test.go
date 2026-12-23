@@ -70,7 +70,7 @@ func TestAProjectsExplorerIsMadeFromThePinnedRelease(t *testing.T) {
 
 	names := filepath.Join(t.TempDir(), "names")
 	writeIn(t, filepath.Dir(names), "names", listedName+"\n")
-	w := worldOver(&hostfs.Tree{Mounts: cfg.Mounts}, nil, cfg)
+	w := world(t, nil, cfg)
 	t.Cleanup(func() {
 		if err := w.Store.(io.Closer).Close(); err != nil {
 			t.Errorf("close the store: %v", err)

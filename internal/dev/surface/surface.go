@@ -378,7 +378,8 @@ type Entry struct {
 
 // MarkFile is the marks file as it stands. A nil *MarkFile is an empty one.
 type MarkFile struct {
-	// Rows are the marks, by package folder and name, separated by a space.
+	// Rows are the marks, by package folder and name, separated by a space. A
+	// row with no name, whose key ends in the space, marks the whole package.
 	Rows map[string]Row
 	// Changes are the change record, oldest first.
 	Changes []Entry
@@ -449,7 +450,11 @@ func wordsEnough(r string) bool { return len(strings.Fields(r)) >= MinReasonWord
 
 func (mf *MarkFile) addRow(m *ordered.Map) []string {
 	at := fmt.Sprintf("marks line %d", m.Line)
-	bad := unknownKeys(m, at, []string{"package", "name", "mark", "reason"})
+	want := []string{"package", "mark", "reason"}
+	if _, ok := m.Get("name"); ok {
+		want = append(want, "name")
+	}
+	bad := unknownKeys(m, at, want)
 	if len(bad) > 0 {
 		return bad
 	}
@@ -538,8 +543,12 @@ func Mark(secs []Section, mf *MarkFile) {
 		for j := range secs[i].Exports {
 			e := &secs[i].Exports[j]
 			e.Mark = Experimental
-			if mf != nil {
-				if r, ok := mf.Rows[secs[i].Dir+" "+e.Name]; ok {
+			if mf == nil {
+				continue
+			}
+			// The row for the name is read last, so it wins over the package's.
+			for _, key := range []string{secs[i].Dir + " ", secs[i].Dir + " " + e.Name} {
+				if r, ok := mf.Rows[key]; ok {
 					e.Mark = r.Mark
 				}
 			}
@@ -823,6 +832,7 @@ func Problems(secs []Section, mf *MarkFile, have []byte) []string {
 	var out []string
 	known := map[string]bool{}
 	for _, s := range marked {
+		known[s.Dir+" "] = true
 		for _, e := range s.Exports {
 			known[s.Dir+" "+e.Name] = true
 		}
@@ -830,7 +840,7 @@ func Problems(secs []Section, mf *MarkFile, have []byte) []string {
 	if mf != nil {
 		for _, key := range slices.Sorted(maps.Keys(mf.Rows)) {
 			if !known[key] {
-				out = append(out, "marked but not exported: "+key)
+				out = append(out, "marked but not exported: "+strings.TrimSpace(key))
 			}
 		}
 	}

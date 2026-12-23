@@ -93,7 +93,7 @@ func explorerBook(t *testing.T) (port.Ports, model.Root, string) {
 	if code, said := run("rule", "new", "--concern", "base.general", "--statement", "Say how.", "--strength", "must", "--apply"); code != 0 {
 		t.Fatalf("rule new: exit %d\n%s", code, said)
 	}
-	w := worldOver(&hostfs.Tree{Mounts: cfg.Mounts}, nil, cfg)
+	w := world(t, nil, cfg)
 	t.Cleanup(func() {
 		if err := w.Store.(io.Closer).Close(); err != nil {
 			t.Errorf("close the store: %v", err)

@@ -35,9 +35,9 @@ func TestANameAskedForByAnAddressIsNotShown(t *testing.T) {
 		says["prove"] = refusedWith(nil, err)
 
 		w, b := approveWorld(t)
-		_, err = coreapi.ShowPlugin(t.Context(), b, w.Ports().Trust, "r", word)
+		_, err = coreapi.ShowPlugin(t.Context(), b, w.Ports().Trust, nil, "r", word)
 		says["plugin approve"] = refusedWith(nil, err)
-		_, err = coreapi.ApprovePlugin(t.Context(), b, w.Ports().Trust, "r", "alpha", model.Digest(word))
+		_, err = coreapi.PluginApprove(t.Context(), withBundles(w.Ports(), b), "r", "alpha", model.Digest(word))
 		says["plugin approve --digest"] = refusedWith(nil, err)
 
 		w.SeedAssets(map[string]string{path.Join(contract.SchemaDir, "v2", "entity-rule.schema.json"): "{}"})

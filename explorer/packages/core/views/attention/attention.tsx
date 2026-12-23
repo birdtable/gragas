@@ -44,7 +44,7 @@ import {
   type AttentionItem,
   type AttentionView,
   type Filters,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./attention.css";
 
@@ -276,7 +276,7 @@ function Content({
   filters: Filters;
 }>): ReactElement {
   const view = attentionView(rows, today, filters);
-  const shown = view.shownGroups.reduce((n, g) => n + g.items.length, 0);
+  const shown = view.shownCount;
   return (
     <>
       <p data-part="attention-today">

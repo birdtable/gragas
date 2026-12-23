@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A pre-push hook that only names the pre-push task is now a finding. The hook has to run `task pre-push` so that its failing stops the push: a line of its own, or `exec` in front of it, also through `go tool` or `hatch hook pre-push ... --`. The words have to match, so `task pre-push \"$@\"` is a finding, and a path in front of `task` is read after `exec` only. A comment, an `echo`, `|| true`, `&` or a line after `exit 0` no longer counts. In front of its `--`, `hatch hook pre-push` carries only options gragas knows, and the finding names any other word, unless it may hold a login."
+time: 2026-12-23T00:40:00Z

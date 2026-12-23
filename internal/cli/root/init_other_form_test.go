@@ -19,11 +19,13 @@ import (
 func TestEveryFlagOfInitIsOnAFormsList(t *testing.T) {
 	t.Parallel()
 	both := []string{"version", "apply"}
+	// the rulebook form refuses these as a usage error and repeats no value
+	refused := []string{"agents", "no-agents"}
 	var has []string
 	(&session{}).initCmd(t.Context()).Flags().VisitAll(func(f *pflag.Flag) {
 		has = append(has, f.Name)
 		lists := 0
-		for _, l := range [][]string{both, projectOnly()[1:], rulebookOnly()[1:]} {
+		for _, l := range [][]string{both, refused, projectOnly()[1:], rulebookOnly()[1:]} {
 			if slices.Contains(l, f.Name) {
 				lists++
 			}
@@ -32,7 +34,7 @@ func TestEveryFlagOfInitIsOnAFormsList(t *testing.T) {
 			t.Errorf("--%s is on %d lists, want one: both forms', or the form's that alone reads it", f.Name, lists)
 		}
 	})
-	for _, n := range slices.Concat(both, projectOnly(), rulebookOnly()) {
+	for _, n := range slices.Concat(both, refused, projectOnly(), rulebookOnly()) {
 		if !slices.Contains(has, n) {
 			t.Errorf("--%s is on a list, and init has no such flag", n)
 		}

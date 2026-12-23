@@ -50,8 +50,12 @@ type StatusAsk struct {
 	OpenHistory func() (port.History, error)
 	// Readers are check's, which say what rule a tool holds already.
 	Readers Readers
+	// Tiers is check's too: the tier table, whose rules the tier contract holds.
+	Tiers TierTable
 	// Releases reads a release pin's bundle from the cache.
 	Releases Releases
+	// NamesFile is the private names list's path; "" when none is named.
+	NamesFile string
 }
 
 // StatusAt finds the project the working folder start is in, with the pin at
@@ -64,14 +68,14 @@ type StatusAsk struct {
 // one file it writes is the state file, when that read found something new.
 func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk) (model.ProjectStatus, error) {
 	var none model.ProjectStatus
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
 	if err != nil {
 		return none, projectNotReady(err)
 	}
 	if err := refuseOpenRun(ctx, p, l.Root); err != nil {
 		return none, err
 	}
-	if l.Records, err = project.ReadRecords(p.Tree, l, project.Names(ask.Files)); err != nil {
+	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
 		return none, projectNotReady(err)
 	}
 	rep, got, err := projectBook(ctx, p, l, ProjectAsk{Releases: ask.Releases})
@@ -107,7 +111,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 		in.Present = !errors.Is(err, fs.ErrNotExist)
 		if in.Present {
 			if err == nil {
-				in.State, err = project.ParseState(in.StatePath, data)
+				in.State, err = parseState(p.Owned, ask.NamesFile, in.StatePath, data)
 			}
 			in.Unread = err
 		}
@@ -116,7 +120,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 		in = withdrawnFor(ctx, p, l, in, ask)
 	}
 	out := project.Status(in)
-	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, OpenHistory: ask.OpenHistory}
+	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, Tiers: ask.Tiers, OpenHistory: ask.OpenHistory, NamesFile: ask.NamesFile}
 	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
 		return none, err
 	}

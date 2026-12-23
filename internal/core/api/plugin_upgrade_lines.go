@@ -19,6 +19,9 @@ func upgradeLines(u plugins.UpgradePlan) ([]string, error) {
 	if u.Nothing {
 		return []string{"nothing to do: " + u.Old.Name + "@" + u.Old.Version + " is installed at these files"}, nil
 	}
+	if u.NewHarness != nil {
+		return harnessUpgradeLines(u), nil
+	}
 	ref := u.NewManifest.Name + "@" + u.NewManifest.Version
 	lines := []string{
 		"from " + u.Old.Name + "@" + u.Old.Version + ": " + string(u.OldDigest),
@@ -33,6 +36,54 @@ func upgradeLines(u plugins.UpgradePlan) ([]string, error) {
 	}
 	lines = append(lines, grants...)
 	lines = append(lines, linkLines(u.OldManifest, u.NewManifest)...)
+	return upgradeTail(lines, u, ref), nil
+}
+
+// harnessUpgradeLines are upgradeLines for a harness, which has no grant: the
+// places it names and the hook's line, where either moved.
+func harnessUpgradeLines(u plugins.UpgradePlan) []string {
+	ref := modelplugin.Shown(u.NewHarness.Name + "@" + u.NewHarness.Version)
+	lines := []string{
+		"from " + u.Old.Name + "@" + u.Old.Version + ": " + string(u.OldDigest),
+		"to " + ref + ": " + string(u.Digest),
+		"a harness plugin: it runs no program",
+	}
+	if u.Older {
+		lines = append(lines, ref+" is older than "+u.Old.Version+", as named")
+	}
+	// The plan before an upgrade judged the old one, so it is a harness too.
+	was, is := u.OldHarness.Harness, u.NewHarness.Harness
+	// A harness of one file has neither, which reads as nothing.
+	wasPattern, isPattern := orZero(was.FilePattern), orZero(is.FilePattern)
+	wasHook, isHook := orZero(was.Hook), orZero(is.Hook)
+	for _, f := range []struct{ what, was, is string }{
+		{"the folder", was.Folder, is.Folder},
+		{"the index", was.Index, is.Index},
+		{"the rule files' pattern field", wasPattern.Field, isPattern.Field},
+		{"the rule files' pattern form", string(wasPattern.Form), string(isPattern.Form)},
+		{"the hook's file", wasHook.File, isHook.File},
+		{"the hook's event", wasHook.Event, isHook.Event},
+		{"the hook's matcher", orZero(wasHook.Matcher), orZero(isHook.Matcher)},
+		{"the hook's command", strings.Join(wasHook.Argv, " "), strings.Join(isHook.Argv, " ")},
+	} {
+		if f.was != f.is {
+			lines = append(lines, f.what+" changed: "+orNone(modelplugin.Shown(f.is))+" (was "+orNone(modelplugin.Shown(f.was))+")")
+		}
+	}
+	return upgradeTail(lines, u, ref)
+}
+
+// orZero is what p points at, the zero value where it points at nothing.
+func orZero[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
+}
+
+// upgradeTail is lines with what every upgrade says after what changed.
+func upgradeTail(lines []string, u plugins.UpgradePlan, ref string) []string {
 	for _, c := range u.Delta.Changes {
 		switch {
 		case c.After != "":
@@ -46,7 +97,7 @@ func upgradeLines(u plugins.UpgradePlan) ([]string, error) {
 	for _, s := range u.Stays {
 		lines = append(lines, s.Name+"@"+s.Version+" stays: the lock names it")
 	}
-	return append(lines, "this approves nothing: "+ref+" is installed and not approved by this upgrade; gragas plugin approve "+ref+" shows what an approval covers"), nil
+	return append(lines, "this approves nothing: "+ref+" is installed and not approved by this upgrade; gragas plugin approve "+ref+" shows what an approval covers")
 }
 
 // grantLines are the grants added, removed or changed between two manifests,

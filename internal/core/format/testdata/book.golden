@@ -44,6 +44,9 @@
     },
     "budgets": {
       "statement_words": 30
+    },
+    "settings": {
+      "agents_max_file_bytes": 8192
     }
   },
   "Structure": {

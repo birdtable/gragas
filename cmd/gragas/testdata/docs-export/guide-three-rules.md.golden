@@ -1,0 +1,17 @@
+---
+title: "Errors in Go"
+---
+
+## Wrapping
+
+Keep the cause.
+
+- [go.errors.1](../rules/go.errors.1.md): Wrap an error with its cause.
+  - Strength: must
+  - Standing: o planned
+- [go.errors.3](../rules/go.errors.3.md): Name what failed.
+  - Strength: should
+  - Standing: o planned
+- [go.errors.4](../rules/go.errors.4.md): Log an error once.
+  - Strength: must
+  - Standing: o planned

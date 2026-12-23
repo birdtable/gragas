@@ -23,6 +23,10 @@
 # (a task that holds go vet, say, is not excused by saying why; no member is listed yet, so the process-signalling
 # task, which holds none, is the one excused). The `platforms:` of its commands and of the
 # tasks it calls stay findings. Without the reason, without linux or with a "!" entry, it stays a finding.
+# The contract is in play where one of these files is at the root of the repository: the members below are Go's, so
+# a tree with none of them gets no finding, and one row that says which rules gragas does not check there.
+in_play:
+  files: [go.mod]
 rules:
   tier: gates.command.1
   order: gates.command.12
@@ -38,6 +42,13 @@ rules:
 hook:
   files: [hooks/pre-push, .githooks/pre-push, .husky/pre-push]
   calls: ["task pre-push"]
+  # The programs a hook may exec in front of a call, each running what follows its --.
+  wrappers: ["hatch hook pre-push", "go tool -modfile=tools/go.mod hatch hook pre-push"]
+  # What a wrapper's call may carry before its --, each passing the program's
+  # failing on: words taken as they stand, and options that take a value. Any
+  # other word leaves the hook not held.
+  wrapper_words: ["--isolated", "$@", "$1", "$2"]
+  wrapper_options: [--remote, --url, --sources, --keep, --tools, --full-when, --merges-into, --prepare, --timeout]
 # Where gragas check looks for the hook and CI lines the project form of init
 # prints, under the repository's root and under the folder that holds .gragas/.
 # Each is a file, or a folder and a name pattern. A file is read for the line
@@ -50,7 +61,9 @@ wired:
 # then full, each as one of its cmds with no key beyond task, silent and timeout (no vars, which reach every
 # member and can turn a member's skip on), so the hook's list is a declared subset
 # of the land job's and every member of both runs before main. A land task that is missing, skips, or leaves
-# out or reorders a call is a finding of the land rule.
+# out or reorders a call is a finding of the land rule. So is a cmd or a dep of it that is none of the calls: what
+# only the land job runs is in no tier. So is a land task no job of a workflow in .github/workflows runs for
+# every change; where gragas cannot read what runs it, that is a not-checked row.
 land:
   task: landing
   calls: [pre-push, full]

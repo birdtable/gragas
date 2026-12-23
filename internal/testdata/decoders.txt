@@ -45,3 +45,4 @@ internal/core/api/store_book.go	ruleSites	FuzzRuleSites
 internal/core/api/store_load.go	jsonValue	FuzzTableCell
 internal/core/project/files.go	readFile	FuzzManifest
 internal/core/project/lock.go	holdsAYes	FuzzReadLockRecord
+internal/core/project/quoted.go	readError.members	FuzzReadLockRecord

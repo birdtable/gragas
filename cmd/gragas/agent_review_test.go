@@ -70,7 +70,7 @@ func renderReview(t *testing.T, book []model.StoreFile, pairs func(model.RuleID,
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
 		"main.go":               "package main\n",
 	})
-	p := world(nil, config.Config{})
+	p := world(t, nil, config.Config{})
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
 	// the store keeps the last rulebook until it is closed itself.
 	t.Cleanup(func() {

@@ -2,7 +2,7 @@
 // router, chrome and the core's block reader (documentBlocks, the page's one
 // reader), with the fixture bundle the Go side ships
 // inlined as script blocks by this harness. Keys go through the keyboard.
-import { fixtureDocuments } from "../../core/test/rows.ts";
+import { fixtureDocuments, rowsOf } from "../../core/test/rows.ts";
 import {
   documentBlocks,
   type DataSource,
@@ -10,7 +10,6 @@ import {
 } from "@gragas/core";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import type { AppRouter } from "../src/router.tsx";
 import { mount, unmount } from "./app.tsx";
@@ -28,8 +27,8 @@ function inline(file: string, text: string): void {
   blocks.push(block);
 }
 
-function open(hash: string, bundle: string = bundleText): AppRouter {
-  for (const { file, text } of fixtureDocuments(bundle)) inline(file, text);
+function open(hash: string, rows = rowsOf()): AppRouter {
+  for (const { file, text } of fixtureDocuments(rows)) inline(file, text);
   inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {
@@ -147,10 +146,7 @@ describe("the chrome", () => {
     unmount();
     for (const b of blocks.splice(0)) b.remove();
 
-    const router = open(
-      "#/rules",
-      bundleText.replace('"released": true', '"released": false'),
-    );
+    const router = open("#/rules", { ...rowsOf(), released: false });
     for (const [id, path] of nav) {
       await router.navigate({ to: path });
       await seen(titleOf(id));

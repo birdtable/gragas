@@ -29,7 +29,7 @@ import (
 // closes, and a row for each package that declares no tag of a dimension that
 // refuses or warns of that.
 func LoadFacts(ctx context.Context, p port.Ports, start string, names ProjectNames, book []model.StoreFile, named []string) (port.Rulebook, []model.MissingTag, error) {
-	f, err := loadFacts(ctx, p, start, names, book, named)
+	f, err := loadFacts(ctx, p, factsFrom{start: start}, names, book, named)
 	return f.rb, f.missing, err
 }
 
@@ -43,8 +43,12 @@ type loadedFacts struct {
 	missing []model.MissingTag
 }
 
-func loadFacts(ctx context.Context, p port.Ports, start string, names ProjectNames, book []model.StoreFile, named []string) (loadedFacts, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, projectPinPath)
+// factsFrom is where the facts are read from, with the names list that a
+// refusal is masked by.
+type factsFrom struct{ namesFile, start string }
+
+func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectNames, book []model.StoreFile, named []string) (loadedFacts, error) {
+	l, err := loadProject(ctx, p, from.namesFile, from.start, projectPinPath)
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
 	}
@@ -61,7 +65,7 @@ func loadFacts(ctx context.Context, p port.Ports, start string, names ProjectNam
 		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
 	facts := belowFolder(all, l.Folder)
-	pkgs, err := project.Packages(p.Tree, l, project.Names(names), facts.Paths)
+	pkgs, err := projectPackages(p, from.namesFile, l, project.Names(names), facts.Paths)
 	if err != nil {
 		// In check's words, which reads the same manifests.
 		return loadedFacts{}, projectNotReady(err)

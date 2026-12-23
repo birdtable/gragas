@@ -36,7 +36,7 @@ export type StatusMarkProps = Readonly<
 
 const standingSymbol = (standing: Standing): string =>
   standings.find((s) => s.standing === standing)?.symbol ?? "";
-const standingRole = (standing: Standing): string =>
+export const standingRole = (standing: Standing): string =>
   standings.find((s) => s.standing === standing)?.role ?? "grey";
 
 function Chip({

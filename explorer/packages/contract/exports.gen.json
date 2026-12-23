@@ -192,24 +192,6 @@
     "summary": ""
   },
   {
-    "name": "BundleDocument",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": "The rulebook bundle (document, spec 16.9)"
-  },
-  {
-    "name": "BundleDocumentAdaptersUsed",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "BundleDocumentCoverage",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
     "name": "ChangelogDocument",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

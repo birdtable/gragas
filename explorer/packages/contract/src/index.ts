@@ -1,7 +1,6 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v2/*.schema.json; edits are lost, so edit the source and run task gen.
 
 export * from "./common.gen.js";
-export * from "./document-bundle.gen.js";
 export * from "./document-changelog.gen.js";
 export * from "./document-grid.gen.js";
 export * from "./document-plan.gen.js";

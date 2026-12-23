@@ -6,8 +6,10 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/link"
+	coreplugins "github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -50,7 +52,14 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 	}
 	for i, ref := range opening {
 		pl := opened[i]
-		if failed[i] != nil {
+		// A harness serves no tool, so what looks for tools passes it over.
+		switch {
+		case errors.Is(failed[i], pluginbundle.ErrHarness):
+			if err := harnessThroughout(ctx, plugins, root, refs, ref); err != nil {
+				return failFrom(i+1, err)
+			}
+			continue
+		case failed[i] != nil:
 			return failFrom(i+1, failed[i])
 		}
 		m := pl.Manifest()
@@ -136,6 +145,32 @@ func openChosen(ctx context.Context, plugins port.Plugins, root model.Root, refs
 		return nil, newestNotOpened(ref, err)
 	}
 	return nil, fmt.Errorf("the plugin %s %s could not be opened: %w", ref.Name, ref.Version, err)
+}
+
+// harnessThroughout is nil where every installed version of the harness ref is
+// one too. A lock two branches merged can hold a tool under its name, which
+// passing the name over would drop without a word.
+func harnessThroughout(ctx context.Context, plugins port.Plugins, root model.Root, refs []model.PluginRef, ref model.PluginRef) error {
+	for _, v := range versionsOf(refs, ref.Name) {
+		if v == ref.Version {
+			continue
+		}
+		other := model.PluginRef{Name: ref.Name, Version: v}
+		pl, err := plugins.Open(ctx, string(root), other)
+		switch {
+		case errors.Is(err, pluginbundle.ErrHarness):
+			continue
+		case err == nil:
+			err = pl.Close()
+		case errors.Is(err, port.ErrNotApproved):
+			err = nil
+		}
+		if err != nil {
+			return fmt.Errorf("the plugin %s %s could not be opened: %w", ref.Name, v, err)
+		}
+		return fmt.Errorf("the lock holds %s %s as a harness plugin and %s as a tool plugin; remove one of the two: %w", ref.Name, ref.Version, v, coreplugins.ErrOtherKind)
+	}
+	return nil
 }
 
 // testedVersionOf is the version of tool the tested set names, "" for none.

@@ -45,7 +45,7 @@ func TestARulebooksPageRowsSayWhatIsProvenAndBlocked(t *testing.T) {
 	rules := readIn(t, dir, "rules.jsonl")
 	writeIn(t, dir, "rules.jsonl", strings.ReplaceAll(rules, `"status":"proposed"`, `"status":"active"`))
 
-	w := worldOver(&hostfs.Tree{Mounts: cfg.Mounts}, nil, cfg)
+	w := world(t, nil, cfg)
 	t.Cleanup(func() {
 		if err := w.Store.(io.Closer).Close(); err != nil {
 			t.Errorf("close the store: %v", err)

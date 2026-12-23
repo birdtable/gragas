@@ -49,7 +49,7 @@ func TestAPanicUnderTheRealDrawIsEndedByTheRoot(t *testing.T) {
 		var out, diag, raw bytes.Buffer
 		o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
 		cfg := config.Config{}
-		w := world(o, cfg)
+		w := world(t, o, cfg)
 		host := w.Tree.(*hostfs.Tree)
 		t.Cleanup(func() { _ = host.Close() })
 		w.Tree = panicking{w.Tree, tc.with}

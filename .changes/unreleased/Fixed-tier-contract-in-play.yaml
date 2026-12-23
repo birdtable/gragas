@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas check` holds the tier contract only in a repository with a `go.mod` at its root, since the members it asks for are Go's. A project of another language no longer gets `tier-contract` findings about `go vet`, `go build` or a missing `Taskfile.yml`. It gets one not-checked line instead, which names gates.command.1, gates.command.8, gates.command.12, gates.command.22, gates.hooks.1 and gates.hooks.4 as not checked by gragas there. A Go repository is checked as before."
+time: 2026-12-22T23:40:00Z

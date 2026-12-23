@@ -28,12 +28,6 @@ const HeardListSchema = z.array(
 );
 type Heard = z.infer<typeof HeardListSchema>[number];
 
-const fixtures = fileURLToPath(
-  new URL(
-    "../../../../internal/host/assets/contract/fixture/",
-    import.meta.url,
-  ),
-);
 const host = fileURLToPath(
   new URL("../samples/iframe-host.html", import.meta.url),
 );
@@ -102,12 +96,11 @@ let explorerOrigin = "";
 const servers: Server[] = [];
 beforeAll(async () => {
   const out = await buildPage(embedConfig);
-  // The page's rows, served beside the page as bundle.json is.
+  // The page's rows, served beside the page.
   writeFileSync(join(out, "rows.json"), JSON.stringify(rowsOf()));
   const explorer = await serve((path) => {
     const name = path.replace(/^\/explorer\//, "");
     if (name === path) return undefined;
-    if (name === "bundle.json") return join(fixtures, "bundle.json");
     const file = under(out, name);
     try {
       readFileSync(file);

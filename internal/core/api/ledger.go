@@ -167,7 +167,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	case err == nil:
 		r.exists = true
 		if have, err = k.parse(r.file, r.data); err != nil {
-			return none, projectNotReady(err)
+			return none, projectNotReady(maskedRefusal(p.Owned, at.pask.NamesFile, err))
 		}
 	default:
 		return none, fmt.Errorf("read %s: %w", r.file, err)

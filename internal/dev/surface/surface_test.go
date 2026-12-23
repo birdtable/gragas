@@ -307,6 +307,31 @@ func TestAMarkOnAnExportThatIsNotThereFails(t *testing.T) {
 	}
 }
 
+// TestARowWithNoNameMarksTheWholePackage: every export of the package takes
+// its mark, a row for one name wins over it, and such a row for a package the
+// listing lacks fails.
+func TestARowWithNoNameMarksTheWholePackage(t *testing.T) {
+	t.Parallel()
+	whole := "marks:\n  - {package: internal/p, mark: internal, reason: \"no other module imports\"}\n"
+	mf := recorded(t, whole, code)
+	have := string(render(t, code, mf))
+	if strings.Contains(have, ") **experimental**") || !strings.Contains(have, "`Clock` (type) **internal**") {
+		t.Errorf("the package's mark is not on every export:\n%s", have)
+	}
+	if p := surface.Problems(collect(t, code), mf, []byte(have)); len(p) != 0 {
+		t.Errorf("a recorded package mark has problems: %v", p)
+	}
+	mf = recorded(t, whole+"  - {package: internal/p, name: Clock, mark: stable, reason: \"held to its contract\"}\n", code)
+	if have := string(render(t, code, mf)); !strings.Contains(have, "`Clock` (type) **stable**") {
+		t.Errorf("a row for a name does not win over the package's:\n%s", have)
+	}
+	mf = recorded(t, strings.Replace(whole, "internal/p", "internal/nope", 1), code)
+	p := surface.Problems(collect(t, code), mf, render(t, code, mf))
+	if !slices.Contains(p, "marked but not exported: internal/nope") {
+		t.Errorf("a mark on no package was not seen: %v", p)
+	}
+}
+
 // TestRewordingAContractCommentAsksForNoReason: the digest leaves comments
 // out, so a regenerated listing with new words passes on the old record.
 func TestRewordingAContractCommentAsksForNoReason(t *testing.T) {

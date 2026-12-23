@@ -31,6 +31,8 @@ type Change struct {
 	root  model.Root
 	spec  Spec
 	tries int
+	// ran is the run id of the last apply.
+	ran string
 	// waiting is told when an apply waits long for the root lock.
 	waiting  func()
 	lockWait time.Duration
@@ -42,6 +44,8 @@ type Change struct {
 	// run next, read from the plan made under the lock: plugin upgrade says
 	// the new version is installed and not approved by this upgrade.
 	closing func() (what, next string)
+	// unchanged, when set, is what a run with nothing to write still names.
+	unchanged func() string
 }
 
 // PresetsUnwritten are the tools the applied change binds that no installed
@@ -62,6 +66,15 @@ func (c *Change) Closing() (what, next string) {
 		return "", ""
 	}
 	return c.closing()
+}
+
+// Unchanged is what a run with nothing to write still names, as the plan made
+// last found it: "" for a change that names nothing.
+func (c *Change) Unchanged() string {
+	if c.unchanged == nil {
+		return ""
+	}
+	return c.unchanged()
 }
 
 // Confirm sets the name a person gave for what the change removes: the
@@ -103,6 +116,7 @@ func (c *Change) Apply(ctx context.Context, agreed model.Digest) Outcome {
 		s.Run = fmt.Sprintf("%s-%d", s.Run, c.tries)
 	}
 	s.Agreed = agreed
+	c.ran = s.Run
 	s.TakeRoot = waitForRoot(c.lockWait, c.waiting)
 	return apply.Run(ctx, c.p, c.root, s)
 }

@@ -1,0 +1,154 @@
+package coreapi
+
+// The agent files of a project as check reads them (spec S15, S17): each file
+// gragas wrote through a harness plugin is held to the lock's list and to what
+// the lock's release renders now. All three findings are of a stale rendering,
+// and none ends a check that did not ask to fail on it.
+
+import (
+	"context"
+	"path"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// agentChecks adds to out each file of the lock's list that is gone or was
+// edited since it was written, and each one the release renders otherwise now.
+// What could not be rendered again is a row that names no tool.
+func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, names *format.Names, out model.ProjectCheck) model.ProjectCheck {
+	held := l.Records.Lock
+	if len(held.WrittenFiles()) == 0 {
+		return out
+	}
+	say := agentSay{line: ask.Line, names: names}
+	unchecked := func(err error) { out = say.unchecked(out, err) }
+	start := path.Join(string(l.Root), l.Folder)
+	root, err := p.Tree.Open(start)
+	if err != nil {
+		unchecked(err)
+		return out
+	}
+	named := map[string]bool{}
+	for _, w := range held.Written {
+		have, there, why, err := readPlaced(p.Tree, root, w.Path)
+		at := path.Join(l.Folder, w.Path)
+		now := ""
+		if there {
+			now = digest.Prefixed(have)
+		}
+		// no source is recorded for an agent file: a refresh says what is stale
+		state := digest.Compare("", string(w.Digest), "", now)
+		switch {
+		case err != nil:
+			unchecked(err)
+		case why != "":
+			out = say.finding(out, model.GateRenderingEdited, at, at+" "+why, w.Plugin, true)
+		case state == digest.Missing:
+			out = say.finding(out, model.GateRenderingMissing, at, at+" is not there, and gragas wrote it", w.Plugin, false)
+		case state == digest.Edited:
+			out = say.finding(out, model.GateRenderingEdited, at, at+" was edited since gragas wrote it", w.Plugin, true)
+		default:
+			continue
+		}
+		named[w.Path] = true
+	}
+	src := agentSource{root: root, start: start, lock: *held, names: ask.Files, namesFile: ask.NamesFile, pairs: lockPairs(p, l)}
+	for _, name := range lockedIn(*held) {
+		h, err := harnessAt(ctx, p, root, name, ask.Line)
+		if err != nil {
+			unchecked(err)
+			continue
+		}
+		src.open = append(src.open, h)
+	}
+	if len(src.open) == 0 {
+		return out
+	}
+	if _, src.tables, _, err = pinnedTables(ctx, p, l, ask); err != nil {
+		unchecked(err)
+		return out
+	}
+	return say.stale(ctx, p, src, l.Folder, named, out)
+}
+
+// agentSay says what check found of the agent files. The plugin's name and the
+// file's path are the lock's, which a pull request can write: a line to type
+// quotes them, and every sentence goes through the names mask.
+type agentSay struct {
+	line  LineMaker
+	names *format.Names
+}
+
+func (a agentSay) shown(text string) string { return model.Shown(a.names.Mask(text)) }
+
+func (a agentSay) unchecked(out model.ProjectCheck, err error) model.ProjectCheck {
+	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: a.shown("the agent files were not held to what the release renders: " + err.Error())})
+	return out
+}
+
+// typed is argv as a line to type, each word masked first; false where there is
+// no line maker or it makes none.
+func (a agentSay) typed(argv ...string) (string, bool) {
+	if a.line == nil {
+		return "", false
+	}
+	for i := range argv {
+		argv[i] = a.names.Mask(argv[i])
+	}
+	line, err := a.line(argv)
+	return line, err == nil
+}
+
+// stale adds to out each file a refresh of src would write or remove,
+// those of named aside, which are findings already.
+func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, folder string, named map[string]bool, out model.ProjectCheck) model.ProjectCheck {
+	files, err := agentsFrom(ctx, p, src)
+	if err != nil {
+		return a.unchecked(out, err)
+	}
+	listed := map[string]string{}
+	for _, w := range files.written {
+		listed[w.Path] = w.Plugin
+	}
+	for _, w := range src.lock.Written {
+		listed[w.Path] = w.Plugin
+	}
+	for _, t := range files.targets {
+		if named[t.Path] {
+			continue
+		}
+		at := path.Join(folder, t.Path)
+		says := at + " is out of date: the release or the project's own files changed, and it renders otherwise now"
+		switch {
+		case t.Delete:
+			says = at + " is out of date: the release or the project's own files changed, and it renders no more"
+		case t.Before == "":
+			says = at + " is not there yet, and the release renders it"
+		}
+		out = a.finding(out, model.GateRenderingStale, at, says, listed[t.Path], false)
+	}
+	return out
+}
+
+// finding adds the finding of an agent file at the path at from the root,
+// mended by a refresh of its harness. A refresh writes no file that was edited
+// or is no plain file, so moved says to move it away first.
+func (a agentSay) finding(out model.ProjectCheck, kind model.GateKind, at, msg, harness string, moved bool) model.ProjectCheck {
+	fix := "opt the harness in again to write it again"
+	if line, ok := a.typed("gragas", "init", "--agents", harness, "--apply"); ok {
+		fix = "type " + line + " to write it again"
+	}
+	if moved {
+		first := "move the edited file away, then "
+		if path, ok := a.typed(at); ok {
+			first = "move " + path + " away, then "
+		}
+		fix = first + fix
+	}
+	out.Findings = append(out.Findings, gateFinding(kind, "file "+a.shown(at), a.shown(at), 0, a.shown(msg), a.shown(fix)))
+	return out
+}

@@ -51,6 +51,33 @@ func globParts(g string) (pathglob.Glob, error) {
 // never read; a link to a folder is not walked. A root that is no folder to
 // its own Stat is refused, matching port.ErrRefused, before the walk.
 func readGlob(root *os.Root, glob string) ([]plugin.File, error) {
+	names, err := walkGlob(root, glob, false)
+	if err != nil {
+		return nil, err
+	}
+	files := make([]plugin.File, 0, len(names))
+	total := 0
+	for _, name := range names {
+		// The walk names a match in fs's slash form; confine takes the
+		// system's, which confine.Local gives, as stepPath gives a collect's.
+		local, err := stepPath(name)
+		if err != nil {
+			return nil, err
+		}
+		data, err := readCapped(root, local, min(plugin.MaxFile, plugin.MaxFiles-total))
+		if err != nil {
+			return nil, err
+		}
+		total += len(data)
+		files = append(files, plugin.File{Path: name, Data: stepBytes(data)})
+	}
+	return files, nil
+}
+
+// walkGlob names the files below root that glob matches, and opens none. A
+// read of names stops listing at plugin.MaxNames, where a read of content
+// refuses a match past plugin.MaxReadFiles.
+func walkGlob(root *os.Root, glob string, namesOnly bool) ([]string, error) {
 	matcher, err := globParts(glob)
 	if err != nil {
 		return nil, err
@@ -76,7 +103,11 @@ func readGlob(root *os.Root, glob string) ([]plugin.File, error) {
 		if !d.Type().IsRegular() {
 			return fmt.Errorf("the glob %q matches %s, which is no regular file but %v: %w", glob, name, d.Type(), port.ErrRefused)
 		}
-		if len(names) == plugin.MaxReadFiles {
+		if namesOnly {
+			if len(names) == plugin.MaxNames {
+				return fs.SkipAll
+			}
+		} else if len(names) == plugin.MaxReadFiles {
 			return fmt.Errorf("the glob %q matches more than %d files: %w", glob, plugin.MaxReadFiles, port.ErrRefused)
 		}
 		names = append(names, name)
@@ -85,23 +116,7 @@ func readGlob(root *os.Root, glob string) ([]plugin.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the read of %q: %w", glob, err)
 	}
-	files := make([]plugin.File, 0, len(names))
-	total := 0
-	for _, name := range names {
-		// The walk names a match in fs's slash form; confine takes the
-		// system's, which confine.Local gives, as stepPath gives a collect's.
-		local, err := stepPath(name)
-		if err != nil {
-			return nil, err
-		}
-		data, err := readCapped(root, local, min(plugin.MaxFile, plugin.MaxFiles-total))
-		if err != nil {
-			return nil, err
-		}
-		total += len(data)
-		files = append(files, plugin.File{Path: name, Data: stepBytes(data)})
-	}
-	return files, nil
+	return names, nil
 }
 
 // readCapped is the file name of root, a name in the system's form as

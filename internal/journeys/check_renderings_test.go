@@ -23,10 +23,10 @@ func exported(t *testing.T, dir string, env map[string]string, change func()) {
 			t.Errorf("%s: exit %d\n%s%s", what, r.code, r.stdout, r.stderr)
 		}
 	}
-	listed := func(what, kind string) {
+	listed := func(what, kind, says string) {
 		t.Helper()
 		r := run(t, dir, env, "check")
-		if r.code != 0 || !strings.Contains(r.stdout, kind) {
+		if r.code != 0 || !strings.Contains(r.stdout, kind) || !strings.Contains(strings.Join(strings.Fields(r.stdout), " "), says) {
 			t.Errorf("%s: check: exit %d\n%s%s", what, r.code, r.stdout, r.stderr)
 		}
 		ends(t, what+" --fail-on", run(t, dir, env, "check", "--fail-on", kind), 1, kind)
@@ -35,19 +35,19 @@ func exported(t *testing.T, dir string, env map[string]string, change func()) {
 
 	const page = "pages/rows.json"
 	write(t, dir, page, read(t, dir, page)+"\n")
-	listed("an edited page", "rendering-edited")
+	listed("an edited page", "rendering-edited", "edited since gragas wrote it")
 	ends(t, "docs again", run(t, dir, env, export...), 0, "exported")
 	clean("after the next export")
 
 	if err := os.Remove(filepath.Join(dir, filepath.FromSlash(page))); err != nil {
 		t.Fatal(err)
 	}
-	listed("a page gone", "rendering-missing")
+	listed("a page gone", "rendering-missing", "is not there, and gragas wrote it")
 	ends(t, "docs once more", run(t, dir, env, export...), 0, "exported")
 	clean("after the page is back")
 
 	change()
-	listed("a source moved", "rendering-stale")
+	listed("a source moved", "rendering-stale", "is out of date")
 }
 
 // Risk: a page of a rulebook's export changed by hand, or left behind by the
@@ -81,7 +81,7 @@ func TestCheckQuotesTheFolderInItsFixLine(t *testing.T) {
 	commitAll(t, dir, env)
 	write(t, dir, "a b;c/rows.json", read(t, dir, "a b;c/rows.json")+"\n")
 	r := run(t, dir, env, "check", "--json")
-	if r.code != 0 || !strings.Contains(r.stdout, "gragas docs --profile docusaurus --out 'a b;c'") {
+	if r.code != 0 || !strings.Contains(r.stdout, "gragas docs --profile docusaurus --out 'a b;c'") || !strings.Contains(r.stdout, "move 'a b;c/rows.json' away, then ") {
 		t.Errorf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 }
@@ -118,7 +118,7 @@ func TestCheckOpensNoFileAPlantedManifestLists(t *testing.T) {
 		changed = replaced(t, changed, `"profile": "docusaurus"`, `"profile": "`+planted.profile+`"`, 1)
 		write(t, dir, "pages/rendering-manifest.json", changed)
 		r := run(t, dir, env, "check", "--json")
-		if r.code != 0 || !strings.Contains(r.stdout, "none of its files was opened") || strings.Contains(r.stdout, "file:pages/rules/") {
+		if r.code != 0 || !strings.Contains(r.stdout, "none of its files was opened") || strings.Contains(r.stdout, "file pages/rules/") {
 			t.Errorf("%s: exit %d\n%s%s", name, r.code, r.stdout, r.stderr)
 		}
 	}

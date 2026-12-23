@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+  **A plugin can wire an agent harness.** `gragas plugin approve` shows the folder such a plugin writes, its index
+  file, and the hook line it will ask you to add, with the event, the matcher and the command. `gragas plugin list`
+  marks it `harness`.
+time: 2026-12-22T18:40:00Z

@@ -1,6 +1,6 @@
 // <gragas-explorer> on a plain host page, in both engines: the
-// element defined through its public entry, the bundle read from `src` over the
-// network (MSW's worker answers it), each view chosen by attribute, and the host
+// element defined through its public entry, the rows read from the folder of `src`
+// over the network (MSW's worker answers it), each view chosen by attribute, and the host
 // page's own styles and tokens held against the shadow root.
 import { createMessages, missingFrame } from "@gragas/core";
 import { http, HttpResponse } from "msw";
@@ -10,7 +10,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { findings } from "../../core/test/axe.ts";
 import { themes } from "../../core/test/render.tsx";
 import { measured } from "../../core/test/contrast.ts";
-import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import {
   define,
   navigateEvent,
@@ -29,15 +28,8 @@ const ruleId = "base.errors.1";
 const hostColour = (...channels: number[]): string =>
   ["rgb", `(${channels.join(", ")})`].join("");
 
-function serve(text: string): void {
-  worker.use(
-    http.get(`${base}rows.json`, () => HttpResponse.json(rowsOf())),
-    http.get(src, () =>
-      HttpResponse.text(text, {
-        headers: { "Content-Type": "application/json" },
-      }),
-    ),
-  );
+function serve(): void {
+  worker.use(http.get(`${base}rows.json`, () => HttpResponse.json(rowsOf())));
 }
 
 const worker = setupWorker(
@@ -61,7 +53,7 @@ afterEach(() => {
 
 function mount(attributes: Readonly<Record<string, string>>): HTMLElement {
   define();
-  serve(bundleText);
+  serve();
   const element = document.createElement("gragas-explorer");
   for (const [name, value] of Object.entries(attributes))
     element.setAttribute(name, value);
@@ -153,6 +145,9 @@ describe("the accessibility sweep in a plain host page", () => {
           });
           await ready(element, id);
           expect(await findings("view", measured)).toEqual([]);
+          expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+            width,
+          );
         });
       }
     }
@@ -198,6 +193,9 @@ describe("the accessibility sweep of the frames with no view", () => {
             .poll(() => find(element, `[data-state="${state}"]`))
             .not.toBeNull();
           expect(await findings("view", measured)).toEqual([]);
+          expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+            width,
+          );
         });
       }
     }

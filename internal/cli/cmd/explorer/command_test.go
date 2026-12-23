@@ -98,6 +98,16 @@ func TestExplorerSaysWhatItWroteAndReplaced(t *testing.T) {
 			"2 files written, 0 removed; the page shows the rules of the working files, unreleased",
 			[]model.Block{model.Heading{Text: "Replaced, though edited by hand"}, model.List{Items: []string{"a"}}},
 		},
+		"data over the inline limit": {
+			model.ExplorerExport{Word: model.Done, Written: []string{"a"}, OverInline: true},
+			"1 file written, 0 removed; the page shows the rules of the working files, unreleased",
+			[]model.Block{model.Note{Text: "The page holds more than 8 MiB of data: --packaging iframe or element keeps it beside the page"}},
+		},
+		"data over the inline limit, with a report": {
+			model.ExplorerExport{Word: model.Done, Written: []string{"a"}, OverInline: true, Report: true},
+			"1 file written, 0 removed; the page shows the rules of the working files, unreleased, with the project's report",
+			[]model.Block{model.Note{Text: "The page holds more than 8 MiB of data: --packaging iframe or element keeps the rows beside the page, and leaves the report out"}},
+		},
 		"a release": {
 			model.ExplorerExport{Word: model.Done, Written: []string{"a"}, Released: true, Version: "v1.2.3"},
 			"1 file written, 0 removed; the page shows the rules of the pinned release v1.2.3",

@@ -207,7 +207,7 @@ budgets:
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
   - id: page-inline-data
     kind: bytes
-    scope: "the bundle the engine writes into the page, without the proof grid: above this the explorer says so and writes the fetched form"
+    scope: "the data the engine writes into the standalone page, the rows and the report together: above this the explorer says so and names the forms that keep the rows beside the page"
     unit: bytes
     limit: 8388608
     owner: explorer

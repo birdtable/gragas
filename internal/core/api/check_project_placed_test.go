@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -28,11 +29,12 @@ const (
 // placedProject is a project at release 1.0.0, which places presetKeys for
 // standin, and what a case changes of it.
 type placedProject struct {
-	own  string // the project's own settings, "" for none
-	have string // the placed file the project has, "" for the one that is right
-	gone bool   // the project has no placed file
-	held string // the text whose digest the lock holds for it, "" for have's
-	bare bool   // the lock holds no placed file
+	preset string // the file the release places, "" for presetKeys
+	own    string // the project's own settings, "" for none
+	have   string // the placed file the project has, "" for the one that is right
+	gone   bool   // the project has no placed file
+	held   string // the text whose digest the lock holds for it, "" for have's
+	bare   bool   // the lock holds no placed file
 
 	files     map[string]string // laid over the project's own
 	unshipped bool              // the release ships no file where its plugin says it places one
@@ -94,7 +96,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		spoil = append(spoil, `"targets": ["source"]`, `"targets": ["source", "config"]`)
 	}
 	shipsPlugin(t, tree, "standin", places, spoil...)
-	tree["presets/standin/standin.conf"] = presetKeys
+	tree["presets/standin/standin.conf"] = cmp.Or(c.preset, presetKeys)
 	if c.unshipped {
 		delete(tree, "presets/standin/standin.conf")
 	}

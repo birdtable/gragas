@@ -384,7 +384,7 @@ func pins(in GateIn, since []HistoryEntry) []model.GateFinding {
 			said = "the pin " + p.shown() + " changed since the merge base, with no upgrade entry; its address holds what only a secret would, so it is not shown"
 		}
 		out = append(out, gateFinding(model.GatePin, "rulebook.yaml", 0, p.shown(), said,
-			"put the pin back, then change it with gragas upgrade (not built yet)"))
+			"put the pin back: no command moves a rulebook's own pins yet"))
 	}
 	return out
 }

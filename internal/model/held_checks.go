@@ -18,10 +18,10 @@ type HeldCheck struct {
 // HeldWired is the place that runs a command.
 type HeldWired struct {
 	// File is a path from the repository's root, for a project in a folder
-	// below it too: a package.json, a Taskfile, a lefthook file or a hook
-	// script.
+	// below it too: a package.json, a Taskfile, a lefthook file, a hook
+	// script or a workflow of .github/workflows.
 	File string `json:"file"`
-	// Name is the script, task or hook in File, empty for a hook script.
+	// Name is the script, task, hook or job in File, empty for a hook script.
 	Name string `json:"name,omitzero"`
 }
 

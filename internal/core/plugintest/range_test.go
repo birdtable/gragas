@@ -366,6 +366,21 @@ func TestTheReadbackSeverityFalseComparesNoSeverityAndRefusesOneRead(t *testing.
 	}
 }
 
+// TestAPresetReadsBackWithNoException: an entry read back from a preset holds
+// everywhere. Risk: plugin test green for a plugin check would refuse, or for
+// one that reads its own preset as weaker somewhere.
+func TestAPresetReadsBackWithNoException(t *testing.T) {
+	t.Parallel()
+	excepted := func(k plugin.Entry) []plugin.Entry {
+		off := false
+		k.Except = []plugin.Except{{Files: []string{"a"}, On: &off}}
+		return []plugin.Entry{k}
+	}
+	if c, said := sayC23(t, withReadback(t, "    severity: true\n", excepted)); c.Status != model.CheckFailed || !strings.Contains(said, "except") {
+		t.Errorf("C23 with an exception read back: %s %s, want failed", c.Status, said)
+	}
+}
+
 // filesReadPlugin is a plugin shaped like ast-grep's: it reads files, never a
 // run. Given a read result in have it reads those files (rules/a.yml, as the
 // recording's) and answers their entries, as the read-back's old fault had it;

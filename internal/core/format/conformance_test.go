@@ -110,7 +110,7 @@ func TestEveryFixtureHistoryLineIsCanonicalAndNamesTheLineBeforeIt(t *testing.T)
 func coveredTypes() []any {
 	return []any{
 		model.RulebookIdentity{}, model.Licences{}, model.Extends{}, model.Import{}, model.Governance{}, model.Tested{},
-		model.Version{}, model.Budgets{}, model.Structure{}, model.Layer{}, model.Part{}, model.Concern{}, model.ProgramKind{},
+		model.Version{}, model.Budgets{}, model.AuthoredSettings{}, model.Structure{}, model.Layer{}, model.Part{}, model.Concern{}, model.ProgramKind{},
 		model.Rule{}, model.RuleScope{}, model.Exemption{}, model.Reasoning{}, model.Pair{}, model.Relations{}, model.Citation{},
 		model.Binding{}, model.Term{}, model.Source{}, model.Decision{}, model.Cites{},
 		model.HistoryEntry{}, model.Lifecycle{}, model.RuleMapDecl{}, model.RuleMapRow{},

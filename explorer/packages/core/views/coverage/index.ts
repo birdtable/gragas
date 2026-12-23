@@ -6,4 +6,4 @@ export {
   CoverageRegion,
   type CoverageRegionProps,
 } from "./coverage.tsx";
-export { coverageView, type CoverageView } from "./selectors.ts";
+export { coverageView, type CoverageView } from "./model/selectors.ts";

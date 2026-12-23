@@ -185,9 +185,9 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from Fetch
 	}
 	f.out.Sum = sum
 	if sum != f.pin.ContentHash {
-		refused := &HashRefused{Finding{Path: f.r.file, Line: f.r.at, Msg: fmt.Sprintf(
+		refused := &HashRefused{finding(f.r.file, f.r.at,
 			"release %s of %s from %s has content hash %s, and the pin's content_hash is %s: the tag names another tree than the pin, and the copy is removed: write the content_hash the rulebook's publisher gives for this release",
-			f.pin.Version, f.pin.Rulebook, f.pin.Source, sum, f.pin.ContentHash)}}
+			f.pin.Version, f.pin.Rulebook, f.pin.Source, sum, f.pin.ContentHash)}
 		return f.out, errors.Join(refused, f.discard(ctx, book))
 	}
 	f.out.State = model.FetchPlaced
@@ -204,15 +204,15 @@ func (f fetching) heldToTag(info model.TagInfo, sum string, stated Stated) (mode
 	want, err := stated(info, f.pin.Rulebook, f.pin.Version)
 	switch {
 	case err != nil:
-		return "", &TagRefused{Finding{Path: f.r.file, Line: f.r.at, Msg: fmt.Sprintf(
+		return "", &TagRefused{finding(f.r.file, f.r.at,
 			"release %s of %s has content hash %s, and cannot be held to its tag: %v: the copy is removed",
-			f.pin.Version, f.pin.Rulebook, sum, err)}}
+			f.pin.Version, f.pin.Rulebook, sum, err)}
 	case want == "":
 		return model.FetchHeldToNothing, nil
 	case want != sum:
-		return "", &TagRefused{Finding{Path: f.r.file, Line: f.r.at, Msg: fmt.Sprintf(
+		return "", &TagRefused{finding(f.r.file, f.r.at,
 			"release %s of %s has content hash %s, and its tag states the fingerprint %s: the release is not what its tag states, and the copy is removed",
-			f.pin.Version, f.pin.Rulebook, sum, want)}}
+			f.pin.Version, f.pin.Rulebook, sum, want)}
 	}
 	return model.FetchHeldToTag, nil
 }

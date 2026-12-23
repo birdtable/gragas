@@ -21,7 +21,8 @@ import (
 type previousRelease struct {
 	// bundle is the part of the bundle the next release is compared with.
 	bundle *model.Bundle
-	// trial is the versions that shipped each rule on trial, by its id.
+	// trial is the versions that shipped each rule on trial, by its id, those
+	// of a rule whose trial is over included where the folder lists them.
 	trial map[model.RuleID][]string
 	// changelog is every release so far, newest first.
 	changelog model.Changelog
@@ -47,7 +48,10 @@ func readPrevious(p port.Ports, dir string, contracts port.Schema) (previousRele
 	if err != nil {
 		return previousRelease{}, fmt.Errorf("the previous release %s: %w", dir, err)
 	}
-	out := previousRelease{bundle: last.Previous, trial: last.Previous.TrialShipped}
+	out := previousRelease{bundle: last.Previous}
+	if out.trial, err = previousTrials(p, root, contracts, last.Previous.TrialShipped); err != nil {
+		return previousRelease{}, fmt.Errorf("the previous release %s: %w", dir, err)
+	}
 	if data, err = previousFile(p, root, dir, FolderChangelog); err != nil {
 		return previousRelease{}, err
 	}

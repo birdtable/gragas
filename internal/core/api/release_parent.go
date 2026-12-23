@@ -15,18 +15,22 @@ import (
 // parentHistory is the history at hist of a release tag whose own tree holds
 // none because it is the release folder alone, as gragas release tags it: read
 // at the one parent of the tag's commit, and never further back. A tag that is
-// not that, by its bundle's version or by its parents, matches fs.ErrNotExist.
-// A parent this clone cannot read is a refusal, never a tag left out.
+// not that, by its bundle, its commit's message or its parents, matches
+// fs.ErrNotExist. A parent this clone cannot read is a refusal, never a tag
+// left out.
 func parentHistory(ctx context.Context, p port.Ports, root model.Root, t model.Tag, hist string) ([]byte, error) {
 	none := &fs.PathError{Op: "blob", Path: hist, Err: fs.ErrNotExist}
 	bundle, err := p.History.Blob(ctx, root, t.Commit, BundlePath)
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrLinked) {
+	// A bundle past what one read hands back grew with its book, and a tag
+	// does not change: the commit's message answers for it.
+	pastCap := errors.Is(err, port.ErrPastCap)
+	switch {
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrLinked):
 		return nil, none
-	}
-	if err != nil {
+	case err != nil && !pastCap:
 		return nil, fmt.Errorf("read %s of the tag %s: %w", BundlePath, t.Name, err)
 	}
-	if v, ok := release.BundleVersion(bundle); !ok || "v"+v != t.Name {
+	if v, ok := release.BundleVersion(bundle); !pastCap && (!ok || "v"+v != t.Name) {
 		return nil, none
 	}
 	head, err := p.History.Base(ctx, root, "HEAD", "HEAD")
@@ -40,17 +44,44 @@ func parentHistory(ctx context.Context, p port.Ports, root model.Root, t model.T
 		return nil, parentUnread(t, err)
 	}
 	i := slices.IndexFunc(commits, func(c model.Commit) bool { return c.ID == t.Commit })
-	if i < 0 {
-		return nil, parentUnread(t, errors.New("its commit is in HEAD's own history, where a release's commit never is"))
-	}
-	if len(commits[i].Parents) != 1 {
+	// A commit HEAD holds is not in the walk, so its parent cannot be told:
+	// a release commit merged into the branch, or HEAD on the tag.
+	if i < 0 || len(commits[i].Parents) != 1 {
 		return nil, none
+	}
+	if pastCap {
+		stated, err := releaseStated(ctx, p, root, commits[i].Parents[0], t)
+		if err != nil {
+			return nil, parentUnread(t, err)
+		}
+		if "v"+stated != t.Name {
+			return nil, none
+		}
 	}
 	b, err := p.History.Blob(ctx, root, commits[i].Parents[0], hist)
 	if errors.Is(err, port.ErrNoRev) {
 		return nil, parentUnread(t, err)
 	}
 	return b, err
+}
+
+// releaseStated is the version the message of the tag's commit states, as
+// gragas release writes it with its fingerprint, "" for any other message.
+// parent is the commit's one parent, so the read is of that commit alone.
+func releaseStated(ctx context.Context, p port.Ports, root model.Root, parent string, t model.Tag) (string, error) {
+	messages, err := p.History.Messages(ctx, root, parent, t.Commit)
+	if err != nil {
+		return "", err
+	}
+	for _, m := range messages {
+		if m.Commit != t.Commit {
+			continue
+		}
+		if stated, perr := release.ParseTagMessage(m.Text); perr == nil && stated.Fingerprint != "" {
+			return stated.Version, nil
+		}
+	}
+	return "", nil
 }
 
 // parentRead is a release tag whose commit's parent could not be read.

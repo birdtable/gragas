@@ -20,4 +20,6 @@ const (
 	MaxFiles = 8 << 20
 	// MaxReadFiles is the most files one read or glob gives.
 	MaxReadFiles = 256
+	// MaxNames is the most paths a read of names alone gives for one step.
+	MaxNames = 10000
 )

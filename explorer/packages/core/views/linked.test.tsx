@@ -7,7 +7,6 @@ import { afterEach, describe, expect, test } from "vitest";
 import { termsUsedBy } from "../selectors/index.ts";
 import { render, type Rendered } from "../test/render.tsx";
 import { RuleRegion, termHref } from "./rule/rule.tsx";
-import { bundleOf } from "./terms/fixture.ts";
 import { rowsOf } from "./terms/fixture.ts";
 import { termsSearchSchema, TermsRegion } from "./terms/terms.tsx";
 
@@ -27,9 +26,9 @@ const draw = (id: string): ReactElement =>
   createElement(RuleRegion, { region, id, onRetry: retry });
 
 describe("a term and a rule, linked both ways", () => {
-  const bundle = bundleOf();
-  const rule = bundle.rules.find(
-    (r) => termsUsedBy(rowsOf(bundle).rows, r.id).length > 0,
+  const page = rowsOf();
+  const rule = page.rows.rules.find(
+    (r) => termsUsedBy(page.rows, r.id).length > 0,
   );
 
   test("the fixture has a rule that uses a term", () => {
@@ -42,9 +41,7 @@ describe("a term and a rule, linked both ways", () => {
     const links = [
       ...shown.container.querySelectorAll('[data-part="rule-term"] a'),
     ].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(
-      termsUsedBy(rowsOf(bundle).rows, rule.id).map(termHref),
-    );
+    expect(links).toEqual(termsUsedBy(page.rows, rule.id).map(termHref));
     shown.unmount();
 
     for (const link of links) {
@@ -53,7 +50,7 @@ describe("a term and a rule, linked both ways", () => {
       expect(search.term).toBeDefined();
       shown = render(
         createElement(TermsRegion, {
-          region: { state: "ready", file: "rows.json", value: rowsOf(bundle) },
+          region: { state: "ready", file: "rows.json", value: page },
           focus: search.term,
           onRetry: retry,
         }),

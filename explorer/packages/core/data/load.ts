@@ -13,8 +13,7 @@ import {
 import * as z from "zod";
 import { RowsDocument, type RowsDocumentValue } from "./rows.gen.ts";
 
-export type DocumentFile =
-  "bundle.json" | "report.json" | "proof.json" | "rows.json";
+export type DocumentFile = "report.json" | "proof.json" | "rows.json";
 
 /** The program's version a page has when its build was given none. */
 export const unstampedProgram = "v0.0.0-dev";

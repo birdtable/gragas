@@ -1,6 +1,6 @@
 // What the data regions say. Plain functions of plain values: this
 // module imports nothing, so every screen words a state the same way.
-export const unreleasedMark = "Unreleased bundle: not a published release.";
+export const unreleasedMark = "Unreleased rulebook: not a published release.";
 
 export function missingFrame(file: string): string {
   const made = file === "rows.json" ? " `gragas explorer` makes it." : "";
@@ -19,14 +19,14 @@ export function notReadyFrame(
   if (file === "rows.json") {
     return `${file} was written by gragas ${documentVersion}, and this page is ${readerVersion}. Open the page that program writes.`;
   }
-  return `${file} is contract ${documentVersion}, and this explorer reads ${readerVersion}. Use the explorer that matches the bundle.`;
+  return `${file} is contract ${documentVersion}, and this explorer reads ${readerVersion}. Use the explorer that matches the release.`;
 }
 
 export function otherReleaseBanner(
   reportRelease: string,
   bundleRelease: string,
 ): string {
-  return `The report is from release ${reportRelease}; the bundle is ${bundleRelease}.`;
+  return `The report is from release ${reportRelease}; the rulebook is ${bundleRelease}.`;
 }
 
 export const otherReleaseMark = "Not in this report's release.";

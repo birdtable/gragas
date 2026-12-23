@@ -26,6 +26,7 @@ import {
   staleBanner,
 } from "../../messages/index.ts";
 import {
+  standingRole,
   Banner,
   Dash,
   EmptyFrame,
@@ -43,7 +44,7 @@ import {
   type PartRow,
   type Ratio,
   type ToolRow,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./coverage.css";
 
@@ -80,6 +81,7 @@ function Meter({
     <meter
       className="gr-coverage-meter"
       data-standing={chosen ?? "all"}
+      data-role={chosen === null ? undefined : standingRole(chosen)}
       min={0}
       max={ratio.of}
       value={ratio.n}

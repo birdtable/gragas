@@ -3,7 +3,6 @@ package project
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -53,7 +52,7 @@ func ResolveSettings(rulebook, project, flags map[string]int) model.Settings {
 // gragas's own value. An empty file sets nothing.
 func ReadSettings(data []byte) (values map[string]int, unknown, refused []Finding) {
 	at := func(line int, format string, args ...any) Finding {
-		return Finding{Path: SettingsPath, Line: line, Msg: fmt.Sprintf(format, args...)}
+		return finding(SettingsPath, line, format, args...)
 	}
 	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.MaxLine(maxSettingsLine))
 	var doc map[string]any

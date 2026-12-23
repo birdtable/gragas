@@ -144,7 +144,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 	}
 	out, ok := p.Change.Preview(ctx)
 	if !ok {
-		return endOutcome(h, out)
+		return endOutcome(h, p.Change, out)
 	}
 	if !p.Ask {
 		h.SetChanges(wouldWrite(out.Plan))
@@ -207,7 +207,7 @@ func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
 func unconfirmed(ctx context.Context, h Host, p Plan) int {
 	out, ok := p.Change.Preview(ctx)
 	if !ok {
-		return endOutcome(h, out)
+		return endOutcome(h, p.Change, out)
 	}
 	what := "this cannot be taken back, and --confirm did not name the " + p.What + " " + p.Name + ": nothing was changed"
 	if p.Confirmed != "" {
@@ -325,7 +325,7 @@ func endApplied(h Host, ch Changer, out coreapi.Outcome) int {
 		}
 		return h.End(appliedEnding(ch, what+", run "+out.Run))
 	}
-	return endOutcome(h, out)
+	return endOutcome(h, ch, out)
 }
 
 // appliedEnding is how a run that applied ends, what being the files it
@@ -349,14 +349,21 @@ func appliedEnding(ch Changer, what string) Ending {
 	return e
 }
 
+// namer is a Changer that names something though it has nothing to write.
+type namer interface{ Unchanged() string }
+
 // endOutcome ends a run on an outcome that wrote nothing it kept: nothing to do,
 // a refusal, or a failure, which names the run and says what was put back. A
 // failure over a release gragas refuses ends refused, and names the run and
 // what was put back too.
-func endOutcome(h Host, out coreapi.Outcome) int {
+func endOutcome(h Host, ch Changer, out coreapi.Outcome) int {
 	switch {
 	case out.Word == model.Done:
-		return h.End(Ending{Word: model.Done, What: "nothing to do"})
+		what := "nothing to do"
+		if n, ok := ch.(namer); ok && n.Unchanged() != "" {
+			what += "; " + n.Unchanged()
+		}
+		return h.End(Ending{Word: model.Done, What: what})
 	case out.Refusal != nil:
 		return h.End(Ending{Word: out.Refusal.Word(), What: out.Refusal.Observed(), Steps: out.Refusal.Steps()})
 	}

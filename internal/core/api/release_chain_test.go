@@ -2,7 +2,9 @@ package coreapi_test
 
 import (
 	"encoding/json"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -119,5 +121,50 @@ func TestALaterReleaseKeepsTheActionsOfTheReleasesBeforeIt(t *testing.T) {
 	}
 	if string(last["1.4.0"]) != string(minor) {
 		t.Errorf("1.4.1's %s holds 1.4.0's entries as\n%s\nwant the ones 1.4.0 wrote\n%s", coreapi.FolderChangelog, last["1.4.0"], minor)
+	}
+}
+
+// TestAReleaseCarriesEveryTrialForward: trials.json of a release keeps what
+// the one before listed, a rule whose trial is over included, though the
+// bundle lists only the rules on trial now.
+func TestAReleaseCarriesEveryTrialForward(t *testing.T) {
+	t.Parallel()
+	w, ask := ownerWorld(t, "package wrap\n")
+	w.Seed(string(ask.Root), chainBook(t, "1.3.0"))
+	first := plannedOf(t, w, ask)
+	at := slices.IndexFunc(first.Files, func(f model.File) bool { return f.Path == coreapi.FolderTrials })
+	if at < 0 {
+		t.Fatalf("release %s writes no %s", first.Version, coreapi.FolderTrials)
+	}
+	over := map[model.RuleID][]string{"base.errors.1": {"1.0.0"}, "go.errors.3": {"1.1.0"}}
+	data, err := contract.EncodeTrials(over)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, first); err != nil {
+		t.Fatalf("WriteRelease: %v", err)
+	}
+	kept := map[string]string{}
+	for _, f := range first.Files {
+		kept[f.Path] = string(f.Data)
+	}
+	kept[coreapi.FolderTrials] = string(data)
+	w.Seed(path.Join(releaseOut, first.Version), kept)
+	ask.Previous = path.Join(releaseOut, first.Version)
+	w.Seed(string(ask.Root), chainBook(t, "1.3.0", [2]string{"remedy: Return the error you were given.", "remedy: Return the error you were handed."}))
+	next := plannedOf(t, w, ask)
+	at = slices.IndexFunc(next.Files, func(f model.File) bool { return f.Path == coreapi.FolderTrials })
+	if at < 0 {
+		t.Fatalf("release %s writes no %s", next.Version, coreapi.FolderTrials)
+	}
+	got, err := contract.ReadTrials(next.Files[at].Data, contract.Schemas{Check: w.Ports().Schema, Files: w.Ports().Assets})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"1.0.0"}; !slices.Equal(got["base.errors.1"], want) {
+		t.Errorf("base.errors.1, off trial, lists %q; want %q", got["base.errors.1"], want)
+	}
+	if want := []string{"1.1.0", next.Version}; !slices.Equal(got["go.errors.3"], want) {
+		t.Errorf("go.errors.3 lists %q; want %q", got["go.errors.3"], want)
 	}
 }

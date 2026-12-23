@@ -47,7 +47,8 @@ func TestAFileTheReaderRefusesIsNotCheckedAndSaysWhy(t *testing.T) {
 			Sources: []Source{{Tool: TaskTool, Files: []string{"Taskfile.yml"}}},
 			Tiers: Tiers{
 				Tiers: []Tier{{Name: "pre-push"}}, Hook: []string{"hooks/pre-push"}, HookCalls: []string{"task pre-push"},
-				Rules: TierRules{Tier: "t.1", Hook: "t.hook", HookCalls: "t.calls"},
+				HookRuns: func(string, string) (bool, string, string) { return true, "", "" },
+				Rules:    TierRules{Tier: "t.1", Hook: "t.hook", HookCalls: "t.calls"},
 			},
 		}).Findings
 	}

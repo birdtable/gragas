@@ -111,6 +111,9 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		if o.Word == "" && o.Reason != "" {
 			out = append(out, model.Note{Text: o.Key + ": no word, " + o.Reason})
 		}
+		for _, x := range o.Except {
+			out = append(out, model.Note{Text: o.Key + ": except " + x})
+		}
 		var links []string
 		if o.Page != "" {
 			links = append(links, "page "+o.Page)

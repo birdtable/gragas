@@ -152,7 +152,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}
 	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: links.resolve, Above: links.above})
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, err)
+		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, links.unmade(err))
 	}
 	reached = sc.Level
 	made := sc

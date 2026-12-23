@@ -69,6 +69,7 @@ gragas explorer --packaging standalone --out site
 Then open `site/index.html`. It opens from the folder and needs no server.
 
 - In a rulebook the rules are its own files, and every page says that they are unreleased. In a project they are those of the pinned release.
+- `standalone` keeps its data in the page, and is meant for up to {{inline-data-limit}} of it. Over that it still writes the folder and says so in one line. Then give `--packaging iframe` or `element`, which keep the rows beside the page.
 - For a site that serves the folder, give `--packaging iframe`, which keeps the data beside the page, or `--packaging element`, which has no page: load `gragas-element.js` with a module script and set `src` of `<gragas-explorer>` to the folder's URL, ending in `/`.
 - In a project with a report, `standalone` carries `.gragas/report.json` in the page, so whoever gets the folder can read it. The other two never carry it.
 - Keep `NOTICES.txt` with the folder wherever you copy it.

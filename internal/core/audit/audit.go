@@ -94,7 +94,12 @@ type Result struct {
 	Findings   []Finding    `json:"findings"`
 	Exempt     []Exempt     `json:"exempt"`
 	NotChecked []NotChecked `json:"not_checked"`
-	Halt       error        `json:"-"`
+	// Unjudged are the settings no word is given to, which is no finding and
+	// no pass. Unmatched are the exceptions that would be a finding or have no
+	// word, and reach no tracked file today.
+	Unjudged  []Finding `json:"unjudged"`
+	Unmatched []Finding `json:"unmatched"`
+	Halt      error     `json:"-"`
 }
 
 // EntriesCall asks a tool's plugin for the entries of a config: the plan
@@ -235,6 +240,17 @@ type Input struct {
 	// Weigh compares a rule file's rule with its binding, and is asked only
 	// by a Source with RuleFiles.
 	Weigh Weigh
+	// Against judges an entry's setting and its exceptions against a
+	// binding; nil judges on and off alone. Tracked is what an exception's
+	// paths are held to.
+	Against Against
+	Tracked TrackedFiles
+	// Shown is text of the project as a finding quotes it, masked and
+	// escaped; nil escapes alone.
+	Shown func(string) string
+	// notes is where a reader of entries puts what is more than one finding
+	// of one binding.
+	notes *Result
 	// Root is the repository Repo is the folder Dir of, set where Repo is a
 	// package's folder: its project config may name folders above.
 	Root fs.FS
@@ -356,6 +372,7 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 		judgeRuleFiles(ctx, in, c, bs, res)
 		return
 	}
+	in.notes = res
 	judge, why, halt := read(ctx, in, c)
 	if halt != nil {
 		res.Halt = errors.Join(res.Halt, halt)

@@ -72,6 +72,7 @@ func TestABundleReadBackHoldsItsBook(t *testing.T) {
 	b, _ := fixtureAssembled(t, "parity/repo", true)
 	// Two names out of order: the list is carried as the book holds it.
 	b.Book.Identity.HandWrittenPresets = []string{"lint-b", "lint-a"}
+	b.Book.Identity.Settings = &model.AuthoredSettings{AgentsMaxFileBytes: 8192}
 	b.Book.Exclusions = []model.Exclusion{{
 		Overlay: "fixture-base", Rule: "base.errors.1", Number: 1, Decision: "wrap-errors", Who: "alex", When: "2026-01-02",
 		Lifted: &model.Lifted{Decision: "wrap-errors", Who: "alex", When: "2026-02-03"},

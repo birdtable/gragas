@@ -1,12 +1,11 @@
-// The tools view in each state a data region has, over the fixture bundle the Go
-// side ships. The body takes plain props, so each story is one state.
-import { bundleOf, rowsOf } from "../../test/rows.ts";
+// The tools view in each state a data region has, over the fixture release's
+// rows. The body takes plain props, so each story is one state.
+import { rowsOf } from "../../test/rows.ts";
 import type { Meta, Story } from "../../parts/stories.ts";
-import { toolsView } from "./selectors.ts";
+import { toolsView } from "./model/selectors.ts";
 import { ToolsBody, type ToolsBodyProps } from "./tools.tsx";
 
-const bundle = bundleOf();
-const view = toolsView(rowsOf(bundle));
+const view = toolsView(rowsOf());
 const down = {
   kind: "unexpected",
   file: "rows.json",

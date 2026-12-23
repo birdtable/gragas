@@ -252,3 +252,30 @@ describe("core", () => {
     ).toEqual([]);
   });
 });
+
+// web.tokens.20, the standings' colours: a standing's colour paints only what
+// a selector marks with that role, so it cannot come to mean another thing.
+const borrowed: Check = (css) =>
+  rulesOf(css).flatMap(({ selectors, declarations }) =>
+    declarations.flatMap(([, value]) =>
+      [...value.matchAll(/--gr-standing-([a-z]+)/g)].flatMap(([token, role]) =>
+        selectors
+          .filter((s) => !s.includes(`[data-role="${role ?? ""}"]`))
+          .map((s) => `${s}: ${token}`),
+      ),
+    ),
+  );
+
+describe("a standing's colour keeps its one meaning (web.tokens.20)", () => {
+  it("holds in every stylesheet", () => {
+    expect(every.flatMap((file) => borrowed(read(file)))).toEqual([]);
+  });
+
+  it.each([
+    ".meter { accent-color: var(--gr-standing-green); }",
+    '.meter[data-role="blue"] { color: var(--gr-standing-green); }',
+    '[data-role="green"], .x { color: var(--gr-standing-green); }',
+  ])("fails its plant: %s", (css) => {
+    expect(borrowed(css)).toHaveLength(1);
+  });
+});

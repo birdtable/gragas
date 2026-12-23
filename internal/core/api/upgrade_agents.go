@@ -1,0 +1,61 @@
+package coreapi
+
+// An upgrade brings the files of every harness the project is opted in to up to
+// the target's rules (S17).
+
+import (
+	"context"
+	"path"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// lockedIn are the names of the harness plugins lock is opted in to: those of
+// its list of written files.
+func lockedIn(lock model.LockRecord) []string {
+	var names []string
+	for _, w := range lock.Written {
+		names = append(names, w.Plugin)
+	}
+	return slices.Compact(slices.Sorted(slices.Values(names)))
+}
+
+// harnesses plans the files of every harness the lock is opted in to from the
+// release to. One that cannot be opened ends the upgrade before it writes, as
+// a tool's plugin does. A project opted in to none opens no plugin.
+func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
+	r, l := w.r, w.r.l
+	names := lockedIn(*r.lock)
+	if len(names) == 0 {
+		return nil
+	}
+	start := path.Join(string(l.Root), l.Folder)
+	root, err := r.p.Tree.Open(start)
+	if err != nil {
+		return projectNotReady(err)
+	}
+	o := openHarnesses(ctx, r.p, root, names, r.ask.Line)
+	if o.refused != nil {
+		return o.refused
+	}
+	tables, _, err := bookOfRelease(r.p, to, to.book, l.Pin, r.ask.Releases.Contracts)
+	if err != nil {
+		return err
+	}
+	if w.agents, err = agentsFrom(ctx, r.p, agentSource{root: root, start: start, open: o.open, lock: *r.lock, tables: tables, names: r.ask.Files, namesFile: r.ask.NamesFile, pairs: releasePairs(r.p, to)}); err != nil {
+		return err
+	}
+	w.agentSections = agentsInPlan(o.open, w.agents.targets, w.agents, r.ask.Line)
+	w.kept = keptLines(w.agents, r.ask.Line, names...)
+	for i, t := range w.agents.targets {
+		w.agents.targets[i].Path = path.Join(l.Folder, t.Path)
+	}
+	for i, in := range w.agents.inputs {
+		w.agents.inputs[i].Path = path.Join(l.Folder, in.Path)
+	}
+	for _, h := range o.open {
+		w.folders = append(w.folders, path.Join(l.Folder, h.spec.Folder, "*"))
+	}
+	return nil
+}

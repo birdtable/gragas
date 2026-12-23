@@ -38,7 +38,7 @@ import {
   type FilterName,
   type Filters,
   type SearchName,
-} from "./filters.ts";
+} from "./model/filters.ts";
 import {
   countsFor,
   filterRules,
@@ -47,7 +47,7 @@ import {
   rulesOf,
   type Part,
   type Rule,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 
 type Rows = RowsDocumentValue["rows"];
 

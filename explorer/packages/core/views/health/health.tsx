@@ -37,7 +37,7 @@ import {
   type HealthSet,
   type HealthTile,
   type HealthView as HealthData,
-} from "./selectors.ts";
+} from "./model/selectors.ts";
 import "../../parts/base.css";
 import "./health.css";
 

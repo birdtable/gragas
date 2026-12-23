@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -39,9 +38,6 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, err
 	}
 	lock := heldLock(o.tree, o.root)
-	if why := laterLock(projectLockPath, &lock); why != "" {
-		return nil, model.Plan{}, &apply.RefusedError{Reason: why, Hint: laterHint}
-	}
 	locked := lock.Tools
 	if files, err = o.into(ctx, files, locked); err != nil {
 		return nil, model.Plan{}, err
@@ -50,7 +46,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
-	targets, pl, err := projectPlan(f, got.held, made, placed)
+	targets, pl, err := projectPlan(f, got.held, made, placed, lock)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}

@@ -29,8 +29,9 @@ const notCheckedGrowth = "whether a baseline grew since the merge base was not c
 // tool's own baseline file (S60) is ratcheted as any other, and the file's
 // own count is toolFileChecks'. Nothing is written: a baseline file, the
 // project's or the tool's own, is never written.
-func baselineChecks(ctx context.Context, l project.Loaded, name, today string, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+func baselineChecks(ctx context.Context, p port.Ports, l project.Loaded, today string, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	now := l.Records.Baselines.Baselines
+	name := ask.Files.Baselines
 	if name == "" || len(now) == 0 {
 		return out
 	}
@@ -50,7 +51,7 @@ func baselineChecks(ctx context.Context, l project.Loaded, name, today string, a
 	if unjudged > 0 {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the zero-by of " + model.Plural(unjudged, "baseline") + " was not checked: no date was given"})
 	}
-	base, why, linked := baselinesAtBase(ctx, l, file, ask)
+	base, why, linked := baselinesAtBase(ctx, p.Owned, l, file, ask)
 	if linked != "" {
 		out.Findings = append(out.Findings, gateFinding(model.GateBaselineGrown, "baselines", file, 0,
 			linked+" is a symbolic link at the merge base, so no count was compared",
@@ -152,7 +153,7 @@ func baselineSays(b model.Baseline) string {
 
 // baselinesAtBase reads the baselines file as the merge base of HEAD and the
 // base ref holds it: none when the base lacks the file, or why it could not.
-func baselinesAtBase(ctx context.Context, l project.Loaded, file string, ask ProjectAsk) (held model.Baselines, why, linked string) {
+func baselinesAtBase(ctx context.Context, owned port.Owned, l project.Loaded, file string, ask ProjectAsk) (held model.Baselines, why, linked string) {
 	if ask.OpenHistory == nil {
 		return model.Baselines{}, "this build reads no git history", ""
 	}
@@ -176,7 +177,7 @@ func baselinesAtBase(ctx context.Context, l project.Loaded, file string, ask Pro
 	case err != nil:
 		return model.Baselines{}, file + " could not be read at the merge base: " + err.Error(), ""
 	}
-	held, err = project.ParseBaselines(file+" at the merge base", data)
+	held, err = parseBaselines(owned, ask.NamesFile, file+" at the merge base", data)
 	if err != nil {
 		return model.Baselines{}, err.Error(), ""
 	}

@@ -13,7 +13,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
@@ -93,7 +92,14 @@ func ExplorerExport(ctx context.Context, p port.Ports, req model.ExplorerRequest
 	got, err := writeExplorer(ctx, p, req, explorerWanted(req.Packaging, made.rows, files), line)
 	got.Released, got.Version = req.Pinned, made.version
 	got.Report = got.Word == model.Done && made.report != nil
+	got.OverInline = got.Word == model.Done && overInline(req.Packaging, len(made.rows), len(made.report))
 	return shownExplorer(got, made.names), maskErr(made.names, err)
+}
+
+// overInline says whether a page of packaging holds more data than a page is
+// meant to hold. Only standalone holds its data.
+func overInline(packaging string, rows, report int) bool {
+	return packaging == "standalone" && rows+report > model.InlineDataLimit
 }
 
 // builtExplorer is the built copy of one packaging, by path below its folder,
@@ -134,7 +140,7 @@ func explorerPage(ctx context.Context, p port.Ports, req model.ExplorerRequest, 
 		}
 		return made, err
 	}
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, string(req.Here), req.PinFile)
+	l, err := loadProject(ctx, p, req.NamesFile, string(req.Here), req.PinFile)
 	if err != nil {
 		return pageMade{}, projectNotReady(err)
 	}
@@ -154,7 +160,10 @@ func explorerPage(ctx context.Context, p port.Ports, req model.ExplorerRequest, 
 	for _, e := range got.held.List.Files {
 		listed[e.Path] = e.Digest
 	}
-	trials := releaseTrials(got.releaseContent, rep.Book.Rules)
+	trials, err := releaseTrials(p, got, contracts, rep.Book.Rules)
+	if err != nil {
+		return pageMade{}, err
+	}
 	made, err := releasePage(ctx, p, got.held.Root, listed, releasedBook{book: rep.Book, trials: &trials}, ask)
 	made.version = l.Pin.Version
 	if err == nil && req.Packaging == "standalone" {

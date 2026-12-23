@@ -58,6 +58,8 @@ type UpgradePlan struct {
 	// OldManifest and NewManifest are the two manifests, each judged, whose
 	// grants the plan compares.
 	OldManifest, NewManifest plugin.Tool
+	// OldHarness and NewHarness stand in their place for a harness plugin.
+	OldHarness, NewHarness *plugin.Harness
 	// Stays are the other versions of the plugin the lock holds, which keep
 	// their entries and their folders.
 	Stays []model.PluginRef
@@ -158,14 +160,26 @@ func PlanUpgrade(in UpgradeInput) (UpgradePlan, error) {
 	}
 	installed := pluginbundle.BundleOf(in.OldFiles)
 	installed.Locked = out.OldDigest
-	if out.OldManifest, err = pluginbundle.Judge(old, installed); err != nil {
+	was, err := pluginbundle.Installable(old, installed)
+	if err != nil {
 		return UpgradePlan{}, fmt.Errorf("%w: %s@%s, and its grants are not compared: %w", ErrNotPinned, old.Name, old.Version, err)
 	}
 	if out.AddPlan, err = planAdd(in.Add, &old); err != nil {
 		return UpgradePlan{}, err
 	}
-	if out.NewManifest, err = pluginbundle.Judge(ref, pluginbundle.BundleOf(in.Add.Files)); err != nil {
+	is, err := pluginbundle.Installable(ref, pluginbundle.BundleOf(in.Add.Files))
+	if err != nil {
 		return UpgradePlan{}, fmt.Errorf("judge the new bundle: %w", err)
+	}
+	// planAdd holds the new version to the kind of one locked entry, which in a
+	// lock two branches merged need not be the kind of the version replaced.
+	if from, to := KindOf(was), KindOf(is); from != to {
+		return UpgradePlan{}, fmt.Errorf("%s@%s is a %s plugin and %s@%s is a %s plugin: %w", old.Name, old.Version, from, ref.Name, ref.Version, to, ErrOtherKind)
+	}
+	if is.Harness != nil {
+		out.OldHarness, out.NewHarness = was.Harness, is.Harness
+	} else {
+		out.OldManifest, out.NewManifest = *was.Tool, *is.Tool
 	}
 	out.Delta.Changes = append(out.Delta.Changes, model.Change{Entity: "plugin:" + old.Name + "@" + old.Version, Field: "lock", Before: string(out.OldDigest)})
 	files := slices.Clone(in.OldFiles)

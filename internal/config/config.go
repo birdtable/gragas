@@ -445,6 +445,8 @@ func mountsOf(v string) ([]string, *Problem) {
 			return nil, p
 		case strings.IndexFunc(e, unicode.IsControl) >= 0:
 			return nil, mountRefused("", i+1, "holds a control character")
+		case addressed(e):
+			return nil, mountRefused("", i+1, addressWords)
 		case !filepath.IsAbs(e) || strings.HasPrefix(e, "-"):
 			return nil, mountRefused("", i+1, "must be an absolute path")
 		case filepath.Clean(e) != e:

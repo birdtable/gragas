@@ -67,6 +67,9 @@ func result(s *session, tree *cobra.Command, args []string, err error, code int)
 	if r.Msg == "" {
 		r.Msg = fmt.Sprintf("exit status %d", code)
 	}
+	// a failure with no ending says its words here first
+	said := s.masked(ending{what: r.Msg, next: r.Next})
+	r.Msg, r.Next = said.what, said.next
 	r.Error = &coreapi.Error{Kind: kindOf(code, r.Ended), Msg: r.Msg, Hint: r.Next}
 	return r
 }

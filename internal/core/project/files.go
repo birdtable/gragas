@@ -48,7 +48,7 @@ func readFile(file, name string, reads int, data []byte, out any, judge ...func(
 		if le, ok := errors.AsType[*jsonl.LineError](err); ok {
 			line, err = le.Line, le.Err
 		}
-		return nil, r.refuse(line, "%s is not one canonical line of JSON: %v", name, err)
+		return nil, r.refuse(line, "%s is not one canonical line of JSON: %v", name, readError{err})
 	}
 	var more map[string]any
 	if err := rd.Next(&more); !errors.Is(err, io.EOF) {
@@ -73,7 +73,7 @@ func readFile(file, name string, reads int, data []byte, out any, judge ...func(
 		}
 	}
 	if err := json.Unmarshal(bytes.TrimSpace(data), out, json.RejectUnknownMembers(true)); err != nil {
-		return nil, r.refuse(1, "is not %s: %v", name, err)
+		return nil, r.refuse(1, "is not %s: %v", name, readError{err})
 	}
 	return members, nil
 }
@@ -90,11 +90,10 @@ func (c *faults) fail(what, format string, args ...any) {
 	if c.err != nil {
 		return
 	}
-	msg := fmt.Sprintf(format, args...)
 	if what != "" {
-		msg = what + ": " + msg
+		format, args = "%s: "+format, append([]any{what}, args...)
 	}
-	c.err = reader{file: c.file}.refuse(1, "%s", msg)
+	c.err = reader{file: c.file}.refuse(1, format, args...)
 }
 
 // str refuses the string at k when it is missing or blank.

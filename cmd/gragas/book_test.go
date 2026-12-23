@@ -131,7 +131,7 @@ func loadFrom(t *testing.T, rules string) coreapi.BookReport {
 		}
 		filestest.WriteFile(t, full, []byte(c))
 	}
-	p := world(nil, config.Config{})
+	p := world(t, nil, config.Config{})
 	root := opened(t, p, dir)
 	r, err := coreapi.LoadBook(t.Context(), p, root)
 	if err != nil {
@@ -165,7 +165,7 @@ func TestAGuideBlockIsCheckedAgainstTheRealBlockSchema(t *testing.T) {
 				}
 				filestest.WriteFile(t, full, []byte(text))
 			}
-			p := world(nil, config.Config{})
+			p := world(t, nil, config.Config{})
 			root := opened(t, p, dir)
 			r, err := coreapi.LoadBook(t.Context(), p, root)
 			if err != nil {
@@ -206,7 +206,7 @@ func TestTheNamesListIsReadFromAFolderOutsideTheRepositoryByTheRealTree(t *testi
 	write(repo, "structure.yaml", realStructure)
 	write(repo, "language/go/rules/errors.yaml", strings.Replace(realRules, "statement: ", "statement: Ask alex, then ", 1))
 	write(private, "names.txt", "\\balex\\b\n")
-	p := world(nil, config.Config{})
+	p := world(t, nil, config.Config{})
 	root := opened(t, p, repo)
 	r, err := coreapi.LoadBookNamed(t.Context(), p, root, filepath.Join(private, "names.txt"))
 	if err != nil || len(r.Findings) != 1 || len(r.NamesFound()) != 1 || r.Findings[0].Line == 0 || r.NamesOff != "" {

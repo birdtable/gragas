@@ -235,6 +235,7 @@ func TestARuleTheProjectsOwnCheckHoldsIsCountedApart(t *testing.T) {
 	rows := []model.HeldRow{
 		{Rule: "go.errors.2", Command: "make authz", File: "Taskfile.yml", Name: "check", State: model.HeldIsWired},
 		{Rule: "go.errors.2", Command: "make authz", File: ".husky/pre-push", State: model.HeldIsWired},
+		{Rule: "go.errors.2", Command: "make authz", File: ".github/workflows/ci.yml", Name: "lint", State: model.HeldIsWired},
 		{Rule: "go.errors.1", Command: "make lint", File: "Taskfile.yml", Name: "check", State: model.HeldIsNoEffect},
 		{Rule: "go.errors.3", Command: "make x", File: "Taskfile.yml", Name: "check", State: model.HeldIsWired},
 		{Rule: "go.errors.3", Command: "make y", File: "Taskfile.yml", Name: "check", State: model.HeldIsMissing},
@@ -243,6 +244,7 @@ func TestARuleTheProjectsOwnCheckHoldsIsCountedApart(t *testing.T) {
 	runCheck(t, s)
 	text := strings.Join(strings.Fields(sprint((*s.ended).Lead)), " ")
 	for _, want := range []string{"Held by the project's own check (1 rule; the wiring was read, not the result)", "go.errors.2: make authz, run by check in Taskfile.yml",
+		"go.errors.2: make authz, run by job lint of .github/workflows/ci.yml",
 		"go.errors.1: the entry for check in Taskfile.yml has no effect: a tool holds the rule"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the listing holds %s; want %q", text, want)

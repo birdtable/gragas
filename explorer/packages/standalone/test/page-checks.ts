@@ -17,17 +17,19 @@ export const budgetsFile = fileURLToPath(
 /**
  * Builds the page as the package's build script does, in a child process with
  * NODE_ENV=production (a test run's own NODE_ENV would build React's dev copy).
- * `extra` plugins are the plants' hands, loaded through a config file.
+ * `extra` plugins are the plants' hands, loaded through a config file. `root`
+ * is the package built, this one unless another's config is named.
  */
 export async function buildPage(
   extra: string | undefined = undefined,
+  root: string = packageDir,
 ): Promise<string> {
   const outDir = mkdtempSync(join(tmpdir(), "gragas-page-"));
   const vite = join(packageDir, "node_modules", "vite", "bin", "vite.js");
   const args = [vite, "build", "--outDir", outDir, "--logLevel", "silent"];
   if (extra !== undefined) args.push("--config", extra);
   await run(process.execPath, args, {
-    cwd: packageDir,
+    cwd: root,
     env: { ...process.env, NODE_ENV: "production" },
   });
   return outDir;
@@ -228,13 +230,13 @@ export function budgetProblems(out: string): string[] {
   return problems;
 }
 
-/** The bundle that stays inline, judged against its row. */
+/** The data that stays inline, judged against its row. */
 export function inlineDataProblems(text: string): string[] {
   const bytes = Buffer.byteLength(text);
   const limit = budgetLimit("page-inline-data");
   return bytes > limit
     ? [
-        `page-inline-data: ${bytes} bytes over a limit of ${limit}: write the fetched form`,
+        `page-inline-data: ${bytes} bytes over a limit of ${limit}: write iframe or element`,
       ]
     : [];
 }

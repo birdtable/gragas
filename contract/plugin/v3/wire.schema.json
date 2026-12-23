@@ -163,6 +163,10 @@
      "type": "string",
      "minLength": 1,
      "maxLength": 1024
+    },
+    "names": {
+     "type": "boolean",
+     "description": "with the feature read-names: ask for the names of the tracked files the glob matches, and no content. The engine places each as an empty file at its path and the result lists the paths; links and special files are left out, and no path is past the project's root"
     }
    }
   },
@@ -208,6 +212,33 @@
      "maxItems": 256,
      "items": {
       "$ref": "#/$defs/file"
+     }
+    },
+    "paths": {
+     "type": "array",
+     "maxItems": 10000,
+     "description": "of a read with names: the tracked files the glob matches, each now an empty file at its path",
+     "items": {
+      "$ref": "#/$defs/path"
+     }
+    },
+    "left_out": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "paths",
+      "folders"
+     ],
+     "description": "of a read with names that matched more than paths holds: how many it left out, in how many folders",
+     "properties": {
+      "paths": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "folders": {
+       "type": "integer",
+       "minimum": 1
+      }
      }
     }
    },
@@ -371,6 +402,62 @@
        },
        "options": {
         "$ref": "#/$defs/value"
+       },
+       "except": {
+        "type": "array",
+        "maxItems": 1024,
+        "description": "where the entry does not hold as the members above say. With the feature entry-except; a plugin without it does not send it, and a plugin with it sends it in every entry, [] where there is none. Each exception is judged by itself, and any that weakens counts, so their order hides nothing. A severity, value or options an exception leaves out is the entry's own; a plugin sends each that differs. A plugin that has more than 1024 exceptions, or globs in one, sends one partial in their place, never a cut list; after a result with left_out, its exceptions on the entry are partial. No glob starts with !. A path the tool does not look at at all is on: false. An exception says its files by files or by outside, exactly one of the two, and on. A setting the plugin cannot put in globs for certain, or one that spares only some findings of the rule, is sent with partial: true and at, and may then say neither: it is counted as not judged, never as held",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "files": {
+           "type": "array",
+           "minItems": 1,
+           "maxItems": 1024,
+           "uniqueItems": true,
+           "description": "the exception holds for these: path globs from the config's folder",
+           "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+           }
+          },
+          "outside": {
+           "type": "array",
+           "minItems": 1,
+           "maxItems": 1024,
+           "uniqueItems": true,
+           "description": "the exception holds for every path but these: path globs from the config's folder",
+           "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+           }
+          },
+          "on": {
+           "type": "boolean"
+          },
+          "severity": {
+           "$ref": "#/$defs/severity"
+          },
+          "value": {
+           "$ref": "#/$defs/value"
+          },
+          "options": {
+           "$ref": "#/$defs/value"
+          },
+          "partial": {
+           "type": "boolean"
+          },
+          "at": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 1024,
+           "description": "the setting's own place in the config, as a person would look for it; with partial"
+          }
+         }
+        }
        }
       }
      }

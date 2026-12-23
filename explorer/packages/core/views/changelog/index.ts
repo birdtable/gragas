@@ -6,4 +6,4 @@ export {
   ChangelogRegion,
   type ChangelogRegionProps,
 } from "./changelog.tsx";
-export { changelogView, type ChangelogView } from "./selectors.ts";
+export { changelogView, type ChangelogView } from "./model/selectors.ts";

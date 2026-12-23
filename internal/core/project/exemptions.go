@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -28,6 +29,8 @@ type Finding struct {
 	Path string
 	Line int
 	Msg  string
+	// said is what Msg was made of, for Mask.
+	said *said
 }
 
 // String is "path:line: message", or "path: message" with no line.
@@ -36,6 +39,14 @@ func (f Finding) String() string {
 		return fmt.Sprintf("%s:%d: %s", f.Path, f.Line, f.Msg)
 	}
 	return f.Path + ": " + f.Msg
+}
+
+// finding is a Finding at line of path, 0 for no line. What its text quotes of
+// a file's or a folder's own words is written with each character a screen does
+// not show escaped (model.Shown). The path stays as it is: a program opens the
+// file by it.
+func finding(path string, line int, format string, args ...any) Finding {
+	return Finding{Path: path, Line: line, Msg: model.Shown(fmt.Sprintf(format, args...)), said: &said{format, args}}
 }
 
 // Exemptions is what the check found: the findings, how many rows the file
@@ -78,7 +89,7 @@ type Listed struct {
 func CheckExemptions(data []byte, active map[string]bool, today string, repo fs.StatFS) Exemptions {
 	var out Exemptions
 	add := func(line int, format string, args ...any) {
-		out.Findings = append(out.Findings, Finding{Path: ExemptionsFile, Line: line, Msg: fmt.Sprintf(format, args...)})
+		out.Findings = append(out.Findings, finding(ExemptionsFile, line, format, args...))
 	}
 	if !isDate(today) {
 		add(0, "no date was given, so no expiry can be judged")

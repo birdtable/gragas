@@ -61,6 +61,7 @@ export {
   type Standing,
   type Status,
   type StatusMarkProps,
+  standingRole,
 } from "./status-mark/status-mark.tsx";
 export { Tabs, type Tab, type TabsProps } from "./tabs/tabs.tsx";
 export { Tile, type TileProps } from "./tile/tile.tsx";

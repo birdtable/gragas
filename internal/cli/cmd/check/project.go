@@ -73,6 +73,8 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 	if word == model.Done && p.FailOn(failOn) {
 		word = model.Findings
 	}
+	// every form says the masked copy; the word was decided on the true text
+	p = coreapi.MaskedProject(p)
 	what := projectSaid(p)
 	if word == model.NotReady {
 		what = unjudged(p) + "; " + what
@@ -105,6 +107,13 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 func projectSaid(p model.ProjectCheck) string {
 	said := fmt.Sprintf("%s, %s exempt, %s not checked", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
 		model.Count(len(p.NotChecked)))
+	switch n := len(p.Unmatched); n {
+	case 0:
+	case 1:
+		said += ", 1 exception matches no tracked file today"
+	default:
+		said += ", " + model.Count(n) + " exceptions match no tracked file today"
+	}
 	switch n := len(p.Nested); n {
 	case 0:
 		return said

@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  A release made by `gragas release` whose `bundle.json` is larger than 4 MiB no
+  longer stops `gragas check`, `gragas query`'s trials or `gragas rule promote`.
+time: 2026-12-23T00:05:00.00000Z

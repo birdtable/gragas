@@ -72,6 +72,10 @@ type upgrading struct {
 	inputs  []model.Input
 	in      project.UpgradeInput
 	targets []model.Target
+	// agents is what the plan says of the harnesses' files, and folders where
+	// those are written.
+	agents              model.Plan
+	folders, lost, kept []string
 }
 
 // Upgrade is the change that moves the project ua names from the release its
@@ -98,7 +102,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	cur := first
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: upgradeScope(first.folder, ua),
+		Scope: append(upgradeScope(first.folder, ua), first.folders...),
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			u, err := readUpgrade(ctx, p, who, ua)
 			if err != nil && !errors.Is(err, ErrNothingToUpgrade) {
@@ -114,6 +118,8 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 			cur = u
 			pl.Inputs = u.inputs
 			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
+			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
+			pl.Sections = append(pl.Sections, u.agents.Sections...)
 			return pl, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
@@ -124,7 +130,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	}
 	ch := NewChange(p, first.root, spec)
 	ch.closing = func() (string, string) {
-		return "the project is at release " + cur.in.To + " of " + cur.in.Rulebook, "gragas check"
+		return "the project is at release " + cur.in.To + " of " + cur.in.Rulebook + alsoLeft(cur.kept) + putBack(cur.lost, ch.ran), "gragas check"
 	}
 	return ch, nil, nil
 }
@@ -151,7 +157,12 @@ func upgradeEnding(err error) (*model.Refusal, bool, error) {
 	if !ok {
 		return nil, false, err
 	}
-	r, nerr := model.NewRefusal(stop.word, stop.msg, nil, stop.hint)
+	// A harness file's refusal may name no line, so status is the hint.
+	hint := stop.hint
+	if hint == "" {
+		hint = statusLine
+	}
+	r, nerr := model.NewRefusal(stop.word, stop.msg, nil, hint)
 	if nerr != nil {
 		nerr = fmt.Errorf("make the refusal: %w", nerr)
 	}
@@ -181,11 +192,11 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upg
 	if pask.Files.Lock == "" {
 		return upgrading{}, errors.New("the command names no lock file")
 	}
-	l, err := project.LoadPin(p.Tree, p.FileNames, ua.Start, ua.PinFile)
+	l, err := loadPin(p, pask.NamesFile, ua.Start, ua.PinFile)
 	if err != nil {
 		return upgrading{}, projectNotReady(err)
 	}
-	rec, err := project.ReadRecords(p.Tree, l, project.Names(pask.Files))
+	rec, err := projectRecords(p, pask.NamesFile, l, pask.Files)
 	if err != nil {
 		return upgrading{}, projectNotReady(err)
 	}
@@ -209,6 +220,9 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk) (upg
 		return upgrading{}, err
 	}
 	if err := w.place(ctx, got.to); err != nil {
+		return upgrading{}, err
+	}
+	if err := w.harnesses(ctx, got.to); err != nil {
 		return upgrading{}, err
 	}
 	return w.files(got)

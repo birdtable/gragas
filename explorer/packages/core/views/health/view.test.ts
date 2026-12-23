@@ -1,23 +1,28 @@
-// The health view's selectors over the fixture bundle, in node:
+// The health view's selectors over the fixture release, in node:
 // the seven numbers as the release computed them, in S29's order; the two sets
 // of an overlay with the missing one a dash that cites the contract gap; the
 // proof pass rate's honest counts; the changes of the release from the
 // changelog; and, by absence, no number that the release does not hold.
-import { BundleDocument, HealthNumbersReason, parse } from "@gragas/contract";
+import { HealthNumbersReason } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
+import * as z from "zod";
+import releaseText from "../../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import { rowsOf } from "../../test/rows.ts";
-import { documents, type Bundle } from "../../test/support.ts";
 import { createSay } from "../../messages/index.ts";
-import { healthNames, healthView, reasonKeys } from "./selectors.ts";
+import { healthNames, healthView, reasonKeys } from "./model/selectors.ts";
 
-function fixture(): Bundle {
-  const parsed = parse(BundleDocument, documents().get("bundle"));
-  if (parsed.status !== "ok") throw new Error("the fixture must parse");
-  return parsed.value;
-}
-
-const bundle = fixture();
-const page = rowsOf(bundle);
+const page = rowsOf();
+// What the release claims is not among the page's rows: it is read from the
+// fixture release as the engine wrote it.
+const { release } = z
+  .object({
+    release: z.object({
+      health: z.object({
+        numbers: z.array(z.object({ value: z.number().nullable() })),
+      }),
+    }),
+  })
+  .parse(JSON.parse(releaseText));
 const view = healthView(page);
 
 describe("the fixture overlay", () => {
@@ -37,7 +42,7 @@ describe("the fixture overlay", () => {
   it("agrees with the numbers the release claims", () => {
     const own = view.sets.find((s) => s.role === "own");
     const tiles = own?.tiles.kind === "value" ? own.tiles.value : [];
-    const claimed = bundle.release.health?.numbers.map((n) => n.value);
+    const claimed = release.health.numbers.map((n) => n.value);
     expect(
       tiles.map((t) => (t.value.kind === "value" ? t.value.value : null)),
     ).toEqual(claimed);
@@ -75,7 +80,10 @@ describe("the fixture overlay", () => {
   it("counts the changes of this release and names the one before it", () => {
     expect(view.changes.release).toBe("1.2.0");
     expect(view.changes.previous).toEqual({ kind: "value", value: "1.1.0" });
-    const entries = bundle.changelog.filter((c) => c.release === "1.2.0");
+    const entries = page.documents.changelog.find(
+      (c) => c.version === "1.2.0",
+    )?.entries;
+    if (entries === undefined) throw new Error("the fixture holds 1.2.0");
     expect(view.changes.total).toBe(entries.length);
     expect(view.changes.byKind.reduce((n, c) => n + c.count, 0)).toBe(
       entries.length,

@@ -130,3 +130,26 @@ func TestMaxFilesIsTheEightMiBItsJudgesHold(t *testing.T) {
 		t.Errorf("MaxFiles = %d is not a whole number of files at MaxFile = %d", MaxFiles, MaxFile)
 	}
 }
+
+// TestAReadOfNamesIsHeldAtMaxNamesByTheDecoder (boundary: MaxNames): the
+// decoder takes a result of MaxNames paths and refuses one more at /paths.
+// Risk: a read of names that gives back every path of a large tree.
+func TestAReadOfNamesIsHeldAtMaxNamesByTheDecoder(t *testing.T) {
+	t.Parallel()
+	of := func(n int) canon.Value {
+		paths := canon.Array{}
+		for i := range n {
+			paths = append(paths, canon.String("f"+strconv.Itoa(i)))
+		}
+		return canon.Object{"round": canon.Int(0), "step": canon.Int(0), "kind": canon.String("read"), "files": canon.Array{}, "paths": paths}
+	}
+	var at Result
+	if err := at.FromCanon(of(MaxNames)); err != nil || len(at.Paths) != MaxNames {
+		t.Errorf("a result of %d paths: %d paths, %v; want it taken", MaxNames, len(at.Paths), err)
+	}
+	var over Result
+	err := over.FromCanon(of(MaxNames + 1))
+	if f, ok := errors.AsType[*Fault](err); !ok || f.At != "/paths" {
+		t.Errorf("a result of %d paths: %v, want a *Fault at /paths", MaxNames+1, err)
+	}
+}

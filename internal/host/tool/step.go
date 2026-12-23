@@ -110,7 +110,7 @@ func (b *bound) Run(ctx context.Context, round, step int, s plugin.Step) (plugin
 	case (s.Run == nil) == (s.Read == nil):
 		return plugin.Result{}, refused("a step is one run or one read", "answer each step as one run or one read")
 	case s.Read != nil:
-		return b.read(s.Read.Glob)
+		return b.read(s.Read.Glob, s.Read.Names != nil && *s.Read.Names)
 	}
 	return b.run(ctx, round, step, *s.Run)
 }
@@ -283,13 +283,21 @@ func rank(l plugin.Level) int {
 }
 
 // read is one read step: the files its glob matches in the scratch folder,
-// held to the caps at the read (readGlob).
-func (b *bound) read(glob string) (_ plugin.Result, err error) {
+// held to the caps at the read (readGlob). A read of names alone answers the
+// paths of those files and none of their bytes.
+func (b *bound) read(glob string, names bool) (_ plugin.Result, err error) {
 	root, _, err := boundFolder(b.scope.Scratch.Dir, b.folder)
 	if err != nil {
 		return plugin.Result{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
+	if names {
+		paths, err := walkGlob(root, glob, true)
+		if err != nil {
+			return plugin.Result{}, err
+		}
+		return plugin.Result{Files: []plugin.File{}, Paths: paths}, nil
+	}
 	files, err := readGlob(root, glob)
 	if err != nil {
 		return plugin.Result{}, err

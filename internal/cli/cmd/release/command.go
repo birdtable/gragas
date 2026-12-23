@@ -49,7 +49,8 @@ folder it was written to (--previous), never from the repository's
 history. A first release takes the version the rulebook declares.
 
 The folder holds bundle.json, changelog.json (every release so far),
-health.json, proof.json, the rule maps, the presets, the plugins'
+trials.json (the releases that shipped each rule on trial), health.json,
+proof.json, the rule maps, the presets, the plugins'
 manifests and modules, the pairs, and the owner's inputs: the package
 file at its root, each built checker under checkers/<name>/ and the Go
 analyzers' source under checkers/go-analyzers/. No fingerprint file is

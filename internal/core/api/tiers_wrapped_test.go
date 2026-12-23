@@ -32,7 +32,7 @@ func TestAWrappedGitleaksCountsForTheSecretsScan(t *testing.T) {
 		"neither of the two": {"echo scan", true},
 	} {
 		in := audit.TierInput{
-			Repo:    fstest.MapFS{"Taskfile.yml": {Data: []byte("version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - " + c.cmd + "\n")}},
+			Repo:    fstest.MapFS{"go.mod": {Data: []byte("module example.org/p\n")}, "Taskfile.yml": {Data: []byte("version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - " + c.cmd + "\n")}},
 			Sources: []audit.Source{{Tool: audit.TaskTool, Files: []string{"Taskfile.yml"}}},
 			Tiers:   tiers,
 		}

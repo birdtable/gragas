@@ -365,7 +365,7 @@ func TestTheViewsSayWhatCheckSaysOfTheFixtureBooks(t *testing.T) {
 // test calls it after the t.TempDir of its project.
 func shutWorld(t *testing.T) port.Ports {
 	t.Helper()
-	p := world(nil, config.Config{})
+	p := world(t, nil, config.Config{})
 	t.Cleanup(func() {
 		if c, ok := p.Store.(io.Closer); ok {
 			if err := c.Close(); err != nil {
