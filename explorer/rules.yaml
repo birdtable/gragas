@@ -458,9 +458,11 @@ rules:
     # name to the host, and gives the error frame for a bad value of one it does
     # name (element/test/element.test.tsx); every response is parsed by a generated schema where
     # it enters, and extra fields pass (core/test/data.test.ts). No cache is
-    # hydrated, so none is validated. Not held: the parameters of a path, which
-    # no schema reads (an unknown rule id is the not-found page; a relations
-    # address's kind and id are taken as text).
+    # hydrated, so none is validated. A part of a path is read where its view
+    # reads it: a relations kind by a schema of the kinds, an id by looking it
+    # up in the release, so an address naming nothing says so (addresses.
+    # test.tsx, which holds words for every route with a part in its path). Not
+    # held: an id has no schema of its own shape.
     check: explorer/packages/standalone/test/addresses.test.tsx
   - id: web.states.7
     status: proposed

@@ -57,6 +57,10 @@ export const relationsSearchSchema = z.strictObject({
   expanded: z.array(z.string()).optional(),
 });
 
+/** The kind a path names, read as the search is: an id is any text, looked up
+ * in the release. */
+const kindSchema: z.ZodType<RelationKind> = z.enum(relationKinds);
+
 export type RelationsSearch = z.output<typeof relationsSearchSchema>;
 
 const say = createSay(catalogueLanguage);
@@ -70,9 +74,6 @@ export const states = [
   "phone390",
   "stale",
 ] as const;
-
-const kindOf = (value: string): RelationKind | undefined =>
-  relationKinds.find((k) => k === value);
 
 const hrefOf = (node: RelationNode): string =>
   `#${destinationPath({ route: "relations", kind: node.kind, id: node.id })}`;
@@ -223,7 +224,7 @@ function Content({
   expanded: readonly string[];
   onExpand: ((keys: readonly string[]) => void) | undefined;
 }>): ReactElement {
-  const entity = kindOf(kind);
+  const entity = kindSchema.safeParse(kind).data;
   if (entity === undefined) {
     return <EmptyFrame title={say("relations.bad-kind", { kind })} />;
   }

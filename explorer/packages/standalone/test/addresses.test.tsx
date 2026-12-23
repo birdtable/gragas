@@ -1,7 +1,8 @@
 // A search the page's own address carries is validated at the boundary, on
 // every route (web.states.6): a key the route's schema does not name, and a
 // value it does not accept, give the error page. The routes are the router's
-// own, so a new one is covered without a line here.
+// own, so a new one is covered without a line here. A part of a path that names
+// nothing gives a page saying so, in words listed here per route.
 import { fixtureDocuments, rowsOf } from "../../core/test/rows.ts";
 import { documentBlocks, type DataSource } from "@gragas/core";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
@@ -59,6 +60,28 @@ const refused = (): boolean =>
     .querySelector('[data-view="error"]')
     ?.textContent.includes(say("shell.error.search")) === true;
 
+/** Per route with a part in its path, addresses naming nothing the release
+ * holds, each with what the page then says. */
+const said: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+  "/rules/$id": [
+    ["/rules/no.such", say("shell.not-found.heading")],
+    ["/rules/%E0%A4%A", say("shell.not-found.heading")],
+  ],
+  "/relations/$kind/$id": [
+    [
+      "/relations/nonsense/go.errors.1",
+      say("relations.bad-kind", { kind: "nonsense" }),
+    ],
+    [
+      "/relations/rule/no.such",
+      say("relations.missing", {
+        kind: say("relations.kind.rule"),
+        id: "no.such",
+      }),
+    ],
+  ],
+};
+
 describe("a bad address is refused on every route (web.states.6)", () => {
   test("there are routes and keys to try", () => {
     expect(Object.keys(all).length).toBeGreaterThan(10);
@@ -69,6 +92,24 @@ describe("a bad address is refused on every route (web.states.6)", () => {
     mount({ source: source(), at });
     await expect.poll(refused).toBe(true);
   });
+
+  test("there are words for every route with a part in its path", () => {
+    expect(Object.keys(said).sort()).toEqual(
+      Object.keys(all)
+        .filter((path) => path.includes("$"))
+        .sort(),
+    );
+  });
+
+  test.each(Object.values(said).flat())(
+    "%s says what it lacks",
+    async (at, words) => {
+      mount({ source: source(), at });
+      await expect
+        .poll(() => document.querySelector("main")?.textContent)
+        .toContain(words);
+    },
+  );
 
   test("fails its plant: a good address is not the error page", async () => {
     mount({ source: source(), at: "/rules?q=go" });
