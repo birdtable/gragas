@@ -1,17 +1,19 @@
 import { startRows } from "@gragas/core";
+import { coverageManifest } from "@gragas/core/views/coverage";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
 
-const manifest = manifests.coverage;
-
 export const Route = createFileRoute("/coverage")({
-  validateSearch: manifest.search,
+  validateSearch: coverageManifest.search,
   loader: ({ context }) => startRows(context.client, context.source),
   component: function CoverageRoute(): ReactElement {
     return (
-      <ViewHost manifest={manifest} search={Route.useSearch()} params={{}} />
+      <ViewHost
+        manifest={coverageManifest}
+        search={Route.useSearch()}
+        params={{}}
+      />
     );
   },
 });

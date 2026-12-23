@@ -59,6 +59,9 @@ type WiringLine struct {
 	// line is present when one of them holds it. None where gragas names no
 	// file the line goes in, and then no check reads for it.
 	Files []string `json:"files,omitempty"`
+	// Optional says that the line is offered and that no check of the project
+	// reads for it.
+	Optional bool `json:"optional,omitempty"`
 }
 
 // WiringSeen is one line of the wiring a check of the project read for: the
@@ -70,6 +73,18 @@ type WiringSeen struct {
 	File string `json:"file"`
 	// Present says the file holds the line.
 	Present bool `json:"present"`
+}
+
+// WiringRemoved is a place in a hook file that runs a command gragas has no
+// more. init names it for a person to take out, and writes nothing. It holds
+// nothing of the line but the command.
+type WiringRemoved struct {
+	// File is the hook file, relative to the project's folder.
+	File string `json:"file"`
+	// Line is the number of the line, from 1.
+	Line int `json:"line"`
+	// Command is the command that line runs and gragas has no more.
+	Command string `json:"command"`
 }
 
 // ProjectWiringSchema is the schema number of ProjectWiring, the document
@@ -84,4 +99,7 @@ type ProjectWiring struct {
 	// Without are the tools that were named and have no adapter on this host,
 	// so that no import or install line was made for them.
 	Without []string `json:"without,omitempty"`
+	// Remove are the lines of an older init that the project's hooks still
+	// hold.
+	Remove []WiringRemoved `json:"remove,omitempty"`
 }

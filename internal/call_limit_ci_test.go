@@ -227,7 +227,7 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 		t.Errorf("with no preset check built through gragas-dev, the test does not say it reads nothing: %q", got)
 	}
 
-	// No workflow calls the landing now (the explorer's tests are the Taskfile's ci-explorer-test, run by go-lib's
+	// No workflow calls the landing now (the explorer's tests are the Taskfile's ci-explorer-test-a and -b, run by go-lib's
 	// extra check), so the workflow half is held on a step it would read: sound with CI's limit, red without it or at
 	// another.
 	const step = "          go run ./cmd/gragas-dev landing members -call-limit " + ciCallLimit + " explorer-test:20m\n"

@@ -83,4 +83,15 @@ func TestAQueryLeavesAFileOfANestedProjectToIt(t *testing.T) {
 			t.Errorf("%q: exit %d, want 4, the command's help and no listed name\n%s", args, r.code, got)
 		}
 	}
+	// nor is a line that would hold an address's login, with or with no list
+	for _, held := range []string{"", list} {
+		env["GRAGAS_NAMES_FILE"] = held
+		for _, more := range [][]string{nil, {"--json"}} {
+			args := append([]string{sql, "--param", "x=https://someone:made-up@host/", "--file", "x/b/y.go"}, more...)
+			r := queryRun(t, dir, env, "", args...)
+			if got := said(r); r.code != 4 || !strings.Contains(got, "gragas query --help") || strings.Contains(got, "made-up") || strings.Contains(got, "someone") {
+				t.Errorf("%q: exit %d, want 4, the command's help and no login\n%s", args, r.code, got)
+			}
+		}
+	}
 }

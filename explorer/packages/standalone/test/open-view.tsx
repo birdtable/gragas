@@ -1,5 +1,5 @@
 // The standalone app's twelve views by their addresses, for the tests that walk
-// every one of them: each drawn over the fixture bundle, and taken down again.
+// every one of them: each drawn over the fixture release, and taken down again.
 import { addresses as walked } from "../../core/test/addresses.ts";
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import {

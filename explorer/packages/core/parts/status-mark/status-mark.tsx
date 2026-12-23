@@ -4,8 +4,7 @@
 // unproven) sits beside a standing as a hollow, an outlined or a dotted chip
 // that carries its own word and symbol.
 import type { ReactElement } from "react";
-import type { observations, statuses } from "@gragas/tokens";
-import { marks, standings } from "@gragas/tokens";
+import type { marks, observations, standings, statuses } from "@gragas/tokens";
 import {
   markSymbols,
   observationSymbols,
@@ -20,24 +19,18 @@ export type Status = (typeof statuses)[number]["status"];
 export type Observation = (typeof observations)[number]["observation"];
 export type Mark = (typeof marks)[number]["mark"];
 
-/** Every state the catalogue holds a story for: each standing, each mark, a status, an observation. */
-export const states = [
-  ...standings.map((s) => s.standing),
-  ...marks.map((m) => m.mark),
-  "status",
-  "observation",
-] as const;
+/** The standings the caller knows: each with its symbol and colour role. */
+export type Standings = readonly Readonly<{
+  standing: Standing;
+  symbol: string;
+  role: string;
+}>[];
 
 export type StatusMarkProps = Readonly<
-  | { standing: Standing; mark?: Mark }
+  | { standing: Standing; standings: Standings; mark?: Mark }
   | { status: Status }
   | { observation: Observation }
 >;
-
-const standingSymbol = (standing: Standing): string =>
-  standings.find((s) => s.standing === standing)?.symbol ?? "";
-export const standingRole = (standing: Standing): string =>
-  standings.find((s) => s.standing === standing)?.role ?? "grey";
 
 function Chip({
   symbol,
@@ -77,17 +70,15 @@ export function StatusMark(props: StatusMarkProps): ReactElement {
       </span>
     );
   }
-  const { standing, mark } = props;
+  const { standing, standings: known, mark } = props;
+  const entry = known.find((s) => s.standing === standing);
   return (
     <span
       data-part="status-mark"
       data-standing={standing}
-      data-role={standingRole(standing)}
+      data-role={entry?.role ?? "grey"}
     >
-      <Chip
-        symbol={standingSymbol(standing)}
-        word={say(`standing.${standing}`)}
-      />
+      <Chip symbol={entry?.symbol ?? ""} word={say(`standing.${standing}`)} />
       {mark === undefined ? null : (
         <>
           <span className="gr-hidden">, </span>
@@ -103,18 +94,20 @@ export function StatusMark(props: StatusMarkProps): ReactElement {
 /** A rule's standing with all its marks: the first beside the word, each other as its own chip. */
 export function StandingMarks({
   standing,
+  standings: known,
   marks: carried,
 }: Readonly<{
   standing: Standing;
+  standings: Standings;
   marks: readonly Mark[];
 }>): ReactElement {
   const [first, ...rest] = carried;
   return (
     <span className="gr-standing">
       {first === undefined ? (
-        <StatusMark standing={standing} />
+        <StatusMark standing={standing} standings={known} />
       ) : (
-        <StatusMark standing={standing} mark={first} />
+        <StatusMark standing={standing} standings={known} mark={first} />
       )}
       {rest.map((mark) => (
         <span key={mark} data-part="rule-mark" data-mark={mark}>

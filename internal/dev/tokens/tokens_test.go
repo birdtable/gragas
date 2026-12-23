@@ -54,7 +54,7 @@ func TestEveryPairHoldsItsFloorInBothModes(t *testing.T) {
 
 // TestAPairBelowItsFloorIsNamed: a text colour lowered to a pale grey fails in
 // light and a part lowered below 3:1 fails in dark, each named by role, ground
-// and mode (web.tokens.8, web.accessibility.15).
+// and mode (web.tokens.8, web.accessibility.15, web.cycle.4).
 func TestAPairBelowItsFloorIsNamed(t *testing.T) {
 	t.Parallel()
 	_, doc := shipped(t)
@@ -143,6 +143,7 @@ func TestThePaletteTheTerminalEmbedsIsWhatTheDocumentGenerates(t *testing.T) {
 // TestEveryGeneratedFileNamesItsGenerator: the CSS and the theme open with the
 // header, and the CSS scopes both modes by the one method (web.tokens.15,
 // supply.provenance.4).
+// Holds part of web.tokens.10.
 func TestEveryGeneratedFileNamesItsGenerator(t *testing.T) {
 	t.Parallel()
 	d, _ := shipped(t)

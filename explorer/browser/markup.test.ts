@@ -96,6 +96,32 @@ afterEach(() => {
   host.remove();
 });
 
+const frame = (): Promise<number> =>
+  new Promise((done) => requestAnimationFrame(done));
+
+/**
+ * Waits for what would fire a handler: each image loaded or failed, then two
+ * frames, in which its event and a focus run.
+ */
+async function fired(images: Iterable<HTMLImageElement>): Promise<void> {
+  await Promise.all([...images].map((i) => i.decode().catch(() => undefined)));
+  await frame();
+  await frame();
+}
+
+/**
+ * Waits before a test says that a handler did not run. No condition says so,
+ * and fired() sees images and two frames alone: an svg's onload, a frame's
+ * error or an animation comes later or elsewhere. So the fixed time follows.
+ */
+async function unrun(
+  images: Iterable<HTMLImageElement>,
+  ms: number,
+): Promise<void> {
+  await fired(images);
+  await new Promise((done) => setTimeout(done, ms));
+}
+
 describe("the hostile corpus renders inert", () => {
   test("the corpus is there", () => {
     expect(names(hostile).length).toBeGreaterThanOrEqual(43);
@@ -106,9 +132,23 @@ describe("the hostile corpus renders inert", () => {
     expect(typeof source).toBe("string");
     renderInto(host, String(source));
     expect(problems(host)).toEqual([]);
-    // An image error or a focus handler fires after a tick, if it fires at all.
-    await new Promise((done) => setTimeout(done, 150));
+    // An image error or a focus handler fires after the draw, if at all.
+    await unrun(host.querySelectorAll("img"), 150);
     expect(pwned()).toBeUndefined();
+  });
+
+  test("plant: a handler an image fires is seen after the wait", async () => {
+    host.innerHTML =
+      '<img src="data:image/gif;base64,x" onerror="window.__pwned = 1">';
+    await fired(host.querySelectorAll("img"));
+    expect(pwned()).toBe(1);
+  });
+
+  test("plant: a handler later than two frames is seen", async () => {
+    host.innerHTML =
+      '<img src="data:image/gif;base64,x" onerror="setTimeout(() => { window.__pwned = 1 }, 50)">';
+    await unrun(host.querySelectorAll("img"), 150);
+    expect(pwned()).toBe(1);
   });
 
   test("inside a shadow root, with no id or name to collide with the page", async () => {
@@ -116,15 +156,17 @@ describe("the hostile corpus renders inert", () => {
     page.id = "documentElement";
     document.body.append(page);
     const shadow = host.attachShadow({ mode: "open" });
+    const images: HTMLImageElement[] = [];
     for (const name of names(hostile)) {
       renderInto(shadow, String(hostile[name]));
+      images.push(...shadow.querySelectorAll("img"));
       expect(problems(shadow)).toEqual([]);
       expect(shadow.querySelector("[id], [name], [class], [style]")).toBeNull();
     }
     expect(document.getElementById("documentElement")).toBe(page);
     expect(document.documentElement.tagName).toBe("HTML");
     page.remove();
-    await new Promise((done) => setTimeout(done, 100));
+    await unrun(images, 100);
     expect(pwned()).toBeUndefined();
   });
 });
@@ -205,7 +247,7 @@ describe("the seed list", () => {
   test.each(names(seeds))("%s renders under every invariant", async (name) => {
     renderInto(host, String(seeds[name]));
     expect(problems(host)).toEqual([]);
-    await new Promise((done) => setTimeout(done, 20));
+    await unrun(host.querySelectorAll("img"), 20);
     expect(pwned()).toBeUndefined();
   });
 

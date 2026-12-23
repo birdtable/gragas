@@ -51,6 +51,17 @@ function newest(path: string): number {
   return latest;
 }
 
+// newestFile is newest over the files alone, so 0 for a folder that holds none.
+function newestFile(path: string): number {
+  if (!existsSync(path)) return 0;
+  const stat = lstatSync(path);
+  if (!stat.isDirectory()) return stat.mtimeMs;
+  return Math.max(
+    0,
+    ...readdirSync(path).map((entry) => newestFile(join(path, entry))),
+  );
+}
+
 // stale says why the build must run, or "" when the outputs are current.
 function stale(pkg: string, extra: string[]): string {
   let oldest = Infinity;
@@ -102,6 +113,9 @@ async function main(): Promise<void> {
       "usage: ensure-contract.ts [--package <dir>] [--input <path>]... -- <build command> [args...]",
     );
   }
+  // A dist with no source to hold it to would read as current.
+  if (newestFile(join(pkg, "src")) === 0)
+    throw new Error(`no source under ${pkg}: nothing to hold dist to`);
   const why = stale(pkg, extra);
   if (why === "") {
     process.stdout.write(`ensure-contract: dist is current, build skipped\n`);

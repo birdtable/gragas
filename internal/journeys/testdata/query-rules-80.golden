@@ -7,8 +7,9 @@ gragas  v1.2.3 (abc1234) go<version>
 command (1, per package): a command
   needs: kind.cli
   go.errors.1  Wrap errors.
-not understood, so not judged (not in the project's tree): a/none.go
 1 proposed rule not shown: ask with --all
+
+not there yet, answered by the path alone: a/none.go
 
   done       2 rules in 2 groups
 --- stderr

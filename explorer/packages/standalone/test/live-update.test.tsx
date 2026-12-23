@@ -1,9 +1,11 @@
 // A live update to a list the reader is looking at: the page's rows change in
 // the query cache under a drawn view. Scroll, focus, an open detail and typed
 // text stay where they are (web.states.12), and the update costs what
-// conformance/render-budgets.json allows the list, in commits and in rows whose
-// DOM changed (react.performance.1, whose rendered rows nothing counts). The same file names every live list, and
-// test/web-rules.test.ts fails a list it does not name.
+// conformance/render-budgets.json allows the list, in commits, in rows React
+// rendered and in rows whose DOM changed (react.performance.1). The same file
+// names every live list, and test/web-rules.test.ts fails a list it does not
+// name.
+import { rowsRendered } from "./rows-rendered.ts";
 import { keys, type RowsDocumentValue } from "../../core/data/index.ts";
 import { createExplorerClient, type Loaded } from "@gragas/core";
 import { page, userEvent } from "vitest/browser";
@@ -14,7 +16,12 @@ import { addresses, close, draw } from "./open-view.tsx";
 
 const BudgetsSchema = z.object({
   lists: z.array(
-    z.object({ view: z.string(), commits: z.number(), rows: z.number() }),
+    z.object({
+      view: z.string(),
+      commits: z.number(),
+      rows: z.number(),
+      rendered: z.number(),
+    }),
   ),
 });
 const budgets = BudgetsSchema.parse(JSON.parse(budgetsText));
@@ -48,13 +55,16 @@ interface Drawn {
   readonly update: (change: Change) => Promise<void>;
 }
 
+/** The app's commits, as the profiler counts them. */
+let committed = 0;
+
 async function shown(view: "rules" | "tools"): Promise<Drawn> {
   const client = createExplorerClient();
-  let commits = 0;
+  committed = 0;
   draw(addresses[view], {
     client,
     onCommit: () => {
-      commits += 1;
+      committed += 1;
     },
   });
   const drawn =
@@ -65,9 +75,9 @@ async function shown(view: "rules" | "tools"): Promise<Drawn> {
     })
     .toBe("ready");
   await settled();
-  commits = 0;
+  committed = 0;
   return {
-    commits: () => commits,
+    commits: () => committed,
     update: async (change) => {
       const held = client.getQueryData<Loaded<RowsDocumentValue>>(keys.rows());
       if (held === undefined) throw new Error("the cache holds no rows");
@@ -80,10 +90,18 @@ async function shown(view: "rules" | "tools"): Promise<Drawn> {
   };
 }
 
-const settled = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 100);
-  });
+const frame = (): Promise<number> =>
+  new Promise((done) => requestAnimationFrame(done));
+
+/** Waits until two frames pass with no commit. */
+async function settled(): Promise<void> {
+  let before = -1;
+  while (before !== committed) {
+    before = committed;
+    await frame();
+    await frame();
+  }
+}
 
 /** The list's rows that were written to, added or taken away while `act` ran. */
 async function rowsDrawn(act: () => Promise<void>): Promise<number> {
@@ -116,11 +134,11 @@ async function rowsDrawn(act: () => Promise<void>): Promise<number> {
 /** What a list's update cost over its budget. */
 function over(
   view: string,
-  cost: Readonly<{ commits: number; rows: number }>,
+  cost: Readonly<{ commits: number; rows: number; rendered: number }>,
 ): string[] {
   const budget = budgets.lists.find((b) => b.view === view);
   if (budget === undefined) return [`${view} has no budget`];
-  return (["commits", "rows"] as const)
+  return (["commits", "rows", "rendered"] as const)
     .filter((unit) => cost[unit] > budget[unit])
     .map(
       (unit) =>
@@ -187,11 +205,15 @@ describe.each(lists)("an update to the %s list", (view) => {
 
   test("costs no more than its budget", async () => {
     const drawn = await shown(view);
-    const rows = await rowsDrawn(() => drawn.update(changes[view]));
+    let rows = 0;
+    const rendered = await rowsRendered(async () => {
+      rows = await rowsDrawn(() => drawn.update(changes[view]));
+    });
     const commits = drawn.commits();
     expect(rows).toBeGreaterThan(0);
+    expect(rendered).toBeGreaterThan(0);
     expect(commits).toBeGreaterThan(0);
-    expect(over(view, { commits, rows })).toEqual([]);
+    expect(over(view, { commits, rows, rendered })).toEqual([]);
   });
 });
 
@@ -215,8 +237,24 @@ describe("the plants", () => {
         for (const prose of value.rows["rule-prose"]) prose.statement = SAID;
       }),
     );
-    expect(over("rules", { commits: drawn.commits(), rows })).toContainEqual(
+    const cost = { commits: drawn.commits(), rows, rendered: 0 };
+    expect(over("rules", cost)).toContainEqual(
       expect.stringContaining("rows, over 1"),
     );
+  });
+
+  test("a list rendered twice for one change is over budget", async () => {
+    const drawn = await shown("rules");
+    const rendered = await rowsRendered(async () => {
+      await drawn.update(changes.rules);
+      await drawn.update(({ rows }) => {
+        const prose = rows["rule-prose"][1];
+        if (prose === undefined) throw new Error("no second rule");
+        prose.statement = SAID;
+      });
+    });
+    expect(over("rules", { commits: 0, rows: 0, rendered })).toEqual([
+      expect.stringContaining("rendered, over"),
+    ]);
   });
 });

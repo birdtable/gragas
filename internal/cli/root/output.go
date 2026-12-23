@@ -58,6 +58,10 @@ func (s *session) end(e ending, lead ...model.Block) int {
 	if err != nil {
 		return s.die("the run could not say how it ended: %v. %s", err, e.what)
 	}
+	if s.quiet && codeOf(e.word) != exit.Done {
+		s.diag("gragas: ", strings.SplitN(e.what, "\n", 2)[0])
+		return codeOf(e.word)
+	}
 	// Every screen follows the banner or the reading line, and the look keeps a
 	// blank line between that and what the screen says.
 	screen, err := model.NewScreen(append(append([]model.Block{gap()}, lead...), closing)...)
@@ -113,7 +117,12 @@ func (s *session) die(format string, a ...any) int {
 func (s *session) dieSaying(next string, lines ...string) int {
 	msg := strings.Join(lines, "\n")
 	s.died, s.fault, s.faultNext = msg, msg, next
-	if !s.json {
+	switch {
+	case s.hooked:
+		// a hook is told in one line, and standard output stays empty
+		s.quiet = true
+		s.diag("gragas: ", lines[0])
+	case !s.json:
 		s.diag("error: ", lines...)
 	}
 	return exit.Failed

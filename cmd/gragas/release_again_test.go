@@ -19,16 +19,6 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// world is the world main makes, over a Tree of its own.
-// world is main's ports over a Tree the test closes: it holds each folder it
-// opened until then, and Windows removes no folder that is held.
-func world(t testing.TB, out port.Terminal, cfg config.Config) port.Ports {
-	t.Helper()
-	tree := newTree(t)
-	tree.Mounts = cfg.Mounts
-	return worldOver(tree, out, cfg)
-}
-
 // A releaseSource is a git repository whose tags are releases, with the git
 // adapter and the Tree one run of gragas reads them through, as main wires the
 // two.
@@ -55,7 +45,7 @@ func newReleaseSource(t *testing.T) releaseSource {
 	if s.git, err = gitFor(cfg, s.tree, "run-1"); err != nil {
 		t.Fatal(err)
 	}
-	s.ports = worldOver(s.tree, nil, cfg)
+	s.ports = testWorldOver(t, s.tree, nil, cfg)
 	s.ports.Medium, s.ports.Remote = s.git, s.git
 	return s
 }

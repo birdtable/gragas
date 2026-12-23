@@ -21,6 +21,10 @@
     "./fixtures": {
       "types": "./dist/fixtures/index.d.ts",
       "default": "./dist/fixtures/index.js"
+    },
+    "./fixtures/answers": {
+      "types": "./dist/fixtures/answers.d.ts",
+      "default": "./dist/fixtures/answers.js"
     }
   },
   "files": [

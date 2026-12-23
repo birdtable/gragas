@@ -1,5 +1,7 @@
-// The coverage view's public entry: the page and the region,
-// which the shell's compose.ts is the one file to import.
+// The coverage view's public entry: the page, the manifest its route hands
+// the shell (arch.ports.13), and what an embed mounts.
+import { CoveragePage, coverageSearchSchema } from "./coverage.tsx";
+
 export {
   CoveragePage,
   coverageSearchSchema,
@@ -7,3 +9,7 @@ export {
   type CoverageRegionProps,
 } from "./coverage.tsx";
 export { coverageView, type CoverageView } from "./model/selectors.ts";
+export const coverageManifest = {
+  search: coverageSearchSchema,
+  Page: CoveragePage,
+} as const;

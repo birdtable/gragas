@@ -1,25 +1,17 @@
 // The views' stories through the harness: every story of every view passes the
-// accessibility engine in both themes, and every Error story offers a Retry
-// that asks for the data again, exactly once a press (web.states.4). A count
-// of calls to the story's `onRetry` is the request counter here; the data
+// accessibility engine in both themes (web.cycle.1), and every Error story
+// offers a Retry that asks for the data again, exactly once a press
+// (web.states.4). A count of calls to the story's `onRetry` is the request counter here; the data
 // layer's own test holds that a retry is a new request (data.test.ts).
 import { createElement, type ReactElement } from "react";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import { measured } from "../test/contrast.ts";
 import { findings, violations } from "../test/axe.ts";
+import { widthsOf } from "../test/matrix.ts";
 import { render, themes, words, type Rendered } from "../test/render.tsx";
 import { unready } from "../test/states.ts";
-import * as attention from "./attention/attention.stories.tsx";
-import * as changelog from "./changelog/changelog.stories.tsx";
-import * as coverage from "./coverage/coverage.stories.tsx";
-import * as health from "./health/health.stories.tsx";
-import * as relations from "./relations/relations.stories.tsx";
-import * as rulebooks from "./rulebooks/rulebooks.stories.tsx";
-import * as rules from "./rules/rules-view.stories.tsx";
-import * as standing from "./standing/standing.stories.tsx";
-import * as terms from "./terms/terms.stories.tsx";
-import * as tools from "./tools/tools.stories.tsx";
+import { viewStories as modules } from "../test/view-stories.ts";
 
 type Component = (props: Record<string, unknown>) => ReactElement;
 
@@ -27,19 +19,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const isComponent = (value: unknown): value is Component =>
   typeof value === "function";
-
-const modules: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  attention,
-  changelog,
-  coverage,
-  health,
-  relations,
-  rulebooks,
-  rules,
-  standing,
-  terms,
-  tools,
-};
 
 /** A view's component and its stories' args, by story name. */
 function read(module: Readonly<Record<string, unknown>>): {
@@ -83,7 +62,7 @@ function requestsOnRetry(ui: (onRetry: () => void) => ReactElement): {
   return { buttons: buttons.length, requests };
 }
 
-const widths = [1440, 390] as const;
+const widths = widthsOf("stories");
 
 let shown: Rendered | undefined;
 afterAll(async () => {
@@ -95,8 +74,8 @@ afterEach(() => {
 });
 
 describe("the views' stories", () => {
-  test("are the ten views', each with an Error story", () => {
-    expect(Object.keys(modules)).toHaveLength(10);
+  test("are the eleven views', each with an Error story", () => {
+    expect(Object.keys(modules)).toHaveLength(11);
     for (const [view, module] of Object.entries(modules)) {
       expect([view, read(module).stories.has("Error")]).toEqual([view, true]);
     }

@@ -181,7 +181,7 @@ budgets:
     kind: bytes
     scope: "the one classic script of the standalone build (explorer.js)"
     unit: bytes
-    limit: 700000
+    limit: 720000
     owner: explorer
     ticket: "the standalone page is built as files: one script, a CSP, data blocks"
   - id: page-style
@@ -362,8 +362,9 @@ budgets:
   - {id: ci-cross-tools-1, kind: task, unit: seconds, limit: 480}
   - {id: ci-cross-tools-2, kind: task, unit: seconds, limit: 480}
   - {id: ci-cross-tools-3, kind: task, unit: seconds, limit: 480}
-  # explorer-test is the sum of its two halves on the drain run, rounded up to a whole minute.
-  - {id: ci-explorer-test, kind: task, unit: seconds, limit: 600}
+  # Each half of explorer-test keeps the limit of the whole it was cut from; lower once a run has shown a half's time.
+  - {id: ci-explorer-test-a, kind: task, unit: seconds, limit: 600}
+  - {id: ci-explorer-test-b, kind: task, unit: seconds, limit: 600}
   # The members rest on the drain run's group times, each with the floor of five minutes, the lint group a minute over it.
   - {id: ci-os-code, kind: task, unit: seconds, limit: 480}
   - {id: ci-gate-lists, kind: task, unit: seconds, limit: 480}

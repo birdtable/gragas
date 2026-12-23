@@ -31,7 +31,7 @@ func wiringChecks(repo fs.FS, folder string, t TierTable, out model.ProjectCheck
 	}
 	for _, wl := range lines {
 		key, what := wiredAs(wl)
-		if places := t.table.Wired[key]; len(places) > 0 {
+		if places := t.table.Wired[key]; len(places) > 0 && !wl.Optional {
 			out = wiringLine(repo, folder, places, wl, what, out)
 		}
 	}

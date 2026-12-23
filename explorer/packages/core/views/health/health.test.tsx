@@ -2,7 +2,7 @@
 // component renders with no provider, in both themes, at 1440 and at 390
 // pixels' width; every state it declares draws; the seven numbers show with
 // their derivation as text and as the title; the dash carries its reason; a
-// number the bundle does not state is never a zero.
+// number the release does not state is never a zero.
 import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";

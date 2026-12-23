@@ -26,7 +26,9 @@ export function CopyableValue({
       <code className="gr-copy-value">{value}</code>
       <Button
         className="gr-button gr-target"
-        aria-label={`${done ? say("part.copied") : say("part.copy")} ${value}`}
+        aria-label={say(done ? "part.copied.value" : "part.copy.value", {
+          value,
+        })}
         onClick={() => {
           navigator.clipboard.writeText(value).then(
             () => {

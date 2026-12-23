@@ -29,3 +29,8 @@
   flex: 1;
   color: var(--gr-text-prose);
 }
+
+/* Empty, it takes no place and no gap. */
+.gr-live:empty {
+  position: absolute;
+}

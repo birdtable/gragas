@@ -5,7 +5,7 @@
 // through the portal's page (its docs-portal plugin column).
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import { viewIds } from "@gragas/element";
-import { http, HttpResponse } from "msw";
+import { answers } from "../../core/test/answers.ts";
 import { setupWorker } from "msw/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -21,21 +21,18 @@ const start = `${window.location.pathname}${window.location.search}`;
 const reports = { count: 0 };
 const worker = setupWorker(
   ...fixtureDocuments().map(({ file, text }) =>
-    http.get(`${folder}${file}`, () =>
-      HttpResponse.text(text, {
-        headers: { "Content-Type": "application/json" },
-      }),
-    ),
+    answers(`${folder}${file}`, { text }),
   ),
-  http.get(`${folder}report.json`, () => {
+  answers(`${folder}report.json`, () => {
     reports.count += 1;
-    return new HttpResponse(null, { status: 404 });
+    return { status: 404 };
   }),
 );
 const open: { close(): void }[] = [];
 
 beforeAll(async () => {
   await worker.start({
+    onUnhandledFrame: "error",
     quiet: true,
     serviceWorker: { url: "/mockServiceWorker.js" },
   });
@@ -272,4 +269,9 @@ describe("the accessibility sweep in the sample portal", () => {
       ground.remove();
     }
   });
+});
+
+test("a key of the portal's own in the URL leaves the view's filter", async () => {
+  const list = await ready(visit("/rules?part=go&utm_source=x"), "rules");
+  expect(groups(list)).toEqual(["go"]);
 });

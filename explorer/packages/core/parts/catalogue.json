@@ -1,0 +1,305 @@
+[
+  {
+    "part": "banner",
+    "component": "Banner",
+    "file": "banner/banner.tsx",
+    "stack": ["@base-ui/react/button", "react"],
+    "states": ["dismissible", "error", "info", "success", "warning"],
+    "props": {
+      "children": "ReactNode",
+      "onDismiss?": "() => void",
+      "tone": "\"info\" | \"success\" | \"warning\" | \"error\""
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "command-palette",
+    "component": "CommandPalette",
+    "file": "command-palette/command-palette.tsx",
+    "stack": [
+      "@base-ui/react/button",
+      "@base-ui/react/dialog",
+      "@base-ui/react/input",
+      "react"
+    ],
+    "states": ["all", "closed", "filtered", "no-match"],
+    "props": {
+      "commands": "readonly Command[]",
+      "initiallyOpen?": "boolean",
+      "initialQuery?": "string",
+      "onRun": "(id: string) => void",
+      "trigger": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "copyable-value",
+    "component": "CopyableValue",
+    "file": "copyable-value/copyable-value.tsx",
+    "stack": ["@base-ui/react/button", "react"],
+    "states": ["copied", "idle"],
+    "props": {
+      "copied?": "boolean",
+      "value": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "count",
+    "component": "Count",
+    "file": "count/count.tsx",
+    "stack": ["react"],
+    "states": ["large", "many", "one", "with-unit", "zero"],
+    "props": {
+      "unit?": "string",
+      "value": "number"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "dash",
+    "component": "Dash",
+    "file": "dash/dash.tsx",
+    "stack": ["react"],
+    "states": ["not-applicable", "not-measured"],
+    "props": {
+      "reason": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "dialog",
+    "component": "Dialog",
+    "file": "dialog/dialog.tsx",
+    "stack": ["@base-ui/react/dialog", "react"],
+    "states": ["closed", "open"],
+    "props": {
+      "children?": "ReactNode",
+      "description?": "string",
+      "initiallyOpen?": "boolean",
+      "title": "string",
+      "trigger": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "empty-frame",
+    "component": "EmptyFrame",
+    "file": "empty-frame/empty-frame.tsx",
+    "stack": ["react"],
+    "states": ["title-only", "with-hint"],
+    "props": {
+      "children?": "ReactNode",
+      "title": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "error-frame",
+    "component": "ErrorFrame",
+    "file": "error-frame/error-frame.tsx",
+    "stack": ["@base-ui/react/button", "react"],
+    "states": ["disconnected", "with-retry"],
+    "props": {
+      "lastTried?": "number | undefined",
+      "message": "string",
+      "onRetry": "() => void"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "filter-bar",
+    "component": "FilterBar",
+    "file": "filter-bar/filter-bar.tsx",
+    "stack": ["@base-ui/react/button", "react"],
+    "states": ["none", "one", "several"],
+    "props": {
+      "filters": "readonly Filter[]",
+      "onClear": "() => void",
+      "onRemove": "(name: string) => void"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "filter-chip",
+    "component": "FilterChip",
+    "file": "filter-chip/filter-chip.tsx",
+    "stack": ["@base-ui/react/button", "react"],
+    "states": ["applied"],
+    "props": {
+      "name": "string",
+      "onRemove": "() => void",
+      "value": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "filter-sheet",
+    "component": "FilterSheet",
+    "file": "filter-sheet/filter-sheet.tsx",
+    "stack": ["@base-ui/react/button", "@base-ui/react/dialog", "react"],
+    "states": ["closed", "filtered", "open"],
+    "props": {
+      "children": "ReactNode",
+      "count": "number",
+      "onClose": "() => void",
+      "onOpen": "() => void",
+      "open": "boolean"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "link",
+    "component": "Link",
+    "file": "link/link.tsx",
+    "stack": ["react"],
+    "states": ["external", "internal"],
+    "props": {
+      "children": "ReactNode",
+      "external?": "boolean",
+      "href": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "list-table",
+    "component": "ListTable",
+    "file": "list-table/list-table.tsx",
+    "stack": ["react"],
+    "states": ["empty", "one-row", "rows"],
+    "props": {
+      "caption": "string",
+      "columns": "readonly Column[]",
+      "rows": "readonly Row[]"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "server-text",
+    "component": "ServerText",
+    "file": "server-text/server-text.tsx",
+    "stack": ["react"],
+    "states": ["other-language", "sentence"],
+    "props": {
+      "lang?": "string | undefined",
+      "text": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "side-panel",
+    "component": "SidePanel",
+    "file": "side-panel/side-panel.tsx",
+    "stack": ["@base-ui/react/button", "react"],
+    "states": ["long", "short"],
+    "props": {
+      "children": "ReactNode",
+      "onClose": "() => void",
+      "title": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "stacked-standing-bar",
+    "component": "StackedStandingBar",
+    "file": "stacked-standing-bar/stacked-standing-bar.tsx",
+    "stack": ["react"],
+    "states": ["mixed", "none", "single"],
+    "props": {
+      "segments": "readonly Segment[]",
+      "standings": "Standings"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "status-mark",
+    "component": "StatusMark",
+    "file": "status-mark/status-mark.tsx",
+    "stack": ["@gragas/tokens", "react"],
+    "states": [
+      "advisory",
+      "blocked",
+      "enforced",
+      "observation",
+      "planned",
+      "proposed",
+      "retired",
+      "reviewed",
+      "status",
+      "trial",
+      "unproven"
+    ],
+    "props": {
+      "mark?": "\"trial\" | \"blocked\" | \"unproven\"",
+      "observation?": "\"as-set\" | \"tighter\" | \"weaker\" | \"absent\" | \"unmapped\" | \"excluded\"",
+      "standing?": "\"proposed\" | \"enforced\" | \"reviewed\" | \"planned\" | \"advisory\" | \"retired\"",
+      "standings?": "Standings",
+      "status?": "\"proposed\" | \"retired\" | \"trial\" | \"active\""
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "tabs",
+    "component": "Tabs",
+    "file": "tabs/tabs.tsx",
+    "stack": ["@base-ui/react/tabs", "react"],
+    "states": ["first-selected", "second-selected"],
+    "props": {
+      "label": "string",
+      "selected?": "string",
+      "tabs": "readonly Tab[]"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
+    "part": "tile",
+    "component": "Tile",
+    "file": "tile/tile.tsx",
+    "stack": ["react"],
+    "states": ["plain", "with-note", "with-part"],
+    "props": {
+      "label": "string",
+      "note?": "string",
+      "value": "ReactNode"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  }
+]

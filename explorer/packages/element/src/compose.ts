@@ -3,8 +3,11 @@
 // may name any of them), each as its search schema and its page, and hands on
 // their stylesheet. No here view is listed, and none can be: the element imports no
 // here module. A view's page is drawn through `draw`, which parses the search
-// with the view's own schema, so the table holds each schema's type.
-import { createMessages } from "@gragas/core";
+// with the view's own schema, so the table holds each schema's type. The
+// element's address is its host's too, so a key the schema does not have is the
+// host's and is left out of the parse; a bad value under a key it has is shown
+// as the error frame (web.states.6).
+import { createMessages, catalogueLanguage } from "@gragas/core";
 import { rulesManifest } from "@gragas/core/views";
 import {
   AttentionPage,
@@ -54,7 +57,9 @@ interface Manifest<S extends Search> {
 export interface ViewEntry {
   /** Whether the view's schema takes this one value under this key. */
   accepts(key: string, value: string): boolean;
-  /** The page, from a raw search: a value the schema refuses is dropped whole. */
+  /** Whether the view's schema has this key; any other is the host's. */
+  owns(key: string): boolean;
+  /** The page, from a raw search; one it refuses is the error frame. */
   draw(
     query: Query,
     params: Params,
@@ -62,19 +67,27 @@ export interface ViewEntry {
   ): ReactElement;
 }
 
-function entry<S extends Search>(manifest: Manifest<S>): ViewEntry {
+/** A view's row, from its search schema and its page. */
+export function entry<S extends Search>(manifest: Manifest<S>): ViewEntry {
   const { search, Page } = manifest;
+  const owns = (key: string): boolean => Object.hasOwn(search.shape, key);
   return {
     accepts: (key, value) =>
-      key in search.shape && search.safeParse({ [key]: value }).success,
+      owns(key) && search.safeParse({ [key]: value }).success,
+    owns,
     draw: (query, params, onSearch) => {
-      const parsed = search.safeParse(query);
-      const chosen = parsed.success ? parsed : search.safeParse({});
-      if (!chosen.success) {
-        return createElement("p", { role: "alert" }, say("shell.error.search"));
+      const parsed = search.safeParse(
+        Object.fromEntries(Object.entries(query).filter(([key]) => owns(key))),
+      );
+      if (!parsed.success) {
+        return createElement(
+          "p",
+          { role: "alert", "data-error-frame": "" },
+          say("shell.error.search"),
+        );
       }
       return createElement(Page, {
-        search: chosen.data,
+        search: parsed.data,
         params,
         onSearch: (next: z.input<S>) => {
           const accepted = search.safeParse(next);
@@ -85,7 +98,7 @@ function entry<S extends Search>(manifest: Manifest<S>): ViewEntry {
   };
 }
 
-const say = createMessages("en");
+const say = createMessages(catalogueLanguage);
 const noSearchSchema = z.strictObject({});
 
 export const views: Readonly<Record<ViewId, ViewEntry>> = {

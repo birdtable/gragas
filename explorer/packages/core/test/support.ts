@@ -73,6 +73,7 @@ export function snapshotOf<T>(
       data: undefined,
       error: null,
       dataUpdatedAt: 0,
+      errorUpdatedAt: 0,
     };
   }
   return {
@@ -80,5 +81,6 @@ export function snapshotOf<T>(
     data: state.data,
     error: state.error,
     dataUpdatedAt: state.dataUpdatedAt,
+    errorUpdatedAt: state.errorUpdatedAt,
   };
 }

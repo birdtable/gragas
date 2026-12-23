@@ -71,6 +71,9 @@ Then open `site/index.html`. It opens from the folder and needs no server.
 - In a rulebook the rules are its own files, and every page says that they are unreleased. In a project they are those of the pinned release.
 - `standalone` keeps its data in the page, and is meant for up to {{inline-data-limit}} of it. Over that it still writes the folder and says so in one line. Then give `--packaging iframe` or `element`, which keep the rows beside the page.
 - For a site that serves the folder, give `--packaging iframe`, which keeps the data beside the page, or `--packaging element`, which has no page: load `gragas-element.js` with a module script and set `src` of `<gragas-explorer>` to the folder's URL, ending in `/`.
+- A docs site or a portal mounts the explorer with a plugin instead of the script. Give `--packaging element`, serve the folder, and take the plugin into your site's build from `explorer/packages` in the engine's source, as it is on no package registry. It needs React 19.
+- In a Docusaurus site, the docs plugin is one page: a component among the site's pages that returns `<DocsExplorer src="/rulebook/" history={useHistory()} />` from `@gragas/plugin-docs`, with `useHistory` from `@docusaurus/router`. A site that builds its own route table adds `docsRoute({ src: "/rulebook/" })` to it, which answers at `/standards/explorer`.
+- In a portal with react-router 6, the portal plugin is one route, `/standards/*`, whose page returns `<PortalExplorer src="/rulebook/" base="/standards" location={useLocation()} navigate={useNavigate()} />` from `@gragas/plugin-portal`.
 - In a project with a report, `standalone` carries `.gragas/report.json` in the page, so whoever gets the folder can read it. The other two never carry it.
 - Keep `NOTICES.txt` with the folder wherever you copy it.
 - The next write replaces the files it made, also ones edited by hand, and names the edited ones. If another file is where one has to go, nothing is written.

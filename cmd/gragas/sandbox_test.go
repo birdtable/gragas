@@ -24,7 +24,7 @@ func TestTheSandboxMakesItsFoldersInTheCacheAsTheScratchKind(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	cfg := config.Config{CacheDir: dir, StateDir: filepath.Join(dir, "state"), ConfigDir: filepath.Join(dir, "config")}
-	p := world(t, nil, cfg)
+	p := testWorld(t, nil, cfg)
 	sc, err := p.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a/b.go"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p := world(t, nil, cfg)
+	p := testWorld(t, nil, cfg)
 	// Main wires Steps after world; the clear plan counts the tools' cache folders through it.
 	p.Steps = tools(cfg, 0, nil)
 	root := opened(t, p, filepath.Join(base, "project"))
@@ -156,7 +156,7 @@ func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testi
 			t.Fatal(err)
 		}
 	}
-	a, b := world(t, nil, cfg), world(t, nil, cfg)
+	a, b := testWorld(t, nil, cfg), testWorld(t, nil, cfg)
 	// Main wires Steps after world; the clear plan counts the tools' cache folders through it.
 	a.Steps, b.Steps = tools(cfg, 0, nil), tools(cfg, 0, nil)
 	rootA := opened(t, a, filepath.Join(base, "a"))

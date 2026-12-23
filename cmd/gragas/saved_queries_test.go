@@ -77,7 +77,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
 		"main.go":               "package main\n",
 	})
-	p := shutWorld(t)
+	p := testWorld(t, nil, config.Config{})
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
 	book := scopedBook()
 	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
@@ -127,7 +127,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 // validate says the rulebook's row is not used.
 func TestARulebooksQueryWithAShippedNameIsAFinding(t *testing.T) {
 	t.Parallel()
-	p := world(t, nil, config.Config{})
+	p := testWorld(t, nil, config.Config{})
 	book := []model.StoreFile{rowsFile("saved_queries",
 		`{"name":"rules-for-files","description":"mine","sql":"SELECT 1"}`,
 		`{"name":"mine","description":"mine","sql":"SELECT 1"}`)}
@@ -188,7 +188,7 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
 		root:                    "package main\n",
 	})
-	p := shutWorld(t)
+	p := testWorld(t, nil, config.Config{})
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", root, "go.mod"}}
 	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
 	if err != nil {

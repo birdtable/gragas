@@ -2,7 +2,7 @@
 // why, in seven kinds, each item with its rule, date and owner; the rulebook's
 // open conflicts follow as a further list. The day is
 // read once from the clock when the page draws and is shown (S55, web.content.4);
-// "high override rate" needs two batches the bundle never carries, so it says
+// "high override rate" needs two batches the release never carries, so it says
 // "override rate: no batches given". The kind filter is in the URL
 // (`#/attention?kind=overdue`), a link a keyboard reaches. The view is the
 // rulebook's, never one project's. `AttentionRegion` is plain props and imports
@@ -27,9 +27,11 @@ import {
   missingFrame,
   noRowsFrame,
   staleBanner,
+  catalogueLanguage,
 } from "../../messages/index.ts";
 import {
   Banner,
+  Live,
   Dash,
   EmptyFrame,
   ErrorFrame,
@@ -52,7 +54,7 @@ export const attentionSearchSchema = z.strictObject({
   kind: z.enum(attentionKinds).optional(),
 });
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 const format = createFormatter();
 
 export const states = [
@@ -239,7 +241,7 @@ function Further({ view }: Readonly<{ view: AttentionView }>): ReactElement {
                   <ServerText text={c.message} lang="en" />
                 </p>
                 <p className="gr-attention-mark">
-                  {say("attention.conflicts.fix")}:{" "}
+                  {say("attention.conflicts.fix")}{" "}
                   {c.fix.kind === "dash" ? (
                     <Dash reason={say(c.fix.reason)} />
                   ) : (
@@ -288,16 +290,18 @@ function Content({
         </p>
       ) : null}
       <p data-part="attention-counts">
-        {view.itemCount === 0
-          ? view.groups.some((g) => g.uncounted !== null)
-            ? say("attention.nothing.counted")
-            : say("attention.nothing")
-          : say("attention.count", {
-              count: view.ruleCount,
-              items: format.number(view.itemCount, 0),
-            })}
-        {". "}
-        {say("attention.filter.shown", { count: shown })}
+        {say("part.sentences", {
+          first:
+            view.itemCount === 0
+              ? view.groups.some((g) => g.uncounted !== null)
+                ? say("attention.nothing.counted")
+                : say("attention.nothing")
+              : say("attention.count", {
+                  count: view.ruleCount,
+                  items: format.number(view.itemCount, 0),
+                }),
+          next: say("attention.filter.shown", { count: shown }),
+        })}
       </p>
       <Kinds filters={filters} />
       <ul
@@ -349,13 +353,16 @@ export function AttentionRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={say("shell.data.failed", { file: region.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <InRulebookLanguage rows={region.value.rows}>
           <Content

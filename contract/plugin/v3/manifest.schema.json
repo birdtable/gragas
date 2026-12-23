@@ -923,9 +923,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 256,
-                    "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{query\\}|\\{file\\})+$"
+                    "pattern": "^([A-Za-z0-9@._/:,=+_-]|\\{query\\})+$"
                   },
-                  "description": "the words of the hook's command; {query} is the saved query the hook runs and {file} the file about to be edited, which gragas fills. It prints and exits 0"
+                  "description": "the words of the hook's command; {query} is the saved query the hook runs, which gragas fills. --file-at <key> reads the path of the file about to be edited from the event on standard input; --answer-at <key> and --answer-with <key>=<event> say where the answer goes in one JSON document, and <event> is this hook's event, the only constant it may add. A key is 1 to 8 member names joined by dots and does not start with -. It prints and exits 0"
                 }
               }
             }

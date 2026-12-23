@@ -3,7 +3,11 @@
 // Storybook's own types are not imported: they do not pass the compiler under
 // the strictest flags (see ../parts/stories.ts).
 const config = {
-  stories: ["../parts/**/*.stories.tsx", "../views/**/*.stories.tsx"],
+  stories: [
+    "../parts/**/*.stories.tsx",
+    "../views/**/*.stories.tsx",
+    "../../standalone/src/**/*.stories.tsx",
+  ],
   framework: "@storybook/react-vite",
   addons: [],
 };

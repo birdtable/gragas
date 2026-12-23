@@ -1,3 +1,0 @@
-kind: Changed
-body: With a private names list set, `gragas check` in a project or a rulebook puts `<name>` in place of a listed name in its report: on the screen, in `--json` and in `--sarif`. A list that is there and can't be read ends the run, and nothing of the report is printed.
-time: 2026-12-23T00:08:00.000000000Z

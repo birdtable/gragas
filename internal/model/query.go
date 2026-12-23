@@ -28,6 +28,9 @@ type QueryAsk struct {
 	JSON bool
 	// Next is the command that gives the rows from offset on.
 	Next func(offset int) string
+	// Printed is all a hook prints for an answer. Where it is given, the size
+	// guard counts it, and not the answer's rows alone.
+	Printed func(QueryAnswer) string
 }
 
 // QueryParam is one value of a query and the name it is bound to.
@@ -78,6 +81,9 @@ type QueryAnswer struct {
 	// Cut says which rows Rows holds where the size guard left any out, nil
 	// for a whole answer.
 	Cut *QueryCut
+	// Guard is the size guard of the call in tokens, set where the rows are
+	// still to be held to what is printed.
+	Guard int
 	// Rules is the answer to a question of files, nil for a SELECT's.
 	Rules *QueryRules
 }
@@ -90,6 +96,8 @@ type QueryRules struct {
 	// Rows are the rules under each scope that held, counted in every group,
 	// and Groups those scopes, both before the guard.
 	Rows, Groups int
+	// Cut says Text leaves rows out.
+	Cut bool
 }
 
 // QueryCut is the part of an answer that the size guard let through.

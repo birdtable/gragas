@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/scaletest"
@@ -44,7 +45,7 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 			head = append(head, path)
 		}
 	}
-	ports := shutWorld(t)
+	ports := testWorld(t, nil, config.Config{})
 	ports.History = headHolds{paths: &head}
 
 	tables := tablesFor(&tablesOf{bare: true}, rules, nil, nil)

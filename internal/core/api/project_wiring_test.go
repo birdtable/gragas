@@ -26,6 +26,8 @@ func wiringPlugin(tool string, w *plugin.Wiring) *porttest.StandinPlugin {
 // markedLine is a line maker whose text shows it was the one called.
 func markedLine(argv []string) (string, error) { return "line<" + strings.Join(argv, " ") + ">", nil }
 
+const rulesSays = "the pre-commit hook too, above check's line so that check's result is the hook's, if you want the rules of the staged files printed: it ends 0, and check does not ask for it"
+
 // hookSays is what a hook line's place adds: check ends 0 on findings, so a
 // hook that runs it as printed stops nothing.
 const hookSays = ", where check lists the findings and ends 0: name with --fail-on the kinds to stop on"
@@ -62,6 +64,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 	want := []model.WiringLine{
 		{Kind: model.WiringImport, Tool: "eslint", Text: "<the release's package>/eslint.json", Where: "the config of eslint at /extends, as a list"},
 		{Kind: model.WiringInstall, Tool: "eslint", Text: "line<npm install --save-dev eslint>", Where: "a shell, run once, to get eslint"},
+		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR> | line<gragas query rules-for-files --files-from - --hook>", Where: rulesSays, Optional: true},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook" + hookSays},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook" + hookSays},
 		{Kind: model.WiringCI, Text: "line<gragas check --fail-on " + string(model.GateUpgradeOwed) + " --fail-on " + string(model.GateInstalledFileDiffers) + ">", Where: "one step of your CI, after the install"},
@@ -117,7 +120,7 @@ func TestAnAdapterWithNoWiringGetsNoLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Without) != 0 || len(got.Lines) != 5 {
+	if len(got.Without) != 0 || len(got.Lines) != 6 {
 		t.Errorf("value = %+v", got)
 	}
 }
@@ -165,8 +168,8 @@ func TestAFormThatNamesNoToolReadsNoPlugin(t *testing.T) {
 	}())
 	ask := coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.json", Line: markedLine}
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
-	if err != nil || len(got.Lines) != 5 || len(got.Without) != 0 {
-		t.Fatalf("no tool named: %+v, %v; want the five own lines and no error", got, err)
+	if err != nil || len(got.Lines) != 6 || len(got.Without) != 0 {
+		t.Fatalf("no tool named: %+v, %v; want the six own lines and no error", got, err)
 	}
 	ask.Tools = []string{"eslint"}
 	if _, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask); !errors.Is(err, port.ErrNotApproved) {
@@ -317,8 +320,8 @@ func TestAnInstallStepWithAnAddressIsSaidWithoutIt(t *testing.T) {
 		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
 			Root: root, Tools: []string{"tool-a", "eslint"}, Ignore: ".gragas/state.json", Line: refusing,
 		})
-		if err != nil || len(got.Lines) != 8 {
-			t.Fatalf("%s: %+v, %v, want the eight lines of two tools", address, got.Lines, err)
+		if err != nil || len(got.Lines) != 9 {
+			t.Fatalf("%s: %+v, %v, want the nine lines of two tools", address, got.Lines, err)
 		}
 		if l := got.Lines[2]; l.Kind != model.WiringInstall || !strings.HasPrefix(l.Text, "install tool-a by hand") || !strings.HasSuffix(l.Text, "so it is not shown") || strings.Contains(l.Text, "host.example") {
 			t.Errorf("%s: %+v, want the step in words without the address", address, l)

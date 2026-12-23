@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-  A rulebook may set `settings.agents_max_file_bytes` in `rulebook.yaml`: the most bytes of the agent
-  index and of each rule file for agents. Left out, it is 4096.
-time: 2026-12-22T17:35:00.00000Z

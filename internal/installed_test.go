@@ -73,6 +73,48 @@ func TestATrackedPathUnderNodeModulesOrDistIsSeen(t *testing.T) {
 	}
 }
 
+// lintingAt is each task, by name, whose text runs the TypeScript linter.
+func lintingAt(tasks map[string]string) []string {
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(tasks)) {
+		for _, mark := range []string{"eslint", "run lint", "explorer-lint"} {
+			if strings.Contains(tasks[name], mark) {
+				out = append(out, name)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// TestNoCommitMemberLintsTheExplorer: typed lint is no member of the commit
+// (ts.cycle.2). The plants show each way of calling it is seen.
+func TestNoCommitMemberLintsTheExplorer(t *testing.T) {
+	t.Parallel()
+	tasks := map[string]string{}
+	for _, tier := range []string{"pre-commit", "pre-commit-run", "pre-commit-members", "commit-checks"} {
+		for _, name := range calledBy(t, tier) {
+			tasks[name] = taskSection(t, name)
+		}
+	}
+	if _, ok := tasks["explorer-format"]; !ok {
+		t.Fatalf("read %d commit members, explorer-format not among them", len(tasks))
+	}
+	if bad := lintingAt(tasks); len(bad) != 0 {
+		t.Errorf("a commit member lints (ts.cycle.2): %v", bad)
+	}
+	for name, text := range map[string]string{
+		"the program": "node node_modules/eslint/bin/eslint.js .",
+		"the script":  `pnpm -C explorer -- run lint`,
+		"the member":  "      - task: explorer-lint\n",
+		"as a dep":    "    deps: [explorer-lint]\n",
+	} {
+		if got := lintingAt(map[string]string{"x": text}); len(got) != 1 {
+			t.Errorf("%s: not seen", name)
+		}
+	}
+}
+
 // coverageMarks are the flags and tools that instrument code to count what ran.
 func coverageMarks() []string {
 	return []string{"--coverage", "-cover", "-coverprofile", "-coverpkg", "c8 ", "nyc ", "istanbul"}
@@ -80,15 +122,23 @@ func coverageMarks() []string {
 
 // coverageAt is each task of the blocking tiers (pre-commit and pre-push),
 // by name with its text, whose text carries a coverage mark, with the mark.
-// A package script a task runs counts as part of its text.
+// A package script a task runs counts as part of its text, and so does one
+// such a script runs; scripts/test-all.ts runs every package's test script.
 func coverageAt(tasks map[string]string, scripts map[string]string) []string {
 	var out []string
 	for _, name := range slices.Sorted(maps.Keys(tasks)) {
 		text := tasks[name]
-		for key, cmd := range scripts {
-			_, script, _ := strings.Cut(key, ":")
-			if strings.Contains(text, "pnpm run "+script) {
-				text += " " + cmd
+		left := maps.Clone(scripts)
+		for grew := true; grew; {
+			grew = false
+			for _, key := range slices.Sorted(maps.Keys(left)) {
+				_, script, _ := strings.Cut(key, ":")
+				run := regexp.MustCompile(`run ` + regexp.QuoteMeta(script) + `($|[\s"'{])`)
+				if run.MatchString(text) || script == "test" && strings.Contains(text, "scripts/test-all.ts") {
+					text += " " + left[key]
+					delete(left, key)
+					grew = true
+				}
 			}
 		}
 		for _, mark := range coverageMarks() {
@@ -152,6 +202,34 @@ func explorerScripts(t *testing.T) map[string]string {
 			Scripts map[string]string
 		}
 		if err := json.Unmarshal([]byte(read(t, rel)), &pkg); err != nil {
+			t.Fatal(err)
+		}
+		for name, cmd := range pkg.Scripts {
+			out[pkg.Name+":"+name] = cmd
+		}
+	}
+	return out
+}
+
+// everyScript is explorerScripts and the scripts of every package of the
+// explorer.
+func everyScript(t *testing.T) map[string]string {
+	t.Helper()
+	out := explorerScripts(t)
+	matches, err := filepath.Glob(filepath.Join(root, "explorer", "packages", "*", "package.json"))
+	if err != nil || len(matches) < 3 {
+		t.Fatalf("read %d packages: %v", len(matches), err)
+	}
+	for _, m := range matches {
+		var pkg struct {
+			Name    string
+			Scripts map[string]string
+		}
+		raw, err := os.ReadFile(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, &pkg); err != nil {
 			t.Fatal(err)
 		}
 		for name, cmd := range pkg.Scripts {
@@ -226,7 +304,7 @@ func TestNoBlockingMemberRunsWithCoverage(t *testing.T) {
 	if len(tasks) < 10 {
 		t.Fatalf("read %d tasks", len(tasks))
 	}
-	if bad := coverageAt(tasks, explorerScripts(t)); len(bad) != 0 {
+	if bad := coverageAt(tasks, everyScript(t)); len(bad) != 0 {
 		t.Errorf("a blocking task runs with coverage (ts.cycle.6): %v", bad)
 	}
 }
@@ -238,11 +316,20 @@ func TestACoverageFlagInABlockingMemberIsSeen(t *testing.T) {
 	if got := coverageAt(map[string]string{"t": "go test -cover ./..."}, nil); len(got) != 1 {
 		t.Errorf("a go -cover in a task: %v", got)
 	}
-	if got := coverageAt(map[string]string{"v": "cd explorer && pnpm run test"}, map[string]string{"x:test": "vitest run --coverage"}); len(got) != 1 {
-		t.Errorf("--coverage in the script a task runs: %v", got)
+	task := map[string]string{"v": `{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run test:own`}
+	own := "node scripts/test-all.ts --project node"
+	for name, scripts := range map[string]map[string]string{
+		"in the script a task runs": {"x:test:own": own + " --coverage"},
+		"in a package's test":       {"x:test:own": own, "p:test": "vitest run --coverage"},
+		"in a script a script runs": {"x:test:own": "pnpm -r run build", "p:build": "c8 tsc"},
+	} {
+		if got := coverageAt(task, scripts); len(got) != 1 {
+			t.Errorf("coverage %s: %v", name, got)
+		}
 	}
-	if got := coverageAt(map[string]string{"v": "cd explorer && pnpm run test"}, map[string]string{"x:test": "vitest run"}); len(got) != 0 {
-		t.Errorf("a clean script: %v", got)
+	clean := map[string]string{"x:test:own": own, "p:test": "vitest run", "x:lint": "eslint --coverage"}
+	if got := coverageAt(task, clean); len(got) != 0 {
+		t.Errorf("clean scripts, and one no task runs: %v", got)
 	}
 }
 

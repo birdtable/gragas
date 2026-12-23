@@ -384,8 +384,13 @@
      "gragas",
      "query",
      "{query}",
-     "--file",
-     "{file}"
+     "--file-at",
+     "tool_input.file_path",
+     "--hook",
+     "--answer-at",
+     "hookSpecificOutput.additionalContext",
+     "--answer-with",
+     "hookSpecificOutput.hookEventName=BeforeEdit"
     ]
    }
   }

@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
+import { found } from "./subject.ts";
 
 const explorer = fileURLToPath(new URL("../", import.meta.url));
 const text = (file: string): string =>
@@ -25,9 +26,10 @@ function under(folder: string): string[] {
   });
 }
 
-const sources = under(".")
-  .filter((f) => /\.[cm]?[jt]sx?$/.test(f))
-  .map((f) => ({ path: f, text: text(f) }));
+const sources = found(
+  under(".").filter((f) => /\.[cm]?[jt]sx?$/.test(f)),
+  "explorer source",
+).map((f) => ({ path: f, text: text(f) }));
 
 const NamesSchema = z.record(z.string(), z.string()).default({});
 const ManifestSchema = z.object({

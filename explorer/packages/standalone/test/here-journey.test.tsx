@@ -10,6 +10,7 @@ import {
 } from "@gragas/core";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+// The release's own file, which the page must refuse as no report.
 import bundleText from "../../../../internal/host/assets/contract/fixture/bundle.json?raw";
 import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import { rowsOf } from "../../core/test/rows.ts";

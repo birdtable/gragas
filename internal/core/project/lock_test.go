@@ -426,3 +426,32 @@ func aLockWritten() model.LockRecord {
 	l.Format, l.Written = 2, []model.WrittenFile{{Path: "PATH.md", Digest: model.Digest(lockSum("w")), Plugin: "docs"}}
 	return l
 }
+
+// TestALockWithWrittenFilesReadsBackAsItWasWritten: each written file's path,
+// digest and plugin come back from a write and a read, and write the same
+// bytes again.
+// Risk: a list that loses an entry, so gragas leaves its own file behind as a
+// person's.
+func TestALockWithWrittenFilesReadsBackAsItWasWritten(t *testing.T) {
+	t.Parallel()
+	want := aLockWritten()
+	want.Written = append(want.Written, model.WrittenFile{Path: "docs/rules.mdc", Digest: model.Digest(lockSum("m")), Plugin: "docs"})
+	first, err := project.WriteLockRecord(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := project.ReadLockRecord(project.LockPath, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("read %+v, want %+v", got, want)
+	}
+	second, err := project.WriteLockRecord(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(first, second) {
+		t.Errorf("written again:\n%s\nwas first:\n%s", second, first)
+	}
+}

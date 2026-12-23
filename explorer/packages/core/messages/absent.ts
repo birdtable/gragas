@@ -1,4 +1,4 @@
-// A value the bundle does not state shows a dash with its reason, never a
+// A value the release does not state shows a dash with its reason, never a
 // zero, a blank or a clean (web.states.5). The reason is a message
 // key, so the page words it and a host may say it another way; a selector
 // returns the key and no sentence.

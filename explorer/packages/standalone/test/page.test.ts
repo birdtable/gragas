@@ -2,11 +2,12 @@
 // one classic script, no inline script, no dynamic import, a policy with no
 // unsafe-inline and no origin, and every kind of file within its byte budget.
 // Each check below has a plant: the same check over a fault, which must fail.
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+// Holds web.accessibility.2 and web.speed.1.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import {
   budgetLimit,
   budgetProblems,
@@ -35,6 +36,11 @@ describe("the built output", () => {
   test("one classic script from a file, no inline script, no import(", () => {
     expect(scriptProblems(html, out)).toEqual([]);
     expect(html).not.toContain('type="module"');
+  });
+
+  test("the title is written, with no placeholder left", () => {
+    expect(html).toMatch(/<title>[^<%]+ explorer<\/title>/);
+    expect(html).not.toContain("%TITLE%");
   });
 
   test("the three data blocks stand empty, named by data-file", () => {
@@ -178,7 +184,12 @@ describe("plants: each check fails on its fault", () => {
   });
 
   test("a large dependency fails the byte budget", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "gragas-plant-"));
+    // Under the package, not the system's temp folder: the config imports "vite",
+    // which is found only from a folder below the package's node_modules.
+    const dir = mkdtempSync(join(packageDir, "node_modules", ".plant-"));
+    onTestFinished(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
     const config = join(dir, "vite.config.ts");
     writeFileSync(
       config,

@@ -1,7 +1,7 @@
 // Where a link in the explorer goes: a typed value, not a
 // string somebody built, so a view and the palette agree on the routes and a
 // test can compare the two. The path is the hash route of the standalone
-// bundle; it has no scheme and no host. An id is encoded one segment at a time,
+// page; it has no scheme and no host. An id is encoded one segment at a time,
 // and a tool entry's id, "tool/key", is two segments with a slash between them:
 // `/relations/tool-entry/<tool>/<key>`, and `/relations/tool-entry/<tool>` is the
 // tool alone. One writer and one parser live here, so the palette's links and the

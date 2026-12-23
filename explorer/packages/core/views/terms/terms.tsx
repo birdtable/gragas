@@ -22,9 +22,12 @@ import {
   noRowsFrame,
   notReadyFrame,
   staleBanner,
+  catalogueLanguage,
 } from "../../messages/index.ts";
 import {
   Banner,
+  Live,
+  CopyableValue,
   Dash,
   EmptyFrame,
   ErrorFrame,
@@ -41,7 +44,7 @@ export const termsSearchSchema = z.strictObject({
   term: z.string().min(1).optional(),
 });
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 
 export const states = [
   "default",
@@ -86,7 +89,7 @@ function TermItem({
           {row.literal.kind === "dash" ? (
             <Dash reason={say(row.literal.reason)} />
           ) : (
-            <code>{row.literal.value}</code>
+            <CopyableValue value={row.literal.value} />
           )}
         </dd>
         <dt>{say("terms.definition")}</dt>
@@ -182,6 +185,7 @@ export function TermsRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={
             region.state === "error" && region.cause.kind === "not-ready"
               ? notReadyFrame(
@@ -194,9 +198,11 @@ export function TermsRegion({
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <InRulebookLanguage rows={region.value.rows}>
           <Content document={region.value} focus={focus} />

@@ -13,8 +13,8 @@ import (
 )
 
 // TestANewBrowsersPinInstallsBesideTheOldFolder runs task tools' own browser lines in a folder that holds an
-// older pin's browsers: they install into the pinned version's folder, end green, keep the old one and name it
-// last. Only the download is a stand-in, which writes where the line's PLAYWRIGHT_BROWSERS_PATH says. Plant:
+// older pin's browsers: they install into the pinned version's folder, end green, keep the old one and name
+// it. Only the download is a stand-in, which writes where the line's PLAYWRIGHT_BROWSERS_PATH says. Plant:
 // the folder with no version in its name, where the install is skipped and the check is red.
 func TestANewBrowsersPinInstallsBesideTheOldFolder(t *testing.T) {
 	t.Parallel()
@@ -76,10 +76,9 @@ func TestANewBrowsersPinInstallsBesideTheOldFolder(t *testing.T) {
 		return out, ok
 	}
 	out, ok := try(lines)
-	last := strings.TrimSpace(out)
-	last = last[strings.LastIndex(last, "\n")+1:]
-	if !ok || !strings.Contains(last, "safe to remove: .tools/playwright") {
-		t.Errorf("with an old folder and a new pin = %v, want green and the old folder named last:\n%s", ok, out)
+	// Its place in out is not held: stdout and stderr reach it by two pipes, in either order.
+	if !ok || !strings.Contains(out, "safe to remove: .tools/playwright") {
+		t.Errorf("with an old folder and a new pin = %v, want green and the old folder named:\n%s", ok, out)
 	}
 	planted := make([]string, len(lines))
 	for i, line := range lines {

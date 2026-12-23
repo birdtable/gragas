@@ -4,6 +4,7 @@
 // panel for the open tool. `ToolsPage` is the one orchestrator: it reads the
 // loaded rows and the address and hands plain values to `ToolsBody`, which
 // draws the six states of a data region and nothing else (web.structure.4).
+import { standings } from "@gragas/tokens";
 import { Button } from "@base-ui/react/button";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -20,6 +21,7 @@ import { createFormatter } from "../../formatter/index.ts";
 import { rowsRegion } from "../../selectors/index.ts";
 import {
   Banner,
+  Live,
   Count,
   Dash,
   EmptyFrame,
@@ -267,7 +269,9 @@ function Ready({
       adapter: <Shown value={tool.adapter} />,
       entries: <Count value={tool.entries} />,
       rules: <Count value={tool.rules} />,
-      standing: <StackedStandingBar segments={tool.standings} />,
+      standing: (
+        <StackedStandingBar segments={tool.standings} standings={standings} />
+      ),
     },
   }));
   return (
@@ -417,14 +421,20 @@ export function ToolsBody({
           {say("tools.empty.hint")}
         </EmptyFrame>
       ) : state.state === "error" || state.state === "disconnected" ? (
-        <ErrorFrame message={say("tools.error")} onRetry={onRetry} />
+        <ErrorFrame
+          lastTried={state.state === "disconnected" ? state.at : undefined}
+          message={say("tools.error")}
+          onRetry={onRetry}
+        />
       ) : (
         <>
-          {state.state === "stale" ? (
-            <Banner tone="warning">
-              {say("tools.stale", { age: format.duration(state.ageMs) })}
-            </Banner>
-          ) : null}
+          <Live>
+            {state.state === "stale" ? (
+              <Banner tone="warning">
+                {say("tools.stale", { age: format.duration(state.ageMs) })}
+              </Banner>
+            ) : null}
+          </Live>
           <p className="gr-tools-intro">{say("tools.intro")}</p>
           <Ready
             view={state.value}

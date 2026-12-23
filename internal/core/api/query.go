@@ -29,8 +29,7 @@ func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string,
 		return model.QueryAnswer{}, err
 	}
 	out, err := queryBook(ctx, p, root, contracts, q)
-	holdNext(names, q, out.Cut)
-	return maskAnswer(names, out), maskQueryErr(names, err)
+	return heldAnswer(names, q, out), maskQueryErr(names, err)
 }
 
 func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema, q model.QueryAsk) (model.QueryAnswer, error) {
@@ -153,8 +152,7 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 		return model.QueryAnswer{}, err
 	}
 	out, err := queryProject(ctx, p, projectAt{start: start, pinFile: pinFile}, q, ask, names)
-	holdNext(names, q, out.Cut)
-	return maskAnswer(names, out), maskQueryErr(names, err)
+	return heldAnswer(names, q, out), maskQueryErr(names, err)
 }
 
 // projectAt is where a project's query starts and the pin file it reads.
@@ -174,6 +172,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	rel := files
 	files, nested, err := ownFiles(p, l, q, files, names)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -190,7 +189,8 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	facts, err := loadFacts(ctx, p, factsFrom{namesFile: ask.NamesFile, start: start}, ask.Files, tables, named)
+	absent := withoutFile(p.Tree, l, files)
+	facts, err := loadFacts(ctx, p, factsFrom{namesFile: ask.NamesFile, start: start}, ask.Files, tables, namedFiles{here: named, absent: absent})
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
@@ -202,14 +202,16 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err == nil {
 		// A query that cannot be run says so first, whatever a package declares.
 		if q.Rules {
-			a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names})
+			// the notes stand in front of what a hook prints, so the rules are cut with them there
+			base := model.QueryAnswer{Dir: dir, Release: l.Pin.Version, Nested: append(slices.Clip(nested), newNote(absent, rel, q.Files)...)}
+			a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names, base: base})
 		} else {
 			a, err = guarded(ctx, facts.rb, own, namedAsk{q: q, name: name, files: files}, func(a model.QueryAnswer) (model.QueryAnswer, error) {
 				return judged(ctx, p.Store, facts, q, files, a)
 			})
 		}
 	}
-	a.Dir, a.Release, a.Nested = dir, l.Pin.Version, nested
+	a.Dir, a.Release, a.Nested = dir, l.Pin.Version, append(nested, newNote(absent, rel, q.Files)...)
 	if err == nil && !q.Rules {
 		err = saidIfRead(ctx, p.Store, q, files, unheld, &a)
 	}
@@ -231,7 +233,7 @@ func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
 
 // onDisk are those of files, paths from the project's folder, that are on disk.
 // The facts take a named file HEAD does not hold and refuse one that is not
-// there, and a query of such a file answers no row of it instead.
+// there, so a file with no file yet goes to them by its path alone.
 func onDisk(ctx context.Context, h port.History, l project.Loaded, files []string) ([]string, error) {
 	paths := make([]string, len(files))
 	for i, f := range files {

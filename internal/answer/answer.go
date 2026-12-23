@@ -126,6 +126,19 @@ type Options struct {
 	// the answer, such as Grouped's closing lines: the guard counts them, and
 	// the limit is still printed as given.
 	reserve int
+	// Printed is all that is printed for the answer's text. Where it is given,
+	// the guard counts it, and a cut answer's last line counts the rows left out.
+	Printed func(rendered string) string
+	// Short, where given, is set when the answer leaves rows out.
+	Short *bool
+}
+
+// size is what the guard counts for a rendering.
+func (o Options) size(rendered string) int {
+	if o.Printed != nil {
+		rendered = o.Printed(rendered)
+	}
+	return Estimate(rendered) + o.reserve
 }
 
 // Estimate is the tokens of a text: its characters (runes, not bytes) over
@@ -153,6 +166,7 @@ type page struct {
 	size   int  // the estimate of the whole answer, uncut
 	cut    bool // a continuation or an answer over the guard: the index and the range are shown
 	next   func(int) string
+	hook   bool // the last line of a cut page counts the rows left out
 }
 
 // ordered is the groups with file-level ones first, each level in the order
@@ -181,7 +195,7 @@ func plan(groups []Group, o Options, r func(page) string) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	p := page{groups: gs, limit: o.Limit, next: o.Next, from: o.Offset}
+	p := page{groups: gs, limit: o.Limit, next: o.Next, from: o.Offset, hook: o.Printed != nil}
 	if p.limit < 1 {
 		p.limit = DefaultLimit
 	}
@@ -194,7 +208,7 @@ func plan(groups []Group, o Options, r func(page) string) (page, error) {
 	p.to = p.total
 	whole := p
 	whole.from = 0
-	p.size = Estimate(r(whole)) + o.reserve
+	p.size = o.size(r(whole))
 	if p.from == 0 && p.size <= p.limit {
 		return p, nil
 	}
@@ -209,13 +223,16 @@ func plan(groups []Group, o Options, r func(page) string) (page, error) {
 	for n := p.from + 1; n <= p.total; n++ {
 		q := p
 		q.to = n
-		if n > p.from+1 && Estimate(r(q))+o.reserve > p.limit {
+		if n > p.from+1 && o.size(r(q)) > p.limit {
 			break
 		}
 		p.to = n
 	}
 	if missing && p.to < p.total {
 		return page{}, ErrNoNext
+	}
+	if o.Short != nil {
+		*o.Short = p.from > 0 || p.to < p.total
 	}
 	return p, nil
 }

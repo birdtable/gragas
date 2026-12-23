@@ -81,7 +81,9 @@ describe("the default story", () => {
     shown = render(draw(args("Default")));
     expect(terms()).toHaveLength(rowsOf().rows.terms.length);
     const gate = shown.container.querySelector("#term-gate");
-    expect(gate?.textContent).toContain("make check");
+    expect(
+      gate?.querySelector('[data-part="copyable-value"] code')?.textContent,
+    ).toBe("make check");
     expect(gate?.textContent).toContain(
       "A check that stops a push when it fails.",
     );

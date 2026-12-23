@@ -3,6 +3,7 @@
 // stored and never sent. Standalone only: the route file is its one importer,
 // and no element, plugin or iframe build carries it (layers.yaml, gate/subsets.json).
 // `HereRegion` is plain props; `HerePage` is the one place that asks the cache.
+import { standings } from "@gragas/tokens";
 import type { ReportDocument } from "@gragas/contract";
 import {
   createSay,
@@ -17,16 +18,18 @@ import {
   type Loaded,
   type RowsDocumentValue,
   reportFile,
+  catalogueLanguage,
 } from "@gragas/core";
 import {
   Banner,
+  Live,
   Dash,
   EmptyFrame,
   ErrorFrame,
   StatusMark,
 } from "@gragas/core/parts";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ChangeEvent, type ReactElement } from "react";
+import { useId, useState, type ChangeEvent, type ReactElement } from "react";
 import type * as z from "zod";
 import {
   hereView,
@@ -40,7 +43,7 @@ import "./here.css";
 type Report = z.output<typeof ReportDocument>;
 type Against = Parameters<typeof hereView>[1];
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 
 const known = (mark: string): mark is keyof typeof markSymbols =>
   Object.hasOwn(markSymbols, mark);
@@ -48,8 +51,11 @@ const known = (mark: string): mark is keyof typeof markSymbols =>
 function OpenFile({
   label,
   onOpen,
+  refused,
 }: Readonly<{
   label: string;
+  /** The id of the text that says why the last file was not taken. */
+  refused: string | undefined;
   onOpen: (opened: Opened) => void;
 }>): ReactElement {
   const read = (e: ChangeEvent<HTMLInputElement>): void => {
@@ -62,7 +68,14 @@ function OpenFile({
   return (
     <label className="gr-button" data-part="here-open">
       {label}
-      <input className="gr-hidden" type="file" accept=".json" onChange={read} />
+      <input
+        className="gr-hidden"
+        type="file"
+        accept=".json"
+        onChange={read}
+        aria-invalid={refused !== undefined}
+        aria-describedby={refused}
+      />
     </label>
   );
 }
@@ -72,7 +85,7 @@ function RuleRow({ rule }: Readonly<{ rule: HereRule }>): ReactElement {
   return (
     <li data-part="here-rule" data-observation={rule.observation}>
       <span className="gr-here-id">{rule.rule}</span>{" "}
-      <StatusMark standing={rule.standing} />
+      <StatusMark standing={rule.standing} standings={standings} />
       {rule.marks.filter(known).map((m) => (
         <span key={m} data-mark={m}>
           {" "}
@@ -102,7 +115,9 @@ function Content({
   report,
   view,
   onOpen,
+  refused,
 }: Readonly<{
+  refused: string | undefined;
   report: Report;
   view: HereView;
   onOpen: (o: Opened) => void;
@@ -196,7 +211,7 @@ function Content({
           {say("here.source.lock", { lock: report.lock_digest })}
         </p>
         <p>{say("here.source.local")}</p>
-        <OpenFile label={say("here.open")} onOpen={onOpen} />
+        <OpenFile label={say("here.open")} onOpen={onOpen} refused={refused} />
       </aside>
     </>
   );
@@ -214,6 +229,8 @@ export function HereRegion({
   onRetry,
 }: HereRegionProps): ReactElement {
   const [opened, setOpened] = useState<Opened | null>(null);
+  const errorId = useId();
+  const refused = opened?.kind === "not-a-report" ? errorId : undefined;
   const shown: DataState<Report> =
     opened?.kind === "report"
       ? { state: "ready", file: reportFile, value: opened.value }
@@ -223,7 +240,7 @@ export function HereRegion({
       <h1>{say("here.heading")}</h1>
       <p>{say("here.question")}</p>
       {opened?.kind === "not-a-report" ? (
-        <p role="alert" data-part="here-error">
+        <p role="alert" data-part="here-error" id={errorId}>
           {say("here.error")}
         </p>
       ) : null}
@@ -233,23 +250,31 @@ export function HereRegion({
       {shown.state === "empty" ? (
         <EmptyFrame title={say("here.empty")}>
           <p data-part="here-empty">{say("here.empty.hint")}</p>
-          <OpenFile label={say("here.empty.open")} onOpen={setOpened} />
+          <OpenFile
+            label={say("here.empty.open")}
+            onOpen={setOpened}
+            refused={refused}
+          />
         </EmptyFrame>
       ) : null}
       {shown.state === "error" || shown.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={shown.state === "disconnected" ? shown.at : undefined}
           message={say("shell.data.failed", { file: shown.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {shown.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(shown.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {shown.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(shown.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {shown.state === "ready" || shown.state === "stale" ? (
         <Content
           report={shown.value}
           view={hereView(shown.value, against)}
           onOpen={setOpened}
+          refused={refused}
         />
       ) : null}
     </section>

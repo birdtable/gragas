@@ -1,5 +1,6 @@
 // web.content.2: the golden table is read from the one file; a case changed in
 // the file and not in the formatter fails (the table is held both ways).
+// Holds web.content.4.
 import { describe, expect, it } from "vitest";
 import { createFormatter, readBoot } from "../formatter/index.ts";
 import { mismatches, readTable } from "./golden.ts";

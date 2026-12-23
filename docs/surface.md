@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:4a0b62dc37cc3cd5f1295337aabeb4b9188127038aec80f723daf1019bd54bc6`
+Listing digest: `sha256:d573ef5f0baead0c0d758a5a102ff05f180aa6a3a9e6f51bfd30dd6f9eaa0dad`
 
-Listing sum: `2d4d3ff299b6867eb19ebd88d6853105472ac909b9a6c99f185870b8a4c3ae4f`
+Listing sum: `f1c5705b200ce350c2ac7c438087a44d3becfa54428223462c28ae55b57395b8`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `2d4d3ff299b6867eb19ebd88d6853105472ac909b9a6c99f185870b8a4c3ae4f`
 
 ## internal/model
 
-941 exported names.
+943 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -623,6 +623,7 @@ Listing sum: `2d4d3ff299b6867eb19ebd88d6853105472ac909b9a6c99f185870b8a4c3ae4f`
 - `HistoryRow` (type) **internal**: `` struct{Number int `json:"number"`; Previous *string `json:"previous"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan string `json:"plan"`; Decision *string `json:"decision"`} `` - HistoryRow is one entry.
 - `HistorySkipped` (type) **internal**: `` struct{Line int `json:"line"`; Why string `json:"why"`} `` - HistorySkipped is a line that could not be read, and why.
 - `Hold` (type) **internal**: `struct{Root Root; Which Lock; Since int64}` - Hold is a lock that was taken, for Lock.Release to put back.
+- `HookWord` (type) **internal**: `struct{At []string; Word string}` - HookWord is a constant string of the document a hook answers in, at its key.
 - `Identity` (type) **internal**: `struct{Name, Email string}` - Identity is the name and address a repository commits as.
 - `IdentityKind` (type) **internal**: `string` - IdentityKind is what a rulebook is to other rulebooks.
 - `IdentityKinds` (func) **internal**: `func() []IdentityKind` - IdentityKinds is the closed set, in the order of the spec.
@@ -827,7 +828,7 @@ Listing sum: `2d4d3ff299b6867eb19ebd88d6853105472ac909b9a6c99f185870b8a4c3ae4f`
 - `ProjectStatus` (type) **internal**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **internal**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **internal**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
-- `ProjectWiring` (type) **internal**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
+- `ProjectWiring` (type) **internal**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`; Remove []WiringRemoved `json:"remove,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
 - `ProjectWiringSchema` (const) **internal**: `= 1` - ProjectWiringSchema is the schema number of ProjectWiring, the document the project form of init answers with under --json.
 - `PromoteRule` (type) **internal**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `PromoteStoredRule` (type) **internal**: `struct{ID RuleID; Decision string}` - PromoteStoredRule is the request of rule promote over the store: the rule moves one step up, on Decision, a decision the rulebook holds.
@@ -842,8 +843,8 @@ Listing sum: `2d4d3ff299b6867eb19ebd88d6853105472ac909b9a6c99f185870b8a4c3ae4f`
 - `ProveLink` (type) **internal**: `struct{Tool, Folder string; Unlisted bool; Unnamed bool; Stands bool}` - ProveLink is a tool whose cases are run at the isolated level only when the person named it: they link a folder of the project, Folder, empty for none, or Unlisted is set.
 - `ProveRequest` (type) **internal**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **internal**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
-- `QueryAnswer` (type) **internal**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Unaged bool; TrialsUncounted string; NoHistory bool; Undecided int; Nested []string; Refused string; Findings []Finding; Cut *QueryCut; Rules *QueryRules}` - QueryAnswer is what the store answered.
-- `QueryAsk` (type) **internal**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int; Rules bool; All bool; JSON bool; Next func(offset int) string}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
+- `QueryAnswer` (type) **internal**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Unaged bool; TrialsUncounted string; NoHistory bool; Undecided int; Nested []string; Refused string; Findings []Finding; Cut *QueryCut; Guard int; Rules *QueryRules}` - QueryAnswer is what the store answered.
+- `QueryAsk` (type) **internal**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int; Rules bool; All bool; JSON bool; Next func(offset int) string; Printed func(QueryAnswer) string}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
 - `QueryCut` (type) **internal**: `struct{From, Total int; Tokens, Limit int; NextHidden bool}` - QueryCut is the part of an answer that the size guard let through.
 - `QueryDoc` (type) **internal**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Command string `json:"command"`; Word string `json:"word"`; Dir string `json:"dir"`; Release string `json:"release"`; Columns []string `json:"columns"`; Rows [][]any `json:"rows"`; UndecidedRules int `json:"undecided_rules"`; Undeclared []QueryDocUndeclared `json:"undeclared"`; NotChecked []string `json:"not_checked,omitempty"`; Error *Error `json:"error,omitempty"`; Findings []QueryDocFinding `json:"findings"`; Cut *QueryDocCut `json:"cut,omitempty"`; Rules any `json:"rules,omitempty"`} `` - QueryDoc is a query's answer as the document under --json.
 - `QueryDocCut` (type) **internal**: `` struct{From int `json:"from"`; Total int `json:"total_rows"`; LeftOut int `json:"left_out"`; Tokens int `json:"tokens"`; Limit int `json:"limit"`; Next string `json:"next"`} `` - QueryDocCut is the part of an answer that Rows holds.
@@ -854,7 +855,7 @@ Listing sum: `2d4d3ff299b6867eb19ebd88d6853105472ac909b9a6c99f185870b8a4c3ae4f`
 - `QueryRefused` (type) **internal**: `struct{Msg string; Err error}` - QueryRefused is a query that is not answered: a path no file of the project can have, or a statement the store does not run.
 - `QueryRefused.Error` (method) **internal**: `func() string`
 - `QueryRefused.Unwrap` (method) **internal**: `func() error`
-- `QueryRules` (type) **internal**: `struct{Text []byte; Rows, Groups int}` - QueryRules is the rules for some files, rendered and held to the size guard.
+- `QueryRules` (type) **internal**: `struct{Text []byte; Rows, Groups int; Cut bool}` - QueryRules is the rules for some files, rendered and held to the size guard.
 - `QuerySchema` (const) **internal**: `= 1` - QuerySchema is the schema number of QueryDoc.
 - `QueryStopped` (type) **internal**: `struct{Why string; Err error}` - QueryStopped is Rulebook.Select's error for a statement that was run and did not answer: one the engine refuses, such as a table that is not there, or one past a limit.
 - `QueryStopped.Error` (method) **internal**: `func() string`
@@ -1139,8 +1140,9 @@ Listing sum: `2d4d3ff299b6867eb19ebd88d6853105472ac909b9a6c99f185870b8a4c3ae4f`
 - `WiringInstall` (const) **internal**: `WiringKind = "install"` - WiringInstall is the line that installs a tool.
 - `WiringKind` (type) **internal**: `string` - WiringKind is what one printed wiring line is for.
 - `WiringKinds` (func) **internal**: `func() []WiringKind` - WiringKinds is the closed set, in the order the lines are printed.
-- `WiringLine` (type) **internal**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Files []string `json:"files,omitempty"`} `` - WiringLine is one line init prints for a person to add.
+- `WiringLine` (type) **internal**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Files []string `json:"files,omitempty"`; Optional bool `json:"optional,omitempty"`} `` - WiringLine is one line init prints for a person to add.
 - `WiringPointer` (const) **internal**: `WiringKind = "pointer"` - WiringPointer is the one line AGENTS.md carries to point at the rules.
+- `WiringRemoved` (type) **internal**: `` struct{File string `json:"file"`; Line int `json:"line"`; Command string `json:"command"`} `` - WiringRemoved is a place in a hook file that runs a command gragas has no more.
 - `WiringRun` (const) **internal**: `WiringKind = "run"` - WiringRun is how a person runs a tool whose plugin says it apart.
 - `WiringSeen` (type) **internal**: `` struct{Line string `json:"line"`; File string `json:"file"`; Present bool `json:"present"`} `` - WiringSeen is one line of the wiring a check of the project read for: the line, the file it was read in, and whether that file holds it.
 - `WiringSetting` (const) **internal**: `WiringKind = "setting"` - WiringSetting points a tool that cannot extend at a file init placed.
@@ -2401,5 +2403,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6d1a9275d2e2623420400efc45363bdc457e52fefa902f16541a24662cab3a1d` model.GateCitedRuleMissing, the finding kind of a cited rule id no rule has. Experimental.
 - step `cf17864e2d5b8a68ccbcb56f75a3941e5be5964f9a095f546a46ba2601fd7718` contract 2.5: ContractVersion only; a harness plugin and its agent files are in the documents.
 - step `05280457d6e4e304311abebd9855eecdc16b21e1c805be51e9c5f0b0bc2c9326` internal/port and internal/model are marked internal as whole packages, since Go lets no other module import them
+- step `660df911f687107f0d60318db5de4b7880872ca25b35588bd8ae0adfc807df59` the join of the hook lines: model.HookWord, model.WiringRemoved, the fields of ProjectWiring and WiringLine that name an old hook line, and LockRecord.WrittenFiles, all internal. It also drops the experimental BundleDocument, BundleDocumentAdaptersUsed and BundleDocumentCoverage of explorer/packages/contract, whose code the explorer no longer has.
 - step `d34c8c9682031ad115ee7094642c70d4e5ccb3164ac82871bcc56b5ed6f1132b` contract 2.5 joined: not-judged and cited-rule-missing both listed, and DocumentsEngine at 0.5.0, the first gragas of it.
 - step `7cddc2782dc814dfc18cc0a67dc322d16ee364c6691ee23009d13b993ecf1ba9` model.ProjectCheck has the field Names, internal and in no document.
+- step `a8232ca7d8cfaa550e89f6163cac36f5fb00f9e7f8519e99e0f45d6723e6e350` the join of the hook lines with 0.5.0: the exports of both sides together, no export of its own.
+- step `b6470aaeb6ffa1fdf5239716b777f0d9793a0ac0355462815a2dd55624c124c0` the move of the branch onto 0.5.0 as landed: the exports of both sides together, no export of its own.

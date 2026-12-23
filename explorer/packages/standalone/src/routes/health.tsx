@@ -1,17 +1,19 @@
 import { startRows } from "@gragas/core";
+import { healthManifest } from "@gragas/core/views/health";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
 
-const manifest = manifests.health;
-
 export const Route = createFileRoute("/health")({
-  validateSearch: manifest.search,
+  validateSearch: healthManifest.search,
   loader: ({ context }) => startRows(context.client, context.source),
   component: function HealthRoute(): ReactElement {
     return (
-      <ViewHost manifest={manifest} search={Route.useSearch()} params={{}} />
+      <ViewHost
+        manifest={healthManifest}
+        search={Route.useSearch()}
+        params={{}}
+      />
     );
   },
 });

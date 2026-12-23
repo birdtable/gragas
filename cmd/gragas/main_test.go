@@ -79,7 +79,7 @@ func newTree(t testing.TB) *hostfs.Tree {
 func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	t.Parallel()
 	cfg := config.Config{StateDir: t.TempDir(), Mounts: []string{"/work/disk"}}
-	w := world(t, nil, cfg)
+	w := testWorld(t, nil, cfg)
 	l, lok := w.Lock.(*hostfs.Lock)
 	f, fok := w.FileJournal.(hostfs.FileJournal)
 	if !lok || !fok || !slices.Equal(f.Mounts, cfg.Mounts) || !slices.Equal(l.Mounts, cfg.Mounts) {
@@ -103,7 +103,7 @@ func TestMainFindsTheTableOfEndingsWhole(t *testing.T) {
 // placeholder with its marker, not a page that pretends to work.
 func TestMainOpensThePlaceholderPageThroughAssets(t *testing.T) {
 	t.Parallel()
-	held := world(t, nil, config.Config{}).Assets
+	held := testWorld(t, nil, config.Config{}).Assets
 	// after task explorer-copy the build embeds that copy, which has no
 	// placeholder page to open
 	if assets.Explorer(held) == assets.Marked {
@@ -244,7 +244,7 @@ func TestAccountHomeIsAnAbsoluteCleanPathOrNone(t *testing.T) {
 // (an empty list, port.ErrNotInstalled on an Open), not a nil port.
 func TestMainHandsTheWorldAPluginHost(t *testing.T) {
 	t.Parallel()
-	if world(t, nil, config.Config{StateDir: t.TempDir()}).Plugins == nil {
+	if testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins == nil {
 		t.Error("main's world has no Plugins; want host's")
 	}
 }

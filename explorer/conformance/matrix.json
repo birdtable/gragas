@@ -1,0 +1,90 @@
+{
+  "themes": ["light", "dark"],
+  "sizes": {
+    "wide": 1440,
+    "phone": 390,
+    "reflow": 320
+  },
+  "sweeps": {
+    "axe-sweep": {
+      "light": ["wide", "phone"],
+      "dark": ["wide", "phone"]
+    },
+    "keyboard-sweep": {
+      "light": ["wide", "phone"],
+      "dark": ["wide"]
+    },
+    "stories": {
+      "light": ["wide", "phone"],
+      "dark": ["wide", "phone"]
+    },
+    "narrow": {
+      "light": ["reflow", "phone"],
+      "dark": ["reflow", "phone"]
+    },
+    "here-states": {
+      "light": ["wide", "phone"],
+      "dark": ["wide", "phone"]
+    }
+  },
+  "cuts": {
+    "keyboard-sweep": "In dark the walk is made at the widest size alone: only the focus ring's colour follows the theme."
+  },
+  "screens": {
+    "attention": [
+      "Default",
+      "Loading",
+      "Empty",
+      "Error",
+      "Overdue",
+      "Phone390",
+      "Stale"
+    ],
+    "changelog": [
+      "Default",
+      "Loading",
+      "Empty",
+      "Error",
+      "Retired",
+      "Phone390",
+      "Stale"
+    ],
+    "coverage": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
+    "health": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
+    "here": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
+    "relations": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
+    "rule": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
+    "rulebooks": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
+    "rules": [
+      "Default",
+      "Loading",
+      "Empty",
+      "Error",
+      "Stale",
+      "Disconnected",
+      "Filtered",
+      "Phone390"
+    ],
+    "standing": [
+      "Default",
+      "Loading",
+      "Empty",
+      "Error",
+      "Stale",
+      "Disconnected",
+      "Embedded",
+      "Phone390"
+    ],
+    "terms": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
+    "tools": [
+      "Default",
+      "Loading",
+      "Empty",
+      "Error",
+      "Stale",
+      "Disconnected",
+      "Phone390"
+    ]
+  },
+  "noView": ["not found", "a refused search", "here unavailable"]
+}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
@@ -25,7 +26,7 @@ func fixturePages(t *testing.T, name string, more map[string]string) []model.Doc
 		}
 		files = append(files, model.StoreFile{Name: table + ".jsonl", Data: append(data, more[table]...)})
 	}
-	p := shutWorld(t)
+	p := testWorld(t, nil, config.Config{})
 	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), nil, standingViews(t), files)
 	if err != nil {
 		t.Fatal(err)

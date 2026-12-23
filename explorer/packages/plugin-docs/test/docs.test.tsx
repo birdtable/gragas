@@ -4,7 +4,7 @@
 // eleven rulebook views is reachable by the route; the here view is not.
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import { viewIds } from "@gragas/element";
-import { http, HttpResponse } from "msw";
+import { answers } from "../../core/test/answers.ts";
 import { setupWorker } from "msw/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -20,17 +20,14 @@ const start = `${window.location.pathname}${window.location.search}`;
 
 const worker = setupWorker(
   ...fixtureDocuments().map(({ file, text }) =>
-    http.get(`${new URL(".", src).href}${file}`, () =>
-      HttpResponse.text(text, {
-        headers: { "Content-Type": "application/json" },
-      }),
-    ),
+    answers(`${new URL(".", src).href}${file}`, { text }),
   ),
 );
 const open: { close(): void }[] = [];
 
 beforeAll(async () => {
   await worker.start({
+    onUnhandledFrame: "error",
     quiet: true,
     serviceWorker: { url: "/mockServiceWorker.js" },
   });

@@ -5,6 +5,7 @@
 package query
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -40,6 +41,10 @@ type typed struct {
 	hook          bool
 	guard, offset int
 	all           bool
+	// the words of a hook: where the path is in its event, and where the
+	// answer goes in the document printed
+	fileAt, answerWith []string
+	answerAt           string
 }
 
 // stdin is the one value --files-from takes: the paths come from there.
@@ -71,6 +76,11 @@ A value from outside goes in by name and is never part of the query's
 text. The paths of --file, and of standard input with --files-from -,
 one to a line, are the list $files, typed from the working folder. Each
 --param name=value is $name, as text.
+
+In a hook, --file-at takes the file's path from the JSON event on standard
+input, and --answer-at prints the answer in one JSON document, at keys
+written as a.b. No value of the event is printed but the path the answer is
+about.
 
 It runs one SELECT and nothing else: a query that writes, reads a file or
 the network, loads an extension or changes a setting is refused, and so
@@ -113,29 +123,51 @@ func New(s kit.Session) *cobra.Command {
 	c.Flags().StringArrayVar(&in.files, fileFlag, nil, "A path the query reads in $files (repeatable)")
 	c.Flags().String(filesFlag, "", "Read more paths for $files from standard input, one to a line: -")
 	c.Flags().StringArrayVar(&in.params, paramFlag, nil, "A value the query reads by name, as name=value (repeatable)")
-	c.Flags().BoolVar(&in.hook, hookFlag, false, "In a hook: print the same, and exit 0 when the question could be read but not answered in full")
+	c.Flags().BoolVar(&in.hook, hookFlag, false, "In a hook: exit 0 always, and say what only a fault explains in one line on standard error")
 	c.Flags().IntVar(&in.guard, guardFlag, 0, "The size guard of this answer, in tokens")
 	c.Flags().IntVar(&in.offset, fromFlag, 0, "Leave out this many rows of the answer, from the top")
 	c.Flags().BoolVar(&in.all, allFlag, false, "With no SELECT, the proposed rules too")
+	c.Flags().StringArrayVar(&in.fileAt, fileAtFlag, nil, "Read one JSON event from standard input and take the file's path at this key, as a.b")
+	c.Flags().StringVar(&in.answerAt, answerAtFlag, "", "Print the answer as one JSON document with its text at this key")
+	c.Flags().StringArrayVar(&in.answerWith, answerWithFlag, nil, "A constant string in that document, as key=word (repeatable)")
 	return c
 }
 
+// printing sets on q what the answer of a question of files, and of a hook,
+// takes from how it is printed.
+func printing(c *cobra.Command, s kit.Session, sql string, in typed, w hookWords, q *model.QueryAsk) {
+	if sql == "" {
+		q.Rules, q.All, q.JSON = true, in.all, s.JSON()
+		q.Next = func(offset int) string { return nextLine(c, s, sql, in, offset) }
+	}
+	if in.hook {
+		q.Printed = func(a model.QueryAnswer) string { return hookPrinted(c, s, sql, in, w, a) }
+	}
+}
+
 // run answers the query and is the code the run ends with. In a hook that is
-// 0 when the end only informs: the code End answers is compared first, so a
-// run that could not say how it ended keeps its own.
+// always 0: an end that only informs is said as a person is told it, and any
+// other goes in one line off standard output.
 func run(c *cobra.Command, s kit.Session, args []string, in typed) int {
 	ctx, pinned := c.Context(), false
-	stopped := func(err error) int {
-		code := notAnswered(s, err, pinned)
-		if in.hook && code == exit.NotReady && coreapi.QueryInforms(err) {
-			return exit.Done
-		}
-		return code
-	}
+	stopped := func(err error) int { return unanswered(s, in, err, pinned) }
 	rules := len(args) == 0
 	sql := ""
 	if !rules {
 		sql = args[0]
+	}
+	answer, err := hookForm(c, s, in)
+	if err != nil {
+		return stopped(err)
+	}
+	if len(in.fileAt) > 0 {
+		if in.files, err = eventFiles(ctx, s, answer.fileAt); err != nil {
+			return stopped(err)
+		}
+		// a file outside the working folder is nothing to say
+		if in.files == nil {
+			return exit.Done
+		}
 	}
 	if err := form(c, rules, in); err != nil {
 		return stopped(err)
@@ -144,10 +176,7 @@ func run(c *cobra.Command, s kit.Session, args []string, in typed) int {
 	if err != nil {
 		return stopped(err)
 	}
-	if rules {
-		q.Rules, q.All, q.JSON = true, in.all, s.JSON()
-		q.Next = func(offset int) string { return nextLine(c, s, sql, in, offset) }
-	}
+	printing(c, s, sql, in, answer, &q)
 	book, err := s.HoldsRulebook(ctx)
 	if err != nil {
 		return stopped(err)
@@ -158,19 +187,61 @@ func run(c *cobra.Command, s kit.Session, args []string, in typed) int {
 		}
 	}
 	// a folder with neither is asked in the rulebook form, which says so
-	var a model.QueryAnswer
-	if pinned {
-		a, err = s.QueryProject(ctx, q)
-	} else {
-		a, err = s.Query(ctx, q)
-	}
+	a, err := asking(s, pinned)(ctx, q)
 	if err != nil {
 		return stopped(err)
 	}
-	if a.Refused != "" {
+	switch {
+	case a.Refused != "":
+		// in a hook it is one line, as every end of one that names its event is
+		if in.hook && len(in.fileAt) > 0 {
+			s.Quiet()
+		}
 		return refused(s, in, a)
+	case len(in.fileAt) > 0 || in.answerAt != "":
+		return hookAnswered(s, answer, a,
+			func() string { return hookText(c, s, sql, in, a) },
+			func() int { return plain(c, s, sql, in, a) })
 	}
-	return answered(c, s, sql, in, a)
+	return plain(c, s, sql, in, a)
+}
+
+// unanswered ends the run on a query that came to nothing, which in a hook is
+// 0. An end that does not only inform, or any about the event's file, goes off
+// standard output there.
+func unanswered(s kit.Session, in typed, err error, pinned bool) int {
+	if in.hook && (len(in.fileAt) > 0 || !coreapi.QueryInforms(err)) {
+		s.Quiet()
+		err = hookSaid(in, err)
+	}
+	code := notAnswered(s, err, pinned)
+	if in.hook {
+		return exit.Done
+	}
+	return code
+}
+
+// asking is the question to put: the project's pinned release, or else the
+// rulebook's folder, and a folder with neither is asked in that form, which
+// says so.
+func asking(s kit.Session, pinned bool) func(context.Context, model.QueryAsk) (model.QueryAnswer, error) {
+	if pinned {
+		return s.QueryProject
+	}
+	return s.Query
+}
+
+// eventFiles is the file the hook's event names, nil where it stands outside
+// the working folder.
+func eventFiles(ctx context.Context, s kit.Session, key []string) ([]string, error) {
+	path, err := s.HookPath(ctx, key)
+	if errors.Is(err, coreapi.ErrHookOutside) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return []string{path}, nil
 }
 
 // refused ends the run on a query that is not answered, which in a hook only
@@ -184,7 +255,7 @@ func refused(s kit.Session, in typed, a model.QueryAnswer) int {
 		end.Lead = found(a)
 	}
 	code := s.End(end)
-	if in.hook && code == exit.Refused {
+	if in.hook {
 		return exit.Done
 	}
 	return code
@@ -201,25 +272,36 @@ func answered(c *cobra.Command, s kit.Session, sql string, in typed, a model.Que
 	if cut == nil {
 		return kit.EndListing(s, doc, model.Plural(n, "row"), lead(a))
 	}
-	left := cut.Total - cut.From - n
-	what := fmt.Sprintf("rows %d to %d of %s", cut.From+1, cut.From+n, model.Plural(cut.Total, "row"))
-	if n == 0 {
-		what = fmt.Sprintf("no row past %d of %s", cut.From, model.Plural(cut.Total, "row"))
-	}
-	end := kit.Ending{Word: model.Done, What: what, Lead: lead(a)}
-	if left > 0 {
-		end.What += fmt.Sprintf("; %d left out: the answer is about %d tokens, over the %d-token guard", left, cut.Tokens, cut.Limit)
-		next := sameFrom(cut.From + n)
-		if !cut.NextHidden {
-			next = nextLine(c, s, sql, in, cut.From+n)
-		}
-		end.Next, doc.Cut.Next = next, next
+	what, next := cutWords(c, s, sql, in, a)
+	end := kit.Ending{Word: model.Done, What: what, Lead: lead(a), Next: next}
+	if next != "" {
+		doc.Cut.Next = next
 	}
 	if s.JSON() {
 		s.Document(doc)
 		end.Lead = nil
 	}
 	return s.End(end)
+}
+
+// cutWords are the words of a cut answer: which rows are here, how many are
+// left out, and the command that gives the next ones, "" where none is left.
+func cutWords(c *cobra.Command, s kit.Session, sql string, in typed, a model.QueryAnswer) (what, next string) {
+	cut, n := a.Cut, len(a.Rows.Rows)
+	left := cut.Total - cut.From - n
+	what = fmt.Sprintf("rows %d to %d of %s", cut.From+1, cut.From+n, model.Plural(cut.Total, "row"))
+	if n == 0 {
+		what = fmt.Sprintf("no row past %d of %s", cut.From, model.Plural(cut.Total, "row"))
+	}
+	if left <= 0 {
+		return what, ""
+	}
+	what += fmt.Sprintf("; %d left out: the answer is about %d tokens, over the %d-token guard", left, cut.Tokens, cut.Limit)
+	next = sameFrom(cut.From + n)
+	if !cut.NextHidden {
+		next = nextLine(c, s, sql, in, cut.From+n)
+	}
+	return what, next
 }
 
 // grouped ends the run on the rules for some files. The answer says itself
@@ -323,7 +405,7 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 		return q, fmt.Errorf("read --%s: %w", filesFlag, err)
 	}
 	if from != stdin {
-		return q, &model.QueryUsage{Msg: fmt.Sprintf("--files-from takes - alone, for standard input, and not %q", coreapi.ShownWord(from))}
+		return q, &model.QueryUsage{Msg: "--files-from takes - alone, for standard input"}
 	}
 	more, err := s.QueryPaths(c.Context())
 	if err != nil {

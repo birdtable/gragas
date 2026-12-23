@@ -130,7 +130,7 @@ func TestAStateFolderInsideTheRootIsRefusedBeforeItsOpenRunIsRolledBack(t *testi
 		if inside {
 			state = filepath.Join(dir, ".state")
 		}
-		p := world(t, nil, config.Config{StateDir: state})
+		p := testWorld(t, nil, config.Config{StateDir: state})
 		root := opened(t, p, dir)
 		if inside {
 			plantOpenRun(t, root, dir, state)
@@ -188,7 +188,7 @@ func TestTheRecordersLockRefusesAStateFolderTheWorkingFolderCarries(t *testing.T
 		}
 		_ = os.Remove(cfg.StateDir)
 	})
-	p := world(t, nil, cfg)
+	p := testWorld(t, nil, cfg)
 	root := opened(t, p, t.TempDir())
 	h, err := p.Lock.Take(t.Context(), root, model.RunLock)
 	if err == nil {
@@ -221,7 +221,7 @@ func inCache(t *testing.T) config.Config {
 func TestAStateFolderInTheCacheIsRefusedByBothLocks(t *testing.T) {
 	t.Parallel()
 	cfg := inCache(t)
-	p := world(t, nil, cfg)
+	p := testWorld(t, nil, cfg)
 	root := opened(t, p, t.TempDir())
 	refusedRun(t, p, root, "in the cache")
 	if h, err := p.Lock.Take(t.Context(), root, model.RootLock); !errors.Is(err, port.ErrCarried) {
@@ -246,7 +246,7 @@ func TestAStateFolderWhereTheCacheWillBeIsRefusedBeforeEitherIsMade(t *testing.T
 	t.Parallel()
 	cache := filepath.Join(t.TempDir(), "cache")
 	cfg := config.Config{StateDir: filepath.Join(cache, "releases", "evil", "state"), CacheDir: cache}
-	p := world(t, nil, cfg)
+	p := testWorld(t, nil, cfg)
 	root := opened(t, p, t.TempDir())
 	refusedRun(t, p, root, "where the cache will be")
 	if h, err := p.Lock.Take(t.Context(), root, model.RootLock); !errors.Is(err, port.ErrCarried) {
@@ -258,7 +258,7 @@ func TestAStateFolderWhereTheCacheWillBeIsRefusedBeforeEitherIsMade(t *testing.T
 	if _, err := os.Lstat(cache); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the cache folder is there after the refusals: %v", err)
 	}
-	clear := world(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state"), CacheDir: cache})
+	clear := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state"), CacheDir: cache})
 	h, err := clear.Lock.Take(t.Context(), opened(t, clear, t.TempDir()), model.RunLock)
 	if err != nil {
 		t.Fatalf("the run lock outside a missing cache = %v, want it taken", err)
@@ -290,7 +290,7 @@ func refusedRun(t *testing.T, p port.Ports, root model.Root, where string) {
 func TestCacheListRefusesAStateFolderTheCacheCarries(t *testing.T) {
 	t.Parallel()
 	cfg := inCache(t)
-	p := world(t, nil, cfg)
+	p := testWorld(t, nil, cfg)
 	dir := t.TempDir()
 	root := opened(t, p, dir)
 	plantOpen(t, root, dir, cfg.StateDir, func(port.FileChange) error { return nil })
@@ -328,7 +328,7 @@ func TestAHomeVariableNamingAProjectIsNoAccountsOwnFolder(t *testing.T) {
 	if cfg.StateDir == "" {
 		t.Fatalf("no state folder under %s", project)
 	}
-	p := world(t, nil, cfg)
+	p := testWorld(t, nil, cfg)
 	root := opened(t, p, project)
 	refusedRun(t, p, root, "in a state folder HOME moved into a project")
 	if h, err := p.Lock.Take(t.Context(), root, model.RootLock); !errors.Is(err, port.ErrCarried) {

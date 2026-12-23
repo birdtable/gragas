@@ -132,9 +132,7 @@ async function opensWithoutWaiting(
       document.querySelector(selector) === null &&
       performance.now() - start < STALL_MS
     ) {
-      await new Promise((resolve) => {
-        real(resolve, 10);
-      });
+      await new Promise((done) => requestAnimationFrame(done));
     }
     return document.querySelector(selector) !== null;
   } finally {

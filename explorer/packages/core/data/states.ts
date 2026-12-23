@@ -15,6 +15,8 @@ export interface QuerySnapshot<T> {
   readonly data: Loaded<T> | undefined;
   readonly error: Error | null;
   readonly dataUpdatedAt: number;
+  /** When the last try that failed ended. */
+  readonly errorUpdatedAt: number;
 }
 
 export type DataState<T> =
@@ -52,6 +54,8 @@ export type DataState<T> =
   | {
       readonly state: "disconnected";
       readonly file: DocumentFile;
+      /** When the last try got no answer, in UTC milliseconds. */
+      readonly at: number;
       readonly retry: true;
     };
 
@@ -63,7 +67,7 @@ function failureOf(file: DocumentFile, error: Error | null): LoadFailure {
 
 /**
  * Reads a query's snapshot as one of the six states. `isEmpty` says when a
- * value that loaded has nothing to draw (a bundle with zero rules).
+ * value that loaded has nothing to draw (a release with zero rules).
  */
 export function dataRegion<T>(
   file: DocumentFile,
@@ -88,7 +92,12 @@ export function dataRegion<T>(
       return { state: "empty", file, why: "missing", retry: true };
     }
     if (cause.kind === "disconnected") {
-      return { state: "disconnected", file, retry: true };
+      return {
+        state: "disconnected",
+        file,
+        at: snapshot.errorUpdatedAt,
+        retry: true,
+      };
     }
     return { state: "error", file, cause, retry: true };
   }

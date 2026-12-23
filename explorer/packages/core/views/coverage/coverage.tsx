@@ -6,6 +6,7 @@
 // element and the iframe can mount it (react.components.1); `CoveragePage` is
 // the one orchestrator that asks the cache. Every word is the message module's,
 // every number the formatter's.
+import { standings } from "@gragas/tokens";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
@@ -24,10 +25,11 @@ import {
   missingFrame,
   noRowsFrame,
   staleBanner,
+  catalogueLanguage,
 } from "../../messages/index.ts";
 import {
-  standingRole,
   Banner,
+  Live,
   Dash,
   EmptyFrame,
   ErrorFrame,
@@ -55,7 +57,7 @@ export const coverageSearchSchema = z.strictObject({
   part: z.string().min(1).optional(),
 });
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 const format = createFormatter();
 
 export const states = [
@@ -81,7 +83,7 @@ function Meter({
     <meter
       className="gr-coverage-meter"
       data-standing={chosen ?? "all"}
-      data-role={chosen === null ? undefined : standingRole(chosen)}
+      data-role={standings.find((s) => s.standing === chosen)?.role}
       min={0}
       max={ratio.of}
       value={ratio.n}
@@ -105,7 +107,7 @@ function Switch({ chosen }: Readonly<{ chosen: Chosen }>): ReactElement {
           <li key={standing}>
             <Link href={`#/coverage?standing=${standing}`}>
               <span aria-current={chosen === standing ? "true" : undefined}>
-                <StatusMark standing={standing} />
+                <StatusMark standing={standing} standings={standings} />
               </span>
             </Link>
           </li>
@@ -180,7 +182,7 @@ function PartLine({
           )}
         </div>
       </div>
-      <StackedStandingBar segments={row.segments} />
+      <StackedStandingBar segments={row.segments} standings={standings} />
     </li>
   );
 }
@@ -212,12 +214,13 @@ function Upstream({ view }: Readonly<{ view: CoverageData }>): ReactElement {
   return (
     <Collapsible.Root data-part="coverage-upstream">
       <Collapsible.Trigger className="gr-button gr-target">
-        {say("coverage.upstream", {
-          rulebook: set.rulebook,
-          version: set.version,
+        {say("part.labelled", {
+          label: say("coverage.upstream", {
+            rulebook: set.rulebook,
+            version: set.version,
+          }),
+          value: say("coverage.upstream.count", { count: set.rules.length }),
         })}
-        {": "}
-        {say("coverage.upstream.count", { count: set.rules.length })}
       </Collapsible.Trigger>
       <Collapsible.Panel>
         <ul>
@@ -325,13 +328,16 @@ export function CoverageRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={say("shell.data.failed", { file: region.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <Content data={region.value} chosen={chosen} part={part} />
       ) : null}

@@ -5,7 +5,7 @@
 // of its styles reach the host page: no stylesheet, no rule a host's own markup
 // takes, no token on the page's root.
 import { fixtureDocuments } from "../../core/test/rows.ts";
-import { http, HttpResponse } from "msw";
+import { answers } from "@gragas/contract/fixtures/answers";
 import { setupWorker } from "msw/browser";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
@@ -16,13 +16,9 @@ const src = `${location.origin}/hosted-built/bundle.json`;
 const sentinel = `${location.origin}/hosted-built/sentinel`;
 const worker = setupWorker(
   ...fixtureDocuments().map(({ file, text }) =>
-    http.get(`${new URL(".", src).href}${file}`, () =>
-      HttpResponse.text(text, {
-        headers: { "Content-Type": "application/json" },
-      }),
-    ),
+    answers(`${new URL(".", src).href}${file}`, { text }),
   ),
-  http.get(sentinel, () => new HttpResponse(null, { status: 204 })),
+  answers(sentinel, { status: 204 }),
 );
 const requests: Request[] = [];
 worker.events.on("request:start", ({ request }) => {
@@ -31,6 +27,7 @@ worker.events.on("request:start", ({ request }) => {
 
 beforeAll(async () => {
   await worker.start({
+    onUnhandledFrame: "error",
     quiet: true,
     serviceWorker: { url: "/mockServiceWorker.js" },
   });

@@ -4,6 +4,7 @@
 import axe from "axe-core";
 import { expect } from "vitest";
 import { ratio, weighed } from "./contrast.ts";
+import { misnamed } from "./names.ts";
 
 /** The rules that judge a whole page, which a view drawn alone is not. */
 const pageRules = [
@@ -12,11 +13,18 @@ const pageRules = [
   "page-has-heading-one",
 ] as const;
 
-async function run(of: "view" | "page"): Promise<axe.AxeResults> {
+async function run(
+  of: "view" | "page",
+  only?: Element,
+): Promise<axe.AxeResults> {
   return axe.run(
-    { include: [["body"]], exclude: [["[data-base-ui-focus-guard]"]] },
+    {
+      include: only ?? [["body"]],
+      exclude: [["[data-base-ui-focus-guard]"]],
+    },
     {
       elementRef: true,
+      ...(only && { runOnly: ["color-contrast"] }),
       rules: Object.fromEntries(
         of === "view" ? pageRules.map((id) => [id, { enabled: false }]) : [],
       ),
@@ -95,8 +103,9 @@ function say(element: Element, reason: unknown, found: string): void {
 export async function findings(
   of: "view" | "page",
   settled: Settled = () => false,
+  only?: Element,
 ): Promise<string[]> {
-  const results = await run(of);
+  const results = await run(of, only);
   const violated = new Set(results.violations.map((v) => v.id));
   const open: axe.Result[] = [];
   for (const result of results.incomplete) {
@@ -113,5 +122,15 @@ export async function findings(
     if (nodes.length > 0) open.push({ ...result, nodes });
   }
   explain(open);
-  return [...violated, ...open.map((r) => `${r.id} (incomplete)`)];
+  return [
+    ...violated,
+    ...open.map((r) => `${r.id} (incomplete)`),
+    ...misnamed(),
+  ];
+}
+
+/** The contrast findings on one element and what is in it, as it is drawn now:
+ * under a pointer or with focus, where the caller put one there. */
+export async function contrastOf(element: Element): Promise<string[]> {
+  return findings("view", () => false, element);
 }

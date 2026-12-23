@@ -1,14 +1,19 @@
-// What the data regions say. Plain functions of plain values: this
-// module imports nothing, so every screen words a state the same way.
-export const unreleasedMark = "Unreleased rulebook: not a published release.";
+// What the data regions say: the catalogue's frames, filled from plain values,
+// so every screen words a state the same way.
+import { createSay } from "./say.ts";
+import { catalogueLanguage } from "./defaults.ts";
+
+const say = createSay(catalogueLanguage);
+
+export const unreleasedMark = say("frame.unreleased");
 
 export function missingFrame(file: string): string {
-  const made = file === "rows.json" ? " `gragas explorer` makes it." : "";
-  return `${file} was not found. The explorer has nothing to show until it exists.${made}`;
+  const key = file === "rows.json" ? "frame.missing.rows" : "frame.missing";
+  return say(key, { file });
 }
 
 export function noRowsFrame(file: string): string {
-  return `${file} holds no rules.`;
+  return say("frame.no-rows", { file });
 }
 
 export function notReadyFrame(
@@ -16,25 +21,29 @@ export function notReadyFrame(
   documentVersion: string,
   readerVersion: string,
 ): string {
-  if (file === "rows.json") {
-    return `${file} was written by gragas ${documentVersion}, and this page is ${readerVersion}. Open the page that program writes.`;
-  }
-  return `${file} is contract ${documentVersion}, and this explorer reads ${readerVersion}. Use the explorer that matches the release.`;
+  const key = file === "rows.json" ? "frame.not-ready.rows" : "frame.not-ready";
+  return say(key, {
+    file,
+    written: documentVersion,
+    reader: readerVersion,
+  });
 }
 
 export function otherReleaseBanner(
   reportRelease: string,
   bundleRelease: string,
 ): string {
-  return `The report is from release ${reportRelease}; the rulebook is ${bundleRelease}.`;
+  return say("frame.other-release", {
+    report: reportRelease,
+    bundle: bundleRelease,
+  });
 }
 
-export const otherReleaseMark = "Not in this report's release.";
+export const otherReleaseMark = say("frame.other-release.mark");
 
 export function staleBanner(ageMs: number): string {
-  const minutes = Math.floor(ageMs / 60_000);
-  const age = minutes < 1 ? "under a minute" : `${String(minutes)} min`;
-  return `Showing data from ${age} ago: the last refresh failed.`;
+  const count = Math.floor(ageMs / 60_000);
+  return count < 1 ? say("frame.stale.now") : say("frame.stale", { count });
 }
 
-export const retryLabel = "Retry";
+export const retryLabel = say("frame.retry");

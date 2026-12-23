@@ -1,5 +1,7 @@
-// The rulebooks view's public entry: the page and the region,
-// which the shell's compose.ts is the one file to import.
+// The rulebooks view's public entry: the page, the manifest its route hands
+// the shell (arch.ports.13), and what an embed mounts.
+import { RulebooksPage, rulebooksSearchSchema } from "./rulebooks.tsx";
+
 export {
   RulebooksPage,
   rulebooksSearchSchema,
@@ -11,3 +13,7 @@ export {
   rulebooksView,
   type RulebooksView,
 } from "./model/selectors.ts";
+export const rulebooksManifest = {
+  search: rulebooksSearchSchema,
+  Page: RulebooksPage,
+} as const;

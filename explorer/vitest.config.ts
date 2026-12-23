@@ -1,3 +1,4 @@
+// Holds web.testing.2.
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -119,6 +120,8 @@ function browserProject(
   order: number,
   plugins: Plugin[],
   include: string[],
+  system: { colorScheme?: "dark"; hasTouch?: true } = {},
+  setup: string[] = [],
 ): TestProjectInlineConfiguration {
   return {
     extends: true,
@@ -133,8 +136,13 @@ function browserProject(
       name,
       include,
       testTimeout: 30_000,
-      // WebKit's limit on history writes, held in every engine.
-      setupFiles: ["./packages/core/test/history-limit.ts"],
+      // WebKit's limit on history writes, held in every engine, and a journey's
+      // console.
+      setupFiles: [
+        "./packages/core/test/history-limit.ts",
+        "./packages/standalone/test/console-guard.ts",
+        ...setup,
+      ],
       // Each test file runs in an iframe of one page per engine; files side
       // by side, and beside the node projects' own load, lose that iframe
       // under load ("Frame was detached", "Cannot find vitest-iframe").
@@ -145,7 +153,16 @@ function browserProject(
       browser: {
         enabled: true,
         headless: true,
-        provider: playwright(),
+        // One locale, zone and scale, so a failure's picture does not turn on
+        // the machine that took it (web.testing.4).
+        provider: playwright({
+          contextOptions: {
+            locale: "en-GB",
+            timezoneId: "UTC",
+            deviceScaleFactor: 1,
+            ...system,
+          },
+        }),
         // One instance per engine named in test/engines.ts, named by its
         // project(): the project and the engine (browser-chromium,
         // plugins-webkit), so a run picks them with --project.
@@ -192,14 +209,16 @@ export default defineConfig({
           testTimeout: 60_000,
         },
       },
-      // The browser/ folder, and the parts: each part's test and the
-      // catalogue test render through core/test's harness.
+      // The browser/ folder, core/test's browser tests (.tsx, which its node
+      // run leaves), and the parts: each part's test and the catalogue test
+      // render through core/test's harness.
       browserProject(
         "browser",
         1,
         [],
         [
           "browser/**/*.test.ts",
+          "packages/core/test/**/*.test.tsx",
           "packages/core/parts/**/*.test.tsx",
           "packages/core/views/**/*.test.tsx",
           "packages/standalone/test/**/*.test.tsx",
@@ -219,6 +238,28 @@ export default defineConfig({
           "packages/plugin-docs/test/**/*.test.tsx",
           "packages/plugin-portal/test/**/*.test.tsx",
         ],
+      ),
+      // Every journey again where the system asks for dark (web.testing.1).
+      browserProject(
+        "browser-dark",
+        3,
+        [],
+        ["packages/standalone/test/*journey.test.tsx"],
+        { colorScheme: "dark" },
+        ["./packages/standalone/test/dark-scheme.ts"],
+      ),
+      // Parts and views again under a finger, where a target is 44 by 44
+      // (web.layout.5).
+      browserProject(
+        "browser-touch",
+        4,
+        [],
+        [
+          "packages/core/parts/catalogue.test.tsx",
+          "packages/core/views/**/*.test.tsx",
+        ],
+        { hasTouch: true },
+        ["./packages/core/test/touch-pointer.ts"],
       ),
     ],
   },

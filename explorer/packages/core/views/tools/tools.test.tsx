@@ -6,7 +6,7 @@ import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { targetFloor, targetsBelowFloor } from "../../test/measure.ts";
+import { targetsBelowFloor } from "../../test/measure.ts";
 import * as stories from "./tools.stories.tsx";
 import { ToolsBody, type ToolsBodyProps } from "./tools.tsx";
 
@@ -22,7 +22,7 @@ const byName: Readonly<Record<string, ToolsBodyProps>> = {
   Error: stories.Error.args,
   Loading: stories.Loading.args,
   Phone390: stories.Phone390.args,
-  Ready: stories.Ready.args,
+  Default: stories.Default.args,
   Stale: stories.Stale.args,
 };
 
@@ -61,7 +61,7 @@ describe("the stories", () => {
         "Error",
         "Loading",
         "Phone390",
-        "Ready",
+        "Default",
         "Stale",
       ].sort(),
     );
@@ -74,7 +74,7 @@ describe("the stories", () => {
         if (name === "Phone390") rendered.container.style.width = "390px";
         await rendered.settled();
         expect(document.querySelector("h1")?.textContent).toBe("Tools");
-        expect(targetsBelowFloor(document.body, targetFloor.fine)).toEqual([]);
+        expect(targetsBelowFloor(document.body)).toEqual([]);
         expect(await violations()).toEqual([]);
       });
     }
@@ -83,7 +83,7 @@ describe("the stories", () => {
 
 describe("the ready page", () => {
   test("lists the fixture's tools and puts a dash with its reason where a value is missing", async () => {
-    const rendered = show(createElement(ToolsBody, argsOf("Ready")));
+    const rendered = show(createElement(ToolsBody, argsOf("Default")));
     await rendered.settled();
     const rows = document.querySelectorAll("[data-region='tools'] tbody tr");
     expect(rows.length).toBeGreaterThan(0);
@@ -92,7 +92,7 @@ describe("the ready page", () => {
   test("a grouping toggle hands the next query to the host", async () => {
     const onQuery = vi.fn();
     const rendered = show(
-      createElement(ToolsBody, { ...argsOf("Ready"), onQuery }),
+      createElement(ToolsBody, { ...argsOf("Default"), onQuery }),
     );
     await rendered.settled();
     const kind = [...document.querySelectorAll("button")].find(

@@ -2,7 +2,7 @@
   "$comment": "The plugin's declarations, beside vite's library build (ts.compiler.3). The plugin reads the element's sources, as the element reads core's, so they are emitted in bundler mode under dist/types; the plugin's own keep the import of @gragas/element, which a portal installs. The subset check compiles this file in memory.",
   "extends": "../../tsconfig.bundler.json",
   "compilerOptions": {
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": ["es2022", "dom", "dom.iterable"],
     "types": [],
     "jsx": "react-jsx",
     "noEmit": false,

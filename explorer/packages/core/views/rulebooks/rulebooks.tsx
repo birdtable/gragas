@@ -25,10 +25,12 @@ import {
   missingFrame,
   noRowsFrame,
   staleBanner,
+  catalogueLanguage,
 } from "../../messages/index.ts";
 import { hasRelease } from "../../selectors/release.ts";
 import {
   Banner,
+  Live,
   Dash,
   EmptyFrame,
   ErrorFrame,
@@ -53,7 +55,7 @@ const partsLine = (parts: readonly string[]): string =>
 
 export const rulebooksSearchSchema = z.strictObject({});
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 const format = createFormatter();
 
 export const states = [
@@ -102,9 +104,10 @@ function Imports({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
           {view.imports.map((imp) => (
             <li key={imp.rulebook}>
               <strong>{imp.rulebook}</strong>{" "}
-              {say("rulebooks.chain.pin", { version: imp.version })}
-              {". "}
-              {partsLine(imp.parts)}
+              {say("part.sentences", {
+                first: say("rulebooks.chain.pin", { version: imp.version }),
+                next: partsLine(imp.parts),
+              })}
               <span data-part="rulebooks-hash">
                 {say("rulebooks.imports.hash", { hash: imp.contentHash })}
               </span>
@@ -273,13 +276,16 @@ export function RulebooksRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={say("shell.data.failed", { file: region.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <InRulebookLanguage rows={region.value.rows}>
           <Content page={region.value} />

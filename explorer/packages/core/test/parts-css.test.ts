@@ -3,6 +3,7 @@
 // reduced motion honoured, a 44 px target where the pointer is coarse, and one
 // focus ring token, never removed without it. A part's folder has its closed
 // shape. Core imports no here view.
+// Holds part of web.accessibility.5 and web.layout.7.
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -42,6 +43,33 @@ const declared =
         .filter(([property, value]) => wrong(property, value))
         .map(([property, value]) => `${property}: ${value}`),
     );
+
+// web.layout.7: the full viewport height, as a length or a class.
+const fullHeight = (source: string): boolean =>
+  /(?<![\w.])100vh\b|(?<![\w-])(?:min-|max-)?h-(?:screen(?![\w-])|\[[^\]]*\dvh\b)/.test(
+    strip(source).replace(/(^|[^:"'`])\/\/.*$/gm, "$1"),
+  );
+
+// A fixed surface that holds nothing: it only paints over the page.
+const paintOnly = [".gr-sheet-backdrop", ".gr-dialog-backdrop"];
+// Each other one pads its content clear of every edge it can reach.
+const unclear: Check = (css) =>
+  rulesOf(css).flatMap(({ selectors, declarations }) => {
+    const fixed = declarations.some(
+      ([property, value]) => property === "position" && value === "fixed",
+    );
+    if (!fixed || selectors.every((s) => paintOnly.includes(s))) return [];
+    const fromTop = declarations.some(
+      ([property]) => property === "inset" || property === "inset-block-start",
+    );
+    const padding = declarations
+      .filter(([property]) => property.startsWith("padding"))
+      .map(([, value]) => value)
+      .join(" ");
+    return [...(fromTop ? ["top"] : []), "right", "bottom", "left"]
+      .filter((edge) => !padding.includes(`env(safe-area-inset-${edge})`))
+      .map((edge) => `${selectors.join(", ")}: ${edge}`);
+  });
 
 // web.tokens.4. A value that is not a step, and why it may stand.
 const allowed: Readonly<Record<string, string>> = {
@@ -227,6 +255,45 @@ describe("the parts' stylesheets", () => {
     expect(every.filter((f) => /\b100vh\b/.test(strip(read(f))))).toEqual([]);
   });
 
+  const drawn = [
+    ...sourceFiles(core, [".ts", ".tsx", ".html"]),
+    ...sourceFiles(`${core}../standalone/src`, [".ts", ".tsx"]),
+    ...["index.html", "embed.html"].map((page) =>
+      fileURLToPath(new URL(`../../standalone/${page}`, import.meta.url)),
+    ),
+  ].filter((f) => !f.includes("node_modules") && !f.endsWith(".test.tsx"));
+
+  it("never size by the full viewport height in a style or a class", () => {
+    expect(drawn.length).toBeGreaterThan(50);
+    expect(drawn.filter((f) => fullHeight(read(f)))).toEqual([]);
+  });
+
+  it.each([
+    '<div style={{ minHeight: "100vh" }} />',
+    '<div style="height: 100vh"></div>',
+    '<div className="h-screen" />',
+    '<div className="a min-h-screen" />',
+    '<div className="max-h-[calc(100vh-1rem)]" />',
+    '<div className="h-[50vh]" />',
+  ])("fails its height plant: %s", (source) => {
+    expect(fullHeight(source)).toBe(true);
+  });
+
+  it("passes the dynamic height and a name that holds the word", () => {
+    expect(fullHeight('"100dvh" "h-[100dvh]" "gr-h-screens"')).toBe(false);
+  });
+
+  it("hold each fixed surface clear of the safe-area insets", () => {
+    expect(every.flatMap((file) => unclear(read(file)))).toEqual([]);
+  });
+
+  it.each([
+    ".a { position: fixed; inset-block-end: 0; padding: 0; }",
+    ".a { position: fixed; inset: 0; padding: env(safe-area-inset-bottom); }",
+  ])("fails its inset plant: %s", (css) => {
+    expect(unclear(css)).not.toEqual([]);
+  });
+
   it("honour reduced motion and the coarse pointer in the shared sheet", () => {
     const base = strip(read(`${core}parts/base.css`));
     expect(base).toMatch(/prefers-reduced-motion:\s*reduce/);
@@ -277,5 +344,26 @@ describe("a standing's colour keeps its one meaning (web.tokens.20)", () => {
     '[data-role="green"], .x { color: var(--gr-standing-green); }',
   ])("fails its plant: %s", (css) => {
     expect(borrowed(css)).toHaveLength(1);
+  });
+});
+
+// web.accessibility.14, the press: a pressed control is under the pointer, so
+// with no style of its own for a press it keeps the colours hover measured
+// (parts/states-contrast.test.tsx).
+const pressed: Check = (css) =>
+  rulesOf(css).flatMap(({ selectors }) =>
+    selectors.filter((s) => /:active(?![\w-])/.test(s)),
+  );
+
+describe("a press adds no colour of its own (web.accessibility.14)", () => {
+  it("holds in every stylesheet", () => {
+    expect(every.flatMap((file) => pressed(read(file)))).toEqual([]);
+  });
+
+  it.each([
+    ".gr-button:active { color: inherit; }",
+    ".a, .b:active:hover { gap: 0; }",
+  ])("fails its plant: %s", (css) => {
+    expect(pressed(css)).toHaveLength(1);
   });
 });

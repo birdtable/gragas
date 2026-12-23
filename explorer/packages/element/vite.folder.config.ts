@@ -1,6 +1,7 @@
 // The element as one file a plain page can load: nothing is external, React
 // included, unlike the library build (vite.config.ts).
 import { defineConfig } from "vite";
+import { buildTarget } from "../../build-target.ts";
 import { folderNotices } from "./folder-notices.ts";
 import { noEffectCss } from "./vite.config.ts";
 
@@ -13,7 +14,7 @@ export default defineConfig({
   build: {
     outDir: "dist-folder",
     emptyOutDir: true,
-    target: "es2022",
+    target: buildTarget,
     lib: {
       entry: "src/folder.ts",
       formats: ["es"],

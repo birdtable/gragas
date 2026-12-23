@@ -48,7 +48,11 @@ func renderText(p page) string {
 		}
 	}
 	if p.cut && p.to < p.total {
-		fmt.Fprintf(&b, "next: %s\n", p.next(p.to))
+		if p.hook {
+			fmt.Fprintf(&b, "%d rules left out; next: %s\n", p.total-p.to, p.next(p.to))
+		} else {
+			fmt.Fprintf(&b, "next: %s\n", p.next(p.to))
+		}
 	}
 	return b.String()
 }

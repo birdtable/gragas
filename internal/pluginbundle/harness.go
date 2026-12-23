@@ -56,7 +56,7 @@ func judgeHarness(ref model.PluginRef, h plugin.Harness) error {
 	hook := h.Harness.Hook
 	places := []string{h.Harness.Folder, h.Harness.Index}
 	if hook != nil {
-		if err := hookLine(who, hook.Argv); err != nil {
+		if err := hookLine(who, hook.Event, hook.Argv); err != nil {
 			return err
 		}
 		places = append(places, hook.File)
@@ -81,11 +81,11 @@ func judgeHarness(ref model.PluginRef, h plugin.Harness) error {
 }
 
 // hookLine holds a hook's line to a saved query run by gragas.
-func hookLine(who string, argv []string) error {
+func hookLine(who, event string, argv []string) error {
 	if len(argv) < 2 || argv[0] != "gragas" || argv[1] != "query" {
 		return fmt.Errorf("%w: the hook of the harness plugin %s does not start with gragas query, and a hook runs a saved query and nothing else", port.ErrManifest, who)
 	}
-	return hookWords(who, argv[2:])
+	return hookWords(who, event, argv[2:])
 }
 
 // oneOverTheOther says that two paths below one root name the same file, or
@@ -102,39 +102,88 @@ func oneOverTheOther(a, b string) bool {
 }
 
 // hookWords is the closed form of a hook's words after gragas query: the saved
-// query, the file by its flag, each once, and the flags that only shape how the
-// answer is printed. A harness runs the line in a shell; the manifest's schema
-// holds the characters of a word, and this holds what the words say.
-func hookWords(who string, words []string) error {
-	queries, files, hooks := 0, 0, 0
+// query and the event's key of the file, each once, where the answer goes, and
+// the flags that only shape how it is printed. A harness runs the line in a
+// shell; the manifest's schema holds the characters of a word, and this holds
+// what the words say. A harness reads more than text from an answer's document,
+// a decision on the edit among it, so the one constant a plugin puts there is
+// its hook's event.
+func hookWords(who, event string, words []string) error {
+	queries, files, hooks, asJSON := 0, 0, 0, false
+	// answer is the key of --answer-at, and keys those of --answer-with.
+	answer, keys := "", []string{}
 	for i := 0; i < len(words); i++ {
 		next := ""
 		if i+1 < len(words) {
 			next = words[i+1]
 		}
+		key, value, _ := strings.Cut(next, "=")
 		switch word := words[i]; {
 		case word == "{query}":
 			queries++
-		case word == "--file" && next == "{file}":
+		case word == "--file-at" && eventKey(next):
 			files, i = files+1, i+1
+		case word == "--answer-at" && eventKey(next) && answer == "":
+			answer, i = next, i+1
+		case word == "--answer-with" && eventKey(key) && value == event:
+			keys, i = append(keys, key), i+1
 		case word == "--hook":
 			hooks++
 		case word == "--json":
+			asJSON = true
 		case word == "--size-guard" && sizeGuard(next):
 			i++
 		default:
-			return fmt.Errorf("%w: the hook of the harness plugin %s says %s, and after gragas query it takes only {query}, --file {file}, --hook, --json and --size-guard N, a number from 1 to 2147483647", port.ErrManifest, who, plugin.Shown(word))
+			return fmt.Errorf("%w: the hook of the harness plugin %s says %s, and after gragas query it takes only {query}, --file-at <key>, --answer-at <key> once, --answer-with <key>=<event> with the hook's own event, --hook, --json and --size-guard N, a number from 1 to 2147483647; a key is 1 to 8 names of letters, digits, _ and -, joined by dots, and does not start with -", port.ErrManifest, who, plugin.Shown(word))
 		}
 	}
 	for _, mark := range []struct {
 		word string
 		n    int
-	}{{"{query}", queries}, {"--file {file}", files}, {"--hook", hooks}} {
+	}{{"{query}", queries}, {"--file-at <key>", files}, {"--hook", hooks}} {
 		if mark.n != 1 {
 			return fmt.Errorf("%w: the hook of the harness plugin %s names %s %d times, and it stands there once", port.ErrManifest, who, mark.word, mark.n)
 		}
 	}
+	return hookAnswer(who, answer, keys, asJSON)
+}
+
+// hookAnswer refuses the words of an answer's document that no document can
+// hold: a constant with no place for the answer, a document inside --json's, and
+// two values at one key or one inside another.
+func hookAnswer(who, answer string, keys []string, asJSON bool) error {
+	switch {
+	case answer == "" && len(keys) > 0:
+		return fmt.Errorf("%w: the hook of the harness plugin %s says --answer-with without --answer-at", port.ErrManifest, who)
+	case answer != "" && asJSON:
+		return fmt.Errorf("%w: the hook of the harness plugin %s says --answer-at and --json, and it prints one document", port.ErrManifest, who)
+	}
+	taken := []string{answer}
+	for _, key := range keys {
+		for _, other := range taken {
+			if key == other || strings.HasPrefix(key, other+".") || strings.HasPrefix(other, key+".") {
+				return fmt.Errorf("%w: the hook of the harness plugin %s puts two values at one key, %s and %s", port.ErrManifest, who, plugin.Shown(other), plugin.Shown(key))
+			}
+		}
+		taken = append(taken, key)
+	}
 	return nil
+}
+
+// eventKey says that s is member names joined by dots, 1 to 8, each 1 to 64 of
+// the letters, the digits, _ and -. It is no JSON pointer: a shell on Windows
+// rewrites a word that starts with / into a path.
+func eventKey(s string) bool {
+	names := strings.Split(s, ".")
+	if len(names) > 8 || strings.HasPrefix(s, "-") {
+		return false
+	}
+	for _, name := range names {
+		if name == "" || len(name) > 64 || strings.Trim(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // sizeGuard says that s is a size guard query takes on every system: digits

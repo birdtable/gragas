@@ -1,5 +1,5 @@
 // The iframe in a host page (S38): the sample host page on
-// one origin, the iframe output on another, the fixture bundle served beside
+// one origin, the iframe output on another, the fixture release served beside
 // the explorer as a host would. The host receives a ready message and height
 // messages from the frame only, the frame grows to fit, focus and title follow
 // a route change inside it, the eleven rulebook views open in embed mode with

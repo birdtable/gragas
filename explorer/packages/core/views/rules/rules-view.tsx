@@ -4,6 +4,7 @@
 // the standalone packaging, an embed with host-held filters and a story render
 // the same component with no provider. The filters live in the address, never
 // here: a change goes out through `onFilters`.
+import { standings } from "@gragas/tokens";
 import { Input } from "@base-ui/react/input";
 import { Select } from "@base-ui/react/select";
 import type { ReactElement, ReactNode } from "react";
@@ -15,7 +16,7 @@ import {
   notReadyFrame,
   staleBanner,
 } from "../../messages/index.ts";
-import { Banner } from "../../parts/banner/banner.tsx";
+import { Banner, Live } from "../../parts/banner/banner.tsx";
 import { Dash } from "../../parts/dash/dash.tsx";
 import { ServerText } from "../../parts/server-text/server-text.tsx";
 import { usePortalHome } from "../../parts/portal-home.ts";
@@ -222,7 +223,11 @@ function rowOf(
 ): Row {
   const link = <a href={ruleHref(rule.id)}>{rule.id}</a>;
   const standing = (
-    <StandingMarks standing={rule.standing} marks={rule.marks} />
+    <StandingMarks
+      standing={rule.standing}
+      standings={standings}
+      marks={rule.marks}
+    />
   );
   const owner =
     rule.owners.length === 0 ? (
@@ -379,6 +384,11 @@ export function RulesView({
     <div data-part="rules-view" data-state={region.state}>
       <h1>{say("shell.view.rules")}</h1>
       <p className="gr-rules-question">{say("rules.question")}</p>
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {body(region, filters, onFilters, onBack, onRetry, ruleHref)}
     </div>
   );
@@ -412,21 +422,13 @@ function body(
       return <ErrorFrame message={failure(region.cause)} onRetry={onRetry} />;
     case "disconnected":
       return (
-        <ErrorFrame message={say("rules.disconnected")} onRetry={onRetry} />
+        <ErrorFrame
+          message={say("rules.disconnected")}
+          lastTried={region.at}
+          onRetry={onRetry}
+        />
       );
     case "stale":
-      return (
-        <>
-          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-          <Loaded
-            rows={region.value}
-            filters={filters}
-            onFilters={onFilters}
-            onBack={onBack}
-            ruleHref={ruleHref}
-          />
-        </>
-      );
     case "ready":
       return (
         <Loaded

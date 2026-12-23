@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,12 +69,7 @@ func TestAProjectsExplorerIsMadeFromThePinnedRelease(t *testing.T) {
 
 	names := filepath.Join(t.TempDir(), "names")
 	writeIn(t, filepath.Dir(names), "names", listedName+"\n")
-	w := world(t, nil, cfg)
-	t.Cleanup(func() {
-		if err := w.Store.(io.Closer).Close(); err != nil {
-			t.Errorf("close the store: %v", err)
-		}
-	})
+	w := testWorld(t, nil, cfg)
 	host, _ := w.Tree.(*hostfs.Tree)
 	git, err := gitFor(cfg, host, "run-1")
 	if err != nil {
