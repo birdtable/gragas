@@ -50,7 +50,7 @@ export function Link({
           event.metaKey ||
           event.shiftKey ||
           event.altKey;
-        if (!elsewhere && !event.defaultPrevented) {
+        if (!elsewhere) {
           onFollow?.(event.currentTarget, focusAfter(event));
         }
       }}
