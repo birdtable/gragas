@@ -506,7 +506,11 @@ func TestNoHeldRunIsMadeAfterARunThatMayHaveLeftAProcess(t *testing.T) {
 			errors.Join(proc.Ended{Why: proc.WhyCap}, errors.New("made up")))},
 		"a refusal with an end beside it": {"lint-b", inError, ended("lint-b", proc.Result{},
 			errors.Join(proc.ErrRefused, proc.Ended{Why: proc.WhyCancelled}))},
-		"a contained run refused":    {"lint-b", inError, contained},
+		"a contained run refused": {"lint-b", inError, contained},
+		"a contained run whose start failed": {"lint-b", inError, func(t *testing.T, _ port.StepRunner, tl *tool.Tool, _ plugin.Scope) {
+			t.Helper()
+			tool.Keep(tl, "lint-b", proc.Limits{Contained: true}, proc.Result{}, failedStart())
+		}},
 		"a run the caller cancelled": {"lint-b", inError, cancelled},
 		// A real run each. Whether its group was seen empty is the system's to
 		// say, so the row holds no more than that it is named.
@@ -548,6 +552,12 @@ func TestAHeldRunIsMadeAfterARunThatLeftNothing(t *testing.T) {
 			t.Helper()
 			if _, err := tool.OutcomeOf(tl, t.Context(), "lint-b", 0, proc.Result{}, fmt.Errorf("made up: %w", proc.ErrRefused)); err == nil {
 				t.Error("a refused run has no error")
+			}
+		},
+		"a start that failed": func(t *testing.T, tl *tool.Tool, _ plugin.Scope) {
+			t.Helper()
+			if _, err := tool.OutcomeOf(tl, t.Context(), "lint-b", 0, proc.Result{Code: -1}, failedStart()); err == nil {
+				t.Error("a start that failed has no error")
 			}
 		},
 		"a program that is gone": func(t *testing.T, tl *tool.Tool, _ plugin.Scope) {

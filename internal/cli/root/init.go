@@ -198,7 +198,7 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	if !ok {
 		return 1
 	}
-	world, ok := s.withGit()
+	world, ok := s.withGit("say who made the rulebook")
 	if !ok {
 		return exit.NotReady
 	}
@@ -347,9 +347,9 @@ func (s *session) initUsage(cmd *cobra.Command, what, name string, extra ...stri
 const dryRun = "dry-run"
 
 // withGit is the world of this run with the History port made from the git the
-// settings name. When they name none, the run has ended not ready and ok is
-// false.
-func (s *session) withGit() (world port.Ports, ok bool) {
+// settings name, which the run needs to do what to says. When they name none, the run has
+// ended not ready and ok is false.
+func (s *session) withGit(to string) (world port.Ports, ok bool) {
 	world = s.p.World
 	run := s.rec.id()
 	if run == "" {
@@ -358,7 +358,7 @@ func (s *session) withGit() (world port.Ports, ok bool) {
 	h, err := s.p.History(run)
 	switch {
 	case errors.Is(err, ErrNoGit):
-		s.end(ending{word: model.NotReady, what: "init needs git to say who made the rulebook: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"})
+		s.end(ending{word: model.NotReady, what: "init needs git to " + to + ": set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"})
 		return world, false
 	case err != nil:
 		s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})

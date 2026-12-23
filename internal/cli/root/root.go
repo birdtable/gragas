@@ -151,7 +151,7 @@ type session struct {
 	unsaid model.Word
 	// unwritten is that the run ended before it could write
 	unwritten bool
-	// saidUnhidden is whether the run has said its names list hides nothing.
+	// saidUnhidden is whether the run has said what its names list does not hide.
 	saidUnhidden bool
 	// data is the answer's data under --json, set by the command.
 	data any

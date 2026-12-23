@@ -156,6 +156,17 @@ function Facet({
         <Select.Trigger
           className="gr-facet-trigger gr-target"
           aria-labelledby={`gr-facet-${name}`}
+          // The open list takes the focus a frame later. Base UI would send an
+          // arrow that comes before it to the first or last option: drop it.
+          onKeyDown={(event) => {
+            if (
+              event.currentTarget.getAttribute("aria-expanded") === "true" &&
+              (event.key === "ArrowDown" || event.key === "ArrowUp")
+            ) {
+              event.preventDefault();
+              event.preventBaseUIHandler();
+            }
+          }}
         >
           <Select.Value />
         </Select.Trigger>

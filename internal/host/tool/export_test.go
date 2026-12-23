@@ -210,3 +210,6 @@ func LocateGrant(t *Tool, ctx context.Context, root model.Root, m plugin.Tool, i
 // RunFix is the fix of a version run of the program at path with argv that
 // exited non-zero, for the dialect d.
 func RunFix(d shell.Dialect, path string, argv []string) string { return runFix(d, path, argv) }
+
+// ChildLine is childLine, for its row.
+func ChildLine(stderr []byte) string { return childLine(stderr) }

@@ -45,12 +45,14 @@ func refusedBundle(t *testing.T, contract, format string) *release.Refused {
 func TestARefusedBundlesWordIsMaskedBeforeItIsCutOrEscaped(t *testing.T) {
 	t.Parallel()
 	const version, format = `"` + model.ContractVersion + `"`, `1`
-	pad := strings.Repeat("a", 75)
-	long := `"` + pad + ` zorbquux"`
+	pad := strings.Repeat("a", 71)
+	// each long word is over the cut as it was read, and within it masked
+	long := `"` + strings.Repeat("a", 73) + ` zorbquux"`
+	repr := `"` + pad + ` zorbquux"`
 	login := `"https://bob:` + strings.Repeat("q", 90) + `@example.com/x"`
 	for name, c := range map[string]struct{ contract, format, says, not string }{
-		"a contract's name across the cut": {long, format, pad + " <nam...", "zorb"},
-		"a format's name across the cut":   {version, long, pad + " <na...", "zorb"},
+		"a contract's name across the cut": {long, format, pad + `aa <name>"`, "zorb"},
+		"a format's name across the cut":   {version, repr, pad + " <name>'", "zorb"},
 		"a contract's login past the cut":  {login, format, `"<login>"`, "qqq"},
 		"a format's login past the cut":    {version, login, "'<login>'", "qqq"},
 		"a format behind an escape":        {version, `"x\tzorbquux"`, `'x\t<name>'`, "zorb"},
@@ -66,14 +68,15 @@ func TestARefusedBundlesWordIsMaskedBeforeItIsCutOrEscaped(t *testing.T) {
 }
 
 // TestALongWordOfABundleIsSaidCut: a refusal says an ordinary long word
-// cut at its eightieth byte, and Masked with nothing to mask says the same.
+// cut between two words within eighty bytes, and Masked with nothing to mask says the same.
 func TestALongWordOfABundleIsSaidCut(t *testing.T) {
 	t.Parallel()
 	const version = `"` + model.ContractVersion + `"`
-	word := `"` + strings.Repeat("a", 100) + `"`
+	word := `"` + strings.Repeat("aaaa ", 20) + `"`
+	said := strings.Repeat("aaaa ", 15) + "aaaa..."
 	for name, c := range map[string]struct{ contract, format, says string }{
-		"a contract": {word, `1`, `contract "` + strings.Repeat("a", 80) + `..." is not`},
-		"a format":   {version, word, "format '" + strings.Repeat("a", 79) + "... is not"},
+		"a contract": {word, `1`, `contract "` + said + `" is not`},
+		"a format":   {version, word, "format '" + said + " is not"},
 	} {
 		r := refusedBundle(t, c.contract, c.format)
 		if !strings.Contains(r.Msg, c.says) {

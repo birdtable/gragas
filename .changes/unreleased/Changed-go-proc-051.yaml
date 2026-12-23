@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+  gragas uses go-proc v0.51.0.
+  Every cell of a proof is run once more, as a case can end differently on Linux and macOS.
+  Consumer action: in a rulebook's repository run `gragas prove --apply` once after the upgrade.
+time: 2026-12-23T17:15:00Z

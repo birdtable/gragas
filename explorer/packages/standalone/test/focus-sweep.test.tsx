@@ -316,8 +316,9 @@ const journeys: Readonly<Record<View, (narrow: boolean) => Promise<void>>> = {
     const choose = async (keys: string, to: RegExp | string): Promise<void> => {
       facet()?.focus();
       await userEvent.keyboard("{Enter}");
-      // The list draws before it takes the focus, and a key sent between goes to
-      // the trigger: wait for the focus on the chosen option.
+      // The list draws before the chosen option takes the focus. A key sent
+      // between goes to the trigger or to the list itself, where ArrowUp takes
+      // the last option: wait for the focus on the chosen one.
       await focused(one("[role='option'][aria-selected='true']"));
       await userEvent.keyboard(keys);
       await arrive({ to });

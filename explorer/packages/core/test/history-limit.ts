@@ -4,7 +4,8 @@
 // Chromium does not, and a pull request runs no WebKit. So in both engines a
 // test has room for roomPerTest writes and the next one is refused, however
 // full the window is, and the test is red even where the product catches the
-// refusal. In WebKit alone, a file waits before it loads, and before each
+// refusal; one caught as a file loads or in its first beforeAll reddens the
+// file's first test. In WebKit alone, a file waits before it loads, and before each
 // test, until the window has that room, so the files of one run, which share
 // the page, stay under the limit together: what a file writes as it loads and
 // in beforeAll, and what a test and the hooks after it write, each follow such
@@ -49,19 +50,26 @@ async function room(): Promise<void> {
 
 /** The writes since the last wait's place: the file's load or a test's start. */
 let wrote = 0;
+/** A write was refused and no test has failed for it yet. */
+let unreported = false;
 const tooMany = (): string =>
-  `a test has room for ${String(roomPerTest)} history writes, and this one made more: split the test, or raise roomPerTest (history-limit.ts)`;
+  `a test, or a file before its first test, has room for ${String(roomPerTest)} history writes, and more were made: split it, or raise roomPerTest (history-limit.ts)`;
+
+function report(): void {
+  if (!unreported) return;
+  unreported = false;
+  throw new Error(tooMany());
+}
 
 await room();
 
 beforeEach(async () => {
+  report();
   await room();
   wrote = 0;
 });
 
-afterEach(() => {
-  if (wrote > roomPerTest) throw new Error(tooMany());
-});
+afterEach(report);
 
 for (const kind of ["pushState", "replaceState"] as const) {
   const write = History.prototype[kind];
@@ -71,6 +79,7 @@ for (const kind of ["pushState", "replaceState"] as const) {
   ): void {
     wrote += 1;
     if (wrote > roomPerTest) {
+      unreported = true;
       throw new DOMException(tooMany(), "SecurityError");
     }
     if (limited) {

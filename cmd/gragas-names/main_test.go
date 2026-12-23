@@ -125,6 +125,9 @@ type machine struct {
 	// settingsFiles is more settings files the read answers by path: one
 	// planted where a variable points, away from the owner's.
 	settingsFiles map[string]string
+	// closes lets go of the repository; it is handed what the run said so far.
+	// nil is a close that does not fail.
+	closes func(said string) error
 }
 
 // listed is the one list, at listPath, holding text.
@@ -148,6 +151,7 @@ func (m machine) run(t *testing.T) (code int, out, errs string) {
 	if account == nil {
 		account = func() (string, error) { return home(), nil }
 	}
+	var o, e bytes.Buffer
 	env := Env{
 		AccountHome: account,
 		Getenv: func(k string) string {
@@ -173,10 +177,14 @@ func (m machine) run(t *testing.T) (code int, out, errs string) {
 		World: func(config.Config) (port.Ports, func() error) {
 			p := w.Ports()
 			p.Schema = jsonschema.Embedded(assets.New(), "format/schema")
-			return p, func() error { return nil }
+			return p, func() error {
+				if m.closes == nil {
+					return nil
+				}
+				return m.closes(o.String() + e.String())
+			}
 		},
 	}
-	var o, e bytes.Buffer
 	args := m.args
 	if args == nil {
 		args = []string{"-C", repo}
@@ -250,6 +258,83 @@ func TestACleanRulebookWithAListPassesAndSaysWhatItRead(t *testing.T) {
 	code, out, errs := machine{settings: keyed(), lists: listed(hashOf(standIn()) + "\n")}.run(t)
 	if code != exit.Done || !strings.HasPrefix(out, "names: ") || !strings.Contains(out, " rules read, no line and no path holds a listed name") {
 		t.Fatalf("control: exit %d, out %q, err %q", code, out, errs)
+	}
+}
+
+// TestALineThatMayNotFindItsNameIsWarnedOfByItsNumber: the run says on stderr
+// what gragas says of such a line, word for word as the list's own reader words
+// it, and nothing of the line; the exit code and stdout are those of the same
+// list without the sign.
+func TestALineThatMayNotFindItsNameIsWarnedOfByItsNumber(t *testing.T) {
+	t.Parallel()
+	const other = "zorb" // the made-up word of the line that is warned of
+	planted := replaced(t, fixture(t), "sources.yaml", "A standard of errors", "A standard of "+standIn())
+	for name, c := range map[string]struct {
+		line  string
+		files map[string]string
+		code  int
+	}{
+		"a tab, and nothing found":          {other + "\tquux", nil, exit.Done},
+		"a sign unseen, and nothing found":  {other + "\u200bquux", nil, exit.Done},
+		"a tab, and another line's finding": {other + "\tquux", planted, exit.Failed},
+		"a sign unseen, and no rulebook":    {other + "\u200bquux", map[string]string{"README.md": "# a repository\n"}, exit.NotReady},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			list := "# made up\n" + hashOf(standIn()) + "\n" + c.line + "\n"
+			names, err := format.ParseNames([]byte(list))
+			if err != nil || len(names.Unsure()) != 1 {
+				t.Fatalf("control: the list warns of %q, %v; want its one line", names.Unsure(), err)
+			}
+			plain := machine{settings: keyed(), lists: listed(strings.ReplaceAll(list, c.line, other+" quux")), files: c.files}
+			code, wantOut, wantErrs := plain.run(t)
+			if code != c.code || strings.Contains(wantErrs, "warning") {
+				t.Fatalf("control: with a plain space: exit %d, err %q; want %d and no warning", code, wantErrs, c.code)
+			}
+			code, out, errs := machine{settings: keyed(), lists: listed(list), files: c.files}.run(t)
+			if want := "gragas-names: warning: " + names.Unsure()[0] + "\n" + wantErrs; code != c.code || out != wantOut || errs != want {
+				t.Errorf("exit %d, out %q, err %q; want %d, %q, %q", code, out, errs, c.code, wantOut, want)
+			}
+			if !strings.Contains(errs, "line 3 of the names file") || strings.Contains(out+errs, other) {
+				t.Errorf("err %q: want the line's number and nothing of the line", errs)
+			}
+			saysNoName(t, out, errs)
+		})
+	}
+}
+
+// TestAWarningIsSaidOnceTheRepositoryIsLetGoOf: nothing is said while the
+// repository is held, and a close that fails keeps no warning back.
+//
+// Risk: a run that waits on its output holds the repository, or a warning is
+// lost with the close.
+func TestAWarningIsSaidOnceTheRepositoryIsLetGoOf(t *testing.T) {
+	t.Parallel()
+	list := listed(hashOf(standIn()) + "\nzorb\tquux\n")
+	for name, c := range map[string]struct {
+		err  error
+		code int
+		ends string
+	}{
+		"let go of": {nil, exit.Done, ""},
+		"not":       {errors.New("still held"), exit.Failed, "gragas-names: the repository could not be let go of: still held\n"},
+	} {
+		closed := 0
+		_, _, errs := machine{settings: keyed(), lists: list}.run(t)
+		code, _, got := machine{settings: keyed(), lists: list, closes: func(said string) error {
+			closed++
+			if said != "" {
+				t.Errorf("%s: %q is said while the repository is held", name, said)
+			}
+			return c.err
+		}}.run(t)
+		if c.err != nil {
+			warning, _, _ := strings.Cut(errs, "\n")
+			errs = warning + "\n" + c.ends
+		}
+		if closed != 1 || code != c.code || got != errs || !strings.HasPrefix(got, "gragas-names: warning: line 2 of the names file") {
+			t.Errorf("%s: closed %d times, exit %d, err %q; want once, %d, %q", name, closed, code, got, c.code, errs)
+		}
 	}
 }
 

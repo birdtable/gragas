@@ -132,6 +132,40 @@ func TestAListThatHidesNothingIsSaid(t *testing.T) {
 	}
 }
 
+// TestAListLineWithAnUnseenSignIsWarnedOfOnce: each line of the names list with
+// a tab, or a space or sign that does not show, is said once on standard error
+// by its number, under --json too, and nothing of it is said; the run ends as
+// it would. A plain list is warned of by nothing.
+//
+// Risk: such a line finds nothing and nobody is told, or the warning tells
+// the name.
+func TestAListLineWithAnUnseenSignIsWarnedOfOnce(t *testing.T) {
+	t.Parallel()
+	for list, want := range map[string][]string{
+		endingsList:                       nil,
+		"plain\n\tzorb\nquux\t\nzo\trb\n": {"line 2 of", "line 3 of", "line 4 of"},
+		"zo\u00a0rb\nplain\nqu\u200bux\n": {"line 1 of", "line 3 of"},
+	} {
+		for _, json := range []bool{false, true} {
+			j := newJournal(t, nil, "check")
+			j.sc.out.SeedOutside(namesAt(), list)
+			j.p.Config.NamesFile = namesAt()
+			s := &session{p: j.p, json: json, running: &cobra.Command{Use: "gragas"}}
+			code := s.end(ending{word: model.Done, what: "read"})
+			s.end(ending{word: model.Done, what: "read"})
+			said := strings.Join(j.sc.diag.Said, "\n")
+			if code != codeOf(model.Done) || strings.Count(said, "of the names file holds") != len(want) || strings.Count(said, ` write its escape, \uXXXX`) != len(want) || strings.Contains(said, "zo") || strings.Contains(said, "ux") {
+				t.Errorf("list %q, json %v: exit %d, said %q; want %q, each once", list, json, code, j.sc.diag.Said, want)
+			}
+			for _, w := range want {
+				if strings.Count(said, w) != 1 {
+					t.Errorf("list %q, json %v: %q is not said once: %q", list, json, w, j.sc.diag.Said)
+				}
+			}
+		}
+	}
+}
+
 // TestAPresetReportHidesAListedName: what preset --check draws of a file that
 // differs, its first differing line with it, is a report, and each listed name
 // in it is hidden.

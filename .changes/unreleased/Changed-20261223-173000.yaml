@@ -1,0 +1,3 @@
+kind: Changed
+body: "The request that asks a plugin for a config's entries may be 256 KiB; it was 64 KiB. For a larger one `gragas check` says that those entries were not checked."
+time: 2026-12-23T17:30:00.000000000Z

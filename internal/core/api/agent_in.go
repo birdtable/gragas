@@ -197,10 +197,10 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 // one the names list would change. Another error is as it is.
 func saidRefused(err error, say func(string) string) error {
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
-		return &apply.RefusedError{Reason: saidSentence(r.Reason, say), Hint: r.Hint}
+		return &apply.RefusedError{Reason: saidSentence(r.Reason, say), Hint: r.Hint, Advice: r.Advice}
 	}
 	if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
-		return &apply.NotReadyError{Reason: saidSentence(r.Reason, say), Hint: r.Hint}
+		return &apply.NotReadyError{Reason: saidSentence(r.Reason, say), Hint: r.Hint, Advice: r.Advice}
 	}
 	return err
 }

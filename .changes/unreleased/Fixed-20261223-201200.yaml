@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas init --agents` failed in every project with \"the settings name no git\", and `gragas check` did not hold a project's agent files to what the release renders. Both now read the tracked files through git."
+time: 2026-12-23T20:12:00.000000000Z

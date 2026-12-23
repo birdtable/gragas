@@ -80,10 +80,10 @@ func TestInitsLineToApplyIsNotGivenWithAListedName(t *testing.T) {
 
 // TestInitsRefusalOfAReleaseHidesAListedName: a release init refuses is said
 // with its rulebook masked where the list holds that name as a word of its own,
-// and init's help stands where the advice named it.
+// in the advice too, which keeps its other words.
 //
-// Risk: a refusal says the rulebook an anchored line of the list holds. Planted:
-// ^ and $ of a list line read as the text's two ends.
+// Risk: a refusal says the rulebook an anchored line of the list holds, or its
+// way on is lost with the name.
 func TestInitsRefusalOfAReleaseHidesAListedName(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -108,13 +108,9 @@ func TestInitsRefusalOfAReleaseHidesAListedName(t *testing.T) {
 				}
 				code := j.run()
 				said := j.told() + sayOf(j)
-				next := c.next
-				if l.book != "demo" {
-					next = "gragas init --help"
-				}
-				for _, want := range []string{c.says, next} {
-					if want = strings.ReplaceAll(want, "%s", l.book); code != codeOf(model.Refused) || !strings.Contains(said, want) {
-						t.Errorf("exit %d, does not say %q\n%s", code, want, said)
+				for _, want := range []string{c.says, c.next} {
+					if want = strings.ReplaceAll(want, "%s", l.book); code != codeOf(model.Refused) || !strings.Contains(said, want) || strings.Contains(said, "--help") {
+						t.Errorf("exit %d, does not say %q, or gives the help\n%s", code, want, said)
 					}
 				}
 				if l.book != "demo" && strings.Contains(strings.ReplaceAll(said, lineFrom, ""), "demo") {

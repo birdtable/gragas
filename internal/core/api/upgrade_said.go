@@ -138,10 +138,10 @@ func saidStop(owned port.Owned, namesFile string, names *format.Names, err error
 		return &out
 	}
 	if ref, ok := errors.AsType[*apply.RefusedError](err); ok {
-		return &apply.RefusedError{Reason: word(ref.Reason), Hint: word(ref.Hint)}
+		return &apply.RefusedError{Reason: word(ref.Reason), Hint: word(ref.Hint), Advice: ref.Advice}
 	}
 	if nr, ok := errors.AsType[*apply.NotReadyError](err); ok {
-		return &apply.NotReadyError{Reason: word(nr.Reason), Hint: word(nr.Hint)}
+		return &apply.NotReadyError{Reason: word(nr.Reason), Hint: word(nr.Hint), Advice: nr.Advice}
 	}
 	return fetchSaid(owned, namesFile, err)
 }

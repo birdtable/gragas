@@ -290,10 +290,6 @@ func entryOf(e gitrun.Entry) (entry, error) {
 	return entry{path: e.Path, oid: oid, size: e.Size, exec: e.Exec, link: e.Link, gitlink: e.Submodule}, nil
 }
 
-// clip is at most 40 bytes of b, for an error.
-func clip(b []byte) string {
-	if len(b) > 40 {
-		b = b[:40]
-	}
-	return string(b)
-}
+// clip is b for an error: its words within 80 bytes, and "..." where one is
+// left out.
+func clip(b []byte) string { return model.CutWords(string(b), 80, "...") }

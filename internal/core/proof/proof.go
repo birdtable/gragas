@@ -233,10 +233,10 @@ func reduce(results []model.Truth) model.Truth {
 
 // clip is s cut for a message, so a hostile grid cannot make an error long.
 func clip(s string) string {
-	const most = 40
+	const most = 80
 	s = strings.ToValidUTF8(s, "?")
 	if runes := []rune(s); len(runes) > most {
-		return string(runes[:most]) + "..."
+		return model.CutWords(s, len(string(runes[:most])), "...")
 	}
 	return s
 }

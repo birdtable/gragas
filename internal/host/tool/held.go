@@ -301,11 +301,7 @@ func childLine(stderr []byte) string {
 	if s == "" {
 		return "it said nothing"
 	}
-	const most = 400
-	if len(s) > most {
-		s = s[:most] + "…"
-	}
-	return hosttrust.Quote(s)
+	return hosttrust.Quote(model.CutWords(s, 400, "…"))
 }
 
 // noBlock is a held run this machine could not set the block for:

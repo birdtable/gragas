@@ -84,6 +84,17 @@ func UnusedNames(owned port.Owned, namesFile string) string {
 	return notice
 }
 
+// UnsureNames is the warning of each line of the names list that holds a tab,
+// or a space or sign that does not show, by its number and with nothing of the
+// line. A list that cannot be read is MaskWords's error.
+func UnsureNames(owned port.Owned, namesFile string) []string {
+	names, _, err := readBookNames(owned, namesFile)
+	if err != nil {
+		return nil
+	}
+	return names.Unsure()
+}
+
 // Unshown stands for a line of standard error where the list that would hide
 // its names cannot be read; it names the setting and never its value.
 const Unshown = "not shown: the names list of GRAGAS_NAMES_FILE cannot be read"

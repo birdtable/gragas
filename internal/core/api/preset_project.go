@@ -91,14 +91,14 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 const presetLine = "gragas preset"
 
 // presetStop is err as a run that has no plan yet ends on it: what a plan
-// ends refused or not ready on is a stop with that word. The hint of a refusal
-// is advice, and of what is not ready a line to type.
+// ends refused or not ready on is a stop with that word, its hint advice where
+// the error says so.
 func presetStop(err error) error {
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
-		return &model.PresetStop{Word: model.Refused, Why: r.Reason, Next: r.Hint, Advice: true}
+		return &model.PresetStop{Word: model.Refused, Why: r.Reason, Next: r.Hint, Advice: r.Advice}
 	}
 	if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
-		return &model.PresetStop{Word: model.NotReady, Why: r.Reason, Next: r.Hint}
+		return &model.PresetStop{Word: model.NotReady, Why: r.Reason, Next: r.Hint, Advice: r.Advice}
 	}
 	return err
 }
@@ -113,6 +113,9 @@ func presetRefused(err error) (*Change, *model.Refusal, error) {
 	r, nerr := model.NewRefusal(stop.Word, stop.Why, nil, stop.Next)
 	if nerr != nil {
 		return nil, nil, fmt.Errorf("make the refusal: %w", nerr)
+	}
+	if stop.Advice {
+		r = r.AsAdvice()
 	}
 	return nil, &r, nil
 }

@@ -4,8 +4,8 @@
 // go out through onFilters; and the count line reads the selector's own count.
 import axe from "axe-core";
 import { createElement } from "react";
-import { userEvent } from "vitest/browser";
-import { afterEach, describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import { filterRules, rulesOf } from "./model/selectors.ts";
@@ -51,6 +51,31 @@ function framed(props: RulesViewProps, width: number): Rendered {
     createElement(RulesView, props),
   );
   return render(wrap);
+}
+
+/** Holds every animation frame asked for until release(), so that what waits
+ * for one has not happened yet. */
+function holdFrames(): Readonly<{ release: () => void }> {
+  const held = new Map<number, FrameRequestCallback>();
+  let id = 1_000_000_000;
+  const request = vi
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((callback) => {
+      held.set((id += 1), callback);
+      return id;
+    });
+  const cancel = vi
+    .spyOn(window, "cancelAnimationFrame")
+    .mockImplementation((handle) => {
+      held.delete(handle);
+    });
+  return {
+    release: () => {
+      request.mockRestore();
+      cancel.mockRestore();
+      for (const callback of held.values()) requestAnimationFrame(callback);
+    },
+  };
 }
 
 const ready: RulesViewProps = {
@@ -134,6 +159,56 @@ describe("the controls", () => {
     await userEvent.keyboard("wrap");
     expect(sent.at(0)).toEqual({ q: "w" });
   });
+
+  test.each([
+    { arrow: "{ArrowDown}", next: "web" },
+    { arrow: "{ArrowUp}", next: "base" },
+  ])(
+    "drops an $arrow sent before a facet's list has the focus",
+    async ({ arrow, next }) => {
+      // Narrower than this, the facets are in a closed sheet.
+      await page.viewport(1440, 900);
+      onTestFinished(() => page.viewport(414, 896));
+      const sent: Filters[] = [];
+      shown = framed(
+        {
+          ...ready,
+          filters: { part: "go" },
+          onFilters: (filters) => {
+            sent.push(filters);
+          },
+        },
+        1440,
+      );
+      await shown.settled();
+      const trigger = shown.container.querySelector<HTMLElement>(
+        "[data-facet='part'] [role='combobox']",
+      );
+      if (trigger === null) throw new Error("no part facet");
+      const focused = (): string | undefined =>
+        document.activeElement?.getAttribute("role") === "option"
+          ? document.activeElement.textContent.split(" ")[0]
+          : undefined;
+      trigger.focus();
+      const frames = holdFrames();
+      try {
+        await userEvent.keyboard("{Enter}");
+        await expect
+          .poll(() => trigger.getAttribute("aria-expanded"))
+          .toBe("true");
+        expect(document.activeElement).toBe(trigger);
+        await userEvent.keyboard(arrow);
+      } finally {
+        frames.release();
+      }
+      await expect.poll(focused).toBe("go");
+      // With the focus in the list, the same key moves by one.
+      await userEvent.keyboard(arrow);
+      await expect.poll(focused).toBe(next);
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => sent).toEqual([{ part: next }]);
+    },
+  );
 
   test("a chip's remove and clear-all send the narrowed filters", async () => {
     const sent: Filters[] = [];

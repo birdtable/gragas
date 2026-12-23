@@ -19,3 +19,9 @@ func Within(dir string, paths []string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// Clip is clip, for the row of where it cuts.
+func Clip(s string) string { return clip(s) }
+
+// Quoted is quoted, for the row of bytes that are no UTF-8.
+func Quoted(why string) string { return quoted(why) }

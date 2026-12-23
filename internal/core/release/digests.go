@@ -1,6 +1,10 @@
 package release
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+)
 
 // The bounds a release is read to. A file past one is refused, never read
 // whole.
@@ -43,19 +47,9 @@ type Entry struct {
 	Digest string
 }
 
-// clip is at most 80 bytes of s, for a message, so a line of a hostile
+// clip is s for a message: its words within 80 bytes, so a line of a hostile
 // list never fills the terminal.
-func clip(s string) string {
-	const most = 80
-	if len(s) <= most {
-		return s
-	}
-	cut := most
-	for cut > 0 && s[cut]&0xC0 == 0x80 {
-		cut--
-	}
-	return s[:cut] + clipMark
-}
+func clip(s string) string { return model.CutWords(s, 80, clipMark) }
 
 // clipMark follows a word clip has cut.
 const clipMark = "..."

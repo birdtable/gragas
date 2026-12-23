@@ -161,6 +161,20 @@ func TestATrialShippedByTheOldFormStillCounts(t *testing.T) {
 	}
 }
 
+// TestARetirementsReasonIsOneLine: a reason of spaces or of two lines is
+// refused, as a demote's is, and nothing is planned.
+// Risk: a history line holds a reason no one can read as one.
+func TestARetirementsReasonIsOneLine(t *testing.T) {
+	t.Parallel()
+	_, p, root := stepWorld(t, stepBook(stepRule(model.Must, model.Active)), nil)
+	for _, reason := range []string{" ", "two\nlines"} {
+		req := model.RetireStoredRule{ID: "go.style.1", Reason: reason}
+		if _, err := coreapi.PlanRuleRetire(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, req); err == nil || !strings.Contains(err.Error(), "one line") {
+			t.Errorf("%q: %v, want it refused", reason, err)
+		}
+	}
+}
+
 // TestADemoteKeepsItsReason: an active or trial rule goes back to proposed with
 // the reason in the entry's command; with no reason, or for a proposed rule,
 // nothing is planned.
