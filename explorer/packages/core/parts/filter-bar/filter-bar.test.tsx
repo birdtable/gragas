@@ -104,3 +104,28 @@ test("a removed chip hands focus to the next, the one before, then the bar", asy
   const [only] = bar(two.slice(0, 1));
   expect(await press(only)).toBe(say("part.filters"));
 });
+
+test("Clear pressed by a pointer does not scroll; by a key it does", () => {
+  shown = render(
+    <>
+      {Array.from({ length: 200 }, (_, line) => (
+        <br key={line} />
+      ))}
+      <FilterBar
+        filters={[{ name: "part", value: "go" }]}
+        onRemove={() => undefined}
+        onClear={() => undefined}
+      />
+    </>,
+  );
+  const clear = [...shown.container.querySelectorAll("button")].at(-1);
+  const click = (detail: number): void => {
+    clear?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+  };
+  window.scrollTo(0, 0);
+  click(1);
+  expect(window.scrollY).toBe(0);
+  document.querySelector<HTMLElement>("[data-part='filter-bar']")?.blur();
+  click(0);
+  expect(window.scrollY).toBeGreaterThan(0);
+});

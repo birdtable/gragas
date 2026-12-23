@@ -3,6 +3,7 @@
 import { Button } from "@base-ui/react/button";
 import { useRef, type ReactElement } from "react";
 import { FilterChip } from "../filter-chip/filter-chip.tsx";
+import { focusAfter } from "../press.ts";
 import { say } from "../say.ts";
 import "../base.css";
 import "./filter-bar.css";
@@ -25,10 +26,10 @@ export function FilterBar({
   const bar = useRef<HTMLDivElement>(null);
   // A removed chip takes its button with it: focus first goes to the chip that
   // takes its place, else to the one before, else to the bar, which stays.
-  const leave = (index: number): void => {
+  const leave = (index: number, focus: FocusOptions): void => {
     const buttons =
       bar.current?.querySelectorAll<HTMLElement>(".gr-chip-remove") ?? [];
-    (buttons[index + 1] ?? buttons[index - 1] ?? bar.current)?.focus();
+    (buttons[index + 1] ?? buttons[index - 1] ?? bar.current)?.focus(focus);
   };
   return (
     <div
@@ -43,8 +44,8 @@ export function FilterBar({
           key={filter.name}
           name={filter.name}
           value={filter.value}
-          onRemove={() => {
-            leave(index);
+          onRemove={(focus) => {
+            leave(index, focus);
             onRemove(filter.name);
           }}
         />
@@ -52,8 +53,8 @@ export function FilterBar({
       {filters.length === 0 ? null : (
         <Button
           className="gr-button gr-target"
-          onClick={() => {
-            bar.current?.focus();
+          onClick={(event) => {
+            bar.current?.focus(focusAfter(event));
             onClear();
           }}
         >

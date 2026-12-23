@@ -93,11 +93,11 @@ function Kinds({ filters }: Readonly<{ filters: Filters }>): ReactElement {
           {/* The link goes once nothing is filtered: focus first goes to "all". */}
           <Link
             href="#/attention"
-            onFollow={(link) => {
+            onFollow={(link, focus) => {
               link
                 .closest("[data-part='attention-filter']")
                 ?.querySelector<HTMLElement>("li a")
-                ?.focus();
+                ?.focus(focus);
             }}
           >
             {say("attention.filter.clear")}
