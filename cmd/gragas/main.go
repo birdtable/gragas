@@ -301,11 +301,14 @@ func stateRoots(cfg config.Config, home func() (string, error), roots func() ([]
 // run's environment. A plugin's step finds its grant's program as a tool is
 // found. It reads no adapter table. Its fix lines
 // to paste are written for d, the run's dialect, and with the zero Dialect
-// are said in words. report is told of a fault that fails no run.
-func tools(cfg config.Config, d shell.Dialect, report func(string)) *tool.Tool {
+// are said in words. With the sandbox setting at netblock every run that asks a
+// tool its version has the block set for it, whatever its step's level, once
+// the start check of box, the run's one Sandbox, passed.
+// report is told of a fault that fails no run.
+func tools(cfg config.Config, d shell.Dialect, report func(string), box port.Sandbox) *tool.Tool {
 	return tool.New(tool.Config{Paths: cfg.Settings.ToolPaths, Machine: cfg.Machine.Tools,
 		Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Dialect: d, Cache: config.ToolsDir(cfg.CacheDir), Self: self(), AccountHome: systemHome(),
-		Report: report})
+		Block: cfg.Settings.Sandbox == netblock, BlockWorks: box.Works, Report: report})
 }
 
 // netblock is the sandbox setting's value for go-proc's block.
@@ -427,7 +430,7 @@ func main() {
 		steps = 0
 	}
 	report := func(msg string) { aside(os.Stderr, "gragas:", msg) }
-	w.Steps = tools(cfg, steps, report)
+	w.Steps = tools(cfg, steps, report, w.Sandbox)
 	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
 	code := runTree(ctx, root.Process{
 		ReadStore:   read,

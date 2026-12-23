@@ -122,7 +122,9 @@ func refusal(err error) error {
 // (confine.MkdirFresh) beside the runs of any other, kept apart from the folders
 // of apart, on whose disks mounts counts as accountRoot says. It answers the
 // folder and the call that removes it and all it holds, which the caller makes
-// when the run ends.
+// when the run ends. The folder is by its real path, since appdirs.Temp answers
+// the one above it with no link in it, and go-proc's block takes a read-write
+// folder by that path alone.
 func RunHome(apart, mounts []string) (dir string, remove func() error, err error) {
 	parent, root, err := accountRoot(homeApp, apart, mounts)
 	if err != nil {

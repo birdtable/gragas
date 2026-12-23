@@ -31,10 +31,12 @@ import (
 // the binary takes it.
 const heldWord = "held-run"
 
-// The code file's answers, internal/exit's HeldArmed and HeldNoBlock.
+// The code file's answers, internal/exit's HeldArmed, HeldNoBlock and
+// HeldNotStarted.
 const (
-	heldArmed   = "A"
-	heldNoBlock = "B"
+	heldArmed      = "A"
+	heldNoBlock    = "B"
+	heldNotStarted = "S"
 )
 
 // held is one held run's folders: the code file, in a folder of its own

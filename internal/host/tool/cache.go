@@ -50,10 +50,12 @@ const homeCacheFolder = "home-cache"
 // stepCache is what a step of a grant that gives cache_vars is given to keep
 // its caches in between steps: NAME=folder for each name, in the grant's
 // order, and home, the folder go-proc points its Home's cache at
-// (proc.HomeEnvCache). The zero stepCache keeps nothing.
+// (proc.HomeEnvCache). stood is each of those folders as it was opened, and
+// from cacheEnv as it was first used. The zero stepCache keeps nothing.
 type stepCache struct {
-	vars []string
-	home string
+	vars  []string
+	home  string
+	stood []stood
 }
 
 // cacheEnv is the stepCache of the grant id, for a step of this read: each
@@ -93,7 +95,7 @@ func (b *bound) cacheEnv(id string) (stepCache, error) {
 	apart := []string{filepath.FromSlash(string(b.scope.Root)), filepath.FromSlash(made(b.scope.Scratch))}
 	cache := filepath.FromSlash(b.t.cfg.Cache)
 	what := "the tools cache " + hosttrust.Quote(b.t.cfg.Cache) + ": "
-	tools, err := cacheTools(cache, hosttrust.Who{Mounts: b.t.cfg.Mounts, Apart: apart})
+	tools, cache, err := cacheTools(cache, hosttrust.Who{Mounts: b.t.cfg.Mounts, Apart: apart})
 	if err != nil {
 		return stepCache{}, cacheRefusal(what, err)
 	}
@@ -103,6 +105,9 @@ func (b *bound) cacheEnv(id string) (stepCache, error) {
 	}
 	if err = errors.Join(err, tools.Close()); err != nil {
 		return stepCache{}, err
+	}
+	for i, at := range sc.stood {
+		sc.stood[i] = b.t.firstUse(at)
 	}
 	return sc, nil
 }
@@ -117,23 +122,26 @@ func cacheSubject() hosttrust.Subject {
 // who and opened, or made private, by Private, then the Cache's own name made
 // or opened below it by handle, so a link at that name is refused
 // (ErrOutside), and walked as a name once there, so the project itself is
-// refused too.
-func cacheTools(cache string, who hosttrust.Who) (*os.Root, error) {
+// refused too. The walk's answer, the Cache with no link left in it, is what
+// every folder below it is then named by: the step's variables and the block's
+// grants take that one path, since go-proc's block takes a read-write folder
+// by its real path alone.
+func cacheTools(cache string, who hosttrust.Who) (tools *os.Root, real string, err error) {
 	above, err := hosttrust.Private(filepath.Dir(cache), cacheSubject(), who)
 	if err != nil {
-		return nil, fmt.Errorf("trust private: %w", err)
+		return nil, "", fmt.Errorf("trust private: %w", err)
 	}
-	tools, err := confine.MkdirPrivate(above, filepath.Base(cache))
+	tools, err = confine.MkdirPrivate(above, filepath.Base(cache))
 	if err = errors.Join(err, above.Close()); err != nil {
 		if tools != nil {
 			err = errors.Join(err, tools.Close())
 		}
-		return nil, err
+		return nil, "", err
 	}
-	if _, err := hosttrust.Walk(cacheSubject(), cache, who); err != nil {
-		return nil, errors.Join(err, tools.Close())
+	if real, err = hosttrust.Walk(cacheSubject(), cache, who); err != nil {
+		return nil, "", errors.Join(err, tools.Close())
 	}
-	return tools, nil
+	return tools, real, nil
 }
 
 // cacheFolders makes or opens the key folder below tools, the root of the
@@ -160,10 +168,19 @@ func cacheFolders(tools *os.Root, cache, key, id string, names, mounts []string)
 		if err != nil {
 			return "", cacheRefusal(what, err)
 		}
-		if err := errors.Join(cacheHeld(f, what, mounts), f.Close()); err != nil {
+		path := filepath.Join(cache, key, name)
+		if err := cacheHeld(f, what, mounts); err != nil {
+			return "", errors.Join(err, f.Close())
+		}
+		at, err := standing("the cache folder", path)
+		if err == nil {
+			at.info, err = identity(f)
+		}
+		if err := errors.Join(err, f.Close()); err != nil {
 			return "", err
 		}
-		return filepath.Join(cache, key, name), nil
+		sc.stood = append(sc.stood, at)
+		return path, nil
 	}
 	sc.vars = make([]string, 0, len(names))
 	for _, name := range names {
@@ -242,7 +259,10 @@ func cacheRefusal(what string, err error) error {
 
 // SweepCaches removes every key folder of the tools cache, and all each
 // holds, and answers how many it removed (port.Steps).
-func (t *Tool) SweepCaches() (int, error) { return t.keyFolders(true) }
+func (t *Tool) SweepCaches() (int, error) {
+	defer t.forgetCaches()
+	return t.keyFolders(true)
+}
 
 // CachesLeft answers how many key folders SweepCaches would remove now, and
 // writes nothing (port.Steps).

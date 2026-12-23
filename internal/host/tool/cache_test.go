@@ -252,8 +252,8 @@ func TestAToolsCacheTheWalkDoesNotTrustIsRefusedBeforeTheStepStarts(t *testing.T
 		}
 	}
 
-	if got := cacheVars(t, cacheTool(outside+"/link/tools", prog, root), cached(t, root, "1.0.0")); !strings.HasPrefix(got[0], filepath.FromSlash(outside+"/link/tools/")) {
-		t.Errorf("a link this account left in its own folder: %q; want the folder made at its end", got)
+	if got := cacheVars(t, cacheTool(outside+"/link/tools", prog, root), cached(t, root, "1.0.0")); !strings.HasPrefix(got[0], filepath.FromSlash(outside+"/real/tools/")) {
+		t.Errorf("a link this account left in its own folder: %q; want the folder made at its end, by its real path", got)
 	}
 }
 
