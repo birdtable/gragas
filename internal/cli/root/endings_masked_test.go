@@ -114,3 +114,58 @@ func TestAnEndingThatRefusesTheNamesPathIsSaidAsItIs(t *testing.T) {
 		t.Errorf("another ending is %+v", got)
 	}
 }
+
+// TestAnAnswerUnderARefusedNamesPathSaysTheRefusal: a --json, a --sarif and a
+// --help --json run whose names file's path the settings did not take say their
+// refusal of it, with its next line, and no part of the path.
+//
+// Risk: the answer is given up as under a list that cannot be read, and the
+// variable to mend is not named.
+func TestAnAnswerUnderARefusedNamesPathSaysTheRefusal(t *testing.T) {
+	t.Parallel()
+	const path = "zebra/list.txt"
+	refusal := config.NamesPathRefusal(path)
+	for how, args := range map[string][]string{
+		"--json":        {"check", "--json"},
+		"--sarif":       {"validate", "--sarif"},
+		"--help --json": {"check", "--help", "--json"},
+	} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			j := newJournal(t, nil, args...)
+			j.p.Config.NamesFile = path
+			j.p.Problem = config.NamesPathProblem(path)
+			var out strings.Builder
+			j.p.Stdout = &out
+			code := j.run()
+			all := j.told() + sayOf(j) + out.String()
+			for _, screen := range j.sc.diag.Shown {
+				all += said(screen)
+			}
+			if code != exit.Refused || !strings.Contains(all, refusal) || strings.Contains(all, "zebra") || strings.Contains(all, "could not be read") {
+				t.Errorf("exit %d:\n%s", code, all)
+			}
+			if how != "--sarif" && (!strings.Contains(out.String(), `"ended": "refused"`) || !strings.Contains(out.String(), `"next": "unset `)) {
+				t.Errorf("the answer:\n%s", out.String())
+			}
+		})
+	}
+}
+
+// TestAnAnswerUnderARefusedNamesPathKeepsTheRunsWord: with the home folder
+// wrong too the run ends not ready, and so does its answer, which says the
+// names path's refusal.
+func TestAnAnswerUnderARefusedNamesPathKeepsTheRunsWord(t *testing.T) {
+	t.Parallel()
+	const path = "zebra/list.txt"
+	j := newJournal(t, nil, "check", "--json")
+	j.p.Config.NamesFile = path
+	j.p.Problem = &config.Problem{Kind: config.NotReady, What: "the home folder is not absolute", Next: "set HOME"}
+	var out strings.Builder
+	j.p.Stdout = &out
+	code := j.run()
+	if code != exit.NotReady || !strings.Contains(out.String(), `"ended": "not ready"`) || !strings.Contains(out.String(), `"kind": "not-ready"`) ||
+		!strings.Contains(out.String(), config.NamesPathRefusal(path)) || strings.Contains(out.String(), "zebra") {
+		t.Errorf("exit %d:\n%s", code, out.String())
+	}
+}
