@@ -46,9 +46,12 @@ proven below the governance's checker_proof.
 const projectLong = `
 
 Below a .gragas/pin.json, in the repository the pin lies
-in, it checks the project: its tool configs held to the
-bindings of the rulebook the pin names, its tier contract
-and its exemptions. It ends done with the findings listed;
+in, it checks the project: its tool configs compared with
+the rung 0 bindings of the rulebook the pin names (every
+other rule bound to a tool holds only where the project
+runs the tool with the files gragas placed, their rules
+left on), its tier contract and its exemptions. It ends
+done with the findings listed;
 --fail-on names the kinds of finding that end it on
 findings; installed-file-differs takes
 placed-file-out-of-date in. A setting of a tool's config
