@@ -38,7 +38,11 @@ func ConfigFile(ctx context.Context, args []string) string {
 	if err != nil || file == "" {
 		return ""
 	}
-	if coreapi.ShownWord(file) != file {
+	// a path that holds a login is kept relative, which is refused without it
+	if coreapi.ShownWord(file) != file || coreapi.HoldsLogin(file) {
+		if filepath.IsAbs(file) {
+			return "./" + file // no system takes this for absolute
+		}
 		return file
 	}
 	if abs, err := filepath.Abs(file); err == nil {
