@@ -13,6 +13,7 @@ import {
   ReportDocument,
   SarifDocument,
 } from "../src/index.js";
+import { parse as read } from "../src/parse.js";
 
 const examples = fileURLToPath(
   new URL("../../../../internal/testdata/contract-v1/", import.meta.url),
@@ -119,8 +120,13 @@ describe.each(Object.entries(documents))("the %s document", (kind, schema) => {
     (_name, planted) => {
       let doc: unknown = valid;
       for (const op of planted.patch) doc = apply(doc, op);
+      // SARIF names its contract in either of two places, which its generated
+      // object cannot require: the reader holds that one, as the Go side's
+      // schema does.
       const results = DocumentsSchema.parse(doc).map(
-        (d) => schema.safeParse(d).success,
+        (d) =>
+          schema.safeParse(d).success &&
+          (kind !== "sarif" || read(schema, d).status === "ok"),
       );
       expect(results).toContain(false);
     },
