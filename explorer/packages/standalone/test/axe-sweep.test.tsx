@@ -575,7 +575,7 @@ describe("plants", () => {
       {
         view: "rules",
         theme: "dark",
-        width: 390,
+        width: sizes.phone,
         rule: "label",
         owner: "a plant",
         ticket: "#1",

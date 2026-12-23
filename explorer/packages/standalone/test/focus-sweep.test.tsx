@@ -7,6 +7,7 @@
 // heading takes focus there), and every line of the table must have been drawn.
 import { afterEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { cells, sizes } from "../../core/test/matrix.ts";
 import { say } from "../src/say.ts";
 import {
   addresses,
@@ -457,6 +458,7 @@ const journeys: Readonly<Record<View, (narrow: boolean) => Promise<void>>> = {
 
 afterEach(async () => {
   close();
+  delete document.documentElement.dataset["theme"];
   await page.viewport(414, 896);
 });
 
@@ -484,16 +486,16 @@ test("a control of the shell, or of another kind, that no line names is told", a
   plant.remove();
 });
 
-describe.each([
-  { width: 1440, narrow: false },
-  { width: 390, narrow: true },
-])("at $width px", ({ width, narrow }) => {
+describe.each(cells("focus-sweep"))("in $theme at $width px", (cell) => {
+  const { theme, width } = cell;
+  const narrow = width < sizes.wide;
   describe.each([{ embed: false }, { embed: true }])(
     "embed $embed",
     ({ embed }) => {
       test.each(views)("%s keeps focus", async (view) => {
         at = view;
         embedded = embed;
+        document.documentElement.dataset["theme"] = theme;
         seen.clear();
         await page.viewport(width, 900);
         draw(addresses[view], { embed, paged: true });
