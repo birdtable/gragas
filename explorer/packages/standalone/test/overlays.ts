@@ -11,7 +11,7 @@ const sheetTrigger = "[data-part='filter-sheet'] > [data-region='trigger']";
 const sheet = "[data-part='filter-sheet'][data-region='sheet']";
 const both = [sizes.wide, sizes.phone] as const;
 
-type Overlay = Readonly<{
+export type Overlay = Readonly<{
   name: string;
   view: View;
   widths: readonly number[];

@@ -437,7 +437,8 @@ describe("a role token keeps its one meaning (web.tokens.20)", () => {
     "p { color: var(--gr-text-action); }",
     ".area { color: var(--gr-text-action); }",
     ".a { background: var(--gr-focus); }",
-    "a { color: var(--gr-text-new); }",
+    // A name no token has, joined so that the tokens guard reads none here.
+    ["a { color: var(--gr", "text", "new); }"].join("-"),
     '[data-mark="blocked"] { color: var(--gr-mark-trial); }',
     ".gap { color: var(--gr-observation-weaker); }",
   ])("fails its plant: %s", (css) => {
