@@ -1,3 +1,0 @@
-kind: Changed
-body: '`gragas check`, `gragas query` and `gragas validate` hide a listed name, and a value that reads as holding a login, in their findings on the exemptions file and the project''s settings.'
-time: 2026-12-23T00:12:00Z

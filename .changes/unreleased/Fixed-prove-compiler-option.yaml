@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  `gragas prove` proves a compiler option a tool reports under its own codes: where the bad example draws codes and the
-  good one none, the bad example is run again with the option off, and the binding passes only when that leaves it
-  clean. Every cell is run once more, as how a verdict is judged changed.
-time: 2026-12-23T04:22:00.00000Z

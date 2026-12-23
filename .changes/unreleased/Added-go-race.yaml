@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-  Where a rulebook binds `go-race`, `gragas check` asks for a test run with `-race` in the task `full` or
-  `release` when the project's Go code starts a goroutine with a `go` statement.
-time: 2026-12-23T05:10:00Z

@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  Removing a filter by its chip, or clearing the filters, keeps the keyboard in
-  the filter bar: focus goes to the chip that takes its place, else to the one
-  before, else to the bar. It fell back to the start of the page.
-time: 2026-12-23T04:36:00Z

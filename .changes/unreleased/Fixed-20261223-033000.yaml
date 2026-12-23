@@ -1,3 +1,0 @@
-kind: Fixed
-body: An exported page that a checkout wrote with CR LF line ends is no longer read as edited.
-time: 2026-12-23T03:30:00.000000000Z

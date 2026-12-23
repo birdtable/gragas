@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  With a private names list set, what a command such as `gragas check`, `gragas prove`, `gragas query`, `gragas preset --check` or `gragas init` reports and says, what is written to standard error, and the `--sarif` document hold `<name>` in place of a listed name. So does the plan a command shows, `gragas init` with the others, and what it writes is the same with the list and without. A list that is set and is not there, or has no name in it, is said in one line on standard error. A line to type that would hold a listed name is not given: the command's help stands in its place, and a line to add to a project says why it is not there, and where one of its lines would hold one, `gragas journal restore` prints no lines and ends without done.
-time: 2026-12-23T03:10:00.000000000Z

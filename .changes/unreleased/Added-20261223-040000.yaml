@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-  File sets: a rule, and a project in `.gragas/layout.json`, can say which files and folders each folder
-  holds, and `gragas check` holds them to the tracked files.
-time: 2026-12-23T04:00:00Z

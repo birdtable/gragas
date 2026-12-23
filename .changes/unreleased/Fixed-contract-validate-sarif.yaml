@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`gragas contract validate` takes `--sarif`, and names the document by its place in the project, or by its last name alone when it lies outside."
-time: 2026-12-23T14:30:00.000000000Z
