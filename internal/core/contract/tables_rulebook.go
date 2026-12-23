@@ -48,6 +48,7 @@ func rulebook() ddl.Table {
 			{Name: "decision_required", Type: ddl.Bool, Comment: "true: a change of a rule names a decision"},
 			{Name: "trial_releases", Type: ddl.Integer, Check: "trial_releases >= 1", Comment: "the releases a rule is on trial for"},
 			{Name: "review_days", Type: ddl.Integer, Check: "review_days >= 1", Comment: "the days between reviews of a rule"},
+			{Name: "presets_in_tree", Type: ddl.Bool, Nullable: true, Comment: "false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree"},
 			setting(model.SettingSizeGuard, "the size guard of an answer, in tokens; left out: gragas's own"),
 			setting(model.SettingCopyThreshold, "the rows of a rulebook from which the store keeps a copy of it; left out: gragas's own"),
 			setting("agents_max_file_bytes", "the most bytes of the agent index and of each rule file for agents; left out: gragas's own"),

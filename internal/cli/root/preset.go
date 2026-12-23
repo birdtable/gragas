@@ -99,7 +99,7 @@ func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 	for _, path := range rep.Owned {
 		lead = append(lead, model.Note{Text: path + ": the project's (its mark removed), so not compared"})
 	}
-	n := 0
+	n, unwanted := 0, 0
 	for _, f := range rep.Files {
 		switch f.State {
 		case coreapi.PresetDiffers:
@@ -108,13 +108,37 @@ func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 		case coreapi.PresetDropped:
 			n++
 			lead = append(lead, model.Note{Text: f.Path + ": " + f.First})
+		case coreapi.PresetUnwanted:
+			unwanted++
+			lead = append(lead, model.Note{Text: f.Path + ": " + f.First})
 		case coreapi.PresetSame, coreapi.PresetWritten:
 		}
+	}
+	if rep.NoneKept {
+		return s.reported(noneKeptEnding(n, unwanted, rep.Compared-unwanted), lead...)
 	}
 	if n == 0 {
 		return s.reported(ending{word: model.Done, what: fmt.Sprintf("%s compared, none differs", model.Plural(rep.Compared, "preset file"))}, lead...)
 	}
 	return s.reported(ending{word: model.Findings, what: fmt.Sprintf("%d of %s differ", n, model.Plural(rep.Compared, "preset file")), next: "gragas preset --apply"}, lead...)
+}
+
+// noneKeptEnding is how a --check ends in a rulebook that keeps no generated
+// preset: unwanted of them lie in the tree, and differ of the lists files of
+// the upstream lists, the only ones compared, differ.
+func noneKeptEnding(differ, unwanted, lists int) ending {
+	end := ending{word: model.Done, what: "this rulebook keeps no generated preset"}
+	if unwanted > 0 {
+		end = ending{word: model.Findings, what: fmt.Sprintf("%s, and %d in the tree", end.what, unwanted), next: "take out each file named"}
+	}
+	switch {
+	case differ > 0:
+		end.word, end.next = model.Findings, "gragas preset --apply"
+		end.what += fmt.Sprintf("; %d of %s of the upstream lists differ", differ, model.Plural(lists, "file"))
+	case lists > 0:
+		end.what += fmt.Sprintf("; %s of the upstream lists compared, none differs", model.Plural(lists, "file"))
+	}
+	return end
 }
 
 // presetNotReady ends a run whose presets cannot be made: not ready for a

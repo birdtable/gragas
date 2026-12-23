@@ -220,6 +220,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     decision_required: "BOOLEAN",
     trial_releases: "BIGINT",
     review_days: "BIGINT",
+    presets_in_tree: "BOOLEAN",
     size_guard_tokens: "BIGINT",
     copy_threshold_rows: "BIGINT",
     agents_max_file_bytes: "BIGINT",

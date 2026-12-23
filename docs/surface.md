@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:151335f0f33fd7e7daa7c1a297bfb3e8d107988745cf2cfcfe88574adde0d7c9`
+Listing digest: `sha256:0efd538d512aae7a96cfd051e4bea2dc5c7a08725b047793c49b83470737e776`
 
-Listing sum: `9bfb8ee9946620832fbfe018691e34ff7974d5b8dcd01188bdeebfc54c4b7e98`
+Listing sum: `7544917fdf6aeb5e75fcb4649cedecfef68581e86a0e6a54a60955528ccca307`
 
 ## internal/port
 
@@ -956,10 +956,10 @@ Listing sum: `9bfb8ee9946620832fbfe018691e34ff7974d5b8dcd01188bdeebfc54c4b7e98`
 - `RuleTag` (type) **internal**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
 - `RuleText` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Pair *RulePair `json:"pair,omitempty"`; NoPair string `json:"no_pair,omitempty"`} `` - RuleText is what a release says of one rule.
 - `RuleWrite` (type) **internal**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
-- `RulebookCheck` (type) **internal**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
+- `RulebookCheck` (type) **internal**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; NoPresetsKept bool; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.FailOn` (method) **internal**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
 - `RulebookCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
-- `RulebookIdentity` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; Settings *AuthoredSettings `json:"settings,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
+- `RulebookIdentity` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; Settings *AuthoredSettings `json:"settings,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; NoGeneratedPresets bool `json:"no_generated_presets,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
 - `RunCommit` (const) **internal**: `RunPoint = "commit"` - The seven run points.
 - `RunDeploy` (const) **internal**: `RunPoint = "deploy"` - The seven run points.
 - `RunDone` (const) **internal**: `= "done"` - The outcomes of a run of the file journal; an open run has none.
@@ -2470,3 +2470,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `53e857091b8777b1cfc71ca6161d3a855c7b50b8237a325cb67b77da97b90af8` link.JoinOptions, the options of several bindings of one entry as one. Internal.
 - step `f323f60261de01a02bc48026a4be5a4b9986ffeb5441cdc3c7045b27d1417602` The joins of the new rulebook format: contract 3.0, the load query list and the store seeding of the testing port, the joined options and the signs of parts. Experimental.
 - step `fedd593c0f44e1c19bf39d21b4da07060a3e3bf8809f7977874d678a42ac7dd5` model.StoreFile gains From and Place, with model.FileLines: which file and line a line of a joined table stands on. Experimental.
+- step `d94902964b04cadb463cd44c33cfb7ff7d10ac2f8d3e58cbe81a958d4081246f` model.RulebookIdentity gains NoGeneratedPresets (the key presets_in_tree) and model.RulebookCheck NoPresetsKept: a rulebook whose release makes the generated presets keeps none in its tree. Internal.

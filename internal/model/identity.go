@@ -93,6 +93,10 @@ type RulebookIdentity struct {
 	// is not ended for want of one; a listed tool a plugin also serves, or one
 	// no active or trial rule binds, is a finding.
 	HandWrittenPresets []string `json:"hand_written_presets,omitempty"`
+	// NoGeneratedPresets is the rulebook's "presets_in_tree": false.
+	// Decides: a generated preset that is not in the tree is no finding, one
+	// that is there is one, and preset --apply writes none.
+	NoGeneratedPresets bool `json:"no_generated_presets,omitempty"`
 	// CommittedGenerated are the generated files the repository commits, by
 	// name: ids.lock, and rules.json unless the list leaves it out. Empty is
 	// both. Decides: gen --check holds these to the sources and no other;
