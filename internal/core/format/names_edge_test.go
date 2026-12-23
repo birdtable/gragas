@@ -308,3 +308,26 @@ func TestANameWrittenWithAnUnseenSignIsFoundByItsEscape(t *testing.T) {
 		t.Errorf("by the bare sign: %q; want one warning that offers the escape", got)
 	}
 }
+
+// TestTheAdviceFitsTheSignTheLineHolds: a sign that four digits can write is to
+// be written by its escape, one past U+FFFF by .{1,2} in its place, and a line
+// with both is given both. Nothing of the line is said.
+//
+// Risk: the warning advises an escape that cannot be written, and the line
+// stays as it is or is refused.
+func TestTheAdviceFitsTheSignTheLineHolds(t *testing.T) {
+	t.Parallel()
+	const short, long = `write its escape, \uXXXX`, `.{1,2} in its place, which may find a little more`
+	for what, c := range map[string]struct{ line, ends string }{
+		"four digits":          {"zorb\u200cquux", short},
+		"the last of them":     {"zorb\ufff0quux", short},
+		"past them":            {"zorb\U000e0061quux", "write " + long},
+		"past them, two signs": {"zorb\U000e0061\U000e0101quux", "write " + long},
+		"both":                 {"zorb\tquux\U000e0061", short + ", or, for a sign past U+FFFF, " + long},
+	} {
+		got := mustNames(t, c.line).Unsure()
+		if len(got) != 1 || !strings.HasPrefix(got[0], "line 1 of the names file holds ") || !strings.HasSuffix(got[0], "where the name is written with it, "+c.ends) || strings.Contains(got[0], "zorb") {
+			t.Errorf("%s: %q; want one warning that ends %q", what, got, c.ends)
+		}
+	}
+}

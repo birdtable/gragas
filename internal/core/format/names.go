@@ -25,8 +25,8 @@ type Names struct {
 	patterns []name
 	// hashes are the names written as the SHA-256 of their words (names_hash.go).
 	hashes map[[digest.Size]byte]struct{}
-	// unsure is the numbers of the lines Unsure warns of.
-	unsure []int
+	// unsure is the lines Unsure warns of.
+	unsure []unsureLine
 }
 
 // BadNames is a names file with a pattern that does not compile, or one that
@@ -82,8 +82,9 @@ func ParseNames(data []byte) (*Names, error) {
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
 		}
-		if strings.ContainsFunc(sc.Text(), unsureSign) {
-			n.unsure = append(n.unsure, line)
+		if u := unsureIn(sc.Text()); u != (unsureLine{}) {
+			u.line = line
+			n.unsure = append(n.unsure, u)
 		}
 		if isHashLine(text) {
 			n.addHash(text)
@@ -132,13 +133,45 @@ func (n *Names) Unsure() []string {
 	}
 	const single = 3
 	var out []string
-	for i, line := range n.unsure {
+	for i, u := range n.unsure {
 		if i == single {
 			return append(out, fmt.Sprintf("such lines of the names file beside these three: %d", len(n.unsure)-single))
 		}
-		out = append(out, fmt.Sprintf(`line %d of the names file holds a tab, or a space or sign that does not show, and may not find its name: take it out, write a plain space, or, where the name is written with it, write its escape, \uXXXX`, line))
+		out = append(out, fmt.Sprintf(`line %d of the names file holds a tab, or a space or sign that does not show, and may not find its name: take it out, write a plain space, or, where the name is written with it, write %s`, u.line, u.instead()))
 	}
 	return out
+}
+
+// unsureLine is a line Unsure warns of: its number, and whether it holds such a
+// sign that an escape of four digits can write, and one past U+FFFF.
+type unsureLine struct {
+	line        int
+	short, long bool
+}
+
+// unsureIn is the kinds of such signs that text holds, with no number.
+func unsureIn(text string) unsureLine {
+	var u unsureLine
+	for _, r := range text {
+		if unsureSign(r) {
+			u.short, u.long = u.short || r <= 0xFFFF, u.long || r > 0xFFFF
+		}
+	}
+	return u
+}
+
+// instead is what a line may hold where such a sign stood. A sign past U+FFFF
+// can't be written as \uXXXX. .{1,2} in its place finds the name, and any other
+// one or two characters there too.
+func (u unsureLine) instead() string {
+	const short, long = `its escape, \uXXXX`, `.{1,2} in its place, which may find a little more`
+	switch {
+	case !u.long:
+		return short
+	case !u.short:
+		return long
+	}
+	return short + ", or, for a sign past U+FFFF, " + long
 }
 
 // unsureSign is whether r is a tab, or a space or sign that does not show, the
