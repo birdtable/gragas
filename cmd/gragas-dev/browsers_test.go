@@ -29,9 +29,9 @@ func TestTheBrowsersPinIsReadForItsPlatformAndNoOther(t *testing.T) {
 	if err != nil || got != "browsers2:"+strings.Repeat("0", 64) {
 		t.Fatalf("got %q, %v", got, err)
 	}
-	// an older format is read, for treepin.Check to refuse by name
-	if got, err := readBrowsersPin([]byte(pinFixture), "freebsd/amd64"); err != nil || got != "browsers1:"+strings.Repeat("1", 64) {
-		t.Errorf("a browsers1: pin: %q, %v, want it read", got, err)
+	// a digest of any other prefix is no browsers digest
+	if _, err := readBrowsersPin([]byte(pinFixture), "freebsd/amd64"); err == nil || !strings.Contains(err.Error(), "is not a browsers digest (browsers2: and 64 hex)") {
+		t.Errorf("a pin of another prefix: %v, want it refused as no browsers digest", err)
 	}
 	if _, err := readBrowsersPin([]byte(pinFixture), "darwin/arm64"); err == nil {
 		t.Error("a malformed digest was taken")
@@ -79,15 +79,6 @@ func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 	errs.Reset()
 	if code := run(context.Background(), args, &out, &errs); code != exitFailed || !strings.Contains(errs.String(), pin) {
 		t.Fatalf("a planted file passed, or the refusal does not name the pin: %d %s", code, errs.String())
-	}
-	// the pin of the older format, browsers1:, is refused by name
-	old := "browsers1:" + strings.TrimPrefix(pin, "browsers2:")
-	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("browsers:\n  playwright: 1.0.0\n  platforms:\n    linux/amd64: {tree: "+old+"}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	errs.Reset()
-	if code := run(context.Background(), args, &out, &errs); code != exitFailed || !strings.Contains(errs.String(), "older format than browsers2:") {
-		t.Fatalf("a browsers1: pin was not refused as an older format: %d %s", code, errs.String())
 	}
 }
 

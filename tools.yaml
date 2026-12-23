@@ -584,13 +584,10 @@ expected:
 # among them), and only then run task tools: without that the old folder passes
 # the check and nothing is installed. Read the new digest with gragas-dev
 # browsers --print --platform <platform> on each platform, and put it here. The
-# digest is browsers2: since go-files v0.4.0
-# (treesum's t2: lines, which no longer cover the executable bit); a
-# browsers1: pin is refused as an older format. The darwin/arm64 pin was
-# measured twice, by the new binary, from a tree the old binary had just
-# passed against its browsers1: pin on that system, so the
-# change of format blesses no drift. linux/amd64's row says how it was
-# measured.
+# digest opens with browsers2: (treesum's t2: lines, which do not cover the
+# executable bit). The darwin/arm64 pin was measured twice from a tree that had
+# just passed the pin before it on that system, so the change of pin blessed no
+# drift. linux/amd64's row says how it was measured.
 browsers:
   playwright: 1.65.0
   platforms:
