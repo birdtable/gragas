@@ -87,6 +87,8 @@ ReleaseAsk
 ReleaseInput
 ReleasePlan
 ReleaseReport
+# ReleaseShown: a release's plan and folder as the names list lets them be
+# said, for a screen and a document; the release is written from the plan.
 ReleaseShown
 Releases
 RepoAudit
