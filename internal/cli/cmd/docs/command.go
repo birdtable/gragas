@@ -110,7 +110,7 @@ func run(s kit.Session, got model.DocsExport, err error) int {
 		s.Document(got)
 	}
 	if got.Word != model.Done && got.Word != model.Findings {
-		return s.End(kit.Ending{Word: got.Word, What: got.Why, Next: got.Hint})
+		return s.End(kit.Ending{Word: got.Word, What: got.Why, Next: got.Hint, Prose: true})
 	}
 	said := fmt.Sprintf("%s exported, %s written, %d removed", model.Plural(got.Rules, "rule"),
 		model.Plural(len(got.Written), "file"), len(got.Removed))

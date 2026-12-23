@@ -167,6 +167,8 @@ func runRestore(ctx context.Context, s kit.Session, run string) int {
 		return s.End(kit.Ending{Word: model.Refused, What: "the journal holds no run " + coreapi.ShownWord(run), Next: "gragas journal list"})
 	case errors.Is(err, coreapi.ErrRunOpen):
 		return s.End(kit.Ending{Word: model.Refused, What: "run " + run + " has no close, so it is still open and its files may be half written", Next: recoverLine})
+	case errors.Is(err, coreapi.ErrHiddenName), errors.Is(err, coreapi.ErrUnshown):
+		return s.End(kit.Ending{Word: model.Refused, What: "run " + run + " is not restored: " + err.Error(), Next: "gragas journal list"})
 	case errors.Is(err, coreapi.ErrNoLine):
 		// no line for any file: a part of the way back would read as all of it
 		return s.End(kit.Ending{Word: model.Refused, What: "run " + run + " is not restored: " + err.Error(), Next: "gragas help journal restore"})
@@ -273,7 +275,7 @@ func runRecover(c *cobra.Command, s kit.Session) int {
 		return s.End(kit.Ending{Word: model.Busy, What: got.Observed, Next: recoverLine})
 	case model.Refused:
 		s.Data(got)
-		return s.End(kit.Ending{Word: model.Refused, What: got.Observed, Next: got.Hint})
+		return s.End(kit.Ending{Word: model.Refused, What: got.Observed, Next: got.Hint, Prose: true})
 	case model.Failed:
 	default:
 		got.Word, got.Why = model.Failed, fmt.Sprintf("the recovery ended on %q, a word this command has no ending for", got.Word)

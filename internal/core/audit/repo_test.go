@@ -302,23 +302,23 @@ func TestCountsAreAFindingOnlyWhenTheyRiseAndShowTheNewLine(t *testing.T) {
 	t.Parallel()
 	base := lines(kindDirective(), audit.Counted{File: "a.go", Line: 3, Text: "x() //nolint:errcheck // old"})
 	moved := lines(kindDirective(), audit.Counted{File: "b.go", Line: 40, Text: "x() //nolint:errcheck // old"})
-	if got := audit.CheckCounts(rules(), base, moved); len(got) != 0 {
+	if got := audit.CheckCounts(rules(), base, moved, nil); len(got) != 0 {
 		t.Fatalf("a moved line is not a new one: %v", got)
 	}
-	if got := audit.CheckCounts(rules(), base, nil); len(got) != 0 {
+	if got := audit.CheckCounts(rules(), base, nil, nil); len(got) != 0 {
 		t.Fatalf("a removed line passes: %v", got)
 	}
 	grown := append(moved, lines(kindDirective(), audit.Counted{File: "c.go", Line: 7, Text: "y() //nolint:gosec // new"})...)
-	got := audit.CheckCounts(rules(), base, grown)
+	got := audit.CheckCounts(rules(), base, grown, nil)
 	if len(got) != 1 || got[0].String() != "c.go:7: gates.exemptions.2 (gragas directive): is a new nolint directive (2 against 1 at the merge base)" {
 		t.Fatalf("findings = %v", got)
 	}
 	// a swap of one for another keeps the count, so it is not a rise
 	swapped := lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 1, Text: "t.Skip(\"b\")"})
-	if got := audit.CheckCounts(rules(), lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 1, Text: "t.Skip(\"a\")"}), swapped); len(got) != 0 {
+	if got := audit.CheckCounts(rules(), lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 1, Text: "t.Skip(\"a\")"}), swapped, nil); len(got) != 0 {
 		t.Fatalf("an equal count passes: %v", got)
 	}
-	ex := audit.CheckCounts(rules(), nil, lines(audit.KindExclusion, audit.Counted{File: ".golangci.yml", Line: 9, Text: "path: foo"}))
+	ex := audit.CheckCounts(rules(), nil, lines(audit.KindExclusion, audit.Counted{File: ".golangci.yml", Line: 9, Text: "path: foo"}), nil)
 	if len(ex) != 1 || !strings.HasPrefix(ex[0].String(), ".golangci.yml:9: gates.ratchets.1 (gragas debt): is a new linter exclusion") {
 		t.Fatalf("findings = %v", ex)
 	}
@@ -386,7 +386,7 @@ func TestAKindWithNoRuleBoundIsNoFinding(t *testing.T) {
 	added := append(lines(kindDirective(), audit.Counted{File: "a.go", Line: 1, Text: "x() //nolint"}),
 		lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 2, Text: "t.Skip()"})...)
 	for _, key := range []string{audit.KeyDebt, audit.KeyDirective} {
-		got := audit.CheckCounts(audit.RepoRules{key: "gates.x.1"}, nil, added)
+		got := audit.CheckCounts(audit.RepoRules{key: "gates.x.1"}, nil, added, nil)
 		if len(got) != 1 || got[0].Key != key || got[0].Rule != "gates.x.1" {
 			t.Errorf("with %s alone bound: %v", key, got)
 		}
@@ -400,7 +400,7 @@ func TestASkipFindingHoldsNoLineAndAConfigFindingItsValue(t *testing.T) {
 	t.Parallel()
 	head := append(lines(audit.KindSkip, audit.Counted{File: "d_test.go", Line: 2, Text: "t.Skip(\"pass-word\")"}),
 		lines(audit.KindExclusion, audit.Counted{File: "lint.yml", Line: 3, Text: "path: gen"})...)
-	got := audit.CheckCounts(rules(), nil, head)
+	got := audit.CheckCounts(rules(), nil, head, nil)
 	if len(got) != 2 || strings.Contains(got[0].String(), "pass-word") || !strings.HasSuffix(got[1].String(), ": path: gen") {
 		t.Errorf("findings = %v", got)
 	}

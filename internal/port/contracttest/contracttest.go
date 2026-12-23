@@ -131,13 +131,13 @@ func Schema(t *testing.T, build func(t *testing.T, c SchemaCase) port.Schema) {
 	t.Helper()
 	c := SchemaCases()
 	t.Run("a valid document has no problem", func(t *testing.T) {
-		got, err := build(t, c).Check(c.Name, c.Good)
+		got, err := build(t, c).Check(c.Name, c.Good, nil)
 		if err != nil || len(got) != 0 {
 			t.Errorf("Check(good) = %v, %v, want nil", got, err)
 		}
 	})
 	t.Run("an invalid document has up to ten problems sorted by place", func(t *testing.T) {
-		got, err := build(t, c).Check(c.Name, c.Bad)
+		got, err := build(t, c).Check(c.Name, c.Bad, nil)
 		if err != nil || len(got) == 0 || len(got) > 10 {
 			t.Fatalf("Check(bad) = %v, %v, want one to ten problems", got, err)
 		}
@@ -151,13 +151,13 @@ func Schema(t *testing.T, build func(t *testing.T, c SchemaCase) port.Schema) {
 		}
 	})
 	t.Run("a schema that was not compiled is one problem", func(t *testing.T) {
-		got, err := build(t, c).Check("nope.schema.json", c.Good)
+		got, err := build(t, c).Check("nope.schema.json", c.Good, nil)
 		if err != nil || len(got) != 1 {
 			t.Errorf("Check(unknown name) = %v, %v, want one problem and no error", got, err)
 		}
 	})
 	t.Run("a document that is not JSON is an error", func(t *testing.T) {
-		if _, err := build(t, c).Check(c.Name, []byte(`{"id":`)); err == nil {
+		if _, err := build(t, c).Check(c.Name, []byte(`{"id":`), nil); err == nil {
 			t.Error("a document that is not JSON was checked")
 		}
 	})
@@ -643,6 +643,9 @@ func treeListing(t *testing.T, open opener) {
 			}
 		}
 	})
+	t.Run("a folder below a root that is gone is an error that names the root", func(t *testing.T) {
+		listBelowNoRoot(t, open)
+	})
 	t.Run("the nearest folder above with the marker is the root", func(t *testing.T) {
 		tr, root, dir, _ := open(t)
 		if got, err := tr.Locate(dir+"/deep/x", "README.md"); err != nil || got != root {
@@ -652,6 +655,41 @@ func treeListing(t *testing.T, open opener) {
 			t.Errorf("Locate of no marker = %v, want fs.ErrNotExist", err)
 		}
 	})
+}
+
+// listBelowNoRoot takes the root away and lists folders below it, one that was
+// there and one that never was: with no root to be missing from, neither is an
+// empty list. A system may refuse to delete a folder held open, as in
+// midwayNoRoot: a root that a stat still finds, empty, holds neither folder,
+// and each is an empty list.
+func listBelowNoRoot(t *testing.T, open opener) {
+	t.Helper()
+	tr, root, dir, o := open(t)
+	if o.Remove == nil {
+		t.Fatal("the side gives no way to take the root away")
+	}
+	refused := o.Remove(".")
+	_, statErr := os.Stat(dir)
+	for _, below := range []string{"rules", "deep/x", "no-such"} {
+		got, err := tr.List(root, below, model.Every)
+		if statErr == nil {
+			if refused == nil || len(got) != 0 || err != nil {
+				t.Errorf("the root is still there (remove: %v): List(%q) = %v, %v, want a refused remove and an empty list", refused, below, got, err)
+			}
+			continue
+		}
+		namesGoneRoot(t, below, got, err, refused)
+	}
+}
+
+// namesGoneRoot fails the test unless List of dir, which answered got and err
+// once the root was taken away, answered no list and an error of the root.
+func namesGoneRoot(t *testing.T, dir string, got []model.Entry, err, removed error) {
+	t.Helper()
+	e, ok := errors.AsType[*fs.PathError](err)
+	if !ok || e.Path != "." || errors.Is(err, fs.ErrNotExist) || got != nil {
+		t.Errorf("List(%q) = %v, %v (remove: %v), want a *fs.PathError of . that is no fs.ErrNotExist", dir, got, err, removed)
+	}
 }
 
 // treeMidway is List's rows for a folder that changes while it is listed: a
@@ -774,10 +812,7 @@ func midwayNoRoot(t *testing.T, open opener) {
 		}
 		return
 	}
-	e, ok := errors.AsType[*fs.PathError](err)
-	if !ok || e.Path != "." || errors.Is(err, fs.ErrNotExist) || got != nil {
-		t.Errorf("List = %v, %v (remove: %v), want a *fs.PathError of . that is no fs.ErrNotExist", got, err, refused)
-	}
+	namesGoneRoot(t, "", got, err, refused)
 }
 
 func midwayToFile(t *testing.T, open opener) {

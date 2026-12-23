@@ -155,7 +155,7 @@ func TestTheShownClassOfContract3RefusesEveryControlFormatAndSeparator(t *testin
 		{"U+202E, a right-to-left override", `"a\u202eb"`, true},
 		{"U+FEFF", `"a\ufeffb"`, true},
 	} {
-		ps, err := s.Check("contract/plugin/v3/check-shown.json", []byte(c.doc))
+		ps, err := s.Check("contract/plugin/v3/check-shown.json", []byte(c.doc), nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -189,7 +189,7 @@ func TestAScriptGrantsManifestNamesAScopedPackage(t *testing.T) {
 		`node_modules\\@scope\\package.json`:        false,
 	} {
 		doc := strings.Replace(base, from, `"manifest":"`+manifest+`","script_at"`, 1)
-		ps, err := s.Check(pluginKindsV3()["manifest"], []byte(doc))
+		ps, err := s.Check(pluginKindsV3()["manifest"], []byte(doc), nil)
 		if err != nil {
 			t.Fatalf("%s: %v", manifest, err)
 		}

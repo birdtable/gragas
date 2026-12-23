@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -100,12 +101,32 @@ func withdrawnFormat(top *ordered.Map) error {
 	case ordered.VersionRead:
 		return nil
 	case ordered.VersionNewer:
-		theirs := strconv.FormatInt(n, 10)
-		return &NotReady{What: "withdrawn list", Theirs: theirs, Ours: strconv.Itoa(WithdrawnVersion),
-			Msg: WithdrawnPath + " is format " + theirs + " of the withdrawn list, and this engine reads format " + strconv.Itoa(WithdrawnVersion) + ": not ready"}
+		theirs, ours := strconv.FormatInt(n, 10), strconv.Itoa(WithdrawnVersion)
+		return &NotReady{What: withdrawnList, Theirs: theirs, Ours: ours, Msg: newerList(theirs, ours)}
 	default:
 		return refuse(WithdrawnMalformed, "%s:%d: format is not a whole number from 1", WithdrawnPath, top.KeyLine("format"))
 	}
+}
+
+// withdrawnList is NotReady.What of a withdrawn list.
+const withdrawnList = "withdrawn list"
+
+// newerList says that a withdrawn list is of format theirs, where this engine
+// reads ours.
+func newerList(theirs, ours string) string {
+	return WithdrawnPath + " is format " + theirs + " of the withdrawn list, and this engine reads format " + ours + ": not ready"
+}
+
+// NewerList is the sentence of a withdrawn list of a newer format, made again
+// of its two numbers and fixed words, so that it quotes nothing; false for a
+// NotReady of anything else, whose words can be a source's or a release's.
+func (e *NotReady) NewerList() (string, bool) {
+	_, theirs := strconv.ParseInt(e.Theirs, 10, 64)
+	_, ours := strconv.ParseInt(e.Ours, 10, 64)
+	if e.What != withdrawnList || theirs != nil || ours != nil {
+		return "", false
+	}
+	return newerList(e.Theirs, e.Ours), true
 }
 
 // withdrawals is the withdrawn key's entries, refusing one out of its form
@@ -204,7 +225,11 @@ func dateOf(m *ordered.Map) string {
 func onlyKeys(m *ordered.Map, keys ...string) error {
 	for _, k := range m.Keys() {
 		if !slices.Contains(keys, k) {
-			return refuse(WithdrawnMalformed, "%s:%d: %q is no key of the withdrawn list here", WithdrawnPath, m.KeyLine(k), clip(k))
+			var said any = word(k)
+			if model.SecretFault(k) != "" {
+				said = "(not shown: it may hold a login)"
+			}
+			return refuse(WithdrawnMalformed, "%s:%d: %s is no key of the withdrawn list here", WithdrawnPath, m.KeyLine(k), said)
 		}
 	}
 	return nil

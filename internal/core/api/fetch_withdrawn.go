@@ -25,7 +25,7 @@ import (
 // reached, with no tip kept, is not checked, and the file is not written.
 // A refused list ends refused and writes nothing.
 func withdrawnAt(ctx context.Context, p port.Ports, start, pinFile string, ask FetchAsk, got model.Fetch) (model.Fetch, error) {
-	root, folder, err := project.Place(p.Tree, p.FileNames, start, pinFile)
+	root, folder, err := projectPlace(p, ask.NamesFile, start, pinFile)
 	if err != nil {
 		return got, projectNotReady(err)
 	}
@@ -42,7 +42,7 @@ func withdrawnAt(ctx context.Context, p port.Ports, start, pinFile string, ask F
 func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file string, ask FetchAsk, got model.Fetch) (*model.FetchWithdrawn, error) {
 	held, present, err := heldState(p.Tree, root, file)
 	if err != nil {
-		return nil, err
+		return nil, fetchSaid(p.Owned, ask.NamesFile, err)
 	}
 	ask.State = file
 	w, kept, err := readList(ctx, p, ask, got, held, present)
@@ -50,7 +50,7 @@ func keepWithdrawn(ctx context.Context, p port.Ports, root model.Root, file stri
 		return w, err
 	}
 	if _, err := WriteState(p.Tree, p.Writer, root, file, *kept.next); err != nil {
-		return w, projectNotReady(err)
+		return w, fetchSaid(p.Owned, ask.NamesFile, projectNotReady(err))
 	}
 	return w, nil
 }
@@ -66,14 +66,14 @@ func readList(ctx context.Context, p port.Ports, ask FetchAsk, got model.Fetch, 
 	w := &model.FetchWithdrawn{LastFetch: own.LastFetch}
 	read, err := release.ReadWithdrawn(ctx, p.Medium, got.Source, held.List(got.Source))
 	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return w, keptList{}, withdrawnRefused{r}
+		return w, keptList{}, fetchSaid(p.Owned, ask.NamesFile, withdrawnRefused{r})
 	}
 	if errors.Is(err, port.ErrNotFetched) {
-		w.NotChecked = project.NotCheckedWithdrawn + ": " + err.Error()
+		w.NotChecked = notCheckedSaid(p.Owned, ask.NamesFile, err.Error())
 		return w, keptList{}, nil
 	}
 	if err != nil {
-		return w, keptList{}, fmt.Errorf("read the withdrawn list: %w", err)
+		return w, keptList{}, fetchSaid(p.Owned, ask.NamesFile, fmt.Errorf("read the withdrawn list: %w", err))
 	}
 	kept := keptList{archived: release.StateArchive(read.List)}
 	w.Commit, w.Cached = read.Commit, read.Cached
@@ -88,7 +88,7 @@ func readList(ctx context.Context, p port.Ports, ask FetchAsk, got model.Fetch, 
 	if read.Cached {
 		w.Days = daysSince(own.LastFetch, today)
 		if why := project.Stale(ask.State, own, present, today, ask.WithdrawnDays); why != "" {
-			w.NotChecked = project.NotCheckedWithdrawn + ": " + why
+			w.NotChecked = notCheckedSaid(p.Owned, ask.NamesFile, why)
 		}
 	} else {
 		day, w.LastFetch = today, today

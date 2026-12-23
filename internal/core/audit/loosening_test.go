@@ -78,11 +78,11 @@ func TestALaxGeneratedIsANewExclusionAgainstTheMergeBase(t *testing.T) {
 	}
 	strict := count("version: \"2\"\nlinters:\n  exclusions:\n    generated: strict\n")
 	lax := count("version: \"2\"\nlinters:\n  exclusions:\n    generated: lax\n")
-	got := audit.CheckCounts(rules(), strict, lax)
+	got := audit.CheckCounts(rules(), strict, lax, nil)
 	if len(got) != 1 || got[0].Line != 4 || !strings.Contains(got[0].Missing, "is a new loosening (1 against 0 at the merge base): linters.exclusions.generated: lax") {
 		t.Errorf("strict to lax: %+v, want one new exclusion at line 4", got)
 	}
-	if back := audit.CheckCounts(rules(), lax, strict); len(back) != 0 {
+	if back := audit.CheckCounts(rules(), lax, strict, nil); len(back) != 0 {
 		t.Errorf("lax to strict: %+v, want none", back)
 	}
 }

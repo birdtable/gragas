@@ -42,13 +42,13 @@ func TestSchemasAreReadFromAssetsAndNamedBelowTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.Check("v1/doc.schema.json", []byte(`{"id":1}`)); err != nil || len(got) != 0 {
+	if got, err := s.Check("v1/doc.schema.json", []byte(`{"id":1}`), nil); err != nil || len(got) != 0 {
 		t.Errorf("Check(valid) = %v, %v, want none", got, err)
 	}
-	if got, err := s.Check("v1/doc.schema.json", []byte(`{"id":"x"}`)); err != nil || len(got) == 0 {
+	if got, err := s.Check("v1/doc.schema.json", []byte(`{"id":"x"}`), nil); err != nil || len(got) == 0 {
 		t.Errorf("Check(invalid) = %v, %v, want a problem: the reference to another file did not hold", got, err)
 	}
-	if got, _ := s.Check("v1/notes.txt", []byte(`{}`)); len(got) != 1 {
+	if got, _ := s.Check("v1/notes.txt", []byte(`{}`), nil); len(got) != 1 {
 		t.Errorf("a file that is not JSON was compiled: %v", got)
 	}
 }
@@ -66,12 +66,12 @@ func TestSchemasThatDoNotCompileAreAnErrorAndEmbeddedTellsItAtCheck(t *testing.T
 	if _, err := jsonschema.FromAssets(a, "s"); err == nil {
 		t.Fatal("FromAssets took a schema that does not compile")
 	}
-	got, err := jsonschema.Embedded(a, "s").Check("bad.schema.json", []byte(`{}`))
+	got, err := jsonschema.Embedded(a, "s").Check("bad.schema.json", []byte(`{}`), nil)
 	if err == nil || got != nil {
 		t.Errorf("Embedded over bad schemas checked a document: %v, %v", got, err)
 	}
 	ok := jsonschema.Embedded(files{"s/doc.schema.json": `{"type":"object"}`}, "s")
-	if got, err := ok.Check("doc.schema.json", []byte(`{}`)); err != nil || got != nil {
+	if got, err := ok.Check("doc.schema.json", []byte(`{}`), nil); err != nil || got != nil {
 		t.Errorf("Embedded over good schemas = %v, %v, want none", got, err)
 	}
 }
@@ -87,7 +87,7 @@ func TestTwoRootsAreOneSchemaSetAndAClashIsAnError(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"v1/doc.schema.json", "v9/other.schema.json"} {
-		if got, err := s.Check(name, []byte(`{"id":1}`)); err != nil || len(got) != 0 {
+		if got, err := s.Check(name, []byte(`{"id":1}`), nil); err != nil || len(got) != 0 {
 			t.Errorf("Check(%s) = %v, %v, want none", name, got, err)
 		}
 	}

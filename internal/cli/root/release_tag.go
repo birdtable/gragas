@@ -42,7 +42,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 	blocks := tagBlocks(plan)
 	if !s.applied {
 		s.change("make", "the tag "+plan.Tag+" and its commit")
-		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.tagApplyLine(c, folder)},
+		return s.reported(ending{word: model.Declined, what: "nothing was changed", next: s.tagApplyLine(c, folder)},
 			append(blocks, model.DryRunFooter{Flag: applyFlag})...)
 	}
 	made, err := coreapi.TagRelease(ctx, world, plan)
@@ -50,7 +50,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 		return s.tagFailed(err)
 	}
 	s.change("make", "the tag "+made.Tag+" at the commit "+made.Commit)
-	return s.end(ending{word: model.Done, what: fmt.Sprintf("tagged %s as %s at %s", plan.Named, made.Tag, plan.Fingerprint),
+	return s.reported(ending{word: model.Done, what: fmt.Sprintf("tagged %s as %s at %s", plan.Named, made.Tag, plan.Fingerprint),
 		next: "git push origin " + made.Tag}, blocks...)
 }
 

@@ -77,7 +77,7 @@ func TestTwoKeysThatDifferOnlyInCaseAreALooseningRow(t *testing.T) {
 		t.Errorf("a twin, read as written: %q, want none", got)
 	}
 	rows := audit.CountOf(audit.Doc{Path: ".golangci.yml", Text: twin}, folding(true))
-	if found := audit.CheckCounts(rules(), nil, rows); len(found) == 0 || !strings.Contains(found[0].Missing, "is a new loosening") {
+	if found := audit.CheckCounts(rules(), nil, rows, nil); len(found) == 0 || !strings.Contains(found[0].Missing, "is a new loosening") {
 		t.Errorf("a twin against a base without it: %+v, want a new loosening", found)
 	}
 }

@@ -31,16 +31,16 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk,
 	at := la.at(la.Project.Files.Waivers, "waive "+rule.Rule)
 	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: rule,
 		held: func(l project.Loaded) error { return waiveNested(p, l, ask, rule) }}, ledgerWrite[project.Waived]{
-		plan: func(ctx context.Context, w ledgerRead[project.Waived], command string) (model.Plan, error) {
-			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got)
+		plan: func(ctx context.Context, w ledgerRead[project.Waived], command string, mask func(string) string) (model.Plan, error) {
+			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got, mask)
 			if err != nil {
 				return model.Plan{}, err
 			}
-			return planWaive(w, lines, command), nil
+			return planWaive(w, lines, command, mask), nil
 		},
 		render: func(g project.Waived) ([]byte, error) { return project.RenderWaivers(g.Next) },
-		closing: func(g project.Waived) string {
-			return "waiver " + g.Waiver.ID + " is recorded for " + g.Waiver.Rule
+		closing: func(g project.Waived, say func(string) string) string {
+			return "waiver " + say(g.Waiver.ID) + " is recorded for " + say(g.Waiver.Rule)
 		},
 	})
 }
@@ -88,32 +88,33 @@ func waiveNested(p port.Ports, l project.Loaded, ask model.ChangeAsk, req model.
 // waiver covers the rule and the path already, and otherwise the one waiver
 // added. The delta names the waiver by its id and rule, never its path: a
 // path names the project's files, and the delta is what the journal keeps
-// (S13).
-func planWaive(w ledgerRead[project.Waived], suppression []string, command string) model.Plan {
+// (S13). Each word of the sections is shown as mask has it.
+func planWaive(w ledgerRead[project.Waived], suppression []project.Said, command string, mask func(string) string) model.Plan {
 	out := model.Plan{Command: command, Inputs: []model.Input{w.input()}}
 	if w.got.Already {
 		return out
 	}
 	x := w.got.Waiver
 	out.Delta = model.Delta{Changes: []model.Change{{Entity: "waiver:" + x.ID, Field: "rule", After: x.Rule}}}
-	lines := []string{
-		"waiver " + x.ID + ": " + x.Rule + " waived for " + x.Path,
-		"kind " + string(x.Kind) + ", owner " + x.Owner + ", expires " + x.Expiry,
-	}
-	if x.Ticket != "" {
-		lines = append(lines, "ticket "+x.Ticket)
-	}
-	lines = append(lines, "created by "+x.Created.By+" on "+x.Created.On)
-	where := w.file + ": one waiver added"
+	where := ofFile("", w.file, ": one waiver added")
 	if !w.exists {
-		where = w.file + ": made, with one waiver"
+		where = ofFile("", w.file, ": made, with one waiver")
 	}
-	out.Sections = []model.Section{
-		{Title: "what changes", Lines: lines},
-		{Title: "reason", Lines: []string{x.Reason}},
-		{Title: "suppression", Lines: suppression},
-		{Title: "what is written where", Lines: []string{where}},
-	}
+	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section {
+		lines := []string{
+			"waiver " + say(x.ID) + ": " + say(x.Rule) + " waived for " + saidBy("/", x.Path, say),
+			"kind " + string(x.Kind) + ", owner " + say(x.Owner) + ", expires " + x.Expiry,
+		}
+		if x.Ticket != "" {
+			lines = append(lines, "ticket "+say(x.Ticket))
+		}
+		return []model.Section{
+			{Title: "what changes", Lines: append(lines, "created by "+say(x.Created.By)+" on "+x.Created.On)},
+			{Title: "reason", Lines: []string{say(x.Reason)}},
+			{Title: "suppression", Lines: eachSaid(suppression, say)},
+			{Title: "what is written where", Lines: []string{where(say)}},
+		}
+	})
 	return out
 }
 
@@ -125,45 +126,55 @@ func planWaive(w ledgerRead[project.Waived], suppression []string, command strin
 // project but the waivers file. A tool whose plugin gives no comment, or with
 // no plugin on this host, or a key that would end the comment, is a line that
 // says to write the suppression by hand. A plugin that cannot be opened ends
-// the plan, as for every command that reads one.
-func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived) ([]string, error) {
+// the plan, as for every command that reads one. Which lines there are is told
+// from the words as they are, never from how a screen says them.
+func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived, mask func(string) string) ([]project.Said, error) {
 	x := g.Waiver
 	if len(g.Bindings) == 0 {
-		return []string{x.Rule + " binds no tool entry, so there is no suppression to write; cite " + x.ID + " where the exception is"}, nil
+		return []project.Said{func(say func(string) string) string {
+			return say(x.Rule) + " binds no tool entry, so there is no suppression to write; cite " + say(x.ID) + " where the exception is"
+		}}, nil
 	}
 	by, _, err := choosePlugins(ctx, plugins, root, nil)
 	if err != nil {
 		return nil, fmt.Errorf("the plugins of this host could not be read for the suppression: %w", err)
 	}
-	var out []string
+	var out []project.Said
+	var lines []string
 	seen := map[[2]string]bool{}
 	for _, b := range g.Bindings {
 		if seen[[2]string{b.Tool, b.Key}] {
 			continue
 		}
 		seen[[2]string{b.Tool, b.Key}] = true
-		line, lerr := suppressionLine(by, b, x.ID)
+		said, lerr := suppressionLine(by, b, x.ID, mask)
 		if lerr != nil {
 			return nil, errors.Join(lerr, closePresetPlugins(by))
 		}
-		if !slices.Contains(out, line) {
-			out = append(out, line)
+		if line := said(asIs); !slices.Contains(lines, line) {
+			out, lines = append(out, said), append(lines, line)
 		}
 	}
 	return out, closePresetPlugins(by)
 }
 
-// suppressionLine is the one line for the binding b of the waiver id.
-func suppressionLine(by map[string]port.Plugin, b model.Binding, id string) (string, error) {
-	tool := modelplugin.Shown(b.Tool)
-	byHand := tool + ": write its own suppression of " + modelplugin.Shown(b.Key) + " by hand, citing " + id + ", so a reader finds the waiver"
+// suppressionLine is the one line for the binding b of the waiver id. A comment
+// that holds a listed name is not given: a person would paste the mask. The
+// error of one that cannot be filled in is said as mask has it.
+func suppressionLine(by map[string]port.Plugin, b model.Binding, id string, mask func(string) string) (project.Said, error) {
+	tool := func(say func(string) string) string { return modelplugin.Shown(say(b.Tool)) }
+	byHand := func(why string) project.Said {
+		return func(say func(string) string) string {
+			return tool(say) + ": write its own suppression of " + modelplugin.Shown(say(b.Key)) + " by hand, citing " + say(id) + ", so a reader finds the waiver (" + why + ")"
+		}
+	}
 	pl, ok := by[b.Tool]
 	if !ok {
-		return byHand + " (no plugin on this host for " + tool + ")", nil
+		return func(say func(string) string) string { return byHand("no plugin on this host for " + tool(say))(say) }, nil
 	}
 	w := pl.Manifest().Waive
 	if w == nil {
-		return byHand + " (its plugin gives no suppression comment)", nil
+		return byHand("its plugin gives no suppression comment"), nil
 	}
 	rule := b.Key
 	if sep := w.NameSeparator; sep != nil && *sep != "" {
@@ -173,13 +184,22 @@ func suppressionLine(by map[string]port.Plugin, b model.Binding, id string) (str
 	}
 	text, err := modelplugin.Fill(w.Comment, map[string]string{modelplugin.HoleEntry: b.Key, modelplugin.HoleRule: rule, modelplugin.HoleWaiver: id})
 	if err != nil {
-		return "", fmt.Errorf("the suppression comment of %s: %w", tool, err)
+		why := saidSentence(err.Error(), mask)
+		if saidSentence(w.Comment, mask) != w.Comment {
+			why = "it cannot be filled in, and it holds a name on the names list and is not given"
+		}
+		return nil, &maskedError{err: err, text: "the suppression comment of " + tool(mask) + ": " + why}
 	}
 	// the marks that close a comment in some language before its line does
 	for _, end := range []string{"*/", "-->", "-}", "*)", "#}"} {
 		if n := strings.Count(w.Comment, end); n > 0 && strings.Count(text, end) > n {
-			return byHand + " (its key holds the end of the tool's comment)", nil
+			return byHand("its key holds the end of the tool's comment"), nil
 		}
 	}
-	return tool + ": " + modelplugin.Shown(text), nil
+	return func(say func(string) string) string {
+		if say(text) != text {
+			return byHand("the tool's comment holds a name on the names list and is not given")(say)
+		}
+		return tool(say) + ": " + modelplugin.Shown(text)
+	}, nil
 }

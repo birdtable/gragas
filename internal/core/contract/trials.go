@@ -33,7 +33,7 @@ func ReadTrials(data []byte, s Schemas) (map[model.RuleID][]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := strict(Trials, obj, &doc); err != nil {
+	if err := strict(Trials, obj, &doc, s.say); err != nil {
 		return nil, err
 	}
 	out := map[model.RuleID][]string{}

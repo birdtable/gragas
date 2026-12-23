@@ -289,9 +289,9 @@ type bundleReads struct {
 	n int
 }
 
-func (r *bundleReads) Check(name string, doc []byte) ([]model.Problem, error) {
+func (r *bundleReads) Check(name string, doc []byte, say func(string) string) ([]model.Problem, error) {
 	if strings.HasSuffix(name, "document-bundle.schema.json") {
 		r.n++
 	}
-	return r.Schema.Check(name, doc)
+	return r.Schema.Check(name, doc, say)
 }

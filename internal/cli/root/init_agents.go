@@ -38,7 +38,8 @@ func (s *session) initAgents(ctx context.Context, cmd *cobra.Command, f initFlag
 	if !ok {
 		return 1
 	}
-	record, line, err := s.planLines(commandArgv(cmd, initProject, []string{"kind", "confirm"}, nil))
+	argv := commandArgv(cmd, initProject, []string{"kind", "confirm"}, nil)
+	record, line, err := s.planLines(argv)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
@@ -62,15 +63,16 @@ func (s *session) initAgents(ctx context.Context, cmd *cobra.Command, f initFlag
 		}
 		ask := coreapi.ProjectAsk{Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Releases: s.releases(true, line), Line: s.line}
 		change := coreapi.AgentsIn(ctx, world, root, in, ask)(lines, run, s.build.Version)
-		return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, ask: s.canAsk()})
+		return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()})
 	}
 	name := strings.Join(out, ",")
 	change := coreapi.AgentsOut(s.p.World, root, out, lines, run, s.build.Version)
-	next, err := s.line(append(commandArgv(cmd, initProject, []string{"kind", "confirm", "apply"}, nil), "--apply", "--confirm", name))
+	argv = append(commandArgv(cmd, initProject, []string{"kind", "confirm", "apply"}, nil), "--apply", "--confirm", name)
+	next, err := s.line(argv)
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}
-	return s.plan(ctx, planRun{cmd: cmd, change: change, next: next, ask: s.canAsk(), name: name, what: "harness", confirmed: f.confirm})
+	return s.plan(ctx, planRun{cmd: cmd, change: change, next: next, argv: argv, ask: s.canAsk(), name: name, what: "harness", confirmed: f.confirm})
 }
 
 // namesOf is the names a flag gave, in order and once each.

@@ -12,10 +12,10 @@ import (
 )
 
 // maskingPlugins is plugins with each plugin's own error masked as it arrives.
-// CallError escapes its words where it says them, and a name listed by its hash
-// is found by whole words: an escaped line end reads as one word with what
-// follows it, so a mask laid over the said error misses the name. It is plugins
-// as it is where there is no list, or nothing to open.
+// CallError escapes its words where it says them, and Mask, which reads past an
+// escape, can then only hide the said error whole. Masked here, over the words
+// as they are, a pattern's match alone is hidden and the rest of the error
+// stays. It is plugins as it is where there is no list, or nothing to open.
 func maskingPlugins(plugins port.Plugins, names *format.Names) port.Plugins {
 	if plugins == nil || names == nil {
 		return plugins
@@ -39,7 +39,8 @@ func (m maskedPlugins) Open(ctx context.Context, root string, ref model.PluginRe
 // maskedFrom is maskCall of an error judged after a call of p, by the list p
 // is masked by, where it is.
 // A plugin that did not come through maskingPlugins has no list, and its
-// error is left as it is: outside check that is meant.
+// error is left as it is. check, and explain and tools in a project, open
+// theirs through it; every other command does not, and that is meant.
 func maskedFrom(p port.Plugin, err error) error {
 	if m, ok := p.(maskedPlugin); ok {
 		return maskCall(m.names, err)

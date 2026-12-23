@@ -32,7 +32,13 @@ var checkerPlaceRE = regexp.MustCompile(`^` + model.CheckersDir + `/([a-z0-9]+(?
 // refused, never guessed at, since it is the rulebook's own file and a
 // consumer's tools trust what it declares.
 func ReadDeclaration(s port.Schema, path string, data []byte) (model.Checker, []Refusal) {
-	r := &reader{path: path, kind: "a checker declaration", kinds: "checker declarations"}
+	return readDeclaration(s, path, data, nil)
+}
+
+// readDeclaration is ReadDeclaration, a whole value a refusal writes out given
+// through said first.
+func readDeclaration(s port.Schema, path string, data []byte, said func(any) any) (model.Checker, []Refusal) {
+	r := &reader{path: path, kind: "a checker declaration", kinds: "checker declarations", said: said}
 	if len(data) > MaxDocument {
 		r.refuse(0, CheckSize, "the document is %d bytes, over the cap of %d", len(data), MaxDocument)
 		return model.Checker{}, r.out
@@ -144,6 +150,9 @@ type CheckerCode struct {
 	Book    model.Book
 	Parent  *Imported
 	Imports []Imported
+	// Said, when there is one, is what a finding writes out for a whole value of
+	// a declaration: the value with each word to hide hidden.
+	Said func(any) any
 }
 
 // Checkers reads the declarations of in and holds the rulebook's checker code
@@ -178,7 +187,7 @@ func Checkers(s port.Schema, in CheckerCode) ([]model.Checker, []model.Finding) 
 	var decls []model.Checker
 	in, out := apartFromGit(in)
 	for _, f := range in.Files {
-		c, refused := ReadDeclaration(s, f.Path, f.Data)
+		c, refused := readDeclaration(s, f.Path, f.Data, in.Said)
 		for _, rf := range refused {
 			out = append(out, finding(rf.Path, rf.Line, string(rf.Check)+": "+rf.Msg, "write the declaration as docs/format/checkers.md says"))
 		}

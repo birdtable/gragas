@@ -40,7 +40,7 @@ func TestLockSchemaOfFormTwo(t *testing.T) {
 		"reader's alone: entries out of byte order":       {change(two, "AGENTS.md", ".a.md"), true},
 		"reader's alone: a path of gragas's own":          {change(two, "AGENTS.md", ".gragas/pin.json"), true},
 	} {
-		probs, err := s.Check(lockSchema, []byte(c.doc))
+		probs, err := s.Check(lockSchema, []byte(c.doc), nil)
 		if err != nil || (len(probs) == 0) != c.taken {
 			t.Errorf("%s: taken %t, want %t (%v, %v): %s", name, len(probs) == 0, c.taken, probs, err, c.doc)
 		}

@@ -22,13 +22,20 @@ func (e *settingRefused) Error() string { return e.Msg }
 // reads, then flags, a flag not given left out. A name in the project's file
 // that no setting has is a finding, which every caller prints, and the rest
 // counts. A value that cannot be held, in the file or in a flag, is an error:
-// gragas's own value never stands in for it.
+// gragas's own value never stands in for it. What it says has logins hidden
+// and no name of a list, which it is not handed: its callers are tests.
 func SettingsInForce(ctx context.Context, rulebook port.Rulebook, projectFS fs.FS, flags map[string]int) (model.Settings, []model.Finding, error) {
+	return settingsInForce(ctx, rulebook, projectFS, flags, memberSay(nil))
+}
+
+// settingsInForce is SettingsInForce with mask over each word a finding of the
+// project's file quotes, before the word is escaped.
+func settingsInForce(ctx context.Context, rulebook port.Rulebook, projectFS fs.FS, flags map[string]int, mask func(string) string) (model.Settings, []model.Finding, error) {
 	book, err := rulebookSettings(ctx, rulebook)
 	if err != nil {
 		return model.Settings{}, nil, err
 	}
-	own, findings, refused, err := projectSettings(projectFS)
+	own, findings, refused, err := projectSettings(projectFS, mask)
 	if err != nil {
 		return model.Settings{}, nil, err
 	}
@@ -70,7 +77,7 @@ func rulebookSettings(ctx context.Context, rulebook port.Rulebook) (map[string]i
 
 // projectSettings reads the settings file of the project whose files fsys
 // reads; a project with no file sets nothing.
-func projectSettings(fsys fs.FS) (values map[string]int, unknown, refused []model.Finding, err error) {
+func projectSettings(fsys fs.FS, mask func(string) string) (values map[string]int, unknown, refused []model.Finding, err error) {
 	data, err := fs.ReadFile(fsys, project.SettingsPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil, nil
@@ -82,6 +89,7 @@ func projectSettings(fsys fs.FS) (values map[string]int, unknown, refused []mode
 	findings := func(from []project.Finding) []model.Finding {
 		var out []model.Finding
 		for _, f := range from {
+			f.Mask(mask)
 			out = append(out, model.Finding{Entity: f.Path, Msg: f.Msg, File: f.Path, Line: f.Line})
 		}
 		return out

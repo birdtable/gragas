@@ -111,4 +111,8 @@ func TestAWithdrawnListOfANewerFormatIsNotReady(t *testing.T) {
 	t.Parallel()
 	_, err := release.ParseWithdrawn([]byte("format: 2\nwithdrawn: a shape this engine has never seen\n"))
 	notReadyAs(t, err, "withdrawn list", "2", "1")
+	n, _ := errors.AsType[*release.NotReady](err)
+	if said, whole := n.NewerList(); !whole || said != n.Msg {
+		t.Errorf("NewerList = %q, %t; want %q", said, whole, n.Msg)
+	}
 }

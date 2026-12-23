@@ -20,6 +20,7 @@ type namedAsk struct {
 	q     model.QueryAsk
 	name  string
 	files []string
+	names *format.Names
 }
 
 // guarded resolves the settings of the call, runs q on rb, has judge say what
@@ -28,7 +29,7 @@ type namedAsk struct {
 // project to judge by.
 func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, in namedAsk, judge func(model.QueryAnswer) (model.QueryAnswer, error)) (model.QueryAnswer, error) {
 	q := in.q
-	settings, findings, err := settingsOf(ctx, rb, own, q.Flags)
+	settings, findings, err := settingsOf(ctx, rb, own, q.Flags, in.names)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
@@ -90,8 +91,8 @@ func holdsName(names *format.Names, q model.QueryAsk) bool {
 
 // settingsOf is SettingsInForce, a value that cannot be held being the
 // query's refusal.
-func settingsOf(ctx context.Context, rb port.Rulebook, own fs.FS, flags map[string]int) (model.Settings, []model.Finding, error) {
-	settings, findings, err := SettingsInForce(ctx, rb, own, flags)
+func settingsOf(ctx context.Context, rb port.Rulebook, own fs.FS, flags map[string]int, names *format.Names) (model.Settings, []model.Finding, error) {
+	settings, findings, err := settingsInForce(ctx, rb, own, flags, memberSay(names))
 	if refused, ok := errors.AsType[*settingRefused](err); ok {
 		err = &model.QueryRefused{Err: err, Msg: refused.Msg}
 	}

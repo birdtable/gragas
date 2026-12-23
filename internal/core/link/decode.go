@@ -29,13 +29,13 @@ func (r *reader) keys(m *ordered.Map, where string, known ...string) {
 		line, low := m.KeyLine(k), strings.ToLower(k)
 		switch {
 		case slices.Contains(conditionals(), low):
-			r.refuse(line, CheckConditional, "%s is a conditional, and %s states one value for every case; write it without %s", at(where, k), r.an(), k)
+			r.refuse(line, CheckConditional, "%s is a conditional, and %s states one value for every case; write it without %s", at(where, r.shown(k)), r.an(), r.shown(k))
 		case strings.HasPrefix(k, "$") || slices.Contains(references(), low):
-			r.refuse(line, CheckReference, "%s refers to a value elsewhere, and %s writes every value out", at(where, k), r.an())
+			r.refuse(line, CheckReference, "%s refers to a value elsewhere, and %s writes every value out", at(where, r.shown(k)), r.an())
 		case expressive(k):
-			r.refuse(line, CheckExpression, "the key %q is written as an expression, and %s holds none", k, r.an())
+			r.refuse(line, CheckExpression, "the key %q is written as an expression, and %s holds none", r.shown(k), r.an())
 		default:
-			r.refuse(line, CheckKey, "%s is not a field of %s; the fields here are %s", at(where, k), r.an(), strings.Join(known, ", "))
+			r.refuse(line, CheckKey, "%s is not a field of %s; the fields here are %s", at(where, r.shown(k)), r.an(), strings.Join(known, ", "))
 		}
 	}
 }
@@ -65,7 +65,7 @@ func (r *reader) text(m *ordered.Map, where, k string, n int, required bool) (st
 	}
 	s, ok := v.(string)
 	if !ok {
-		r.refuse(m.KeyLine(k), CheckShape, "%s must be text, and it is %s", at(where, k), ordered.Repr(v))
+		r.refuse(m.KeyLine(k), CheckShape, "%s must be text, and it is %s", at(where, k), r.repr(v))
 		return "", false
 	}
 	if len(s) > n {
@@ -83,11 +83,11 @@ func (r *reader) word(m *ordered.Map, where, k string, form *regexp.Regexp, says
 		return ""
 	}
 	if expressive(s) {
-		r.refuse(m.KeyLine(k), CheckExpression, "%s holds %q, an expression's characters, and %s holds no expression", at(where, k), s, r.an())
+		r.refuse(m.KeyLine(k), CheckExpression, "%s holds %q, an expression's characters, and %s holds no expression", at(where, k), r.shown(s), r.an())
 		return ""
 	}
 	if !form.MatchString(s) {
-		r.refuse(m.KeyLine(k), CheckShape, "%s is %q, and it must be %s", at(where, k), s, says)
+		r.refuse(m.KeyLine(k), CheckShape, "%s is %q, and it must be %s", at(where, k), r.shown(s), says)
 		return ""
 	}
 	return s
@@ -100,7 +100,7 @@ func oneOf[T ~string](r *reader, m *ordered.Map, where, k string, set []T, requi
 		return ""
 	}
 	if !slices.Contains(set, T(s)) {
-		r.refuse(m.KeyLine(k), CheckShape, "%s is %q, and it must be one of %s", at(where, k), s, joined(set))
+		r.refuse(m.KeyLine(k), CheckShape, "%s is %q, and it must be one of %s", at(where, k), r.shown(s), joined(set))
 		return ""
 	}
 	return T(s)
@@ -125,7 +125,7 @@ func (r *reader) sub(m *ordered.Map, where, k string, required bool) *ordered.Ma
 	}
 	s, ok := v.(*ordered.Map)
 	if !ok {
-		r.refuse(m.KeyLine(k), CheckShape, "%s must be a mapping, and it is %s", at(where, k), ordered.Repr(v))
+		r.refuse(m.KeyLine(k), CheckShape, "%s must be a mapping, and it is %s", at(where, k), r.repr(v))
 	}
 	return s
 }
@@ -142,7 +142,7 @@ func (r *reader) format(m *ordered.Map) bool {
 	n, ok := v.(int64)
 	switch {
 	case !ok:
-		r.refuse(m.KeyLine("format"), CheckFormat, "format must be a whole number, and it is %s", ordered.Repr(v))
+		r.refuse(m.KeyLine("format"), CheckFormat, "format must be a whole number, and it is %s", r.repr(v))
 	case n < model.FormatVersion:
 		r.refuse(m.KeyLine("format"), CheckFormat, "the document is format %d, older than %d, and %s began at format %d: write it in format %d", n, model.FormatVersion, r.many(), model.FormatVersion, model.FormatVersion)
 	case n > model.FormatVersion:

@@ -33,6 +33,10 @@ type PluginAddAsk struct {
 // plugins.PlanAdd, made from what the tree holds when Plan runs; nothing to do
 // is a plan with no target.
 func PluginAdd(ctx context.Context, p port.Ports, ask PluginAddAsk) (*Change, *model.Refusal, error) {
+	mask, err := planWords(p.Owned, ask.Ask.NamesFile)
+	if err != nil {
+		return nil, nil, err
+	}
 	first, err := pluginAddPlan(p, ask)
 	if err != nil {
 		return nil, nil, err
@@ -51,24 +55,40 @@ func PluginAdd(ctx context.Context, p port.Ports, ask PluginAddAsk) (*Change, *m
 				return model.Plan{}, err
 			}
 			cur = m
-			lines := []string{"nothing to write: the bundle is locked as these files are"}
-			if !m.Nothing {
-				lines = lines[:0]
-				for _, c := range m.Delta.Changes {
-					lines = append(lines, c.Entity+": "+c.After)
-				}
-				lines = append(lines, "this approves nothing: gragas plugin approve "+ask.Ref.Name+"@"+ask.Ref.Version+" shows what an approval covers")
+			section, err := pluginSection(ask.Ref, mask, func(say func(string) string) ([]string, error) { return addLines(m, ask.Ref, say), nil })
+			if err != nil {
+				return model.Plan{}, err
 			}
-			return model.Plan{Command: ask.Ask.Command, Delta: m.Delta, Sections: []model.Section{{Title: "Plugin " + ask.Ref.Name + "@" + ask.Ref.Version, Lines: lines}}, Inputs: m.Inputs}, nil
+			return model.Plan{Command: ask.Ask.Command, Delta: m.Delta, Sections: []model.Section{section}, Inputs: m.Inputs}, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.Targets, nil },
 	}
 	return NewChange(p, ask.Ask.Root, spec), nil, nil
 }
 
+// addLines are the plan's lines: each file and the lock entry, and that the add
+// approves nothing, each word as say lets it be said.
+func addLines(m plugins.AddPlan, ref model.PluginRef, say func(string) string) []string {
+	if m.Nothing {
+		return []string{"nothing to write: the bundle is locked as these files are"}
+	}
+	lines := make([]string, 0, len(m.Delta.Changes)+1)
+	for _, c := range m.Delta.Changes {
+		lines = append(lines, saidEntity(c.Entity, say)+": "+c.After)
+	}
+	approve, _ := approveLine(ref, say)
+	return append(lines, "this approves nothing: "+approve+" shows what an approval covers")
+}
+
 // pluginAddPlan reads the lock and the version's folder through the Tree port
-// and decides with plugins.PlanAdd.
+// and decides with plugins.PlanAdd. Its refusals are masked.
 func pluginAddPlan(p port.Ports, ask PluginAddAsk) (plugins.AddPlan, error) {
+	plan, err := readAddPlan(p, ask)
+	return plan, maskedRefusal(p.Owned, ask.Ask.NamesFile, err)
+}
+
+// readAddPlan is pluginAddPlan, its refusals as they are.
+func readAddPlan(p port.Ports, ask PluginAddAsk) (plugins.AddPlan, error) {
 	in, err := pluginAddInput(p, ask)
 	if err != nil {
 		return plugins.AddPlan{}, err
@@ -135,7 +155,7 @@ func heldKind(p port.Ports, root model.Root, in plugins.AddInput, judged model.P
 		switch {
 		case err != nil && (e.Ref == in.Ref || e.Ref == judged):
 		case err != nil:
-			return "", fmt.Errorf("the lock holds %s %s, whose kind cannot be told: %w", plugin.Shown(e.Ref.Name), plugin.Shown(e.Ref.Version), err)
+			return "", &pluginbundle.During{Step: "the lock holds %s %s, whose kind cannot be told", Words: []string{e.Ref.Name, e.Ref.Version}, Err: err}
 		case held != "" && held != plugins.KindOf(m):
 			return "", fmt.Errorf("the lock holds %s as both a tool and a harness plugin; remove one of the two: %w", plugin.Shown(e.Ref.Name), plugins.ErrOtherKind)
 		default:

@@ -16,7 +16,7 @@ import (
 // with its reason. Numbers that are not the seven are an error, as the bundle
 // writer refuses them, so the two never differ.
 func EncodeHealth(numbers []model.BundleNumber) ([]byte, error) {
-	if faults := healthFaults(numbers); len(faults) > 0 {
+	if faults := healthFaults(numbers, saidWord); len(faults) > 0 {
 		return nil, fmt.Errorf("the contract has no place for %s", strings.Join(faults, "; "))
 	}
 	out, err := canon.Encode(healthOf(numbers).ToCanon(), canon.Document)
@@ -47,14 +47,14 @@ func healthOf(numbers []model.BundleNumber) mc.Health {
 // writer and the reader both hold a bundle to it. The schema holds the names,
 // the reasons and the one of two, and cannot say that each name stands once
 // or which reason is whose.
-func healthFaults(numbers []model.BundleNumber) []string {
+func healthFaults(numbers []model.BundleNumber, say func(string) string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, n := range numbers {
 		reasons := model.HealthReasons(n.Name)
 		switch {
 		case reasons == nil:
-			out = append(out, fmt.Sprintf("the health number %q, which is none of the seven", clip(n.Name)))
+			out = append(out, fmt.Sprintf("the health number %q, which is none of the seven", clip(say(n.Name))))
 			continue
 		case seen[n.Name]:
 			out = append(out, fmt.Sprintf("the health number %s a second time", n.Name))
@@ -63,7 +63,7 @@ func healthFaults(numbers []model.BundleNumber) []string {
 		case n.Value == nil && n.Reason == "":
 			out = append(out, fmt.Sprintf("the health number %s, which has no value and no reason", n.Name))
 		case n.Value == nil && !slices.Contains(reasons, n.Reason):
-			out = append(out, fmt.Sprintf("the health number %s, whose reason %q is none it has", n.Name, clip(n.Reason)))
+			out = append(out, fmt.Sprintf("the health number %s, whose reason %q is none it has", n.Name, clip(say(n.Reason))))
 		}
 		seen[n.Name] = true
 	}
@@ -82,17 +82,17 @@ func healthFaults(numbers []model.BundleNumber) []string {
 // readHealthFault is what keeps the health a bundle was read with from being
 // the seven numbers, "" when nothing does. An empty reason is no reason, and
 // is refused beside a value too.
-func readHealthFault(h mc.Health) string {
+func readHealthFault(h mc.Health, say func(string) string) string {
 	var numbers []model.BundleNumber
 	for _, n := range h.Numbers {
 		row := model.BundleNumber{Name: string(n.Name), Value: n.Value}
 		if n.Reason != nil {
 			row.Reason = string(*n.Reason)
 			if row.Reason == "" {
-				return fmt.Sprintf("the health number %q, whose reason is empty", clip(row.Name))
+				return fmt.Sprintf("the health number %q, whose reason is empty", clip(say(row.Name)))
 			}
 		}
 		numbers = append(numbers, row)
 	}
-	return strings.Join(healthFaults(numbers), "; ")
+	return strings.Join(healthFaults(numbers, say), "; ")
 }

@@ -43,7 +43,7 @@ func (w *World) Plant(name string, doc []byte, problems ...model.Problem) {
 
 type schemaPort struct{ w *World }
 
-func (x schemaPort) Check(name string, doc []byte) ([]model.Problem, error) {
+func (x schemaPort) Check(name string, doc []byte, _ func(string) string) ([]model.Problem, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	if !x.w.schemas[name] {

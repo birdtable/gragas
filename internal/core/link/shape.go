@@ -28,12 +28,12 @@ func (r *reader) relative(m *ordered.Map, where, k string, required bool) string
 		return ""
 	}
 	if expressive(s) {
-		r.refuse(m.KeyLine(k), CheckExpression, "%s is %q, which holds an expression's characters", at(where, k), s)
+		r.refuse(m.KeyLine(k), CheckExpression, "%s is %q, which holds an expression's characters", at(where, k), r.shown(s))
 		return ""
 	}
 	for step := range strings.SplitSeq(s, "/") {
 		if !stepForm.MatchString(step) {
-			r.refuse(m.KeyLine(k), CheckShape, "%s is %q, and it must be a path below the config set: slash-separated, no step empty, . or .., no drive", at(where, k), s)
+			r.refuse(m.KeyLine(k), CheckShape, "%s is %q, and it must be a path below the config set: slash-separated, no step empty, . or .., no drive", at(where, k), r.shown(s))
 			return ""
 		}
 	}

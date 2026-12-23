@@ -21,7 +21,7 @@ func ReadGrid(data []byte, s Schemas) (model.ProofGrid, error) {
 	if err != nil {
 		return model.ProofGrid{}, err
 	}
-	if err := strict(Grid, obj, &doc); err != nil {
+	if err := strict(Grid, obj, &doc, s.say); err != nil {
 		return model.ProofGrid{}, err
 	}
 	rows := doc.Cells

@@ -70,7 +70,7 @@ func (r reader) refuse(line int, format string, args ...any) error {
 func (r reader) open(data []byte, reads int, keys []string) (*ordered.Map, int, error) {
 	v, err := ordered.ParseStrict(data)
 	if se, ok := errors.AsType[*ordered.SyntaxError](err); ok {
-		return nil, 0, r.refuse(se.Line, "%s", strings.TrimPrefix(se.Detail, fmt.Sprintf("line %d: ", se.Line)))
+		return nil, 0, r.refuse(se.Line, "%s", syntaxWord{se})
 	} else if err != nil {
 		return nil, 0, r.refuse(0, "%v", err)
 	}
@@ -89,7 +89,7 @@ func (r reader) open(data []byte, reads int, keys []string) (*ordered.Map, int, 
 	n, is := ordered.Version(fv, reads)
 	switch is {
 	case ordered.VersionNotWhole:
-		return nil, 0, r.refuse(line, "format must be a whole number, %d, and it is %s", reads, ordered.Repr(fv))
+		return nil, 0, r.refuse(line, "format must be a whole number, %d, and it is %s", reads, reprWord{fv})
 	case ordered.VersionBelowOne:
 		return nil, 0, r.refuse(line, "format %d is not a format of %s, whose first is 1: write format: %d", n, r.name, reads)
 	case ordered.VersionNewer:
@@ -183,7 +183,7 @@ func (f *fields) str(k string, need bool) string {
 	s, ok := f.m.Val(k).(string)
 	switch {
 	case !ok:
-		f.fail(f.at(k), "%s must be a string, and it is %s", k, ordered.Repr(f.m.Val(k)))
+		f.fail(f.at(k), "%s must be a string, and it is %s", k, reprWord{f.m.Val(k)})
 	case strings.TrimSpace(s) == "":
 		f.fail(f.at(k), "%s is empty: write it, or take the key out", k)
 	}
@@ -213,7 +213,7 @@ func (f *fields) count(k string, need bool) int {
 	}
 	n, ok := f.m.Val(k).(int64)
 	if !ok || n < 0 || n > 1<<31-1 {
-		f.fail(f.at(k), "%s must be a whole number, 0 or more, and it is %s", k, ordered.Repr(f.m.Val(k)))
+		f.fail(f.at(k), "%s must be a whole number, 0 or more, and it is %s", k, reprWord{f.m.Val(k)})
 		return 0
 	}
 	return int(n)
@@ -228,14 +228,14 @@ func (f *fields) rows(k string, keys []string, named func(i int, m *ordered.Map)
 	}
 	list, ok := f.m.Val(k).([]any)
 	if !ok {
-		f.fail(f.at(k), "%s must be a list of mappings, and it is %s", k, ordered.Repr(f.m.Val(k)))
+		f.fail(f.at(k), "%s must be a list of mappings, and it is %s", k, reprWord{f.m.Val(k)})
 		return nil
 	}
 	out := make([]*fields, 0, len(list))
 	for i, v := range list {
 		m, ok := v.(*ordered.Map)
 		if !ok {
-			f.fail(f.at(k), "%s: item %d must be a mapping of %s, and it is %s", k, i+1, listOf(keys), ordered.Repr(v))
+			f.fail(f.at(k), "%s: item %d must be a mapping of %s, and it is %s", k, i+1, listOf(keys), reprWord{v})
 			return nil
 		}
 		row := f.r.fields(m, named(i+1, m))

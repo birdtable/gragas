@@ -52,18 +52,23 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 	if err := coreapi.ReadUpstreamLists(ctx, s.p.World, root, s.listReads(string(root)), start, &rep); err != nil {
 		return s.presetNotReady(err)
 	}
-	s.data = rep
-	if check {
-		return s.presetChecked(rep, "what the rulebook makes")
+	shown, _, err := coreapi.MaskPreset(s.p.World.Owned, s.p.Config.NamesFile, rep, "")
+	if err != nil {
+		return s.presetNotReady(err)
 	}
-	return s.presetWritten(ctx, c, rep, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+	s.data = shown
+	if check {
+		return s.presetChecked(shown, "what the rulebook makes")
+	}
+	return s.presetWritten(ctx, c, shown, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		return coreapi.PresetWithLists(ctx, w, ask, rep)
 	})
 }
 
-// presetWritten runs the change that writes the preset files of rep, and says
-// in the run's document which it wrote. The document is made after the run
-// ends: only a run that ended done wrote its files.
+// presetWritten runs the change that writes the preset files of rep, the report
+// as the names list lets it be shown, and says in the run's document which it
+// wrote. The document is made after the run ends: only a run that ended done
+// wrote its files.
 func (s *session) presetWritten(ctx context.Context, c *cobra.Command, rep coreapi.PresetReport, change func(port.Ports, model.ChangeAsk) (*coreapi.Change, *model.Refusal, error)) int {
 	s.applied = applyGiven(c)
 	code := s.ruleChange(ctx, c, nil, change)
@@ -107,9 +112,9 @@ func (s *session) presetChecked(rep coreapi.PresetReport, than string) int {
 		}
 	}
 	if n == 0 {
-		return s.end(ending{word: model.Done, what: fmt.Sprintf("%s compared, none differs", model.Plural(rep.Compared, "preset file"))}, lead...)
+		return s.reported(ending{word: model.Done, what: fmt.Sprintf("%s compared, none differs", model.Plural(rep.Compared, "preset file"))}, lead...)
 	}
-	return s.end(ending{word: model.Findings, what: fmt.Sprintf("%d of %s differ", n, model.Plural(rep.Compared, "preset file")), next: "gragas preset --apply"}, lead...)
+	return s.reported(ending{word: model.Findings, what: fmt.Sprintf("%d of %s differ", n, model.Plural(rep.Compared, "preset file")), next: "gragas preset --apply"}, lead...)
 }
 
 // presetNotReady ends a run whose presets cannot be made: not ready for a
@@ -123,7 +128,7 @@ func (s *session) presetNotReady(err error) int {
 	case byPlugin:
 		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
 	case errors.As(err, &stop):
-		return s.end(ending{word: stop.Word, what: stop.Why, next: stop.Next})
+		return s.end(ending{word: stop.Word, what: stop.Why, next: stop.Next, prose: stop.Advice})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.end(ending{word: model.NotReady, what: err.Error() + ". preset writes a rulebook's presets", next: "gragas init"})
 	case errors.Is(err, coreapi.ErrNoPlugin):
@@ -157,11 +162,15 @@ func (s *session) presetProject(ctx context.Context, c *cobra.Command, check boo
 	if err != nil {
 		return s.presetNotReady(err)
 	}
-	s.data = rep
-	if check {
-		return s.presetChecked(rep, "what release "+version+" places")
+	shown, version, err := coreapi.MaskPreset(world.Owned, pask.NamesFile, rep, version)
+	if err != nil {
+		return s.presetNotReady(err)
 	}
-	return s.presetWritten(ctx, c, rep, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+	s.data = shown
+	if check {
+		return s.presetChecked(shown, "what release "+version+" places")
+	}
+	return s.presetWritten(ctx, c, shown, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, "preset")
 		if err != nil {
 			return nil, nil, err

@@ -106,31 +106,27 @@ type repoRun struct {
 // and whether a text holds one. The list readBookNames returns is one.
 type NameList interface {
 	Find(text string) string
+	Mask(text string) string
 	Len() int
 }
 
-// maskedText stands where a name was in a row that says a path or a reason.
-const maskedText = "<name>"
-
 // maskName is s with each name of the list in it hidden, so that no row of a
 // run, whatever check it comes from, says a name: the path of a tracked file
-// can hold one. A name found by its hash has no text to cut, so the whole of s
-// goes. With no list it is s.
+// can hold one. With no list it is s.
 func maskName(l NameList, s string) string {
-	for range 64 {
-		if l == nil || s == "" {
-			return s
-		}
-		m := l.Find(s)
-		if m == "" {
-			return s
-		}
-		if !strings.Contains(s, m) {
-			return maskedText
-		}
-		s = strings.ReplaceAll(s, m, maskedText)
+	if l == nil {
+		return s
 	}
-	return maskedText
+	return l.Mask(s)
+}
+
+// said is v, a value a config holds, as a row of this run writes it out: each
+// word without its login and then without a name of the list.
+func (a RepoAudit) said(v any) any {
+	return wholeSaid(v, func(word string) string {
+		out, _ := hideLogins(word)
+		return maskName(a.Names, out)
+	})
 }
 
 // matcher is the list as the names check asks of it.

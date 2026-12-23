@@ -61,9 +61,9 @@ func plain(n *yaml.Node, depth int, aliases bool) error {
 		if aliases {
 			return nil
 		}
-		return syntaxAt(n.Line, "the alias *%s stands for a value written elsewhere; write the value out here", n.Value)
+		return syntaxAt(n.Line, "the alias *%s stands for a value written elsewhere; write the value out here", docWord(n.Value))
 	case n.Anchor != "" && !aliases:
-		return syntaxAt(n.Line, "the anchor &%s lets another place stand for this value; remove it", n.Anchor)
+		return syntaxAt(n.Line, "the anchor &%s lets another place stand for this value; remove it", docWord(n.Anchor))
 	case n.Tag == "!!merge":
 		return syntaxAt(n.Line, "merge keys (<<) are not supported; write the keys out")
 	case n.Style&yaml.TaggedStyle != 0:

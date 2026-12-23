@@ -29,7 +29,7 @@ type filesAsk struct {
 // answered with the number of rules not decided.
 func ruled(ctx context.Context, assets port.Assets, f loadedFacts, own fs.FS, in filesAsk) (model.QueryAnswer, error) {
 	q, files, names := in.q, in.files, in.names
-	settings, findings, err := settingsOf(ctx, f.rb, own, q.Flags)
+	settings, findings, err := settingsOf(ctx, f.rb, own, q.Flags, names)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}

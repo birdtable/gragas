@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The names check reads each line of the names list as output masking does: in a line with `^` or `$`, they mean no ASCII letter, digit or `_` before and after. Consumer action: run the check again after the upgrade, and reword what it finds.'
+time: 2026-12-23T12:05:00Z

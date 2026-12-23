@@ -101,7 +101,7 @@ func planAdd(in AddInput, drop *model.PluginRef) (AddPlan, error) {
 	if in.LockFile != nil {
 		var err error
 		if entries, err = pluginbundle.DecodePluginLock(in.LockFile); err != nil {
-			return AddPlan{}, fmt.Errorf("decode the plugin lock: %w", err)
+			return AddPlan{}, &pluginbundle.During{Step: "decode the plugin lock", Err: err}
 		}
 	}
 	out := AddPlan{Digest: bundle.Locked}

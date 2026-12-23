@@ -11,21 +11,23 @@ import (
 
 // actions are the lines of the plan's consumer actions: ActionLines, or the one
 // that says none is known when the release moved to ships no changelog.
-func (in UpgradeInput) actions() []string {
+func (in UpgradeInput) actions(say func(string) string) []string {
 	if in.Changelog == nil {
-		return []string{"none is known: release " + in.To + " ships no changelog.json"}
+		return []string{"none is known: release " + say(in.To) + " ships no changelog.json"}
 	}
-	return ActionLines(in.From, in.To, *in.Changelog)
+	return ActionLines(in.From, in.To, *in.Changelog, say)
 }
 
 // ActionLines are the entries of c, the changelog of the release to an upgrade
 // moves to, for each release after from, the one the lock holds: a line for each
 // in the changelog's order. Where the two cannot be placed among its releases
 // for certain (unplaced) every entry is a line, after one that says why, so a
-// plan never shows fewer than the move owes without a word.
-func ActionLines(from, to string, c model.Changelog) []string {
+// plan never shows fewer than the move owes without a word. Each word is as say
+// has it, and then escaped: a name behind an escape is not found any more.
+func ActionLines(from, to string, c model.Changelog, say func(string) string) []string {
+	shown := func(text string) string { return plugin.Shown(say(text)) }
 	var out []string
-	why := unplaced(from, to, c)
+	why := unplaced(from, to, c, shown)
 	if why != "" {
 		out = append(out, "every entry of the changelog is shown: "+why)
 	}
@@ -34,7 +36,7 @@ func ActionLines(from, to string, c model.Changelog) []string {
 			continue
 		}
 		for _, e := range r.Entries {
-			out = append(out, actionLine(r.Version, e))
+			out = append(out, actionLine(r.Version, e, say))
 		}
 	}
 	return out
@@ -43,26 +45,26 @@ func ActionLines(from, to string, c model.Changelog) []string {
 // unplaced is why the releases of c after from, up to to, are not known, "" when
 // they are: one of c has no version that can be ordered, two have the same,
 // none is from, or to, or one is after to, which the changelog of to cannot name.
-func unplaced(from, to string, c model.Changelog) string {
+func unplaced(from, to string, c model.Changelog, shown func(string) string) string {
 	seen := map[string]bool{}
 	for _, r := range c.Releases {
 		switch {
 		case !model.VersionWhole(r.Version):
-			return "it names a release " + plugin.Shown(r.Version) + ", which is no version"
+			return "it names a release " + shown(r.Version) + ", which is no version"
 		case seen[r.Version]:
-			return "it names release " + r.Version + " twice"
+			return "it names release " + shown(r.Version) + " twice"
 		}
 		seen[r.Version] = true
 	}
 	switch {
 	case !seen[from]:
-		return "it names no release " + plugin.Shown(from) + ", the one the lock holds"
+		return "it names no release " + shown(from) + ", the one the lock holds"
 	case !seen[to]:
-		return "it names no release " + plugin.Shown(to) + ", the one the upgrade moves to"
+		return "it names no release " + shown(to) + ", the one the upgrade moves to"
 	}
 	for _, r := range c.Releases {
 		if model.CompareVersions(r.Version, to) > 0 {
-			return "it names release " + r.Version + ", after " + to + ", the one the upgrade moves to"
+			return "it names release " + shown(r.Version) + ", after " + shown(to) + ", the one the upgrade moves to"
 		}
 	}
 	return ""
@@ -71,16 +73,17 @@ func unplaced(from, to string, c model.Changelog) string {
 // actionLine is e, an entry of release version, as the plan says it: what
 // changed and how, the plain sentence, what a project does about it, and the
 // remedy and the diff's link where it has them. Every word is the release's own,
-// so it is escaped, and nothing is decided on one.
-func actionLine(version string, e model.ChangelogEntry) string {
-	return plugin.Shown(e.Entity) + ": " + plugin.Shown(string(e.Change)) + " in " + plugin.Shown(version) +
-		labelled("; ", e.Sentence) + labelled("; to do: ", e.ConsumerAction) + labelled("; remedy: ", e.Remedy) + labelled("; diff: ", e.Diff)
+// so it is as say has it and then escaped, and nothing is decided on one.
+func actionLine(version string, e model.ChangelogEntry, say func(string) string) string {
+	shown := func(text string) string { return plugin.Shown(say(text)) }
+	return plugin.Shown(SaidBy(":", e.Entity, say)) + ": " + shown(string(e.Change)) + " in " + shown(version) +
+		labelled("; ", e.Sentence, shown) + labelled("; to do: ", e.ConsumerAction, shown) + labelled("; remedy: ", e.Remedy, shown) + labelled("; diff: ", e.Diff, shown)
 }
 
 // labelled is text after its label, "" for none.
-func labelled(label, text string) string {
+func labelled(label, text string, shown func(string) string) string {
 	if text == "" {
 		return ""
 	}
-	return label + plugin.Shown(text)
+	return label + shown(text)
 }

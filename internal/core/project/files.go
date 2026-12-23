@@ -110,7 +110,7 @@ func (c *faults) str(what, k, s string) {
 func (c *faults) date(what, k, s string) {
 	c.str(what, k, s)
 	if !isDate(s) {
-		c.fail(what, "%s %q is not a date: write it YYYY-MM-DD, a real day", k, s)
+		c.fail(what, "%s %q is not a date: write it YYYY-MM-DD, a real day", k, plainWord(s))
 	}
 }
 
@@ -118,7 +118,7 @@ func (c *faults) date(what, k, s string) {
 func (c *faults) oneOf(what, k, s string, allowed []string) {
 	c.str(what, k, s)
 	if !slices.Contains(allowed, s) {
-		c.fail(what, "%s %q is not one of %s", k, s, listOf(allowed))
+		c.fail(what, "%s %q is not one of %s", k, plainWord(s), listOf(allowed))
 	}
 }
 
@@ -126,7 +126,7 @@ func (c *faults) oneOf(what, k, s string, allowed []string) {
 // path from a file is confined before use (store.state-files.8).
 func (c *faults) path(what, k, s string) {
 	if !inProject(s) {
-		c.fail(what, "%s %q is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step", k, s)
+		c.fail(what, "%s %q is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step", k, plainWord(s))
 	}
 }
 
@@ -137,7 +137,7 @@ func (c *faults) names(what, k string, list []string) {
 		case strings.TrimSpace(s) == "":
 			c.fail(what, "%s: item %d is empty", k, i+1)
 		case slices.Contains(list[:i], s):
-			c.fail(what, "%s names %s twice", k, s)
+			c.fail(what, "%s names %s twice", k, plainWord(s))
 		}
 	}
 }
@@ -152,9 +152,9 @@ func some[T any](list []T) []T {
 }
 
 // named names row i of a list, from 0, by id, or by its place when it has
-// none.
+// none, and by its place too where the id is not shown.
 func named(what, id string, i int) string {
-	if strings.TrimSpace(id) == "" {
+	if strings.TrimSpace(id) == "" || model.SecretFault(id) != "" {
 		return fmt.Sprintf("%s %d", what, i+1)
 	}
 	return what + " " + id
@@ -296,7 +296,7 @@ func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 		}
 		switch {
 		case seen[w.ID]:
-			c.fail(what, "id %s is written twice: an id is a waiver's alone", w.ID)
+			c.fail(what, "id %s is written twice: an id is a waiver's alone", plainWord(w.ID))
 		case w.State == model.WaiverClosed && w.Closed == nil:
 			c.fail(what, "is closed and has no closed: write who closed it, on which day, and why")
 		case w.State != model.WaiverClosed && w.Closed != nil:
@@ -311,16 +311,20 @@ func ParseWaivers(file string, data []byte) (model.Waivers, error) {
 	return out, nil
 }
 
-// offForm says why a command that writes a records file whole, what by name,
-// does not write over data, whose form is want: "" when they are the same.
-// noun is one of the file's records.
-func offForm(file string, data, want []byte, what, noun string) string {
+// ownForm is a records file whose command writes it whole: the command by
+// name, one of the file's records, and what a person does by hand instead.
+type ownForm struct{ what, noun, byHand ownWord }
+
+// refuses is the refusal, by refused, to write over data, whose form is want,
+// and nil when they are the same.
+func (f ownForm) refuses(file string, data, want []byte, refused func(bool, said, string, ...any) error) error {
 	n, ok := firstLineOff(data, want)
 	if ok {
-		return ""
+		return nil
 	}
-	return fmt.Sprintf("%s is not in gragas's own form from line %d, and a %s writes the file whole, "+
-		"so it would change lines no %s of this plan owns; nothing is written", file, n, what, noun)
+	return refused(false, said{"move the file's own layout out of it, or %s by hand", []any{f.byHand}},
+		"%s is not in gragas's own form from line %d, and a %s writes the file whole, "+
+			"so it would change lines no %s of this plan owns; nothing is written", pathWord(file), n, f.what, f.noun)
 }
 
 // writesCount is whether the i-th row of the parsed list writes its count, so
@@ -373,7 +377,7 @@ func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 		c.stamp(what+" created", b.Created)
 		c.stamp(what+" last_counted", b.Counted)
 		if seen[b.ID] {
-			c.fail(what, "id %s is written twice: an id is a baseline's alone", b.ID)
+			c.fail(what, "id %s is written twice: an id is a baseline's alone", plainWord(b.ID))
 		}
 		seen[b.ID] = true
 	}

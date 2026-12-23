@@ -239,7 +239,7 @@ func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Fin
 	if adopting {
 		head = audit.WithoutLoosening(head)
 	}
-	return audit.CheckCounts(audit.RepoRules(a.Rules), was, head)
+	return audit.CheckCounts(audit.RepoRules(a.Rules), was, head, a.said)
 }
 
 // unchanged is the counted lines of each take whose work-tree id is the id

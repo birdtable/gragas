@@ -483,12 +483,12 @@ func contractOf(bundle []byte, out *List) error {
 	}
 	contract, isText := head.Val("contract").(string)
 	if !isText || !contractForm(contract) {
-		return refuse(FileNotPlain, "%s: contract %q is not a version major.minor", BundlePath, clip(contract))
+		return refuse(FileNotPlain, "%s: contract %s is not a version major.minor", BundlePath, word(contract))
 	}
 	if v, has := head.Get("format"); has {
 		n, ok := v.(int64)
 		if !ok || n < 0 || n >= 1<<31 {
-			return refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, clip(ordered.Repr(v)))
+			return refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, value{v})
 		}
 		out.Format = int(n)
 	}
@@ -503,7 +503,7 @@ func contractReads(contract string) error {
 	mine, _, _ := strings.Cut(model.ContractVersion, ".")
 	t, err := strconv.Atoi(theirs)
 	if err != nil {
-		return refuse(FileNotPlain, "contract %q has no whole major", clip(contract))
+		return refuse(FileNotPlain, "contract %s has no whole major", word(contract))
 	}
 	m, err := strconv.Atoi(mine)
 	if err != nil {

@@ -980,7 +980,7 @@ linters:
           files: ["**/internal/core/format/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes; regexp/syntax is the compiled form of a line of the names list, which format runs itself where the line asks about a place, and unicode/utf8 reads the text beside it a character at a time"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1007,7 +1007,7 @@ linters:
           files: ["**/internal/core/audit/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes; regexp/syntax is the compiled form of a line of the names list, which format runs itself where the line asks about a place, and unicode/utf8 reads the text beside it a character at a time"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1034,7 +1034,7 @@ linters:
           files: ["**/internal/core/link/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes; regexp/syntax is the compiled form of a line of the names list, which format runs itself where the line asks about a place, and unicode/utf8 reads the text beside it a character at a time"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1061,7 +1061,7 @@ linters:
           files: ["**/internal/core/project/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes; regexp/syntax is the compiled form of a line of the names list, which format runs itself where the line asks about a place, and unicode/utf8 reads the text beside it a character at a time"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1088,7 +1088,7 @@ linters:
           files: ["**/internal/core/proof/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes; regexp/syntax is the compiled form of a line of the names list, which format runs itself where the line asks about a place, and unicode/utf8 reads the text beside it a character at a time"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -1115,7 +1115,7 @@ linters:
           files: ["**/internal/core/release/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes"
+              desc: "arch.ports.1, arch.ports.8: a context imports the port and the leaves, never an adapter, the operating system, the network or another context; go/parser, go/token and go/build/constraint read a Go file's text up to its package clause, as audit's os-files reads it (arch.ports.24); go/ast reads a Go file's declarations, as audit's os-boundary reads them (the platform-library rule); internal/model/plugin is the plugin contract's generated types, which link reads a plugin's entries in; encoding/base64 holds a pin's key to the form of a SHA-256 fingerprint as gragas prints it, 43 characters that decode to 32 bytes; regexp/syntax is the compiled form of a line of the names list, which format runs itself where the line asks about a place, and unicode/utf8 reads the text beside it a character at a time"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -3144,11 +3144,13 @@ linters:
             - math$
             - path$
             - regexp$
+            - regexp/syntax$
             - slices$
             - strconv$
             - strings$
             - time$
             - unicode$
+            - unicode/utf8$
             - github.com/birdtable/gragas
           deny:
             - pkg: os
@@ -3188,11 +3190,13 @@ linters:
             - math$
             - path$
             - regexp$
+            - regexp/syntax$
             - slices$
             - strconv$
             - strings$
             - time$
             - unicode$
+            - unicode/utf8$
             - github.com/birdtable/gragas
             - mvdan.cc/sh/v3
           deny:
@@ -3233,11 +3237,13 @@ linters:
             - math$
             - path$
             - regexp$
+            - regexp/syntax$
             - slices$
             - strconv$
             - strings$
             - time$
             - unicode$
+            - unicode/utf8$
             - github.com/birdtable/gragas
           deny:
             - pkg: os
@@ -3277,11 +3283,13 @@ linters:
             - math$
             - path$
             - regexp$
+            - regexp/syntax$
             - slices$
             - strconv$
             - strings$
             - time$
             - unicode$
+            - unicode/utf8$
             - github.com/birdtable/gragas
             - github.com/birdtable/go-files/jsonl
             - encoding/json/v2
@@ -3323,11 +3331,13 @@ linters:
             - math$
             - path$
             - regexp$
+            - regexp/syntax$
             - slices$
             - strconv$
             - strings$
             - time$
             - unicode$
+            - unicode/utf8$
             - github.com/birdtable/gragas
           deny:
             - pkg: os
@@ -3367,11 +3377,13 @@ linters:
             - math$
             - path$
             - regexp$
+            - regexp/syntax$
             - slices$
             - strconv$
             - strings$
             - time$
             - unicode$
+            - unicode/utf8$
             - github.com/birdtable/gragas
           deny:
             - pkg: os

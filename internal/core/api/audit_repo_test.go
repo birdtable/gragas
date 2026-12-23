@@ -698,3 +698,27 @@ func TestAnOutsidePathThatHoldsANameIsSaidByNoRow(t *testing.T) {
 		t.Errorf("findings %v, rows %v", got.Findings, got.NotChecked)
 	}
 }
+
+// TestARowsPathHidesANameAnAnchoredLineHolds: a tracked path is masked by the
+// same reading as every other text, where the list line has ^ and $.
+func TestARowsPathHidesANameAnAnchoredLineHolds(t *testing.T) {
+	t.Parallel()
+	names, err := format.ParseNames([]byte("^zorbquux$\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := trackedAudit(t, map[string]string{"docs/zorbquux.md": "zorbquux", "docs/plain.md": "ask zorbquux first"}, nil)
+	a.Names = names
+	got := coreapi.CheckRepo(context.Background(), a)
+	var sawName, inALine bool
+	for _, f := range got.Findings {
+		sawName = sawName || f.Key == audit.KeyNames
+		inALine = inALine || f.File == "docs/plain.md" && f.Line == 1
+		if strings.Contains(f.File, "zorbquux") || strings.Contains(f.String(), "zorbquux") {
+			t.Errorf("a finding says the name: %q", f.String())
+		}
+	}
+	if !sawName || !inALine {
+		t.Errorf("no names finding in the line: %v", got.Findings)
+	}
+}

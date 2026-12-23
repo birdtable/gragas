@@ -70,6 +70,18 @@ func (r *placed) ended(out coreapi.Outcome) {
 // a project that holds files, with the plugin install puts in it, nil for
 // none.
 func placers() map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+	return placersUnder("", "")
+}
+
+// placersUnder is placers with the names list at names, which holds list; ""
+// is a run with none.
+func placersUnder(names, list string) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+	under := func(a *coreapi.ProjectAsk) { a.NamesFile = names }
+	listed := func(w *porttest.World) {
+		if names != "" {
+			w.SeedOutside(names, list)
+		}
+	}
 	type installer = func(*porttest.World, model.Root) *porttest.StandinPlugin
 	return map[string]func(*testing.T, map[string]string, installer) placed{
 		"init": func(t *testing.T, files map[string]string, install installer) placed {
@@ -77,6 +89,8 @@ func placers() map[string]func(t *testing.T, files map[string]string, install fu
 			tree := placingRelease(t)
 			shipsPlugin(t, tree, "standin", places, mergesOwn()...)
 			w, _, f := projectInitWorldOf(t, tree, "")
+			listed(w)
+			f.NamesFile = names
 			r := placed{w: w, root: w.Seed("own", files)}
 			if install != nil {
 				r.plugin = install(w, r.root)
@@ -86,11 +100,12 @@ func placers() map[string]func(t *testing.T, files map[string]string, install fu
 		},
 		"preset": func(t *testing.T, files map[string]string, install installer) placed {
 			t.Helper()
-			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn()}
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn(), ask: under}
 			u.files = map[string]string{upLock: presetHolds(t, u, "")}
 			maps.Copy(u.files, files)
 			var r placed
 			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				listed(w)
 				if install != nil {
 					r.plugin = install(w, rootOf(t, w))
 				}
@@ -107,9 +122,10 @@ func placers() map[string]func(t *testing.T, files map[string]string, install fu
 		},
 		"upgrade": func(t *testing.T, files map[string]string, install installer) placed {
 			t.Helper()
-			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: mergesOwn(), files: files}
+			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: mergesOwn(), files: files, ask: under}
 			var r placed
 			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				listed(w)
 				if install != nil {
 					r.plugin = install(w, rootOf(t, w))
 				}

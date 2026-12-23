@@ -25,6 +25,9 @@ type UnknownRule struct{ Asked string }
 
 func (e *UnknownRule) Error() string { return fmt.Sprintf("no rule has the id or alias %s", e.Asked) }
 
+// Mask lays mask over the words asked.
+func (e *UnknownRule) Mask(mask func(string) string) { e.Asked = mask(e.Asked) }
+
 // listing is what a read-only listing reads of the rulebook at root: the
 // book, its folder, the generated presets' shipped bindings, the standing,
 // and, for a listing that reads the proof grid, the truth of each binding and

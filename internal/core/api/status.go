@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
@@ -66,7 +67,24 @@ type StatusAsk struct {
 // does (withdrawnFor): a list this machine fetched recently enough speaks as
 // it is, otherwise the list is read at the tip of the pin's source, and the
 // one file it writes is the state file, when that read found something new.
+// The names list is read first, and one that cannot be read is ErrNotReady:
+// nothing of the project is then said. What it lists is hidden in the answer
+// (maskedStatus) and in the error (maskedOut).
 func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk) (model.ProjectStatus, error) {
+	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
+	if err != nil {
+		return model.ProjectStatus{}, err
+	}
+	out, err := statusRead(ctx, p, start, pinFile, ask, names)
+	if err != nil {
+		return model.ProjectStatus{}, maskedOut(err, names)
+	}
+	return maskedStatus(out, names), nil
+}
+
+// statusRead is StatusAt before the mask is laid on its answer. names is for
+// the reasons that quote a word, which are masked where they are made.
+func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk, names *format.Names) (model.ProjectStatus, error) {
 	var none model.ProjectStatus
 	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
 	if err != nil {
@@ -78,7 +96,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
 		return none, projectNotReady(err)
 	}
-	rep, got, err := projectBook(ctx, p, l, ProjectAsk{Releases: ask.Releases})
+	rep, got, err := projectBook(ctx, p, l, ProjectAsk{Releases: ask.Releases, NamesFile: ask.NamesFile})
 	if err != nil {
 		return none, err
 	}
@@ -117,7 +135,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 		}
 	}
 	if l.Pin.Version != "" {
-		in = withdrawnFor(ctx, p, l, in, ask)
+		in = withdrawnFor(ctx, p, l, in, ask, names)
 	}
 	out := project.Status(in)
 	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, Tiers: ask.Tiers, OpenHistory: ask.OpenHistory, NamesFile: ask.NamesFile}
@@ -134,7 +152,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 // a limit. A file that is this machine's own, with the date known, is made to
 // hold the list read (WriteState, which leaves a file that says the same
 // untouched), so the state file is the one write status makes.
-func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in project.StatusInput, ask StatusAsk) project.StatusInput {
+func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in project.StatusInput, ask StatusAsk, names *format.Names) project.StatusInput {
 	notChecked := func(why string) string { return project.NotCheckedWithdrawn + ": " + why }
 	if in.Unread != nil {
 		in.WithdrawnRows = []string{notChecked(in.Unread.Error())}
@@ -144,7 +162,7 @@ func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in projec
 		in.WithdrawnRows = []string{notChecked("no state file is named")}
 		return in
 	}
-	s := stateAt{file: in.StatePath, held: in.State, present: in.Present, today: p.Clock.Now().UTC().Format(time.DateOnly)}
+	s := stateAt{file: in.StatePath, held: in.State, present: in.Present, today: p.Clock.Now().UTC().Format(time.DateOnly), names: names}
 	if in.Present {
 		tracked, err := trackedAt(ctx, l.Root, s.file, ask.OpenHistory)
 		s.notOwn = notOwn(s.file, tracked, err)

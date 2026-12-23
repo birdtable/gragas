@@ -101,11 +101,11 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return refusedOver(err, r.maintainer("to mend release "+to.pin.version), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
-	const again = "gragas upgrade"
-	if files, err = r.ask.own(r.p.Tree, l.Root, l.Folder, again).into(ctx, files, held); err != nil {
+	words := placeWords{"gragas upgrade", r.say}
+	if files, err = r.ask.own(r.p.Tree, l.Root, l.Folder, words).into(ctx, files, held); err != nil {
 		return err
 	}
-	w.placed, w.placedFrom, err = placing(r.p.Tree, l.Root, l.Folder, files, held, again)
+	w.placed, w.placedFrom, err = placing(r.p.Tree, l.Root, l.Folder, files, held, words)
 	return err
 }
 
@@ -122,7 +122,7 @@ func besidePin(l project.Loaded, name string) string {
 func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	l := w.r.l
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
-	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents), w.kept
+	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
 	u.in.Files = project.UpgradeFiles{Waivers: w.waiverAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
 	if w.waiverAt.file != "" {

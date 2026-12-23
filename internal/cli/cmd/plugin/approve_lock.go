@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -32,10 +33,16 @@ func runApproveLock(c *cobra.Command, s kit.Session) int {
 
 // planLock is the dry run: each locked plugin's screen, ending on the apply line.
 func planLock(s kit.Session, shown []model.PluginApproval) int {
-	const line = "gragas plugin approve --from-lock --apply"
+	const plan = "gragas plugin approve --from-lock"
+	const line = plan + " --apply"
 	if s.JSON() {
 		s.Document(shown)
-		return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: line})
+		next := line
+		if slices.ContainsFunc(shown, func(a model.PluginApproval) bool { return a.Digest == "" }) {
+			// the run withheld it: the screen is where the digests are read
+			next = plan
+		}
+		return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: next})
 	}
 	pending := 0
 	var lead []model.Block

@@ -63,12 +63,19 @@ type Set struct {
 }
 
 // Validate checks doc against the schema file named schema.
-func (s *Set) Validate(schema string, doc any) []Problem {
+func (s *Set) Validate(schema string, doc any) []Problem { return s.validate(schema, doc, nil) }
+
+// validate is Validate with each word of doc said as say does, or as it is
+// where say is nil.
+func (s *Set) validate(schema string, doc any, say func(string) string) []Problem {
+	if say == nil {
+		say = func(word string) string { return word }
+	}
 	v, ok := s.byName[schema]
 	if !ok {
 		return []Problem{{Msg: "schema " + schema + " was not compiled"}}
 	}
-	return v.validate(doc)
+	return v.validate(doc, say)
 }
 
 // Compile reads each named schema from dir in src and compiles it. A schema
@@ -119,7 +126,7 @@ func compile(files []model.File) (*Set, error) {
 
 // validate returns the schema errors in doc, sorted by place, as
 // "schema at <place>: <message>" with the source line of the place.
-func (v *validator) validate(doc any) []Problem {
+func (v *validator) validate(doc any, say func(string) string) []Problem {
 	err := v.schema.Validate(ordered.Plain(doc))
 	if err == nil {
 		return nil
@@ -129,7 +136,7 @@ func (v *validator) validate(doc any) []Problem {
 		return []Problem{{Msg: "schema: " + err.Error()}}
 	}
 	var found []schemaFinding
-	v.collect(ve, doc, &found)
+	v.collect(ve, doc, say, &found)
 	slices.SortStableFunc(found, func(a, b schemaFinding) int {
 		if c := comparePath(a.path, b.path); c != 0 {
 			return c
@@ -141,8 +148,12 @@ func (v *validator) validate(doc any) []Problem {
 	})
 	out := make([]Problem, 0, min(len(found), maxSchemaErrors))
 	for _, f := range found[:min(len(found), maxSchemaErrors)] {
-		place := strings.Join(f.path, "/")
-		if place == "" {
+		way := make([]string, len(f.path))
+		for i, k := range f.path {
+			way[i] = say(k)
+		}
+		place := say(strings.Join(way, "/"))
+		if len(f.path) == 0 {
 			place = "top"
 		}
 		out = append(out, Problem{
@@ -153,16 +164,16 @@ func (v *validator) validate(doc any) []Problem {
 	return out
 }
 
-func (v *validator) collect(e *jsonschema.ValidationError, doc any, out *[]schemaFinding) {
+func (v *validator) collect(e *jsonschema.ValidationError, doc any, say func(string) string, out *[]schemaFinding) {
 	if len(e.Causes) > 0 {
 		for _, c := range e.Causes {
-			v.collect(c, doc, out)
+			v.collect(c, doc, say, out)
 		}
 		return
 	}
 	inst := valueAt(doc, e.InstanceLocation)
 	node := v.schemaNode(e)
-	for _, msg := range messages(e.ErrorKind, inst) {
+	for _, msg := range messages(e.ErrorKind, inst, say) {
 		*out = append(*out, schemaFinding{path: e.InstanceLocation, rank: rank(node, e.ErrorKind.KeywordPath()), seq: len(*out), message: msg})
 	}
 	// The validator stops at a type error, where the rulebook has always
@@ -170,7 +181,7 @@ func (v *validator) collect(e *jsonschema.ValidationError, doc any, out *[]schem
 	if _, isType := e.ErrorKind.(*kind.Type); isType && node != nil {
 		if want, ok := node.Get("enum"); ok {
 			if l, ok := want.([]any); ok && !slices.ContainsFunc(l, func(x any) bool { return ordered.Repr(x) == ordered.Repr(inst) }) {
-				*out = append(*out, schemaFinding{path: e.InstanceLocation, rank: rank(node, []string{"enum"}), seq: len(*out), message: ordered.Repr(inst) + " is not one of " + ordered.Repr(l)})
+				*out = append(*out, schemaFinding{path: e.InstanceLocation, rank: rank(node, []string{"enum"}), seq: len(*out), message: said(inst, say) + " is not one of " + ordered.Repr(l)})
 			}
 		}
 	}
@@ -208,9 +219,88 @@ func rank(node *ordered.Map, keywordPath []string) int {
 	return slices.Index(node.Keys(), keywordPath[0])
 }
 
+// notSaid stands for a value of which no writing is known to be complete.
+const notSaid = "a value that is not shown"
+
+// said is the repr of a value of the document: say lays on each of its texts
+// and keys as read, then on the repr, before anything is cut. A value of two
+// texts or more is said a second way too, its repr as read: a login split over
+// two of them is seen there alone, and a word behind an escape in the repr in
+// its own text alone. Where say changes that repr and the two differ, neither
+// is given.
+func said(v any, say func(string) string) string {
+	apart := say(ordered.Repr(words(v, say)))
+	if texts(v) < 2 {
+		return apart
+	}
+	return complete(ordered.Repr(v), apart, say)
+}
+
+// complete is apart, the writing of two texts or more each said by itself, or
+// notSaid where say changes read, their writing as read, into another.
+func complete(read, apart string, say func(string) string) string {
+	if whole := say(read); whole != read && whole != apart {
+		return notSaid
+	}
+	return apart
+}
+
+// keys is the unknown keys of a mapping as a sentence lists them, said as a
+// value of the document is.
+func keys(props []string, say func(string) string) string {
+	read, apart := make([]string, len(props)), make([]string, len(props))
+	for i, p := range props {
+		read[i], apart[i] = ordered.Repr(p), ordered.Repr(say(p))
+	}
+	listed := say(strings.Join(apart, ", "))
+	if len(props) < 2 {
+		return listed
+	}
+	return complete(strings.Join(read, ", "), listed, say)
+}
+
+// texts is how many texts and keys v holds.
+func texts(v any) int {
+	n := 0
+	switch v := v.(type) {
+	case string:
+		return 1
+	case []any:
+		for _, x := range v {
+			n += texts(x)
+		}
+	case *ordered.Map:
+		for _, k := range v.Keys() {
+			n += 1 + texts(v.Val(k))
+		}
+	}
+	return n
+}
+
+// words is v with say laid on each of its texts and keys.
+func words(v any, say func(string) string) any {
+	switch v := v.(type) {
+	case string:
+		return say(v)
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = words(x, say)
+		}
+		return out
+	case *ordered.Map:
+		out := ordered.NewMap(0)
+		for _, k := range v.Keys() {
+			out.Set(say(k), words(v.Val(k), say), v.KeyLine(k))
+		}
+		return out
+	}
+	return v
+}
+
 // messages words a schema error of kind k on the value inst as report lines.
-func messages(k jsonschema.ErrorKind, inst any) []string {
-	r := ordered.Repr(inst)
+func messages(k jsonschema.ErrorKind, inst any, say func(string) string) []string {
+	r := said(inst, say)
 	switch k := k.(type) {
 	case *kind.Required:
 		out := make([]string, 0, len(k.Missing))
@@ -224,11 +314,7 @@ func messages(k jsonschema.ErrorKind, inst any) []string {
 		if len(props) == 1 {
 			verb = "was"
 		}
-		quoted := make([]string, len(props))
-		for i, p := range props {
-			quoted[i] = ordered.Repr(p)
-		}
-		return []string{fmt.Sprintf("Additional properties are not allowed (%s %s unexpected)", strings.Join(quoted, ", "), verb)}
+		return []string{fmt.Sprintf("Additional properties are not allowed (%s %s unexpected)", keys(props, say), verb)}
 	case *kind.Type:
 		want := make([]string, len(k.Want))
 		for i, w := range k.Want {
@@ -246,6 +332,9 @@ func messages(k jsonschema.ErrorKind, inst any) []string {
 	case *kind.Minimum:
 		return []string{r + " is less than the minimum of " + k.Want.RatString()}
 	default:
+		// The library's own sentence, which say never sees. Of the ones
+		// these schemas can reach none repeats a value: "format" would, and
+		// nothing turns it on. A keyword added to a schema is checked here.
 		return []string{k.LocalizedString(message.NewPrinter(language.English))}
 	}
 }
@@ -323,8 +412,9 @@ func New(files []model.File) (*Schema, error) {
 }
 
 // Check validates doc, one JSON document, against the schema named name. It
-// answers at most ten problems sorted by place, and nil when doc is valid.
-func (s *Schema) Check(name string, doc []byte) ([]model.Problem, error) {
+// answers at most ten problems sorted by place, and nil when doc is valid. A
+// problem says a word of doc as say does, or as it is where say is nil.
+func (s *Schema) Check(name string, doc []byte, say func(string) string) ([]model.Problem, error) {
 	if !json.Valid(doc) {
 		return nil, fmt.Errorf("check against %s: the document is not JSON", name)
 	}
@@ -332,12 +422,17 @@ func (s *Schema) Check(name string, doc []byte) ([]model.Problem, error) {
 	if err != nil {
 		return nil, fmt.Errorf("check against %s: read the document: %w", name, err)
 	}
-	return s.CheckParsed(name, v), nil
+	return s.checked(name, v, say), nil
 }
 
 // CheckParsed is Check for a document already parsed as ordered reads it.
-func (s *Schema) CheckParsed(name string, doc any) []model.Problem {
-	found := s.set.Validate(name, doc)
+func (s *Schema) CheckParsed(name string, doc any, say func(string) string) []model.Problem {
+	return s.checked(name, doc, say)
+}
+
+// checked is the problems of the parsed doc, its words said as say does.
+func (s *Schema) checked(name string, doc any, say func(string) string) []model.Problem {
+	found := s.set.validate(name, doc, say)
 	if len(found) == 0 {
 		return nil
 	}

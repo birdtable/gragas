@@ -18,16 +18,18 @@ func TestAnAddressTypedIsNamedByItsFlag(t *testing.T) {
 	const bad = "https://someone:made-up@host.example/r"
 	links := []string{"baseline-owner", "decision", "docs-url", "licence", "owner", "param", "presets-licence",
 		"reason", "rule-owner", "statement", "ticket", "waiver-owner"}
-	taken := [][]string{{"--path", "src/100%#a"}, {"--from", "ssh://git@host.example/r"}, {"--param", "name=https://host.example/x?id=3"}, {"rules/a#b"}, {"--", "--x"}}
+	taken := [][]string{{"--path", "src/100%#a"}, {"--from", "ssh://git@host.example/r"}, {"--param", "name=https://host.example/x?id=3"}, {"rules/a#b"}, {"--", "--x"},
+		{"//server/share"}, {"--path", "//server/share"}, {"--path=/books/a:b"}, {"--reason", "//server/share is full"}}
 	refused := map[string][][]string{
-		"an argument": {{bad}, {"--", bad}, {"--", "--" + bad}, {"--" + bad + "?a=b"}, {"-" + bad}, {"https://host.example/r?token=made-up"}},
-		"--path":      {{"--path", bad}, {"--path=" + bad}, {"--path", "https:/made-up@host.example"}, {"--path", "https://host.example/r?token=made-up"}},
+		"an argument": {{bad}, {"--", bad}, {"--", "--" + bad}, {"--" + bad + "?a=b"}, {"-" + bad}, {"https://host.example/r?token=made-up"}, {"//someone:made-up/r"}, {"--//someone:made-up/r"}},
+		"--path":      {{"--path", "//someone:made-up/r"}, {"--path=\\\\someone:made-up\\r"}, {"--path", bad}, {"--path=" + bad}, {"--path", "https:/made-up@host.example"}, {"--path", "https://host.example/r?token=made-up"}},
 		"--from":      {{"--from", "made-up@host.example/r"}, {"--from=made-up@host.example/r"}, {"--from", "made-up@b=https://host.example/r"}},
-		"--checker":   {{"--checker", "name=" + bad}},
+		"--checker":   {{"--checker", "name=" + bad}, {"--checker=name=//someone:made-up/r"}},
 		"--param":     {{"--param", "name=" + bad}},
 	}
 	for _, name := range links {
 		flag := "--" + name
+		refused[flag] = append(refused[flag], []string{flag, "//someone:made-up/r"})
 		for _, link := range []string{"https://host.example/x?id=3", "https://host.example/x#c4", "https://host.example/@team", "someone@host.example",
 			"https://host.example: the page is down", "https://host.example (ask a@b.example)", "https://localhost:3000, see", "https://localhost:3000.", "https://localhost:3000; and (https://localhost:3000)!"} {
 			taken = append(taken, []string{flag, link}, []string{flag + "=" + link})

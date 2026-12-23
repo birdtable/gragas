@@ -25,11 +25,20 @@ const FetchParentLine = "gragas fetch --apply"
 // before the cache, ends refused in --apply's words, so the plan never says
 // it would fetch what --apply refuses; a copy outside the releases cache,
 // which --apply never removes, ends refused too.
-func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Releases) (model.Fetch, error) {
+func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Releases, ask FetchAsk) (model.Fetch, error) {
+	got, err := fetchParentPlan(ctx, p, root, rs, ask)
+	return fetchShown(p.Owned, ask.NamesFile, got, err)
+}
+
+// fetchParentPlan is FetchParentPlan before its answer is masked.
+func fetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Releases, ask FetchAsk) (model.Fetch, error) {
 	rs.Fetch, rs.Again = false, FetchParentLine
+	if err := fetchNames(p.Owned, ask.NamesFile); err != nil {
+		return model.Fetch{}, err
+	}
 	pin, out, err := parentToFetch(ctx, p, root)
 	if err != nil || out.State == model.FetchNone {
-		return out, err
+		return out, fetchSaid(p.Owned, ask.NamesFile, err)
 	}
 	_, err = readPinned(ctx, p, rs, pin)
 	switch r, refused := errors.AsType[*release.Refused](err); {
@@ -40,7 +49,7 @@ func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Rele
 	case refused && r.Cause != release.HashEmpty && r.Cause != release.HashForm && r.Cause != release.Outside:
 		out.State, out.Why = model.FetchChanged, fmt.Sprintf("refused (%s): %s", r.Cause, r.Msg)
 	default:
-		return model.Fetch{}, fetchRefusal(err, pin)
+		return model.Fetch{}, fetchSaid(p.Owned, ask.NamesFile, fetchRefusal(err, pin))
 	}
 	return out, nil
 }
@@ -62,14 +71,23 @@ func FetchParentPlan(ctx context.Context, p port.Ports, root model.Root, rs Rele
 // could not write the file leaves the next to record it. A list not reached
 // is out.Withdrawn.NotChecked, and the file is not written.
 func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases, ask FetchAsk) (model.Fetch, error) {
+	got, err := fetchParent(ctx, p, root, rs, ask)
+	return fetchShown(p.Owned, ask.NamesFile, got, err)
+}
+
+// fetchParent is FetchParent before its answer is masked.
+func fetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases, ask FetchAsk) (model.Fetch, error) {
 	rs.Fetch, rs.Again = true, FetchParentLine
+	if err := fetchNames(p.Owned, ask.NamesFile); err != nil {
+		return model.Fetch{}, err
+	}
 	pin, out, err := parentToFetch(ctx, p, root)
 	if err != nil || out.State == model.FetchNone {
-		return out, err
+		return out, fetchSaid(p.Owned, ask.NamesFile, err)
 	}
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
-		return model.Fetch{}, fetchRefusal(err, pin)
+		return model.Fetch{}, fetchSaid(p.Owned, ask.NamesFile, fetchRefusal(err, pin))
 	}
 	out.State = model.FetchHeld
 	if got.fresh {
@@ -80,7 +98,7 @@ func FetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	}
 	w, err := keepWithdrawn(ctx, p, root, ask.State, ask, out)
 	out.Withdrawn = w
-	return out, err
+	return out, fetchSaid(p.Owned, ask.NamesFile, err)
 }
 
 // parentToFetch is the parent pin of the rulebook at root and the fetch

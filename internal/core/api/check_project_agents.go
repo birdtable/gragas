@@ -8,6 +8,7 @@ package coreapi
 import (
 	"context"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -90,14 +91,12 @@ func (a agentSay) unchecked(out model.ProjectCheck, err error) model.ProjectChec
 	return out
 }
 
-// typed is argv as a line to type, each word masked first; false where there is
+// typed is argv as a line to type; false where the names mask would change a
+// word, since the line would name nothing real, and where there is
 // no line maker or it makes none.
 func (a agentSay) typed(argv ...string) (string, bool) {
-	if a.line == nil {
+	if a.line == nil || slices.ContainsFunc(argv, func(w string) bool { return a.names.Mask(w) != w }) {
 		return "", false
-	}
-	for i := range argv {
-		argv[i] = a.names.Mask(argv[i])
 	}
 	line, err := a.line(argv)
 	return line, err == nil

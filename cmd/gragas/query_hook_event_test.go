@@ -258,6 +258,30 @@ func TestAHooksLineMasksAListedName(t *testing.T) {
 	}
 }
 
+// TestAHooksDocumentMasksAListedName: the document --answer-at prints goes out
+// without --json, and a name of the list in a rule's row and in the event's
+// path is masked in it all the same. The name is made up. Risk: the name is put into
+// an agent's context at an edit. Planted: the answer's text made before the
+// mask.
+func TestAHooksDocumentMasksAListedName(t *testing.T) {
+	t.Parallel()
+	dir, cfg, _ := queryProjectOver(t)
+	names := filepath.Join(t.TempDir(), "names")
+	writeIn(t, filepath.Dir(names), "names", "zorblat\n")
+	cfg.NamesFile = names
+	// no file of the book may hold the name, so the statement joins it into each
+	// rule's row
+	args := append([]string{"query", "SELECT rule_id, 'zor' || 'blat' AS word FROM rules"}, strings.Fields(hookLine)[2:]...)
+	store := hoststore.New(storeFiles(), nil, coreapi.StoreFill()...)
+	in := strings.NewReader(writeEvent("a/zorblat.go"))
+	code, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: store, in: in}, args...)
+	// the rule and the note of the path are both there, each with its mask
+	if code != 0 || !strings.Contains(out, `"additionalContext"`) || !strings.Contains(out, "go.a.1") || !strings.Contains(out, "by the path alone: a/") ||
+		strings.Contains(out+diag, "zorblat") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, diag)
+	}
+}
+
 // brokenStore is a store that cannot be opened, or, with fault, one that
 // panics.
 type brokenStore struct{ fault bool }

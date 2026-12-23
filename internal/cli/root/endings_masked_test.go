@@ -1,7 +1,6 @@
 package root
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -65,9 +64,8 @@ func TestACheckThatEndsEarlyHidesAListedName(t *testing.T) {
 				t.Parallel()
 				j := c.project(t)
 				before := len(j.told() + sayOf(j))
-				names := filepath.Join(t.TempDir(), "names")
-				j.sc.out.SeedOutside(names, c.list)
-				j.p.Config.NamesFile = names
+				j.sc.out.SeedOutside(namesAt(), c.list)
+				j.p.Config.NamesFile = namesAt()
 				var out strings.Builder
 				j.p.Args, j.p.Stdout = args, &out
 				code := j.run()
@@ -87,9 +85,9 @@ func TestAnEndingHidesAPathTakenOutOfItsError(t *testing.T) {
 	t.Parallel()
 	const name = "zorbquux"
 	j := newJournal(t, nil, "check")
-	j.sc.out.SeedOutside("/names", endingsList)
-	j.p.Config.NamesFile = "/names"
-	err := coreapi.MaskRefusal(j.p.World.Owned, "/names", &coreapi.ParentError{Msg: name + "/a.yaml is written in a newer format"})
+	j.sc.out.SeedOutside(namesAt(), endingsList)
+	j.p.Config.NamesFile = namesAt()
+	err := coreapi.MaskRefusal(j.p.World.Owned, namesAt(), &coreapi.ParentError{Msg: name + "/a.yaml is written in a newer format"})
 	got := (&session{p: j.p}).masked(ending{what: coreapi.Reason(err), next: name, said: name, steps: []string{name}})
 	if all := got.what + got.next + got.said + strings.Join(got.steps, ""); strings.Contains(all, name) {
 		t.Errorf("ending = %+v", got)
@@ -114,5 +112,60 @@ func TestAnEndingThatRefusesTheNamesPathIsSaidAsItIs(t *testing.T) {
 	}
 	if got := s.masked(ending{what: "zorbquux", next: "zorbquux"}); got.what == "zorbquux" || got.next != "" {
 		t.Errorf("another ending is %+v", got)
+	}
+}
+
+// TestAnAnswerUnderARefusedNamesPathSaysTheRefusal: a --json, a --sarif and a
+// --help --json run whose names file's path the settings did not take say their
+// refusal of it, with its next line, and no part of the path.
+//
+// Risk: the answer is given up as under a list that cannot be read, and the
+// variable to mend is not named.
+func TestAnAnswerUnderARefusedNamesPathSaysTheRefusal(t *testing.T) {
+	t.Parallel()
+	const path = "zebra/list.txt"
+	refusal := config.NamesPathRefusal(path)
+	for how, args := range map[string][]string{
+		"--json":        {"check", "--json"},
+		"--sarif":       {"validate", "--sarif"},
+		"--help --json": {"check", "--help", "--json"},
+	} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			j := newJournal(t, nil, args...)
+			j.p.Config.NamesFile = path
+			j.p.Problem = config.NamesPathProblem(path)
+			var out strings.Builder
+			j.p.Stdout = &out
+			code := j.run()
+			all := j.told() + sayOf(j) + out.String()
+			for _, screen := range j.sc.diag.Shown {
+				all += said(screen)
+			}
+			if code != exit.Refused || !strings.Contains(all, refusal) || strings.Contains(all, "zebra") || strings.Contains(all, "could not be read") {
+				t.Errorf("exit %d:\n%s", code, all)
+			}
+			if how != "--sarif" && (!strings.Contains(out.String(), `"ended": "refused"`) || !strings.Contains(out.String(), `"next": "unset `)) {
+				t.Errorf("the answer:\n%s", out.String())
+			}
+		})
+	}
+}
+
+// TestAnAnswerUnderARefusedNamesPathKeepsTheRunsWord: with the home folder
+// wrong too the run ends not ready, and so does its answer, which says the
+// names path's refusal.
+func TestAnAnswerUnderARefusedNamesPathKeepsTheRunsWord(t *testing.T) {
+	t.Parallel()
+	const path = "zebra/list.txt"
+	j := newJournal(t, nil, "check", "--json")
+	j.p.Config.NamesFile = path
+	j.p.Problem = &config.Problem{Kind: config.NotReady, What: "the home folder is not absolute", Next: "set HOME"}
+	var out strings.Builder
+	j.p.Stdout = &out
+	code := j.run()
+	if code != exit.NotReady || !strings.Contains(out.String(), `"ended": "not ready"`) || !strings.Contains(out.String(), `"kind": "not-ready"`) ||
+		!strings.Contains(out.String(), config.NamesPathRefusal(path)) || strings.Contains(out.String(), "zebra") {
+		t.Errorf("exit %d:\n%s", code, out.String())
 	}
 }

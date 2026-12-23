@@ -82,9 +82,14 @@ const maxVersionNumber = 999_999_999
 func ParseVersion(s string) (Version, error) {
 	v, err := model.ParseReleaseVersion(s + ".0")
 	if err != nil || v.Major > maxVersionNumber || v.Minor > maxVersionNumber {
-		return Version{}, fmt.Errorf("%q is no contract version, which is major.minor", clip(s))
+		return Version{}, notAVersion(s)
 	}
 	return Version{Major: int(v.Major), Minor: int(v.Minor)}, nil
+}
+
+// notAVersion is the error for a word that names no contract version.
+func notAVersion(word string) error {
+	return fmt.Errorf("%q is no contract version, which is major.minor", clip(word))
 }
 
 // NotReady is a document written in a contract major newer than this engine

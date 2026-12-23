@@ -127,14 +127,16 @@ func unitRows(sc scoped, pinPath string, walked int) []model.NotChecked {
 }
 
 // nestedRows name each nested project, which was not checked here, and each
-// folder whose pin makes none, with why.
-func nestedRows(n project.Nested) []model.NotChecked {
+// folder whose pin makes none, with why. mask hides the listed names in a
+// folder and in what the reason quotes, before the reason is escaped.
+func nestedRows(n project.Nested, mask func(string) string) []model.NotChecked {
 	var out []model.NotChecked
 	for _, dir := range n.Projects {
-		out = append(out, model.NotChecked{Msg: dir + ": a project of its own, not checked here"})
+		out = append(out, model.NotChecked{Msg: mask(dir) + ": a project of its own, not checked here"})
 	}
 	for _, r := range n.Refused {
-		out = append(out, model.NotChecked{Msg: r.Path + ": " + r.Msg + "; it is no project of its own, so it is checked here"})
+		r.Mask(mask)
+		out = append(out, model.NotChecked{Msg: mask(r.Path) + ": " + r.Msg + "; it is no project of its own, so it is checked here"})
 	}
 	return out
 }

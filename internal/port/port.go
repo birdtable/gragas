@@ -212,14 +212,16 @@ type Tree interface {
 	// and per folder, sorted by path, in the scope asked. A folder with
 	// nothing in it is an empty list, never an error, and so is a folder that
 	// is not there when each of its parents is a folder or is not there
-	// either: such a missing dir is no fs.ErrNotExist. A dir through a file,
-	// or one that names a file, is a *fs.PathError that says it is not a
-	// folder. A list is whole or an error: one an entry went away under is
-	// done again from the start, three times in all and with no wait, and
-	// then is a *fs.PathError that names the entry; so is a dir that was
-	// there and goes away meanwhile. That error is no fs.ErrNotExist. It
-	// opens no file, so no entry's Exec is set; Stat
-	// answers whether a file is runnable.
+	// either: such a missing dir is no fs.ErrNotExist. That holds below a root
+	// that is there: before an empty list is answered, the root is seen to be
+	// the folder still at its name, and one that is gone or replaced is a
+	// *fs.PathError of ".", whatever dir is. A dir through a file, or one
+	// that names a file, is a *fs.PathError that says it is not a folder. A
+	// list is whole or an error: one an entry went away under is done again
+	// from the start, three times in all and with no wait, and then is a
+	// *fs.PathError that names the entry; so is a dir that was there and goes
+	// away meanwhile. None of these errors is a fs.ErrNotExist. It opens no
+	// file, so no entry's Exec is set; Stat answers whether a file is runnable.
 	// A link below dir is one entry, Special and no folder, whatever it
 	// leads to, with nothing listed behind it, and its size is the
 	// system's own. A dir that is a link to a folder inside the root, or goes
@@ -724,8 +726,9 @@ type Schema interface {
 	// such as "rules.schema.json". It answers the problems sorted by place,
 	// at most ten, and nil when the document is valid. A name that was not
 	// compiled is one problem, never a panic; a doc that is not JSON is an
-	// error.
-	Check(name string, doc []byte) ([]model.Problem, error)
+	// error. A problem says a word of doc as say does, given it as it was
+	// read, before it is escaped or cut; nil says the words as they are.
+	Check(name string, doc []byte, say func(string) string) ([]model.Problem, error)
 }
 
 // Clock tells the time. It is the only port that does, and the only place a

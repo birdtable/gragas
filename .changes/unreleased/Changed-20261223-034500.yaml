@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  With a private names list set, a `--json` document holds `<name>` where a listed name, or a value the list holds by its hash, stood, and says `"names_hidden": true` first; in a document that is a list, each entry says so. The member says that names are hidden in documents, not that this one was changed. With no list, or an empty one, it is not there.
+time: 2026-12-23T03:45:00.000000000Z

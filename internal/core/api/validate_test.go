@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -122,5 +123,38 @@ func TestAValidationDocNeverCutsAListSilently(t *testing.T) {
 	d := coreapi.ValidationDoc(v, 50, "")
 	if d.Total != 200 || d.Shown != 50 || len(d.Findings) != 50 || d.Word != "findings" || d.Contract != model.ContractVersion || d.Notices == nil {
 		t.Errorf("doc = %+v", d)
+	}
+}
+
+// TestValidateHidesAListedFolder: the rulebook's folder and the path of each
+// finding take the list, in the pinned form too.
+//
+// Risk: the load masks its own findings, and the folder and a finding made
+// after it say the listed name. Planted: v returned as validated made it.
+func TestValidateHidesAListedFolder(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{}
+	for name, data := range goodBook() {
+		files["quux/"+name] = data
+	}
+	files["quux/rulebook.yaml"] = bookIdentity + "explorer_url: \"https://example.invalid/#\"\n"
+	w, root := validateWorld(t, files)
+	w.SeedOutside("/names", "quux\n")
+	p := w.Ports()
+	for form, validate := range map[string]func() (model.Validation, error){
+		"validate": func() (model.Validation, error) {
+			return coreapi.Validate(context.Background(), p, root, "/names")
+		},
+		"released": func() (model.Validation, error) {
+			return coreapi.ValidateReleased(context.Background(), p, root, "/names", coreapi.Releases{})
+		},
+	} {
+		v, err := validate()
+		if err != nil || len(v.Findings) == 0 {
+			t.Fatal(form, v, err)
+		}
+		if said := fmt.Sprintf("%s %+v", v.Dir, v.Findings); strings.Contains(said, "quux") {
+			t.Errorf("%s says the folder: %s", form, said)
+		}
 	}
 }

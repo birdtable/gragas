@@ -331,7 +331,7 @@ func defaultProblems(files map[string]map[string]any) []string {
 	var out []string
 	for i, c := range cases {
 		doc, _ := json.Marshal(c.defval)
-		probs, err := sch.Check(path.Join(path.Dir(c.file), probe(i)), doc)
+		probs, err := sch.Check(path.Join(path.Dir(c.file), probe(i)), doc, nil)
 		if err != nil {
 			out = append(out, c.where+": "+err.Error())
 			continue
@@ -409,7 +409,7 @@ func TestTheParentStandInHoldsTheBundleSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, name := contractSchema(t), contractDocuments()["bundle"]
-	if got, err := s.Check(name, data); err != nil || len(got) > 0 {
+	if got, err := s.Check(name, data, nil); err != nil || len(got) > 0 {
 		t.Fatalf("the parent's bundle: %v, %v; want it to hold the bundle schema", got, err)
 	}
 	var doc map[string]any
@@ -421,7 +421,7 @@ func TestTheParentStandInHoldsTheBundleSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.Check(name, planted); err != nil || len(got) == 0 {
+	if got, err := s.Check(name, planted, nil); err != nil || len(got) == 0 {
 		t.Errorf("a rule with no standing: %v, %v; want the schema to refuse it", got, err)
 	}
 }
@@ -456,7 +456,7 @@ func TestEveryContractFixtureDocumentHoldsItsRealSchema(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		problems, err := s.Check(schemas[doc], b)
+		problems, err := s.Check(schemas[doc], b, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", file, err)
 		}

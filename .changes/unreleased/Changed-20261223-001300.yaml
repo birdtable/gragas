@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Refusals of a field in a project''s state file, waivers, baselines or held checks, or in a checker declaration, and findings on a linter config''s exclusions, hide a listed name and a value that reads as holding a login.'
+time: 2026-12-23T00:13:00Z

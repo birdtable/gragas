@@ -42,8 +42,10 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		return code
 	}
 	record, line, err := s.planLinesAt(argv, end)
+	pr.argv = argv
 	if err == nil && pr.name != "" {
-		_, line, err = s.planLinesAt(slices.Concat(argv[:end], []string{"--confirm", pr.name}, argv[end:]), end+2)
+		pr.argv = slices.Concat(argv[:end], []string{"--confirm", pr.name}, argv[end:])
+		_, line, err = s.planLinesAt(pr.argv, end+2)
 	}
 	if err != nil {
 		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})

@@ -23,7 +23,7 @@ import (
 // is a wiring-missing finding whose fix is the line to paste. When none holds
 // it and one could not be read, whether it is there is not known: a row says
 // why, and there is no finding. A table with no row for a line reads none.
-func wiringChecks(repo fs.FS, folder string, t TierTable, out model.ProjectCheck) model.ProjectCheck {
+func wiringChecks(repo fs.FS, folder string, t TierTable, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
 	lines, err := ownLines(ProjectWiringAsk{Line: plainWords}, false)
 	if err != nil {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the wiring was not checked: " + err.Error()})
@@ -32,7 +32,7 @@ func wiringChecks(repo fs.FS, folder string, t TierTable, out model.ProjectCheck
 	for _, wl := range lines {
 		key, what := wiredAs(wl)
 		if places := t.table.Wired[key]; len(places) > 0 && !wl.Optional {
-			out = wiringLine(repo, folder, places, wl, what, out)
+			out = wiringLine(repo, folder, places, soughtLine{wl, what, mask}, out)
 		}
 	}
 	return out
@@ -55,8 +55,17 @@ func wiredAs(wl model.WiringLine) (key, what string) {
 	}
 }
 
+// soughtLine is one wiring line a check looks for, the name its rows call it by
+// and the names mask.
+type soughtLine struct {
+	line model.WiringLine
+	what string
+	mask func(string) string
+}
+
 // wiringLine looks for wl in the files places name and adds what it saw.
-func wiringLine(repo fs.FS, folder string, places []string, wl model.WiringLine, what string, out model.ProjectCheck) model.ProjectCheck {
+func wiringLine(repo fs.FS, folder string, places []string, sought soughtLine, out model.ProjectCheck) model.ProjectCheck {
+	wl, what, mask := sought.line, sought.what, sought.mask
 	files, unread := wiredFiles(repo, folder, places)
 	var read []string
 	for _, file := range files {
@@ -85,8 +94,8 @@ func wiringLine(repo fs.FS, folder string, places []string, wl model.WiringLine,
 	}
 	out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: first})
 	out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, first, 0,
-		"the line "+strconv.Quote(wl.Text)+" is missing: "+msg,
-		"add to "+wl.Where+": "+wl.Text))
+		"the line "+strconv.Quote(shownWiring(mask, wl.Text))+" is missing: "+msg,
+		"add to "+wl.Where+": "+shownWiring(mask, wl.Text)))
 	return out
 }
 

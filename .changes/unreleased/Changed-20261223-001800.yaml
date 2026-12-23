@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A refusal of a release that names its bundle''s contract or format hides a value that reads as holding a login, and `gragas fetch` hides a listed name in it too; `gragas release tag` hides logins alone.'
+time: 2026-12-23T00:18:00Z

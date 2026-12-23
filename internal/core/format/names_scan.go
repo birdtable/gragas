@@ -290,21 +290,16 @@ func (b blanker) blank(text string) string {
 
 // Mask is s with each name of the list in it hidden, so no line a load
 // answers says a name while a list is held: the path of a file can hold one,
-// and a finding's words can quote one. A name found by its hash has no text
-// to cut, so the whole of s goes. With no list it is s.
+// and a finding's words can quote one. It reads ^ and $ as name says, and takes
+// every stretch out by its place in s. A name found by its hash has no text
+// to cut, so it is looked for in s as given and the whole of s goes. With no list it is s.
 func (n *Names) Mask(s string) string {
-	for range 64 {
-		if n == nil || s == "" {
-			return s
-		}
-		m := n.Find(s)
-		if m == "" {
-			return s
-		}
-		if !strings.Contains(s, m) {
-			return MaskedName
-		}
-		s = strings.ReplaceAll(s, m, MaskedName)
+	if n == nil || s == "" {
+		return s
 	}
-	return MaskedName
+	out := n.Hide(s)
+	if n.findHashed(s) || n.findHashedEscaped(s) || n.findEscaped(out) || n.findRead(s, out) {
+		return MaskedName
+	}
+	return out
 }

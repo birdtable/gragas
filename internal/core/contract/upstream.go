@@ -30,6 +30,24 @@ func (e *UpstreamNotReady) Error() string {
 	return fmt.Sprintf("the flattened upstream set is version %d and this engine reads version %d", e.Found, e.Reads)
 }
 
+// undecodedUpstream is the refusal of a set canon did not decode. Its detail
+// names a repeated key, so it is not said.
+func undecodedUpstream(err error) error {
+	if ce, ok := errors.AsType[*canon.Error](err); ok {
+		return fmt.Errorf("the flattened upstream set is not read (%s at byte %d)", ce.Kind, ce.Offset)
+	}
+	return fmt.Errorf("the flattened upstream set is not read: %w", err)
+}
+
+// unfitUpstream is the refusal of v, whose fields are not the model's. err
+// names a key of v.
+func unfitUpstream(v canon.Value, err error, say func(string) string) error {
+	if holdsUnsaid(v, say) {
+		return errors.New("the flattened upstream set is not read: " + keyNotShown)
+	}
+	return fmt.Errorf("the flattened upstream set is not read: %s", say(err.Error()))
+}
+
 // ReadUpstream reads data, the flattened set of tool from a tree the engine
 // did not write (it can come from a fetched parent's bundle), failing closed,
 // in this order, and the first step that refuses ends it:
@@ -43,13 +61,13 @@ func (e *UpstreamNotReady) Error() string {
 //     null, the tool a slug, no empty preset or entry;
 //  5. the generated FromCanon, which refuses a member the type has no field for;
 //  6. the tool's name, and no preset, no entry of a set and no observed entry twice.
-func ReadUpstream(tool string, data []byte) (model.Upstream, error) {
+func ReadUpstream(tool string, data []byte, in Schemas) (model.Upstream, error) {
 	if len(data) > MaxUpstream {
 		return model.Upstream{}, fmt.Errorf("the flattened upstream set is over %d bytes", MaxUpstream)
 	}
 	v, err := canon.Decode(data)
 	if err != nil {
-		return model.Upstream{}, fmt.Errorf("the flattened upstream set is not read: %w", err)
+		return model.Upstream{}, undecodedUpstream(err)
 	}
 	obj, ok := v.(canon.Object)
 	if !ok {
@@ -67,10 +85,10 @@ func ReadUpstream(tool string, data []byte) (model.Upstream, error) {
 	}
 	var doc mc.UpstreamSet
 	if err := doc.FromCanon(v); err != nil {
-		return model.Upstream{}, fmt.Errorf("the flattened upstream set is not read: %w", err)
+		return model.Upstream{}, unfitUpstream(v, err, in.say)
 	}
 	if string(doc.Tool) != tool {
-		return model.Upstream{}, fmt.Errorf("the flattened upstream set is for %q, not %q", doc.Tool, tool)
+		return model.Upstream{}, fmt.Errorf("the flattened upstream set is for %q, not %q", in.say(string(doc.Tool)), tool)
 	}
 	out := model.Upstream{Tool: tool, ToolVersion: string(doc.ToolVersion)}
 	if (doc.Version > 1) != (out.ToolVersion != "") {
@@ -79,7 +97,7 @@ func ReadUpstream(tool string, data []byte) (model.Upstream, error) {
 	seen := map[string]bool{}
 	for _, s := range doc.Sets {
 		if seen[string(s.Preset)] {
-			return model.Upstream{}, fmt.Errorf("the flattened upstream set names the preset %q twice", s.Preset)
+			return model.Upstream{}, fmt.Errorf("the flattened upstream set names the preset %q twice", in.say(string(s.Preset)))
 		}
 		seen[string(s.Preset)] = true
 		set := model.UpstreamSet{Preset: string(s.Preset)}
@@ -87,7 +105,7 @@ func ReadUpstream(tool string, data []byte) (model.Upstream, error) {
 			set.Entries = append(set.Entries, string(e))
 		}
 		if repeated(set.Entries) {
-			return model.Upstream{}, fmt.Errorf("the flattened upstream set lists an entry of the preset %q twice", s.Preset)
+			return model.Upstream{}, fmt.Errorf("the flattened upstream set lists an entry of the preset %q twice", in.say(string(s.Preset)))
 		}
 		out.Sets = append(out.Sets, set)
 	}
@@ -116,7 +134,7 @@ func EncodeUpstream(u model.Upstream) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode the flattened upstream set of %s: %w", u.Tool, err)
 	}
-	if _, err := ReadUpstream(u.Tool, out); err != nil {
+	if _, err := ReadUpstream(u.Tool, out, Schemas{}); err != nil {
 		return nil, fmt.Errorf("encode the flattened upstream set of %s: %w", u.Tool, err)
 	}
 	return out, nil

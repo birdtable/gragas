@@ -176,4 +176,10 @@ func TestAtLockRefusesACopyWhoseSumIsNotTheLocksFingerprint(t *testing.T) {
 	if !errors.As(err, &refused) || !strings.Contains(err.Error(), "the lock's fingerprint is "+lock.Fingerprint) || !strings.Contains(err.Error(), "has content hash t2:") {
 		t.Fatalf("AtLock = %+v, %v, want a *project.CopyRefused naming the copy's sum and the lock's fingerprint", got.Pin, err)
 	}
+	// a fingerprint is any text that is not empty, so a login too
+	lock.Fingerprint = lockLogin
+	_, err = project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
+	if !errors.As(err, &refused) || strings.Contains(err.Error(), "bob:zq") {
+		t.Errorf("a login as the fingerprint: %v", err)
+	}
 }

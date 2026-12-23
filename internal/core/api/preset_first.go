@@ -4,17 +4,24 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
 )
 
-// firstDifference names the first line at which have is not want: its number,
-// what the tree holds there and what the book makes, each cut to a short
-// quote. A file that ends early or runs on names the missing or extra line.
-func firstDifference(have, want []byte) string {
-	return firstDifferenceAt(have, want, "the book makes")
+// firstDifferenceAt is firstDifference as say lets it be said, with the maker
+// named in full.
+func firstDifferenceAt(have, want []byte, makes string, say func(string) string) string {
+	return firstDifference(have, want, inWords(makes))(say)
 }
 
-// firstDifferenceAt is firstDifference with the maker named as makes says.
-func firstDifferenceAt(have, want []byte, makes string) string {
+// inWords is text of gragas's own, which holds no other's word to hide.
+func inWords(text string) project.Said { return func(func(string) string) string { return text } }
+
+// firstDifference names the first line at which have is not want: its number,
+// what the tree holds there and what makes, the maker, has, each said and then
+// cut to a short quote. A file that ends early or runs on names the missing or
+// extra line.
+func firstDifference(have, want []byte, makes project.Said) project.Said {
 	h, w := strings.SplitAfter(string(have), "\n"), strings.SplitAfter(string(want), "\n")
 	for i := 0; i < max(len(h), len(w)); i++ {
 		var a, b string
@@ -29,13 +36,58 @@ func firstDifferenceAt(have, want []byte, makes string) string {
 		}
 		switch {
 		case i >= len(h) || a == "":
-			return fmt.Sprintf("line %d is missing: %s %s", i+1, makes, quoteLine(b))
+			return func(say func(string) string) string {
+				return fmt.Sprintf("line %d is missing: %s %s", i+1, makes(say), saidLine(b, say))
+			}
 		case i >= len(w) || b == "":
-			return fmt.Sprintf("line %d is not one %s: it holds %s", i+1, makes, quoteLine(a))
+			return func(say func(string) string) string {
+				return fmt.Sprintf("line %d is not one %s: it holds %s", i+1, makes(say), saidLine(a, say))
+			}
 		}
-		return fmt.Sprintf("line %d holds %s, %s %s", i+1, quoteLine(a), makes, quoteLine(b))
+		return func(say func(string) string) string {
+			return fmt.Sprintf("line %d holds %s, %s %s", i+1, saidLine(a, say), makes(say), saidLine(b, say))
+		}
 	}
-	return "the bytes differ"
+	return inWords("the bytes differ")
+}
+
+// saidLine is line as say lets it be said, each value in it apart, then word by
+// word and with its own end off while it is asked for, and then quoted. A line
+// that holds a login in an address is not said at all, with a names list or with
+// none: it is judged whole, since the cut can take the @ that tells a login from
+// a host.
+func saidLine(line string, say func(string) string) string {
+	if holdsLogin(line) {
+		return loginNotShown
+	}
+	return quoteLine(saidWords(saidValues(line, say), say))
+}
+
+// saidValues is a line of a file as say lets it be said between the marks that
+// a config file sets a value apart with: what stands between quote marks, commas
+// and brackets, each side of a = or a : in that, and each of its words part by
+// part as a folder. What is made of the parts of one is asked for again, for a
+// name that goes over them.
+func saidValues(line string, say func(string) string) string {
+	return betweenMarks(line, "\"'`,()[]{}", func(value string) string {
+		return saidWords(betweenMarks(value, "=:", func(side string) string {
+			return eachWord(side, say, func(word string) string { return saidFolder(word, say) })
+		}), say)
+	})
+}
+
+// betweenMarks is text with said over what stands between any two of marks,
+// each of them one byte, and the marks as they were.
+func betweenMarks(text, marks string, said func(string) string) string {
+	var b strings.Builder
+	for {
+		i := strings.IndexAny(text, marks)
+		if i < 0 {
+			return b.String() + said(text)
+		}
+		b.WriteString(said(text[:i]) + text[i:i+1])
+		text = text[i+1:]
+	}
 }
 
 // quoteLine is line quoted, its newline kept visible, cut to 60 bytes.

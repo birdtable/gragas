@@ -40,7 +40,7 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 	s.applied = applyGiven(c)
 	ask := coreapi.ProveAsk{Root: root, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
-		Hint: func(line string) { s.say(line) }, Judged: s.proveProgress()}
+		Hint: func(line string) { s.sayReport(line) }, Judged: s.proveProgress()}
 	got, err := coreapi.Prove(ctx, s.p.World, ask)
 	if err != nil {
 		return s.proveFailed(c, err)
@@ -58,13 +58,13 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 	case got.Word == model.Busy:
 		return s.end(ending{word: model.Busy, what: got.Why, next: "let it finish, then run this again: " + s.again(s.proveArgv(req, s.applied))})
 	case got.Word == model.NotReady:
-		return s.end(ending{word: model.NotReady, what: got.Why, next: "gragas tools"}, s.unserved(got)...)
+		return s.reported(ending{word: model.NotReady, what: got.Why, next: "gragas tools"}, s.unserved(got)...)
 	case !s.applied && got.Current:
-		return s.end(ending{word: model.Done, what: "nothing to do"}, s.unserved(got)...)
+		return s.reported(ending{word: model.Done, what: "nothing to do"}, s.unserved(got)...)
 	case !s.applied:
 		lead := s.provePlan(got)
 		lead = append(lead, model.DryRunFooter{Flag: applyFlag})
-		return s.end(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
+		return s.reported(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
 	}
 	lead := s.proveLead(got)
 	lead = append(lead, proveTable(coreapi.ProofRows(got.Cells, got.Names))...)
@@ -85,9 +85,9 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 			held.Level, held.LevelNamed = model.Sandboxed, true
 			next = s.proveApplyLine(c, held)
 		}
-		return s.end(ending{word: model.Findings, what: s.withRun(got.Why + "; " + what), next: next}, lead...)
+		return s.reported(ending{word: model.Findings, what: s.withRun(got.Why + "; " + what), next: next}, lead...)
 	}
-	return s.end(ending{word: model.Done, what: s.withRun(what)}, lead...)
+	return s.reported(ending{word: model.Done, what: s.withRun(what)}, lead...)
 }
 
 // provePlan is the dry run's screen: the cases that would run, the tools this
@@ -245,9 +245,9 @@ func (s *session) proveShow(ctx context.Context, root model.Root) int {
 		return s.end(ending{word: model.NotReady, what: shown.Why + " (" + shown.File + ")", next: "gragas prove --apply"})
 	case shown.Word == model.Findings:
 		lead := append(proveTable(coreapi.ProofRows(shown.Cells, shown.Names)), proofFindings(shown.Findings)...)
-		return s.end(ending{word: model.Findings, what: shown.Why + " in " + shown.File + age, next: "gragas prove --apply"}, lead...)
+		return s.reported(ending{word: model.Findings, what: shown.Why + " in " + shown.File + age, next: "gragas prove --apply"}, lead...)
 	}
-	return s.end(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File) + age}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
+	return s.reported(ending{word: model.Done, what: fmt.Sprintf("%s in %s, and no proof finding", model.Plural(len(shown.Cells), "cell"), shown.File) + age}, proveTable(coreapi.ProofRows(shown.Cells, shown.Names))...)
 }
 
 // proveTable is the grid's cells, a row each: the binding by its rule and
@@ -315,22 +315,25 @@ func (s *session) proveFailed(c *cobra.Command, err error) int {
 // proveNotReady ends a run whose rulebook cannot be proved as it stands: not
 // ready for a folder with no one rulebook, a rulebook with findings, a run
 // left open or a plugin missing, failed for any other.
-func (s *session) proveNotReady(err error) int {
+func (s *session) proveNotReady(err error) int { return s.end(s.notProved(err)) }
+
+// notProved is the ending of proveNotReady.
+func (s *session) notProved(err error) ending {
 	var findings *coreapi.FindingsError
 	next, byPlugin := coreapi.PluginNext(err)
 	switch {
 	case byPlugin:
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
+		return ending{word: model.NotReady, what: err.Error(), next: next}
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
-		return s.end(ending{word: model.NotReady, what: err.Error() + ". prove proves a rulebook's bindings", next: "gragas init"})
+		return ending{word: model.NotReady, what: err.Error() + ". prove proves a rulebook's bindings", next: "gragas init"}
 	case errors.Is(err, coreapi.ErrNoPlugin):
-		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas plugin add <folder>"})
+		return ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas plugin add <folder>"}
 	case errors.As(err, &findings):
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: "gragas validate"})
+		return ending{word: model.NotReady, what: err.Error(), next: "gragas validate"}
 	case errors.Is(err, coreapi.ErrNotReady), coreapi.IsOpenRecord(err):
-		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas journal recover --apply"})
+		return ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas journal recover --apply"}
 	}
-	return s.end(ending{word: model.Failed, what: s.withRun("the proof could not be run: " + err.Error()), steps: model.StepsOf(err)})
+	return ending{word: model.Failed, what: s.withRun("the proof could not be run: " + err.Error()), steps: model.StepsOf(err)}
 }
 
 // proveArgv is the run's line as a person types it again: the words of the

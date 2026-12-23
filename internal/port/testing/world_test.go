@@ -333,11 +333,11 @@ func TestTheSchemaIsValidUnlessAFindingIsPlanted(t *testing.T) {
 	w.SeedSchemas("s.json")
 	w.Plant("s.json", []byte(`{}`), model.Problem{Line: 3, Msg: "c"}, model.Problem{Line: 1, Msg: "a"})
 	s := w.Ports().Schema
-	got, err := s.Check("s.json", []byte(`{}`))
+	got, err := s.Check("s.json", []byte(`{}`), nil)
 	if err != nil || len(got) != 2 || got[0].Line != 1 {
 		t.Errorf("a planted finding = %+v, %v, want two sorted by line", got, err)
 	}
-	if got, err := s.Check("s.json", []byte(`{"id":1}`)); err != nil || len(got) != 0 {
+	if got, err := s.Check("s.json", []byte(`{"id":1}`), nil); err != nil || len(got) != 0 {
 		t.Errorf("a document nothing was planted for = %+v, %v, want valid", got, err)
 	}
 }
@@ -534,8 +534,12 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w.SeedOutside(outside.File, "outside\n")
 			outside.Reach = w.OnList
 			outside.Remove = func(p string) error {
+				if p == "." {
+					w.RemoveRoot("/work/tree")
+					return nil
+				}
 				for f := range files {
-					if p != "." && f != p && !strings.HasPrefix(f, p+"/") {
+					if f != p && !strings.HasPrefix(f, p+"/") {
 						continue
 					}
 					if err := w.Ports().Writer.Remove("/work/tree", f); err != nil && !errors.Is(err, fs.ErrNotExist) {

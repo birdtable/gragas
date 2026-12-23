@@ -3,6 +3,7 @@ package release
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -224,6 +225,10 @@ func gapText(from, to int) string {
 func historyEntryOf(line []byte) (HistoryEntry, error) {
 	v, err := canon.Decode(line)
 	if err != nil {
+		// canon's detail can quote a key of the file, so it is not said
+		if ce, ok := errors.AsType[*canon.Error](err); ok {
+			err = &canon.Error{Kind: ce.Kind, Offset: ce.Offset}
+		}
 		return HistoryEntry{}, fmt.Errorf("the line is not JSON: %w", err)
 	}
 	o, ok := v.(canon.Object)

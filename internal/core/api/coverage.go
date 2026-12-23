@@ -52,7 +52,7 @@ func ListCoverage(ctx context.Context, p port.Ports, root model.Root) (model.Cov
 	if err != nil {
 		return model.Coverage{}, fmt.Errorf("derive what is held: %w", err)
 	}
-	up, err := readUpstream(p.Tree, root, in.rep.Dir)
+	up, err := readUpstream(p.Tree, root, in.rep.Dir, p.Schema)
 	if err != nil {
 		return model.Coverage{}, err
 	}
@@ -63,7 +63,7 @@ func ListCoverage(ctx context.Context, p port.Ports, root model.Root) (model.Cov
 
 // readUpstream reads each flattened set below the rulebook's folder, by tool
 // name. No upstream folder is no sets.
-func readUpstream(tree port.Tree, root model.Root, dir string) (map[string]model.Upstream, error) {
+func readUpstream(tree port.Tree, root model.Root, dir string, schema port.Schema) (map[string]model.Upstream, error) {
 	entries, err := tree.List(root, path.Join(dir, "upstream"), model.Every)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -86,7 +86,7 @@ func readUpstream(tree port.Tree, root model.Root, dir string) (map[string]model
 			return nil, err
 		}
 		tool := strings.TrimSuffix(name, upstreamSuffix)
-		u, err := contract.ReadUpstream(tool, data)
+		u, err := contract.ReadUpstream(tool, data, contract.Schemas{Check: schema})
 		if err != nil {
 			return nil, &UpstreamRefused{File: e.Path, Err: err}
 		}
@@ -180,8 +180,8 @@ type UpstreamNotReady = contract.UpstreamNotReady
 // upstreamFiles are the rulebook's flattened sets as a release carries them,
 // each as it stands at upstream/<tool>.flat.json, where coverage in a project
 // reads it. Only a file the reader takes is carried.
-func upstreamFiles(tree port.Tree, root model.Root, dir string) ([]model.File, error) {
-	sets, err := readUpstream(tree, root, dir)
+func upstreamFiles(tree port.Tree, root model.Root, dir string, schema port.Schema) ([]model.File, error) {
+	sets, err := readUpstream(tree, root, dir, schema)
 	if err != nil {
 		return nil, err
 	}

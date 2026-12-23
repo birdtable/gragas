@@ -38,6 +38,9 @@ func whyShown(names *format.Names, why string, quoted ...string) string {
 	return model.Shown(why)
 }
 
+// wordGaps are the characters that part a text's words.
+const wordGaps = " \t\r\n\"'`"
+
 // holdsLoginWord is whether a command may hold a login: a word that
 // model.SecretFault refuses, one that names a login, a user and password after
 // a user option, or the word login or sshpass. It fails to the safe side: a
@@ -45,18 +48,22 @@ func whyShown(names *format.Names, why string, quoted ...string) string {
 // it, as a bare word, in a webhook's path or joined to its option (mysql
 // -pzq1x, which reads as make -p4 does), is not told.
 func holdsLoginWord(text string) bool {
-	const quotes = " \t\r\n\"'`"
+	return slices.ContainsFunc(splitAt(text, wordGaps), func(w string) bool { return model.SecretFault(w) != "" }) || tellsLogin(text)
+}
+
+// tellsLogin is every reading of holdsLoginWord but model.SecretFault's.
+func tellsLogin(text string) bool {
 	before := ""
 	// A user is read both before and after the word is parted further: the one
 	// finds ${CI_USER}:pass, the other a user in escaped quotes or a list.
-	for _, w := range splitAt(text, quotes) {
+	for _, w := range splitAt(text, wordGaps) {
 		low := strings.ToLower(w)
-		if model.SecretFault(w) != "" || givesUser(low, before) {
+		if givesUser(low, before) {
 			return true
 		}
 		before = low
 	}
-	words := splitAt(strings.ToLower(text), quotes+";&|()<>{},\\")
+	words := splitAt(strings.ToLower(text), wordGaps+";&|()<>{},\\")
 	for i, w := range words {
 		before, after := "", ""
 		if i > 0 {

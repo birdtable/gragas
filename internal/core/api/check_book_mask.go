@@ -8,19 +8,14 @@ import (
 )
 
 // maskBook hides each listed name in what a rulebook's check prints: the gate's
-// and the proof's findings, the notices, what is not available, the base ref,
-// the rulebook's folder and
-// the path of each of validate's findings, whose words were masked as the book
-// loaded. No caller reads a file by these after it.
+// and the proof's findings, what is not available, the base ref and what
+// maskValidation hides. No caller reads a file by these after it.
 func maskBook(names *format.Names, out *model.RulebookCheck) {
 	if names == nil {
 		return
 	}
-	out.BaseRef, out.Validation.Dir = names.Mask(out.BaseRef), names.Mask(out.Validation.Dir)
-	out.Validation.Findings = slices.Clone(out.Validation.Findings)
-	for i, f := range out.Validation.Findings {
-		out.Validation.Findings[i].File = names.Mask(f.File)
-	}
+	out.BaseRef = names.Mask(out.BaseRef)
+	maskValidation(names, &out.Validation)
 	for _, list := range []*[]model.GateFinding{&out.Gate, &out.Proof} {
 		*list = slices.Clone(*list)
 		for i, f := range *list {
@@ -34,9 +29,22 @@ func maskBook(names *format.Names, out *model.RulebookCheck) {
 	for i, u := range out.Unavailable {
 		out.Unavailable[i].Name, out.Unavailable[i].Reason = names.Mask(u.Name), names.Mask(u.Reason)
 	}
-	out.Validation.Notices = slices.Clone(out.Validation.Notices)
-	for i, n := range out.Validation.Notices {
+}
+
+// maskValidation hides each listed name in the rulebook's folder, the path of
+// each finding, whose words were masked as the book loaded, and the notices.
+func maskValidation(names *format.Names, v *model.Validation) {
+	if names == nil {
+		return
+	}
+	v.Dir = names.Mask(v.Dir)
+	v.Findings = slices.Clone(v.Findings)
+	for i, f := range v.Findings {
+		v.Findings[i].File = names.Mask(f.File)
+	}
+	v.Notices = slices.Clone(v.Notices)
+	for i, n := range v.Notices {
 		n.Entity, n.File, n.Msg = names.Mask(n.Entity), names.Mask(n.File), names.Mask(n.Msg)
-		out.Validation.Notices[i] = n
+		v.Notices[i] = n
 	}
 }

@@ -43,6 +43,8 @@ type UpgradeInput struct {
 	// Chosen is how To was chosen, in the plan's words after "release <To>
 	// is the target: ".
 	Chosen string
+	// ChosenSaid makes Chosen from its words, nil to say it as one word.
+	ChosenSaid Said
 	// Pin is the pin's own move, nil when the pin names To already.
 	Pin *PinMove
 	// Newer is the newest release the source lists that is not withdrawn,
@@ -55,6 +57,9 @@ type UpgradeInput struct {
 	// Own are the changes that write the files gragas keeps for git in its
 	// folder, none when both are there.
 	Own []model.Change
+	// Say is a word as a screen may show it, by the names list. Nil gives the
+	// plan's sections no shown form.
+	Say func(string) string
 }
 
 // UpgradeFiles are the paths of the project's files an upgrade writes: the
@@ -85,56 +90,88 @@ type CheckerCode struct{ Name, Publisher, Digest string }
 // project, the waivers the move makes redundant or re-keys, and the checker
 // code that changes. What is written where names each file in the order it is
 // written, the line of the yes last.
+//
+// Each section holds its lines as they are, and with in.Say its shown form
+// beside them, a line for a line.
 func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
+	moves := WaiverMoves(in)
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
-	changes := []string{"the lock moves from release " + in.From + " to " + in.To + " of " + in.Rulebook + ": " + step(in.From, in.To)}
-	if in.Chosen != "" {
-		changes = append(changes, "release "+in.To+" is the target: "+in.Chosen)
-	}
 	if m := in.Pin; m != nil {
 		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To},
 			model.Change{Entity: "pin", Field: "content_hash", Before: m.FromHash, After: m.Hash})
-		changes = append(changes, m.File+" moves from release "+m.From+" to "+in.To+", held to content_hash "+m.Hash+
-			", which "+m.By+" gives: the project holds no record of this release")
 	}
-	if in.Withdrawn != "" {
-		changes = append(changes, in.Withdrawn)
+	for _, m := range moves {
+		delta.Changes = append(delta.Changes, m.change())
 	}
-	if in.Newer != "" {
-		changes = append(changes, NewerLine(in.Newer, in.To))
+	if len(in.Placed.Lines) > 0 {
+		delta.Changes = append(delta.Changes, in.Placed.Changes...)
 	}
-	changes = append(changes, ruleChanges(in)...)
-	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
-	if lines := in.actions(); len(lines) > 0 {
+	delta.Changes = append(delta.Changes, in.Own...)
+	out := in.sections(moves, asHeld)
+	if in.Say != nil {
+		for i, shown := range in.sections(moves, in.Say) {
+			out[i].Shown = &shown
+		}
+	}
+	return delta, out
+}
+
+// sections are the plan's sections with each word they hold as say has it. What
+// say does to a word decides nothing: the sections and their lines are the
+// same ones, in the same order, under every say.
+func (in UpgradeInput) sections(moves []WaiverMove, say func(string) string) []model.Section {
+	out := []model.Section{{Title: UpgradeChanges, Lines: in.changes(say)}}
+	if lines := in.actions(say); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeActions, Lines: lines})
 	}
-	moves := WaiverMoves(in)
-	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves)})
+	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves, say)})
 	if len(moves) > 0 {
 		lines := make([]string, 0, len(moves))
 		for _, m := range moves {
-			lines = append(lines, m.line())
-			delta.Changes = append(delta.Changes, m.change())
+			lines = append(lines, m.line(say))
 		}
 		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})
 	}
 	if len(in.Placed.Lines) > 0 {
-		delta.Changes = append(delta.Changes, in.Placed.Changes...)
-		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.Lines})
+		out = append(out, model.Section{Title: UpgradePlaced, Lines: saidLines(in.Placed.Lines, in.Placed.Said, say)})
 	}
-	if lines := codeChanges(in.OldCode, in.NewCode); len(lines) > 0 {
+	if lines := codeChanges(in.OldCode, in.NewCode, say); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeCode, Lines: lines})
 	}
-	delta.Changes = append(delta.Changes, in.Own...)
-	return delta, out
+	return out
+}
+
+// changes are the lock's and the pin's moves, how To was chosen, what the
+// source says of it, and the rules that change.
+func (in UpgradeInput) changes(say func(string) string) []string {
+	to := say(in.To)
+	out := []string{"the lock moves from release " + say(in.From) + " to " + to + " of " + say(in.Rulebook) + ": " + step(in.From, in.To)}
+	if in.Chosen != "" {
+		chosen := in.ChosenSaid
+		if chosen == nil {
+			chosen = func(say func(string) string) string { return say(in.Chosen) }
+		}
+		out = append(out, "release "+to+" is the target: "+chosen(say))
+	}
+	if m := in.Pin; m != nil {
+		out = append(out, SaidBy("/", m.File, say)+" moves from release "+say(m.From)+" to "+to+", held to content_hash "+say(m.Hash)+
+			", which "+m.By+" gives: the project holds no record of this release")
+	}
+	if in.Withdrawn != "" {
+		out = append(out, say(in.Withdrawn))
+	}
+	if in.Newer != "" {
+		out = append(out, NewerLine(say(in.Newer), to))
+	}
+	return append(out, ruleChanges(in, say)...)
 }
 
 // writtenLines are the files the move writes, in the order they are written,
 // and what each holds then.
-func writtenLines(in UpgradeInput, moves []WaiverMove) []string {
+func writtenLines(in UpgradeInput, moves []WaiverMove, say func(string) string) []string {
 	var out []string
 	for _, c := range in.Own {
-		out = append(out, strings.TrimPrefix(c.Entity, "file:")+": "+c.After)
+		out = append(out, SaidBy("/", strings.TrimPrefix(c.Entity, "file:"), say)+": "+say(c.After))
 	}
 	if len(moves) > 0 {
 		closed := 0
@@ -143,20 +180,20 @@ func writtenLines(in UpgradeInput, moves []WaiverMove) []string {
 				closed++
 			}
 		}
-		out = append(out, in.Files.Waivers+": "+model.Plural(len(moves)-closed, "waiver")+" re-keyed, and "+
+		out = append(out, SaidBy("/", in.Files.Waivers, say)+": "+model.Plural(len(moves)-closed, "waiver")+" re-keyed, and "+
 			model.Plural(closed, "redundant waiver")+" kept and marked closed")
 	}
 	if in.Files.State != "" {
-		out = append(out, in.Files.State+": what the source withdraws, as read today")
+		out = append(out, SaidBy("/", in.Files.State, say)+": what the source withdraws, as read today")
 	}
 	if in.Pin != nil {
-		out = append(out, in.Pin.File+": release "+in.To+" and its content_hash")
+		out = append(out, SaidBy("/", in.Pin.File, say)+": release "+say(in.To)+" and its content_hash")
 	}
 	if n := len(in.Placed.Targets); n > 0 {
 		out = append(out, model.Plural(n, "placed file")+", each named below")
 	}
-	return append(out, in.Files.Lock+": release "+in.To+", its commit, its fingerprint and the digest of each of its files",
-		in.Files.History+": one line for this yes")
+	return append(out, SaidBy("/", in.Files.Lock, say)+": release "+say(in.To)+", its commit, its fingerprint and the digest of each of its files",
+		SaidBy("/", in.Files.History, say)+": one line for this yes")
 }
 
 // NewerLine says the source lists release newer, newer than to, the one an
@@ -209,7 +246,7 @@ func (ix ruleIndex) find(id model.RuleID) *model.Rule {
 // own rules: each rule of To added, re-keyed, retired, replaced or with a new
 // status or strength, in To's order, then each rule of From that To holds by
 // no id and no alias.
-func ruleChanges(in UpgradeInput) []string {
+func ruleChanges(in UpgradeInput, say func(string) string) []string {
 	old, now := indexRules(in.Old), indexRules(in.New)
 	var out []string
 	for _, r := range in.New {
@@ -218,27 +255,27 @@ func ruleChanges(in UpgradeInput) []string {
 			for _, a := range r.Aliases {
 				if w := old.byID[a]; w != nil {
 					was = w
-					out = append(out, "rule "+string(a)+": re-keyed as "+string(r.ID))
+					out = append(out, "rule "+say(string(a))+": re-keyed as "+say(string(r.ID)))
 					break
 				}
 			}
 		}
 		switch {
 		case was == nil:
-			out = append(out, "rule "+string(r.ID)+": added")
+			out = append(out, "rule "+say(string(r.ID))+": added")
 			continue
 		case was.Status != model.Retired && r.Status == model.Retired && r.ReplacedBy != "":
-			out = append(out, "rule "+string(r.ID)+": replaced by "+string(r.ReplacedBy))
+			out = append(out, "rule "+say(string(r.ID))+": replaced by "+say(string(r.ReplacedBy)))
 		case was.Status != r.Status:
-			out = append(out, "rule "+string(r.ID)+": "+string(was.Status)+" to "+string(r.Status))
+			out = append(out, "rule "+say(string(r.ID))+": "+string(was.Status)+" to "+string(r.Status))
 		}
 		if was.Strength != r.Strength {
-			out = append(out, "rule "+string(r.ID)+": "+string(was.Strength)+" to "+string(r.Strength))
+			out = append(out, "rule "+say(string(r.ID))+": "+string(was.Strength)+" to "+string(r.Strength))
 		}
 	}
 	for _, r := range in.Old {
 		if now.find(r.ID) == nil {
-			out = append(out, "rule "+string(r.ID)+": gone from "+in.To)
+			out = append(out, "rule "+say(string(r.ID))+": gone from "+say(in.To))
 		}
 	}
 	return out
@@ -251,16 +288,16 @@ func ruleChanges(in UpgradeInput) []string {
 type WaiverMove struct {
 	Waiver model.Waiver
 	To     model.RuleID
-	Why    string
+	Why    Said
 }
 
-// line is m as the plan says it.
-func (m WaiverMove) line() string {
+// line is m as the plan says it, its words as say has them.
+func (m WaiverMove) line(say func(string) string) string {
 	what := "re-keyed: "
 	if m.To == "" {
 		what = "redundant, and closed: "
 	}
-	return "waiver " + m.Waiver.ID + " of " + m.Waiver.Rule + " for " + m.Waiver.Path + ": " + what + m.Why
+	return "waiver " + say(m.Waiver.ID) + " of " + say(m.Waiver.Rule) + " for " + SaidBy("/", m.Waiver.Path, say) + ": " + what + m.Why(say)
 }
 
 // change is m in the plan's delta.
@@ -285,20 +322,31 @@ func WaiverMoves(in UpgradeInput) []WaiverMove {
 		if w.State == model.WaiverClosed || was == nil || was.Status == model.Retired {
 			continue
 		}
-		id := string(was.ID)
 		r := now.find(was.ID)
 		switch {
 		case r == nil:
-			out = append(out, WaiverMove{Waiver: w, Why: id + " is gone from " + in.To})
+			out = append(out, WaiverMove{Waiver: w, Why: whyMoved(was.ID, " is gone from ", "", in.To)})
 		case r.Status == model.Retired && r.ReplacedBy != "":
-			out = append(out, WaiverMove{Waiver: w, Why: id + " is replaced by " + string(r.ReplacedBy) + " in " + in.To})
+			out = append(out, WaiverMove{Waiver: w, Why: whyMoved(was.ID, " is replaced by ", r.ReplacedBy, in.To)})
 		case r.Status == model.Retired:
-			out = append(out, WaiverMove{Waiver: w, Why: id + " is retired in " + in.To})
+			out = append(out, WaiverMove{Waiver: w, Why: whyMoved(was.ID, " is retired in ", "", in.To)})
 		case r.ID != was.ID:
-			out = append(out, WaiverMove{Waiver: w, To: r.ID, Why: id + " is " + string(r.ID) + " in " + in.To})
+			out = append(out, WaiverMove{Waiver: w, To: r.ID, Why: whyMoved(was.ID, " is ", r.ID, in.To)})
 		}
 	}
 	return out
+}
+
+// whyMoved says what became of the rule id in release to: what, and the rule by
+// it became, "" for none.
+func whyMoved(id model.RuleID, what string, by model.RuleID, to string) Said {
+	return func(say func(string) string) string {
+		out := say(string(id)) + what
+		if by != "" {
+			out += say(string(by)) + " in "
+		}
+		return out + say(to)
+	}
 }
 
 // MovedWaivers is w with moves made: a waiver re-keyed names its rule's new
@@ -322,7 +370,7 @@ func MovedWaivers(w model.Waivers, moves []WaiverMove, by model.Stamp) model.Wai
 
 // codeChanges are the checker code added, changed or removed between the
 // two releases, by name: a new digest or publisher is a change. Display only.
-func codeChanges(old, now []CheckerCode) []string {
+func codeChanges(old, now []CheckerCode, say func(string) string) []string {
 	had := map[string]CheckerCode{}
 	for _, c := range old {
 		had[c.Name] = c
@@ -333,16 +381,16 @@ func codeChanges(old, now []CheckerCode) []string {
 		delete(had, c.Name)
 		switch {
 		case !ok:
-			out = append(out, "checker code "+c.Name+": added, by "+c.Publisher+", digest "+c.Digest)
+			out = append(out, "checker code "+say(c.Name)+": added, by "+say(c.Publisher)+", digest "+say(c.Digest))
 		case w.Publisher != c.Publisher:
-			out = append(out, "checker code "+c.Name+": publisher "+w.Publisher+" to "+c.Publisher+", digest "+w.Digest+" to "+c.Digest)
+			out = append(out, "checker code "+say(c.Name)+": publisher "+say(w.Publisher)+" to "+say(c.Publisher)+", digest "+say(w.Digest)+" to "+say(c.Digest))
 		case w.Digest != c.Digest:
-			out = append(out, "checker code "+c.Name+" by "+c.Publisher+": digest "+w.Digest+" to "+c.Digest)
+			out = append(out, "checker code "+say(c.Name)+" by "+say(c.Publisher)+": digest "+say(w.Digest)+" to "+say(c.Digest))
 		}
 	}
 	for _, c := range old {
 		if _, ok := had[c.Name]; ok {
-			out = append(out, "checker code "+c.Name+" by "+c.Publisher+": removed")
+			out = append(out, "checker code "+say(c.Name)+" by "+say(c.Publisher)+": removed")
 		}
 	}
 	return out

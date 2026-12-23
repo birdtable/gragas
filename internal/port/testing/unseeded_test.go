@@ -200,7 +200,7 @@ func unseededTable() []unseededCase {
 		}},
 		{method: "Schema.Check", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
 			// An unknown name is one problem, a finding and no failure.
-			got, err := p.Schema.Check("none.json", []byte(`{}`))
+			got, err := p.Schema.Check("none.json", []byte(`{}`), nil)
 			if err != nil {
 				return err
 			}

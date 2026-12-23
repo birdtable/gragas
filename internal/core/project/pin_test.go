@@ -466,6 +466,8 @@ func TestPinNeverShowsASecret(t *testing.T) {
 		marker = "planted-word"
 		at     = "holds an @, which a release's address has only after the user of an ssh:// URL"
 		user   = "holds an @ with no ssh:// before it: a user at a git host is written as ssh://git@host/org/r"
+		bare   = "holds a colon after two slashes with no scheme before them, where a login is written"
+		port   = "holds a colon in its host's part with no port number after it, where a login is written"
 	)
 	for source, why := range map[string]string{
 		"https://u:pw/" + marker + "@example.com/r.git":     at,
@@ -491,6 +493,16 @@ func TestPinNeverShowsASecret(t *testing.T) {
 		"https://example.com/" + marker + "%40x/r.git":      "holds a query, a fragment or a percent sign in its URL, which a release URL never does",
 		"https://" + marker + "@example.com/r.git":          "names a user in an https:// URL, which only an ssh:// URL may",
 		"https://u:" + marker + "@example.com:443/r":        "holds a password in its URL's user part",
+
+		"//someone:" + marker + "/r.git":  bare,
+		"///someone:" + marker + "/r.git": bare,
+		"//" + marker + ":443":            bare,
+
+		"https://someone:" + marker + "/r.git":        port,
+		"https://someone:" + marker:                   port,
+		"ssh://git@host.example:" + marker + "/r.git": port,
+		"https://[someone:" + marker + "]:443/r.git":  port,
+		"file:////someone:" + marker + "/r.git":       port,
 
 		// The query stands before the first colon.
 		"example.com/r?token=up:" + marker:                          "holds a query, a fragment or a percent sign in its URL, which a release URL never does",

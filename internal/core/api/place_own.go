@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/canon"
@@ -37,8 +38,10 @@ type toPlace struct {
 	// inputs are the project's own files that were looked for, one that is
 	// not there with no digest.
 	inputs []model.Input
-	// notes are what the plugins said of the merges, a line each.
+	// notes are what the plugins said of the merges, a line each, and said makes
+	// each of them from its words.
 	notes []string
+	said  []project.Said
 }
 
 // ownSettings is where the settings a project keeps for its tools are read
@@ -51,12 +54,20 @@ type ownSettings struct {
 	plugins port.Plugins
 	at      model.Root
 	again   string // the line to type after a refusal
+	// say is a word or a path of a refusal as the names list lets it be said.
+	say func(string) string
 }
 
 // own is where the project in folder keeps its settings, with the plugins the
-// command reads its tools through.
-func (a ProjectAsk) own(tree port.Tree, root model.Root, folder, again string) ownSettings {
-	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: again}
+// command reads its tools through and the words its refusals are said in.
+func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
+	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say}
+}
+
+// saidOf is text, which quotes the path at, as the names list lets it be said:
+// the path part by part, as a part can hold a space, and then word by word.
+func (o ownSettings) saidOf(at, text string) string {
+	return saidSentence(strings.ReplaceAll(text, at, saidFolder(at, o.say)), o.say)
 }
 
 // ownFile is one settings file of the project's, by its path from the root.
@@ -91,9 +102,9 @@ func (o ownSettings) into(ctx context.Context, from toPlace, held []model.LockFi
 	chosen, err := chosenPlugins(ctx, o.plugins, o.at, from.tested)
 	if err != nil {
 		if next, ok := PluginNext(err); ok {
-			return toPlace{}, &apply.NotReadyError{Reason: err.Error(), Hint: next}
+			return toPlace{}, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: next}
 		}
-		return toPlace{}, err
+		return toPlace{}, &maskedError{err: err, text: saidSentence(err.Error(), o.say)}
 	}
 	defer func() { err = errors.Join(err, closePresetPlugins(chosen)) }()
 	from.files = slices.Clone(from.files)
@@ -101,9 +112,9 @@ func (o ownSettings) into(ctx context.Context, from toPlace, held []model.LockFi
 		pl, found := chosen[tool]
 		if !found {
 			return toPlace{}, &apply.NotReadyError{Hint: "gragas plugin add <folder>",
-				Reason: "no plugin is installed for " + tool + ", so " + own[tool].path + " cannot be merged into the file the release places"}
+				Reason: "no plugin is installed for " + o.say(tool) + ", so " + saidFolder(own[tool].path, o.say) + " cannot be merged into the file the release places"}
 		}
-		if err := mergesAs(pl.Manifest(), from.merges[tool], own[tool].path); err != nil {
+		if err := o.mergesAs(pl.Manifest(), from.merges[tool], own[tool].path); err != nil {
 			return toPlace{}, err
 		}
 		if err := o.merge(ctx, pl, own[tool], &from); err != nil {
@@ -127,19 +138,20 @@ func (o ownSettings) read(tool, name string, held []model.LockFile) (ownFile, bo
 		if why := notOwnFile(o.tree, o.root, f.path, err); why != "" {
 			return f, false, o.refused(f.path, f.path+" "+why)
 		}
-		return f, false, fmt.Errorf("%s could not be read: %w", f.path, err)
+		return f, false, &maskedError{err: err, text: o.saidOf(f.path, f.path+" could not be read: "+err.Error())}
 	}
 	if slices.ContainsFunc(held, func(h model.LockFile) bool { return model.SameName(h.Path, at) }) {
-		return f, false, &apply.RefusedError{Reason: f.path + " is where the project keeps its own settings for " + tool + ", and the lock holds it as a file gragas placed",
-			Hint: "move " + f.path + " away, type " + o.again + ", then put it back"}
+		at := saidFolder(f.path, o.say)
+		return f, false, &apply.RefusedError{Reason: at + " is where the project keeps its own settings for " + o.say(tool) + ", and the lock holds it as a file gragas placed",
+			Hint: "move " + at + " away, type " + o.again + ", then put it back"}
 	}
 	f.data = append(f.data, data...)
 	return f, true, nil
 }
 
-// refused is a run refused for the settings file at name.
+// refused is a run refused for the settings file at name, which why quotes.
 func (o ownSettings) refused(name, why string) error {
-	return &apply.RefusedError{Reason: why, Hint: "mend " + name + ", or move it away to do without its settings, then type " + o.again}
+	return &apply.RefusedError{Reason: o.saidOf(name, why), Hint: "mend " + saidFolder(name, o.say) + ", or move it away to do without its settings, then type " + o.again}
 }
 
 // notOwnFile is why what is at a settings file's path is not read, "" when err
@@ -161,16 +173,17 @@ func notOwnFile(tree port.Tree, root model.Root, at string, err error) string {
 
 // mergesAs holds an installed plugin to what the release's own plugin merges:
 // the same file of the project's into the same placed file.
-func mergesAs(m plugin.Tool, want plugin.Merge, own string) error {
+func (o ownSettings) mergesAs(m plugin.Tool, want plugin.Merge, own string) error {
 	if m.Merge != nil && *m.Merge == want {
 		return nil
 	}
 	does := "merges no file of a project's"
 	if m.Merge != nil {
-		does = "merges " + m.Merge.Project + " into " + m.Merge.File
+		does = "merges " + saidFolder(m.Merge.Project, o.say) + " into " + saidFolder(m.Merge.File, o.say)
 	}
 	return &apply.NotReadyError{Hint: "gragas plugin add <folder>",
-		Reason: fmt.Sprintf("the installed plugin %s %s %s, and the release's merges %s into %s, so %s cannot be merged; install the plugin the release ships", m.Name, m.Version, does, want.Project, want.File, own)}
+		Reason: fmt.Sprintf("the installed plugin %s %s %s, and the release's merges %s into %s, so %s cannot be merged; install the plugin the release ships",
+			o.say(m.Name), o.say(m.Version), does, saidFolder(want.Project, o.say), saidFolder(want.File, o.say), saidFolder(own, o.say))}
 }
 
 // merge has pl merge own into the file of its tool in to, and adds what it
@@ -188,7 +201,7 @@ func (o ownSettings) merge(ctx context.Context, pl port.Plugin, own ownFile, to 
 		return o.refused(own.path, not.Error())
 	}
 	if err != nil {
-		return err
+		return &maskedError{err: err, text: o.saidOf(own.path, err.Error())}
 	}
 	for i, f := range to.files {
 		if f.Tool == m.Tool && f.Name == m.Merge.File {
@@ -196,7 +209,10 @@ func (o ownSettings) merge(ctx context.Context, pl port.Plugin, own ownFile, to 
 		}
 	}
 	for _, note := range notes {
-		to.notes = append(to.notes, own.path+": "+m.Tool+" says: "+plugin.Shown(note))
+		said := func(say func(string) string) string {
+			return saidBy("/", own.path, say) + ": " + say(m.Tool) + " says: " + plugin.Shown(saidWords(note, say))
+		}
+		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 	}
 	return nil
 }

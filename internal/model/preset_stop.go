@@ -6,6 +6,9 @@ package model
 type PresetStop struct {
 	Word      Word
 	Why, Next string
+	// Advice is whether Next is words to act on. Left out, Next is a line to
+	// type, which is given whole or not at all.
+	Advice bool
 	// Cause is why the release is not fit to place a file, nil for any other
 	// stop.
 	Cause error

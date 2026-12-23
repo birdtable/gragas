@@ -4,6 +4,7 @@ package coreapi
 // writes.
 
 import (
+	"slices"
 	"strings"
 
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
@@ -22,12 +23,12 @@ const olderRefuses = "Everybody who works in this project needs the gragas that 
 const holeQuery = "{query}"
 
 // hookLines is what an opt-in says of the before-edit hook of each harness of
-// open that names one.
-func hookLines(open []harnessHere, line LineMaker) []string {
+// open that names one, with each of its words as say has it.
+func hookLines(open []harnessHere, line LineMaker, say func(string) string) []string {
 	var out []string
 	for _, h := range open {
 		if hook := h.spec.Hook; hook != nil {
-			out = append(out, hookSetUp(*hook, line))
+			out = append(out, hookSetUp(*hook, line, say))
 		}
 	}
 	return out
@@ -35,8 +36,9 @@ func hookLines(open []harnessHere, line LineMaker) []string {
 
 // hookSetUp says where hook goes and the line it runs: the words the plugin
 // declares, with the standard saved query. A line that cannot be typed here is
-// said by its words.
-func hookSetUp(hook modelplugin.Hook, line LineMaker) string {
+// said by its words. A line that say would change is not given: a person would
+// type the mask.
+func hookSetUp(hook modelplugin.Hook, line LineMaker, say func(string) string) string {
 	words := make([]string, len(hook.Argv))
 	for i, w := range hook.Argv {
 		words[i] = strings.ReplaceAll(w, holeQuery, standardQuery)
@@ -49,8 +51,13 @@ func hookSetUp(hook modelplugin.Hook, line LineMaker) string {
 	}
 	matching := ""
 	if hook.Matcher != nil {
-		matching = ", matching " + modelplugin.Shown(*hook.Matcher)
+		matching = ", matching " + modelplugin.Shown(say(*hook.Matcher))
 	}
-	return "the before-edit hook in " + modelplugin.Shown(hook.File) + " is not set up, and no hook is written for you. " + olderRefuses + " Add one for the event " +
-		modelplugin.Shown(hook.Event) + matching + ", that runs: " + text
+	out := "the before-edit hook in " + modelplugin.Shown(saidBy("/", hook.File, say)) + " is not set up, and no hook is written for you. " +
+		olderRefuses + " Add one for the event " + modelplugin.Shown(say(hook.Event)) + matching
+	changed := func(w string) bool { return saidBy("/", w, say) != w }
+	if slices.ContainsFunc(words, changed) || say(text) != text {
+		return out + ". The line it runs holds a word that is not shown, and is not given."
+	}
+	return out + ", that runs: " + text
 }

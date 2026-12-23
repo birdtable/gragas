@@ -5,6 +5,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -132,9 +133,13 @@ func (o opened) again(ctx context.Context, p port.Ports, root model.Root) error 
 func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, run, engine string) *Change {
 	var targets []model.Target
 	var entries []format.Entry
-	var lost, kept []string
+	var lost, kept, hooks []string
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
+		if err != nil {
+			return model.Plan{}, err
+		}
+		say, err := planWords(p.Owned, ask.NamesFile)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -143,29 +148,29 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 			return model.Plan{}, err
 		}
 		if o.refused != nil {
-			return model.Plan{}, o.refused
+			return model.Plan{}, saidRefused(o.refused, say)
 		}
 		if err := o.again(ctx, p, root); err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, saidRefused(err, say)
 		}
 		files, err := agentsPlan(ctx, p, root, o.open, lock, ask)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, saidRefused(err, say)
 		}
 		lock.Plugins, lock.Written = files.plugins, files.written
 		data, err := project.WriteLockRecord(lock)
 		if err != nil {
 			return model.Plan{}, fmt.Errorf("the lock with %s: %w", strings.Join(o.names, ", "), err)
 		}
-		targets, entries, lost = files.targets, entries[:0], lostFiles("", files)
+		targets, entries, lost = files.targets, entries[:0], lostFiles("", files, say)
 		if apply.DigestBytes(data) != before {
 			targets = append(targets, model.Target{Path: projectLockPath, Before: before, Data: data})
 		}
 		for _, h := range o.open {
 			entries = append(entries, format.Entry{Kind: "init", Entity: "plugin:" + h.entry.Name + "@" + h.entry.Version})
 		}
-		kept = keptLines(files, o.line, o.names...)
-		pl := agentsInPlan(o.open, targets, files, o.line)
+		kept, hooks = keptLines(files, o.line, say, o.names...), hookLines(o.open, o.line, say)
+		pl := agentsInPlan(o.open, targets, files, o.line, say)
 		pl.Inputs = append(files.inputs, model.Input{Path: projectLockPath, Digest: before})
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		return pl, nil
@@ -180,11 +185,24 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		Record: record,
 	})
 	// a run given --apply prints no plan, so its last words hold the hook lines
-	ch.unchanged = func() string { return strings.Join(slices.Concat(kept, hookLines(o.open, o.line)), "; ") }
+	ch.unchanged = func() string { return strings.Join(slices.Concat(kept, hooks), "; ") }
 	ch.closing = func() (string, string) {
-		return strings.TrimPrefix(alsoLeft(kept)+putBack(lost, ch.ran)+alsoLeft(hookLines(o.open, o.line)), "; "), ""
+		return strings.TrimPrefix(alsoLeft(kept)+putBack(lost, ch.ran)+alsoLeft(hooks), "; "), ""
 	}
 	return ch
+}
+
+// saidRefused is err with the sentence of a refusal, or of what is not ready,
+// said word by word as say has it. Its line to type stays: the ending leaves out
+// one the names list would change. Another error is as it is.
+func saidRefused(err error, say func(string) string) error {
+	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
+		return &apply.RefusedError{Reason: saidSentence(r.Reason, say), Hint: r.Hint}
+	}
+	if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
+		return &apply.NotReadyError{Reason: saidSentence(r.Reason, say), Hint: r.Hint}
+	}
+	return err
 }
 
 // approveHint is the line that approves a harness. The name and the version are

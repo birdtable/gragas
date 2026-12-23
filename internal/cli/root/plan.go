@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/run"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -47,6 +48,8 @@ type planRun struct {
 	change changer
 	// next is the command line with --apply, the line a declined run ends on.
 	next string
+	// argv is the words next is made of, before any quoting.
+	argv []string
 	// ask is whether a person can answer: s.canAsk(), so not under --json,
 	// in CI or off a terminal.
 	ask bool
@@ -56,13 +59,22 @@ type planRun struct {
 }
 
 // plan runs pr's change through the form of internal/cli/run and returns the
-// exit code.
+// exit code. A names list that cannot be read ends the run not ready before
+// the plan is made, given --apply too: no plan could be drawn under it.
 func (s *session) plan(ctx context.Context, pr planRun) int {
+	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if unread != nil {
+		return s.end(ending{word: model.NotReady, what: unread.Error()})
+	}
+	hidden, why := s.hides(pr.argv, pr.next)
+	if why != "" {
+		return s.end(ending{word: model.NotReady, what: why})
+	}
 	applying, err := pr.cmd.Flags().GetBool(strings.TrimPrefix(applyFlag, "--"))
 	return run.Run(ctx, planHost{s}, run.Plan{
 		Path: pr.cmd.CommandPath(), Takes: pr.cmd.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) != nil,
-		Applying: err == nil && applying, Change: pr.change, Next: pr.next, Ask: pr.ask,
-		Name: pr.name, What: pr.what, Confirmed: pr.confirmed,
+		Applying: err == nil && applying, Change: pr.change, Next: pr.next, Held: hidden, Ask: pr.ask,
+		Name: pr.name, What: pr.what, Confirmed: pr.confirmed, Mask: mask,
 	})
 }
 
@@ -71,7 +83,6 @@ type planHost struct{ s *session }
 
 func (h planHost) Say(line string)        { h.s.say(line) }
 func (h planHost) Diag(label, msg string) { h.s.diag(label, msg) }
-func (h planHost) Fault(err error)        { h.s.diag("error: ", errorLines(err)...) }
 func (h planHost) Die(msg string) int     { return h.s.dieSaying("", msg) }
 func (h planHost) End(e run.Ending, lead ...model.Block) int {
 	return h.s.end(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps}, lead...)
@@ -82,3 +93,18 @@ func (h planHost) Ask(ctx context.Context, prompt string) (string, error) {
 func (h planHost) SetChanges(lines []string) { h.s.changes = lines }
 func (h planHost) AddChanges(lines []string) { h.s.changes = append(h.s.changes, lines...) }
 func (h planHost) MarkApplied()              { h.s.applied = true }
+
+// Fault says why a run failed, each line with the listed names hidden. Under a
+// list that cannot be read it says that alone, as an ending does.
+func (h planHost) Fault(err error) {
+	mask, unread := coreapi.MaskWords(h.s.p.World.Owned, h.s.p.Config.NamesFile)
+	if unread != nil {
+		h.s.diag("error: ", unread.Error())
+		return
+	}
+	lines := errorLines(err)
+	for i, line := range lines {
+		lines[i] = mask(line)
+	}
+	h.s.diag("error: ", lines...)
+}

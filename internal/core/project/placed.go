@@ -38,9 +38,15 @@ type Placing struct {
 	Changes []model.Change
 	// Lines say what becomes of each file that is not left as it is.
 	Lines []string
+	// Said makes each of Lines from its words, for a screen that masks some. A
+	// line past its end is one finished text.
+	Said []Said
 	// Tools are the lock's tool files after it.
 	Tools []model.LockFile
 }
+
+// LinesSaid are Lines as say lets their words be said.
+func (p Placing) LinesSaid(say func(string) string) []string { return saidLines(p.Lines, p.Said, say) }
 
 // PlaceRefused is a placing that would lose what someone wrote: nothing is
 // planned. The error names each file and says why.
@@ -198,10 +204,7 @@ func (o placeOne) into(out *Placing) {
 	if o.placed {
 		out.Tools = append(out.Tools, model.LockFile{Path: o.at, Digest: digest.Prefixed(o.want)})
 	}
-	line, writes, whose := "", true, "for "+o.tool
-	if o.own != "" {
-		whose += ", with " + o.own + " merged in"
-	}
+	line, writes, whose := "", true, false
 	switch {
 	case !o.placed && o.there:
 		line = "taken away: the release places it no more"
@@ -214,13 +217,20 @@ func (o placeOne) into(out *Placing) {
 	case o.same():
 		line, writes = "already there with the same bytes, so it is taken over", false
 	case o.there:
-		line = "replaced by the release's, " + whose
+		line, whose = "replaced by the release's, ", true
 	case o.locked != "":
-		line = "gone, so it is written again, " + whose
+		line, whose = "gone, so it is written again, ", true
 	default:
-		line = "placed, " + whose
+		line, whose = "placed, ", true
 	}
-	out.Lines = append(out.Lines, o.shown+": "+line)
+	what := func(say func(string) string) string {
+		if !whose {
+			return line
+		}
+		return line + o.whose(say)
+	}
+	said := func(say func(string) string) string { return SaidBy("/", o.shown, say) + ": " + what(say) }
+	out.Lines, out.Said = append(out.Lines, said(asHeld)), append(out.Said, said)
 	if !writes {
 		return
 	}
@@ -229,5 +239,13 @@ func (o placeOne) into(out *Placing) {
 		t.Before = model.Digest(digest.Prefixed(o.have))
 	}
 	out.Targets = append(out.Targets, t)
-	out.Changes = append(out.Changes, model.Change{Entity: "file:" + o.shown, Field: "content", After: line})
+	out.Changes = append(out.Changes, model.Change{Entity: "file:" + o.shown, Field: "content", After: what(asHeld)})
+}
+
+// whose names the tool the file is for, and the project's own file merged in.
+func (o placeOne) whose(say func(string) string) string {
+	if o.own == "" {
+		return "for " + say(o.tool)
+	}
+	return "for " + say(o.tool) + ", with " + SaidBy("/", o.own, say) + " merged in"
 }
