@@ -133,6 +133,13 @@ type ProofCellRow struct {
 	Rung        int    `json:"rung"`
 }
 
+// ProofUnrun is a tool whose cases a run left out, and why, in the words of
+// the note a person reads.
+type ProofUnrun struct {
+	Tool   string `json:"tool"`
+	Reason string `json:"reason"`
+}
+
 // ProofReport is prove's answer under --json: the grid's file, what the run
 // ran or would run and kept, the tools it could not run here, and the grid's
 // cells, as written, as they stand on a dry run, or as shown.
@@ -149,6 +156,8 @@ type ProofReport struct {
 	// Unsaid is the plugins whose pairs ran and that do not say which files
 	// their tool read: their pairs are counted all the same.
 	Unsaid []string `json:"unsaid,omitempty"`
+	// NotRun is why each tool of Unserved was not run.
+	NotRun []ProofUnrun `json:"not_run,omitempty"`
 	// Proposal is the tested set the cells propose, on an apply.
 	Proposal *TestedProposal `json:"proposal,omitempty"`
 }
