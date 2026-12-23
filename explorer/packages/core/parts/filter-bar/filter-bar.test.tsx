@@ -1,6 +1,7 @@
 // Chips remove one filter by name; Clear removes all and is absent with none.
 import { userEvent } from "vitest/browser";
 import { afterEach, expect, test } from "vitest";
+import { focusScrollDue } from "../../test/focus-scroll.ts";
 import { render, type Rendered } from "../../test/render.tsx";
 import { say } from "../say.ts";
 import { FilterBar } from "./filter-bar.tsx";
@@ -105,7 +106,7 @@ test("a removed chip hands focus to the next, the one before, then the bar", asy
   expect(await press(only)).toBe(say("part.filters"));
 });
 
-test("Clear pressed by a pointer does not scroll; by a key it does", () => {
+test("Clear pressed by a pointer does not scroll; by a key it does", async () => {
   shown = render(
     <>
       {Array.from({ length: 200 }, (_, line) => (
@@ -124,8 +125,9 @@ test("Clear pressed by a pointer does not scroll; by a key it does", () => {
   };
   window.scrollTo(0, 0);
   click(1);
+  await focusScrollDue();
   expect(window.scrollY).toBe(0);
   document.querySelector<HTMLElement>("[data-part='filter-bar']")?.blur();
   click(0);
-  expect(window.scrollY).toBeGreaterThan(0);
+  await expect.poll(() => window.scrollY).toBeGreaterThan(0);
 });

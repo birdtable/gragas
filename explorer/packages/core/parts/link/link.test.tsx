@@ -1,6 +1,7 @@
 // An external link opens a new tab with no opener, and says so.
 import { userEvent } from "vitest/browser";
 import { afterEach, expect, test } from "vitest";
+import { focusScrollDue } from "../../test/focus-scroll.ts";
 import { render, type Rendered } from "../../test/render.tsx";
 import { Link } from "./link.tsx";
 
@@ -74,7 +75,7 @@ test("only a plain press follows: Ctrl, Cmd, Shift and Alt leave the focus", () 
   expect(followed).toBe(1);
 });
 
-test("a pointer's press does not scroll to where focus goes; a key's does", () => {
+test("a pointer's press does not scroll to where focus goes; a key's does", async () => {
   shown = render(
     <>
       <button type="button" id="top">
@@ -97,8 +98,9 @@ test("a pointer's press does not scroll to where focus goes; a key's does", () =
   expect(low).toBeGreaterThan(0);
   click(a, { detail: 1 });
   expect(document.activeElement?.id).toBe("top");
+  await focusScrollDue();
   expect(window.scrollY).toBe(low);
   document.getElementById("top")?.blur();
   click(a, { detail: 0 });
-  expect(window.scrollY).toBeLessThan(low);
+  await expect.poll(() => window.scrollY).toBeLessThan(low);
 });
