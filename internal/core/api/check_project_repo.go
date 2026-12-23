@@ -41,8 +41,18 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 	rules := repoRules(rep.Book, l.Pin.Parts())
 	sets, idle, refused := layoutSets(rep.Book, l.Pin.Parts(), l.Records.Layout)
 	shipped, unread := shippedRows(ask.rulebook, ask.Readers.Rows)
+	checks := model.HeldChecks{}
+	if l.Records.Checks != nil {
+		checks = *l.Records.Checks
+	}
+	var tiers []string
+	for _, t := range ask.Tiers.table.Tiers {
+		tiers = append(tiers, t.Name)
+	}
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
-		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
+		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread,
+		CheckFolders: checks.CheckFolders, Uncalled: checks.Uncalled, Today: dateOf(ask.Today),
+		TaskFiles: ask.Tiers.table.Taskfiles, Tiers: tiers, Hooks: ask.Tiers.table.Hook, FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 		Exempt: liveRowsAt(src, dateOf(ask.Today)),
@@ -100,7 +110,7 @@ func unjudgedKeys(rules map[string]string) []model.NotChecked {
 
 // repoKeys is the keys the repository checks judge under.
 func repoKeys() []string {
-	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyLayout, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor, audit.KeyRace}
+	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyLayout, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts}
 }
 
 // repoRules is the rule each computed key of the program is checked under: the

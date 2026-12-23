@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:9bd6124a2ca7fa0c0286c878eff6b342050e4fd9afdf1a19352be2b7a489de67`
+Listing digest: `sha256:8a05bc3ce2de34394d4d34344eee140dd6727af4f847f05b8dc91c26598991fe`
 
-Listing sum: `950e4350b97aace48312086a9f93964d18f1a40767b768bbcc022ad201d79d36`
+Listing sum: `fdd98d6da541e9fed3f96f68c1382422ab41f0c3ac5be7c498ea03be265241c2`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `950e4350b97aace48312086a9f93964d18f1a40767b768bbcc022ad201d79d36`
 
 ## internal/model
 
-955 exported names.
+956 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -614,7 +614,7 @@ Listing sum: `950e4350b97aace48312086a9f93964d18f1a40767b768bbcc022ad201d79d36`
 - `HeldBy` (type) **internal**: `` struct{Tool string `json:"tool"`; Keys []string `json:"keys"`} `` - HeldBy is a tool and the entry keys of it that hold a rule.
 - `HeldByOwnCheck` (func) **internal**: `func(rows []HeldRow) []string` - HeldByOwnCheck is the rules the project's own checks hold and no tool does: those with every entry wired, each once, in the file's order.
 - `HeldCheck` (type) **internal**: `` struct{Command string `json:"command"`; Rule string `json:"rule"`; Wired HeldWired `json:"wired"`} `` - HeldCheck is one such check of one rule.
-- `HeldChecks` (type) **internal**: `` struct{Checks []HeldCheck `json:"checks"`; Format int `json:"format"`} `` - HeldChecks are the rules a project says a check of its own holds: .gragas/checks.json.
+- `HeldChecks` (type) **internal**: `` struct{Checks []HeldCheck `json:"checks"`; Format int `json:"format"`; CheckFolders []string `json:"check_folders,omitzero"`; Uncalled []UncalledScript `json:"uncalled,omitzero"`} `` - HeldChecks are the rules a project says a check of its own holds: .gragas/checks.json.
 - `HeldIsMissing` (const) **internal**: `HeldState = "missing"` - HeldIsMissing is one that holds nothing: Why says what is not there.
 - `HeldIsNoEffect` (const) **internal**: `HeldState = "no-effect"` - HeldIsNoEffect is one of a rule a tool holds already.
 - `HeldIsOutside` (const) **internal**: `HeldState = "outside"` - HeldIsOutside is one of a rule the project does not have in play.
@@ -1103,6 +1103,7 @@ Listing sum: `950e4350b97aace48312086a9f93964d18f1a40767b768bbcc022ad201d79d36`
 - `Truths` (func) **internal**: `func() []Truth` - Truths is the closed set.
 - `Unavailable` (type) **internal**: `` struct{Name string `json:"name"`; Value *struct{} `json:"value"`; Reason string `json:"reason"`} `` - Unavailable is a value the gate does not give, null with the reason (cli.output.9).
 - `UnbindRule` (type) **internal**: `struct{ID string; Tool string; Target TargetType; Key string; Files PlanFiles}` - UnbindRule is the request of unbind: the binding of the rule at Tool, Target and Key is taken out of it.
+- `UncalledScript` (type) **internal**: `` struct{Path string `json:"path"`; Reason string `json:"reason"`; Until string `json:"until"`} `` - UncalledScript is a file that only people or another system call: why, and the last day the row holds.
 - `Undeclared` (type) **internal**: `struct{Dimension string; Warns bool; Tags []string; DeclaredIn string}` - Undeclared is one dimension that a project declares no tag of.
 - `Unshowable` (func) **internal**: `func(r rune) bool` - Unshowable says whether the screen does not show r as written: a control character (unicode.IsControl), a bidi control (unicode.Bidi_Control), which turns the text around it, or a character drawn as nothing.
 - `Untracked` (const) **internal**: `Scope = "untracked"` - Untracked is the files on disk its history does not hold.
@@ -2442,3 +2443,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `342d6ef13ba689513ab27c5c020380df05fc51339b847b47e7d4f806506eeeae` model.DiffOwner: a conflict where a child's binding gives an owner the rule it tightens does not. Experimental.
 - step `a8232ca7d8cfaa550e89f6163cac36f5fb00f9e7f8519e99e0f45d6723e6e350` the join of the hook lines with 0.5.0: the exports of both sides together, no export of its own.
 - step `b6470aaeb6ffa1fdf5239716b777f0d9793a0ac0355462815a2dd55624c124c0` the move of the branch onto 0.5.0 as landed: the exports of both sides together, no export of its own.
+- step `68cb4a1cebc73d1a50e766fe21a48dd592504cbc44a47f08cce7d8ec247aa48c` model.UncalledScript, a script a checks file names as called by a person or another system, with its reason and date. Experimental.
