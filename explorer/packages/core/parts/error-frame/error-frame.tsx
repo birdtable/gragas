@@ -56,12 +56,14 @@ export function ErrorFrame({
   return (
     <div data-part="error-frame" role={offline ? undefined : "alert"}>
       {offline ? (
-        <div className="gr-frame-said">
-          {/* The same words, drawn by CSS and never shown or read out: they
-              only take the room. */}
+        <>
+          {/* The same words, never shown or read out: they only take the
+              room. */}
           <div className="gr-frame-room" aria-hidden="true">
             {words.map(({ kind, text }) => (
-              <p key={kind + text} className={kind} data-words={text} />
+              <p key={kind + text} className={kind}>
+                {text}
+              </p>
             ))}
           </div>
           <div role="status">
@@ -73,7 +75,7 @@ export function ErrorFrame({
                 ))
               : null}
           </div>
-        </div>
+        </>
       ) : (
         <>
           <p className="gr-frame-title">{say("part.error.heading")}</p>
