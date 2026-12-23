@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  The explorer's bare address now refuses a search key it does not know and
-  shows the error page, as every other address does, where it dropped the key
-  without a word.
-time: 2026-12-23T03:35:00Z

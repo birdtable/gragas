@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  The explorer, when it gets no answer from its server, says that it is
-  disconnected and when it last tried, in every view. Before the first answer it
-  no longer says that the rules file is missing.
-time: 2026-12-23T03:20:00.00000Z

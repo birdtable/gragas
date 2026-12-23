@@ -1,3 +1,0 @@
-kind: Fixed
-body: In the `--json` document, the message of a refusal of one of gragas's own files in a project has each character a screen does not show, such as a bidi control, written as its escape. The path beside it stays as the file is named.
-time: 2026-12-23T00:05:00.000000000Z
