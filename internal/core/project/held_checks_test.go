@@ -229,6 +229,7 @@ func FuzzHeldChecks(f *testing.F) {
 func FuzzHeldWiring(f *testing.F) {
 	files := []string{"package.json", "Taskfile.yml", "lefthook.yml", ".husky/pre-commit", ".github/workflows/ci.yml"}
 	f.Add(uint8(0), []byte(`{"scripts":{"x":"npm run x"}}`), "npm run x", "x")
+	f.Add(uint8(0), []byte(`{"packageManager":"yarn@1.0.0","scripts":{"prepare":"x"}}`), "x", "prepare")
 	f.Add(uint8(1), []byte("tasks:\n  x:\n    cmds:\n      - cmd: npm run x\n"), "npm run x", "x")
 	f.Add(uint8(2), []byte("pre-commit:\n  jobs:\n    - run: npm run x\n"), "npm run x", "pre-commit")
 	f.Add(uint8(3), []byte("# a hook\nnpm run x\n"), "npm run x", "")

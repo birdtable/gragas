@@ -1,6 +1,7 @@
 package project_test
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -136,5 +137,63 @@ func TestThePrepareScriptIsAStartForAnEntryThatNamesIt(t *testing.T) {
 		case c.fault != "" && (len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, c.fault)):
 			t.Errorf("%s: %+v, want the fault %q", c.name, got, c.fault)
 		}
+	}
+}
+
+// TestPrepareHoldsOnlyWhereAnInstallRunsIt: an .npmrc that turns scripts off,
+// or a Yarn after 1, takes prepare's hold away, and nothing of the .npmrc is
+// told.
+// Risk: a rule counted as held by a script an install leaves out, or a token
+// of the file in a report.
+func TestPrepareHoldsOnlyWhereAnInstallRunsIt(t *testing.T) {
+	t.Parallel()
+	const marker = "made-up-value"
+	const beside = "//registry.example/:_authToken=" + marker + "\n"
+	h := model.HeldCheck{Rule: "a.b.1", Command: "node hooks.js", Wired: model.HeldWired{File: "package.json", Name: "prepare"}}
+	judge := func(read func(string) ([]byte, error)) project.HeldVerdict {
+		return project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+	}
+	for _, c := range []struct{ name, manager, npmrc, fault string }{
+		{"a token alone", "", beside, ""},
+		{"scripts left on", "", beside + "ignore-scripts=false\n", ""},
+		{"a comment", "", "; ignore-scripts=true\n# ignore-scripts=true\n", ""},
+		{"another key", "", "ignore-scripts-of=true\n", ""},
+		{"scripts off", "", beside + "ignore-scripts=true\n", "ignore-scripts"},
+		{"spaces, quotes and CR LF", "", "\ufeff \"ignore-scripts\" = 'true'\r\n" + beside, "ignore-scripts"},
+		{"a lone carriage return", "", "a=b\rignore-scripts=true", "ignore-scripts"},
+		{"the key alone", "", "ignore-scripts ; off\n", "ignore-scripts"},
+		{"a value by a variable", "", "ignore-scripts=${" + marker + "}\n", "ignore-scripts"},
+		{"off and then on", "", "ignore-scripts=true\nignore-scripts=false\n", "ignore-scripts"},
+		{"npm", "npm@11.0.0", "", ""},
+		{"the first Yarn", "yarn@1.22.22", "", ""},
+		{"a later Yarn", "yarn@4.6.0", "", "Yarn after 1"},
+		{"Yarn 10", "yarn@10.0.0", "", "Yarn after 1"},
+	} {
+		pkg := `{"scripts": {"prepare": "node hooks.js"}}`
+		if c.manager != "" {
+			pkg = `{"packageManager": "` + c.manager + `", "scripts": {"prepare": "node hooks.js"}}`
+		}
+		got := judge(heldFiles(map[string]string{"package.json": pkg, ".npmrc": c.npmrc}))
+		switch {
+		case c.fault == "" && (len(got.Faults) != 0 || len(got.Held) != 1):
+			t.Errorf("%s: %+v, want the rule held", c.name, got)
+		case c.fault != "" && (len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, c.fault)):
+			t.Errorf("%s: %+v, want the fault %q", c.name, got, c.fault)
+		}
+		for _, f := range got.Faults {
+			if strings.Contains(f.Msg, marker) || strings.Contains(f.Msg, "registry.example") {
+				t.Errorf("%s: the fault tells a line of the .npmrc", c.name)
+			}
+		}
+	}
+	files := heldFiles(map[string]string{"package.json": `{"scripts": {"prepare": "node hooks.js"}}`})
+	got := judge(func(name string) ([]byte, error) {
+		if name == ".npmrc" {
+			return nil, errors.New(marker)
+		}
+		return files(name)
+	})
+	if len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, ".npmrc cannot be read") || strings.Contains(got.Faults[0].Msg, marker) {
+		t.Errorf("an .npmrc that cannot be read: %+v, want a fault that tells nothing of it", got)
 	}
 }
