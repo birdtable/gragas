@@ -13,7 +13,7 @@ import (
 // bytes back as they were; one that hides a word gives JSON that says it
 // nowhere.
 func FuzzMaskDocument(f *testing.F) {
-	for _, s := range []string{`{"a":"blivet"}`, `{"blivet":["blivet",1.5e3,null]}`, "{}\n{\"x\":\"\\u0062livet\"}\n", `"a`, `[[{}]]`} {
+	for _, s := range []string{`{"a":"blivet"}`, `{"blivet":["blivet",1.5e3,null]}`, "{}\n{\"x\":\"\\u0062livet\"}\n", `"a`, `[[{}]]`, `{"1e999":1e999}`} {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -37,6 +37,7 @@ func FuzzMaskDocument(f *testing.F) {
 			t.Fatalf("%q: %q, %v", data, got, err)
 		}
 		dec := json.NewDecoder(bytes.NewReader(got))
+		dec.UseNumber() // a number of JSON may be past float64
 		for {
 			tok, err := dec.Token()
 			if errors.Is(err, io.EOF) {
