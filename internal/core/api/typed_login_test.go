@@ -15,16 +15,18 @@ func TestAWordThatReadsAsALoginIsNotTaken(t *testing.T) {
 	t.Parallel()
 	const bs = "\x5c"
 	for value, refused := range map[string]bool{
-		"ann:kumquat@h.test":                           true,
-		"ann:kumquat@localhost":                        true,
-		"see ann:kumquat@h.test today":                 true,
-		"<ann:kumquat@localhost>":                      true,
-		"//ann:kumquat@h.test":                         true,
-		"ann:kumquat@h.test/mod@v1.2.3":                true,
-		"ann:kumquat@h.test/@scope/pkg":                true,
-		"mailto:ann:kumquat@h.test":                    true,
-		"cc:ops@h.test":                                true,
-		"see https://ann:kumquat@h.test/x":             true,
+		"ann:kumquat@h.test":               true,
+		"ann:kumquat@localhost":            true,
+		"see ann:kumquat@h.test today":     true,
+		"<ann:kumquat@localhost>":          true,
+		"//ann:kumquat@h.test":             true,
+		"ann:kumquat@h.test/mod@v1.2.3":    true,
+		"ann:kumquat@h.test/@scope/pkg":    true,
+		"mailto:ann:kumquat@h.test":        true,
+		"cc:ops@h.test":                    true,
+		"see https://ann:kumquat@h.test/x": true,
+		// known: a port's colon with no slash after it counts
+		"https://h.test:8080/@ann.smith":               true,
 		"mail ops@h.test":                              false,
 		"mail: ops@h.test":                             false,
 		"see user@host in the docs":                    false,
