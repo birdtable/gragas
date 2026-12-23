@@ -102,6 +102,9 @@ type Job struct {
 	// code it stands for is here, so a cell is stale once that code changes.
 	// A checker missing from it is keyed as no code.
 	Checkers map[string]model.Digest
+	// Switches are the options the config has on, by name: what a fail may be
+	// told apart by. None is a tool with no such options.
+	Switches []string
 	// Resolve, when not the zero Link, is the folder the tool finds what the
 	// config imports in, linked into every folder of the job. Resolved is
 	// what stands for it in each cell's key: the packages found there, each
@@ -126,6 +129,8 @@ type Request struct {
 	MemoryMiB   int
 	Jobs        []Job
 	Findings    Findings
+	// Switched, when not nil, writes a job's config with options off.
+	Switched Switched
 	// Hint, when not nil, is given the sandbox's own line, once, when a sandboxed
 	// run finds none (the cell is then not run, sandbox missing). It is shown
 	// to a person and never read by Run, and it is not put in a cell, which
@@ -335,6 +340,8 @@ func reached(j Job, r model.Truth) model.ProofLevel {
 type verdict struct {
 	truth  model.Truth
 	reason model.Reason
+	// why says more of a fail, "" where there is nothing to add.
+	why string
 }
 
 // runBatches runs the cases in as few batches as their paths allow and
@@ -430,7 +437,8 @@ func runBatch(ctx context.Context, ports port.Ports, req Request, j Job, batch [
 	case got.why == model.ReasonToolMissing:
 		return got.verdicts(batch), got.why, nil
 	}
-	return got.verdicts(batch), "", nil
+	out, err := settled(ctx, ports, req, j, batch, got)
+	return out, "", err
 }
 
 // toolAtFault is how many cases run alone, from the first, must each fail as
@@ -449,7 +457,11 @@ func alone(ctx context.Context, ports port.Ports, req Request, j Job, batch []pl
 		if err != nil {
 			return nil, "", err
 		}
-		out = append(out, got.verdicts(batch[k:k+1])...)
+		vs, err := settled(ctx, ports, req, j, batch[k:k+1], got)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, vs...)
 		if got.fault != nil {
 			faults = append(faults, ofCase(p, got.fault))
 			if errors.Is(got.fault, whole) {
@@ -458,22 +470,24 @@ func alone(ctx context.Context, ports port.Ports, req Request, j Job, batch []pl
 		}
 		if same == toolAtFault && k == toolAtFault-1 {
 			req.Failed(j, whole)
-			for len(out) < len(batch) {
-				out = append(out, verdict{truth: model.TruthNotRun, reason: model.ReasonToolFailed})
-			}
-			return out, model.ReasonToolFailed, nil
+			return filled(out, len(batch), model.ReasonToolFailed), model.ReasonToolFailed, nil
 		}
 		if got.why == model.ReasonToolMissing {
-			for len(out) < len(batch) {
-				out = append(out, verdict{truth: model.TruthNotRun, reason: got.why})
-			}
-			return out, got.why, nil
+			return filled(out, len(batch), got.why), got.why, nil
 		}
 	}
 	for _, f := range faults {
 		req.Failed(j, f)
 	}
 	return out, "", nil
+}
+
+// filled is out made up to n verdicts with cases not run for the reason why.
+func filled(out []verdict, n int, why model.Reason) []verdict {
+	for len(out) < n {
+		out = append(out, verdict{truth: model.TruthNotRun, reason: why})
+	}
+	return out
 }
 
 // ofCase is err as the fault of the pair of p.
