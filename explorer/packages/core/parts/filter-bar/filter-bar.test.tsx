@@ -2,6 +2,7 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";
+import { say } from "../say.ts";
 import { FilterBar } from "./filter-bar.tsx";
 
 let shown: Rendered | undefined;
@@ -65,7 +66,41 @@ test("removes a filter and clears all by Enter and by Space", async () => {
   await userEvent.keyboard(" ");
   buttons[2]?.focus();
   await userEvent.keyboard("{Enter}");
+  // Clear hands focus to the bar, so Space takes the button again.
+  buttons[2]?.focus();
   await userEvent.keyboard(" ");
   expect(removed).toEqual(["standing", "part"]);
   expect(cleared).toBe(2);
+});
+
+test("a removed chip hands focus to the next, the one before, then the bar", async () => {
+  const bar = (
+    filters: readonly { name: string; value: string }[],
+  ): HTMLElement[] => {
+    shown?.unmount();
+    shown = render(
+      <FilterBar
+        filters={filters}
+        onRemove={() => undefined}
+        onClear={() => undefined}
+      />,
+    );
+    return [...shown.container.querySelectorAll("button")];
+  };
+  const press = async (button: HTMLElement | undefined): Promise<string> => {
+    button?.focus();
+    await userEvent.keyboard("{Enter}");
+    const at = document.activeElement;
+    return at?.getAttribute("aria-label") ?? "nothing";
+  };
+  const two = [
+    { name: "standing", value: "enforced" },
+    { name: "part", value: "go" },
+  ];
+  const [first, second] = bar(two);
+  expect(await press(first)).toBe(second?.getAttribute("aria-label"));
+  const [before, last] = bar(two);
+  expect(await press(last)).toBe(before?.getAttribute("aria-label"));
+  const [only] = bar(two.slice(0, 1));
+  expect(await press(only)).toBe(say("part.filters"));
 });
