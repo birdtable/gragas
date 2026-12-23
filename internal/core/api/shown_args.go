@@ -83,14 +83,19 @@ func noAddress(asked ...string) error {
 // first letter, or after names that each end in an =, as in
 // --checker=name=https://host. Dashes before it are passed over, for an address
 // typed as a flag, and one slash or backslash after the scheme's colon is
-// enough, as a browser takes it. A path at a drive reads as one too, and
-// model.SecretFault finds no fault in it.
+// enough, as a browser takes it. Two of either kind with no scheme before them
+// begin one as well. A path at a drive or at a server reads as one too, and
+// model.SecretFault says whether it has a fault.
 func urlAt(word string) int {
-	const space = " \t\r\n"
+	const (
+		space   = " \t\r\n"
+		slashes = `/\`
+	)
 	for at := 0; ; {
 		rest := word[at:]
 		url := strings.TrimLeft(rest, space+"-")
-		if scheme, after, ok := strings.Cut(url, ":"); ok && isScheme(scheme) && strings.IndexAny(after, `/\`) == 0 {
+		if scheme, after, ok := strings.Cut(url, ":"); ok && isScheme(scheme) && strings.IndexAny(after, slashes) == 0 ||
+			len(url)-len(strings.TrimLeft(url, slashes)) >= 2 {
 			return at + len(rest) - len(url)
 		}
 		name, _, ok := strings.Cut(rest, "=")

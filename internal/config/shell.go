@@ -10,11 +10,10 @@ package config
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/go-shell/shell"
-
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // auto is the shell value that leaves the dialect to the shell gragas was
@@ -59,7 +58,7 @@ func readShell(s *Settings, p place, v any) *Problem {
 	str, isString := v.(string)
 	name, ok := shellName(str)
 	if !isString || !ok {
-		return p.refuse("must be %s, and it is %s", either(shellNames()), ordered.Repr(v))
+		return p.refuse("must be %s, and %s", either(shellNames()), saw(v))
 	}
 	s.Shell = name
 	return nil
@@ -70,7 +69,7 @@ func badShell(s string) string {
 	if _, ok := shellName(s); ok {
 		return ""
 	}
-	return fmt.Sprintf("must be %s, and it is %q", either(shellNames()), s)
+	return fmt.Sprintf("must be %s, and %s", either(shellNames()), shown(s, strconv.Quote(s)))
 }
 
 // Dialect is the dialect the lines to paste are written for: GRAGAS_SHELL's,
