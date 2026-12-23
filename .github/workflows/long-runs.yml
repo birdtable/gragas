@@ -19,6 +19,12 @@ on:
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
+    inputs:
+      only:
+        description: night runs everything; linux-release runs the release tier's Linux parts alone, and only off main
+        type: choice
+        options: [night, linux-release]
+        default: night
 
 # birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
@@ -48,6 +54,7 @@ jobs:
   # since go-files' Bind mounts on Linux alone and no gragas code can make them run there. The job's id is nightly, so the scan is the
   # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
   nightly:
+    if: ${{ inputs.only != 'linux-release' || github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
       actions: read
@@ -77,14 +84,16 @@ jobs:
         tools.lock
       test-timeout: 45m
       # The release tier, which no tag waits for, on each system, a row of its own for each, held by
-      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Windows and macOS run the tier in three parts side by side,
-      # the tests, the heavy packages' tests and the checks, which together are longer than an hour; Linux runs it whole. The release-tier record of a tag's gate is gone with
-      # release-tier.yml: a tag reads this workflow's nightly run.
+      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in four parts side by side,
+      # the tests, cmd/gragas's tests, the heavy packages' tests and the checks, which together are longer than an hour; the scan of the
+      # whole history is a fifth, on Linux alone. The release-tier record of a tag's gate is gone with release-tier.yml: a tag reads this
+      # workflow's nightly run.
       extra-checks: |
-        [{"task": "ci-release", "timeout": 60},
-         {"task": "ci-release-tests", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-heavy", "systems": ["windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-checks", "systems": ["windows-latest", "macos-latest"], "timeout": 60}]
+        [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-heavy", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-secrets", "timeout": 60}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-
@@ -115,6 +124,7 @@ jobs:
   # publish is false, and verdict (the tag's proof) is not asked. The job holds contents: write only because go-release's publish job
   # asks for it, and the called workflow may not hold more than its caller. release.yml's tag run is the same call with a tag.
   release-dry-run:
+    if: ${{ inputs.only != 'linux-release' || github.ref == 'refs/heads/main' }}
     permissions:
       contents: write
       actions: read
@@ -140,6 +150,46 @@ jobs:
         {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
       install-digest: '["ubuntu-latest", "macos-latest"]'
+
+  # The release tier's Linux parts alone, so a branch proves them without a night: a dispatch with only=linux-release,
+  # never on main, where the newest finished run is the one a tag reads. It sets each job up as go-nightly's extra check
+  # does and runs the task. The names are this list's (held to the nightly's Linux rows, internal/long_runs_test.go);
+  # nothing a person types reaches a shell line. The report does not need it: no scheduled run has it.
+  release-parts:
+    if: ${{ inputs.only == 'linux-release' && github.ref != 'refs/heads/main' }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        task:
+          - ci-release-tests
+          - ci-release-gragas
+          - ci-release-heavy
+          - ci-release-checks
+          - ci-release-secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: birdtable/ci/actions/setup-go-lib@main
+        with:
+          cgo: 'true'
+          shared-tools: .tools/bin
+          shared-tools-key-files: |
+            tools.yaml
+            tools/go.sum
+            tools.lock
+          # The cache entry the nightly's ubuntu jobs read.
+          scope: unit
+      - run: bash gate/ci-prepare.sh
+      - env:
+          TASK: ${{ matrix.task }}
+        run: ./.tools/bin/task "$TASK"
 
   # A night's verdict on the standing issue, through birdtable/ci's nightly-report: a red night opens it
   # (or opens it again) and comments, the next green night comments and closes it. One result: green only

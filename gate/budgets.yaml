@@ -377,9 +377,10 @@ budgets:
   - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
   - {id: ci-generated-files, kind: task, unit: seconds, limit: 480}
   # The night's release-tier rows (long-runs.yml), which go-nightly holds to an hour, not the ten minutes of the pull request's: each starts at the
-  # hour its timeout starts at and is lowered to the first run's measured time, times 1.5, with that run's url. The tier is run whole on Linux and in
-  # three parts, tests, heavy and checks, on Windows and macOS, since a system's parts together are over an hour.
-  - {id: ci-release, kind: task, unit: seconds, limit: 3600}
+  # hour its timeout starts at and is lowered to the first run's measured time, times 1.5, with that run's url. The tier is run in parts, tests,
+  # gragas, heavy and checks on each system and secrets on Linux, since a system's parts together are over an hour.
   - {id: ci-release-tests, kind: task, unit: seconds, limit: 3600}
+  - {id: ci-release-gragas, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-heavy, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-checks, kind: task, unit: seconds, limit: 3600}
+  - {id: ci-release-secrets, kind: task, unit: seconds, limit: 3600}
