@@ -1,6 +1,7 @@
 // Everything a full page of the app opens: what is pressed, at which widths,
 // and what then shows. The sheet's trigger is drawn only at the narrow width,
-// the bar's facets only at the wide one.
+// the bar's facets only at the wide one. overlay-census.test.tsx holds the list
+// to the pages.
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 import { sizes } from "../../core/test/matrix.ts";
@@ -65,8 +66,8 @@ export const overlays: readonly Overlay[] = [
     name: "a node's neighbors",
     view: "relations",
     widths: both,
-    press: ["main button[aria-expanded='false']"],
-    shows: "main button[aria-expanded='true']",
+    press: ["[data-part='relations-entity'] > button[aria-expanded='false']"],
+    shows: "[data-part='relations-entity'] > button[aria-expanded='true']",
   },
 ];
 

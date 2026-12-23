@@ -24,12 +24,16 @@ rules:
     status: active
     # Held over pages at rest and over everything a press opens
     # (packages/standalone/test/keyboard-sweep.test.tsx). Not held: motion a
-    # script draws itself (a smooth scroll it asks for, a frame loop).
+    # script draws itself (a smooth scroll it asks for, a frame loop); what a
+    # press opens without saying so in the page, a tool's panel apart, which is
+    # listed by hand (overlay-census.test.tsx holds the rest of the list).
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.accessibility.6
     status: active
     # Zoom is held by packages/standalone/test/page.test.ts. Raised spacing is
-    # drawn over every page and over everything a press opens.
+    # drawn over every page and over everything a press opens. Not held: what a
+    # press opens without saying so in the page, a tool's panel apart, which is
+    # listed by hand (overlay-census.test.tsx holds the rest of the list).
     check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.7
     status: proposed
