@@ -898,7 +898,7 @@ The library uses these modules, each under its own licence:
   package of the library imports it: Apache-2.0.
 
 ========================================================================
-github.com/birdtable/go-proc v0.49.0
+github.com/birdtable/go-proc v0.51.0
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 
