@@ -60,6 +60,9 @@ case "${1:-}" in
     root=$(pwd)
     case "$here" in
       windows_*) root=$(pwd -W 2>/dev/null || pwd) ;;
+      # go-release's engine container has its HOME on another filesystem than the checkout, so pnpm would
+      # put its store at the checkout's root, and the tree would not be its commit's.
+      linux_*) export pnpm_config_store_dir="$HOME/.pnpm-store" ;;
     esac
     # The explorer's copy, which go build embeds. What needs the network comes first: node and pnpm at
     # tools.yaml's pins, this system's modules, the two programs that run the build, and the explorer's
