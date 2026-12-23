@@ -53,9 +53,9 @@ export const defaultMessages = {
     "{file} was not found. The explorer has nothing to show until it exists. `gragas explorer` makes it.",
   "frame.no-rows": "{file} holds no rules.",
   "frame.not-ready":
-    "{file} is contract {document}, and this explorer reads {reader}. Use the explorer that matches the release.",
+    "{file} is contract {written}, and this explorer reads {reader}. Use the explorer that matches the release.",
   "frame.not-ready.rows":
-    "{file} was written by gragas {document}, and this page is {reader}. Open the page that program writes.",
+    "{file} was written by gragas {written}, and this page is {reader}. Open the page that program writes.",
   "frame.other-release":
     "The report is from release {report}; the rulebook is {bundle}.",
   "frame.other-release.mark": "Not in this report's release.",

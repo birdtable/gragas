@@ -24,7 +24,7 @@ export function notReadyFrame(
   const key = file === "rows.json" ? "frame.not-ready.rows" : "frame.not-ready";
   return say(key, {
     file,
-    document: documentVersion,
+    written: documentVersion,
     reader: readerVersion,
   });
 }

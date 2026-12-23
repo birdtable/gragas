@@ -209,14 +209,16 @@ export default defineConfig({
           testTimeout: 60_000,
         },
       },
-      // The browser/ folder, and the parts: each part's test and the
-      // catalogue test render through core/test's harness.
+      // The browser/ folder, core/test's browser tests (.tsx, which its node
+      // run leaves), and the parts: each part's test and the catalogue test
+      // render through core/test's harness.
       browserProject(
         "browser",
         1,
         [],
         [
           "browser/**/*.test.ts",
+          "packages/core/test/**/*.test.tsx",
           "packages/core/parts/**/*.test.tsx",
           "packages/core/views/**/*.test.tsx",
           "packages/standalone/test/**/*.test.tsx",
