@@ -62,7 +62,7 @@ function defaultBody(w) {
     "coverage-head",
     ["Coverage"],
     "Coverage",
-    "<b>14</b> of 18 rules bound to a tool,<b>17</b> of 21 entries explained",
+    "<b>14</b> of 18 rules bound to a tool, <b>17</b> of 21 entries explained",
   );
   if (w === 1440)
     return `<main class="main">${h}<div class="body"><aside class="rail">${meters()}${sets()}</aside><div class="col">${rules(w)}${entries(w)}</div></div></main>`;
