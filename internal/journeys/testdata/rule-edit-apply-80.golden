@@ -2,9 +2,9 @@ $ gragas rule edit go.errors.1 --strength should --apply
 --- exit 0
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
-rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
-rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"should"}
-history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"changed":[{"after":"sha256:f86b1f62a8554232b940f4fd9c8d6601aae4767456df3d6cdff55a51f17b5075","before":"sha256:4137b01e139589b7a1d3b3fc4da031d8ce5bb415808734e970c3a58ea0e98f0f","field":"strength"}],"command":"gragas rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:7ace4fc104aa4fd70a2e5404c324a3f0aec3a9482e9701ba519af24d8bb34828","previous":"sha256:e30a33d29f32480a15d740bc1e91dedd19ed185ebaf9361f5fa32bdfdd0b3fb6","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+core/go/rules/errors.jsonl before: {"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"]}
+core/go/rules/errors.jsonl after:  {"id":"go.errors.1","statement":"Wrap errors.","strength":"should","status":"proposed","origin":"authored","tags":["core","go"]}
+history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"changed":[{"after":"sha256:f86b1f62a8554232b940f4fd9c8d6601aae4767456df3d6cdff55a51f17b5075","before":"sha256:4137b01e139589b7a1d3b3fc4da031d8ce5bb415808734e970c3a58ea0e98f0f","field":"strength"}],"command":"gragas rule edit go.errors.1 --strength should","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:9d00dfe1d3108539981e6c1ebe89f305a148e420c2f0cc7b6bf27de844cdc8e6","previous":"sha256:d84c85aadc52b8202a919bbb2cc4889953708e39922ddc647089dde7639e1d90","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   done       edit go.errors.1
 --- stderr

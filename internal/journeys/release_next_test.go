@@ -42,13 +42,27 @@ func newBuiltSource(t *testing.T, env map[string]string) builtSource {
 	return s
 }
 
+// declaring is the line of rulebook.json that declares the rulebook's own
+// version.
+func declaring(version string) string {
+	return "\n  \"version\": \"" + version + "\","
+}
+
+// ownerPackage is a package file of the owner's own, outside the book.
+func ownerPackage(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	put(t, dir, map[string]string{"rulebook.pkg": "the owner's package\n"})
+	return filepath.Join(dir, "rulebook.pkg")
+}
+
 // release builds the book as it stands with gragas release, from the release
 // before it when there is one, tags the folder with gragas release tag, and
 // publishes the tag to the bare repository.
 func (s builtSource) release(t *testing.T, previous string) builtRelease {
 	t.Helper()
 	out := t.TempDir()
-	args := []string{"release", "--releases", out, "--checkers", t.TempDir(), "--package", filepath.Join(s.book, "rulebook.yaml")}
+	args := []string{"release", "--releases", out, "--checkers", t.TempDir(), "--package", ownerPackage(t)}
 	if previous != "" {
 		args = append(args, "--previous", previous)
 	}
@@ -70,31 +84,42 @@ func (s builtSource) release(t *testing.T, previous string) builtRelease {
 }
 
 // moveOn edits the book for its next release: base.targets.1 tightened from
-// should to must, base.targets.2 retired, base.errors.1 renumbered to
-// base.errors.3 with its old id kept as an alias, and the golangci-lint entry
-// of go.errors.3 made a warning, which the preset the stand-in writes states.
+// should to must, base.targets.2 retired, base.errors.1 retired and replaced
+// by base.errors.3, which takes its bindings, and the golangci-lint entry of
+// go.errors.3 made a warning, which the preset the stand-in writes states.
 // The proof grid follows the bindings.
-// identity is the version rulebook.yaml then declares: the one the release
+// identity is the version rulebook.json then declares: the one the release
 // computes, or "" to leave it as the last release wrote it.
 func (s builtSource) moveOn(t *testing.T, identity string) {
 	t.Helper()
 	const (
-		targets = "core/base/rules/targets.yaml"
-		errs    = "core/base/rules/errors.yaml"
-		goErrs  = "language/go/rules/errors.yaml"
+		targets = "core/base/rules/targets.jsonl"
+		errs    = "core/base/rules/errors.jsonl"
+		goErrs  = "language/go/rules/errors.jsonl"
 		grid    = "proof/grid.json"
 	)
-	body := read(t, s.book, targets)
-	body = replaced(t, body, "of its own.\n    strength: should\n", "of its own.\n    strength: must\n", 1)
-	kept, _, found := strings.Cut(body, "  - id: base.targets.2\n")
+	body := replaced(t, read(t, s.book, targets), `of its own.","strength":"should"`, `of its own.","strength":"must"`, 1)
+	kept, _, found := strings.Cut(body, `{"id":"base.targets.2",`)
 	if !found {
 		t.Fatalf("%s no longer holds base.targets.2", targets)
 	}
-	write(t, s.book, targets, kept+"  - id: base.targets.2\n    statement: Describe a resource in code and an interface in a spec.\n"+
-		"    strength: should\n    status: retired\n    origin: authored\n")
-	write(t, s.book, errs, replaced(t, read(t, s.book, errs), "  - id: base.errors.1\n", "  - id: base.errors.3\n    aliases: [base.errors.1]\n", 1))
-	body = replaced(t, read(t, s.book, goErrs), "depends: [base.errors.1]", "depends: [base.errors.3]", 1)
-	write(t, s.book, goErrs, replaced(t, body, "value: 3.5\n        severity: error\n", "value: 3.5\n        severity: warning\n", 1))
+	write(t, s.book, targets, kept+`{"id":"base.targets.2","statement":"Describe a resource in code and an interface in a spec.",`+
+		`"strength":"should","status":"retired","origin":"authored","tags":["base","base.targets","core","owner.alex"]}`+"\n")
+
+	// base.errors.1 stays, retired, and base.errors.3 is its line under the new
+	// id, after base.errors.2.
+	const id, was = `{"id":"base.errors.1",`, "Return an error with the step that failed in it."
+	lines := strings.SplitAfter(read(t, s.book, errs), "\n")
+	if len(lines) != 3 || !strings.HasPrefix(lines[0], id) {
+		t.Fatalf("%s no longer holds base.errors.1 and base.errors.2 alone", errs)
+	}
+	moved := replaced(t, replaced(t, lines[0], id, `{"id":"base.errors.3",`, 1), was, "Return an error that names the step that failed.", 1)
+	retired := id + `"statement":"` + was + `","strength":"must","status":"retired","replaced_by":"base.errors.3",` +
+		`"origin":"authored","tags":["base","base.errors","core","owner.alex"]}` + "\n"
+	write(t, s.book, errs, retired+lines[1]+moved)
+
+	body = replaced(t, read(t, s.book, goErrs), `"depends":["base.errors.1"]`, `"depends":["base.errors.3"]`, 1)
+	write(t, s.book, goErrs, replaced(t, body, `"value":3.5,"severity":"error"`, `"value":3.5,"severity":"warning"`, 1))
 
 	var proof map[string]any
 	if err := json.Unmarshal([]byte(read(t, s.book, grid)), &proof); err != nil {
@@ -107,7 +132,7 @@ func (s builtSource) moveOn(t *testing.T, identity string) {
 	proof["cells"] = slices.DeleteFunc(cells, func(c any) bool {
 		cell, _ := c.(map[string]any)
 		binding, _ := cell["binding"].(string)
-		if rest, renumbered := strings.CutPrefix(binding, "base.errors.1/"); renumbered {
+		if rest, moved := strings.CutPrefix(binding, "base.errors.1/"); moved {
 			cell["binding"] = "base.errors.3/" + rest
 		}
 		return strings.HasPrefix(binding, "base.targets.2/")
@@ -118,7 +143,7 @@ func (s builtSource) moveOn(t *testing.T, identity string) {
 	}
 	write(t, s.book, grid, string(b)+"\n")
 	if identity != "" {
-		write(t, s.book, "rulebook.yaml", replaced(t, read(t, s.book, "rulebook.yaml"), "\nversion: 1.2.0\n", "\nversion: "+identity+"\n", 1))
+		write(t, s.book, "rulebook.json", replaced(t, read(t, s.book, "rulebook.json"), declaring("1.2.0"), declaring(identity), 1))
 	}
 	commitAll(t, s.book, s.env)
 }
@@ -139,8 +164,8 @@ func TestASecondReleaseIsTaggedFromTheBookTheFirstLeft(t *testing.T) {
 	if next.version == first.version {
 		t.Errorf("the second release is %s, as the first", next.version)
 	}
-	if book := read(t, source.book, "rulebook.yaml"); !strings.Contains(book, "\nversion: "+next.version+"\n") {
-		t.Errorf("rulebook.yaml does not declare release %s:\n%s", next.version, book)
+	if book := read(t, source.book, "rulebook.json"); !strings.Contains(book, declaring(next.version)) {
+		t.Errorf("rulebook.json does not declare release %s:\n%s", next.version, book)
 	}
 }
 
@@ -156,21 +181,21 @@ func TestAReleaseRefusesAVersionThatIsNeitherTheLastNorTheNext(t *testing.T) {
 	source := newBuiltSource(t, env)
 	first := source.release(t, "")
 	source.moveOn(t, "2.0.0")
-	declared := read(t, source.book, "rulebook.yaml")
+	declared := read(t, source.book, "rulebook.json")
 
-	typed := replaced(t, declared, "\nversion: 2.0.0\n", "\nversion: 1.7.0\n", 1)
-	write(t, source.book, "rulebook.yaml", typed)
+	typed := replaced(t, declared, declaring("2.0.0"), declaring("1.7.0"), 1)
+	write(t, source.book, "rulebook.json", typed)
 	out := t.TempDir()
-	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--checkers", t.TempDir(), "--package", filepath.Join(source.book, "rulebook.yaml"),
-		"--previous", first.folder, "--apply"), 5, "refused", "rulebook.yaml", "1.7.0", first.version, "2.0.0")
+	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--checkers", t.TempDir(), "--package", ownerPackage(t),
+		"--previous", first.folder, "--apply"), 5, "refused", "rulebook.json", "1.7.0", first.version, "2.0.0")
 	if written, err := os.ReadDir(out); err != nil || len(written) != 0 {
 		t.Errorf("a refused release left %d entries in its folder (%v)", len(written), err)
 	}
-	if now := read(t, source.book, "rulebook.yaml"); now != typed {
-		t.Errorf("a refused release changed rulebook.yaml:\n%s", now)
+	if now := read(t, source.book, "rulebook.json"); now != typed {
+		t.Errorf("a refused release changed rulebook.json:\n%s", now)
 	}
 
-	write(t, source.book, "rulebook.yaml", declared)
+	write(t, source.book, "rulebook.json", declared)
 	if next := source.release(t, first.folder); next.version != "2.0.0" {
 		t.Errorf("the release is %s; want the 2.0.0 the rulebook declares", next.version)
 	}

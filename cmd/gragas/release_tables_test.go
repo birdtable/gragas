@@ -8,8 +8,8 @@ import (
 )
 
 // TestAReleaseOfARulebookKeptAsTablesHoldsItsTableFiles: the release folder of
-// a rulebook kept as tables holds each of its table files, the rulebook table
-// at the release's version, and a changed rule line changes the fingerprint.
+// a rulebook kept as tables holds its rule files and rulebook.json at the
+// release's version, and a changed rule line changes the fingerprint.
 // Risk: a reader of the release finds no rules in it, or two releases whose
 // rules differ have one fingerprint.
 func TestAReleaseOfARulebookKeptAsTablesHoldsItsTableFiles(t *testing.T) {
@@ -58,7 +58,7 @@ func TestAReleaseOfARulebookKeptAsTablesHoldsItsTableFiles(t *testing.T) {
 	if got := readIn(t, folder, "rules.jsonl"); got != rules {
 		t.Errorf("the released rules.jsonl:\n%swant the rulebook's:\n%s", got, rules)
 	}
-	if got := readIn(t, folder, "rulebook.jsonl"); !strings.Contains(got, `"version":"`+version+`"`) {
-		t.Errorf("the released rulebook.jsonl is not at %s:\n%s", version, got)
+	if got := readIn(t, folder, "rulebook.json"); !strings.Contains(got, `"version": "`+version+`"`) {
+		t.Errorf("the released rulebook.json is not at %s:\n%s", version, got)
 	}
 }

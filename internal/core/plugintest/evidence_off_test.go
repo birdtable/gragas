@@ -21,11 +21,11 @@ func TestAnEntryBoundOffHoldsReadBackOffOrAbsentAndIsRedReadBackOn(t *testing.T)
 		"absent":        nil,
 		"read back off": {{Key: "wrap", On: false}},
 	} {
-		if what := diff("c", "source", want, got, nil, rb); len(what) != 0 {
+		if what, _ := diff("c", "source", want, got, nil, rb, false); len(what) != 0 {
 			t.Errorf("%s: %v, want it to hold", name, what)
 		}
 	}
-	what := diff("c", "source", want, []plugin.Entry{{Key: "wrap", On: true}}, nil, rb)
+	what, _ := diff("c", "source", want, []plugin.Entry{{Key: "wrap", On: true}}, nil, rb, false)
 	if len(what) != 1 || !strings.Contains(what[0], "bound off in the preset and read back on") {
 		t.Errorf("read back on: %v, want it red", what)
 	}

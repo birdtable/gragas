@@ -1,0 +1,5 @@
+{"is_excluded":false,"scope_id":"s-1","tag_id":"go"}
+{"is_excluded":false,"scope_id":"s-1","tag_id":"kind.service"}
+{"is_excluded":false,"scope_id":"s-1","tag_id":"path.s-1"}
+{"is_excluded":false,"scope_id":"s-2","tag_id":"path.s-2"}
+{"is_excluded":false,"scope_id":"s-3","tag_id":"kind.library"}

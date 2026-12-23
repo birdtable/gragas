@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/plugintest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -738,5 +739,58 @@ func TestThePlanIsAskedAsTheEngineAsksIt(t *testing.T) {
 	run(t, resave(b))
 	if inConfig != 0 || inRead != 1 {
 		t.Errorf("a plan that reads p.yml for round 0 with no have: %d files in the config and %d in the reads, want 0 (the read took it) and 1", inConfig, inRead)
+	}
+}
+
+// TestOptionsOfASettingsFileAreSaidAndNotCompared: an entry the preset request
+// gives no options may read back with the settings file's, and the check says
+// so; every other difference stays red. Risk: a preset written as the rulebook
+// asks is red, or a wrong value passes behind a settings file.
+func TestOptionsOfASettingsFileAreSaidAndNotCompared(t *testing.T) {
+	t.Parallel()
+	const file = `"inputs":[{"path":"settings.yml","data":{"text":"a: 1\n"}}]`
+	const optioned = `"options":{"x":1}`
+	added := func(k plugin.Entry) []plugin.Entry {
+		k.Options = canon.Object{"x": canonInt(2)}
+		return []plugin.Entry{k}
+	}
+	warned := func(k plugin.Entry) []plugin.Entry {
+		s := plugin.SeverityWarning
+		k = added(k)[0]
+		k.Severity = &s
+		return []plugin.Entry{k}
+	}
+	valued := func(k plugin.Entry) []plugin.Entry {
+		k = added(k)[0]
+		k.Value = canonInt(7)
+		return []plugin.Entry{k}
+	}
+	for name, row := range map[string]struct {
+		edits   []string
+		entries func(plugin.Entry) []plugin.Entry
+		status  string
+		said    string
+	}{
+		"with a settings file":          {[]string{`"inputs":[]`, file}, added, model.CheckPassed, "a settings file is among its inputs: not compared"},
+		"with the options key left out": {[]string{`"inputs":[]`, file, `"options":null,`, ""}, added, model.CheckPassed, "a settings file is among its inputs: not compared"},
+		"without one":                   {nil, added, model.CheckFailed, "another value, options or severity"},
+		"options of the entry":          {[]string{`"inputs":[]`, file, `"options":null`, optioned}, added, model.CheckFailed, "another value, options or severity"},
+		"another severity":              {[]string{`"inputs":[]`, file}, warned, model.CheckFailed, "another value, options or severity"},
+		"a planted wrong value":         {[]string{`"inputs":[]`, file}, valued, model.CheckFailed, "another value, options or severity"},
+	} {
+		b := withReadback(t, "    severity: true\n", row.entries)
+		for i, c := range b.Cases {
+			if c.Name != "7-preset" {
+				continue
+			}
+			req := string(c.Request)
+			for j := 0; j < len(row.edits); j += 2 {
+				req = strings.Replace(req, row.edits[j], row.edits[j+1], 1)
+			}
+			b.Cases[i].Request = []byte(req)
+		}
+		if c, said := sayC23(t, b); c.Status != row.status || !strings.Contains(said, row.said) {
+			t.Errorf("%s: C23 %s %s, want %s saying %q", name, c.Status, said, row.status, row.said)
+		}
 	}
 }

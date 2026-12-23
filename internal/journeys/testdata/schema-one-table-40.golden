@@ -20,7 +20,11 @@ name          text     what the tag is
                        called, when not
                        by its
                        description
+line          text     what the rules
+                       filed under the
+                       tag are about, in
+                       one line
 2 columns not shown: Key, Null
 
-  done       tags, 5 columns
+  done       tags, 6 columns
 --- stderr

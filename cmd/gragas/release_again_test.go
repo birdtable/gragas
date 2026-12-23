@@ -107,7 +107,10 @@ func (s releaseSource) readAs(t *testing.T, version string, fetch bool) string {
 
 // bundled is the files of a release this engine reads, and more over them.
 func bundled(more map[string]string) map[string]string {
-	out := map[string]string{"rulebook.json": "{\"contract\":3,\"name\":\"example\",\"version\":\"1.0.0\"}\n"}
+	// every key rulebook.json cannot leave out
+	out := map[string]string{"rulebook.json": `{"checker_second_reviewer":false,"contract":3,"contribution":"closed","decision_required":false,` +
+		`"kind":"base","language":"en","licence_rules":"MIT","name":"example","reasoning_words":0,"review_days":365,` +
+		`"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":1,"version":"1.0.0"}` + "\n"}
 	maps.Copy(out, more)
 	return out
 }

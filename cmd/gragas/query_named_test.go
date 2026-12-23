@@ -4,6 +4,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
 // TestASavedQueryIsRunByItsName: in a project, a shipped query
@@ -53,5 +56,33 @@ func TestAQueryOfAProjectIsNotReadyInARulebooksFolder(t *testing.T) {
 	}
 	if code, said := run("book", "query", "SELECT rule_id FROM rules"); code != 0 || !strings.Contains(said, "go.a.1") {
 		t.Errorf("the rulebook's own tables: exit %d\n%s", code, said)
+	}
+}
+
+// TestAQuestionByNameIsOfferedWhatASelectIs: the shipped query that reads a
+// rule's standing answers by its name as the SELECT typed does.
+// Risk: a question by name is offered less than the SELECT typed.
+func TestAQuestionByNameIsOfferedWhatASelectIs(t *testing.T) {
+	t.Parallel()
+	dir, run := queryProject(t)
+	writeFiles(t, dir, map[string]string{
+		"book/tools.jsonl":         `{"tool_id":"review","description":"A person reviews the change.","hand_written_presets":false}` + "\n",
+		"book/example_pairs.jsonl": `{"rule_id":"go.a.2","number":1,"target":"source"}` + "\n",
+		"book/bindings.jsonl":      `{"rule_id":"go.a.2","n":1,"tool_id":"review","target":"source","entry":"Is it said how?","severity":"warning","rung":6,"run_point":"review","pair":1}` + "\n",
+	})
+	set, _, err := coreapi.SavedQueries(testWorld(t, nil, config.Config{}).Assets, nil)
+	if err != nil {
+		t.Fatalf("SavedQueries: %v", err)
+	}
+	var sql string
+	for _, q := range set {
+		if q.Name == "review-rules" {
+			sql = q.SQL
+		}
+	}
+	typedCode, typed := run(".", "query", sql)
+	code, said := run(".", "query", "review-rules")
+	if code != 0 || code != typedCode || said != typed || !strings.Contains(said, "Is it said how?") {
+		t.Errorf("by name: exit %d\n%stype it: exit %d\n%s", code, said, typedCode, typed)
 	}
 }

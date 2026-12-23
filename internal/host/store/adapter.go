@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
@@ -68,13 +69,26 @@ func runAll(ctx context.Context, db *sql.DB, what string, stmts []string) (err e
 	}()
 	for _, s := range stmts {
 		if _, err := tx.ExecContext(ctx, s); err != nil {
-			return fmt.Errorf("store: %s: %w", what, err)
+			return fmt.Errorf("store: %s: %w", what, refusedRow(s, err))
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: %s: %w", what, err)
 	}
 	return nil
+}
+
+// refusedRow is err, a statement that failed. Where a key or another constraint
+// of a table refused what s writes into it, the rulebook's rows are at fault,
+// said by the table and never in the database's words, which quote the row.
+func refusedRow(s string, err error) error {
+	into, inserts := strings.CutPrefix(s, "INSERT INTO ")
+	de, ofDB := errors.AsType[*duckdb.Error](err)
+	if !inserts || !ofDB || de.Type != duckdb.ErrorTypeConstraint {
+		return err
+	}
+	table, _, _ := strings.Cut(into, " ")
+	return fmt.Errorf("%w: %w", port.ErrRulebookRefused, &unsaidError{where: "a row of " + table, why: whyNotLoaded(err), err: err})
 }
 
 // filesByName is the handed files by name, refused when one is handed twice or

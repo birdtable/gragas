@@ -59,7 +59,7 @@ func TestValidateRewritesALineWrittenByHandOnApply(t *testing.T) {
 	_, dir, run, _ := tablesProject(t)
 	was := readIn(t, dir, ruleRows)
 	line := strings.TrimSuffix(was, "\n")
-	cut := strings.LastIndex(line, `,"`)
+	cut := strings.LastIndex(line, `,"tags":`)
 	edited := "{" + line[cut+1:len(line)-1] + "," + line[1:cut] + "}"
 	writeIn(t, dir, ruleRows, edited)
 	code, said := run("validate")

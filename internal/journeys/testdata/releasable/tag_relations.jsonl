@@ -1,0 +1,10 @@
+{"related_tag_id":"core","relation":"implies","tag_id":"base"}
+{"related_tag_id":"base","relation":"implies","tag_id":"base.errors"}
+{"related_tag_id":"base","relation":"implies","tag_id":"base.naming"}
+{"related_tag_id":"base","relation":"implies","tag_id":"base.targets"}
+{"related_tag_id":"language","relation":"implies","tag_id":"go"}
+{"related_tag_id":"go","relation":"implies","tag_id":"go.errors"}
+{"related_tag_id":"go","relation":"implies","tag_id":"go.layout"}
+{"related_tag_id":"language","relation":"implies","tag_id":"web"}
+{"related_tag_id":"web","relation":"implies","tag_id":"web.forms"}
+{"related_tag_id":"go","relation":"implies","tag_id":"go.errs"}

@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -26,7 +27,13 @@ func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (por
 	if err != nil {
 		return nil, err
 	}
-	return s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), checks, link.StandingDefinitions(), files)
+	book, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), checks, link.StandingDefinitions(), files)
+	if errors.Is(err, port.ErrRulebookRefused) {
+		if short := readRulebookRow(files); short != nil {
+			return nil, short
+		}
+	}
+	return book, err
 }
 
 // storeLoad binds format.StoreLoad to the Store port p holds.
@@ -89,4 +96,26 @@ func plainNumbers(v any) any {
 		}
 	}
 	return v
+}
+
+// readRulebookRow refuses a rulebook.json that leaves out a key it cannot do
+// without, in place of the store's words about a column once a load is refused.
+// A row that is no JSON object is the load's to say.
+func readRulebookRow(files []model.StoreFile) error {
+	for _, f := range files {
+		if f.Name != format.RulebookRowFile {
+			continue
+		}
+		v, err := jsonValue(string(f.Data))
+		row, object := v.(map[string]any)
+		if err != nil || !object {
+			continue
+		}
+		for _, key := range contract.RulebookRequired() {
+			if row[key] == nil {
+				return fmt.Errorf("%w: %s holds no %s: write it there", port.ErrRulebookRefused, format.RulebookFile, key)
+			}
+		}
+	}
+	return nil
 }

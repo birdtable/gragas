@@ -5,21 +5,24 @@ gragas  v1.2.3 (abc1234) go<version>
 
 rules are the rules themselves, the short fields. The reasoning, the links and
 the sources are tables of their own.
-Column               Type  Key  Null  What it holds
-rule_id              text  yes        the rule's own name
-statement            text             what the rule says
-strength             text             how binding the rule is
-status               text             where it is in its life
-origin               text             written for this rulebook, carried from an
-                                      older one, or borrowed from an import
-replaced_by_rule_id  text       yes   the rule that replaces this one, when it
-                                      is retired
-review_by            text       yes   the day the rule is to be reviewed by,
-                                      YYYY-MM-DD; a release's health numbers
-                                      count a date past
-zero_by              text       yes   the day by which a binding is to hold the
-                                      rule, YYYY-MM-DD; a must or should rule
-                                      still planned after it is a finding
+Column               Type    Key  Null  What it holds
+rule_id              text    yes        the rule's own name
+statement            text               what the rule says
+strength             text               how binding the rule is
+status               text               where it is in its life
+origin               text               written for this rulebook, carried from
+                                        an older one, or borrowed from an import
+replaced_by_rule_id  text         yes   the rule that replaces this one, when it
+                                        is retired
+review_by            text         yes   the day the rule is to be reviewed by,
+                                        YYYY-MM-DD; a release's health numbers
+                                        count a date past
+zero_by              text         yes   the day by which a binding is to hold
+                                        the rule, YYYY-MM-DD; a must or should
+                                        rule still planned after it is a finding
+files                text[]       yes   the path patterns of the files the rule
+                                        is about, or "repository" alone for the
+                                        repository as a whole; none: not said
 
-  done       rules, 8 columns
+  done       rules, 9 columns
 --- stderr

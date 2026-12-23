@@ -1,0 +1,3 @@
+{"description":"[\"go\"] [\"**/*.go\"] [\"service\"]","scope_id":"s-1"}
+{"description":"[] [\"testdata/**\"] []","scope_id":"s-2"}
+{"description":"[] [] [\"library\"]","scope_id":"s-3"}

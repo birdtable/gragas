@@ -128,7 +128,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
 	if w.Seed == "behind" {
-		root.releases = "releases"
+		root.releases = "../releases"
 	}
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
@@ -166,7 +166,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		if res := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); res.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
 		}
-		for _, name := range []string{"rulebook.json", "tags.jsonl"} {
+		for _, name := range []string{"dimensions.jsonl", "tags.jsonl"} {
 			byHand(t, filepath.Join(dir, name))
 		}
 	}
@@ -193,19 +193,23 @@ func seeded(t *testing.T, w workload) *commandRoot {
 // behindRepo is a project whose pin and lock are at release 0.9.0 of the
 // parent stand-in, with a waiver of the rule release 1.0.0 retires. The
 // pin names a URL, the same in every root, and the crash child answers it from
-// the folder releases.
+// the folder releases beside the root: inside it, each release's rulebook.json
+// would be a second rulebook of the project.
 func behindRepo(t *testing.T) string {
 	t.Helper()
 	old := parentFiles(t)
-	dir := t.TempDir()
+	base := t.TempDir()
+	dir := filepath.Join(base, "root")
 	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.jsonl": waiverOf("std.errors.3")}
+	releases := map[string]string{}
 	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)} {
 		for name, body := range release {
-			files["releases/"+v+"/"+name] = body
+			releases["releases/"+v+"/"+name] = body
 		}
-		files["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, release) + "\n"
+		releases["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, release) + "\n"
 	}
 	put(t, dir, files)
+	put(t, base, releases)
 	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, old))
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	return dir
@@ -685,7 +689,7 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		said := read.stdout + read.stderr
 		// a root put back before init or migrate holds no rulebook to read:
 		// the reader refuses (exit 5) saying so, and names no open run
-		noBook := read.code == 5 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
+		noBook := read.code == 5 && strings.Contains(said, "no rulebook.json here") && !strings.Contains(said, "journal recover")
 		// a root put back before validate --apply holds its lines written by
 		// hand again: the reader reads it and ends on findings (exit 1)
 		byHandStill := read.code == 1 && strings.Contains(said, "edited by hand")

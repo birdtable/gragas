@@ -244,7 +244,7 @@ func keeps(was, is any) bool {
 		return (ok || is == nil) && slices.EqualFunc(w, a, keeps)
 	}
 	if is == nil {
-		return was == nil || was == "" || was == false || was == json.Number("0")
+		return was == nil || was == "" || was == false
 	}
 	return was == is
 }

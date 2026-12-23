@@ -11,33 +11,6 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// changedAfter is a tree whose file at, in the releases cache, has other bytes
-// once the release's bundle was read: as one changed after the release was
-// held to its fingerprint.
-type changedAfter struct {
-	port.Tree
-	bundles *bundleReads
-	at      string
-}
-
-func (c changedAfter) changed(root model.Root, at string) bool {
-	return c.bundles.n > 0 && at == c.at && strings.HasPrefix(string(root), releasesCache)
-}
-
-func (c changedAfter) Read(root model.Root, at string) ([]byte, error) {
-	if c.changed(root, at) {
-		return []byte(`{"name":"other"}`), nil
-	}
-	return c.Tree.Read(root, at)
-}
-
-func (c changedAfter) ReadWithin(root model.Root, at string, limit int64, names port.Names) ([]byte, error) {
-	if c.changed(root, at) {
-		return []byte(`{"name":"other"}`), nil
-	}
-	return c.Tree.ReadWithin(root, at, limit, names)
-}
-
 // TestCheckHoldsEachFileItReadsOfTheReleaseToItsDigest: the manifest that
 // names the installed package and a file the release ships for a counted tool
 // are believed only with the digest the release's list gives.
@@ -54,10 +27,11 @@ func TestCheckHoldsEachFileItReadsOfTheReleaseToItsDigest(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			bundles := &bundleReads{}
+			var world *porttest.World
 			got, _, err := placedProject{
 				release: map[string]string{"package.json": `{"name":"rulebook","version":"1.0.0"}`, shipped: "x\n"},
 				install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+					world = w
 					p := reads(w, root)
 					from := "node_modules"
 					p.Facts.ResolveFrom = &from
@@ -65,10 +39,10 @@ func TestCheckHoldsEachFileItReadsOfTheReleaseToItsDigest(t *testing.T) {
 					return p
 				},
 				wrap: func(p *port.Ports, a *coreapi.ProjectAsk) {
-					bundles.Schema = p.Schema
-					p.Schema = bundles
-					p.Tree = changedAfter{p.Tree, bundles, c.at}
-					a.Releases.Contracts = bundles
+					// the file has other bytes once the release was walked
+					p.Remote = &altered{Remote: p.Remote, w: world,
+						picks: func(r model.Root) bool { return c.at != "" && strings.HasPrefix(string(r), releasesCache) },
+						alter: func(files map[string]string) { files[c.at] = `{"name":"other"}` }}
 					a.Readers.Rows = append(a.Readers.Rows, coreapi.Reader{Tool: "counted", Files: []string{"counted.conf"}, Directive: "nolint"})
 				},
 			}.check(t)

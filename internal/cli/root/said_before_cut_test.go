@@ -68,7 +68,7 @@ const (
 // that explain compares its inputs with today's.
 const oneCellGrid = `{"contract":"3.0","cells":[{"adapter_version":"1.0.0","binding":"` + cellBinding + `","inputs":"sha256:0000000000000000000000000000000000000000000000000000000000000000",` +
 	`"reached_level":"isolated","result":"pass","run_level":"pair","tool":"` + cellTool + `","tool_version":"2.1.0"}],` +
-	`"tested_set":{"adapters":[{"adapter":"` + cellTool + `","version":"1.0.0"}],"minimum_engine":"0.6.0","tools":[{"tool":"` + cellTool + `","version":"2.1.0"}]}}`
+	`"tested_set":{"adapters":[{"adapter":"` + cellTool + `","version":"1.0.0"}],"minimum_engine":"0.7.0","tools":[{"tool":"` + cellTool + `","version":"2.1.0"}]}}`
 
 // TestTheOneCellGridHoldsABindingOfTheRulebook: prove --show names the cell by
 // the entry of the rulebook's own binding. A cell of a binding the rulebook does

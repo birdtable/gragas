@@ -38,6 +38,18 @@ func rulebookKeys() []ddl.Column {
 	return out
 }
 
+// RulebookRequired are the keys rulebook.json cannot leave out: those whose
+// column of rulebook holds no null.
+func RulebookRequired() []string {
+	var out []string
+	for _, c := range rulebook().Columns {
+		if c.Name != "only_row" && !c.Nullable {
+			out = append(out, c.Name)
+		}
+	}
+	return out
+}
+
 // RulebookFileChecks refuse a key too many in a row of what a rulebook was
 // tested on: a fill takes the two keys it knows and would drop the rest. A row
 // short of one is refused by the column it leaves empty.
@@ -105,7 +117,7 @@ lines AS (SELECT part, unnest(l) AS line, generate_subscripts(l, 1) AS i FROM sp
 fenced AS (SELECT part, line, i, count(*) FILTER (starts_with(line, '` + "```" + `')) OVER (PARTITION BY part ORDER BY i) AS fences FROM lines),
 heads AS (SELECT part, line, i, fences % 2 = 0 AND regexp_matches(line, '^##? ') AS head FROM fenced),
 sections AS (SELECT part, line, i, head, count(*) FILTER (head) OVER (PARTITION BY part ORDER BY i) AS n FROM heads)
-SELECT part, n, max(line) FILTER (head), coalesce(string_agg(line, chr(10) ORDER BY i) FILTER (NOT head), '') || chr(10)
+SELECT part, n, regexp_replace(max(line) FILTER (head), '^##? +', ''), coalesce(string_agg(line, chr(10) ORDER BY i) FILTER (NOT head), '') || chr(10)
 FROM sections WHERE n > 0 GROUP BY part, n`
 
 // Checkers is the table of checkers.jsonl, a row each checker the rulebook's

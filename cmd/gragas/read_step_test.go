@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -103,14 +104,20 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 		conf:                    "version: '2'\n",
 	}
 	maps.Copy(files, extra)
-	entries, err := os.ReadDir(made)
+	// the whole book: rulebook.json, the tables and the rule files
+	err := fs.WalkDir(os.DirFS(made), ".", func(at string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && at != "." && strings.HasPrefix(at, "."):
+			return fs.SkipDir
+		case !d.IsDir() && (path.Ext(at) == ".json" || path.Ext(at) == ".jsonl"):
+			files["book/"+at] = readIn(t, made, at)
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if !e.IsDir() && filepath.Ext(e.Name()) == ".jsonl" {
-			files["book/"+e.Name()] = readIn(t, made, e.Name())
-		}
 	}
 	writeFiles(t, dir, files)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}, {"add", "-A"}} {

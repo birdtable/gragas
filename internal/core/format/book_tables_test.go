@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -885,5 +886,25 @@ func TestARuleTheIDsFileLacksIsAFinding(t *testing.T) {
 	want := []string{"go.style.2 is not in ids.lock: add it on a line of its own, so that its id is never used again"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %q, want %q", got, want)
+	}
+}
+
+// TestARuleFileIsNamedInSlugs: a file where the rule files lie, by a name that
+// is no slug, is refused by name, also where its layer holds no other.
+// Risk: a name with a space or a ";" is read, or the file is passed over and
+// its rules are lost.
+func TestARuleFileIsNamedInSlugs(t *testing.T) {
+	t.Parallel()
+	if !RuleFile("book", "book/core/go/rules/error-wrapping.jsonl") {
+		t.Error("a rule file in slugs is none")
+	}
+	for _, p := range []string{"core/go/rules/a b.jsonl", "core/go/rules/a;b.jsonl", "core/Go/rules/a.jsonl", "core/go/rules/.jsonl"} {
+		if RuleFile("", p) {
+			t.Errorf("%q is taken for a rule file", p)
+		}
+		err := listed("", []model.Entry{{Path: p}}, nil)
+		if !errors.Is(err, ErrBadTables) || !strings.Contains(err.Error(), strconv.Quote(p)) {
+			t.Errorf("err %v, want %q refused by name", err, p)
+		}
 	}
 }

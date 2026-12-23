@@ -12,8 +12,8 @@ import (
 
 // TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit: in a repository whose
 // one commit holds the rulebook, release --apply leaves git log as it was and
-// git status shows only files: rulebook.yaml and history.jsonl changed in the
-// working tree, the release folder new, and nothing staged. rulebook.yaml
+// git status shows only files: rulebook.json and history.jsonl changed in the
+// working tree, the release folder new, and nothing staged. rulebook.json
 // holds the release's version, and the last line of history.jsonl is the
 // release's entry. Risk: the release commits or stages, or writes its
 // records nowhere, and the owner has no pull request to land.
@@ -49,13 +49,13 @@ func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 	if now := gitIn(t, dir, env, "log", "--format=%H %s"); now != logged {
 		t.Errorf("git log after release --apply:\n%s\nwant it unchanged:\n%s", now, logged)
 	}
-	// a first release writes the identity's own version, so rulebook.yaml
+	// a first release writes the identity's own version, so rulebook.json
 	// changes only where the tested set the grid names is not the one it holds
 	status := strings.Split(strings.TrimRight(gitIn(t, dir, env, "status", "--porcelain"), "\n"), "\n")
 	slices.Sort(status)
 	want := []string{" M book/history.jsonl", "?? releases/"}
-	if slices.Contains(status, " M book/rulebook.yaml") {
-		want = []string{" M book/history.jsonl", " M book/rulebook.yaml", "?? releases/"}
+	if slices.Contains(status, " M book/rulebook.json") {
+		want = []string{" M book/history.jsonl", " M book/rulebook.json", "?? releases/"}
 	}
 	if !slices.Equal(status, want) {
 		t.Errorf("git status after release --apply:\n%s\nwant only files, nothing staged:\n%s", strings.Join(status, "\n"), strings.Join(want, "\n"))
@@ -66,12 +66,12 @@ func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 		t.Fatalf("%s holds %d entries (%v); want the one release folder", releases, len(written), err)
 	}
 	version := written[0].Name()
-	identity, err := os.ReadFile(filepath.Join(book, "rulebook.yaml"))
+	identity, err := os.ReadFile(filepath.Join(book, "rulebook.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(identity), "\nversion: "+version+"\n") {
-		t.Errorf("rulebook.yaml after the release:\n%s\nwant version %s", identity, version)
+	if !strings.Contains(string(identity), declaring(version)) {
+		t.Errorf("rulebook.json after the release:\n%s\nwant version %s", identity, version)
 	}
 	history, err := os.ReadFile(filepath.Join(book, "history.jsonl"))
 	if err != nil {

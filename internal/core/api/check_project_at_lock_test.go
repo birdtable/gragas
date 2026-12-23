@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
-	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -300,17 +299,4 @@ func loadsOf(w *porttest.World, text string) int {
 		}
 	}
 	return n
-}
-
-// bundleReads counts the bundles read through the contract's schemas.
-type bundleReads struct {
-	port.Schema
-	n int
-}
-
-func (r *bundleReads) Check(name string, doc []byte, say func(string) string) ([]model.Problem, error) {
-	if strings.HasSuffix(name, "document-bundle.schema.json") {
-		r.n++
-	}
-	return r.Schema.Check(name, doc, say)
 }

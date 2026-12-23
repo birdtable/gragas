@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -32,21 +34,25 @@ func TestTheDocsPagesSayTheStandingStatusSays(t *testing.T) {
 	writeIn(t, dir, "tools.jsonl", `{"tool_id":"review","description":"A person reviews the change.","hand_written_presets":false}`+"\n")
 	writeIn(t, dir, "example_pairs.jsonl", `{"rule_id":"base.general.3","number":1,"target":"source"}`+"\n")
 	writeIn(t, dir, "bindings.jsonl", `{"rule_id":"base.general.3","n":1,"tool_id":"review","target":"source","entry":"Is it named?","severity":"warning","rung":6,"run_point":"review","pair":1}`+"\n")
-	paths, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	files := bookFiles(t, dir)
+	// the book moves to the folder the pin names
+	err := fs.WalkDir(os.DirFS(dir), ".", func(at string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && (at == "book" || at != "." && strings.HasPrefix(at, ".")):
+			return fs.SkipDir
+		case d.IsDir() || path.Ext(at) != ".json" && path.Ext(at) != ".jsonl":
+			return nil
+		}
+		to := filepath.Join(dir, "book", filepath.FromSlash(at))
+		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+			return err
+		}
+		return os.Rename(filepath.Join(dir, filepath.FromSlash(at)), to)
+	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	var files []model.StoreFile
-	for _, path := range paths {
-		name := filepath.Base(path)
-		body := readIn(t, dir, name)
-		writeIn(t, dir, "book/"+name, body)
-		if err := os.Remove(path); err != nil {
-			t.Fatal(err)
-		}
-		if name != "history.jsonl" {
-			files = append(files, model.StoreFile{Name: name, Data: []byte(body)})
-		}
 	}
 	writeIn(t, dir, ".gragas/pin.json", `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base"]}`+"\n")
 	commit()
@@ -66,7 +72,7 @@ func TestTheDocsPagesSayTheStandingStatusSays(t *testing.T) {
 	}
 	names := contract.TableFiles()
 	maps.Copy(names, contract.StandingTableFiles())
-	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil), files, model.PageStanding{})
+	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil, coreapi.StoreFill()...), files, model.PageStanding{})
 	if err != nil {
 		t.Fatal(err)
 	}

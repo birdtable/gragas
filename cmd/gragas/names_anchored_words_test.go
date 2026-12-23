@@ -41,8 +41,8 @@ func TestAnAnchoredLineHidesAListedNameInAQuotedValue(t *testing.T) {
 			"a document's key":   {"doc.json", doc(`"released": false,`, `"released": false, "`+value+`": 1,`), []string{"contract", "validate", "doc.json"}},
 			"a rule map's value": {"rulemap/web.yaml", `toward: "` + value + `"`, []string{"validate"}},
 			"a rule map's key":   {"rulemap/web.yaml", `"` + value + `": 1`, []string{"validate"}},
-			"an unknown command": {"x.txt", "", []string{value}},
-			"explain":            {"x.txt", "", []string{"explain", value}},
+			"an unknown command": {"", "", []string{value}},
+			"explain":            {"", "", []string{"explain", value}},
 		} {
 			for _, more := range [][]string{nil, {"--json"}} {
 				said := saidOverFile(t, cfg, dir, c.file, c.text, append(append([]string{}, c.args...), more...)...)

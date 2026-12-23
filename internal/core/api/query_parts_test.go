@@ -162,16 +162,16 @@ func TestAReleasesTablesAreReadAsItsListHoldsThem(t *testing.T) {
 	if got, err := tables(entry("tags.jsonl", tags)); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "release 1.0.0 of example holds no rulebook.json") {
 		t.Errorf("a release without the rulebook's file = %v, %v, want not ready with the reason", got, err)
 	}
-	for _, changed := range [][]release.Entry{
-		{entry(format.RulebookFile, book), entry(ruleFile, "{}\n"), entry("tags.jsonl", tags)},
-		{entry(format.RulebookFile, book), entry("tags.jsonl", tags)},
+	for says, changed := range map[string][]release.Entry{
+		" changed after the release":    {entry(format.RulebookFile, book), entry(ruleFile, "{}\n"), entry("tags.jsonl", tags)},
+		" was put in the release after": {entry(format.RulebookFile, book), entry("tags.jsonl", tags)},
 	} {
-		if got, err := tables(changed...); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), ruleFile+" changed after the release") {
+		if got, err := tables(changed...); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), ruleFile+says) {
 			t.Errorf("a rule file not as listed = %v, %v, want not ready naming it", got, err)
 		}
 	}
 	const gone = "core/go/rules/b.jsonl"
-	if got, err := tables(entry(format.RulebookFile, book), entry(ruleFile, rules), entry(gone, rules), entry("tags.jsonl", tags)); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), gone+" changed after the release") {
+	if got, err := tables(entry(format.RulebookFile, book), entry(ruleFile, rules), entry(gone, rules), entry("tags.jsonl", tags)); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), gone+" is gone since the release") {
 		t.Errorf("a listed file that is gone = %v, %v, want not ready naming it", got, err)
 	}
 }

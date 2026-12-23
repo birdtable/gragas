@@ -332,7 +332,7 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 		return skipped(23, unopened(b))
 	}
 	rule := readbackOf(o)
-	var what []string
+	var what, said []string
 	golden := 0
 	for _, c := range read(b, plugin.OpPreset) {
 		var r plugin.PresetResponse
@@ -351,12 +351,16 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 		if _, _, ok := readPlace(have); reads && !ok {
 			return skipped(23, fmt.Sprintf("the recorded runs for tool version %s end at round 2 step 15, where no step is left to hand the files of %s over in", req.ToolVersion, c.name))
 		}
-		what = append(what, rule.readBack(ctx, b.Plugin, c.name, req, recording{have, reads}, r)...)
+		red, lines := rule.readBack(ctx, b.Plugin, c.name, req, recording{have, reads}, r)
+		what, said = append(what, red...), append(said, lines...)
 	}
 	if golden == 0 {
 		return skipped(23, "testdata/cases holds no preset golden to read back")
 	}
-	return result(23, what)
+	out := result(23, what)
+	// what was not compared is said after what is wrong, and fails nothing
+	out.What = append(out.What, said...)
+	return out
 }
 
 // readbackRule is what the manifest's preset.readback lets C23 leave out of the
@@ -521,7 +525,7 @@ func matches(globs []pathglob.Glob, path string) bool {
 
 // readBack writes the files of a preset golden as config, has the plugin read
 // them for each target, and says where the entries differ from the preset's.
-func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req *plugin.PresetRequest, rec recording, r plugin.PresetResponse) []string {
+func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req *plugin.PresetRequest, rec recording, r plugin.PresetResponse) ([]string, []string) {
 	byTarget := map[plugin.Target][]plugin.PresetEntry{}
 	trial := map[plugin.Target]map[string]bool{}
 	for _, e := range req.Entries {
@@ -534,7 +538,7 @@ func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req 
 		}
 		byTarget[e.Target] = append(byTarget[e.Target], e)
 	}
-	var what []string
+	var what, said []string
 	for t, want := range byTarget {
 		cfg, have := rec.split(ctx, p, req.ToolVersion, t, r)
 		got, err := p.Entries(ctx, plugin.EntriesRequest{ToolVersion: req.ToolVersion, Config: cfg, Have: have, Target: t})
@@ -542,9 +546,10 @@ func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req 
 			what = append(what, fmt.Sprintf("case %s: reading the preset back for %s failed: %v", name, t, err))
 			continue
 		}
-		what = append(what, diff(name, t, want, got.Entries, trial[t], rb)...)
+		red, lines := diff(name, t, want, got.Entries, trial[t], rb, len(req.Inputs) > 0)
+		what, said = append(what, red...), append(said, lines...)
 	}
-	return what
+	return what, said
 }
 
 // enc is a value's canonical text, "" for one that does not encode.
@@ -584,7 +589,12 @@ func severityNotPlaced(name string, t plugin.Target, got []plugin.Entry) []strin
 // side alone. An entry the preset holds and the plugin drops or changes is red
 // whatever the declaration says. An entry bound off holds when it is read back
 // off or not at all, and is red when it is read back on, as audit judges it.
-func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.Entry, trial map[string]bool, rb readbackRule) []string {
+//
+// fromFile is whether the request hands the plugin a settings file among its
+// preset inputs. What that file says of a key is in the files written, so an
+// entry the request gives no options may read back with some: said, not red.
+// The golden response holds the written files byte for byte.
+func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.Entry, trial map[string]bool, rb readbackRule, fromFile bool) (red, said []string) {
 	sev := func(s *plugin.Severity) string {
 		if s == nil || !rb.severity {
 			return ""
@@ -611,8 +621,11 @@ func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.
 			// absent or off is what an entry bound off reads back as
 		case !ok:
 			what = append(what, fmt.Sprintf("case %s: %s of %s is in the preset and not read back", name, w.Key, t))
-		case enc(g.Value) != enc(w.Value) || enc(g.Options) != enc(w.Options) || sev(g.Severity) != sev(w.Severity):
+		case enc(g.Value) != enc(w.Value) || sev(g.Severity) != sev(w.Severity) ||
+			enc(g.Options) != enc(w.Options) && (enc(w.Options) != enc(nil) || !fromFile):
 			what = append(what, fmt.Sprintf("case %s: %s of %s reads back with another value, options or severity", name, w.Key, t))
+		case enc(g.Options) != enc(w.Options):
+			said = append(said, fmt.Sprintf("case %s: %s of %s reads back with options the request does not give; a settings file is among its inputs: not compared", name, w.Key, t))
 		}
 		delete(on, w.Key)
 	}
@@ -623,7 +636,8 @@ func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.
 		what = append(what, fmt.Sprintf("case %s: %s of %s is read back and not in the preset", name, k, t))
 	}
 	sort.Strings(what)
-	return what
+	sort.Strings(said)
+	return what, said
 }
 
 // exceptRead is what is wrong with the except members of entries read back

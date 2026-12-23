@@ -95,8 +95,8 @@ The rulebook has to be
 kept as tables: a pinned release that holds its rules only as a built
 bundle is not ready. It reads and changes nothing.
 
-In place of a SELECT, a saved query is run by its name: one gragas
-ships, or one of the rulebook's. --param gives the values it reads. The
+In place of a SELECT, a saved query gragas ships is run by its name.
+--param gives the values it reads. The
 query find takes words and answers the five rules that apply here and
 match them best.
 

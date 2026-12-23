@@ -35,13 +35,13 @@ const (
 	structureSchema = "v3/structure.schema.json"
 )
 
-// ErrNoBook is a repository with no rulebook.yaml anywhere in it.
-var ErrNoBook = errors.New("no " + IdentityFile + " here")
+// ErrNoBook is a repository with no rulebook.json anywhere in it.
+var ErrNoBook = errors.New("no " + RulebookFile + " here")
 
-// ErrTwoBooks is a repository with more than one rulebook.yaml. A rulebook may
+// ErrTwoBooks is a repository with more than one rulebook.json. A rulebook may
 // sit anywhere in a repository, but only one, so which is the book is never a
 // guess.
-var ErrTwoBooks = errors.New("more than one " + IdentityFile)
+var ErrTwoBooks = errors.New("more than one " + RulebookFile)
 
 // NotReady is a file written in a format newer than this engine reads. The run
 // ends "not ready", naming both versions, and reads nothing else of the file.

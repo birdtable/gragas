@@ -41,7 +41,9 @@ func queryProjectOver(t *testing.T) (string, config.Config, func(folder string, 
 		// The store main wires: it knows the project's tables too.
 		return ranOver(t.Context(), t, cfg, filepath.Join(dir, folder), hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), args...)
 	}
-	writeFiles(t, dir, map[string]string{"book/README.md": "a rulebook\n"})
+	if err := os.Mkdir(filepath.Join(dir, "book"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}

@@ -2,10 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/host/assets"
@@ -21,6 +21,7 @@ import (
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // provenCell is the text a grid holds for the first binding of base.general.2
@@ -180,20 +181,10 @@ func coverageRows(t *testing.T, dir string, proven []model.BindingPlace) coverag
 // dirRows is the rows.json of the tables in dir beside a release's files.
 func dirRows(t *testing.T, dir string, release []model.File, proven []model.BindingPlace) []byte {
 	t.Helper()
+	files := bookFiles(t, dir)
 	names := contract.TableFiles()
-	var files []model.StoreFile
-	for _, name := range names {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, model.StoreFile{Name: name, Data: data})
-	}
 	maps.Copy(names, contract.StandingTableFiles())
-	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil), files, model.PageStanding{Proven: proven})
+	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil, coreapi.StoreFill()...), files, model.PageStanding{Proven: proven})
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -203,6 +194,34 @@ func dirRows(t *testing.T, dir string, release []model.File, proven []model.Bind
 		t.Fatal(err)
 	}
 	return doc
+}
+
+// loadedFiles keeps the files a store is loaded with.
+type loadedFiles struct {
+	port.Store
+	files *[]model.StoreFile
+}
+
+func (s loadedFiles) Load(ctx context.Context, tables []contract.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	*s.files = files
+	return s.Store.Load(ctx, tables, checks, definitions, files)
+}
+
+// bookFiles are the files of the rulebook folder dir as the program hands them
+// to the store, the rule files' lines among them.
+func bookFiles(t *testing.T, dir string) []model.StoreFile {
+	t.Helper()
+	var files []model.StoreFile
+	w := testWorld(t, nil, config.Config{})
+	w.Store = loadedFiles{Store: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...), files: &files}
+	root, err := w.Tree.(*hostfs.Tree).Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coreapi.ValidateTables(t.Context(), w, root, ""); err != nil {
+		t.Fatalf("read %s: %v", dir, err)
+	}
+	return files
 }
 
 // same compares the page's lists with the bundle's: which rules are held, which

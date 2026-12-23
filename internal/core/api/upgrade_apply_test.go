@@ -13,8 +13,8 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// movedRelease is release 1.2.0 of the stand-in with std.errors.2 retired and
-// std.errors.3 under a new id.
+// movedRelease is release 1.2.0 of the stand-in with std.errors.2 retired, and
+// std.errors.3 retired and replaced by std.errors.30.
 func movedRelease(t *testing.T) map[string]string {
 	t.Helper()
 	files := upRelease(t, "1.2.0")
@@ -24,13 +24,21 @@ func movedRelease(t *testing.T) map[string]string {
 		t.Fatal("the stand-in holds no rule std.errors.2")
 	}
 	b = b[:at] + strings.Replace(b[at:], `"status": "active"`, `"status": "retired"`, 1)
-	b = strings.Replace(b, `"id": "std.errors.3"`, `"aliases": ["std.errors.3"], "id": "std.errors.30"`, 1)
+	// the retired one stands where it stood, and its replacement before the next
+	was := strings.Index(b, `"id": "std.errors.3"`)
+	end := strings.Index(b, `"id": "std.errors.4"`)
+	if was < 0 || end < was {
+		t.Fatal("the stand-in holds no rule std.errors.3 before std.errors.4")
+	}
+	rule := b[was:end]
+	retired := strings.Replace(rule, `"status": "active"`, `"status": "retired", "replaced_by": "std.errors.30"`, 1)
+	b = b[:was] + retired + strings.Replace(rule, `"id": "std.errors.3"`, `"id": "std.errors.30"`, 1) + b[end:]
 	files[format.RulebookFile] = releaseJSON(b)
 	return files
 }
 
 // threeWaivers is a waivers file of one waiver the move to movedRelease makes
-// redundant, one it re-keys and one it leaves alone.
+// redundant as retired, one it closes as replaced and one it leaves alone.
 func threeWaivers() model.Waivers {
 	out := model.Waivers{Format: project.WaiversFormat}
 	for i, rule := range []string{"std.errors.2", "std.errors.3", "std.errors.4"} {
@@ -93,8 +101,8 @@ func planned(t *testing.T, w *porttest.World, u upProject) *coreapi.Change {
 	return ch
 }
 
-// TestAnUpgradeWritesTheMoveAndItsYes: the yes writes the waivers, re-keyed
-// and closed with the record kept, the state file, the pin and the lock at the
+// TestAnUpgradeWritesTheMoveAndItsYes: the yes writes the waivers, those of a
+// retired and of a replaced rule closed with the record kept, the state file, the pin and the lock at the
 // release moved to, and one line of the project's history; and a second
 // upgrade has nothing to do.
 //
@@ -119,7 +127,8 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	want := threeWaivers()
 	want.Waivers[0].State = model.WaiverClosed
 	want.Waivers[0].Closed = &model.WaiverClosing{By: testWho, On: "2026-11-22", Why: model.ClosedRedundant}
-	want.Waivers[1].Rule = "std.errors.30"
+	want.Waivers[1].State = model.WaiverClosed
+	want.Waivers[1].Closed = &model.WaiverClosing{By: testWho, On: "2026-11-22", Why: model.ClosedRedundant}
 	if s := waiversText(t, want); got[upWaivers] != s {
 		t.Errorf("the waivers are\n%s\nwant\n%s", got[upWaivers], s)
 	}

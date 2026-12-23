@@ -9,7 +9,7 @@ $ gragas plugin add <bundles>/lint-a/1.0.0 --json
   "msg": "nothing was changed",
   "next": "gragas plugin add <bundles>/lint-a/1.0.0 --json --apply",
   "changes": [
-    "would make plugins/lint-a/1.0.0/manifest.json",
+    "would make plugins/lint-a/1.0.0/plugin.json",
     "would make plugins/lint-a/1.0.0/plugin.wasm",
     "would make plugins/lock.json"
   ]

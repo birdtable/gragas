@@ -212,7 +212,7 @@ func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("release --apply: exit %d\n%s", code, said)
 	}
-	if got := readIn(t, dir, "rulebook.json"); !strings.Contains(got, `"min_engine": "0.6.0"`) {
+	if got := readIn(t, dir, "rulebook.json"); !strings.Contains(got, `"min_engine": "0.7.0"`) {
 		t.Errorf("rulebook.json after the release: %s", got)
 	}
 }
@@ -225,7 +225,7 @@ func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
 	row := readIn(t, dir, "rulebook.json")
-	without := regexp.MustCompile(`\n *"min_engine": "0\.6\.0",`).ReplaceAllString(row, "")
+	without := regexp.MustCompile(`\n *"min_engine": "0\.7\.0",`).ReplaceAllString(row, "")
 	if without == row {
 		t.Fatalf("init's row names no min_engine to leave out: %s", row)
 	}
@@ -235,7 +235,7 @@ func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
 	for _, args := range [][]string{{"release", "--releases", releases}, {"release", "--releases", releases, "--apply"}} {
 		code, said := run(args...)
 		flat := strings.Join(strings.Fields(said), " ")
-		for _, want := range []string{"not ready", "names no min_engine, the oldest gragas that reads it", `"min_engine":"0.6.0" or later`, "rulebook.json"} {
+		for _, want := range []string{"not ready", "names no min_engine, the oldest gragas that reads it", `"min_engine":"0.7.0" or later`, "rulebook.json"} {
 			if code != 4 || !strings.Contains(flat, want) {
 				t.Errorf("gragas %v: exit %d, want 4 and %q\n%s", args, code, want, said)
 			}
@@ -246,38 +246,40 @@ func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
 	}
 }
 
-// TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn:the release reads the
-// tested adapters from their table, ships them, writes its records and leaves
-// the table as it was, so the next release reads the same set.
+// TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn: the release reads the
+// tested adapters from rulebook.json, ships them, writes its records and keeps
+// them there, so the next release reads the same set.
 // Risk: the folder is written and the records are not, or the set is lost.
 func TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
-	const row = `{"name":"lint-adapter","version":"2.0.0"}` + "\n"
-	writeIn(t, dir, "tested_adapters.jsonl", row)
-	// a release names the oldest engine that reads it: said here if init did not
-	if id := readIn(t, dir, "rulebook.json"); !strings.Contains(id, `"min_engine"`) {
-		writeIn(t, dir, "rulebook.json", strings.Replace(id, "{", `{"min_engine":"0.1.0",`, 1))
-	}
+	// in its canonical place, the keys in their order
+	edit(t, dir, "rulebook.json", `  "trial_releases":`, `  "tested_adapters": [
+    {
+      "name": "lint-adapter",
+      "version": "2.0.0"
+    }
+  ],
+  "trial_releases":`)
 	commit()
 	releases := t.TempDir()
 	code, said := run("release", "--releases", releases, "--apply")
 	if code != 0 {
 		t.Fatalf("release --apply: exit %d\n%s", code, said)
 	}
-	if got := readIn(t, dir, "tested_adapters.jsonl"); got != row {
-		t.Errorf("tested_adapters.jsonl after the release:\n%swant\n%s", got, row)
+	if got := readIn(t, dir, "rulebook.json"); !strings.Contains(got, "lint-adapter") {
+		t.Errorf("rulebook.json after the release lost the tested adapter:\n%s", got)
 	}
-	bundles, err := filepath.Glob(filepath.Join(releases, "*", "bundle.json"))
-	if err != nil || len(bundles) != 1 {
-		t.Fatalf("the bundles written are %q (%v), want one", bundles, err)
+	shipped, err := filepath.Glob(filepath.Join(releases, "*", "rulebook.json"))
+	if err != nil || len(shipped) != 1 {
+		t.Fatalf("the releases hold %q (%v), want one rulebook.json", shipped, err)
 	}
-	data, err := os.ReadFile(bundles[0])
+	data, err := os.ReadFile(shipped[0])
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(data), "lint-adapter") {
-		t.Errorf("the bundle does not ship the tested adapter:\n%s", data)
+		t.Errorf("the release does not ship the tested adapter:\n%s", data)
 	}
 }
 
@@ -321,6 +323,7 @@ func TestTheRuleCommandsChangeTheRulebooksOwnTables(t *testing.T) {
 	if err != nil || len(names) == 0 {
 		t.Fatalf("the new rulebook's tables: %v, %v", names, err)
 	}
+	names = append(names, filepath.Join(dir, "rulebook.json"))
 	for _, name := range names {
 		if err := os.Rename(name, filepath.Join(book, filepath.Base(name))); err != nil {
 			t.Fatal(err)
@@ -345,7 +348,7 @@ func TestTheRuleCommandsChangeTheRulebooksOwnTables(t *testing.T) {
 			t.Errorf("gragas %v in %s: exit %d, want rulebook/'s rule lines to hold %s\n%s\n%s", c.args, c.from, code, c.made, rules, said)
 		}
 	}
-	for _, name := range []string{"core", "history.jsonl"} {
+	for _, name := range []string{"core", "history.jsonl", "rulebook.json"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s beside rulebook/: %v, want none", name, err)
 		}

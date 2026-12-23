@@ -82,9 +82,9 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 				case unread:
 					want, says = exit.NotReady, []string{"the names file"}
 				case document:
-					says = append(says, "checkers/<name>/index.js", "/owner/<name>")
+					says = append(says, "checkers/<name>/built.js", "/owner/<name>")
 				default:
-					says = append(says, folder, "checkers/<name>/ from /owner/<name> at ", "stylelint says: ")
+					says = append(says, folder, "checkers/<name>/ from /owner/<name>/<name> at ", "stylelint says: ")
 				}
 				if want == exit.Declined {
 					says = append(says, "the command that applies it holds a name on the names list and is not given")

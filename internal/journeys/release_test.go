@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -33,19 +34,18 @@ func releaseShown(args []string, r result, dir string) string {
 	return releaseDay.ReplaceAllString(s, "<day>")
 }
 
-// releasable is the base fixture as a rulebook a release is planned from:
-// the proof grid the fixture bundle holds, the one binding that blocks a key
-// set apart, and no rule map, whose parent import is a release this journey
-// does not fetch.
+// releasable is the base fixture as a rulebook a release is planned from, in
+// the form a release is made from (testdata/releasable): the proof grid the
+// fixture bundle holds, the one binding that blocks a key set apart, and no
+// rule map, whose parent import is a release this journey does not fetch.
 func releasable(t *testing.T) map[string]string {
 	t.Helper()
-	files := fixtureCopy(t, "base")
-	const layout = "language/go/rules/layout.yaml"
-	if !strings.Contains(files[layout], "key: wrapcheck\n        value: false") {
+	files := releasableBook(t)
+	const layout = "language/go/rules/layout.jsonl"
+	if !strings.Contains(files[layout], conflicting) {
 		t.Fatalf("%s no longer holds the binding that conflicts", layout)
 	}
-	files[layout] = strings.Replace(files[layout], "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
-	delete(files, "rulemap/fixture-other.yaml")
+	files[layout] = strings.Replace(files[layout], conflicting, `"entry":"unused","value":false`, 1)
 	data, err := os.ReadFile(filepath.Join(moduleRoot(), "contract", "fixture", "bundle.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -62,6 +62,25 @@ func releasable(t *testing.T) map[string]string {
 	return files
 }
 
+// conflicting is the binding of the base fixture that states a key one other
+// rule states another way.
+const conflicting = `"entry":"wrapcheck","value":false`
+
+// releasableBook is the base fixture's book: its files that the written form
+// keeps as they are, and testdata/releasable in the place of those it writes
+// otherwise.
+func releasableBook(t *testing.T) map[string]string {
+	t.Helper()
+	files := fixtureCopy(t, "base")
+	maps.DeleteFunc(files, func(name, _ string) bool {
+		top, _, _ := strings.Cut(name, "/")
+		old := !strings.Contains(name, "/") || top == "core" || top == "language" && strings.Contains(name, "/rules/")
+		return top == "rulemap" || old && strings.HasSuffix(name, ".yaml")
+	})
+	maps.Copy(files, folderFiles(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "releasable")))
+	return files
+}
+
 // withOwnerCheckers adds the rows of the checkers an owner builds: one whose
 // folder --checkers holds, and the analyzers, whose source --go-analyzers names.
 func withOwnerCheckers(files map[string]string) map[string]string {
@@ -72,26 +91,29 @@ func withOwnerCheckers(files map[string]string) map[string]string {
 
 // TestAReleaseOfASettledConflictIsRefusedAndWritesNothing: two rules state one
 // key differently and a decision names the winner; release --apply ends refused,
-// names both rules and what to do, and leaves the releases folder empty. Risk: a
-// release no project can make its preset from.
+// names both rules and what to do, and leaves the releases folder empty. The
+// screen is held whole by a golden. Risk: a release no project can make its
+// preset from.
 func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	book, out := filepath.Join(dir, "book"), filepath.Join(dir, "out")
 	files := releasable(t)
-	const layout, decisions = "language/go/rules/layout.yaml", "decisions.yaml"
-	const last = "    text: Every form field has a label the reader can see.\n"
+	const layout, decisions = "language/go/rules/layout.jsonl", "decisions.jsonl"
+	const last = `"cited_bindings":[],"cited_rules":[],"cited_sources":[],"decided_on":"2026-10-20"`
 	if strings.Count(files[decisions], last) != 1 {
 		t.Fatalf("%s no longer holds the decision to settle the conflict in", decisions)
 	}
-	files[layout] = fixtureCopy(t, "base")[layout]
-	files[decisions] = strings.Replace(files[decisions], last, last+"    cites:\n      bindings: [\"go.errors.1 golangci-lint wrapcheck\"]\n", 1)
+	files[layout] = releasableBook(t)[layout]
+	files[decisions] = strings.Replace(files[decisions], last, strings.Replace(last, `"cited_bindings":[]`, `"cited_bindings":["go.errors.1 golangci-lint wrapcheck"]`, 1), 1)
 	put(t, book, files)
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
-	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--checkers", t.TempDir(), "--apply")
+	refused := []string{"release", "--releases", out, "--checkers", filepath.Join(dir, "checkers"), "--apply"}
+	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, refused...)
+	uitest.Golden(t, "release-refused-80", releaseShown(refused, r, dir))
 	// the list wraps, so the words are held without their line breaks
 	said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
 	if r.code != 5 {
@@ -186,7 +208,7 @@ func TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers(t *testi
 	dir := t.TempDir()
 	book, out := filepath.Join(dir, "book"), filepath.Join(dir, "out")
 	files := releasable(t)
-	dated := regexp.MustCompile(`(?m)^ *review_by: .*\n`)
+	dated := regexp.MustCompile(`"review_by":"[^"]*",`)
 	found := 0
 	for name, text := range files {
 		if name != "history.jsonl" {

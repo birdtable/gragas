@@ -30,7 +30,6 @@ func TestARuleOfTablesExemptedByAPathTagIsLiftedOnlyThere(t *testing.T) {
 		"tag_matchers.jsonl": `{"tag_id":"path.generated","matcher_kind":"path","pattern":"gen/**"}`,
 		"scopes.jsonl":       `{"scope_id":"s-generated","description":"generated code"}`,
 		"scope_tags.jsonl":   `{"scope_id":"s-generated","tag_id":"path.generated","is_excluded":false}`,
-		"exemptions.jsonl":   `{"rule_id":"base.general.1","scope_id":"s-generated","reason":"generated"}`,
 	} {
 		f, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
@@ -41,6 +40,7 @@ func TestARuleOfTablesExemptedByAPathTagIsLiftedOnlyThere(t *testing.T) {
 			t.Fatal(werr, err)
 		}
 	}
+	writeIn(t, dir, "exemptions.jsonl", `{"rule_id":"base.general.1","scope_id":"s-generated","reason":"generated"}`+"\n")
 	w := testWorld(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
