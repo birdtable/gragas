@@ -3,31 +3,17 @@
 // list below does not allow. The list only shrinks (console-guard.test.tsx).
 import { afterEach, expect } from "vitest";
 import * as z from "zod";
+import { allowed, mayWrite } from "./console-allowed.ts";
+
+export { allowed };
 
 const RejectionSchema = z.looseObject({ reason: z.unknown() });
-
-/** What a test file may write and still pass, and which file. */
-export const allowed: readonly Readonly<{
-  pattern: RegExp;
-  files: readonly string[];
-}>[] = [
-  // The files that open an address with a key no route knows: the route's
-  // check throws, and React reports what its error view caught.
-  {
-    pattern: /"code": "unrecognized_keys"/,
-    files: ["journey.test.tsx", "addresses.test.tsx"],
-  },
-];
 
 const seen: string[] = [];
 
 /** What was seen and `file` may not write, emptied. */
 export function drain(file: string): string[] {
-  const name = file.split(/[\\/]/).at(-1) ?? "";
-  const here = allowed.filter(({ files }) => files.includes(name));
-  return seen
-    .splice(0)
-    .filter((event) => !here.some(({ pattern }) => pattern.test(event)));
+  return seen.splice(0).filter((event) => !mayWrite(file, event));
 }
 
 export const isJourney = (file: string): boolean =>

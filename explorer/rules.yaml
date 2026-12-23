@@ -566,9 +566,9 @@ rules:
   - id: web.testing.1
     status: proposed
     # Every journey test file runs where the system asks for light and again
-    # where it asks for dark. Not held: the two that drive a page from outside
-    # (file, iframe), and a journey that sets the page's theme itself runs that
-    # part in that theme both times.
+    # where it asks for dark, the two that drive a page from outside (file,
+    # iframe) included. A journey that sets the page's theme itself runs that
+    # part in that theme both times, as it asks to.
     check: explorer/test/themes.test.ts
   - id: web.testing.2
     status: proposed
@@ -603,9 +603,9 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.testing.10
     status: proposed
-    # Every journey test file fails on a console error or a rejection, but for a
-    # list that only shrinks. Not held: the two journeys that drive a page from
-    # outside (file, iframe) read their own lists, and not in every test.
+    # Every journey test file fails on a console error, a page error or a
+    # rejection, but for a list that only shrinks, those that drive a page from
+    # outside (file, iframe) too: a test that plants an error takes it.
     check: explorer/packages/standalone/test/console-guard.test.tsx
   - id: web.testing.11
     status: proposed
