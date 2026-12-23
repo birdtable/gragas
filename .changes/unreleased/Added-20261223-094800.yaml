@@ -1,0 +1,5 @@
+kind: Added
+body: >-
+  With `sandbox: netblock`, the run that asks a tool its version goes behind
+  the block too, and gragas uses go-proc v0.49.0.
+time: 2026-12-23T09:48:00Z
