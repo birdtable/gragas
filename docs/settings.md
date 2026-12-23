@@ -321,6 +321,12 @@ guard, counted as the rows' values at four characters to a token, and `--size-gu
 the guard for one call. A cut answer says how many rows are left out and the command that gives the
 next ones with `--offset`.
 
+With `--hook` the guard counts everything that is printed, since a harness may hold the text to a fixed
+length: the notes in front, the headings and group lines, the rows, the line that closes and, with
+`--answer-at`, the JSON document with its escapes. A table is counted at no less than the width it can
+be printed at. The answer is cut at a whole row, never to less than one, and its last line says how many
+rows or rules are left out and the command that gives them.
+
 ## Known limits
 
 - A refusal that a run ends on prints before the command runs, so `gragas --help` still prints

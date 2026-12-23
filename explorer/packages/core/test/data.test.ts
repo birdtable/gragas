@@ -1,8 +1,9 @@
 // The data module's six states and its named cases, over the fixture's
 // rows served by MSW's request handlers. The request counter is the assertion
 // for "no request" and "one request". The browser half runs in the browser tests.
+// Holds part of web.states.6 and web.states.11.
 import { fixtureHandlers } from "@gragas/contract/fixtures";
-import { http, HttpResponse } from "msw";
+import { answers } from "@gragas/contract/fixtures/answers";
 import { setupServer } from "msw/node";
 import {
   afterAll,
@@ -47,7 +48,7 @@ import { rowsOf } from "./rows.ts";
 const served = documents();
 const server = setupServer(
   ...fixtureHandlers(base, served),
-  http.get(`${base}rows.json`, () => HttpResponse.json(rowsOf())),
+  answers(`${base}rows.json`, () => ({ document: rowsOf() })),
 );
 const requests: string[] = [];
 server.events.on("request:start", ({ request }) => {
@@ -182,9 +183,9 @@ describe("the proof grid", () => {
 
   it("is fetched when a view asks, and only then", async () => {
     server.use(
-      http.get(`${base}proof.json`, () =>
-        HttpResponse.json(field(served.get("bundle"), "proof_grid")),
-      ),
+      answers(`${base}proof.json`, () => ({
+        document: field(served.get("bundle"), "proof_grid"),
+      })),
     );
     const loaded = await loadProofGrid(hosted);
     expect(loaded.value.length).toBeGreaterThan(0);
@@ -194,12 +195,7 @@ describe("the proof grid", () => {
 
 describe("missing rows", () => {
   it("are an empty frame naming rows.json, with Retry", async () => {
-    server.use(
-      http.get(
-        `${base}rows.json`,
-        () => new HttpResponse(null, { status: 404 }),
-      ),
-    );
+    server.use(answers(`${base}rows.json`, { status: 404 }));
     const state = await rowsState();
     expect(state).toEqual({
       state: "empty",
@@ -228,12 +224,9 @@ describe("rows with no rule", () => {
   it("are empty, not ready", async () => {
     const page = rowsOf();
     server.use(
-      http.get(`${base}rows.json`, () =>
-        HttpResponse.json({
-          ...page,
-          rows: { ...page.rows, "rule-prose": [] },
-        }),
-      ),
+      answers(`${base}rows.json`, {
+        document: { ...page, rows: { ...page.rows, "rule-prose": [] } },
+      }),
     );
     const state = await rowsState();
     expect(state).toEqual({
@@ -259,33 +252,22 @@ describe("a failed load always offers Retry", () => {
   const failures: [string, () => Parameters<typeof server.use>[0], string][] = [
     [
       "a server error",
-      () =>
-        http.get(
-          `${base}rows.json`,
-          () => new HttpResponse(null, { status: 500 }),
-        ),
+      () => answers(`${base}rows.json`, { status: 500 }),
       "error",
     ],
     [
       "a refused connection",
-      () => http.get(`${base}rows.json`, () => HttpResponse.error()),
+      () => answers(`${base}rows.json`, "no network"),
       "disconnected",
     ],
     [
       "a body that is not rows",
-      () =>
-        http.get(`${base}rows.json`, () =>
-          HttpResponse.json({ contract: "2.0" }),
-        ),
+      () => answers(`${base}rows.json`, { document: { contract: "2.0" } }),
       "error",
     ],
     [
       "missing rows",
-      () =>
-        http.get(
-          `${base}rows.json`,
-          () => new HttpResponse(null, { status: 404 }),
-        ),
+      () => answers(`${base}rows.json`, { status: 404 }),
       "empty",
     ],
   ];
@@ -312,12 +294,7 @@ describe("a failed refresh", () => {
     const client = createExplorerClient();
     await loadRoot(client, hosted, false);
     const good = snapshotOf<Page>(client, keys.rows());
-    server.use(
-      http.get(
-        `${base}rows.json`,
-        () => new HttpResponse(null, { status: 503 }),
-      ),
-    );
+    server.use(answers(`${base}rows.json`, { status: 503 }));
     await retryLoad(client, "rows.json");
     const held = snapshotOf<Page>(client, keys.rows());
     expect(held.status).toBe("error");
@@ -340,7 +317,7 @@ describe("a failed refresh", () => {
   it("a refused connection with data held is stale too, not disconnected", async () => {
     const client = createExplorerClient();
     await loadRoot(client, hosted, false);
-    server.use(http.get(`${base}rows.json`, () => HttpResponse.error()));
+    server.use(answers(`${base}rows.json`, "no network"));
     await retryLoad(client, "rows.json");
     const state = rowsRegion(snapshotOf<Page>(client, keys.rows()), 0);
     expect(state).toMatchObject({
@@ -360,7 +337,7 @@ describe("one cache", () => {
 });
 
 describe("the addresses load.ts writes for the element", () => {
-  it("reads a bundle's folder from src, against the page", () => {
+  it("reads the folder of a bundle.json named in src, against the page", () => {
     const page = "https://host.example/docs/page.html";
     expect(documentBase("/hosted/bundle.json", page)).toBe(
       "https://host.example/hosted/",

@@ -25,7 +25,7 @@ export function Link({ href, external, children }: LinkProps): ReactElement {
         rel="noopener noreferrer"
       >
         {children}
-        <span className="gr-hidden"> ({say("part.link.new-tab")})</span>
+        <span className="gr-hidden"> {say("part.link.new-tab")}</span>
       </a>
     );
   }

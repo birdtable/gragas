@@ -6,7 +6,7 @@ import axe from "axe-core";
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render, themes, type Rendered } from "../../test/render.tsx";
-import { targetFloor, targetsBelowFloor } from "../../test/measure.ts";
+import { targetsBelowFloor } from "../../test/measure.ts";
 import * as stories from "./standing.stories.tsx";
 import { StandingBody, type StandingBodyProps } from "./standing.tsx";
 
@@ -23,7 +23,7 @@ const byName: Readonly<Record<string, StandingBodyProps>> = {
   Error: stories.Error.args,
   Loading: stories.Loading.args,
   Phone390: stories.Phone390.args,
-  Ready: stories.Ready.args,
+  Default: stories.Default.args,
   Stale: stories.Stale.args,
 };
 
@@ -63,7 +63,7 @@ describe("the stories", () => {
         "Error",
         "Loading",
         "Phone390",
-        "Ready",
+        "Default",
         "Stale",
       ].sort(),
     );
@@ -76,7 +76,7 @@ describe("the stories", () => {
         if (name === "Phone390") rendered.container.style.width = "390px";
         await rendered.settled();
         expect(document.querySelector("h1")?.textContent).toBe("Standing");
-        expect(targetsBelowFloor(document.body, targetFloor.fine)).toEqual([]);
+        expect(targetsBelowFloor(document.body)).toEqual([]);
         expect(await violations()).toEqual([]);
       });
     }
@@ -85,7 +85,7 @@ describe("the stories", () => {
 
 describe("the ready page", () => {
   test("draws one bar per part, and each standing as its word, symbol and count", async () => {
-    const rendered = show(createElement(StandingBody, argsOf("Ready")));
+    const rendered = show(createElement(StandingBody, argsOf("Default")));
     await rendered.settled();
     const groups = document.querySelectorAll("[data-region=group]");
     expect(groups.length).toBe(3);
@@ -117,7 +117,7 @@ describe("the ready page", () => {
   test("a grouping toggle hands the next query to the host", async () => {
     const onQuery = vi.fn();
     const rendered = show(
-      createElement(StandingBody, { ...argsOf("Ready"), onQuery }),
+      createElement(StandingBody, { ...argsOf("Default"), onQuery }),
     );
     await rendered.settled();
     const kind = [...document.querySelectorAll("button")].find(

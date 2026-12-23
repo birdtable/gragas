@@ -1,5 +1,5 @@
 // The attention view through the shell in a real browser: opened from a
-// hash URL, in light and in dark, with the fixture bundle; each filter applied and cleared
+// hash URL, in light and in dark, with the fixture release; each filter applied and cleared
 // by keyboard, in the address, survives a reload; and a console error or an
 // unhandled rejection fails it.
 import { documentBlocks, setClock, type DataSource } from "@gragas/core";

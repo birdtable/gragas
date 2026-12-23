@@ -241,6 +241,9 @@ func ReleaseTrialsOf(p port.Ports, root model.Root, listed []release.Entry, bund
 	return releaseTrials(p, got, p.Schema, rules)
 }
 
+// HookSetUp is hookSetUp, for the tests of the printed hook line.
+func HookSetUp(hook plugin.Hook, line LineMaker) string { return hookSetUp(hook, line) }
+
 // MaskedRefusal is the masking every refusal of a project reader is handed on
 // through.
 func MaskedRefusal(owned port.Owned, namesFile string, err error) error {

@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { Profiler, type ReactElement } from "react";
 import type { Root } from "react-dom/client";
+import * as z from "zod";
 import { rootIn } from "../../core/test/root.ts";
 import { createAppRouter, type AppRouter } from "../src/router.tsx";
 
@@ -44,6 +45,18 @@ function attach(router: AppRouter, ui: ReactElement): AppRouter {
   document.body.append(host);
   drawn = { root: rootIn(host, ui), router, host };
   return router;
+}
+
+const RoutesSchema = z.record(
+  z.string(),
+  z.looseObject({
+    options: z.looseObject({ validateSearch: z.unknown() }),
+  }),
+);
+
+/** Every route of the app's router, by its path, with its search schema. */
+export function routes(source: DataSource): z.output<typeof RoutesSchema> {
+  return RoutesSchema.parse(make({ source }).routesByPath);
 }
 
 /** The app with its providers and router, drawn into its own host. */

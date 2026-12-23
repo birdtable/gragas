@@ -1,6 +1,6 @@
 // Layout shift through the shell, in a real browser, both engines
 // (web.layout.3, web.layout.1): each view's address opened in a viewport of
-// 390, 900 and 1440 pixels in both themes, with the fixture bundle and report
+// 390, 900 and 1440 pixels in both themes, with the fixture release and report
 // inlined. Every box a reader can see at first paint (not one clipped away) is
 // measured again once the view is ready, and none has moved more than 8
 // pixels. Where the engine reports layout shifts (the Layout Instability API,

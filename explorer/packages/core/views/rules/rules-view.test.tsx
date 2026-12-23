@@ -6,7 +6,7 @@ import axe from "axe-core";
 import { createElement } from "react";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, test } from "vitest";
-import { targetFloor, targetsBelowFloor } from "../../test/measure.ts";
+import { targetsBelowFloor } from "../../test/measure.ts";
 import { render, themes, type Rendered } from "../../test/render.tsx";
 import { filterRules, rulesOf } from "./model/selectors.ts";
 import * as stories from "./rules-view.stories.tsx";
@@ -78,7 +78,7 @@ describe("the stories", () => {
         expect(
           shown.container.querySelector("[data-part='rules-view']"),
         ).not.toBeNull();
-        expect(targetsBelowFloor(document.body, targetFloor.fine)).toEqual([]);
+        expect(targetsBelowFloor(document.body)).toEqual([]);
         expect(await violations()).toEqual([]);
       });
     }

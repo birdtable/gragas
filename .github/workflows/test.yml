@@ -110,7 +110,8 @@ jobs:
          {"task": "ci-cross-tools-1", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
          {"task": "ci-cross-tools-2", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
          {"task": "ci-cross-tools-3", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
-         {"task": "ci-explorer-test", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
+         {"task": "ci-explorer-test-a", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
+         {"task": "ci-explorer-test-b", "timeout": 10, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", "presets/prettier/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 

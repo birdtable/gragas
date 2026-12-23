@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-  The handbook names how much data a standalone explorer page is meant to hold, and `gragas explorer
-  --packaging standalone` says so in one line when the rulebook is over it.
-time: 2026-12-23T00:22:00Z

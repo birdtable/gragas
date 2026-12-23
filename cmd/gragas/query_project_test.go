@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -20,6 +21,13 @@ import (
 // one kind; the packages a, b and c each declare another kind. A part and a kind
 // are what a manifest declares, so no tag here has a matcher.
 func queryProject(t *testing.T) (string, func(folder string, args ...string) (int, string)) {
+	t.Helper()
+	dir, _, run := queryProjectOver(t)
+	return dir, run
+}
+
+// queryProjectOver is queryProject with the config its runs take.
+func queryProjectOver(t *testing.T) (string, config.Config, func(folder string, args ...string) (int, string)) {
 	t.Helper()
 	cfg := lockConfig(t)
 	// The state folder is trusted only where no other account may write.
@@ -69,7 +77,7 @@ func queryProject(t *testing.T) (string, func(folder string, args ...string) (in
 	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", "a project"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}
-	return dir, run
+	return dir, cfg, run
 }
 
 // TestTheSchemaNamesWhatTheStoreHolds: the tables and views that schema names
@@ -164,7 +172,8 @@ WHERE list_contains($files, w.path) AND (r.strength = $s OR $s = 'any') ORDER BY
 		{"from a folder below", "a", []string{"--file", "main.go", "--file", "../c/serve.go", "--param", "s=any"},
 			[]string{"a/main.go go.a.1", "a/main.go go.a.2", "a/main.go go.a.3", "c/serve.go go.a.2"}},
 		{"narrowed by a value", ".", []string{"--file", "a/main.go", "--param", "s=should"}, []string{"a/main.go go.a.2"}},
-		{"a file that is not there", ".", []string{"--file", "a/none.go", "--param", "s=any"}, []string{}},
+		{"a file not there yet, by its path alone", "a", []string{"--file", "none.go", "--param", "s=any"},
+			[]string{"a/none.go go.a.1", "a/none.go go.a.2", "a/none.go go.a.3"}},
 	} {
 		code, said := run(c.folder, append([]string{"query", applies, "--json"}, c.args...)...)
 		var doc struct {
@@ -185,5 +194,27 @@ WHERE list_contains($files, w.path) AND (r.strength = $s OR $s = 'any') ORDER BY
 	}
 	if after := projectPaths(t, dir); !slices.Equal(after, before) {
 		t.Errorf("the project's files after the queries = %q, want %q", after, before)
+	}
+}
+
+// TestAQueryOfAFileNotThereSaysSoOnce: the rules of a path with no file are
+// answered with one line that names it as typed, in a hook's document too, and
+// a file that is there gets none. Risk: a mistyped path read as a new file
+// with nobody told.
+func TestAQueryOfAFileNotThereSaysSoOnce(t *testing.T) {
+	t.Parallel()
+	_, run := queryProject(t)
+	const note = "not there yet, answered by the path alone: none.go"
+	for name, args := range map[string][]string{
+		"plain":  {"query", "rules-for-files", "--file", "main.go", "--file", "none.go", "--file", "none.go"},
+		"a hook": {"query", "rules-for-files", "--file", "none.go", "--hook", "--answer-at", "a.b"},
+	} {
+		code, said := run("a", args...)
+		if code != 0 || strings.Count(said, note) != 1 || strings.Contains(said, "main.go, none.go") {
+			t.Errorf("%s: exit %d, want the note once\n%s", name, code, said)
+		}
+	}
+	if code, said := run("a", "query", "rules-for-files", "--file", "main.go"); code != 0 || strings.Contains(said, "not there yet") {
+		t.Errorf("a file that is there: exit %d\n%s", code, said)
 	}
 }

@@ -10,7 +10,7 @@
 // A plugin
 // named ready-only walks each view's own lines and none of every view's: it is
 // a mount of the element, which walks every cell.
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { known } from "./engines.ts";
@@ -192,11 +192,10 @@ function faults(atlas: Atlas, from: Tree): string[] {
 const atlas = AtlasSchema.parse(JSON.parse(read("conformance/atlas.json")));
 const real = tree();
 
-/** What the parameters and the sweeps that read them disagree on. */
+/** What the atlas's parameters and the harness disagree on. */
 function parameters(
   atlas: Pick<Atlas, "schemes" | "engines">,
   themes: string,
-  sweeps: ReadonlyMap<string, string>,
 ): string[] {
   const [, listed = ""] =
     /export const themes = \[([^\]]*)\]/.exec(themes) ?? [];
@@ -204,44 +203,20 @@ function parameters(
   return [
     ...differ("schemes", atlas.schemes, drawn),
     ...differ("engines", atlas.engines, known),
-    ...[...sweeps].flatMap(([file, text]) => [
-      ...["widths", "schemes"]
-        .filter((list) => !text.includes(`atlas.${list}`))
-        .map((list) => `${file} does not read the atlas's ${list}`),
-      ...(/\[\s*(1440|390)\s*[,\]]/.test(text)
-        ? [`${file} lists widths of its own`]
-        : []),
-    ]),
   ];
 }
-
-const sweeps = new Map(
-  readdirSync(new URL("../packages/standalone/test/", import.meta.url))
-    .filter((f) => f.endsWith("-sweep.test.tsx"))
-    .map((f) => [f, read(`packages/standalone/test/${f}`)]),
-);
 
 describe("the sweeps' parameters", () => {
   const themes = read("packages/core/test/render.tsx");
 
   it("are the atlas's", () => {
-    expect([...sweeps.keys()].sort()).toEqual([
-      "axe-sweep.test.tsx",
-      "keyboard-sweep.test.tsx",
-    ]);
-    expect(parameters(atlas, themes, sweeps)).toEqual([]);
+    expect(parameters(atlas, themes)).toEqual([]);
   });
 
-  it("fail a sweep that keeps its own, and a list the atlas lacks", () => {
-    const own = new Map([["a-sweep", "const widths = [1440, 390];"]]);
+  it("fail a list the atlas lacks", () => {
     expect(
-      parameters({ schemes: ["light"], engines: [...known] }, themes, own),
-    ).toEqual([
-      "schemes: the atlas lacks dark",
-      "a-sweep does not read the atlas's widths",
-      "a-sweep does not read the atlas's schemes",
-      "a-sweep lists widths of its own",
-    ]);
+      parameters({ schemes: ["light"], engines: [...known] }, themes),
+    ).toEqual(["schemes: the atlas lacks dark"]);
   });
 });
 

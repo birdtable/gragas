@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,14 +30,7 @@ func (s loadArgs) Load(ctx context.Context, tables []contract.Table, checks []po
 // docsStore is ports over the real store and assets, and an open empty store.
 func docsStore(t *testing.T) (port.Ports, port.Rulebook) {
 	t.Helper()
-	p := world(t, nil, config.Config{})
-	t.Cleanup(func() {
-		if c, ok := p.Store.(io.Closer); ok {
-			if err := c.Close(); err != nil {
-				t.Error(err)
-			}
-		}
-	})
+	p := testWorld(t, nil, config.Config{})
 	var tables []contract.Table
 	var views []port.Definition
 	if err := coreapi.ValidateRulebook(t.Context(), loadArgs{p.Store, &tables, &views}, nil); err != nil {

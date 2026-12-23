@@ -1,5 +1,6 @@
 // No variable is read at run time (react.config.1): the build's names are read
 // in env.ts, once and typed, and nowhere else.
+// Holds part of web.delivery.8.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";

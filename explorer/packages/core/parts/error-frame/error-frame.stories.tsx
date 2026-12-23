@@ -17,3 +17,11 @@ export const WithRetry: S = {
     onRetry: () => undefined,
   },
 };
+
+export const Disconnected: S = {
+  args: {
+    message: "The rulebook did not load.",
+    onRetry: () => undefined,
+    lastTried: Date.UTC(2026, 2, 3, 14, 5),
+  },
+};

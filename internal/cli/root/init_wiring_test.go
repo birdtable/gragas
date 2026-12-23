@@ -40,6 +40,7 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 		{Kind: model.WiringInstall, Tool: "stylist", Text: install, Where: "a shell, run once, to get stylist"},
 		{Kind: model.WiringRun, Tool: "vet", Text: "$(go tool vet) run", Where: "a shell in the project, to run vet yourself"},
 	}, own.Lines...)
+	own.Remove = []model.WiringRemoved{{File: ".githooks/pre-commit", Line: 12, Command: "gragas guard staged"}}
 	return own
 }
 

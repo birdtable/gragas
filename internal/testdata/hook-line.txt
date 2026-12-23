@@ -1,0 +1,1 @@
+gragas query rules-for-files --hook --file-at tool_input.file_path --answer-at hookSpecificOutput.additionalContext --answer-with hookSpecificOutput.hookEventName=PreToolUse

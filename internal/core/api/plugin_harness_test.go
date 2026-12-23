@@ -20,7 +20,7 @@ import (
 func harnessManifest(name, v string) []byte {
 	return []byte(`{"contract": 3, "needs": [], "kind": "harness", "name": "` + name + `", "version": "` + v + `", ` +
 		`"harness": {"folder": ".harness/rules", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"}, ` +
-		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file", "{file}", "--hook"]}}, ` +
+		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, ` +
 		`"wasm": "` + string(digest.Prefixed(listWasm())) + `"}` + "\n")
 }
 
@@ -46,7 +46,7 @@ func TestAHarnessApprovalShowsWhereItWritesAndTheHookLine(t *testing.T) {
 	}
 	h := got.Harness
 	if h == nil || h.Folder != ".harness/rules" || h.Index != "INDEX.md" || h.Hook.File != ".harness/settings.json" || h.Hook.Event != "BeforeEdit" || h.Hook.Matcher != "Edit|Write" ||
-		strings.Join(h.Hook.Argv, " ") != "gragas query {query} --file {file} --hook" {
+		strings.Join(h.Hook.Argv, " ") != "gragas query {query} --file-at tool_input.file_path --hook" {
 		t.Fatalf("harness = %+v", h)
 	}
 	if h.FilePattern.Field != "paths" || h.FilePattern.Form != "list" {
@@ -189,7 +189,7 @@ func TestAHarnessUpgradeSaysWhatMoved(t *testing.T) {
 		var h modelplugin.Harness
 		h.Name, h.Version = "fixture", version
 		h.Harness.Folder, h.Harness.Index = folder, "INDEX.md"
-		h.Harness.Hook = &modelplugin.Hook{File: ".harness/settings.json", Event: event, Argv: []string{"gragas", "query", "{query}", "{file}"}}
+		h.Harness.Hook = &modelplugin.Hook{File: ".harness/settings.json", Event: event, Argv: []string{"gragas", "query", "{query}"}}
 		return &h
 	}
 	next := of("1.1.0", ".other", "BeforeEdit")

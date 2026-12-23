@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -93,15 +91,7 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 	}
 	writeFiles(t, dir, files)
 
-	p := world(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
-	t.Cleanup(func() {
-		if err := p.Store.(io.Closer).Close(); err != nil {
-			t.Error(err)
-		}
-		if err := p.Tree.(*hostfs.Tree).Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
 	checked, err := coreapi.CheckProjectAt(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectAsk{Readers: coreapi.LoadReaders(p.Assets), Today: func() string { return "2026-11-22" }})
 	if err != nil {
 		t.Fatalf("CheckProjectAt: %v", err)

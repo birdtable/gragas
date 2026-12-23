@@ -1,6 +1,7 @@
 // The consumer-driven field list, held both ways (arch.ports.7):
 // a listed field the schema lacks fails, a field a view reads that the list
 // does not name fails, and a schema field no view reads is fine.
+// Holds part of web.structure.11.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";

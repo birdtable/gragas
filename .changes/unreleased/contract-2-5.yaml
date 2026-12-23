@@ -1,8 +1,0 @@
-kind: Changed
-body: >-
-  **The documents are contract 2.5.** A harness plugin is a kind of plugin, and
-  `gragas init` and `upgrade` write its agent files and list them in the lock.
-  A gragas of an earlier contract answers that it is not ready to read a 2.5
-  bundle. Consumer action: before releasing a rulebook with a gragas of contract
-  2.5, set its `min_engine` to that gragas's version.
-time: 2026-12-23T00:00:00.00000Z

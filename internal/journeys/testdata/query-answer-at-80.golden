@@ -1,0 +1,10 @@
+$ gragas query --file-at tool_input.file_path --hook --answer-at hookSpecificOutput.additionalContext --answer-with hookSpecificOutput.hookEventName=PreToolUse
+--- exit 0
+--- stdout
+{
+  "hookSpecificOutput": {
+    "additionalContext": "(no scope) (1, per file): rules with no scope, which apply wherever their part is\n  go.errors.2  Name errors.\ncommand (1, per package): a command\n  needs: kind.cli\n  go.errors.1  Wrap errors.\n1 proposed rule not shown: ask with --all\n",
+    "hookEventName": "PreToolUse"
+  }
+}
+--- stderr

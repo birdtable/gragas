@@ -45,15 +45,15 @@ export interface SourceRow {
   readonly destination: Destination;
 }
 
+type Step = Rows["rule-history"][number];
+
 /** One step of the history; null is what its line does not hold. */
-export interface HistoryRow {
-  readonly number: number;
-  readonly kind: string | null;
-  readonly when: string | null;
-  readonly who: string | null;
-  readonly status: string | null;
-  readonly decision: string | null;
-}
+export type HistoryRow = Readonly<Pick<Step, "number">> & {
+  readonly [K in "kind" | "who" | "decision"]: Step[K] | null;
+} & {
+  readonly when: Step["made_at"] | null;
+  readonly status: Step["status_after"] | null;
+};
 
 export interface RelationRow {
   readonly kind: string;

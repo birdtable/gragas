@@ -24,6 +24,6 @@
     "skipLibCheck": false,
     "resolveJsonModule": false,
     "allowJs": false,
-    "target": "es2023"
+    "target": "es2022"
   }
 }

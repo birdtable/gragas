@@ -142,6 +142,16 @@ describe("test-all", { timeout: 60_000 }, () => {
     );
   });
 
+  it("leaves the packages' tests to the first shard", async () => {
+    plant({ a: 1, b: 0, c: 0 }, 0);
+    const second = await testAll(["--shard=2/2"]);
+    expect(second.status).toBe(0);
+    expect(second.stdout).not.toContain("ran a");
+    expect(second.stdout).toContain("ran the workspace's: run --shard=2/2");
+    const first = await testAll(["--shard=1/2"]);
+    expect(first.last).toBe("test-all: red: packages/a");
+  });
+
   it("is ended by a stop signal, with no workspace run after it", async () => {
     plant({ a: 0, b: 0, c: 0 }, 0);
     writeFileSync(

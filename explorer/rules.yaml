@@ -16,12 +16,14 @@ rules:
     check: explorer/packages/standalone/test/page.test.ts
   - id: web.accessibility.3
     status: proposed
-    check: explorer/packages/core/views/stories.test.tsx
+    check: explorer/packages/standalone/test/reading.test.tsx
   - id: web.accessibility.4
     status: proposed
     check: explorer/packages/core/parts/status-mark/status-mark.test.tsx
   - id: web.accessibility.5
     status: active
+    # Held over pages at rest (packages/standalone/test/keyboard-sweep.test.tsx).
+    # Not held: open dialogs and panels are not swept.
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.accessibility.6
     status: active
@@ -29,33 +31,41 @@ rules:
     check: explorer/packages/standalone/test/axe-sweep.test.tsx
   - id: web.accessibility.7
     status: proposed
-    # No release record of a person's screen-reader pass exists yet.
-    task: on the private tracker
+    # Each page, drawn ready at two widths: every picture named or marked as
+    # decoration, no heading level skipped, what is drawn in the order of the
+    # document. Not held: a person's screen-reader pass, and no release records
+    # one; whether a name says what the picture shows; the order of what is
+    # placed out of the flow; the states before ready.
+    check: explorer/packages/standalone/test/reading.test.tsx
   - id: web.accessibility.8
     status: proposed
     check: "eslint:jsx-a11y strict"
   - id: web.accessibility.9
     status: proposed
-    # The engine holds labels and nesting; nothing refuses "click here" or a file name.
-    task: on the private tracker
+    check: explorer/packages/core/parts/names.test.tsx
   - id: web.accessibility.10
     status: proposed
-    # No test holds that a change is announced, or that a notice stays.
-    task: on the private tracker
+    check: explorer/packages/core/views/announced.test.tsx
+    # A stale notice and a filtered count arrive in a live region already there, and a notice stays.
+    # Left: a change the shell alone draws, a count behind an open filter sheet, and a new message.
   - id: web.accessibility.11
     status: proposed
+    # Not held: that a dialog is modal to assistive technology; only the dialog part is
+    # tried.
     check: explorer/packages/core/parts/dialog/dialog.test.tsx
   - id: web.accessibility.12
     status: proposed
     check: "eslint:jsx-a11y/interactive-supports-focus"
   - id: web.accessibility.13
     status: proposed
-    # keyboard-sweep.test.tsx holds reach, order, traps and ring, not that each control works.
-    task: on the private tracker
+    check: explorer/packages/core/views/keyboard-work.test.tsx
+    # Enter and Space on the stories' controls; arrows and Escape in the parts' own tests. Left:
+    # a control only the shell draws, and typing into a field or choosing in a list.
   - id: web.accessibility.14
     status: proposed
-    # Contrast is measured on pages as drawn, not under hover, focus or press.
-    task: on the private tracker
+    check: explorer/packages/core/parts/states-contrast.test.tsx
+    # Text under hover and focus, on the parts' stories; a press adds no style. Left: a view's own
+    # controls, and the contrast of an icon or a border under a state.
   - id: web.accessibility.15
     status: active
     check: internal/dev/tokens/tokens_test.go
@@ -73,13 +83,22 @@ rules:
     task: on the private tracker
   - id: web.content.1
     status: active
-    check: explorer/packages/core/test/guard.test.ts
+    # The sources are parsed: a word in markup or a copy attribute, a notice
+    # written to the page, and words anywhere else in a .ts or .tsx file are
+    # refused, so a copy file for one feature is too. Not held: a lower-case
+    # single word that reaches the page by a variable, words in a data file
+    # the code holds, and the build's own plugins.
+    check: explorer/test/copy.test.ts
   - id: web.content.2
     status: proposed
     check: explorer/packages/core/test/formatter.test.ts
   - id: web.content.3
     status: proposed
-    check: explorer/packages/core/test/messages.test.ts
+    # Held: the one function picks the form, and a conditional that compares a
+    # count with one to pick words, or a second Intl.PluralRules, is refused.
+    # Not held: a plural picked by a lookup or an if statement, and a message
+    # that writes a count and its noun without forms.
+    check: explorer/test/web-rules.test.ts
   - id: web.content.4
     status: proposed
     check: explorer/packages/core/test/formatter.test.ts
@@ -88,16 +107,32 @@ rules:
     check: explorer/packages/core/test/purity.test.ts
   - id: web.content.6
     status: proposed
-    check: explorer/packages/core/test/formatter.test.ts
+    # Held: the locale is written in the formatter's boot alone and agrees with the
+    # language the words are in, both pages and the
+    # element's surface take lang and dir from it (element.test.tsx tries the
+    # element), and the product's words are Latin, the script its fonts serve.
+    # Not held: the script of a rulebook's own words, which the fonts do not
+    # name a family for, and a right-to-left locale, which there is none of.
+    check: explorer/test/web-rules.test.ts
   - id: web.content.7
     status: proposed
-    task: on the private tracker
+    # Held: the product's name is written in one module, which the messages and
+    # the pages' titles read, and no page writes a title, a browser name, a theme
+    # colour or a web manifest of its own. Not held: there is one product and one
+    # brand, so no config is chosen per brand at build time; the words around
+    # the name in a title stand both in the messages and in the build's plugin.
+    check: explorer/test/web-rules.test.ts
   - id: web.content.8
     status: proposed
     not-this-product: "the page has no logo and no favicon"
   - id: web.content.9
     status: proposed
-    check: explorer/packages/core/test/messages.test.ts
+    # Held: a message glued into a template, a sum or a join, and text set beside
+    # a message in one element, are refused. Not held: values set side by side
+    # with no message among them, a list of data joined with a comma, a message
+    # that ends before an element (a label and its link), and a message kept
+    # in a variable first.
+    check: explorer/test/web-rules.test.ts
   - id: web.content.10
     status: proposed
     check: explorer/packages/core/test/messages.test.ts
@@ -108,17 +143,24 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.content.12
     status: proposed
-    task: on the private tracker
+    # The words, symbols, tokens and the two policy files hold data alone, as
+    # the test names them. Not held: the formats and the icons are written in
+    # code (core/formatter, core/parts/icons.tsx), and no path is protected.
+    # There is no content editor.
+    check: explorer/test/config-data.test.ts
   - id: web.delivery.1
     status: proposed
-    # No check: nothing here takes a change's pictures or refuses one without them.
+    # No check: nothing in the tree shows that anyone looked at a picture, and a
+    # builder's branch gets no hosted run to make the pictures.
     task: on the private tracker
   - id: web.delivery.2
     status: proposed
+    # The browser checks run whole when a change lands, not by what it can reach.
     check: Taskfile.yml
   - id: web.delivery.3
     status: proposed
-    # No check: nothing here can tell that a builder looked at the page.
+    # No check: nothing in the tree shows that someone looked, and a builder's
+    # branch gets no hosted run to make the pictures.
     task: on the private tracker
   - id: web.delivery.4
     status: active
@@ -133,15 +175,19 @@ rules:
     not-this-product: "no per-person state to deliver"
   - id: web.delivery.7
     status: proposed
-    task: on the private tracker
+    # The writer of the embedded copy refuses any other kind of file.
+    check: explorer/test/explorer-copy.test.ts
   - id: web.delivery.8
     status: proposed
+    # Not held: nothing throws when the base URL is used and not set.
     check: explorer/packages/standalone/test/env.test.ts
   - id: web.delivery.9
     status: proposed
     check: explorer/test/bundle-env.test.ts
   - id: web.delivery.10
     status: proposed
+    # No check: nothing serves the embedded copy over HTTP yet, so there are no
+    # cache headers to hold.
     task: on the private tracker
   - id: web.delivery.11
     status: proposed
@@ -187,36 +233,60 @@ rules:
     check: explorer/test/breakpoints.test.ts
   - id: web.layout.5
     status: active
+    # Every part's story is measured at 24 by 24, and again with a coarse
+    # pointer at 44 by 44, as is each view whose test measures targets.
+    # Not held: the coarse pointer is proven in Chromium alone, an open state a
+    # story or a view's test doesn't draw, and no real device.
     check: explorer/packages/core/parts/catalogue.test.tsx
   - id: web.layout.6
     status: proposed
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: web.layout.7
     status: active
+    # No sheet, style or class sizes by the full viewport height, and each
+    # fixed surface pads clear of the safe-area insets, for a host page that sets
+    # viewport-fit=cover; our own page doesn't set it. Not held: the insets are
+    # read as text, on no device, and a list placed by script isn't looked at.
     check: explorer/packages/core/test/parts-css.test.ts
   - id: web.parts.1
     status: proposed
-    task: on the private tracker
+    # Held: no role is written where a native element does the job; a part's
+    # libraries are held by test/parts-imports.test.ts. Not held: the native
+    # event source, Intl and CSS.
+    check: explorer/test/native-element.test.ts
   - id: web.parts.2
     status: proposed
     check: explorer/test/web-rules.test.ts
   - id: web.parts.3
     status: proposed
-    task: on the private tracker
+    # This file is the list: a row has a check, a task or a reason, and the test
+    # holds a task's reason and a check file's naming its row. Not held: the
+    # web.cycle rows state no reason, and the check files the test lists do not
+    # name their row yet; a lint rule's name is not asked to.
+    check: explorer/test/rules.test.ts
   - id: web.parts.4
     status: proposed
-    task: on the private tracker
+    check: explorer/packages/core/views/surfaces.test.tsx
+    # Every story of every page: no ground, shadow or box round them.
   - id: web.parts.5
     status: proposed
-    task: on the private tracker
+    # Every page, drawn ready, sits in the one shell and header, begins with its
+    # heading and draws a table only through the list part. Not held: a list
+    # drawn as items is not asked to be a list table, nor a record page to be
+    # laid out like another; the states before ready are not drawn.
+    check: explorer/packages/standalone/test/archetype.test.tsx
   - id: web.parts.6
     status: proposed
+    # No check: closed props and twin counts do not show that a new shape got
+    # its own catalogued part.
     task: on the private tracker
   - id: web.parts.7
     status: proposed
     check: explorer/test/web-rules.test.ts
   - id: web.parts.8
     status: proposed
+    # No check of the whole rule: views draw code through the copyable-value
+    # part (web-rules.test.ts), but no other kind of value is tied to its part.
     task: on the private tracker
   - id: web.parts.9
     status: proposed
@@ -226,25 +296,37 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.parts.11
     status: proposed
-    task: on the private tracker
+    # parts/catalogue.json, held to the sources; the type check holds that each
+    # part and prop used resolves.
+    check: explorer/test/parts-data.test.ts
   - id: web.parts.12
     status: proposed
     check: explorer/packages/core/parts/catalogue.test.tsx
   - id: web.parts.13
     status: proposed
-    task: on the private tracker
+    # Held: no new shape of an element a reader hears is built by hand in three
+    # files. Not held: the nine listed in the test as built that often today.
+    check: explorer/test/hand-built.test.ts
   - id: web.parts.14
     status: proposed
     # The words and their defaults are held by packages/core/test/messages.test.ts.
+    # Not held: a part's words as one object the host overrides.
     check: explorer/packages/core/parts/catalogue.test.tsx
   - id: web.parts.15
     status: proposed
-    task: on the private tracker
+    # Held: the libraries, and no name of the program's tables in a part. Not
+    # held: the message keys a part says by default.
+    check: explorer/test/parts-imports.test.ts
   - id: web.parts.16
     status: proposed
     check: explorer/test/web-rules.test.ts
   - id: web.parts.17
     status: active
+    # Every view's parts are held to the frame's gutter, rows and controls,
+    # and to the seed's sizes where the code uses the seed's name, with named
+    # gaps. Not held: the parts of rule, standing, terms, tools, coverage,
+    # health and attention under other names than the seed's, the shipped
+    # build (the check runs from source) and a visual test.
     check: explorer/packages/standalone/test/boards-journey.test.tsx
   - id: web.parts.18
     status: proposed
@@ -349,13 +431,35 @@ rules:
     check: explorer/packages/core/views/stories.test.tsx
   - id: web.states.5
     status: active
-    check: explorer/packages/core/test/selectors.test.ts
+    # Held: every route of the router is drawn over a page where nothing is bound
+    # to or read about any rule and no health number was read, and there is no
+    # blank cell or definition, no dash without a reason, no health number
+    # filled and no value drawn as idle or clean. Not held: whether a count of
+    # zero was counted or assumed, and a value drawn outside a cell, a
+    # definition or a health tile.
+    check: explorer/packages/standalone/test/unread.test.tsx
   - id: web.states.6
     status: active
-    check: explorer/packages/core/test/data.test.ts
+    # Held: on every route of the router, a search key its schema does not name
+    # and a value no key takes give the error page (standalone/test/
+    # addresses.test.tsx); an embedded view leaves a key its schema does not
+    # name to the host, and gives the error frame for a bad value of one it does
+    # name (element/test/element.test.tsx); every response is parsed by a generated schema where
+    # it enters, and extra fields pass (core/test/data.test.ts). No cache is
+    # hydrated, so none is validated. Not held: the parameters of a path, which
+    # no schema reads (an unknown rule id is the not-found page; a relations
+    # address's kind and id are taken as text).
+    check: explorer/packages/standalone/test/addresses.test.tsx
   - id: web.states.7
     status: proposed
-    task: on the private tracker
+    # An interface or a type literal outside the contract that lists a
+    # document's fields is refused, and the data layer states no schema by hand
+    # (web-rules.test.ts). A client of its own outside that layer is the lint's
+    # to refuse: only core/data/load.ts touches the network (web.structure.1).
+    # Not held: a shape that renames a field or adds one of its own, two fields
+    # typed wider than the contract's, and a schema written outside the data
+    # layer.
+    check: explorer/test/document-shapes.test.ts
   - id: web.states.8
     status: proposed
     not-this-product: "the page reads no API specified outside this repository"
@@ -371,7 +475,12 @@ rules:
     not-this-product: "assumes a live server or writes; explorer has neither"
   - id: web.states.11
     status: active
-    check: explorer/packages/core/test/data.test.ts
+    # Held: disconnected says so in a status region, with the time of the last
+    # try, in every view; data kept over a failed refresh is stale with its age
+    # (core/test/data.test.ts); a value nobody read is never filled
+    # (web.states.5's check). Not held: since when the server has been away
+    # (only the last try is known).
+    check: explorer/packages/core/views/disconnected.test.tsx
   - id: web.states.12
     status: proposed
     check: explorer/packages/standalone/test/live-update.test.tsx
@@ -380,10 +489,13 @@ rules:
     check: explorer/packages/standalone/test/journey.test.tsx
   - id: web.states.14
     status: proposed
+    # The rules search and filters and the filters of tools and standing are
+    # walked. Not held: the filter links of attention and changelog.
     check: explorer/packages/standalone/test/journey.test.tsx
   - id: web.states.15
     status: proposed
-    task: on the private tracker
+    # The lint of react.client-state.3, as the rule names it.
+    check: "eslint:react-hooks/set-state-in-effect"
   - id: web.states.16
     status: proposed
     not-this-product: "assumes a live server or writes; explorer has neither"
@@ -422,6 +534,10 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.structure.8
     status: proposed
+    # No check of the whole rule. Held: each view declares itself in one typed
+    # manifest the host reads (standalone/test/compose.test.ts). Not held: a
+    # manifest holds its page, so it is imported eagerly, and no feature flag
+    # switches a module off.
     task: on the private tracker
   - id: web.structure.9
     status: proposed
@@ -431,13 +547,24 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.structure.11
     status: active
-    check: explorer/packages/contract/test/fields.test.ts
+    # Held: the here view, which alone reads a report, is drawn over the two
+    # fixture reports recording its reads, and a read that the list
+    # (contract/consumers/explorer.json) does not name is red; a listed field
+    # is in the schema (contract/test/fields.test.ts). The rows are typed by a
+    # schema generated from the queries, so a renamed column does not compile.
+    # Not held: a read behind an interaction or of a field neither fixture
+    # carries, and a list of the rows' fields each view reads.
+    check: explorer/packages/standalone/test/here-reads.test.tsx
   - id: web.structure.12
     status: proposed
     not-this-product: "no new site is started from the explorer"
   - id: web.testing.1
     status: proposed
-    check: explorer/packages/standalone/test/journey.test.tsx
+    # Every journey test file runs where the system asks for light and again
+    # where it asks for dark. Not held: the two that drive a page from outside
+    # (file, iframe), and a journey that sets the page's theme itself runs that
+    # part in that theme both times.
+    check: explorer/test/themes.test.ts
   - id: web.testing.2
     status: proposed
     check: explorer/vitest.config.ts
@@ -446,7 +573,11 @@ rules:
     retired: nothing owed
   - id: web.testing.4
     status: proposed
-    task: on the private tracker
+    # The config fixes one locale, zone and scale, and no test takes a
+    # screenshot of its own, so the only picture is the runner's of a failure,
+    # which hides the caret by the browser driver's default. Not held: its
+    # clock, animation and fonts.
+    check: explorer/test/web-rules.test.ts
   - id: web.testing.5
     status: active
     check: explorer/test/web-rules.test.ts
@@ -455,39 +586,56 @@ rules:
     check: explorer/test/atlas.test.ts
   - id: web.testing.7
     status: proposed
-    task: on the private tracker
+    check: explorer/test/matrix.test.ts
   - id: web.testing.8
     status: proposed
+    # test/web-rules.test.ts holds every page's Default, Loading, Empty, Error and
+    # Phone390 stories; no page has a NoPermission or permission story, since the
+    # explorer signs nobody in.
     task: on the private tracker
   - id: web.testing.9
     status: active
     check: explorer/test/web-rules.test.ts
   - id: web.testing.10
     status: proposed
-    check: explorer/packages/standalone/test/file-journey.test.ts
+    # Every journey test file fails on a console error or a rejection, but for a
+    # list that only shrinks. Not held: the two journeys that drive a page from
+    # outside (file, iframe) read their own lists, and not in every test.
+    check: explorer/packages/standalone/test/console-guard.test.tsx
   - id: web.testing.11
     status: proposed
+    # Vitest renders every story and all take colours, faces and words from the
+    # config (the two canary tests); no story has an interaction script.
     task: on the private tracker
   - id: web.testing.12
     status: proposed
-    task: on the private tracker
+    check: explorer/test/network.test.ts
   - id: web.testing.13
     status: proposed
+    # No geometry check is kept apart: the width and layout assertions run with
+    # every test run, so no change has one to trigger.
     task: on the private tracker
   - id: web.testing.14
     status: proposed
+    # core/views/canary.test.tsx and here-states.test.tsx hold the same of the
+    # views' and the here page's stories.
     check: explorer/packages/core/parts/canary.test.tsx
   - id: web.testing.15
     status: active
-    check: explorer/vitest.config.ts
+    # No package.json or lockfile entry brings in a DOM shim, and each component
+    # test is in a project that runs in a real engine.
+    check: explorer/test/dom-shim.test.ts
   - id: web.tokens.1
     status: proposed
-    task: on the private tracker
+    # Every token of the document has a note, and no note is left over.
+    check: explorer/packages/tokens/test/notes.test.ts
   - id: web.tokens.2
     status: proposed
     not-this-product: "the token source is in this repository, at no version"
   - id: web.tokens.3
     status: proposed
+    # Not held: a colour's name kept in a script's variable or a test, a mix
+    # of tokens by color-mix, and a utility class that names a palette colour.
     check: explorer/packages/tokens/test/tokens.test.ts
   - id: web.tokens.4
     status: proposed
@@ -509,6 +657,7 @@ rules:
     check: internal/dev/tokens/tokens.go
   - id: web.tokens.10
     status: proposed
+    # Not held: that a hand edit of the generated CSS or theme is refused.
     check: internal/dev/tokens/tokens_test.go
   - id: web.tokens.11
     status: proposed
@@ -539,34 +688,60 @@ rules:
     check: internal/dev/tokens/tokens_test.go
   - id: web.tokens.20
     status: proposed
+    # No check of the whole rule: a standing's colour paints only its own role
+    # (parts-css.test.ts), but nothing reads what the other colours mean.
     task: on the private tracker
   - id: web.tokens.21
     status: proposed
-    task: on the private tracker
+    # Held: every build takes the one target, tsc's own output too, and the
+    # browser's type check the library of the same year, so an API past it does
+    # not compile. Not held: no style lint, and no lint of scripts for syntax.
+    check: explorer/test/web-rules.test.ts
   - id: web.cycle.1
     status: active
-    task: on the private tracker
+    # The views' stories are swept here and the parts' by core's catalogue test,
+    # in a browser and in both themes. internal/installed_test.go holds the
+    # browser tests in the run a change lands by.
+    check: explorer/packages/core/views/stories.test.tsx
   - id: web.cycle.2
     status: active
+    # The stories are the tests' examples: no story site is built, at push or
+    # anywhere.
     task: on the private tracker
   - id: web.cycle.3
     status: active
+    # The stories are drawn when a change lands, not at push. No story has a play,
+    # so none is counted and no page is shared with one.
     task: on the private tracker
   - id: web.cycle.4
     status: active
-    task: on the private tracker
+    # Every pair's contrast in both themes (web.tokens.8). Not so: the push runs
+    # no test, so it is checked by the run a change lands by.
+    check: internal/dev/tokens/tokens_test.go
   - id: web.cycle.5
     status: active
+    # The push starts no browser: the browser tests run when a change lands. No
+    # smoke set is named.
     task: on the private tracker
   - id: web.cycle.6
     status: active
+    # A release runs the whole suite in both engines, in a part for each engine.
+    # It is not cut into shards by recorded duration.
     task: on the private tracker
   - id: web.cycle.7
     status: active
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
+    # Held: no browser test makes a promise a clock resolves, but for the
+    # listed waits. Not held: a budget (testTimeout, a poll's timeout) is not
+    # scaled by a load factor, and the page's timers run on the fake clock
+    # only where a test sets it.
   - id: web.cycle.8
     status: active
-    task: on the private tracker
+    check: explorer/test/network.test.ts
+    # Held: a test file that adds a handler to a fake resets that fake after
+    # each test, and every fake fails a request no handler answers (ts.cycle.9).
+    # Not held: a request still in flight is not waited for, and no check holds
+    # that an action waits for the part's ready mark.
   - id: react.client-state.1
     status: active
     check: explorer/test/web-rules.test.ts
@@ -602,12 +777,15 @@ rules:
     check: explorer/eslint.config.js
   - id: react.performance.1
     status: proposed
-    # packages/standalone/test/live-update.test.tsx holds commits and changed
-    # rows, not rendered rows; test/web-rules.test.ts fails a live list its
-    # budgets do not name.
-    task: on the private tracker
+    # One update to each list is held to its commits, rendered rows and changed
+    # rows in conformance/render-budgets.json, and test/web-rules.test.ts fails
+    # a list the file does not name. Rows are counted from React's fibers, since
+    # the Profiler names no row. A live list is one drawn by ListTable.
+    check: explorer/packages/standalone/test/live-update.test.tsx
   - id: react.performance.2
     status: proposed
+    # The standalone page is one classic script with no dynamic import, so that it
+    # opens from disk, and its routes cannot be split.
     task: on the private tracker
   - id: react.routing.1
     status: active
@@ -641,9 +819,7 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: react.routing.11
     status: active
-    # A route file imports the view host and a manifest, not one page from a
-    # module's public entry.
-    task: on the private tracker
+    check: explorer/test/web-rules.test.ts
   - id: react.server-state.1
     status: active
     check: explorer/packages/core/test/data.test.ts
@@ -671,25 +847,41 @@ rules:
     check: explorer/packages/core/parts/catalogue.test.tsx
   - id: react.testing.4
     status: proposed
+    # test/web-rules.test.ts holds every page's Default, Loading, Empty, Error and
+    # Phone390 stories; no page has a NoPermission or permission story, since the
+    # explorer signs nobody in.
     task: on the private tracker
   - id: react.testing.5
     status: proposed
+    # The story tool's Vitest addon is not installed and no story has a play
+    # function: the tests draw the stories themselves.
     task: on the private tracker
   - id: react.cycle.1
     status: active
+    # Not so: the push builds no bundle of the explorer and has no size budget
+    # member. The page script's size is held by a test.
     task: on the private tracker
   - id: react.cycle.2
     status: active
+    # No check: which mounts are heavy is a matter of measured time, which no
+    # test here asserts.
     task: on the private tracker
   - id: react.cycle.3
     status: active
+    # No check: what counts as a large document is not set, so a test that
+    # parses one twice cannot be told from one that reads two.
     task: on the private tracker
   - id: react.cycle.4
     status: active
+    # The browser tests name what Vite scans to pre-bundle. No CI job keeps the
+    # bundler's cache between runs, and nothing holds that a tier does.
     task: on the private tracker
   - id: react.cycle.5
     status: active
-    task: on the private tracker
+    # Held: every route of the router reads the number of documents its budget
+    # names on a first load, counted while the route is drawn. Not held: the
+    # stories and the embedded views have no budget.
+    check: explorer/packages/standalone/test/unread.test.tsx
   - id: ts.compiler.1
     status: active
     check: Taskfile.yml
@@ -707,6 +899,8 @@ rules:
     check: explorer/test/compiler-flags.test.ts
   - id: ts.compiler.6
     status: proposed
+    # The native compiler has been stable since 7.0 and the explorer checks with
+    # 6.0.3 alone: it waits for typescript-eslint to read 7.
     task: on the private tracker
   - id: ts.errors.1
     status: active
@@ -724,8 +918,7 @@ rules:
     check: explorer/test/lint-plants.test.ts
   - id: ts.gates.1
     status: active
-    # No plant shows that each gate script refuses an empty subject.
-    task: on the private tracker
+    check: explorer/test/gate-subjects.test.ts
   - id: ts.lint-config.1
     status: active
     check: explorer/test/ts-rules.test.ts
@@ -779,8 +972,7 @@ rules:
     check: explorer/eslint.config.js
   - id: ts.modules.4
     status: active
-    # No test imports every exported entry under a loader hook.
-    task: on the private tracker
+    check: explorer/test/entries.test.ts
   - id: ts.modules.5
     status: active
     check: explorer/test/subset-builds.test.ts
@@ -822,8 +1014,7 @@ rules:
     task: on the private tracker
   - id: ts.type-safety.9
     status: active
-    # Nothing counts the `any` that tests and libraries bring in.
-    task: on the private tracker
+    check: explorer/test/escapes.test.ts
   - id: ts.type-safety.10
     status: active
     check: "eslint:@typescript-eslint/explicit-module-boundary-types"
@@ -838,28 +1029,42 @@ rules:
     not-this-product: "no published package: every explorer package is private and ships inside the built site"
   - id: ts.cycle.1
     status: active
-    task: on the private tracker
+    # The commit's format check lists and writes nothing. Not held: no member of
+    # the commit checks a lockfile against its manifest.
+    check: internal/explorer_members_test.go
   - id: ts.cycle.2
     status: active
-    task: on the private tracker
+    check: internal/installed_test.go
   - id: ts.cycle.3
     status: active
-    task: on the private tracker
+    check: internal/installed_test.go
   - id: ts.cycle.4
     status: active
+    # Not held: no package's manifest has a prepare step (the gate installs the
+    # hooks), and no check reads whether an install runs when neither the
+    # lockfile nor the pin changed.
     task: on the private tracker
   - id: ts.cycle.5
     status: active
+    # The type check and the lint are members of their own, of the run a change
+    # lands by. Not so: the push runs neither, and the lint keeps no cache.
     task: on the private tracker
   - id: ts.cycle.6
     status: active
-    task: on the private tracker
+    # Tasks and package scripts are read. Not held: a config file that turns
+    # coverage on.
+    check: internal/installed_test.go
   - id: ts.cycle.7
     status: active
-    task: on the private tracker
+    check: explorer/test/lint-once.test.ts
   - id: ts.cycle.8
     status: active
+    # No check: the explorer has no service and no handler chain for a test to
+    # import.
     task: on the private tracker
   - id: ts.cycle.9
     status: active
-    task: on the private tracker
+    # Held: every fake network a test starts fails a request no handler
+    # answers, and msw names it. Not held: a test that starts no fake can reach
+    # the network.
+    check: explorer/test/network.test.ts

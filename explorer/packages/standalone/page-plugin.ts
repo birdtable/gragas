@@ -4,6 +4,8 @@
 // engine to fill (data-file, never an id). Trusted types are required, so no
 // string reaches a script sink.
 import type { Plugin } from "vite";
+import { readBoot } from "../core/formatter/boot.ts";
+import { product } from "../core/messages/product.ts";
 
 export const policy = [
   "default-src 'none'",
@@ -20,6 +22,24 @@ export const policy = [
 ].join("; ");
 
 export const dataFiles = ["report.json", "proof.json", "rows.json"] as const;
+
+// The title a page holds before the shell names the view, in a build and in the
+// dev server alike.
+// A page's title, and the language and direction of the locale (web.content.6).
+export function pageHtml(html: string): string {
+  const { lang, dir } = readBoot();
+  return html
+    .replace("%TITLE%", `${product} explorer`)
+    .replace("%LANG%", lang)
+    .replace("%DIR%", dir);
+}
+
+export function productTitle(): Plugin {
+  return {
+    name: "gragas-product-title",
+    transformIndexHtml: pageHtml,
+  };
+}
 
 export function standalonePage(): Plugin {
   return {

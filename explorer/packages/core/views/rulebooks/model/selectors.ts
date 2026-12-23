@@ -13,7 +13,7 @@ type Rows = RowsDocumentValue["rows"];
 export interface ChainBox {
   readonly role: "parent" | "this" | "import";
   readonly name: string;
-  /** The pin: the version this bundle was built against. */
+  /** The pin: the version this release was built against. */
   readonly version: string;
   /** For an import, the parts taken, none written meaning every part; null for the others. */
   readonly parts: readonly string[] | null;

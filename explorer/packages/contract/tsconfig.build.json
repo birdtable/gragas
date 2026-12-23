@@ -2,7 +2,7 @@
   "$comment": "No source maps: the package ships without its sources, so a map would point at files the archive lacks.",
   "extends": "../../tsconfig.library.json",
   "compilerOptions": {
-    "lib": ["es2023", "dom"],
+    "lib": ["es2022", "dom"],
     "types": [],
     "declarationMap": false,
     "sourceMap": false,

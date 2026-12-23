@@ -1,17 +1,19 @@
 import { startRows } from "@gragas/core";
+import { rulebooksManifest } from "@gragas/core/views/rulebooks";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
 
-const manifest = manifests.rulebooks;
-
 export const Route = createFileRoute("/rulebooks")({
-  validateSearch: manifest.search,
+  validateSearch: rulebooksManifest.search,
   loader: ({ context }) => startRows(context.client, context.source),
   component: function RulebooksRoute(): ReactElement {
     return (
-      <ViewHost manifest={manifest} search={Route.useSearch()} params={{}} />
+      <ViewHost
+        manifest={rulebooksManifest}
+        search={Route.useSearch()}
+        params={{}}
+      />
     );
   },
 });

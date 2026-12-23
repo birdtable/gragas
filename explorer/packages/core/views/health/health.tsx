@@ -23,9 +23,11 @@ import {
   missingFrame,
   noRowsFrame,
   staleBanner,
+  catalogueLanguage,
 } from "../../messages/index.ts";
 import {
   Banner,
+  Live,
   Dash,
   EmptyFrame,
   ErrorFrame,
@@ -41,7 +43,7 @@ import {
 import "../../parts/base.css";
 import "./health.css";
 
-const say = createSay("en");
+const say = createSay(catalogueLanguage);
 const format = createFormatter();
 
 export const states = [
@@ -208,13 +210,16 @@ export function HealthRegion({
       ) : null}
       {region.state === "error" || region.state === "disconnected" ? (
         <ErrorFrame
+          lastTried={region.state === "disconnected" ? region.at : undefined}
           message={say("shell.data.failed", { file: region.file })}
           onRetry={onRetry}
         />
       ) : null}
-      {region.state === "stale" ? (
-        <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
-      ) : null}
+      <Live>
+        {region.state === "stale" ? (
+          <Banner tone="warning">{staleBanner(region.ageMs)}</Banner>
+        ) : null}
+      </Live>
       {region.state === "ready" || region.state === "stale" ? (
         <Content page={region.value} />
       ) : null}

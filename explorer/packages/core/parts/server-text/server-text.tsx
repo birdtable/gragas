@@ -1,5 +1,5 @@
-// The server's own sentence (web.content.11): shown as the bundle wrote it,
-// said to be in the bundle's language and never translated.
+// The server's own sentence (web.content.11): shown as the release wrote it,
+// said to be in the release's language and never translated.
 import { createContext, useContext, type ReactElement } from "react";
 import "../base.css";
 import "./server-text.css";

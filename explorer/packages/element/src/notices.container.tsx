@@ -4,11 +4,12 @@ import {
   rowsQuery,
   viewMarks,
   type DataSource,
+  catalogueLanguage,
 } from "@gragas/core";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
-const say = createMessages("en");
+const say = createMessages(catalogueLanguage);
 
 export function Notices({
   source,

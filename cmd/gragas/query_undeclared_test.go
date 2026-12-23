@@ -214,12 +214,12 @@ func TestAQueryIsNotReadyWhereAManifestWidensThePin(t *testing.T) {
 	}
 }
 
-// TestAQueryInAHookPrintsTheSame: with --hook, a whole run prints byte for
-// byte what it prints without, as text and as a document, and exits 0 where
-// the project declares no tag or no rules are there; a query that is wrong, and
-// a pin whose source is no folder, keep their code.
-// Risk: the agent a hook speaks to is told that all is done, or a line that
-// never works passes at every edit.
+// TestAQueryInAHookPrintsTheSame: with --hook, a whole run exits 0 and prints
+// byte for byte what it prints without, as text and as a document, where the
+// project declares no tag or no rules are there; a query that is wrong, and a
+// pin whose source is no folder, are said in one line in the place of that.
+// Risk: the agent a hook speaks to is told that all is done, or a hook stops a
+// commit.
 func TestAQueryInAHookPrintsTheSame(t *testing.T) {
 	t.Parallel()
 	refusing, warning := undeclaredProject(t, "refuse", noKind), undeclaredProject(t, "warn", noKind)
@@ -232,25 +232,38 @@ func TestAQueryInAHookPrintsTheSame(t *testing.T) {
 	mistyped, nowhere := queryProject(t)
 	writeFiles(t, mistyped, map[string]string{".gragas/pin.json": `{"format":1,"rulebook":"my-rules","source":"bok","tags":["part:go"]}` + "\n"})
 	for name, c := range map[string]struct {
-		run          func(string, ...string) (int, string)
-		folder, sql  string
-		code, hooked int
+		run         func(string, ...string) (int, string)
+		folder, sql string
+		code        int
+		faulty      bool
 	}{
-		"refused for a package":  {refusing, ".", fileRules, 5, 0},
-		"rules not decided":      {warning, ".", fileRules, 0, 0},
-		"no rulebook and no pin": {bare, ".", bookRules, 4, 0},
-		"a source not there":     {nowhere, ".", bookRules, 4, 4},
-		"no such column":         {refusing, ".", "SELECT nosuch FROM rules", 5, 5},
+		"refused for a package":  {refusing, ".", fileRules, 5, false},
+		"rules not decided":      {warning, ".", fileRules, 0, false},
+		"no rulebook and no pin": {bare, ".", bookRules, 4, false},
+		"a source not there":     {nowhere, ".", bookRules, 4, true},
+		"no such column":         {refusing, ".", "SELECT nosuch FROM rules", 5, true},
 	} {
 		for _, form := range [][]string{{"query", c.sql}, {"query", c.sql, "--json"}} {
 			code, plain := c.run(c.folder, form...)
 			hooked, said := c.run(c.folder, append(slices.Clone(form), "--hook")...)
-			if code != c.code || hooked != c.hooked {
-				t.Errorf("%s, %q: exit %d, and %d in a hook, want %d and %d\n%s", name, form, code, hooked, c.code, c.hooked, said)
+			if code != c.code || hooked != 0 {
+				t.Errorf("%s, %q: exit %d, and %d in a hook, want %d and 0\n%s", name, form, code, hooked, c.code, said)
 			}
-			if said != plain {
+			if c.faulty {
+				if line := unbannered(said); strings.Count(line, "\n") != 1 || !strings.HasPrefix(line, "gragas: ") {
+					t.Errorf("%s, %q: a hook is told\n%s\nwant one line", name, form, said)
+				}
+			} else if said != plain {
 				t.Errorf("%s, %q: a hook is told\n%s\nwant\n%s", name, form, said, plain)
 			}
 		}
 	}
+}
+
+// unbannered is said without the version line a run starts with.
+func unbannered(said string) string {
+	if first, rest, ok := strings.Cut(said, "\n"); ok && strings.HasPrefix(first, "gragas  ") {
+		return rest
+	}
+	return said
 }

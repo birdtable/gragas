@@ -2,6 +2,7 @@
 // published, and leaves the published libraries it depends on to the host's
 // bundler. Declarations come from `tsc --emitDeclarationOnly` after it.
 import { defineConfig, type Plugin } from "vite";
+import { buildTarget } from "../../build-target.ts";
 
 const external = [
   "@gragas/contract",
@@ -42,7 +43,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: false,
-    target: "es2022",
+    target: buildTarget,
     // The licences of the libraries this bundle inlines, each with its text
     // (supply.licences.6), from the modules the bundle holds.
     license: { fileName: "NOTICES.md" },

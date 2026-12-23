@@ -16,13 +16,13 @@ func TestApproveOfAHarnessShowsWhereItWritesAndTheLineItWillAskFor(t *testing.T)
 		Name: "fixture", Version: "1.0.0", Digest: dig, GrantsDigest: dig,
 		Harness: &model.PluginHarness{Folder: ".harness/rules", Index: "INDEX.md", FilePattern: &model.PluginFilePattern{Field: "paths", Form: "list"}, Hook: &model.PluginHook{
 			File: ".harness/settings.json", Event: "BeforeEdit", Matcher: "Edit|Write",
-			Argv: []string{"gragas", "query", "{query}", "{file}"},
+			Argv: []string{"gragas", "query", "{query}", "--hook"},
 		}},
 	}}
 	run(t, s, "approve", "fixture")
 	screen := fmt.Sprint(s.ending.Lead)
 	for _, want := range []string{"fixture@1.0.0", string(dig), "none: a harness plugin runs no program", ".harness/rules", "INDEX.md", "the field paths, as a list",
-		"it will ask you to add this line to .harness/settings.json", "BeforeEdit", "Edit|Write", "gragas query {query} {file}"} {
+		"it will ask you to add this line to .harness/settings.json", "BeforeEdit", "Edit|Write", "gragas query {query} --hook"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("the screen lacks %q: %s", want, screen)
 		}

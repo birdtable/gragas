@@ -1,16 +1,14 @@
 // A rule by its id. An id no rule has is the not-found page.
 import { loadRoot, ruleIsMissing, startRows } from "@gragas/core";
+import { ruleManifest } from "@gragas/core/views/rule";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
 
-const manifest = manifests.rule;
-
 export const Route = createFileRoute("/rules/$id")({
-  validateSearch: manifest.search,
+  validateSearch: ruleManifest.search,
   beforeLoad: async ({ params, context }) => {
-    // The bundle holds the history; the rows hold the rest of the rule.
+    // The documents hold the history; the rows hold the rest of the rule.
     await Promise.all([
       loadRoot(context.client, context.source, false),
       startRows(context.client, context.source),
@@ -24,7 +22,7 @@ export const Route = createFileRoute("/rules/$id")({
     const { id } = Route.useParams();
     return (
       <ViewHost
-        manifest={manifest}
+        manifest={ruleManifest}
         search={Route.useSearch()}
         params={{ id }}
       />

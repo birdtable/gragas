@@ -1,6 +1,7 @@
 // Done when: a test fails a string literal sentence in a component, and a key
 // used in code exists (gates.plants.1: each planted violation fails, the clean
 // control passes).
+// Holds part of web.content.1.
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";

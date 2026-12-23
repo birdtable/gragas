@@ -1,3 +1,0 @@
-kind: Added
-body: "In a repository with a `package.json` and no `go.mod` at its root, `gragas check` now names the commands of the pre-push hook that no job it can read in `.github/workflows` runs for every change, each with the reason, ten at most and then how many more. It reads the root's lefthook file, `.husky/pre-push` and `.githooks/pre-push`, and says so where it cannot read one or finds none. It is a not-checked line and never a finding: a command counts only as the hook writes it, so CI may run the same check by another command. To have such a check held, write it in `.gragas/checks.json`, wired to the CI job."
-time: 2026-12-23T00:30:00Z

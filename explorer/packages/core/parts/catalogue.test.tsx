@@ -1,18 +1,15 @@
 // The catalogue test: every part in the registry has a living story
 // in each of its states, every story renders through the harness in both themes,
 // the accessibility engine finds nothing on it against the shrink-only list, and
-// every pointer target on it is at least 24 CSS pixels. A part with a state that
-// has no story fails here, and so does a story no state names.
+// every pointer target on it is at least 24 CSS pixels, 44 in the touch project,
+// where the pointer is coarse. A part with a state that has no story fails here,
+// and so does a story no state names.
+// Holds web.parts.12. Holds part of web.layout.5 and web.parts.14.
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { findings } from "../test/axe.ts";
 import { trapped } from "../test/trapped.ts";
-import {
-  measure,
-  partsIn,
-  targetFloor,
-  targetsBelowFloor,
-} from "../test/measure.ts";
+import { measure, partsIn, targetsBelowFloor } from "../test/measure.ts";
 import { render, themes, type Rendered } from "../test/render.tsx";
 import { catalogue, type StoryModule } from "./catalogue.ts";
 
@@ -110,7 +107,7 @@ for (const part of parts) {
 
     for (const [name, args] of stories) {
       for (const theme of themes) {
-        test(`${name} in ${theme} renders, is clean and has targets of 24 px`, async () => {
+        test(`${name} in ${theme} renders, is clean and has targets at its pointer's floor`, async () => {
           shown = render(createElement(meta.component, args), { theme });
           await shown.settled();
           // The story's part is on the page, and every part on the page is one
@@ -120,9 +117,7 @@ for (const part of parts) {
             expect(parts).toContain(used);
           }
           expect(measure(document.body, part).length).toBeGreaterThan(0);
-          expect(targetsBelowFloor(document.body, targetFloor.fine)).toEqual(
-            [],
-          );
+          expect(targetsBelowFloor(document.body)).toEqual([]);
           let all = await findings("view");
           if (all.includes("aria-hidden-focus (incomplete)")) {
             all = await findings("view", await trapped());
@@ -164,6 +159,18 @@ describe("the target check", () => {
     } finally {
       style.remove();
     }
+  });
+
+  test("judges at the floor of the pointer it sees", () => {
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    shown = render(
+      createElement(
+        "button",
+        { type: "button", style: { width: 30, height: 30, padding: 0 } },
+        "x",
+      ),
+    );
+    expect(targetsBelowFloor(shown.container)).toHaveLength(coarse ? 1 : 0);
   });
 
   test("passes a target that holds its floor", () => {

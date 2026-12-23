@@ -1,6 +1,6 @@
 // The rules view's stories: one per state of a data region, and the
 // phone width, each a set of props the view is drawn with. Sample data is the
-// rows of the fixture bundle the Go side ships.
+// rows of the fixture release the Go side ships.
 import type { Meta, Story } from "../../parts/stories.ts";
 import { RulesView, states, type RulesViewProps } from "./rules-view.tsx";
 import { fixtureRows } from "./rules-view.fixture.ts";
@@ -66,7 +66,12 @@ export const Stale: S = {
 export const Disconnected: S = {
   args: {
     ...base,
-    region: { state: "disconnected", file: "rows.json", retry: true },
+    region: {
+      state: "disconnected",
+      file: "rows.json",
+      at: Date.UTC(2026, 2, 3, 14, 5),
+      retry: true,
+    },
   },
 };
 

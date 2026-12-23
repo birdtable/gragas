@@ -11,6 +11,8 @@ import {
   missingFrame,
   type DataSource,
   rowsFile,
+  readBoot,
+  catalogueLanguage,
 } from "@gragas/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -25,8 +27,10 @@ import {
 } from "react";
 import {
   formatLocation,
+  ownQuery,
   parseLocation,
   presetLocation,
+  searchedAddress,
   type Place,
   type Refusal,
   type Resolved,
@@ -36,7 +40,8 @@ import { views, viewStyles, wideViews } from "./compose.ts";
 import { pageSource } from "./env.ts";
 import ground from "./ground.css?inline";
 
-const say = createMessages("en");
+const say = createMessages(catalogueLanguage);
+const boot = readBoot();
 
 /** The event a host router listens for; its detail is the new location. */
 export const navigateEvent = "gragas-navigate";
@@ -86,21 +91,24 @@ function refusalText(refusal: Refusal): string {
 
 function View({
   place,
+  address,
   full,
   navigate,
 }: Readonly<{
   place: Place;
+  /** The address the place was read from; empty when the presets named it. */
+  address: string;
   full: string | undefined;
   navigate: (to: string) => void;
 }>): ReactElement {
   return (
     <>
       {views[place.view].draw(place.query, place.params, (next) => {
-        navigate(formatLocation(place.path, next));
+        navigate(searchedAddress(address, place, next));
       })}
       {full !== undefined && wideViews.includes(place.view) ? (
         <p>
-          <a href={`${full}#${formatLocation(place.path, place.query)}`}>
+          <a href={`${full}#${formatLocation(place.path, ownQuery(place))}`}>
             {say("element.open-full")}
           </a>
         </p>
@@ -193,26 +201,42 @@ export function Explorer(props: ExplorerProps): ReactElement {
   if (source === null)
     body = (
       <section data-view="data" data-state="missing">
-        <p role="alert">{missingFrame(rowsFile)}</p>
+        <p role="alert" data-error-frame="">
+          {missingFrame(rowsFile)}
+        </p>
       </section>
     );
   else if (!resolved.ok)
     body = (
       <section data-view="error" data-state="refused">
-        <p role="alert">{refusalText(resolved.refusal)}</p>
+        <p role="alert" data-error-frame="">
+          {refusalText(resolved.refusal)}
+        </p>
       </section>
     );
   else
     body = (
       <>
         <Notices source={source} />
-        <View place={resolved.place} full={full} navigate={navigate} />
+        <View
+          place={resolved.place}
+          address={current ?? ""}
+          full={full}
+          navigate={navigate}
+        />
       </>
     );
 
   return (
     <QueryClientProvider client={client}>
-      <div ref={root} data-explorer="" data-part="">
+      {/* The host page may speak another language (web.content.6). */}
+      <div
+        ref={root}
+        data-explorer=""
+        data-part=""
+        lang={boot.lang}
+        dir={boot.dir}
+      >
         {body}
       </div>
     </QueryClientProvider>

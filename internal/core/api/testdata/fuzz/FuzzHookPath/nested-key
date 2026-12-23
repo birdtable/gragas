@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"other\":{\"a\":{\"b\":\"y.go\"}},\"a\":{\"c\":{},\"b\":\"dir/x.go\"}}")

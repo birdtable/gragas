@@ -18,6 +18,8 @@ type filesAsk struct {
 	q     model.QueryAsk
 	files []string
 	names *format.Names
+	// base is what the answer holds beside its rules.
+	base model.QueryAnswer
 }
 
 // ruled answers the rules for the files of in from f. The answer is grouped by
@@ -51,6 +53,10 @@ func ruled(ctx context.Context, assets port.Assets, f loadedFacts, own fs.FS, in
 	if q.Next != nil && names != nil && holdsName(names, q) {
 		o.Next = func(offset int) string { return fmt.Sprintf("the same command with --offset %d", offset) }
 	}
+	o.Short = &rules.Cut
+	if q.Printed != nil {
+		o.Printed = func(text string) string { return printedRules(in, out, *rules, text) }
+	}
 	if q.JSON {
 		rules.Text, err = got.JSON(o)
 	} else {
@@ -63,6 +69,16 @@ func ruled(ctx context.Context, assets port.Assets, f loadedFacts, own fs.FS, in
 	}
 	out.Rules = rules
 	return out, nil
+}
+
+// printedRules is all a hook prints for the rules rendered as text.
+func printedRules(in filesAsk, out model.QueryAnswer, rules model.QueryRules, text string) string {
+	page := in.base
+	page.Findings, page.Undecided, page.Undeclared = slices.Clone(out.Findings), out.Undecided, out.Undeclared
+	page.Nested = slices.Clone(page.Nested)
+	rules.Text, rules.Cut = []byte(text), false
+	page.Rules = &rules
+	return in.q.Printed(maskAnswer(in.names, page))
 }
 
 // maskGrouped hides each listed name of the grouped answer.

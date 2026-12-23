@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -52,7 +53,7 @@ func TestARuleFileIsAttachedByEveryPathTagOfItsScope(t *testing.T) {
 		"main.go":               "package main\n",
 		"main_test.go":          "package main\n",
 	})
-	p := shutWorld(t)
+	p := testWorld(t, nil, config.Config{})
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go", "main_test.go"}}
 	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
 	if err != nil {
@@ -137,7 +138,7 @@ func TestARuleFileLeavesOutARuleAToolHoldsAndARuleOutsideTheProjectsTags(t *test
 				"go.mod":                "module example.com/a\n\ngo 1.27\n",
 				"main.go":               "package main\n",
 			})
-			p := shutWorld(t)
+			p := testWorld(t, nil, config.Config{})
 			p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
 			rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
 			if err != nil {

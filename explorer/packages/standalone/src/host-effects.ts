@@ -1,7 +1,7 @@
 // The page's effects on the window that hosts it, in one module
 // (web.structure.1): the only postMessage call in the explorer. Posting is
 // one-way. The page posts its height, and a ready message when the host has
-// declared its origin, and nothing else: no bundle content ever leaves in a
+// declared its origin, and nothing else: no release content ever leaves in a
 // message. It listens to no message (S38).
 import { declaredOrigin } from "@gragas/core";
 

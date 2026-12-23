@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-22
+as-of: 2026-12-23
 ---
 
 # The lines init prints
@@ -15,6 +15,22 @@ as-of: 2026-12-22
 | one step of your CI | `gragas check` |
 | AGENTS.md | a line that points the agent at `gragas status` and `gragas explain <path>` |
 | `.gitignore` | `.gragas/state.json` |
+
+To have a commit print the rules of the files it holds, add this line to the pre-commit hook too, above the line that runs `gragas check`, so that check's result is the hook's. It ends 0 whatever it finds, so it never stops a commit (a machine without gragas gets the shell's own error), and over the size guard it prints the first part and the command for the next.
+
+```sh
+git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR | gragas query rules-for-files --files-from - --hook
+```
+
+An agent harness with a before-edit hook can ask for a file's rules before the file is written. `gragas init --agents <plugin>` opts a pinned project in to the harness, and prints the settings file the hook goes in, the event, and the line to run. No hook is written for you. Everybody who works in this project needs the gragas that printed this line, or a later one: an older one ends it with an error, and a harness may then refuse the edit. The line has this form, with the harness's own key:
+
+```sh
+gragas query rules-for-files --file-at <key> --hook
+```
+
+`--file-at` takes the file's path from the harness's event on standard input. For a harness that reads a JSON document back, the line also has `--answer-at <key>`, and `--answer-with <key>=<word>` for a constant beside the answer. A file no rule covers prints nothing. A file that is not there yet is answered by its path, and a line says so.
+
+A hook from an older init may run `guard staged` of gragas. gragas has no guard command, so that line fails: take it out. `gragas init` names the file and the line number of each it finds.
 
 For a tool that has an adapter on this machine, `gragas init` also prints the line that takes the preset into the tool's config, and the line that installs the tool.
 

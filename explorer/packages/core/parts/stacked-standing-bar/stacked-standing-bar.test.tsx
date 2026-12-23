@@ -1,5 +1,6 @@
 // Segments are drawn in proportion, and the legend says every standing in words
 // and symbols with its count, so the bar is never the only account of it.
+import { standings } from "@gragas/tokens";
 import { afterEach, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";
 import { StackedStandingBar } from "./stacked-standing-bar.tsx";
@@ -13,6 +14,7 @@ afterEach(() => {
 test("draws each segment in proportion to its count", () => {
   shown = render(
     <StackedStandingBar
+      standings={standings}
       segments={[
         { standing: "enforced", count: 3 },
         { standing: "planned", count: 1 },
@@ -28,6 +30,7 @@ test("draws each segment in proportion to its count", () => {
 test("the legend has a word, a symbol and a count for every standing", () => {
   shown = render(
     <StackedStandingBar
+      standings={standings}
       segments={[
         { standing: "enforced", count: 3 },
         { standing: "planned", count: 0 },

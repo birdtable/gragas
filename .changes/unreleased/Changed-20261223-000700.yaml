@@ -1,3 +1,0 @@
-kind: Changed
-body: A name on the private names list that stands in the pin, the lock, or the checks, waivers, baselines or state file of a project is hidden when `gragas check` refuses the file and quotes it. A login that a refusal of the pin quotes, or that stands as the name of a member of the lock, is not shown.
-time: 2026-12-23T00:07:00.000000000Z

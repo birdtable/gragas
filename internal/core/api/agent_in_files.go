@@ -57,7 +57,7 @@ type agentSource struct {
 // agentsFrom plans the files of each harness of src.
 func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFiles, err error) {
 	root, lock := src.root, src.lock
-	facts, err := loadFacts(ctx, p, factsFrom{namesFile: src.namesFile, start: src.start}, src.names, src.tables, nil)
+	facts, err := loadFacts(ctx, p, factsFrom{namesFile: src.namesFile, start: src.start}, src.names, src.tables, namedFiles{})
 	if err != nil {
 		return out, storeNotReady(err)
 	}
@@ -141,10 +141,8 @@ func agentsInPlan(open []harnessHere, targets []model.Target, files agentFiles, 
 	names, plugins := make([]string, len(open)), make([]string, len(open))
 	for i, h := range open {
 		names[i], plugins[i] = h.entry.Name+" "+h.entry.Version, h.entry.Name
-		if hook := h.spec.Hook; hook != nil {
-			lines = append(lines, "the before-edit hook in "+hook.File+" is not set up: this gragas cannot print its line yet")
-		}
 	}
+	lines = append(lines, hookLines(open, line)...)
 	lines = append(lines, keptLines(files, line, plugins...)...)
 	if len(lines) > 0 {
 		pl.Sections = []model.Section{{Title: "what changes for " + strings.Join(names, ", "), Lines: lines}}

@@ -67,8 +67,8 @@ func TestAQueryOfFilesAloneAnswersTheirRules(t *testing.T) {
 	}
 	got := read("--file", "a/main.go", "--file", "c/serve.go", "--file", "a/none.go")
 	want := []string{"(no scope) go.a.2", "command go.a.3", "command-or-library go.a.1"}
-	if !slices.Equal(got.ids(), want) || got.Rules.NotShown != 1 || !slices.Equal(got.Rules.NotUnderstood, []string{"a/none.go"}) {
-		t.Errorf("in force: %q, %d not shown, not understood %q; want %q, 1 and a/none.go", got.ids(), got.Rules.NotShown, got.Rules.NotUnderstood, want)
+	if !slices.Equal(got.ids(), want) || got.Rules.NotShown != 1 || len(got.Rules.NotUnderstood) != 0 {
+		t.Errorf("in force: %q, %d not shown, not understood %q; want %q, 1 and none: a file not there yet is judged by its path", got.ids(), got.Rules.NotShown, got.Rules.NotUnderstood, want)
 	}
 	all := read("--file", "a/main.go", "--all")
 	want = []string{"(no scope) go.a.2", "command go.a.3", "command-or-library go.a.1", "proposed:(no scope) go.a.4"}

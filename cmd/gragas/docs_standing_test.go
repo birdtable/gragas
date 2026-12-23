@@ -71,7 +71,7 @@ func TestTheDocsPagesSayTheStandingStatusSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(closing(t, rb))
-	profile, bad, err := coreapi.LoadDocsProfile(t.Context(), world(t, nil, config.Config{}), rb, "docusaurus", "", "")
+	profile, bad, err := coreapi.LoadDocsProfile(t.Context(), testWorld(t, nil, config.Config{}), rb, "docusaurus", "", "")
 	if err != nil || len(bad) != 0 {
 		t.Fatal(bad, err)
 	}

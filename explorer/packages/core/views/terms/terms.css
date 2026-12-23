@@ -62,3 +62,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+[data-view="terms"] code {
+  font-family: var(--gr-font-mono);
+}

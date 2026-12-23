@@ -36,7 +36,7 @@ describe("the fixture documents", () => {
     expect(changelog.status).toBe("ok");
     if (changelog.status !== "ok") return;
     expect(changelog.contract).toBe(CONTRACT_VERSION);
-    // the engine's bundle holds the rule map; the package reads it from there
+    // the release's bundle.json holds the rule map; the package reads it from there
     const maps = fixture("bundle")["rule_map"];
     if (!Array.isArray(maps)) throw new Error("no rule map");
     expect(maps.length).toBeGreaterThan(0);

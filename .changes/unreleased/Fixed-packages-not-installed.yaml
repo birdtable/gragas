@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-  Where a tool loads packages and none are installed at the config's folder or any
-  folder above it, `gragas check`, `gragas findings` and `gragas plugin record` now
-  say the packages are not installed, naming the folder looked at first.
-time: 2026-12-23T00:50:00.00000Z

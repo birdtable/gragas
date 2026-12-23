@@ -26,6 +26,7 @@
   align-items: center;
   justify-content: center;
   padding: 0;
+  font: inherit;
   color: var(--gr-text-action);
   background: transparent;
   border: 0;

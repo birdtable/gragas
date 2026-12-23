@@ -157,7 +157,12 @@ type session struct {
 	// words (session.line), which it says once.
 	saidWhy bool
 	fault   string
-	died    string
+	// quiet: an ending that is not done is said on standard error alone, as
+	// a hook asks for
+	quiet bool
+	// hooked: the run is a query with --hook, which ends 0
+	hooked bool
+	died   string
 	// faultNext is the line to type that fault says, "" when it says none.
 	faultNext string
 	// finished is whether the run record is closed and the lock released.
@@ -242,9 +247,16 @@ func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (c
 	ctx, s.stop = context.WithCancel(ctx)
 	defer s.stop()
 	var tree *cobra.Command
+	// a hook's run ends 0, however it ends
+	defer func() {
+		if s.hooked {
+			code = exit.Done
+		}
+	}()
 	defer s.caught(ctx, &tree, args, func(c int) { code = c })
 	tree = s.newRoot(ctx)
 	built(tree)
+	s.hooked = inHook(tree, args)
 	tree.SetArgs(args)
 	tree.SetOut(p.Stdout)
 	if s.json && s.sarif {
@@ -270,7 +282,7 @@ func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (c
 		<-s.heard // the stop line is said before the run closes, never after
 	}
 	code = exitFor(err)
-	if s.json && !s.printed {
+	if s.json && !s.printed && !s.quiet {
 		s.answer(result(s, tree, args, err, code))
 	}
 	s.finish(ctx, code)
@@ -330,8 +342,14 @@ func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.
 	// The trace names no value; the panic's own text comes first, as Go's does, and it is
 	// said line by line: a side-by-side job's panic carries its stack in it.
 	said := panicSaid(v)
-	lines := strings.Split("panic: "+said, "\n")
-	s.sayAside(append(lines, strings.Split(strings.TrimRight(string(trace), "\n"), "\n")...))
+	// in a hook one line says it, with nothing of the panic's own text, which
+	// could hold a value of the event
+	if s.hooked {
+		s.quiet, said = true, "a fault of its own"
+	} else {
+		lines := strings.Split("panic: "+said, "\n")
+		s.sayAside(append(lines, strings.Split(strings.TrimRight(string(trace), "\n"), "\n")...))
+	}
 	what := fmt.Sprintf("`%s` hit a bug and stopped: %s", name, strings.TrimSpace(strings.SplitN(said, "\n", 2)[0]))
 	if id := s.rec.id(); id != "" {
 		what += ", run " + id
@@ -340,7 +358,7 @@ func (s *session) crashed(ctx context.Context, v any, trace []byte, tree *cobra.
 	// when the ending gives none.
 	s.fault, s.died, end.what, end.said = what, what, what, name
 	code := s.end(end)
-	if s.json && !s.printed && tree != nil {
+	if s.json && !s.printed && !s.quiet && tree != nil {
 		s.answer(result(s, tree, args, nil, code))
 	}
 	s.finish(ctx, code)
@@ -479,7 +497,7 @@ func wantsBanner(tree *cobra.Command, args []string) bool {
 	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
 		return false
 	}
-	if wantsJSON(args) || wantsSARIF(args) || wantsField(args) {
+	if wantsJSON(args) || wantsSARIF(args) || wantsField(args) || readsEvent(args) {
 		return false
 	}
 	if wantsHelp(tree, args) {

@@ -3,6 +3,8 @@
 // zone is the product's, UTC unless the page's boot data says another.
 export const locales = ["en-GB", "en-US"] as const;
 export type Locale = (typeof locales)[number];
+/** The one place the product's locale is written (web.content.6). */
+export const defaultLocale: Locale = "en-GB";
 
 export interface Boot {
   readonly locale: Locale;
@@ -21,8 +23,8 @@ const isLocale = (value: string): value is Locale =>
   locales.some((l) => l === value);
 
 export function readBoot(input: BootInput = {}): Boot {
-  const wanted = input.locale ?? "en-GB";
-  const locale: Locale = isLocale(wanted) ? wanted : "en-GB";
+  const wanted = input.locale ?? defaultLocale;
+  const locale: Locale = isLocale(wanted) ? wanted : defaultLocale;
   const timeZone = input.timeZone ?? "UTC";
   try {
     new Intl.DateTimeFormat("en", { timeZone });

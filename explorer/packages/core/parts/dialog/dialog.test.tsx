@@ -1,5 +1,6 @@
 // The dialog's contract: focus goes in, stays in, comes back on close, and
 // Escape closes only the dialog on top.
+// Holds part of web.accessibility.11.
 import { userEvent } from "vitest/browser";
 import { afterEach, expect, test } from "vitest";
 import { render, type Rendered } from "../../test/render.tsx";

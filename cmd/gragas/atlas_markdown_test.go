@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -202,12 +201,7 @@ func markdownPages(t *testing.T) map[string]string {
 	if code, said := run("validate", "--apply"); code != 0 {
 		t.Fatalf("validate: exit %d\n%s", code, said)
 	}
-	w := world(t, nil, cfg)
-	t.Cleanup(func() {
-		if err := w.Store.(io.Closer).Close(); err != nil {
-			t.Errorf("close the store: %v", err)
-		}
-	})
+	w := testWorld(t, nil, cfg)
 	root, err := w.Tree.(*hostfs.Tree).Open(dir)
 	if err != nil {
 		t.Fatal(err)

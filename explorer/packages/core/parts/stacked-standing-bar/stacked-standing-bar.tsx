@@ -2,10 +2,13 @@
 // as a legend. The bar is only the picture; the legend (each standing's symbol,
 // word and count) is what says it, so nothing is told by colour or length alone.
 import type { ReactElement } from "react";
-import { standings } from "@gragas/tokens";
 import { Count } from "../count/count.tsx";
 import { say } from "../say.ts";
-import { StatusMark, type Standing } from "../status-mark/status-mark.tsx";
+import {
+  StatusMark,
+  type Standing,
+  type Standings,
+} from "../status-mark/status-mark.tsx";
 import "../base.css";
 import "./stacked-standing-bar.css";
 
@@ -15,14 +18,15 @@ export type Segment = Readonly<{ standing: Standing; count: number }>;
 
 export type StackedStandingBarProps = Readonly<{
   segments: readonly Segment[];
+  standings: Standings;
 }>;
-
-const roleOf = (standing: Standing): string =>
-  standings.find((s) => s.standing === standing)?.role ?? "grey";
 
 export function StackedStandingBar({
   segments,
+  standings,
 }: StackedStandingBarProps): ReactElement {
+  const roleOf = (standing: Standing): string =>
+    standings.find((s) => s.standing === standing)?.role ?? "grey";
   const shown = segments.filter((s) => s.count > 0);
   const total = shown.reduce((sum, s) => sum + s.count, 0);
   return (
@@ -60,7 +64,7 @@ export function StackedStandingBar({
       <ul className="gr-bar-legend">
         {segments.map((segment) => (
           <li key={segment.standing}>
-            <StatusMark standing={segment.standing} />{" "}
+            <StatusMark standing={segment.standing} standings={standings} />{" "}
             <Count value={segment.count} />
           </li>
         ))}

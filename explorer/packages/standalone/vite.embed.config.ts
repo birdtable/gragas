@@ -3,16 +3,18 @@
 // is the page and its module scripts; the gate lists that output's modules
 // and refuses one that holds the here view (test/iframe-modules.test.ts).
 import { defineConfig } from "vite";
+import { buildTarget } from "../../build-target.ts";
 import { embedComposition, embedPage } from "./embed-plugin.ts";
+import { productTitle } from "./page-plugin.ts";
 import { noticesFile } from "./notices-file.ts";
 
 export default defineConfig({
-  plugins: [embedComposition(), embedPage(), noticesFile()],
+  plugins: [productTitle(), embedComposition(), embedPage(), noticesFile()],
   base: "./",
   build: {
     outDir: "dist-embed",
     emptyOutDir: true,
-    target: "es2022",
+    target: buildTarget,
     cssCodeSplit: false,
     assetsInlineLimit: 0,
     modulePreload: false,

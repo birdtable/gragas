@@ -202,9 +202,19 @@ func TestAUsageErrorRepeatsNoAddress(t *testing.T) {
 // TestAnAnswerHidesTheAddressTyped: a command that only reads, given an
 // address with a login where it takes a name, a path or a kind, says in its
 // text and its document that it is not shown, and any other word as typed.
+// query says a sentence of its own for such a word, which quotes nothing, and
+// never repeats what --files-from was given.
 // Planted failure: the word printed as it came.
 func TestAnAnswerHidesTheAddressTyped(t *testing.T) {
 	t.Parallel()
+	// what query says instead of "(not shown"
+	quotesNothing := map[string]string{
+		"a param, no equals":     "a word given has no equals sign",
+		"a param, not a name":    "a word given is not a name",
+		"a param, an early sign": "a word given is not a name",
+		"a path":                 "a path given holds an address",
+		"the paths' source":      "--files-from takes - alone",
+	}
 	for name, args := range map[string][]string{
 		"a table":                {"schema", "%"},
 		"a param, no equals":     {"query", "SELECT 1", "--param", "%"},
@@ -219,6 +229,9 @@ func TestAnAnswerHidesTheAddressTyped(t *testing.T) {
 			for typed, want := range map[string]string{typedLogin: "(not shown", "no-such": "no-such"} {
 				if typed != typedLogin && strings.HasPrefix(name, "a param, an") {
 					continue // the row holds its own address
+				}
+				if said, ok := quotesNothing[name]; ok && (typed == typedLogin || name == "the paths' source") {
+					want = said
 				}
 				run := slices.Concat(args, form)
 				for i := range run {

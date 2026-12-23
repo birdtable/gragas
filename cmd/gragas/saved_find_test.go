@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"slices"
 	"testing"
 
@@ -70,12 +69,7 @@ func TestFindAnswersTheFiveRulesHereThatMatchTheWordsBest(t *testing.T) {
 	})
 	// The Tree is closed before dir is removed: Windows refuses to remove a
 	// folder that is held open.
-	p := worldOver(newTree(t), nil, config.Config{})
-	t.Cleanup(func() {
-		if err := p.Store.(io.Closer).Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	p := testWorldOver(t, newTree(t), nil, config.Config{})
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
 	book := findBook()
 	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)

@@ -1,8 +1,0 @@
-kind: Added
-body: >-
-  In a pinned project, `gragas init --agents <plugin>` writes the agent index and the rule files of a
-  harness plugin and lists them in `.gragas/lock.json`, which is then of format 2; `--no-agents
-  <plugin>` removes them, `upgrade` brings them up to the release and `check` reports one that is
-  edited, gone or out of date. gragas 0.2.2 reads such a lock and writes nothing over it; older ones
-  do not read it.
-time: 2026-12-22T22:45:00Z

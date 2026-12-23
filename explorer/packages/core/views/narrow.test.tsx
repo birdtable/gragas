@@ -9,6 +9,7 @@
 import { createElement, type ReactElement } from "react";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { sizes, widthsOf } from "../test/matrix.ts";
 import { render, themes, type Rendered } from "../test/render.tsx";
 import type { DataState } from "../data/index.ts";
 import type { Meta, Story } from "../parts/stories.ts";
@@ -64,7 +65,7 @@ function regions<T>(value: T): readonly (readonly [string, DataState<T>])[] {
         retry: true,
       },
     ],
-    ["Disconnected", { state: "disconnected", file, retry: true }],
+    ["Disconnected", { state: "disconnected", file, at: 0, retry: true }],
   ];
 }
 
@@ -219,7 +220,7 @@ async function check(
 
 describe("the overflow check", () => {
   test("fails a row wider than the viewport, and passes one that wraps", async () => {
-    await page.viewport(320, 800);
+    await page.viewport(sizes.reflow, 800);
     const wide = document.createElement("p");
     wide.dataset["part"] = "plant";
     wide.style.width = "400px";
@@ -239,7 +240,7 @@ describe("the overflow check", () => {
   });
 });
 
-for (const width of [320, 390]) {
+for (const width of widthsOf("narrow")) {
   for (const theme of themes) {
     describe(`at ${String(width)} pixels in ${theme}`, () => {
       for (const [view, cases] of views) {
@@ -255,7 +256,7 @@ for (const theme of themes) {
   describe(`long text at 320 pixels in ${theme}`, () => {
     for (const [view, cases] of longCases) {
       test(`${view}: every state holds the long text within the width`, async () => {
-        expect(await check(cases, theme, 320)).toEqual([]);
+        expect(await check(cases, theme, sizes.reflow)).toEqual([]);
       });
     }
   });

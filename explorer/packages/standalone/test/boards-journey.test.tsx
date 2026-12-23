@@ -7,7 +7,10 @@
 // at a width is not drawn there. Counts follow the fixture, not the layout, and
 // are named here rather than held. Where the code is not yet on the board, the
 // kind of each difference is named in gaps and held as it is: a gap closed or a
-// new one opened fails the check until the list says so.
+// new one opened fails the check until the list says so. Every view of the seed
+// is held to the frame; a view that draws no part under the board's name has no
+// number of its own to hold.
+// Holds part of web.parts.17.
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import { documentBlocks, type DataSource } from "@gragas/core";
 import { load } from "js-yaml";
@@ -72,6 +75,14 @@ const views = [
     hash: "#/relations/rule/go.errors.1",
     ready: "relations-list",
   },
+  { view: "rule", hash: "#/rules/go.errors.1", ready: "rule-statement" },
+  { view: "standing", hash: "#/standing", ready: "stacked-standing-bar" },
+  { view: "terms", hash: "#/terms", ready: "terms-term" },
+  { view: "tools", hash: "#/tools", ready: "stacked-standing-bar" },
+  { view: "coverage", hash: "#/coverage", ready: "coverage-tool" },
+  { view: "health", hash: "#/health", ready: "health-tile" },
+  { view: "attention", hash: "#/attention", ready: "attention-counts" },
+  { view: "here", hash: "#/here", ready: "here-source" },
 ] as const;
 
 /** The parts of the board each view draws under the same name in the code. */
@@ -95,6 +106,7 @@ const matched: Readonly<Record<string, readonly string[]>> = {
     "relations-graph",
     "relations-node",
   ],
+  here: ["here-source", "here-open"],
 };
 
 type Frame = Readonly<{ gutter: number; row: number; control: number }>;
@@ -189,6 +201,12 @@ const round = (n: number): string => String(Math.round(n));
 /** A difference with its numbers taken out: which part is off and how, not by how much. */
 const kindOf = (line: string): string => line.replace(/\d+/g, "#");
 
+/** A button lower than the frame's control. */
+const lowControl = "button: height #, a control's is at least #";
+/** The named parts that reach into the frame's gutter. */
+const past = (...names: string[]): string[] =>
+  names.map((name) => `${name}: spans # to #, the gutter is #`);
+
 /**
  * The kinds of difference the code still has from the boards, as the landing
  * run measured them in both engines: the shell's gutter is 16 at every width
@@ -197,7 +215,8 @@ const kindOf = (line: string): string => line.replace(/\d+/g, "#");
  * relations list) span the page, and the relations graph is drawn at phone
  * width with nodes sized to their text. The rulebooks page's import hash is
  * not on the boards: it came after them, and at 1440 it wraps to the import's
- * left edge, inside the shell's 16, not the board's 40.
+ * left edge, inside the shell's 16, not the board's 40. The views from rule on
+ * were measured in Chromium alone when they were added.
  */
 const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
   phone: {
@@ -216,6 +235,14 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "relations-row: height #, a row's is at least #",
       "relations-row: min-height #, the board's #",
     ],
+    rule: [],
+    standing: [lowControl],
+    terms: [lowControl],
+    tools: [lowControl],
+    coverage: [],
+    health: [],
+    attention: [],
+    here: ["here-open: height #, the board's #"],
   },
   tablet: {
     rules: [
@@ -261,6 +288,87 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "relations-row: height #, a row's is at least #",
       "relations-row: min-height #, the board's #",
       "relations-row: spans # to #, the gutter is #",
+    ],
+    rule: [
+      ...past(
+        "link",
+        "rule",
+        "rule-anatomy",
+        "rule-binding",
+        "rule-bindings",
+        "rule-decision",
+        "rule-decisions",
+        "rule-history",
+        "rule-relations",
+        "rule-source",
+        "rule-sources",
+        "rule-statement",
+        "rule-step",
+        "rule-term",
+        "rule-terms",
+        "server-text",
+      ),
+    ],
+    standing: [
+      lowControl,
+      ...past(
+        "filter-bar",
+        "filter-sheet",
+        "stacked-standing-bar",
+        "status-mark",
+        "tile",
+      ),
+    ],
+    terms: [lowControl, ...past("terms-counts", "terms-term")],
+    tools: [
+      lowControl,
+      ...past("filter-bar", "filter-sheet", "list-table", "tile"),
+    ],
+    coverage: [
+      lowControl,
+      ...past(
+        "coverage-part",
+        "coverage-ratio",
+        "coverage-ratios",
+        "coverage-switch",
+        "coverage-tool",
+        "coverage-upstream",
+        "link",
+        "stacked-standing-bar",
+        "status-mark",
+      ),
+    ],
+    health: [
+      ...past("dash", "health-changes", "health-set", "health-tile", "tile"),
+    ],
+    attention: [
+      ...past(
+        "attention-conflict",
+        "attention-counts",
+        "attention-filter",
+        "attention-further",
+        "attention-group",
+        "attention-item",
+        "attention-override-rate",
+        "attention-today",
+        "link",
+        "server-text",
+      ),
+    ],
+    here: [
+      "here-open: height #, the board's #",
+      "here-source: width #, the board's #",
+      ...past(
+        "here-counts",
+        "here-entries",
+        "here-open",
+        "here-rule",
+        "here-rules",
+        "here-source",
+        "here-waiver",
+        "here-waivers",
+        "status-mark",
+      ),
     ],
   },
   desktop: {
@@ -315,6 +423,101 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "relations-row: height #, a row's is at least #",
       "relations-row: min-height #, the board's #",
       "relations-row: spans # to #, the gutter is #",
+    ],
+    rule: [
+      ...past(
+        "link",
+        "rule",
+        "rule-anatomy",
+        "rule-binding",
+        "rule-bindings",
+        "rule-decision",
+        "rule-decisions",
+        "rule-history",
+        "rule-id",
+        "rule-relations",
+        "rule-source",
+        "rule-sources",
+        "rule-statement",
+        "rule-step",
+        "rule-term",
+        "rule-terms",
+        "server-text",
+      ),
+    ],
+    standing: [
+      lowControl,
+      ...past(
+        "count",
+        "filter-bar",
+        "filter-sheet",
+        "stacked-standing-bar",
+        "status-mark",
+        "tile",
+      ),
+    ],
+    terms: [
+      lowControl,
+      ...past("terms-counts", "terms-definition", "terms-term"),
+    ],
+    tools: [
+      lowControl,
+      ...past(
+        "count",
+        "filter-bar",
+        "filter-sheet",
+        "list-table",
+        "stacked-standing-bar",
+        "tile",
+      ),
+    ],
+    coverage: [
+      lowControl,
+      ...past(
+        "coverage-part",
+        "coverage-ratio",
+        "coverage-ratios",
+        "coverage-switch",
+        "coverage-tool",
+        "coverage-upstream",
+        "link",
+        "stacked-standing-bar",
+        "status-mark",
+      ),
+    ],
+    health: [
+      ...past("dash", "health-changes", "health-set", "health-tile", "tile"),
+    ],
+    attention: [
+      ...past(
+        "attention-conflict",
+        "attention-counts",
+        "attention-date",
+        "attention-filter",
+        "attention-further",
+        "attention-group",
+        "attention-item",
+        "attention-override-rate",
+        "attention-owner",
+        "attention-today",
+        "link",
+        "server-text",
+      ),
+    ],
+    here: [
+      "here-open: height #, the board's #",
+      "here-source: width #, the board's #",
+      ...past(
+        "here-counts",
+        "here-entries",
+        "here-open",
+        "here-rule",
+        "here-rules",
+        "here-source",
+        "here-waiver",
+        "here-waivers",
+        "status-mark",
+      ),
     ],
   },
 };

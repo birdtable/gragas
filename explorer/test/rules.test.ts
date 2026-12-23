@@ -174,12 +174,13 @@ const rulebook: Book = new Map(
     .filter(([id]) => /^(web|react|ts)\./.test(id)),
 );
 
+const eslint = new ESLint({ cwd: explorer });
 let lintRules = new Set<string>();
 beforeAll(async () => {
   // The rules on for a view's module: the widest set the explorer lints with.
-  const config: unknown = await new ESLint({
-    cwd: explorer,
-  }).calculateConfigForFile("packages/core/views/rules/rules.tsx");
+  const config: unknown = await eslint.calculateConfigForFile(
+    "packages/core/views/rules/rules.tsx",
+  );
   const rules = z
     .object({ rules: z.record(z.string(), z.unknown()) })
     .parse(config).rules;
@@ -200,6 +201,106 @@ const fromTree: Tree = {
     lintRules.has(rule) ||
     [...lintRules].some((on) => on.startsWith(`${rule}/`)),
 };
+
+// web.parts.3: every web rule is a lint rule, a test or a stated reason. This
+// file is the list; above, a row has one of a check, a task or a reason. Here a
+// task says why in a comment, and a check's file names the row it holds. Both
+// lists of what does not yet are exact, so they only shrink.
+const unexplained = (text: string): string[] =>
+  text
+    .split(/^ {2}- id: /m)
+    .slice(1)
+    .filter(
+      (row) =>
+        row.startsWith("web.") &&
+        /^ {4}task:/m.test(row) &&
+        !/^ {4}#/m.test(row),
+    )
+    .map((row) => row.slice(0, row.indexOf("\n")));
+
+const unnamed = (list: Rules, read: (file: string) => string): string[] =>
+  list.rules.flatMap(({ id, check }) => {
+    if (!id.startsWith("web.") || check === undefined) return [];
+    if (check.startsWith("eslint:")) return [];
+    const named = new RegExp(`${id.replaceAll(".", "[.]")}(?![0-9])`);
+    return named.test(read(check)) ? [] : [`${id}: ${check}`];
+  });
+
+/** Rows whose file says it holds them whole where the row names an open
+ * demand, or in part where the row names none. */
+const atOdds = (yaml: string, read: (file: string) => string): string[] =>
+  yaml.split(/\n(?= {2}- id: )/).flatMap((block) => {
+    const id = /- id: (web\.\S+)/.exec(block)?.[1];
+    const check = /^ {4}check: ([^\s"]+)$/m.exec(block)?.[1];
+    if (id === undefined || check === undefined) return [];
+    if (check.startsWith("eslint:")) return [];
+    const text = read(check).replaceAll(/\n\s*(?:\/\/|#) ?/g, " ");
+    const holds =
+      /Holds (part of )?(web\.[a-z]+\.\d+(?:(?:, | and )web\.[a-z]+\.\d+)*)\./g;
+    return [...text.matchAll(holds)]
+      .filter(([, , ids]) =>
+        String(ids)
+          .split(/, | and /)
+          .includes(id),
+      )
+      .filter(([, part]) => (part !== undefined) !== /Not held:/.test(block))
+      .map(() => id);
+  });
+
+describe("every web rule is checked or says why not (web.parts.3)", () => {
+  it("says part where the row names what nothing holds", () => {
+    expect(
+      atOdds(readFileSync(`${explorer}rules.yaml`, "utf8"), (file) =>
+        readFileSync(`${repo}${file}`, "utf8"),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["// Holds web.a.1.", "    # Not held: the rest.\n"],
+    ["// Holds part of\n// web.a.1.", ""],
+  ])("fails %j against its row", (file, reason) => {
+    const row = `  - id: web.a.1\n${reason}    check: a.test.ts\n`;
+    expect(atOdds(row, () => file)).toEqual(["web.a.1"]);
+  });
+
+  it("has a reason in each task row", () => {
+    expect(unexplained(readFileSync(`${explorer}rules.yaml`, "utf8"))).toEqual(
+      [],
+    );
+  });
+
+  it("names the row in each check's file", () => {
+    expect(
+      unnamed(listed, (file) => readFileSync(`${repo}${file}`, "utf8")),
+    ).toEqual([]);
+  });
+
+  it("fails a task with no reason", () => {
+    const plant = `rules:
+  - id: web.a.1
+    status: proposed
+    # Why.
+    task: on the private tracker
+  - id: web.a.2
+    status: proposed
+    task: on the private tracker
+`;
+    expect(unexplained(plant)).toEqual(["web.a.2"]);
+  });
+
+  it("fails a check whose file names another row", () => {
+    const row = {
+      id: "web.a.1",
+      status: "proposed",
+      check: "a.test.ts",
+    } as const;
+    expect(unnamed({ rules: [row] }, () => "// web.a.12")).toEqual([
+      "web.a.1: a.test.ts",
+    ]);
+    expect(unnamed({ rules: [row] }, () => "// web.a.1: holds")).toEqual([]);
+  });
+});
 
 describe("explorer/rules.yaml", () => {
   it("holds to the rulebook and the tree: every rule once, its status, one kind a row, every check there", () => {

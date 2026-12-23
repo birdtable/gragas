@@ -113,7 +113,7 @@ describe("the here view's selectors", () => {
     expect(section?.label).toMatch(/^sha256:/);
   });
 
-  test("mark the rows a report from another release holds that the bundle lacks", () => {
+  test("mark the rows a report from another release holds that this release lacks", () => {
     const report = weakened();
     const rules = new Set(report.sections[0]?.per_rule.map((r) => r.rule));
     rules.delete("go.errors.1");

@@ -81,8 +81,31 @@ func seedPlugin(j *journalProcess, manifest, module []byte) model.Digest {
 // harnessManifest is the manifest of the harness plugin helper over module.
 func harnessManifest(module []byte) []byte {
 	return []byte(`{"contract":3,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",` +
-		`"hook":{"argv":["gragas","query","{query}","--file","{file}","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},` +
+		`"hook":{"argv":["gragas","query","{query}","--file-at","tool_input.file_path","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},` +
 		`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
+}
+
+// seedAgentAssets gives w what an opt-in reads of the binary: the shipped
+// queries and the contract's schemas.
+func seedAgentAssets(t *testing.T, w *porttest.World) {
+	t.Helper()
+	assets := map[string]string{}
+	queries, err := os.ReadDir("../../host/assets/queries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range queries {
+		assets["queries/"+q.Name()] = readFile(t, path.Join("../../host/assets/queries", q.Name()))
+	}
+	const schemas = "../../host/assets/contract/schema/v2"
+	entries, err := os.ReadDir(schemas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
+	}
+	w.SeedAssets(assets)
 }
 
 // withHarness is a pinned project whose lock names the harness plugin helper,
@@ -114,23 +137,7 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	w := j.sc.out
 	sum := seedPlugin(j, manifest, module)
 	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
-	assets := map[string]string{}
-	queries, err := os.ReadDir("../../host/assets/queries")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range queries {
-		assets["queries/"+q.Name()] = readFile(t, path.Join("../../host/assets/queries", q.Name()))
-	}
-	const schemas = "../../host/assets/contract/schema/v2"
-	entries, err := os.ReadDir(schemas)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
-	}
-	w.SeedAssets(assets)
+	seedAgentAssets(t, w)
 	w.SeedStore(agentStore(t))
 	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + digest.Prefixed(module) +
 		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0"}` + "\n"
@@ -179,6 +186,39 @@ func TestInitOptsAPinnedProjectIn(t *testing.T) {
 	}
 }
 
+// TestInitPrintsTheCommitLineAndTheBeforeEditLine: a person sets a project up
+// with its own init, which says the commit line, and then opts a harness in,
+// which says the before-edit line. --agents goes with no other answer, so it
+// takes both runs.
+// Risk: a person set up by init who is never told one of the lines.
+func TestInitPrintsTheCommitLineAndTheBeforeEditLine(t *testing.T) {
+	t.Parallel()
+	release := map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}
+	_, hash := releasedInit(t, release)
+	j, _ := releasedInit(t, release, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0",
+		"--content-hash", hash, "--parts", "base", "--apply")
+	module := []byte("harness module")
+	sum := seedPlugin(j, harnessManifest(module), module)
+	w := j.sc.out
+	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
+	seedAgentAssets(t, w)
+	w.SeedStore(agentStore(t))
+	w.Seed(".", map[string]string{".git": gitFile})
+	says := func(line string) {
+		t.Helper()
+		w.Said, w.Shown = nil, nil
+		if code := j.run(); code != exit.Done {
+			t.Fatalf("%q: exit %d\n%s", j.p.Args, code, j.told()+sayOf(j))
+		}
+		if said := j.told() + sayOf(j); !strings.Contains(said, line) {
+			t.Errorf("%q: no %q in\n%s", j.p.Args, line, said)
+		}
+	}
+	says("rules-for-files --files-from - --hook")
+	j.p.Args = []string{"init", "--agents", "helper", "--apply"}
+	says("rules-for-files --file-at tool_input.file_path --hook")
+}
+
 // TestInitOptsInAHarnessOfOneFile: a harness with no hook and no file pattern,
 // such as a reviewer's, is opted in with its index file alone, and the plan
 // names no hook.
@@ -218,7 +258,7 @@ func TestInitSaysWhyAHarnessCannotBeOpted(t *testing.T) {
 		"not approved": {[]string{"--agents", "helper", "--apply"}, func(j *journalProcess) {
 			module := []byte("another module")
 			seedPlugin(j, []byte(`{"contract":3,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",`+
-				`"hook":{"argv":["gragas","query","{query}","--file","{file}","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},`+
+				`"hook":{"argv":["gragas","query","{query}","--file-at","tool_input.file_path","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},`+
 				`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"`+digest.Prefixed(module)+`"}`+"\n"), module)
 		}, exit.NotReady, "is not approved on this machine"},
 		"a tool's plugin": {[]string{"--agents", "helper", "--apply"}, func(j *journalProcess) {
@@ -267,6 +307,8 @@ func TestInitNamesAnUnlistedFileAndOptsInOnce(t *testing.T) {
 		t.Errorf("the plan does not say what --no-agents does:\n%s", said)
 	} else if !strings.Contains(said, "the before-edit hook in .helper/settings.json is not set up") {
 		t.Errorf("the plan does not say the hook is not set up:\n%s", said)
+	} else if !strings.Contains(said, "rules-for-files --file-at tool_input.file_path --hook") {
+		t.Errorf("the plan does not print the hook line:\n%s", said)
 	}
 	j.p.Args = slices.Concat(j.p.Args, []string{"--apply"})
 	for i := range 2 {
@@ -275,6 +317,9 @@ func TestInitNamesAnUnlistedFileAndOptsInOnce(t *testing.T) {
 		}
 		if said := j.told() + sayOf(j); !strings.Contains(said, "replaced or removed .helper/RULES.md, which gragas did not write: `gragas journal restore ") {
 			t.Errorf("run %d does not end naming the file:\n%s", i, said)
+		}
+		if said := j.told() + sayOf(j); !strings.Contains(said, "rules-for-files --file-at tool_input.file_path --hook") {
+			t.Errorf("run %d does not print the hook line:\n%s", i, said)
 		}
 	}
 	if got := j.file(agentHistoryPath); strings.Count(got, "plugin:helper@1.0.0") != 1 {

@@ -31,3 +31,28 @@ func Guard(rows model.StoreRows, offset, limit int) (model.StoreRows, *model.Que
 	rows.Rows = rows.Rows[offset:to]
 	return rows, cut
 }
+
+// GuardPrinted is Guard where the guard counts all that is printed: size is the
+// estimate of that for some rows and what they leave out, nil for the whole
+// answer. A page holds at least one row, however long what is printed with it.
+func GuardPrinted(rows model.StoreRows, offset, limit int, size func(model.StoreRows, *model.QueryCut) int) (model.StoreRows, *model.QueryCut) {
+	all := rows.Rows
+	if offset == 0 && size(rows, nil) <= limit {
+		return rows, nil
+	}
+	cut := &model.QueryCut{From: offset, Total: len(all), Limit: limit, Tokens: size(rows, nil)}
+	page := func(n int) model.StoreRows {
+		rows.Rows = all[offset : offset+n]
+		return rows
+	}
+	// the longest page within the guard: what is printed grows with its rows
+	over, most := 0, len(all)-offset
+	for over < most {
+		if mid := (over + most) / 2; size(page(mid+1), cut) > limit {
+			most = mid
+		} else {
+			over = mid + 1
+		}
+	}
+	return page(max(over, min(1, len(all)-offset))), cut
+}

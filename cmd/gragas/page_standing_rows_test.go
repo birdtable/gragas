@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -45,12 +44,7 @@ func TestARulebooksPageRowsSayWhatIsProvenAndBlocked(t *testing.T) {
 	rules := readIn(t, dir, "rules.jsonl")
 	writeIn(t, dir, "rules.jsonl", strings.ReplaceAll(rules, `"status":"proposed"`, `"status":"active"`))
 
-	w := world(t, nil, cfg)
-	t.Cleanup(func() {
-		if err := w.Store.(io.Closer).Close(); err != nil {
-			t.Errorf("close the store: %v", err)
-		}
-	})
+	w := testWorld(t, nil, cfg)
 	root, err := w.Tree.(*hostfs.Tree).Open(dir)
 	if err != nil {
 		t.Fatal(err)

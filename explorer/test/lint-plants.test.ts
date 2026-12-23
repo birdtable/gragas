@@ -58,6 +58,13 @@ afterAll(() => {
 
 const target = "export function one(): number {\n  return 1;\n}\n";
 
+// One linter for the file, over the scratch copy the setup above made: the
+// config is loaded once (ts.cycle.7).
+let eslint: ESLint;
+beforeAll(() => {
+  eslint = new ESLint({ cwd: explorer });
+});
+
 async function lint(
   relative: string,
   code: string,
@@ -70,7 +77,6 @@ async function lint(
   const file = join(explorer, relative);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, code);
-  const eslint = new ESLint({ cwd: explorer });
   const [result] = await eslint.lintFiles([file]);
   return (result?.messages ?? []).map(
     (m) => `${m.ruleId ?? "parse"}: ${m.message}`,
@@ -85,6 +91,24 @@ describe("the lint step", () => {
         "export function one(): number {\n  return 1;\n}\n",
       ),
     ).toEqual([]);
+  });
+
+  it("fails a state set inside an effect (web.states.15)", async () => {
+    const code = [
+      'import { useEffect, useState } from "react";',
+      "",
+      "export function Doubled({ of }: { readonly of: number }) {",
+      "  const [twice, setTwice] = useState(0);",
+      "  useEffect(() => {",
+      "    setTwice(of * 2);",
+      "  }, [of]);",
+      "  return <p>{twice}</p>;",
+      "}",
+      "",
+    ].join("\n");
+    expect(await lint("packages/core/parts/doubled.tsx", code)).toContainEqual(
+      expect.stringContaining("react-hooks/set-state-in-effect"),
+    );
   });
 
   it("fails an explicit any (ts.type-safety.1)", async () => {

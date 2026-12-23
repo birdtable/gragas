@@ -22,7 +22,7 @@ import (
 // ports; a tool with none is named in the value, and the plan says so. behind
 // are the tools that run only behind the network block.
 func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
-	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line}
+	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line, Tiers: s.p.Tiers}
 	if len(tools) > 0 {
 		// no release is read a second time for a form that names no tool
 		ask = form.Releasing(ctx, s.p.World, root, ask)
@@ -81,6 +81,12 @@ func wiringBlock(w model.ProjectWiring) []string {
 	for _, l := range w.Lines {
 		label := wiringLabel(l)
 		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+l.Text, "    goes in "+l.Where)
+	}
+	if len(w.Remove) > 0 {
+		out = append(out, "Take these out, since gragas has no guard command and each now fails:")
+	}
+	for _, r := range w.Remove {
+		out = append(out, fmt.Sprintf("  %s:%d: %s", r.File, r.Line, r.Command))
 	}
 	return out
 }

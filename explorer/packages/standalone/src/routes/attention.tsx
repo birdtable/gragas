@@ -1,17 +1,19 @@
 import { startRows } from "@gragas/core";
+import { attentionManifest } from "@gragas/core/views/attention";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { manifests } from "../compose.ts";
 import { ViewHost } from "../view-host.tsx";
 
-const manifest = manifests.attention;
-
 export const Route = createFileRoute("/attention")({
-  validateSearch: manifest.search,
+  validateSearch: attentionManifest.search,
   loader: ({ context }) => startRows(context.client, context.source),
   component: function AttentionRoute(): ReactElement {
     return (
-      <ViewHost manifest={manifest} search={Route.useSearch()} params={{}} />
+      <ViewHost
+        manifest={attentionManifest}
+        search={Route.useSearch()}
+        params={{}}
+      />
     );
   },
 });

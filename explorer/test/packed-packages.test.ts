@@ -165,11 +165,16 @@ const archives = new Map<Package, Map<string, Buffer>>();
 
 // linkModules gives the copy the installed packages of one node_modules, a link
 // for each, in a folder of the copy's own, since vite writes there. A package of
-// this workspace is linked to its copy.
+// this workspace is linked to its copy. The tools and the package manager's own
+// records are copied: a write through a link would change the real install.
 function linkModules(from: string, to: string): void {
   mkdirSync(to);
   for (const entry of readdirSync(from)) {
     if (entry.startsWith(".vite")) continue;
+    if (entry.startsWith(".") && entry !== ".pnpm") {
+      cpSync(join(from, entry), join(to, entry), { recursive: true });
+      continue;
+    }
     if (entry !== "@gragas") {
       symlinkSync(join(from, entry), join(to, entry), "junction");
       continue;
@@ -188,6 +193,7 @@ function linkModules(from: string, to: string): void {
 // needed is what the packages' builds and pnpm read of the workspace, and all
 // that the copy holds: a file someone keeps in the checkout is not copied.
 const needed = [
+  "build-target.ts",
   "package.json",
   "packages",
   "pnpm-lock.yaml",
@@ -220,7 +226,12 @@ function copyWorkspace(): void {
 async function pnpm(name: Package, args: string[]): Promise<void> {
   await run("pnpm", args, {
     cwd: join(workspace, "packages", name),
-    env: { ...pnpmEnv(explorer), pnpm_config_offline: "true" },
+    env: {
+      ...pnpmEnv(explorer),
+      pnpm_config_offline: "true",
+      // Else pnpm may install before it runs a script, through the links.
+      pnpm_config_verify_deps_before_run: "false",
+    },
   });
 }
 
@@ -328,7 +339,29 @@ function typecheck(project: string, name: Package): string[] {
     );
 }
 
+// tools is what the workspace's .bin folders hold, by file.
+function tools(): Record<string, string> {
+  const folders = [
+    explorer,
+    ...readdirSync(join(explorer, "packages")).map((name) =>
+      join(explorer, "packages", name),
+    ),
+  ].map((root) => join(root, "node_modules", ".bin"));
+  return Object.fromEntries(
+    folders
+      .filter((folder) => existsSync(folder))
+      .flatMap((folder) =>
+        readdirSync(folder).map((file) => [
+          join(folder, file),
+          readFileSync(join(folder, file), "utf8"),
+        ]),
+      ),
+  );
+}
+let before: Record<string, string> = {};
+
 beforeAll(async () => {
+  before = tools();
   scratch = mkdtempSync(join(realpathSync(tmpdir()), "gragas-packed-"));
   workspace = join(scratch, "explorer");
   copyWorkspace();
@@ -338,6 +371,13 @@ beforeAll(async () => {
 
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
+});
+
+describe("packing", () => {
+  it("leaves the workspace's tools as they were", () => {
+    expect(Object.keys(before).length).toBeGreaterThan(0);
+    expect(tools()).toEqual(before);
+  });
 });
 
 describe.each(names)("the packed %s", (name) => {

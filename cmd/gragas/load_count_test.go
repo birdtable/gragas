@@ -42,14 +42,25 @@ func ranOver(ctx context.Context, t *testing.T, cfg config.Config, dir string, b
 }
 
 // runStores is the store that loads for a run, and the read commands' one.
-type runStores struct{ plain, read port.Store }
+type runStores struct {
+	plain, read port.Store
+	// in is the run's standard input, nil for none.
+	in io.Reader
+}
 
 // ranReading is ranOver over both stores of a run.
 func ranReading(ctx context.Context, t *testing.T, cfg config.Config, dir string, stores runStores, args ...string) (int, string) {
 	t.Helper()
+	code, out, diag := ranApart(ctx, t, cfg, dir, stores, args...)
+	return code, out + diag
+}
+
+// ranApart is ranReading with standard output and standard error apart.
+func ranApart(ctx context.Context, t *testing.T, cfg config.Config, dir string, stores runStores, args ...string) (int, string, string) {
+	t.Helper()
 	var out, diag bytes.Buffer
-	o, d := term.New(term.Options{Out: &out}), term.New(term.Options{Out: &diag})
-	w := world(t, o, cfg)
+	o, d := term.New(term.Options{Out: &out, In: stores.in}), term.New(term.Options{Out: &diag})
+	w := testWorld(t, o, cfg)
 	w.Steps = tools(cfg, 0, nil, w.Sandbox)
 	host := w.Tree.(*hostfs.Tree)
 	// A run holds its folders until it ends, as the program does until it
@@ -68,7 +79,7 @@ func ranReading(ctx context.Context, t *testing.T, cfg config.Config, dir string
 		Readers:  coreapi.LoadReaders(w.Assets), Tiers: coreapi.LoadTiers(w.Assets),
 		Diagnostics: d, History: historyFor(cfg), Remote: remoteFor(cfg, host), Medium: mediumFor(cfg, host),
 	})
-	return code, out.String() + diag.String()
+	return code, out.String(), diag.String()
 }
 
 // TestEveryCommandThatReadsTheRulebookLoadsItOnce: each command over a
@@ -120,7 +131,7 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 // above, which wraps its own, still passes.
 func TestTheStoreMainWiresLoadsOnce(t *testing.T) {
 	t.Parallel()
-	got := world(t, term.New(term.Options{Out: io.Discard}), lockConfig(t)).Store
+	got := testWorld(t, term.New(term.Options{Out: io.Discard}), lockConfig(t)).Store
 	if want := hoststore.Once(hoststore.New(nil, nil)); fmt.Sprintf("%T", got) != fmt.Sprintf("%T", want) {
 		t.Errorf("the run's store is a %T, want %T", got, want)
 	}

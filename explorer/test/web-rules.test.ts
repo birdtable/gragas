@@ -9,6 +9,14 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
+import { buildTarget } from "../build-target.ts";
+import { locales } from "../packages/core/formatter/index.ts";
+import {
+  catalogueLanguage,
+  defaultMessages,
+} from "../packages/core/messages/index.ts";
+import { pageHtml } from "../packages/standalone/page-plugin.ts";
+import { found } from "./subject.ts";
 
 const explorer = fileURLToPath(new URL("../", import.meta.url));
 
@@ -47,9 +55,10 @@ function under(folder: string): string[] {
   });
 }
 
-const sources: File[] = under("packages")
-  .filter((f) => source.test(f) && !notShipped.test(f))
-  .map(read);
+const sources: File[] = found(
+  under("packages").filter((f) => source.test(f) && !notShipped.test(f)),
+  "shipped source under packages/",
+).map(read);
 
 const ManifestSchema = z.object({
   dependencies: z.record(z.string(), z.string()).default({}),
@@ -501,6 +510,56 @@ const unwired: Check = (files) =>
     },
   );
 
+// react.routing.11: a route file takes one page, from the public entry of the
+// module its address belongs to, and the program's entries take none. The root
+// route draws the shell, which is no module's page.
+const views = "@gragas/core/views";
+const pageOf: Readonly<Record<string, string | undefined>> = {
+  "attention.tsx": `${views}/attention`,
+  "changelog.tsx": `${views}/changelog`,
+  "coverage.tsx": `${views}/coverage`,
+  "health.tsx": `${views}/health`,
+  // Each entry's composition file says which here page it carries.
+  "here.tsx": "../compose.ts",
+  // The bare address redirects.
+  "index.tsx": undefined,
+  "relations.$kind.$id.tsx": `${views}/relations`,
+  "rulebooks.tsx": `${views}/rulebooks`,
+  "rules.$id.tsx": `${views}/rule`,
+  "rules.index.tsx": views,
+  "standing.tsx": `${views}/standing`,
+  "terms.tsx": `${views}/terms`,
+  "tools.tsx": `${views}/tools`,
+};
+const mayBePage = (from: string): boolean =>
+  from.startsWith(views) ||
+  (from.startsWith(".") && from !== "../view-host.tsx");
+const mispaged: Check = (files) =>
+  files
+    .filter(
+      (f) => entryFiles.test(f.path) && !f.path.endsWith("routes/__root.tsx"),
+    )
+    .flatMap((file) => {
+      const route = /\/routes\/(.+)$/.exec(file.path)?.[1];
+      if (route !== undefined && !(route in pageOf))
+        return [`${file.path}: a route with no module named for it`];
+      const own = route === undefined ? undefined : pageOf[route];
+      const taken = nodes([file], imported)
+        .map((line) => line.slice(file.path.length + 2))
+        // An entry takes its router and its build's names from beside it.
+        .filter((from) =>
+          route === undefined
+            ? from.startsWith(views) || from.includes("compose")
+            : mayBePage(from),
+        );
+      const wanted = own === undefined ? [] : [own];
+      return taken.join() === wanted.join()
+        ? []
+        : [
+            `${file.path}: takes ${taken.join(", ") || "no page"}, and its page is ${wanted.join() || "none"}`,
+          ];
+    });
+
 // web.structure.6, web.structure.7: a part and the shared code load nothing.
 const shared =
   /^packages\/(core\/(parts|messages|formatter|markup|selectors)|tokens\/src)\//;
@@ -624,6 +683,29 @@ describe("web.testing.5", () => {
   ])("a plant is red: %s", (text) => {
     expect(pictured(plant(text, "test/a.test.ts"))).toHaveLength(1);
   });
+});
+
+// web.testing.4: the config fixes the browser a picture is taken in, and no
+// test takes a picture of its own, so none is taken outside it.
+const takesPicture: Check = (files) =>
+  nodes(files, (node) =>
+    ts.isCallExpression(node) &&
+    /(^|\.)screenshot$/.test(node.expression.getText())
+      ? "takes a screenshot of its own"
+      : undefined,
+  );
+
+describe("web.testing.4", () => {
+  it("holds: no test takes a screenshot of its own", () => {
+    expect(takesPicture(testFiles)).toEqual([]);
+  });
+
+  it.each(["await page.screenshot();", "await el.screenshot({ path });"])(
+    "a plant is red: %s",
+    (text) => {
+      expect(takesPicture(plant(text, "test/a.test.ts"))).toHaveLength(1);
+    },
+  );
 });
 
 describe("web.testing.9", () => {
@@ -1005,6 +1087,10 @@ describe("the explorer holds", () => {
     expect(unwired(sources)).toEqual([]);
   });
 
+  it("a route takes its own module's one page (react.routing.11)", () => {
+    expect(mispaged(sources)).toEqual([]);
+  });
+
   it("no part and no shared code loads data (web.structure.6, web.structure.7)", () => {
     expect(sources.filter((f) => shared.test(f.path)).length).toBeGreaterThan(
       20,
@@ -1028,6 +1114,447 @@ describe("the explorer holds", () => {
     expect(pictures(sources)).toEqual(
       drawings.map((path) => `${path}: an inline svg`),
     );
+  });
+});
+
+// web.layout.6: a press colours the thing pressed; it does not move or scale
+// it. The stylesheets are read as text: each block of a selector with :active.
+const styles: File[] = under("packages")
+  .filter((f) => f.endsWith(".css"))
+  .map(read);
+const moving =
+  /(?:^|;)\s*(transform|translate|scale|rotate|top|right|bottom|left|inset[a-z-]*|margin[a-z-]*|padding[a-z-]*|width|height)\s*:/;
+const movedByAPress: Check = (files) =>
+  files.flatMap((f) =>
+    [
+      ...f.text
+        .replaceAll(/\/\*[\s\S]*?\*\//g, "")
+        .matchAll(/([^{};]*:active[^{};]*)\{([^{}]*)/g),
+    ].flatMap(([, selector = "", body = ""]) => {
+      const property = moving.exec(body)?.[1];
+      return property === undefined
+        ? []
+        : [`${f.path}: ${selector.trim()} sets ${property}`];
+    }),
+  );
+
+describe("a press does not move the thing pressed (web.layout.6)", () => {
+  it("holds in every stylesheet of the packages", () => {
+    expect(styles.length).toBeGreaterThan(0);
+    expect(movedByAPress(styles)).toEqual([]);
+  });
+
+  it.each([
+    ["a scale", "a:active { color: red; scale: 0.98 }", "scale"],
+    ["a transform", ".b:active::after{transform:scale(2)}", "transform"],
+    ["a nested margin", ".b { &:active { margin-top: 1px; } }", "margin-top"],
+  ])("fails its plant: %s", (_, text, property) => {
+    expect(movedByAPress([{ path: "p.css", text }])).toEqual([
+      expect.stringContaining(`sets ${property}`),
+    ]);
+  });
+
+  it("passes a press that only colours", () => {
+    const text = "a:active { color: red; border-color: blue }";
+    expect(movedByAPress([{ path: "p.css", text }])).toEqual([]);
+  });
+});
+
+// web.tokens.21, the builds' part: a Vite config takes its browser target from
+// build-target.ts. A config that builds and names none would take Vite's own.
+const viteConfig = /(^|\/)vite(\.[a-z]+)?\.config\.ts$/;
+const named_ = (p: ts.ObjectLiteralElementLike): string =>
+  p.name?.getText().replaceAll(/["']/g, "") ?? "";
+// takesTarget says whether the node is a build that takes it.
+const takesTarget = (node: ts.PropertyAssignment): boolean =>
+  ts.isObjectLiteralExpression(node.initializer) &&
+  node.initializer.properties.some(
+    (p) =>
+      named_(p) === "target" &&
+      ts.isPropertyAssignment(p) &&
+      p.initializer.getText() === "buildTarget",
+  );
+const ownTarget: Check = (files) =>
+  files
+    .filter((f) => viteConfig.test(f.path))
+    .flatMap((file) => {
+      const builds = nodes([file], (node) => {
+        if (!ts.isPropertyAssignment(node) || named_(node) !== "build") {
+          return undefined;
+        }
+        return takesTarget(node) ? "taken" : "not taken";
+      });
+      return builds.length > 0 && builds.every((b) => b.endsWith(": taken"))
+        ? []
+        : [`${file.path}: a build whose target is not build-target.ts's`];
+    });
+
+describe("every build takes the one browser target (web.tokens.21)", () => {
+  it("holds in every Vite config of the packages", () => {
+    expect(sources.filter((f) => viteConfig.test(f.path)).length).toBe(6);
+    expect(ownTarget(sources)).toEqual([]);
+  });
+
+  it.each([
+    ["its own target", 'export default { build: { target: "es2022" } };'],
+    ["no target", 'export default { build: { outDir: "dist" } };'],
+    ["no build key", "export default { plugins: [] };"],
+    ["a quoted key", 'export default { "build": { "target": "es2020" } };'],
+  ])("fails its plant: %s", (_, text) => {
+    expect(ownTarget([{ path: "vite.config.ts", text }])).toHaveLength(1);
+  });
+});
+
+// web.tokens.21, the type check's part: a project that compiles for the browser
+// takes its library from the same target, so an API past it does not compile,
+// and a config that names what tsc writes names that target too.
+const libPast = (
+  files: readonly Readonly<{ path: string; text: string }>[],
+  target: string,
+): string[] =>
+  files.flatMap(({ path: file, text }) => {
+    const read = z
+      .object({
+        config: z.object({
+          compilerOptions: z
+            .object({
+              lib: z.array(z.string()).default([]),
+              target: z.string().optional(),
+            })
+            .default({ lib: [] }),
+        }),
+      })
+      .parse(ts.parseConfigFileTextToJson(file, text));
+    const options = read.config.compilerOptions;
+    const lib = options.lib.map((n) => n.toLowerCase());
+    const faults: string[] = [];
+    if (
+      lib.includes("dom") &&
+      !lib.every((name) => name.startsWith("dom") || name === target)
+    )
+      faults.push(`${file}: a browser library that is not the build target's`);
+    if (options.target !== undefined && options.target.toLowerCase() !== target)
+      faults.push(`${file}: a compile target that is not the build target`);
+    return faults;
+  });
+
+describe("the browser's type check takes that target (web.tokens.21)", () => {
+  const configs = ["", ...readdirSync(`${explorer}packages`)]
+    .map((name) => (name === "" ? "" : `packages/${name}/`))
+    .flatMap((folder) =>
+      readdirSync(`${explorer}${folder}`)
+        .filter((file) => /^tsconfig(\.[a-z]+)?\.json$/.test(file))
+        .map((file) => ({
+          path: `${folder}${file}`,
+          text: readFileSync(`${explorer}${folder}${file}`, "utf8"),
+        })),
+    );
+
+  it("holds in every config of the explorer and its packages", () => {
+    expect(configs.length).toBeGreaterThan(10);
+    expect(libPast(configs, buildTarget)).toEqual([]);
+  });
+
+  it("fails its plant: a later compile target", () => {
+    const text = '{ "compilerOptions": { "target": "es2023" } }';
+    expect(libPast([{ path: "tsconfig.json", text }], "es2022")).toHaveLength(
+      1,
+    );
+  });
+
+  it("fails its plant: a later library", () => {
+    const text = '{ "compilerOptions": { "lib": ["es2023", "DOM"] } }';
+    expect(libPast([{ path: "tsconfig.json", text }], "es2022")).toHaveLength(
+      1,
+    );
+  });
+});
+
+// web.parts.8, one kind of value: what a view shows in code goes through the
+// part that draws code, so a view holds no code element of its own.
+const viewCode: Check = (files) =>
+  nodes(
+    files.filter((f) => /^packages\/core\/views\/.+\.tsx$/.test(f.path)),
+    (node) =>
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText() === "code"
+        ? "a view's own code element"
+        : undefined,
+  );
+
+describe("a view draws code through its part (web.parts.8)", () => {
+  it("holds in every view", () => {
+    expect(viewCode(sources)).toEqual([]);
+  });
+
+  it.each([
+    "export const A = () => <code>{value}</code>;",
+    'export const A = () => <code className="x" />;',
+  ])("fails its plant: %s", (text) => {
+    const at = "packages/core/views/a/a.tsx";
+    expect(viewCode([{ path: at, text }])).toHaveLength(1);
+  });
+});
+
+// web.states.7, the data layer's part: an object's shape comes from the
+// generated schemas, so the layer states none by hand.
+const objectShape = new Set(["z.object", "z.strictObject", "z.looseObject"]);
+const handShape: Check = (files) =>
+  nodes(
+    files.filter((f) => f.path.startsWith("packages/core/data/")),
+    (node) =>
+      ts.isCallExpression(node) && objectShape.has(node.expression.getText())
+        ? "a shape written by hand"
+        : undefined,
+  );
+
+describe("the data layer's shapes are generated (web.states.7)", () => {
+  it("holds in every file of the layer", () => {
+    expect(handShape(sources)).toEqual([]);
+  });
+
+  it.each([...objectShape])("fails its plant: %s", (call) => {
+    const at = "packages/core/data/a.ts";
+    const text = `export const A = ${call}({ program: z.string() });`;
+    expect(handShape([{ path: at, text }])).toHaveLength(1);
+  });
+});
+
+// web.content.7: the product's name is written in one module, which the
+// messages and the pages' titles read. A brand literal is the name as a reader
+// sees it, capitalised; the command (`gragas explorer`), package names, element
+// and event names, paths and file names are identifiers, not brand literals.
+// The product has no short name, tagline, theme colour or web manifest, and a
+// page that writes one of its own is refused.
+const productModule = "packages/core/messages/product.ts";
+const namesProduct = /\bGragas\b/;
+const strayName: Check = (files) =>
+  files
+    .filter((f) => f.path !== productModule)
+    .flatMap((file) =>
+      file.path.endsWith(".html")
+        ? /<title>[^<]*\bGragas\b/.test(file.text)
+          ? [file.path]
+          : []
+        : nodes([file], (node) =>
+            (ts.isStringLiteralLike(node) ||
+              ts.isTemplateLiteralToken(node) ||
+              ts.isJsxText(node)) &&
+            namesProduct.test(node.text)
+              ? "the product's name written again"
+              : undefined,
+          ),
+    );
+const htmlPages: File[] = under("packages")
+  .filter((f) => /\/standalone\/[a-z]+\.html$/.test(f))
+  .map(read);
+
+// What a page or a file would say of the brand beside the product module: a
+// title of its own, a name or colour for the browser, a web manifest.
+const ownTitle = /<title>(?!%TITLE%<\/title>)/;
+const ownIdentity =
+  /<meta\s[^>]*name=["'](?:theme-color|application-name|apple-mobile-web-app-title)["']|<link\s[^>]*rel=["']manifest["']/;
+const strayIdentity: Check = (files) =>
+  files
+    .filter(
+      (f) =>
+        f.path.endsWith(".webmanifest") ||
+        (f.path.endsWith(".html") &&
+          (ownTitle.test(f.text) || ownIdentity.test(f.text))),
+    )
+    .map((f) => f.path);
+
+describe("the product's name stands once (web.content.7)", () => {
+  it("holds in every source and every page", () => {
+    expect(htmlPages).toHaveLength(2);
+    expect(strayName([...sources, ...htmlPages])).toEqual([]);
+    expect(strayIdentity(htmlPages)).toEqual([]);
+    expect(
+      under("packages").filter((path) => path.endsWith(".webmanifest")),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["a.html", "<title>Explorer</title>"],
+    [
+      "a.html",
+      `<meta name="theme-color" content="${["#", "000"].join("")}" />`,
+    ],
+    ["a.html", '<meta name="application-name" content="x" />'],
+    ["a.html", '<link rel="manifest" href="m.json" />'],
+    ["a.webmanifest", "{}"],
+  ])("refuses an identity of its own in %s: %s", (path, text) => {
+    expect(strayIdentity([{ path, text }])).toEqual([path]);
+  });
+
+  it.each([
+    ["a.ts", 'export const a = "Gragas explorer";'],
+    ["a.ts", "export const a = `${v} · Gragas explorer`;"],
+    ["a.tsx", "export const A = () => <p>Gragas</p>;"],
+    ["a.html", "<title>Gragas explorer</title>"],
+  ])("fails its plant in %s: %s", (path, text) => {
+    expect(strayName([{ path, text }])).toHaveLength(1);
+  });
+});
+
+// web.content.3 and web.content.9: a plural is picked by the one function, and
+// a line of several parts is one message that takes them as parameters.
+const pluralModule = "packages/core/messages/plural.ts";
+const saying = (node: ts.Node): boolean =>
+  ts.isCallExpression(node) &&
+  ts.isIdentifier(node.expression) &&
+  /^(say|msg)$/.test(node.expression.text);
+const holds = (node: ts.Node, found: (n: ts.Node) => boolean): boolean =>
+  found(node) ||
+  (ts.forEachChild(node, (child) => holds(child, found) || undefined) ?? false);
+const againstOne = (node: ts.Node): boolean =>
+  ts.isBinaryExpression(node) &&
+  /^(===|!==|==|!=|>|<=)$/.test(node.operatorToken.getText()) &&
+  [node.left, node.right].some(
+    (side) => ts.isNumericLiteral(side) && side.text === "1",
+  );
+// A string that holds a letter, or a message: not a "/" or an empty string.
+const words = (node: ts.Node): boolean =>
+  ((ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) &&
+    /\p{L}/u.test(node.text)) ||
+  saying(node);
+const handPlural: Check = (files) =>
+  nodes(
+    files.filter((f) => f.path !== pluralModule),
+    (node) => {
+      if (
+        ts.isConditionalExpression(node) &&
+        holds(node.condition, againstOne) &&
+        [node.whenTrue, node.whenFalse].some((branch) => holds(branch, words))
+      )
+        return "a plural picked by hand";
+      return ts.isPropertyAccessExpression(node) &&
+        node.name.text === "PluralRules"
+        ? "a second plural function"
+        : undefined;
+    },
+  );
+// Text a component would set beside a message: anything but white space.
+const loose = (child: ts.JsxChild): boolean =>
+  (ts.isJsxText(child) && /\S/.test(child.text)) ||
+  (ts.isJsxExpression(child) &&
+    child.expression !== undefined &&
+    ts.isStringLiteralLike(child.expression) &&
+    /\S/.test(child.expression.text));
+const spliced: Check = (files) =>
+  nodes(files, (node) => {
+    if (
+      (ts.isTemplateExpression(node) &&
+        node.templateSpans.some((s) => holds(s.expression, saying))) ||
+      (ts.isBinaryExpression(node) &&
+        node.operatorToken.kind === ts.SyntaxKind.PlusToken &&
+        (saying(node.left) || saying(node.right)))
+    )
+      return "a message glued into a string";
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "join" &&
+      holds(node.expression.expression, saying)
+    )
+      return "messages joined by hand";
+    return (ts.isJsxElement(node) || ts.isJsxFragment(node)) &&
+      node.children.some(
+        (c) =>
+          ts.isJsxExpression(c) &&
+          c.expression !== undefined &&
+          saying(c.expression),
+      ) &&
+      node.children.some(loose)
+      ? "text set beside a message"
+      : undefined;
+  });
+
+describe("plurals and sentences (web.content.3, web.content.9)", () => {
+  it("holds in every source", () => {
+    expect(handPlural(sources)).toEqual([]);
+    expect(spliced(sources)).toEqual([]);
+  });
+
+  it.each([
+    'const a = n === 1 ? "rule" : "rules";',
+    'const a = `${n} rule${n !== 1 ? "s" : ""}`;',
+    'const a = n > 1 ? say("rules") : say("rule");',
+    "const a = new Intl.PluralRules(locale);",
+  ])("refuses a plural by hand: %s", (text) => {
+    expect(handPlural([{ path: "a.ts", text }])).not.toEqual([]);
+  });
+
+  it.each([
+    'const a = `${say("part.copy")} ${value}`;',
+    'const a = say("x") + value;',
+    'const a = [say("x"), say("y")].join(", ");',
+    'const A = () => <p>{say("x")}: {value}</p>;',
+    'const A = () => <p>{say("x")}{". "}{say("y")}</p>;',
+  ])("refuses a spliced sentence: %s", (text) => {
+    expect(spliced([{ path: "a.tsx", text }])).toHaveLength(1);
+  });
+
+  it("takes a count against one that picks no words, and parts set apart", () => {
+    const text =
+      'const a = n > 1 && ok; const b = n < 1 ? say("now") : say("ago", { n }); const A = () => <p>{say("x")} <b>{value}</b></p>;';
+    expect(handPlural([{ path: "a.tsx", text }])).toEqual([]);
+    expect(spliced([{ path: "a.tsx", text }])).toEqual([]);
+  });
+});
+
+// web.content.6: the locale is written in the formatter's boot and the words'
+// language beside the words, the two agree, a page takes its language and
+// direction from the locale, and every letter the product says is of a
+// script its fonts name a family for. The one script in use is Latin.
+const localeMakers =
+  /^(createSay|createMessages|createFormatter|Intl\.[A-Za-z]+)$/;
+const localeByHand: Check = (files) =>
+  nodes(
+    files.filter((f) => !f.path.startsWith("packages/core/formatter/")),
+    (node) =>
+      (ts.isCallExpression(node) || ts.isNewExpression(node)) &&
+      localeMakers.test(node.expression.getText()) &&
+      node.arguments?.[0] !== undefined &&
+      holds(node.arguments[0], ts.isStringLiteralLike)
+        ? "a locale written again"
+        : undefined,
+  );
+const otherScript = /(?!\p{Script=Latin})\p{L}/u;
+
+describe("one locale (web.content.6)", () => {
+  it("is written in the boot alone", () => {
+    expect(localeByHand(sources)).toEqual([]);
+  });
+
+  it("is of the language the words are written in", () => {
+    expect(locales.map((locale) => new Intl.Locale(locale).language)).toEqual(
+      locales.map(() => catalogueLanguage),
+    );
+  });
+
+  it("gives a page its language and direction", () => {
+    for (const page of htmlPages) {
+      expect(page.text).toContain('<html lang="%LANG%" dir="%DIR%">');
+      expect(pageHtml(page.text)).toContain('<html lang="en-GB" dir="ltr">');
+    }
+  });
+
+  it("says nothing in a script without a family", () => {
+    expect(JSON.stringify(defaultMessages)).not.toMatch(otherScript);
+  });
+
+  it.each([
+    'const say = createSay("en");',
+    'const format = createFormatter({ locale: "en-US" });',
+    'const n = new Intl.NumberFormat("de").format(1);',
+  ])("refuses a locale by hand: %s", (text) => {
+    expect(localeByHand([{ path: "a.ts", text }])).toHaveLength(1);
+  });
+
+  it("refuses a letter of another script", () => {
+    expect("Regel: правило").toMatch(otherScript);
+    expect("a naïve café, {count} ≤ 3").not.toMatch(otherScript);
   });
 });
 
@@ -1087,7 +1614,28 @@ describe("each check fails its plant", () => {
   const part = "packages/core/parts/plant/plant.tsx";
   const route = "packages/standalone/src/routes/plant.tsx";
 
+  const tools = "packages/standalone/src/routes/tools.tsx";
   it.each<[string, Check, string, string]>([
+    [
+      "a route with another module's page",
+      mispaged,
+      'import { x } from "@gragas/core/views/terms";',
+      tools,
+    ],
+    [
+      "a route with a second page",
+      mispaged,
+      'import { a } from "@gragas/core/views/tools";\nimport { b } from "../here/here.container.tsx";',
+      tools,
+    ],
+    ["a route with no page", mispaged, "export const a = 1;", tools],
+    ["a route no module is named for", mispaged, "export const a = 1;", route],
+    [
+      "a page in the program's entry",
+      mispaged,
+      'import { x } from "@gragas/core/views/terms";',
+      "packages/standalone/src/main.tsx",
+    ],
     [
       "a library its package does not list",
       unlistedImport,
@@ -1191,6 +1739,7 @@ const BudgetsSchema = z.strictObject({
       view: z.string(),
       commits: z.int().positive(),
       rows: z.int().positive(),
+      rendered: z.int().positive(),
     }),
   ),
 });
@@ -1234,5 +1783,178 @@ describe("react.performance.1", () => {
       `${plant.path} has no render budget`,
       "gone.tsx has a budget and draws no list",
     ]);
+  });
+});
+
+// A page is a view's folder in core, or the here page; its stories are the
+// states a reader can meet. No page has a NoPermission story: the explorer
+// signs nobody in, and the rows that ask for one say so.
+const pages = (files: readonly File[]): string[] => [
+  ...new Set(
+    files.flatMap((f) => {
+      const found =
+        /^packages\/(?:core\/views\/[a-z-]+|standalone\/src\/here)\/[a-z.-]+\.tsx$/.exec(
+          f.path,
+        );
+      return found === null ? [] : [f.path.slice(0, f.path.lastIndexOf("/"))];
+    }),
+  ),
+];
+
+const unstoried: Check = (files) =>
+  pages(files).flatMap((folder) => {
+    const stories = files.filter(
+      (f) => f.path.startsWith(`${folder}/`) && f.path.endsWith(".stories.tsx"),
+    );
+    return ["Default", "Loading", "Empty", "Error", "Phone390"]
+      .filter(
+        (name) =>
+          !stories.some((f) =>
+            new RegExp(`^export const ${name}:`, "m").test(f.text),
+          ),
+      )
+      .map((name) => `${folder} has no ${name} story`);
+  });
+
+describe("web.testing.8, react.testing.4", () => {
+  const all = under("packages")
+    .filter((f) => f.endsWith(".tsx"))
+    .map(read);
+
+  it("holds", () => {
+    expect(pages(all)).toHaveLength(12);
+    expect(unstoried(all)).toEqual([]);
+  });
+
+  it.each([
+    ["a page with no story file", plant("", "packages/core/views/new/new.tsx")],
+    [
+      "a first story named Ready",
+      [
+        ...plant("", "packages/core/views/new/new.tsx"),
+        ...plant(
+          ["Ready", "Loading", "Empty", "Error", "Phone390"]
+            .map((n) => `export const ${n}: S = {};`)
+            .join("\n"),
+          "packages/core/views/new/new.stories.tsx",
+        ),
+      ],
+    ],
+  ])("a plant is red: %s", (_, files) => {
+    expect(unstoried(files)).not.toEqual([]);
+  });
+});
+
+// web.accessibility.10, web.accessibility.13: the two sweeps draw every page.
+// The views come by test/view-stories.ts; the here page is named by each sweep.
+const sweeps = ["announced", "keyboard-work"].map(
+  (name) => `packages/core/views/${name}.test.tsx`,
+);
+const list = "packages/core/test/view-stories.ts";
+
+const unswept: Check = (files) => {
+  const text = (path: string): string =>
+    files.find((f) => f.path === path)?.text ?? "";
+  const here = "standalone/src/here/here.stories.tsx";
+  return [
+    ...pages(files)
+      .filter((folder) => folder.startsWith("packages/core/"))
+      .map((folder) => folder.slice("packages/core".length))
+      .filter((view) => !text(list).includes(`"..${view}/`))
+      .map((view) => `${list} lists no story of ${view}`),
+    ...sweeps.flatMap((sweep) =>
+      ["test/view-stories.ts", here]
+        .filter((from) => !text(sweep).includes(from))
+        .map((from) => `${sweep} does not draw ${from}`),
+    ),
+  ];
+};
+
+describe("web.accessibility.10, web.accessibility.13: every page is swept", () => {
+  const all = [
+    ...under("packages").filter((f) => f.endsWith(".tsx")),
+    list,
+  ].map(read);
+
+  it("holds", () => {
+    expect(unswept(all)).toEqual([]);
+  });
+
+  it.each([
+    ["a new view", [...all, ...plant("", "packages/core/views/new/new.tsx")]],
+    ["a sweep without the here page", all.filter((f) => f.path !== sweeps[0])],
+  ])("a plant is red: %s", (_, files) => {
+    expect(unswept(files)).not.toEqual([]);
+  });
+});
+
+// web.cycle.7, the sleeps only: a browser test makes no promise that a clock
+// resolves. The waits that are one by right are listed, each with its reason.
+const tested = /^(browser\/|packages\/[^/]+\/test\/)|\.test\.tsx?$/;
+
+const browserTests = (): File[] =>
+  found(
+    [...under("browser"), ...under("packages")].filter(
+      (f) => source.test(f) && tested.test(f),
+    ),
+    "browser tests",
+  ).map(read);
+
+/** A call that sets a clock: any setTimeout, or one handed the resolver. */
+function timed(call: ts.CallExpression, resolver: string): boolean {
+  const callee = call.expression.getText();
+  if (/(^|\.)setTimeout$/.test(callee)) return true;
+  const [first] = call.arguments;
+  return call.arguments.length > 1 && first?.getText() === resolver;
+}
+
+const sleeps: Check = (files) =>
+  nodes(files, (node) => {
+    if (ts.isCallExpression(node)) {
+      return /(^|\.)(waitForTimeout|sleep)$/.test(node.expression.getText())
+        ? "a sleep"
+        : undefined;
+    }
+    if (!ts.isNewExpression(node) || node.expression.getText() !== "Promise") {
+      return undefined;
+    }
+    const [run] = node.arguments ?? [];
+    if (run === undefined || !ts.isFunctionLike(run)) return undefined;
+    const resolver = run.parameters[0]?.name.getText() ?? "";
+    const within = (at: ts.Node): boolean =>
+      (ts.isCallExpression(at) && timed(at, resolver)) ||
+      (ts.forEachChild(at, (child) => within(child) || undefined) ?? false);
+    return within(run) ? "a sleep" : undefined;
+  });
+
+/** Each wait a clock ends, one line an occurrence, and why it stays. */
+const waits = [
+  // A test that says a handler did not run waits a fixed time, in one helper:
+  // no condition says that something did not happen.
+  "browser/markup.test.ts: a sleep",
+  // The browser's own limit on history writes is a count in ten real seconds:
+  // nothing on the page says when it has room again.
+  "packages/core/test/history-limit.ts: a sleep",
+];
+
+describe("web.cycle.7: a browser test waits on no clock", () => {
+  it("in any of them, but for the listed waits", () => {
+    expect(sleeps(browserTests()).sort()).toEqual(waits);
+  });
+
+  it.each([
+    ["a promise a timer resolves", "new Promise((r) => setTimeout(r, 100));"],
+    ["a page's timer", "new Promise((r) => { page.setTimeout(r, 5); });"],
+    ["a timer kept by another name", "new Promise((done) => real(done, 10));"],
+    ["a runner's fixed wait", "await page.waitForTimeout(50);"],
+  ])("plant: %s is refused", (_, text) => {
+    expect(sleeps(plant(text))).toHaveLength(1);
+  });
+
+  it("plant: a timer in a component under test is no sleep", () => {
+    expect(sleeps(plant("setTimeout(() => show(true), 300);"))).toEqual([]);
+    expect(
+      sleeps(plant("new Promise((r) => requestAnimationFrame(r));")),
+    ).toEqual([]);
   });
 });

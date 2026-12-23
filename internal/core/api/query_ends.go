@@ -30,7 +30,7 @@ func (e *queryNotReady) Unwrap() error        { return e.err }
 // QueryInforms says whether err, of Query or QueryProject, says only that the
 // question has no answer yet: no project or rulebook, a release not fetched, a
 // rulebook not all there as tables, or a manifest that names what its pin does
-// not. A hook goes on after such an end. All else is a mistake in the line or a
+// not. A hook says such an end as a person is told it. All else is a mistake in the line or a
 // fault, a pin or a store that is broken and a pin whose source is no folder
 // among them, and so is an error not known here.
 func QueryInforms(err error) bool {

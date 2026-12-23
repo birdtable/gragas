@@ -1451,10 +1451,28 @@
           "usage": "With no SELECT, the proposed rules too"
         },
         {
+          "name": "answer-at",
+          "type": "string",
+          "default": "",
+          "usage": "Print the answer as one JSON document with its text at this key"
+        },
+        {
+          "name": "answer-with",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A constant string in that document, as key=word (repeatable)"
+        },
+        {
           "name": "file",
           "type": "stringArray",
           "default": "[]",
           "usage": "A path the query reads in $files (repeatable)"
+        },
+        {
+          "name": "file-at",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "Read one JSON event from standard input and take the file's path at this key, as a.b"
         },
         {
           "name": "files-from",
@@ -1466,7 +1484,7 @@
           "name": "hook",
           "type": "bool",
           "default": "false",
-          "usage": "In a hook: print the same, and exit 0 when the question could be read but not answered in full"
+          "usage": "In a hook: exit 0 always, and say what only a fault explains in one line on standard error"
         },
         {
           "name": "offset",

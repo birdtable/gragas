@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -70,14 +69,8 @@ func renderReview(t *testing.T, book []model.StoreFile, pairs func(model.RuleID,
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
 		"main.go":               "package main\n",
 	})
-	p := world(t, nil, config.Config{})
+	p := testWorld(t, nil, config.Config{})
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go"}}
-	// the store keeps the last rulebook until it is closed itself.
-	t.Cleanup(func() {
-		if err := p.Store.(io.Closer).Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
 	if err != nil {
 		t.Fatalf("LoadFacts: %v", err)

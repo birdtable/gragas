@@ -1,15 +1,16 @@
 // Every story of the catalogue, under a pseudo-locale and under canary tokens
-// (web.testing.14): what it draws must change in both, so a word written into a
-// part, or a colour or face that does not come from a token, shows. A story
+// (web.testing.14): what it draws must change in both, and hold no word that no
+// message or caller gave and no colour or face that no token gave. A story
 // with no word of its own or no brand surface is named in
 // conformance/canary-exempt.json, with a reason, a ticket and an end; a name
 // there that the story no longer needs fails too.
-// First: it marks the words before the parts below load them.
+// First: it marks the words before anything below loads them.
 import { open } from "../test/pseudo-words.ts";
 import { createElement, type ComponentType, type ReactElement } from "react";
 import { afterEach, describe, expect, onTestFinished, test } from "vitest";
 import * as z from "zod";
 import exemptions from "../../../conformance/canary-exempt.json?raw";
+import { brand, fixed, look, said, unmarked, computed } from "../test/proof.ts";
 import { render, type Rendered } from "../test/render.tsx";
 import { catalogue } from "./catalogue.ts";
 import { say } from "./say.ts";
@@ -65,58 +66,6 @@ afterEach(() => {
   document.documentElement.removeAttribute("style");
 });
 
-/** Every word on the page: its text and the names a reader is given. */
-const words = (): string =>
-  [
-    document.body.textContent,
-    ...[...document.body.querySelectorAll("*")].flatMap((el) =>
-      ["aria-label", "placeholder", "title", "alt"].map(
-        (name) => el.getAttribute(name) ?? "",
-      ),
-    ),
-  ].join("\n");
-
-/** The custom properties the tokens define for colour and type. */
-function tokens(): string[] {
-  const names = new Set<string>();
-  const walk = (rules: CSSRuleList): void => {
-    for (const rule of rules) {
-      if (rule instanceof CSSStyleRule) {
-        for (const name of rule.style) {
-          if (/^--gr-(color|font)-/.test(name)) names.add(name);
-        }
-      }
-      if (rule instanceof CSSGroupingRule) walk(rule.cssRules);
-    }
-  };
-  for (const sheet of document.styleSheets) walk(sheet.cssRules);
-  return [...names];
-}
-
-function brand(): void {
-  for (const name of tokens()) {
-    document.documentElement.style.setProperty(
-      name,
-      name.startsWith("--gr-font-") ? "canary" : "fuchsia",
-    );
-  }
-}
-
-/** How every element looks, where a brand shows. */
-const look = (): string =>
-  [...document.body.querySelectorAll("*")]
-    .map((el) => {
-      const s = getComputedStyle(el);
-      return [
-        s.color,
-        s.backgroundColor,
-        s.borderTopColor,
-        s.fill,
-        s.fontFamily,
-      ].join(";");
-    })
-    .join("\n");
-
 async function changes(
   component: ComponentType<object>,
   args: object,
@@ -124,16 +73,15 @@ async function changes(
   shown?.unmount();
   shown = render(createElement(component, args));
   await shown.settled();
-  const said = words().includes(open);
   const still = document.createElement("style");
   still.textContent = "* { transition: none !important; }";
   document.head.append(still);
-  const before = look();
+  const before = look(shown.container);
   brand();
-  const branded = look() !== before;
+  const branded = look(shown.container) !== before;
   document.documentElement.removeAttribute("style");
   still.remove();
-  return { words: said, brand: branded };
+  return { words: said(), brand: branded };
 }
 
 const surfaces = ["words", "brand"] as const;
@@ -168,6 +116,8 @@ describe("under a pseudo-locale and canary tokens", () => {
   test.each(stories)("$name changes, or is excused", async (story) => {
     const did = await changes(story.component, story.args);
     expect(found(story.name, did, listed)).toEqual([]);
+    expect(unmarked(story.args)).toEqual([]);
+    expect(fixed()).toEqual([]);
   });
 
   test("the exemptions name stories the catalogue has", () => {
@@ -179,19 +129,56 @@ describe("under a pseudo-locale and canary tokens", () => {
 });
 
 describe("the plants", () => {
-  test("a part with its own word and colour changes in neither", async () => {
+  const styled = (css: string): void => {
     const style = document.createElement("style");
-    style.textContent = ".plant { color: teal; font-family: serif; }";
+    style.textContent = css;
     document.head.append(style);
     onTestFinished(() => {
       style.remove();
     });
+  };
+
+  test("a part with its own word, colour and face changes in neither", async () => {
+    styled(".plant { color: teal; border: 0; font-family: serif; }");
     const plant = (): ReactElement => <p className="plant">written here</p>;
     const did = await changes(plant, {});
     expect(found("plant/Fixed", did, [])).toEqual([
       "plant/Fixed does not change in its words",
       "plant/Fixed does not change in its brand",
     ]);
+  });
+
+  test.each([
+    ["colour", "color: teal", `p.plant color ${computed("teal")}`],
+    ["face", "font-family: serif", "p.plant face serif"],
+  ])(
+    "a fixed %s is found though the rest of the part changes",
+    async (_, css, fault) => {
+      styled(`.plant { ${css}; }`);
+      const plant = (): ReactElement => (
+        <div>
+          <p className="plant">{say("part.retry")}</p>
+          <p>{say("part.retry")}</p>
+        </div>
+      );
+      const did = await changes(plant, {});
+      expect(found("plant/Mixed", did, [])).toEqual([]);
+      expect(fixed().filter((f) => f.startsWith("p."))).toContain(fault);
+    },
+  );
+
+  test("a fixed word is found though the rest of the part changes", async () => {
+    const plant = (): ReactElement => (
+      <p title="told here">{say("part.retry")}</p>
+    );
+    const did = await changes(plant, {});
+    expect(found("plant/Mixed", did, [])).toEqual([]);
+    expect(unmarked({})).toEqual(["told here"]);
+  });
+
+  test("a part that draws nothing changes in neither, container or not", async () => {
+    const did = await changes(() => <></>, {});
+    expect(did).toEqual({ words: false, brand: false });
   });
 
   test("an ended exemption excuses nothing, a needless one fails", () => {

@@ -1,7 +1,8 @@
 // The shell in a real browser, both engines: the dev build's own
 // router, chrome and the core's block reader (documentBlocks, the page's one
-// reader), with the fixture bundle the Go side ships
+// reader), with the fixture release the Go side ships
 // inlined as script blocks by this harness. Keys go through the keyboard.
+// Holds part of web.states.14.
 import { fixtureDocuments, rowsOf } from "../../core/test/rows.ts";
 import {
   documentBlocks,
@@ -139,7 +140,7 @@ describe("the chrome", () => {
     );
   });
 
-  test("an unreleased bundle is marked on every route; a released one on none", async () => {
+  test("an unreleased rulebook is marked on every route; a released one on none", async () => {
     open("#/rules");
     await seen(titleOf("rules"));
     expect(document.body.textContent).not.toContain(say("shell.unreleased"));
@@ -197,6 +198,36 @@ describe("the rules view in the shell", () => {
     expect(window.location.hash).toBe("#/rules");
   });
 
+  test("the search acts as it is typed, counts its matches, survives a reload and clears", async () => {
+    const rows = (): number => document.querySelectorAll("tbody tr").length;
+    open("#/rules");
+    await expect.poll(count).toBe(total);
+    const box = document.querySelector<HTMLInputElement>("#gr-rules-q");
+    box?.focus();
+    await userEvent.keyboard("go.errors");
+    await expect.poll(() => window.location.hash).toBe("#/rules?q=go.errors");
+    expect(document.activeElement).toBe(box);
+    await expect.poll(rows).toBeLessThan(15);
+    const found = rows();
+    expect(found).toBeGreaterThan(0);
+    const said = say("rules.shown", { shown: String(found), total: "15" });
+    expect(count()).toBe(said);
+    unmount();
+    for (const b of blocks.splice(0)) b.remove();
+    open("#/rules?q=go.errors");
+    await expect.poll(count).toBe(said);
+    expect(document.querySelector<HTMLInputElement>("#gr-rules-q")?.value).toBe(
+      "go.errors",
+    );
+    const clear = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === say("part.filters.clear"),
+    );
+    clear?.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(count).toBe(total);
+    expect(window.location.hash).toBe("#/rules");
+  });
+
   test("a rule's id opens its page", async () => {
     open("#/rules");
     await expect.poll(count).toBe(total);
@@ -227,7 +258,7 @@ describe("the tools view", () => {
     await userEvent.keyboard("{Enter}");
   };
 
-  test("the page draws the tools of the bundle under its heading", async () => {
+  test("the page draws the tools of the release under its heading", async () => {
     open("#/tools");
     await seen(titleOf("tools"));
     await expect
@@ -269,6 +300,45 @@ describe("the tools view", () => {
   });
 });
 
+describe("the tools view's filter", () => {
+  beforeAll(async () => {
+    await page.viewport(1024, 800);
+  });
+  afterAll(async () => {
+    await page.viewport(414, 896);
+  });
+  const matching = (): string =>
+    document.querySelector("[data-region='matching']")?.textContent ?? "";
+  const toggle = (): HTMLButtonElement | null =>
+    document.querySelector<HTMLButtonElement>(
+      `[aria-label="${say("tools.filter.kind")}"] button`,
+    );
+
+  test("acts at once, counts its matches, survives a reload and clears", async () => {
+    open("#/tools");
+    await seen(titleOf("tools"));
+    await expect.poll(() => toggle() !== null).toBe(true);
+    const all = matching();
+    toggle()?.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => window.location.hash).toContain("kind=");
+    await expect.poll(matching).not.toBe(all);
+    const said = matching();
+    const address = window.location.hash;
+    unmount();
+    for (const b of blocks.splice(0)) b.remove();
+    open(address);
+    await expect.poll(matching).toBe(said);
+    const clear = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === say("part.filters.clear"),
+    );
+    clear?.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(matching).toBe(all);
+    expect(window.location.hash).toBe("#/tools");
+  });
+});
+
 describe("the standing view", () => {
   // From the compact token up, where the filters sit in the page rather than
   // behind the sheet's button.
@@ -288,7 +358,7 @@ describe("the standing view", () => {
     await userEvent.keyboard("{Enter}");
   };
 
-  test("draws a bar for each part of the bundle", async () => {
+  test("draws a bar for each part of the release", async () => {
     open("#/standing");
     await seen(titleOf("standing"));
     await expect
@@ -299,11 +369,18 @@ describe("the standing view", () => {
   test("a filter is applied and cleared by keyboard, and survives a reload", async () => {
     open("#/standing");
     await seen(titleOf("standing"));
+    const total = (): string =>
+      document.querySelector("[data-region='chain'] [data-part='tile']")
+        ?.textContent ?? "";
+    await expect.poll(total).not.toBe("");
+    const all = total();
     await pressKey("go");
     await expect.poll(() => window.location.hash).toContain("part=go");
     await expect
       .poll(() => document.querySelectorAll("[data-region='group']").length)
       .toBe(1);
+    expect(total()).not.toBe(all);
+    const said = total();
     const address = window.location.hash;
     unmount();
     for (const b of blocks.splice(0)) b.remove();
@@ -312,6 +389,7 @@ describe("the standing view", () => {
     await expect
       .poll(() => document.querySelectorAll("[data-region='group']").length)
       .toBe(1);
+    expect(total()).toBe(said);
     await pressKey("go");
     await expect.poll(() => window.location.hash).not.toContain("part=");
     await expect
