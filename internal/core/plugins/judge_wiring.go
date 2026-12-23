@@ -56,7 +56,8 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //     resolve_from is not held, since the installed build is found below it;
 //   - a waive.comment that is empty, past 256 bytes, holds a character a
 //     screen does not show as written, holds a placeholder but {entry} and
-//     {waiver}, or cites no {waiver}.
+//     {waiver}, or cites no {waiver};
+//   - a delivery that disagrees with place and extends.
 func judgeWiring(m plugin.Tool) error {
 	if err := judgePlace(m.Place); err != nil {
 		return err
@@ -91,7 +92,27 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgePairTrees(m); err != nil {
 		return err
 	}
-	return judgeWaive(m)
+	if err := judgeWaive(m); err != nil {
+		return err
+	}
+	return judgeDelivery(m)
+}
+
+// judgeDelivery holds delivery to place and extends: a place list is
+// "place", extends true beside it or not, since something is written; else
+// extends true is "extend"; else "none".
+func judgeDelivery(m plugin.Tool) error {
+	want := plugin.DeliveryNone
+	switch {
+	case m.Place != nil:
+		want = plugin.DeliveryPlace
+	case m.Extends:
+		want = plugin.DeliveryExtend
+	}
+	if m.Delivery == want {
+		return nil
+	}
+	return &ManifestError{Path: "/delivery", Why: fmt.Sprintf("delivery is %s, and place and extends make it %s", plugin.Shown(string(m.Delivery)), plugin.Shown(string(want)))}
 }
 
 // judgePairTrees holds pair_trees and the feature pair-trees to each other.

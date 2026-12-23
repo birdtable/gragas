@@ -284,3 +284,23 @@ func TestJudgeHoldsTheNameSeparatorToItsBound(t *testing.T) {
 		}
 	}
 }
+
+// TestJudgeHoldsDeliveryToPlaceAndExtends: a place list is "place", extends
+// beside it or not, and a word that says another thing is refused.
+// Risk: a person is told the tool is given its rules another way than it is.
+func TestJudgeHoldsDeliveryToPlaceAndExtends(t *testing.T) {
+	t.Parallel()
+	both := placing()
+	both.Extends = true
+	both.Locate = extending().Locate
+	if err := plugins.Judge(both); err != nil {
+		t.Errorf("place and extends as place: %v", err)
+	}
+	for _, said := range []plugin.Delivery{plugin.DeliveryExtend, plugin.DeliveryNone} {
+		m := both
+		m.Delivery = said
+		if err := plugins.Judge(m); err == nil || !strings.Contains(err.Error(), "/delivery") {
+			t.Errorf("place and extends as %s: %v, want a refusal at /delivery", said, err)
+		}
+	}
+}
