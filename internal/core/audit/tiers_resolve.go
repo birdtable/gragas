@@ -50,20 +50,26 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 		line := incs.KeyLine(ns)
 		file, checksum, optional := includeOf(v)
 		if file == "" {
+			t.unseen = true
 			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "the include "+ns+" names no taskfile, so its members are not seen")
 			continue
 		}
 		if depth >= maxIncludeDepth {
+			t.unseen = true
 			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "the include "+ns+" is nested more than "+strconv.Itoa(maxIncludeDepth)+" deep, so its members are not seen")
 			continue
 		}
+		said := len(t.res.Findings) + len(t.res.Exempt)
 		data, name, ok := t.readInclude(sc, include{ns: ns, file: file, checksum: checksum, optional: optional, line: line})
 		if !ok {
+			// An optional include that is not there says nothing and hides nothing.
+			t.unseen = t.unseen || len(t.res.Findings)+len(t.res.Exempt) > said
 			continue
 		}
 		v2, err := ordered.ParseAliased(data)
 		doc, isMap := v2.(*ordered.Map)
 		if err != nil || !isMap {
+			t.unseen = true
 			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "the include "+ns+" ("+name+") cannot be read as a mapping, so its members are not seen")
 			continue
 		}
@@ -443,6 +449,7 @@ func (t *tierRun) call(prefix, name string, line int, seen map[string]bool) []co
 	if name == "" {
 		return nil
 	}
+	t.varCall = t.varCall || strings.Contains(name, "{{")
 	key, task, in := t.taskOf(prefix, name)
 	if task == nil || seen[key] {
 		return nil

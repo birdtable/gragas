@@ -37,7 +37,7 @@ func (r *repoRun) race(a RepoAudit, tracked []audit.Tracked) {
 		case err != nil:
 			r.part(audit.KeyRace, t.Path+" could not be read")
 		case !outside:
-			files = append(files, audit.GoFile{Path: t.Path, Text: text})
+			files = append(files, audit.ReadGoFile(t.Path, text))
 		case !read.Raced && strings.Contains(text, "-race"):
 			read.Unread = t.Path + " holds -race, and a run outside the tasks full and release is not judged"
 		}
