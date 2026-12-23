@@ -207,8 +207,11 @@ func PlanRuleEdit(ctx context.Context, p port.Ports, ask model.ChangeAsk, who st
 
 // PlanRuleRetire plans the retirement of a rule: its status becomes retired,
 // its line and its id stay, and one entry records the step from the status it
-// had.
+// had. A reason, on one line, stands in the entry's command; none is asked.
 func PlanRuleRetire(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.RetireStoredRule) (*model.RuleStorePlan, error) {
+	if req.Reason != "" && (strings.TrimSpace(req.Reason) == "" || strings.ContainsAny(req.Reason, "\r\n")) {
+		return nil, &model.RuleRefused{Msg: "a retirement's reason is on one line", Hint: "give it as --reason, or leave it out"}
+	}
 	b, err := readRuleBook(p, ask, who, record)
 	if err != nil {
 		return nil, err
@@ -216,6 +219,9 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, ask model.ChangeAsk, who 
 	argv := []string{"gragas", "rule", "retire", string(req.ID)}
 	if req.ReplacedBy != "" {
 		argv = append(argv, "--replaced-by", string(req.ReplacedBy))
+	}
+	if req.Reason != "" {
+		argv = append(argv, "--reason", req.Reason)
 	}
 	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "retire", argv: argv}, func(r *model.StoredRule) error {
 		if r.Status == model.Retired {

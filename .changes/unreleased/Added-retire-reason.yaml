@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas rule retire` takes `--reason`, as `rule demote` does: the history keeps why, in the command it records.
+time: 2026-12-23T15:10:00Z

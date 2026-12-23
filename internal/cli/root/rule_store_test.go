@@ -1,6 +1,7 @@
 package root
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -401,6 +402,42 @@ func TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing(t *testing.T) {
 			}
 			if wrote := j.file("rules.jsonl") != storedRule || j.file("history.jsonl") != ""; wrote != (tc.word == model.Done) {
 				t.Errorf("the run wrote a file: %v, want %v", wrote, !wrote)
+			}
+		})
+	}
+}
+
+// TestARetirementKeepsItsReason: rule retire keeps --reason in the command its
+// history line records, as rule demote does, and with none records the command
+// as before; --json says the same words.
+//
+// Risk: why a rule was retired stands in a commit alone, or an entry of a run
+// with no reason changes.
+func TestARetirementKeepsItsReason(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		args []string
+		says string
+	}{
+		"with":    {[]string{"--reason", "no source holds"}, `"command":"gragas rule retire go.style.1 --reason 'no source holds'"`},
+		"without": {nil, `"command":"gragas rule retire go.style.1"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := ruleStoreRun(t, append([]string{"retire", "go.style.1", "--apply"}, tc.args...)...)
+			if code := j.run(); code != 0 {
+				t.Fatalf("exit %d: %s", code, j.told())
+			}
+			if got := j.file("history.jsonl"); !strings.Contains(got, tc.says) {
+				t.Errorf("history.jsonl is %s, want %s", got, tc.says)
+			}
+			asJSON := ruleStoreRun(t, append([]string{"retire", "go.style.1", "--json"}, tc.args...)...)
+			var out bytes.Buffer
+			asJSON.p.Stdout = &out
+			asJSON.run()
+			told := out.String()
+			if said := strings.Contains(told, "no source holds"); said != (tc.args != nil) || !strings.Contains(told, "go.style.1") {
+				t.Errorf("--json says the reason %v:\n%s", said, told)
 			}
 		})
 	}

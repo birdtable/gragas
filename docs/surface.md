@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:1e78f9b2729590312ac7fc8285ecc38bbfec2348f8ef312d6f20c1af2730abff`
+Listing digest: `sha256:d2cbd0fcb9d6a139dd536a4fc003d263302e617bf8d4095cfaac255bf7528009`
 
-Listing sum: `b05fc649a0c110f6a264bd5c8c473fda1449b5256548d40c8acc0f5b7aeec754`
+Listing sum: `831c3ee79efd13be9c3da834ff7303a6d0396e1ada6b38c35ea80d061a2c4007`
 
 ## internal/port
 
@@ -927,7 +927,7 @@ Listing sum: `b05fc649a0c110f6a264bd5c8c473fda1449b5256548d40c8acc0f5b7aeec754`
 - `RestoreRule` (type) **internal**: `struct{ID string; ReviewBy string; Why Why; Files PlanFiles}` - RestoreRule is the request of rule restore: a retired rule returns as active, with a new date it is next confirmed on.
 - `Result` (type) **internal**: `` struct{Word Word `json:"word"`; Changes []string `json:"changes,omitempty"`; Next string `json:"next,omitempty"`; Kind Kind `json:"kind,omitempty"`; Run string `json:"run,omitempty"`; Findings []Finding `json:"findings,omitempty"`; Notices []Notice `json:"notices,omitempty"`} `` - A Result is what a new command ends with when it prints no document of its own (cli.output.6): the word, what it changed, the next line, the kind of error and the run id.
 - `RetireRule` (type) **internal**: `struct{ID string; Successor RuleID; Why Why; Files PlanFiles}` - RetireRule is the request of rule retire: the rule stays in its file with the status retired, and a successor may be named.
-- `RetireStoredRule` (type) **internal**: `struct{ID RuleID; ReplacedBy RuleID}` - RetireStoredRule is the request of rule retire over the store: the rule stays, its id with it, and its status becomes retired.
+- `RetireStoredRule` (type) **internal**: `struct{ID RuleID; ReplacedBy RuleID; Reason string}` - RetireStoredRule is the request of rule retire over the store: the rule stays, its id with it, and its status becomes retired.
 - `RetireTerm` (type) **internal**: `struct{Slug string; Why Why; Files PlanFiles}` - RetireTerm is the request of term retire: the term stays in its file with the status retired.
 - `Retired` (const) **internal**: `Status = "retired"` - The four statuses.
 - `ReviewQuestion` (type) **internal**: `struct{Question string; When string}` - ReviewQuestion is one question a reviewer asks of a change for a rule, and when it applies, "" for always.
@@ -2456,3 +2456,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `68cb4a1cebc73d1a50e766fe21a48dd592504cbc44a47f08cce7d8ec247aa48c` model.UncalledScript, a script a checks file names as called by a person or another system, with its reason and date. Experimental.
 - step `dfb800c8dff1f1136b31b83f4ef97b29ef97d803b5989d841f844240ed92b575` the join of the SARIF contract with the chain of 2.6: the exports of both sides together, no export of its own.
 - step `edd151eb4f1f3c34b15eeaebf9ef0b9352090253da69797f51a7c756ca428e13` contract 2.6: model.BindingOwner, the owner of a binding: what it holds, and its place and per. Experimental.
+- step `d2bc789dfe3c02c7f9d8ead8732bc3ccbbefb8f5752264b6d3dbfdaa9f3d78b3` model.RetireStoredRule gains Reason: why the rule is retired, kept in the command of its history line. Internal.

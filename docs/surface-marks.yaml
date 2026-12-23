@@ -918,3 +918,5 @@ changes:
     reason: "the join of the SARIF contract with the chain of 2.6: the exports of both sides together, no export of its own."
   - step: "edd151eb4f1f3c34b15eeaebf9ef0b9352090253da69797f51a7c756ca428e13"
     reason: "contract 2.6: model.BindingOwner, the owner of a binding: what it holds, and its place and per. Experimental."
+  - step: "d2bc789dfe3c02c7f9d8ead8732bc3ccbbefb8f5752264b6d3dbfdaa9f3d78b3"
+    reason: "model.RetireStoredRule gains Reason: why the rule is retired, kept in the command of its history line. Internal."

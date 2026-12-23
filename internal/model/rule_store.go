@@ -49,10 +49,12 @@ type EditStoredRule struct {
 
 // RetireStoredRule is the request of rule retire over the store: the rule
 // stays, its id with it, and its status becomes retired. ReplacedBy names the
-// rule that takes its place, when one does.
+// rule that takes its place, when one does, and Reason says why, on one line,
+// or is "".
 type RetireStoredRule struct {
 	ID         RuleID
 	ReplacedBy RuleID
+	Reason     string
 }
 
 // PromoteStoredRule is the request of rule promote over the store: the rule
