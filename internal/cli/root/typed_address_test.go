@@ -267,7 +267,8 @@ func TestAnAnswerHidesTheAddressTyped(t *testing.T) {
 func TestAUsageErrorRepeatsNoBareLogin(t *testing.T) {
 	t.Parallel()
 	const login = "someone:" + typedPassword + "@host.example"
-	for _, args := range [][]string{{login}, {"--" + login}, {"check", "-" + login}, {"baseline", "old", "--count", login}} {
+	const quoted = "someone:\"" + typedPassword + "/x@host.example"
+	for _, args := range [][]string{{login}, {"--" + login}, {"check", "-" + login}, {"baseline", "old", "--count", login}, {quoted}, {"baseline", "old", "--count", quoted}} {
 		j := newJournal(t, nil, args...)
 		code := j.run()
 		if all := j.told() + sayOf(j); code != exit.Usage || strings.Contains(all, typedPassword) {
