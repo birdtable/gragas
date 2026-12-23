@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-  Under `--json`, `gragas prove` says why each tool of `unserved` was not run: `not_run` holds one entry a tool,
-  with its `tool` and its `reason` in the words of the screen's note.
-time: 2026-12-23T04:20:00.00000Z

@@ -1,3 +1,0 @@
-kind: Changed
-body: "`gragas explain` and `gragas tools` in a project hide a name on the private names list in what they answer: the words typed, a config's tools, files, keys, reasons and exceptions, a plugin's message, and the folder of a nested pin or of an installed build. With a names list that cannot be read they answer nothing of the project and end as not ready."
-time: 2026-12-23T02:05:00.000000000Z

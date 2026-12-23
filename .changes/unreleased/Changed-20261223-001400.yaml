@@ -1,3 +1,0 @@
-kind: Changed
-body: 'A refusal of a JSON file with a repeated key names the byte it was read to, and not the key.'
-time: 2026-12-23T00:14:00Z

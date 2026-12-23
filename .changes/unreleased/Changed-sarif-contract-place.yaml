@@ -1,8 +1,0 @@
-kind: Changed
-body: >-
-  A SARIF document names its contract version in `properties.contract`, not in a
-  `contract` member at the top, which SARIF 2.1.0 does not allow: read it there,
-  and at the top in a document of contract 2.5 and before. The contract is 2.6, and `release` refuses a
-  `min_engine` below 0.6.0. Consumer action: before releasing a rulebook with a
-  gragas of contract 2.6, set its `min_engine` to 0.6.0 or later.
-time: 2026-12-23T14:17:20Z

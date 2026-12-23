@@ -1,5 +1,0 @@
-kind: Fixed
-body: >-
-  `gragas check` ends in an error when the folder of the rulebook or project it
-  checks is gone by the end of the check.
-time: 2026-12-23T09:45:00.000000000Z

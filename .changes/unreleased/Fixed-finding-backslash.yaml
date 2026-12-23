@@ -1,4 +1,0 @@
-kind: Fixed
-body: >-
-  `gragas prove` reads a backslash in a finding's path as a slash.
-time: 2026-12-23T14:40:00Z

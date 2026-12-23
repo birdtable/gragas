@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The plans and the last line of `gragas plugin add`, `gragas plugin upgrade`, `gragas upgrade`, `gragas waive`, `gragas baseline`, `gragas withdraw`, `gragas preset` and `gragas release` hide a listed name. A names list that cannot be read ends each of them as not ready, before a plan.'
-time: 2026-12-23T00:21:00Z

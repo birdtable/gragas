@@ -1,5 +1,0 @@
-kind: Changed
-body: >-
-  The explorer draws every rule id in mono, and a tool's version and the here
-  view's lock digest too, so an identifier is told from the words around it.
-time: 2026-12-23T05:00:00.00000Z

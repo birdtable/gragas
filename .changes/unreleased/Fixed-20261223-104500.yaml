@@ -1,3 +1,0 @@
-kind: Fixed
-body: A preset's config is now read with the file of the project's root that the tool's plugin asks for by name. Where a file of that name beside the config differs from the project's, the tool's rules are not checked.
-time: 2026-12-23T10:45:00.000000000Z

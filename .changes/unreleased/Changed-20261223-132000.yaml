@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Output masking reads a quote mark, a backslash or another character as itself where quoting doubled it or set a mark before it. Consumer action: none.'
-time: 2026-12-23T13:20:00Z

@@ -1,3 +1,0 @@
-kind: Changed
-body: "`gragas status` hides a listed name where reading the rulebook is refused, and ends not ready with a names list that cannot be read, as `gragas check` does. An own-check row hides a rule, command, file or name that reads as holding a login."
-time: 2026-12-23T00:08:00.000000000Z

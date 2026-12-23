@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-  `gragas check` compares `.gragas/checks.json` with the merge base: a rule with fewer checks of the
-  project's own than it had there is a finding.
-time: 2026-12-23T05:00:00Z

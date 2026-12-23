@@ -1,6 +1,0 @@
-kind: Changed
-body: >-
-  `gragas init --kind rulebook` marks in its `.gitattributes` the text files a rulebook holds by their bytes `text eol=lf`, and the folders
-  of files it compares byte for byte `-text`,
-  so a checkout with `core.autocrlf` true keeps them, and a table file whose lines end in CR LF is refused with the way to mend it.
-time: 2026-12-23T03:40:00.000000000Z
