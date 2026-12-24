@@ -44,7 +44,7 @@ func (v *Version) fromAt(c canon.Value, at string) error {
 	return err
 }
 
-// Versions is the versions every report and bundle carries; the format is the document's own top-level key.
+// Versions is which versions a bundle was made with; its format stands apart, as a key at the top of the document.
 type Versions struct {
 	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on another major.
 	// Since contract 1.0.

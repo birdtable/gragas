@@ -1,0 +1,233 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "document-holds.schema.json",
+  "title": "How far a project holds its rules (document)",
+  "description": "how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "format",
+    "pin",
+    "lock_digest",
+    "made_over",
+    "holds",
+    "waivers",
+    "unjudged"
+  ],
+  "properties": {
+    "contract": {
+      "$ref": "common.schema.json#/$defs/contract",
+      "x-introduced": "3.0",
+      "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major"
+    },
+    "format": {
+      "type": "integer",
+      "minimum": 1,
+      "x-introduced": "3.0"
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rulebook",
+        "version"
+      ],
+      "properties": {
+        "rulebook": {
+          "$ref": "common.schema.json#/$defs/text",
+          "x-introduced": "3.0",
+          "x-decides": "whether the counts are of what is there now"
+        },
+        "version": {
+          "$ref": "common.schema.json#/$defs/textOrEmpty",
+          "x-introduced": "3.0",
+          "x-decides": "whether the counts are of what is there now",
+          "description": "empty where the pin follows a folder and no release"
+        }
+      },
+      "x-introduced": "3.0",
+      "x-decides": "whether the counts are of what is there now"
+    },
+    "lock_digest": {
+      "$ref": "common.schema.json#/$defs/digestOrEmpty",
+      "x-introduced": "3.0",
+      "x-decides": "whether the counts are of what is there now"
+    },
+    "made_over": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "digest"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "common.schema.json#/$defs/path",
+            "x-introduced": "3.0",
+            "x-decides": "whether the counts are of what is there now"
+          },
+          "digest": {
+            "$ref": "common.schema.json#/$defs/digestOrEmpty",
+            "x-introduced": "3.0",
+            "x-decides": "whether the counts are of what is there now"
+          }
+        }
+      },
+      "x-introduced": "3.0",
+      "description": "each project file the rules were judged by, empty digest for one that is not there",
+      "x-decides": "whether the counts are of what is there now"
+    },
+    "holds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "held",
+        "half",
+        "reader",
+        "open"
+      ],
+      "properties": {
+        "held": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "rules a tool holds",
+          "x-introduced": "3.0"
+        },
+        "half": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "rules a tool holds only in part",
+          "x-introduced": "3.0"
+        },
+        "reader": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "rules a reader holds",
+          "x-introduced": "3.0"
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule",
+              "why"
+            ],
+            "properties": {
+              "rule": {
+                "$ref": "common.schema.json#/$defs/id",
+                "x-introduced": "3.0"
+              },
+              "why": {
+                "$ref": "common.schema.json#/$defs/text",
+                "x-introduced": "3.0",
+                "description": "one of gragas's own sentences, never the project's words"
+              }
+            }
+          },
+          "x-introduced": "3.0"
+        }
+      },
+      "x-introduced": "3.0"
+    },
+    "places": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "place",
+          "values"
+        ],
+        "properties": {
+          "place": {
+            "$ref": "common.schema.json#/$defs/text",
+            "x-introduced": "3.0"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/text"
+            },
+            "x-introduced": "3.0"
+          }
+        }
+      },
+      "x-introduced": "3.0",
+      "description": "the places the project filled, with what it named there",
+      "default": []
+    },
+    "unjudged": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rulebook",
+          "as",
+          "rules"
+        ],
+        "properties": {
+          "rulebook": {
+            "$ref": "common.schema.json#/$defs/text",
+            "x-introduced": "3.0"
+          },
+          "as": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "import"
+            ],
+            "x-introduced": "3.0"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-introduced": "3.0",
+            "description": "null means not known, since the release could not be read here"
+          }
+        }
+      },
+      "x-introduced": "3.0",
+      "description": "the other rulebooks with rules in force that the check did not judge: a parent's release counts what no nearer layer holds or excludes, an import's what the pinned rulebook neither holds nor excludes in the parts it takes; empty where every rule was judged"
+    },
+    "waivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "path",
+          "until"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "common.schema.json#/$defs/id",
+            "x-introduced": "3.0"
+          },
+          "path": {
+            "$ref": "common.schema.json#/$defs/textOrEmpty",
+            "x-introduced": "3.0"
+          },
+          "until": {
+            "$ref": "common.schema.json#/$defs/date",
+            "x-introduced": "3.0"
+          }
+        }
+      },
+      "x-introduced": "3.0"
+    }
+  }
+}

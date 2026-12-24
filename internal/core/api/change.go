@@ -46,6 +46,22 @@ type Change struct {
 	closing func() (what, next string)
 	// unchanged, when set, is what a run with nothing to write still names.
 	unchanged func() string
+	// unanswered, when set, is why the plan made last can't be applied by a
+	// yes to it alone, and the way on, "" for one that can.
+	unanswered func() (why string, way wayOn)
+	// applying is whether the plan is made to be applied, not to be shown.
+	applying bool
+}
+
+// Unanswered is why the plan Preview made can't be applied by a yes to it
+// alone, "" for one that can, and the way on: a line to type, or with advice
+// words to act on.
+func (c *Change) Unanswered() (why, next string, advice bool) {
+	if c.unanswered == nil {
+		return "", "", false
+	}
+	why, way := c.unanswered()
+	return why, way.hint, way.advice
 }
 
 // PresetsUnwritten are the tools the applied change binds that no installed
@@ -112,6 +128,8 @@ func (c *Change) Preview(ctx context.Context) (Outcome, bool) {
 // its journal under a run id of its own, since a run id names one run: the
 // first under the spec's, each later one under the spec's with its try.
 func (c *Change) Apply(ctx context.Context, agreed model.Digest) Outcome {
+	c.applying = true
+	defer func() { c.applying = false }()
 	s := c.spec
 	if c.tries++; c.tries > 1 {
 		s.Run = fmt.Sprintf("%s-%d", s.Run, c.tries)

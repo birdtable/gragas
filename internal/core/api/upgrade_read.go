@@ -38,7 +38,9 @@ type upgradeRead struct {
 	// given is the release the command gives, and givenHash the hash of its
 	// tree, each "" for none.
 	given, givenHash string
-	said             sayer // a word of a stop as it may be said, before it is quoted
+	// publishers are the publishers of checks the command says yes to.
+	publishers []string
+	said       sayer // a word of a stop as it may be said, before it is quoted
 	// say is a word of the plan as the names list lets it be said.
 	say func(string) string
 }
@@ -67,6 +69,16 @@ func (s upgradeSource) newest() string {
 		_, out := release.Listed(s.list, v)
 		return out
 	}))
+}
+
+// upgradeGot is what an upgrade read of the two releases: what its plan is
+// made from, the waivers and the files aside, the yes to its checks, the
+// source's word, and the target, read and held.
+type upgradeGot struct {
+	in   project.UpgradeInput
+	code codeYes
+	src  upgradeSource
+	to   pinnedRelease
 }
 
 // installedBuild is one installed build of the release: the folder it lies in,
@@ -109,7 +121,7 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 		return pinnedRelease{}, notReadyUpgrade(advise("install gragas "+asks+" or later "+againLine), "%s: %s", what, says)
 	}
 	if RefusedRelease(err) {
-		hint = wayOut(err, pin.rulebook, hint)
+		hint = wayOut(err, pin, hint)
 		if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && ref.Cause != release.FileMissing {
 			// the tag states no hash, so a person who has it gives it
 			hint += "; if release " + pin.version + " is one, ask for its content hash and give it with " + contentHashFlag

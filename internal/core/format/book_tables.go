@@ -155,7 +155,11 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 		return Loaded{}, err
 	}
 	book.Structure = structureOfTags(book.Vocabulary)
-	out = Loaded{Dir: dir, Book: book, Findings: owners(join(dir, "tags.jsonl"), book.Rules)}
+	checkers, err := readCheckers(ctx, rb)
+	if err != nil {
+		return Loaded{}, err
+	}
+	out = Loaded{Dir: dir, Book: book, Checkers: checkers, Findings: owners(join(dir, "tags.jsonl"), book.Rules)}
 	out.Findings = append(out.Findings, placed(join(dir, "tags.jsonl"), book.Rules, book.Vocabulary)...)
 	out.Findings = append(out.Findings, unread(join(dir, "places.jsonl"), book.Vocabulary.Places)...)
 	if err := tableRuleMaps(tree, store.Schema, root, dir, &out); err != nil {

@@ -19,6 +19,9 @@ type suppressions struct {
 	folder  string
 	today   string
 	say     func(string) string
+	// unitOf is what the book makes of a rule in the unit of a file, a path
+	// from the repository's root; nil judges every rule everywhere.
+	unitOf func(rule, file string) audit.Unit
 }
 
 // silenced is a rule an ignore comment silences, by the entry it names or with
@@ -69,14 +72,18 @@ func (s suppressions) judge(c audit.Counted) []silenced {
 	if f.file {
 		return s.judgeFileLine(c, f)
 	}
+	// a name a binding answers to stays a name, or a waiver that has it as its
+	// id would hide its rule from the comment
+	for id := range ids {
+		if slices.ContainsFunc(s.bound, func(b audit.Binding) bool { return !b.Off && b.Tool == f.tool && answersTo(b.Key, id) }) {
+			delete(ids, id)
+		}
+	}
 	names, all := f.named(c.Text, ids)
 	var out []silenced
 	seen := map[string]bool{}
 	for _, b := range s.bound {
-		held := all || slices.ContainsFunc(names, func(n string) bool {
-			k, n := strings.ToLower(b.Key), strings.ToLower(n)
-			return k == n || strings.HasPrefix(k, n+"/")
-		})
+		held := all || slices.ContainsFunc(names, func(n string) bool { return answersTo(b.Key, n) })
 		if b.Tool != f.tool || b.Off || !held || seen[b.Rule] {
 			continue
 		}
@@ -93,12 +100,29 @@ func (s suppressions) judge(c audit.Counted) []silenced {
 	if len(musts) == 0 {
 		musts = out
 	}
+	// held to the must rules judged where the file is, where there is one
+	if here := slices.DeleteFunc(slices.Clone(musts), func(x silenced) bool { return !s.judged(x.rule, c.File) }); len(here) > 0 {
+		musts = here
+	}
 	one := musts[0]
 	if i := slices.IndexFunc(musts, func(x silenced) bool { return x.cleared }); i >= 0 {
 		one = musts[i]
 	}
 	one.entry = "every entry"
 	return []silenced{one}
+}
+
+// answersTo says whether the entry bound as key is one that name silences:
+// itself, or a group it is in.
+func answersTo(key, name string) bool {
+	key, name = strings.ToLower(key), strings.ToLower(name)
+	return key == name || strings.HasPrefix(key, name+"/")
+}
+
+// judged says whether r is judged in the unit that holds file, a path from
+// the repository's root.
+func (s suppressions) judged(r model.Rule, file string) bool {
+	return s.unitOf == nil || s.unitOf(string(r.ID), file) == audit.UnitJudged
 }
 
 // clears says whether c silences a rule and a waiver stands for each it does.
@@ -109,9 +133,10 @@ func (s suppressions) clears(c audit.Counted) bool {
 
 // suppressionChecks holds each tool's ignore comment to the waivers: one that
 // is new since the merge base and silences a rule wants the id of a waiver
-// that clears that rule in that file (project.WaiverMisses). It is advisory
-// for a rule that is no must rule in force. A comment that was there before is
-// listed by name and is no finding.
+// that clears that rule in that file (project.WaiverMisses). For a must rule in
+// force and judged in the file's unit the comment ends the check; for any
+// other it is listed. A comment
+// that was there before is listed by name and is no finding.
 func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectCheck) model.ProjectCheck {
 	forms := ignoreForms(s.rows)
 	for _, c := range lines.newLines() {
@@ -121,10 +146,16 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 				continue
 			}
 			file, id := s.say(c.File), string(x.rule.ID)
-			g := ruleFinding(id, gateFinding(model.GateCounts, fmt.Sprintf("%s:%d", file, c.Line), file, c.Line,
+			// a line of an ignore file is no comment, and stays a count
+			kind := model.GateCounts
+			must := isMust(x.rule) && s.judged(x.rule, c.File)
+			if must && !forms[c.Kind].file {
+				kind = model.GateWaiverSuppression
+			}
+			g := ruleFinding(id, gateFinding(kind, fmt.Sprintf("%s:%d", file, c.Line), file, c.Line,
 				id+" ("+x.tool+" "+s.say(x.entry)+"): a new "+said.thing+" "+x.why,
 				s.way(c, x, said.drop, said.then)))
-			g.Advisory = !isMust(x.rule)
+			g.Advisory = !must
 			out.Findings = append(out.Findings, g)
 		}
 	}

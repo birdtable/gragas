@@ -136,7 +136,8 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 	// check says so itself where no package name leads to an installed build.
 	ends(t, "check after init", run(t, dir, env, "check"), 0, "done", "no-build-installed")
 	ends(t, "check with no breach", run(t, dir, env, "check"), 0, "done")
-	ends(t, "status", run(t, dir, env, "status"), 0, "base.errors.1")
+	// status names a rule on the screen only where nothing holds it
+	ends(t, "status", run(t, dir, env, "status", "--json"), 0, "base.errors.1")
 	// the bundle names where the parent is fetched from, so explain asks for it
 	// by name and says it is not fetched; no journey can fetch an https:// address
 	ends(t, "explain", run(t, dir, env, "explain", "base.errors.1"), 4, "not ready", "fixture-parent 0.9.0", "does not fetch")

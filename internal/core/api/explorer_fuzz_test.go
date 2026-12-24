@@ -26,6 +26,10 @@ func FuzzMaskedJSON(f *testing.F) {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
+		// the numbered walk, a login's, keeps a value of JSON a value of JSON
+		if shown := loginlessData(data, true); json.Valid(data) && !json.Valid(shown) {
+			t.Errorf("%q became %q, which is not JSON", data, shown)
+		}
 		got, err := maskedJSON(data, names)
 		if err != nil {
 			return

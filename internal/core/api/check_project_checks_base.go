@@ -45,7 +45,7 @@ func checksBaseChecks(ctx context.Context, l project.Loaded, rules baseRules, as
 	}
 	base, err := project.ParseHeldChecks(file+" at the merge base", data)
 	if err != nil {
-		unjudged(err.Error(), true)
+		unjudged(refusedAtBase(rules.list, err), true)
 		return out
 	}
 	var now []model.HeldCheck

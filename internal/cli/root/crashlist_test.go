@@ -201,9 +201,10 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // release writes the release folder outside every root, file by file under
 // the releases folder's lock, and sums it against the plan. bind writes through
 // the journalled path, but asks an approved plugin first, which no workload
-// seeds yet.
+// seeds yet. check writes two files of the project, each replaced whole, in a
+// run that is not recorded.
 func outsideWriters() []string {
-	return []string{"bind", "cache", "contract", "fetch", "plugin", "release"}
+	return []string{"bind", "cache", "check", "contract", "fetch", "plugin", "release"}
 }
 
 // scriptedWriters are the commands a scripted crash test covers: journal

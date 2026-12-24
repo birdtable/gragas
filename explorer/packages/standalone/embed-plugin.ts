@@ -1,6 +1,6 @@
 // The iframe build's two hooks (A53). The composition hook resolves the
-// routes' compose.ts to compose-embed.ts, so this entry is composed without
-// the here view at build time and never by a switch at run time. The page hook
+// routes' compose.ts to compose-embed.ts, so this entry is composed from
+// its own file at build time and never by a switch at run time. The page hook
 // writes the same policy as the standalone page into the head and names the
 // page index.html; the scripts stay modules beside it, and the documents are
 // fetched from where the host serves them, so the page holds no data blocks.

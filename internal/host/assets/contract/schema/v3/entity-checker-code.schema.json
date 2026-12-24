@@ -32,14 +32,6 @@
       "type": "boolean",
       "x-introduced": "1.0"
     },
-    "reviewed_by": {
-      "type": "array",
-      "items": {
-        "$ref": "common.schema.json#/$defs/text"
-      },
-      "x-introduced": "1.0",
-      "default": []
-    },
     "licence": {
       "$ref": "common.schema.json#/$defs/textOrEmpty",
       "x-introduced": "1.0",

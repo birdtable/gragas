@@ -112,17 +112,23 @@ type RepoFindings struct {
 	Unjudged []model.NotChecked
 	// FileSets are the sets judged, each with how many folders it matched.
 	FileSets []model.FileSetRow
+	// Open are the preset's keys whose check was not made.
+	Open []string
 }
 
 // repoRun is what the checks have found so far, under the rules they report
 // under, and which tracked paths there are.
 type repoRun struct {
-	rules    audit.RepoRules
-	sets     int
-	judged   []model.FileSetRow
-	tracked  map[string]bool
+	rules   audit.RepoRules
+	sets    int
+	judged  []model.FileSetRow
+	tracked map[string]bool
+	// lines says the counts are reading the ignore comments (RepoAudit.Lines).
+	lines    bool
 	Findings []audit.Finding
 	Rows     []repoRow
+	// open names the checks not made.
+	open []string
 }
 
 // NameList is the private list as the run asks of it: whether it has a name,

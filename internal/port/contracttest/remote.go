@@ -302,7 +302,7 @@ func remoteCommitRefuses(t *testing.T, s RemoteSetup) {
 
 func remoteTagFolder(t *testing.T, s RemoteSetup) {
 	t.Helper()
-	folder := s.Folder(map[string]string{"bundle.json": "{}\n", "rules/a.yaml": "a\n"})
+	folder := s.Folder(map[string]string{"rulebook.json": "{}\n", "rules/a.yaml": "a\n"})
 	if made, err := s.R.TagFolder(t.Context(), s.Root, folder, "v2", ""); err == nil {
 		t.Errorf("TagFolder with no message made %+v", made)
 	}

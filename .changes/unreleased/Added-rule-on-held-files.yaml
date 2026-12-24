@@ -1,0 +1,3 @@
+kind: Added
+body: "A rulebook may bind gragas's keys `installed` and `placed`: check then names the rule on a finding of an installed, placed or agent file that is not what was written. The finding is as red as before. Consumer action: none."
+time: 2026-12-24T01:41:00Z

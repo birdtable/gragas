@@ -1,0 +1,160 @@
+package coreapi_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// TestInitMovesThePartsOfASetUpProject: over a project init set up, a form
+// that moves the parts writes the pin with the new ones and makes the lock of
+// the same release again. It leaves the state file as it is.
+// Risk: a project whose parts can be changed only by hand, or a move that
+// takes it to another release unasked.
+func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
+	t.Parallel()
+	w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+	root := w.Seed("proj", map[string]string{})
+	f.Parts = []string{"base"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	before := heldFiles(t, w, root)
+	f.Parts, f.Moves = []string{"base", "std"}, true
+	if _, moves := coreapi.PartsToMove(w.Ports(), root, f.Parts); !moves {
+		t.Fatal("new parts are no move")
+	}
+	if _, moves := coreapi.PartsToMove(w.Ports(), root, []string{"base"}); moves {
+		t.Fatal("the pin's own parts are a move")
+	}
+	other := f
+	other.Version = "9.9.9"
+	if out, ok := newProjectInit(t, w, root, other, true).Preview(t.Context()); ok {
+		t.Fatalf("another version is planned: %+v", out)
+	}
+	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	if !ok {
+		t.Fatalf("no plan: %+v", out)
+	}
+	if said := strings.Join(out.Plan.Sections[0].Lines, "\n"); !strings.Contains(said, "its parts were base") {
+		t.Errorf("the plan says\n%s", said)
+	}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done || done.Nothing {
+		t.Fatalf("ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	now := heldFiles(t, w, root)
+	if pin := now[".gragas/pin.json"]; !strings.Contains(pin, `"part:std"`) || !strings.Contains(pin, f.ContentHash) {
+		t.Errorf("the pin is %s", pin)
+	}
+	if now[".gragas/state.json"] != before[".gragas/state.json"] {
+		t.Error("the state file changed")
+	}
+	if lock := now[".gragas/lock.json"]; !strings.Contains(lock, f.ContentHash) {
+		t.Errorf("the lock is %s", lock)
+	}
+	if !slices.Contains(f.Parts, "std") {
+		t.Fatal("the form was changed")
+	}
+}
+
+// TestAMoveOfThePartsNeedsTheLockOfThePin: over a lock that holds another
+// release than the pin names, a move ends not ready and writes nothing.
+// Risk: a move that takes a project to another release unasked.
+func TestAMoveOfThePartsNeedsTheLockOfThePin(t *testing.T) {
+	t.Parallel()
+	w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+	root := w.Seed("proj", map[string]string{})
+	f.Parts = []string{"base"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	files := heldFiles(t, w, root)
+	files[".gragas/lock.json"] = strings.ReplaceAll(files[".gragas/lock.json"], f.ContentHash, strings.Repeat("0", len(f.ContentHash)))
+	w.Seed(string(root), files)
+	before := heldFiles(t, w, root)
+	f.Parts, f.Moves = []string{"base", "std"}, true
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.NotReady {
+		t.Errorf("it ends %s: %+v, %v, want not ready", done.Word, done.Refusal, done.Cause)
+	}
+	asBefore(t, before, heldFiles(t, w, root))
+}
+
+// TestAMoveOfThePartsPrintsTheLinesOfTheNewToolsAlone: a move asks for the
+// lines of the tools the new parts need and the old ones did not, so a move to
+// the parts it has beside none asks for none of theirs.
+// Risk: a move that has a project add the lines of its tools a second time.
+func TestAMoveOfThePartsPrintsTheLinesOfTheNewToolsAlone(t *testing.T) {
+	t.Parallel()
+	tree := placingRelease(t)
+	// a tool the set up uses, so the move has one it must not ask for again
+	book := followedBook(t)
+	own := book.Rules[0]
+	own.ID, own.Bindings = "base.own.1", slices.Clone(own.Bindings)
+	own.Bindings[0].Tool = "standin"
+	book.Rules = append(book.Rules, own)
+	tree[format.RulebookFile] = releaseJSON(bookText(t, book))
+	w, _, f := projectInitWorldOf(t, tree, "")
+	root := w.Seed("proj", map[string]string{})
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	f.Parts = []string{"base"}
+	had := f.Releasing(t.Context(), w.Ports(), root, coreapi.ProjectWiringAsk{}).Tools
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	f.Parts = []string{"base", "std"}
+	all := f.Releasing(t.Context(), w.Ports(), root, coreapi.ProjectWiringAsk{}).Tools
+	f.Moves = true
+	want := slices.DeleteFunc(slices.Clone(all), func(tool string) bool { return slices.Contains(had, tool) })
+	if got := f.Releasing(t.Context(), w.Ports(), root, coreapi.ProjectWiringAsk{}).Tools; len(had) == 0 || !slices.Equal(got, want) {
+		t.Errorf("a move asks for %q, want %q: the set up had %q, the new parts use %q", got, want, had, all)
+	}
+}
+
+// TestAMoveOfThePartsKeepsThePublishers: a move of the parts leaves the
+// publishers the pin names as they are. Over a pin that lacks the publisher of
+// a check, it is refused with nothing written, and with that yes the pin takes
+// the new parts and the name, and the history the check.
+// Risk: a move that drops a yes, or that takes a check nobody said yes to.
+func TestAMoveOfThePartsKeepsThePublishers(t *testing.T) {
+	t.Parallel()
+	check := bookCheck{name: "no-dots", publisher: "birch", text: "b"}
+	w, _, f := projectInitWorldOf(t, withChecks(t, placingRelease(t), check), "")
+	root := w.Seed("proj", map[string]string{})
+	f.Parts, f.Publishers = []string{"base"}, []string{"birch"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	f.Parts, f.Publishers, f.Moves = []string{"base", "std"}, nil, true
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done || done.Nothing {
+		t.Fatalf("the move ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	if pin := heldFiles(t, w, root)[pinFile]; publishersNamed(pin) != `"publishers":["birch"],` {
+		t.Errorf("the pin is %s", pin)
+	}
+
+	files := heldFiles(t, w, root)
+	files[pinFile] = strings.Replace(files[pinFile], publishersNamed(files[pinFile]), "", 1)
+	w.Seed(string(root), files)
+	f.Parts = []string{"base"}
+	before := heldFiles(t, w, root)
+	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Refused || !strings.Contains(said(out.Refusal), "--publisher birch") {
+		t.Errorf("with no yes it ends %+v, want refused with the way to say it", out)
+	}
+	asBefore(t, before, heldFiles(t, w, root))
+
+	f.Publishers = []string{"birch"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("with the yes it ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	if got := publishersIn(t, w, root); got != "birch" {
+		t.Errorf("the pin names %q, want birch", got)
+	}
+	added, _ := strings.CutPrefix(heldFiles(t, w, root)[format.ProjectHistoryFile], before[format.ProjectHistoryFile])
+	if !strings.Contains(added, "publisher:birch check:no-dots") {
+		t.Errorf("the history gained\n%s", added)
+	}
+}

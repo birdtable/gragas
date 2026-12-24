@@ -24,7 +24,7 @@ The documents gragas shares with other programs, such as a report or a plan, hav
 ```text
 gragas contract --help                       what the documents are
 gragas contract fields rule                  what a rule holds, and since when
-gragas contract validate bundle.json         check a document you have
+gragas contract validate changelog.json      check a document you have
 gragas contract fixture --out fixture --apply    example documents to test against
 ```
 

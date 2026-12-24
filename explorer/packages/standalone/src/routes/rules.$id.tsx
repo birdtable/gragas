@@ -10,7 +10,7 @@ export const Route = createFileRoute("/rules/$id")({
   beforeLoad: async ({ params, context }) => {
     // The documents hold the history; the rows hold the rest of the rule.
     await Promise.all([
-      loadRoot(context.client, context.source, false),
+      loadRoot(context.client, context.source),
       startRows(context.client, context.source),
     ]);
     if (await ruleIsMissing(context.client, context.source, params.id)) {

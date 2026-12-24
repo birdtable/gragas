@@ -50,8 +50,7 @@ func decidingContexts() []string {
 // the list never holds an exemption in advance.
 func displayOnly() map[string]string {
 	return map[string]string{
-		"internal/dev/pinned": "the repository's own tools read the pinned release's rules from its bundle: the prose goes to the checks of wording, and the gate decides from the status and scope.paths, which gate.PathMatchers and the exemptions check hold",
-		contractTypes:         "the generated ToCanon and FromCanon copy every field between the type and canon's tree, and compare a field only with its zero value to leave an absent one out as encoding/json's omitempty did; TestTheGeneratedGoDeclaresTypesAndConstantsOnly holds the generated files to types, constants and that codec, and gragas-generate --check (task generated-contract) refuses any other non-test Go file in the package's folder",
+		contractTypes: "the generated ToCanon and FromCanon copy every field between the type and canon's tree, and compare a field only with its zero value to leave an absent one out as encoding/json's omitempty did; TestTheGeneratedGoDeclaresTypesAndConstantsOnly holds the generated files to types, constants and that codec, and gragas-generate --check (task generated-contract) refuses any other non-test Go file in the package's folder",
 	}
 }
 
@@ -229,7 +228,7 @@ type readAt struct{ fn, field string }
 
 // admission is a display-only field read in one function where nothing is
 // decided, so the walk does not count its reads: the package, the function, the
-// field, the number of reads there are, and why they decide nothing. Only one
+// field and the number of reads there are. Only one
 // kind of read may have a row: a display field compared with the deciding field
 // it copies, where a difference refuses. A row is
 // exact both ways: a read more than it names is red, and a row whose function
@@ -238,18 +237,12 @@ type readAt struct{ fn, field string }
 type admission struct {
 	pkg, fn, field string
 	reads          int
-	reason         string
 }
 
-// admissions are the rows. ReadBundle holds a history step's display copy,
-// HistoryEntry.Status, equal to after.status, the value that decides, and only
-// refuses when they differ (the nil check and the comparison with
-// after["status"]).
+// admissions are the rows. There is none: no function reads a display-only
+// field to decide.
 func admissions() []admission {
-	return []admission{{
-		pkg: "internal/core/contract", fn: "splitStatus", field: "HistoryEntry.Status", reads: 2,
-		reason: "compared with after.status, the field it copies, and only refuses when they differ",
-	}}
+	return nil
 }
 
 // settle is the reads of the package rel the rows do not name, and a line for
@@ -773,7 +766,7 @@ func TestAPackageOnNeitherListIsWalked(t *testing.T) {
 }
 
 // TestAPlantedReadOfADisplayOnlyFieldFails: each form of decision reading
-// SarifDocument.Version or BundleDocument.Released, both display only, fails
+// SarifDocument.Version or CheckerCode.ByReference, both display only, fails
 // at its line, a flag read alone as well as in a comparison; reading
 // Contract, which decides, and writing Version both pass (the clean
 // controls). Planted failure: any form left out of the walk.
@@ -796,20 +789,20 @@ func TestAPlantedReadOfADisplayOnlyFieldFails(t *testing.T) {
 		"a display-only field in a for condition":                                {"func f(d mc.SarifDocument) {\n\tfor d.Version == \"\" {\n\t\td.Version = \"x\"\n\t}\n}\n", []string{"planted.go:6: a for condition reads " + read}},
 		"a display-only field as a map key":                                      {"func f(d mc.SarifDocument, m map[string]bool) bool {\n\treturn m[d.Version]\n}\n", []string{"planted.go:6: a map key reads " + read}},
 		"a display-only field as a map literal's key":                            {"func f(d mc.SarifDocument) map[string]int {\n\treturn map[string]int{d.Version: 1}\n}\n", []string{"planted.go:6: a map key reads " + read}},
-		"a display-only flag alone as an if condition":                           {"func f(d mc.BundleDocument) bool {\n\tif !d.Released {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads BundleDocument.Released"}},
-		"a display-only flag alone as a for condition":                           {"func f(d mc.BundleDocument) {\n\tfor d.Released {\n\t\td.Released = false\n\t}\n}\n", []string{"planted.go:6: a for condition reads BundleDocument.Released"}},
-		"a display-only flag alone as a case":                                    {"func f(d mc.BundleDocument) int {\n\tswitch {\n\tcase d.Released:\n\t\treturn 1\n\t}\n\treturn 0\n}\n", []string{"planted.go:7: a case reads BundleDocument.Released"}},
+		"a display-only flag alone as an if condition":                           {"func f(d mc.CheckerCode) bool {\n\tif !d.ByReference {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads CheckerCode.ByReference"}},
+		"a display-only flag alone as a for condition":                           {"func f(d mc.CheckerCode) {\n\tfor d.ByReference {\n\t\td.ByReference = false\n\t}\n}\n", []string{"planted.go:6: a for condition reads CheckerCode.ByReference"}},
+		"a display-only flag alone as a case":                                    {"func f(d mc.CheckerCode) int {\n\tswitch {\n\tcase d.ByReference:\n\t\treturn 1\n\t}\n\treturn 0\n}\n", []string{"planted.go:7: a case reads CheckerCode.ByReference"}},
 		"a display-only field in a type switch":                                  {"func f(e mc.HistoryEntry) int {\n\tswitch e.Before[\"k\"].(type) {\n\tcase error:\n\t\treturn 1\n\t}\n\treturn 0\n}\n", []string{"planted.go:6: a type switch reads HistoryEntry.Before"}},
 		"a display-only field in a type switch that names its value":             {"func f(e mc.HistoryEntry) int {\n\tswitch v := e.Before[\"k\"].(type) {\n\tcase error:\n\t\treturn len(v.Error())\n\t}\n\treturn 0\n}\n", []string{"planted.go:6: a type switch reads HistoryEntry.Before"}},
-		"a display-only field a range is driven by":                              {"func f(d mc.BundleDocument) int {\n\tn := 0\n\tfor range d.Terms {\n\t\tn++\n\t}\n\treturn n\n}\n", []string{"planted.go:7: a range reads BundleDocument.Terms"}},
-		"a parent's rules ranged over, keyed by id and status, is clean":         {"func f(d mc.BundleDocument) map[mc.ID]bool {\n\tm := map[mc.ID]bool{}\n\tfor _, r := range d.Rules {\n\t\tm[r.ID] = r.Status == mc.StatusRetired\n\t}\n\treturn m\n}\n", nil},
-		"a parent's rules ranged over, reading a display-only field":             {"func f(d mc.BundleDocument) int {\n\tn := 0\n\tfor _, r := range d.Rules {\n\t\tif r.Statement != \"\" {\n\t\t\tn++\n\t\t}\n\t}\n\treturn n\n}\n", []string{"planted.go:8: an if condition reads Rule.Statement"}},
-		"a parent's bindings compared by the fields S70 holds them to, is clean": {"func f(d mc.BundleDocument) int {\n\tn := 0\n\tfor _, b := range d.Bindings {\n\t\tif b.Severity == mc.BindingSeverityError && b.Rung > 0 && len(b.Options) == 0 {\n\t\t\tn++\n\t\t}\n\t}\n\treturn n\n}\n", nil},
+		"a display-only field a range is driven by":                              {"func f(d mc.ChangelogDocument) int {\n\tn := 0\n\tfor range d.Releases {\n\t\tn++\n\t}\n\treturn n\n}\n", []string{"planted.go:7: a range reads ChangelogDocument.Releases"}},
+		"a parent's rules ranged over, keyed by id and status, is clean":         {"func f(d []mc.Rule) map[mc.ID]bool {\n\tm := map[mc.ID]bool{}\n\tfor _, r := range d {\n\t\tm[r.ID] = r.Status == mc.StatusRetired\n\t}\n\treturn m\n}\n", nil},
+		"a parent's rules ranged over, reading a display-only field":             {"func f(d []mc.Rule) int {\n\tn := 0\n\tfor _, r := range d {\n\t\tif r.Statement != \"\" {\n\t\t\tn++\n\t\t}\n\t}\n\treturn n\n}\n", []string{"planted.go:8: an if condition reads Rule.Statement"}},
+		"a parent's bindings compared by the fields S70 holds them to, is clean": {"func f(d []mc.Binding) int {\n\tn := 0\n\tfor _, b := range d {\n\t\tif b.Severity == mc.BindingSeverityError && b.Rung > 0 && len(b.Options) == 0 {\n\t\t\tn++\n\t\t}\n\t}\n\treturn n\n}\n", nil},
 		"a parent's binding's remedy read to decide":                             {"func f(b mc.Binding) bool {\n\treturn b.Remedy != \"\"\n}\n", []string{"planted.go:6: a comparison reads Binding.Remedy"}},
 		"a parent rule's aliases ranged over, a deciding field, is clean":        {"func f(r mc.Rule) int {\n\tn := 0\n\tfor range r.Aliases {\n\t\tn++\n\t}\n\treturn n\n}\n", nil},
-		"a display-only flag and'ed outside any if":                              {"func f(d mc.BundleDocument, x bool) bool {\n\tok := d.Released && x\n\treturn ok\n}\n", []string{"planted.go:6: a logical operator reads BundleDocument.Released"}},
-		"a display-only flag or'ed outside any if":                               {"func f(d mc.BundleDocument, x bool) bool {\n\treturn x || d.Released\n}\n", []string{"planted.go:6: a logical operator reads BundleDocument.Released"}},
-		"a display-only flag negated outside any if":                             {"func f(d mc.BundleDocument) bool {\n\treturn !d.Released\n}\n", []string{"planted.go:6: a logical operator reads BundleDocument.Released"}},
+		"a display-only flag and'ed outside any if":                              {"func f(d mc.CheckerCode, x bool) bool {\n\tok := d.ByReference && x\n\treturn ok\n}\n", []string{"planted.go:6: a logical operator reads CheckerCode.ByReference"}},
+		"a display-only flag or'ed outside any if":                               {"func f(d mc.CheckerCode, x bool) bool {\n\treturn x || d.ByReference\n}\n", []string{"planted.go:6: a logical operator reads CheckerCode.ByReference"}},
+		"a display-only flag negated outside any if":                             {"func f(d mc.CheckerCode) bool {\n\treturn !d.ByReference\n}\n", []string{"planted.go:6: a logical operator reads CheckerCode.ByReference"}},
 		"a comparison and'ed is named as the comparison":                         {"func f(d mc.SarifDocument, x bool) bool {\n\treturn d.Version != \"\" && x\n}\n", []string{"planted.go:6: a comparison reads " + read}},
 		"a display-only field read in an if's init":                              {"func f(d mc.SarifDocument) bool {\n\tif v := d.Version; v == \"\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads " + read}},
 		"a display-only field asserted in an if's init":                          {"func f(e mc.HistoryEntry) bool {\n\tif _, ok := e.Before[\"k\"].(error); ok {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads HistoryEntry.Before"}},
@@ -819,10 +812,10 @@ func TestAPlantedReadOfADisplayOnlyFieldFails(t *testing.T) {
 		"a display-only field read in a for's init":                              {"func f(d mc.SarifDocument) {\n\tfor v := d.Version; v == \"\"; v = \"x\" {\n\t}\n}\n", []string{"planted.go:6: a for condition reads " + read}},
 		"a display-only field converted in an if's init":                         {"func f(d mc.SarifDocument) bool {\n\tif b := []byte(d.Version); b == nil {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads " + read}},
 		"a display-only field sliced in a switch's init":                         {"func f(d mc.SarifDocument) int {\n\tswitch v := d.Version[1:]; v {\n\tcase \"\":\n\t\treturn 1\n\t}\n\treturn 0\n}\n", []string{"planted.go:6: a switch reads " + read}},
-		"a display-only field indexed in an if's init":                           {"func f(c mc.BundleDocumentCoverage) bool {\n\tif v := c.RulesToBindings[0]; v == \"\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads BundleDocumentCoverage.RulesToBindings"}},
+		"a display-only field indexed in an if's init":                           {"func f(c mc.DecisionCites) bool {\n\tif v := c.Rules[0]; v == \"\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", []string{"planted.go:6: an if condition reads DecisionCites.Rules"}},
 		"a display-only field passed to a call in a for's init is clean":         {"func f(d mc.SarifDocument, g func(string) int) {\n\tfor n := g(d.Version); n > 0; n-- {\n\t}\n}\n", nil},
 		"a display-only field passed to a call in an if's init is clean":         {"func f(d mc.SarifDocument, g func(string) error) bool {\n\tif err := g(d.Version); err != nil {\n\t\treturn true\n\t}\n\treturn false\n}\n", nil},
-		"a deciding field in an if is clean":                                     {"func f(d mc.BundleDocument) bool {\n\tif d.Contract == \"1.0\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", nil},
+		"a deciding field in an if is clean":                                     {"func f(d mc.ChangelogDocument) bool {\n\tif d.Contract == \"1.0\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", nil},
 		"a display-only field written, not read, is clean":                       {"func f(d mc.SarifDocument) mc.SarifDocument {\n\td.Version = \"2.1.0\"\n\treturn d\n}\n", nil},
 	} {
 		got, err := plantedReads(t, w, c.body)
@@ -888,48 +881,5 @@ func TestWhatTheWalkCannotReadIsRefused(t *testing.T) {
 	unmarked := markDecl(f.Decls[0], decides)
 	if !slices.Equal(unmarked, []string{"A.D", "A.E"}) || !decides["A.B"] || decides["A.C"] || decides["A.E"] {
 		t.Errorf("unmarked %v, decides %v; want A.D and A.E unmarked, and only A.B deciding", unmarked, decides)
-	}
-}
-
-// TestTheAdmissionOfTheStatusComparisonIsExactBothWays: ReadBundle's two reads
-// of HistoryEntry.Status in splitStatus (the nil check and the comparison with
-// after.status) are the one admission, and it is exact: those two
-// reads in that function pass (the clean control); a read of Status in an if in
-// another function of the package, a third read inside splitStatus, and a read
-// of another display-only field beside them are red; and the row left in with
-// the comparison taken out of the code, or the function renamed, is stale.
-// Planted failure: the admission widened to the package, to any number of
-// reads, or to a field, or a row that can outlive its code.
-func TestTheAdmissionOfTheStatusComparisonIsExactBothWays(t *testing.T) {
-	t.Parallel()
-	w, _, err := newWalker(table(t).Module, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pkg := w.module + "/internal/core/contract"
-	split := "func splitStatus(h mc.HistoryEntry, moved string) bool {\n\tif h.Status == nil {\n\t\treturn false\n\t}\n\tif string(*h.Status) != moved {\n\t\treturn true\n\t}\n"
-	for name, c := range map[string]struct {
-		body         string
-		reads, stale int
-	}{
-		"the two reads in their function":  {split + "\treturn false\n}\n", 0, 0},
-		"a second function reading Status": {split + "\treturn false\n}\n\nfunc other(h mc.HistoryEntry) bool {\n\tif h.Status != nil {\n\t\treturn true\n\t}\n\treturn false\n}\n", 1, 0},
-		"a third read in the function":     {split + "\tif h.Status != nil {\n\t\treturn true\n\t}\n\treturn false\n}\n", 3, 0},
-		"another field beside them":        {split + "\tif h.Who != \"\" {\n\t\treturn true\n\t}\n\treturn false\n}\n", 1, 0},
-		"the row with the comparison out":  {"func splitStatus(h mc.HistoryEntry, moved string) bool {\n\tif h.Status == nil {\n\t\treturn false\n\t}\n\treturn false\n}\n", 1, 1},
-		"the row with its function gone":   {"func gone(h mc.HistoryEntry) bool { return false }\n", 0, 1},
-	} {
-		got, err := plantedIn(t, w, pkg, c.body)
-		if err != nil {
-			t.Errorf("%s: %v", name, err)
-			continue
-		}
-		if len(got.reads) != c.reads || len(got.stale) != c.stale {
-			t.Errorf("%s: %d reads %q and %d stale %q, want %d and %d", name, len(got.reads), got.reads, len(got.stale), got.stale, c.reads, c.stale)
-		}
-	}
-	elsewhere, err := plantedIn(t, w, w.module+"/internal/core/other", split+"\treturn false\n}\n")
-	if err != nil || len(elsewhere.reads) != 2 {
-		t.Errorf("the same two reads in another package gave %q, %v; want both red", elsewhere.reads, err)
 	}
 }

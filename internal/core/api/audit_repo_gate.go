@@ -26,6 +26,7 @@ type repoRow struct {
 // row says a check, or a part of one, was not made, and leaves the ending as
 // it is: no rule binds it, or the project chose so (no list, an empty list).
 func (r *repoRun) row(key, why string) {
+	r.leftOpen(key)
 	r.Rows = append(r.Rows, repoRow{NotChecked: audit.Unjudged(key, why)})
 }
 
@@ -46,6 +47,9 @@ func (r *repoRun) part(key, why string) {
 // and the port's reason, and either may hold a name of the list.
 func (r *repoRun) unfolded(rows []audit.NotChecked) {
 	for _, n := range rows {
+		if audit.NotMadeAtAll(n) {
+			r.leftOpen(strings.TrimPrefix(n.Tool, audit.Program+" "))
+		}
 		n.Partial = true
 		r.Rows = append(r.Rows, repoRow{NotChecked: n})
 	}
@@ -62,11 +66,17 @@ func (r *repoRun) gap(key string, cause model.GateCause, why string) {
 // cannot says a whole check could not be made for a cause the project can
 // cure. When a rule binds the check the row halts the run: it ends not ready,
 // since a check not made is no pass, and the row carries cause for the caller
-// that says what cures it. With none bound it is a row.
+// that says what cures it. With none bound it is a row, but while the
+// counts read the ignore comments: a new one there may end the check.
 func (r *repoRun) cannot(key string, cause model.GateCause, why string) {
+	r.leftOpen(key)
 	n := bound(r.rules, key)
 	if key == audit.KeyLayout {
 		n = r.sets
+	}
+	// a row halts by its bindings, so the comments count as one
+	if key == audit.KeyCounts && r.lines {
+		n = max(n, 1)
 	}
 	r.Rows = append(r.Rows, repoRow{NotChecked: audit.Unjudged(key, why), halts: n > 0, cause: cause, bindings: n})
 }
@@ -89,7 +99,7 @@ func bound(rules audit.RepoRules, check string) int {
 // masked is what the run found in both shapes, each path, message and reason
 // with the names of the list hidden.
 func (r repoRun) masked(l NameList) RepoFindings {
-	out := RepoFindings{}
+	out := RepoFindings{Open: openKeys(r.open)}
 	for _, s := range r.judged {
 		s.Rule, s.In = setShown(l, s.Rule), setShown(l, s.In)
 		out.FileSets = append(out.FileSets, s)
@@ -189,4 +199,25 @@ func (r *repoRun) cannotAll(cause model.GateCause, why string) {
 	for _, k := range keys {
 		r.cannot(k, cause, why)
 	}
+}
+
+// leftOpen notes that the check of key was not made in this run.
+func (r *repoRun) leftOpen(key string) { r.open = append(r.open, key) }
+
+// openKeys are the preset's keys of the checks named, sorted: one check of the
+// tracked files and one of the counts judge two keys each.
+func openKeys(checks []string) []string {
+	var out []string
+	for _, c := range checks {
+		switch c {
+		case audit.KeyTracked:
+			out = append(out, audit.KeyLink, audit.KeyFold)
+		case audit.KeyCounts:
+			out = append(out, audit.KeyDebt, audit.KeyDirective)
+		default:
+			out = append(out, c)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }

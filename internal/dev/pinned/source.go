@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
 
@@ -54,15 +55,17 @@ func (r Release) SourceSum() (string, error) {
 	return sum, nil
 }
 
-// Built says whether the release is a built one, which holds BundleFile in
-// place of the rulebook's source files.
+// Built says whether the release is a built one, a package, which holds
+// format.RulebookFile at its root in place of the rulebook's source files.
 func (r Release) Built() (bool, error) {
-	_, err := os.Lstat(filepath.Join(r.Dir, BundleFile))
+	info, err := os.Lstat(filepath.Join(r.Dir, format.RulebookFile))
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return false, nil
 	case err != nil:
-		return false, fmt.Errorf("the release's %s: %w", BundleFile, err)
+		return false, fmt.Errorf("the release's %s: %w", format.RulebookFile, err)
+	case !info.Mode().IsRegular():
+		return false, fmt.Errorf("the release's %s is no plain file", format.RulebookFile)
 	}
 	return true, nil
 }

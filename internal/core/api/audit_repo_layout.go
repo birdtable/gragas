@@ -70,7 +70,7 @@ func (h *heldSets) own(file *model.ProjectLayout) (idle []string) {
 	}
 	for _, s := range file.Sets {
 		if !h.inForce[s.Rule] {
-			idle = append(idle, audit.Unlogged(s.Rule)+" of the project's layout file is no rule in force here, so its set was not held")
+			idle = append(idle, setWord(s.Rule)+" of the project's layout file is no rule in force here, so its set was not held")
 			continue
 		}
 		h.hold(s.Rule, s)
@@ -100,8 +100,12 @@ func (h *heldSets) bound(r model.Rule) {
 // setShown is how a word of a file set is said: no login, no listed name, and
 // no control character.
 func setShown(l NameList, word string) string {
-	return model.Shown(maskName(l, audit.Unlogged(word)))
+	return model.Shown(maskName(l, setWord(word)))
 }
+
+// setWord is a word of a file set without a login in it, as it is before a
+// character that does not show is escaped.
+func setWord(word string) string { return sayNoLogin(audit.Unlogged(word)) }
 
 // layout judges the sets of a against the tracked files below the project's
 // folder.
@@ -124,7 +128,8 @@ func (r *repoRun) layout(a RepoAudit, files []model.Entry) {
 		}
 		switch {
 		case res.Folders == 0:
-			r.row(audit.KeyLayout, set+" held nothing")
+			// judged, and nothing to ask: the key is not left open
+			r.Rows = append(r.Rows, repoRow{NotChecked: audit.Unjudged(audit.KeyLayout, set+" held nothing")})
 		case res.Unjudged > 0:
 			r.part(audit.KeyLayout, fmt.Sprintf("%s: %d of its %d folders hold a tracked file that is not in the work tree, or a folder not looked into", set, res.Unjudged, res.Folders))
 		}

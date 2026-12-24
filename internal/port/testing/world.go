@@ -99,8 +99,10 @@ type World struct {
 	fileJournals map[model.Root]*fileJournal
 	// store is what SeedStore said the rulebook holds, storeLoaded every Load
 	// the Store took, and storeAsked every Select a Rulebook took.
-	store       *StoreSeed
-	readBooks   bookReader
+	store     *StoreSeed
+	readBooks bookReader
+	// checksQuery is the query of the table of checks, once ReadBooks gave it.
+	checksQuery string
 	storeLoaded []StoreLoad
 	storeAsked  []StoreAsk
 	// dependencies is the rows Dependencies.Read answers for each root.

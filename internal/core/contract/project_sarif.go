@@ -25,7 +25,7 @@ func projectText(k model.GateKind) string {
 	case model.GateOrphanedWaiver:
 		return "A switch could not re-key a waiver to a rule of the new rulebook"
 	case model.GateWaiverSuppression:
-		return "A waiver's suppression text does not carry its id"
+		return "A waiver's suppression text does not carry its id, or a new ignore comment on a must rule cites no open waiver's id"
 	case model.GateArchived:
 		return "The pinned rulebook is archived: it takes no further changes"
 	case model.GateUpgradeOwed:
@@ -54,6 +54,8 @@ func projectText(k model.GateKind) string {
 		return "An exported file is not what was written, or its manifest lists what no export writes"
 	case model.GateCitedRuleMissing:
 		return "A rule id a Markdown file cites in a code span that no rule has; a made-up concern is not seen"
+	case model.GateCheckPublisher:
+		return "A check of the release is by a publisher the project's pin does not name, or the release's checks could not be held to it"
 	case model.GateRenderingMissing:
 		return "A file a rendering manifest lists is gone"
 	case model.GateWiringMissing:

@@ -10,7 +10,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -44,6 +43,8 @@ type placedCheck struct {
 	names *format.Names
 	// sources are the tools check reads configs of, rows and plugins.
 	sources []audit.Source
+	// hooks takes the hook line of each placed tool whose plugin gives a command of the tool's own
+	hooks *[]model.WiringLine
 }
 
 // placedChecks adds to out what is wrong with the files the lock's release
@@ -103,6 +104,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	for _, why := range c.from.absent {
 		c.unchecked(why)
 	}
+	c.hookLines(repo, hookTiers(read.book, c.l.Pin.Parts(), c.l.Pin.Kinds()))
 	var halt error
 	for _, tool := range c.tools() {
 		if c.unheld[tool] {
@@ -118,46 +120,13 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	return c.out, halt
 }
 
-// toolsWithPlaces are the tools a binding of book fills from a place.
-func toolsWithPlaces(book model.Book) map[string]bool {
-	out := map[string]bool{}
-	for _, rule := range book.Rules {
-		for _, bd := range rule.Bindings {
-			if bd.Fills != nil {
-				out[bd.Tool] = true
-			}
+// hookLines takes the hook line init prints for each placed tool.
+func (c *placedCheck) hookLines(repo fs.FS, tiers map[string]string) {
+	for _, tool := range c.tools() {
+		if line, why := hookLine(tool, c.from.runs[tool], tiers[tool], wired{repo: repo}); why == "" {
+			*c.hooks = append(*c.hooks, line)
 		}
 	}
-	return out
-}
-
-// keptBelow is each file and folder in a tool's folder of the project's presets
-// folder, and each entry of the presets folder that is no folder, by its path
-// from folder, the one that holds .gragas/.
-func keptBelow(repo fs.FS, folder string) ([]string, error) {
-	dir := path.Join(folder, ".gragas", presetsDir)
-	tools, err := fs.ReadDir(repo, dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%s could not be listed: %w", dir, err)
-	}
-	var out []string
-	for _, t := range tools {
-		if !t.IsDir() {
-			out = append(out, path.Join(".gragas", presetsDir, t.Name()))
-			continue
-		}
-		files, err := fs.ReadDir(repo, path.Join(dir, t.Name()))
-		if err != nil {
-			return out, fmt.Errorf("%s could not be listed: %w", path.Join(dir, t.Name()), err)
-		}
-		for _, f := range files {
-			out = append(out, path.Join(".gragas", presetsDir, t.Name(), f.Name()))
-		}
-	}
-	return out, nil
 }
 
 // unchecked adds a row that names no tool, so it ends no run.
@@ -236,15 +205,6 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		}
 	}
 	return halt
-}
-
-// notHeld is err when it is a run this machine could neither hold nor read,
-// which halts a check, and nil for any other.
-func notHeld(err error) error {
-	if errors.Is(err, port.ErrNotHeld) {
-		return err
-	}
-	return nil
 }
 
 // named says whether the file at at is in a finding already: the lock's digest

@@ -5,14 +5,10 @@
 import type * as z from "zod";
 import { Mark, Result, Standing, Status } from "./common.gen.js";
 import { ProofResultRunLevel } from "./entity-proof-result.gen.js";
-import { ReportDocumentSectionsPerRuleObservation } from "./document-report.gen.js";
 
 export type RuleStatus = z.infer<typeof Status>;
 export type RuleStanding = z.infer<typeof Standing>;
 export type RuleMark = z.infer<typeof Mark>;
-export type Observation = z.infer<
-  typeof ReportDocumentSectionsPerRuleObservation
->;
 export type ProofOutcome = z.infer<typeof Result>;
 export type RunLevel = z.infer<typeof ProofResultRunLevel>;
 
@@ -21,7 +17,6 @@ export const closedUnions = {
   status: Status.options,
   standing: Standing.options,
   mark: Mark.options,
-  observation: ReportDocumentSectionsPerRuleObservation.options,
   proofOutcome: Result.options,
   level: ProofResultRunLevel.options,
 } as const;

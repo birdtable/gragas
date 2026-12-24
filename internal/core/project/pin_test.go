@@ -152,7 +152,7 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const holds = " is not a member of the pin: pin format 1 holds " + keyList + ", version and content_hash, and key and places"
+	const holds = " is not a member of the pin: pin format 1 holds " + keyList + ", version and content_hash, and key, places and publishers"
 	for doc, want := range map[string]string{
 		with(t, "signers", []string{"a"}): pinFile + ":1: signers" + holds,
 		with(t, "Format", 1):              pinFile + ":1: Format" + holds,
@@ -350,7 +350,7 @@ func FuzzPin(f *testing.F) {
 		}
 		f.Add(data)
 	}
-	for _, doc := range []string{with(f), with(f, "source", ".."), with(f, "format", 2), releasePin(f), release3(f), with(f, "tags", []string{}), "", "[1]\n", "{\"format\":1}\n"} {
+	for _, doc := range []string{with(f), with(f, "source", ".."), with(f, "format", 2), releasePin(f), release3(f), line(f, release3Base(), "publishers", []string{"@oak", "birch"}), with(f, "tags", []string{}), "", "[1]\n", "{\"format\":1}\n"} {
 		f.Add([]byte(doc))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
@@ -374,6 +374,8 @@ func FuzzPin(f *testing.F) {
 			t.Fatalf("ParsePin of %q = %+v with no error; with a version, want a hash and a source that is no folder", data, pin)
 		case pin.KeyFingerprint != "" && (pin.Version == "" || len(pin.KeyFingerprint) != 50):
 			t.Fatalf("ParsePin of %q = %+v with no error; a key wants a version and a fingerprint", data, pin)
+		case pin.Publishers != nil && (pin.Version == "" || !slices.IsSorted(pin.Publishers)):
+			t.Fatalf("ParsePin of %q = %+v with no error; publishers want a version and byte order", data, pin)
 		}
 		if rendered(t, pin) != string(data) {
 			t.Fatalf("ParsePin of %q = %+v, which RenderPin writes as %q", data, pin, rendered(t, pin))

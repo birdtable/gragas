@@ -7,23 +7,23 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// Stated is a rule as a release's bundle states it: the fields the gate reads,
-// with no file and no line of its own.
+// Stated is a rule as a release that is a package states it: the fields the
+// gate reads, with no file and no line of its own.
 type Stated = struct {
 	ID, Status, Strength, Statement, Definition string
 	Pros, Cons, Paths                           []string
 }
 
-// Rules are the rules of a release: stated where bundled says it holds a
-// bundle, and else those of the rule files of source (ReadRules). A bundled
-// rule has no File, so a finding names it by its id. A bundle with no rule is
-// refused, as rule files with none are.
+// Rules are the rules of a release: stated where bundled says it is a package,
+// and else those of the rule files of source (ReadRules). A stated rule has no
+// File, so a finding names it by its id. A package with no rule is refused, as
+// rule files with none are.
 func Rules(stated []Stated, bundled bool, source fs.FS) ([]Rule, error) {
 	if !bundled {
 		return ReadRules(source)
 	}
 	if len(stated) == 0 {
-		return nil, &Unread{Lines: []string{"no rule read: the release's bundle states none"}}
+		return nil, &Unread{Lines: []string{"no rule read: the release's rule files state none"}}
 	}
 	out := make([]Rule, 0, len(stated))
 	for _, s := range stated {

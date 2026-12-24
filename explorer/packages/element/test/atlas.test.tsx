@@ -2,14 +2,13 @@
 // `location` attribute and read from the moves the element says it makes.
 import { walk, type Host } from "../../core/test/atlas-walk.ts";
 import { define } from "../src/index.ts";
-import { folder, refuses, serveRulebook, shadowPage } from "./atlas-element.ts";
+import { folder, serveRulebook, shadowPage } from "./atlas-element.ts";
 
 const serve = serveRulebook();
 let drawn: HTMLElement | undefined;
 
 const element: Host = {
   name: "element",
-  refuses,
   load: ({ address, documents }) => {
     serve(documents);
     define();

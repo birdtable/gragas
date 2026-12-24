@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS places (
   one INTEGER CHECK (one IN (0, 1)),
   PRIMARY KEY (place_id)
 ) STRICT;
-CREATE TABLE IF NOT EXISTS reports (
+CREATE TABLE IF NOT EXISTS project_holds (
   project TEXT NOT NULL CHECK (project <> ''),
   body TEXT NOT NULL,
   PRIMARY KEY (project)

@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -95,36 +94,46 @@ func astGrepCheck(t *testing.T, files map[string]string) model.ProjectCheck {
 // pinAstGrepRelease pins l to a release that binds go.errors.1 to ast-grep's
 // no-eval with the body given and holds that rule as the tool's preset: a
 // preset is read only from a release.
-func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.ProjectAsk, body string) {
+func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.ProjectAsk, body string, two bool) {
 	t.Helper()
-	doc := fixtureBundleDoc(t)
+	doc := releasedBook(t)
 	parentless(&doc)
-	at := slices.IndexFunc(doc.Bindings, func(b mc.Binding) bool { return b.Rule == "go.errors.1" })
-	rule := slices.IndexFunc(doc.Rules, func(r mc.Rule) bool { return r.ID == "go.errors.1" })
-	if at < 0 || rule < 0 {
-		t.Fatal("the fixture bundle binds nothing of go.errors.1")
+	rule := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == "go.errors.1" })
+	if rule < 0 || len(doc.Rules[rule].Bindings) == 0 {
+		t.Fatal("the fixture book binds nothing of go.errors.1")
 	}
-	b := doc.Bindings[at]
-	b.Tool, b.Key, b.Rung, b.Proof, b.Severity = "ast-grep", "no-eval", 0, nil, "warning"
-	b.Value = canon.Object{"pattern": canon.String("eval($A)")}
+	b := doc.Rules[rule].Bindings[0]
+	b.Tool, b.Key, b.Rung, b.Severity = "ast-grep", "no-eval", 0, "warning"
+	b.Value = map[string]any{"pattern": "eval($A)"}
 	if body == "helper" {
-		b.Value = canon.Object{"matches": canon.String(body)}
+		b.Value = map[string]any{"matches": body}
 	}
-	b.Options = canon.Object{"language": canon.String("JavaScript")}
-	doc.Bindings = []mc.Binding{b}
-	doc.Rules[rule].Scope = nil
-	data, err := contract.Encode(contract.Bundle, doc)
-	if err != nil {
-		t.Fatalf("Encode the document: %v", err)
+	b.Options = map[string]any{"language": "JavaScript"}
+	for i := range doc.Rules {
+		doc.Rules[i].Bindings = nil
+	}
+	if two {
+		// a warning holds no must rule, and the second rule is one no config holds
+		b.Severity = "error"
+	}
+	doc.Rules[rule].Bindings, doc.Rules[rule].Scope = []model.Binding{b}, nil
+	if two {
+		second, other := doc.Rules[rule], b
+		other.Key, other.Value = "no-exec", map[string]any{"pattern": "exec($A)"}
+		second.ID, second.Bindings = "go.errors.2", []model.Binding{other}
+		doc.Rules = []model.Rule{doc.Rules[rule], second}
 	}
 	preset := asSet
 	if body == "helper" {
 		preset = strings.Replace(asSet, "{pattern: eval($A)}", "{matches: helper}", 1)
 	}
-	tag := map[string]string{format.RulebookFile: releaseJSON(string(data)), "presets/ast-grep/rules.yml": preset}
+	if two {
+		preset += "---\n" + strings.NewReplacer("no-eval", "no-exec", "eval(", "exec(").Replace(asSet)
+	}
+	tag := map[string]string{format.RulebookFile: releaseJSON(bookText(t, doc)), "presets/ast-grep/rules.yml": preset}
 	hash := porttest.TreeSum(tag)
-	readDocs(w.World)
-	w.SeedSchemas("v3/document-bundle.schema.json", "v3/identity.schema.json")
+	readStandIns(w.World)
+	w.SeedSchemas("v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, content := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v3", name)] = content
@@ -178,7 +187,7 @@ func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links 
 	if strings.Contains(goFile, "{matches: helper}") {
 		body = "helper"
 	}
-	pinAstGrepRelease(t, w, &l, &a, body)
+	pinAstGrepRelease(t, w, &l, &a, body, strings.Contains(goFile, "go.errors.2"))
 	got, err := checkIn(t, w, l, a)
 	if err != nil {
 		t.Fatal(err)

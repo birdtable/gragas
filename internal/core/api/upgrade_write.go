@@ -125,7 +125,7 @@ func besidePin(l project.Loaded, name string) string {
 // files it depends on and the files it writes, the lock last.
 func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	l := w.r.l
-	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
+	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
 	u.in.Files = project.UpgradeFiles{Waivers: w.waiverAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
@@ -160,14 +160,12 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 			u.targets = append(u.targets, w.state.target(data))
 		}
 	}
-	if u.in.Pin != nil {
-		pin := l.Pin
-		pin.Version, pin.ContentHash = u.in.To, got.to.held.Hash
-		data, err := project.RenderPin(pin)
+	if u.in.Pin != nil || u.in.Publishers != nil {
+		pin, err := w.nextPin(u.in, got)
 		if err != nil {
-			return upgrading{}, fmt.Errorf("the pin the upgrade would write is refused: %w", err)
+			return upgrading{}, err
 		}
-		u.targets = append(u.targets, w.pinAt.target(data))
+		u.targets = append(u.targets, pin)
 	}
 	u.targets = append(append(u.targets, w.placed.Targets...), w.agents.targets...)
 	next := w.nextLock(u.in, got.to.held)
@@ -181,6 +179,21 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	u.targets = append(u.targets, w.lockAt.target(data))
 	u.writeOwn(w.r.p.Tree, l.Root, l.Folder)
 	return u, nil
+}
+
+// nextPin is the pin with the publishers of the yes, and with the release got
+// where the upgrade moves it.
+func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot) (model.Target, error) {
+	pin := w.r.l.Pin
+	pin.Publishers = got.code.answer.Publishers
+	if in.Pin != nil {
+		pin.Version, pin.ContentHash = in.To, got.to.held.Hash
+	}
+	data, err := project.RenderPin(pin)
+	if err != nil {
+		return model.Target{}, fmt.Errorf("the pin the upgrade would write is refused: %w", err)
+	}
+	return w.pinAt.target(data), nil
 }
 
 // nextLock is the lock moved to the release held: its commit, its fingerprint

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -38,7 +37,6 @@ func (k kitSession) ExplorerExport(ctx context.Context, packaging, out string) (
 	}
 	got, err := coreapi.ExplorerExport(ctx, world, model.ExplorerRequest{
 		Packaging: packaging, Out: filepath.ToSlash(folder), Below: below, Here: here, Pinned: pinned, PinFile: pinPath,
-		Report:    config.ProjectPath(config.ProjectReport, ""),
 		NamesFile: k.s.p.Config.NamesFile, Engine: k.s.build.Version, Run: k.s.rec.id(),
 	}, k.s.releases(false, ""), k.s.p.Contract, k.s.line)
 	if err != nil {

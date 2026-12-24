@@ -1,18 +1,16 @@
 // The one query client (react.server-state.1): the single cache of
-// the two documents, keys from keys.ts and freshness from policy.ts. The root
+// the documents, keys from keys.ts and freshness from policy.ts. The root
 // route's loader is `loadRoot`, a plain function that asks the client; no
 // component fetches, and no effect does.
 import { QueryClient, type QueryExecuteOptions } from "@tanstack/react-query";
 import { keys } from "./keys.ts";
 import {
   loadProofGrid,
-  loadReport,
   loadRows,
   type DataSource,
   type DocumentFile,
   type Loaded,
   type ProofGridValue,
-  type ReportValue,
 } from "./load.ts";
 import { askedAgain, freshness } from "./policy.ts";
 import type { DocumentKey } from "./keys.ts";
@@ -46,11 +44,7 @@ export async function ruleIsMissing(
 /** The file the views are drawn from. */
 export const rowsFile = "rows.json";
 
-/** The file of the suite's report. */
-export const reportFile = "report.json";
-
 const nameOf: Record<DocumentFile, keyof typeof keys> = {
-  "report.json": "report",
   "proof.json": "proof",
   "rows.json": "rows",
 };
@@ -89,10 +83,6 @@ function documentQuery<T>(
   return query;
 }
 
-export function reportQuery(source: DataSource): DocumentQuery<ReportValue> {
-  return documentQuery("report.json", () => loadReport(source));
-}
-
 /** Never part of the root load: a view that wants the grid asks for it. */
 export function proofQuery(source: DataSource): DocumentQuery<ProofGridValue> {
   return documentQuery("proof.json", () => loadProofGrid(source));
@@ -106,18 +96,13 @@ export function rowsQuery(
 
 /**
  * The root route's loader: starts the page's rows, which the shell waits on,
- * and, in the standalone packaging, the report, and never throws; a failure is
- * read from the cache by the data region.
+ * and never throws; a failure is read from the cache by the data region.
  */
 export async function loadRoot(
   client: QueryClient,
   source: DataSource,
-  standalone: boolean,
 ): Promise<void> {
-  await Promise.all([
-    startRows(client, source),
-    standalone ? settled(client.query(reportQuery(source))) : undefined,
-  ]);
+  await startRows(client, source);
 }
 
 /** Starts the page's rows, for the route of a view that reads them. */

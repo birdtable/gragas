@@ -33,8 +33,11 @@ func chainBook(t *testing.T, declared string, edits ...[2]string) map[string]str
 		rules = strings.Replace(rules, e[0], e[1], 1)
 	}
 	return fixtureFiles(t, unblocked(t, map[string]string{
-		"checkers.jsonl":                     `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n",
+		"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n" +
+			`{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"checker.yaml"}` + "\n" +
+			`{"name":"house-eslint","tool":"eslint","publisher":"alex","licence":"MIT","tests":"no-x.test.js"}` + "\n",
 		"checkers/go-analyzers/wrap_test.go": "package wrap\n",
+		"checkers/house-eslint/no-x.test.js": "test\n",
 		format.IdentityFile: strings.Replace(strings.Replace(identity, "\nversion: 1.2.0\n", "\nversion: "+declared+"\n", 1),
 			"checker_second_reviewer: true", "checker_second_reviewer: false", 1),
 		chainRules: rules,

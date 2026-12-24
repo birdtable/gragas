@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -68,7 +69,6 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 	t.Helper()
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-	w.SeedSchemas("v3/document-bundle.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -91,7 +91,8 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 // once, for the pin's hash, the lock's digests and the release's own check
 // alike, and reads each of its files once. With the pin bumped
 // past the lock the release the lock names is another folder: it is walked
-// once too, and its files are the ones read.
+// once too, and judged. The pin's is read as well, for the publishers of its
+// checks, each of its files once.
 //
 // Risk: each further walk and read is time every run pays, and a file read
 // again is one that may have changed since it was judged. Planted: Want.Sum
@@ -122,7 +123,7 @@ func TestCheckWalksAPinnedReleaseOnce(t *testing.T) {
 				t.Errorf("walks = %v, want %v", sums.of, want)
 			}
 			for version, book := range copies {
-				if version != c.lock {
+				if !slices.Contains(c.walked, version) {
 					if len(reads.of[book]) != 0 {
 						t.Errorf("reads of release %s = %v, want none", version, reads.of[book])
 					}

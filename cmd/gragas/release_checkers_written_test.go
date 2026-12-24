@@ -1,0 +1,138 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
+)
+
+// noLoopsCode is the one file, index.js, of the check no-loops, and
+// noLoopsDigest the digest of its folder: the sha256 of the line that gives the
+// file's own sha256 and its path.
+const (
+	noLoopsCode   = "export default []\n"
+	noLoopsDigest = "sha256:d6f9099afce03d8289e54c861fb1a2e5faefef4edc20ef1bd5f415b12742ba0b"
+)
+
+// TestAReleaseWritesTheDigestOfEachCheckItLists: the released checkers.jsonl
+// holds each row with the digest of the files the release holds for it, one the
+// rulebook wrote itself replaced, and a release whose table and folders disagree
+// is refused with nothing written.
+// Risk: a release no project can take, or one that says a digest its files do
+// not have.
+func TestAReleaseWritesTheDigestOfEachCheckItLists(t *testing.T) {
+	t.Parallel()
+	want := `"digest":"` + noLoopsDigest + `"`
+	const row = `{"name":"no-loops","tool":"lint","publisher":"@oak","licence":"MIT"}` + "\n"
+	for name, c := range map[string]struct {
+		rows  string
+		given bool
+		says  string
+	}{
+		"listed and given":        {rows: row, given: true},
+		"with a digest by hand":   {rows: strings.Replace(row, `}`, `,"digest":"sha256:00"}`, 1), given: true},
+		"listed and not given":    {rows: row, says: "no --checkers folder is given"},
+		"given and not listed":    {given: true, says: "which no row of checkers.jsonl names"},
+		"a publisher of 2 words":  {rows: strings.Replace(row, "@oak", "oak tree", 1), given: true, says: "a publisher's name is"},
+		"no checks in any manner": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, run := lineBook(t)
+			if c.rows != "" {
+				writeIn(t, dir, "checkers.jsonl", c.rows)
+			}
+			built, out := t.TempDir(), t.TempDir()
+			if c.given {
+				if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				writeIn(t, built, "no-loops/index.js", noLoopsCode)
+			}
+			args := []string{"release", "--releases", out, "--apply"}
+			if c.given {
+				args = append(args, "--checkers", built)
+			}
+			exit, said := run(args...)
+			folders, err := os.ReadDir(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.says != "" {
+				if exit == 0 || len(folders) != 0 || !strings.Contains(said, c.says) {
+					t.Errorf("gragas release: exit %d, %d folders, want it refused saying %q\n%s", exit, len(folders), c.says, said)
+				}
+				return
+			}
+			if exit != 0 || len(folders) != 1 {
+				t.Fatalf("gragas release: exit %d, %d folders\n%s", exit, len(folders), said)
+			}
+			if c.rows == "" {
+				return
+			}
+			got := readIn(t, filepath.Join(out, folders[0].Name()), "checkers.jsonl")
+			if strings.Count(got, `"digest"`) != 1 || !strings.Contains(got, want) || !strings.Contains(got, `"publisher":"@oak"`) {
+				t.Errorf("the released checkers.jsonl:\n%swant the row with %s", got, want)
+			}
+		})
+	}
+}
+
+// lineBook is a new rulebook my-rules with one rule in its own rule file, and
+// what runs gragas in it.
+func lineBook(t *testing.T) (string, func(...string) (int, string)) {
+	t.Helper()
+	return lineBookUnder(t, "")
+}
+
+// lineBookUnder is lineBook where the names list is the file at names, "" for
+// none.
+func lineBookUnder(t *testing.T, names string) (string, func(...string) (int, string)) {
+	t.Helper()
+	cfg := lockConfig(t)
+	if names != "" {
+		cfg.NamesFile = names
+	}
+	// The state folder is trusted only where no other account may write.
+	if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Settings.Programs.Git = configtest.Git(t)
+	dir := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"commit", "-qm", "start", "--allow-empty"}} {
+		configtest.MustGit(t, dir, nil, args...)
+	}
+	run := func(args ...string) (int, string) {
+		t.Helper()
+		return ranOver(t.Context(), t, cfg, dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), args...)
+	}
+	if code, said := run("init", "--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply"); code != 0 {
+		t.Fatalf("gragas init: exit %d\n%s", code, said)
+	}
+	layer := ""
+	for line := range strings.Lines(readIn(t, dir, "tags.jsonl")) {
+		var tag struct {
+			Tag       string `json:"tag_id"`
+			Dimension string `json:"dimension_id"`
+		}
+		if err := json.Unmarshal([]byte(line), &tag); err != nil {
+			t.Fatal(err)
+		}
+		if tag.Dimension == "layer" {
+			layer = tag.Tag
+		}
+	}
+	rules := filepath.Join(dir, layer, "base", "rules")
+	if err := os.MkdirAll(rules, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	writeIn(t, rules, "general.jsonl", fmt.Sprintf(`{"id":"base.general.1","statement":"Say why.","strength":"must","status":"active","origin":"authored","tags":["base","%s"]}`+"\n", layer))
+	return dir, run
+}

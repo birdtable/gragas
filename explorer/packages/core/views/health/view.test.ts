@@ -5,24 +5,11 @@
 // changelog; and, by absence, no number that the release does not hold.
 import { HealthNumbersReason } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
-import * as z from "zod";
-import reportText from "../../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { rowsOf } from "../../test/rows.ts";
 import { createSay } from "../../messages/index.ts";
 import { healthNames, healthView, reasonKeys } from "./model/selectors.ts";
 
 const page = rowsOf();
-// What the release claims is not among the page's rows: it is read from the
-// fixture's clean report, which carries the release it is pinned to.
-const { release } = z
-  .object({
-    release: z.object({
-      health: z.object({
-        numbers: z.array(z.object({ value: z.number().nullable() })),
-      }),
-    }),
-  })
-  .parse(JSON.parse(reportText));
 const view = healthView(page);
 
 describe("the fixture overlay", () => {
@@ -37,15 +24,6 @@ describe("the fixture overlay", () => {
         value,
       })),
     );
-  });
-
-  it("agrees with the numbers the release claims", () => {
-    const own = view.sets.find((s) => s.role === "own");
-    const tiles = own?.tiles.kind === "value" ? own.tiles.value : [];
-    const claimed = release.health.numbers.map((n) => n.value);
-    expect(
-      tiles.map((t) => (t.value.kind === "value" ? t.value.value : null)),
-    ).toEqual(claimed);
   });
 
   it("labels two sets, the second a dash that cites the contract gap", () => {

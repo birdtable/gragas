@@ -21,7 +21,6 @@ import seedText from "../../../core/parts.seed.yaml?raw";
 import phoneBoard from "../../../../docs/explorer-boards/canvas/RulesPhone.dc.html?raw";
 import tabletBoard from "../../../../docs/explorer-boards/canvas/RulesTablet.dc.html?raw";
 import desktopBoard from "../../../../docs/explorer-boards/canvas/RulesDesktop.dc.html?raw";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import type { Root } from "react-dom/client";
 import { rootIn } from "../../core/test/root.ts";
 import { mount, unmount } from "./app.tsx";
@@ -82,7 +81,6 @@ const views = [
   { view: "coverage", hash: "#/coverage", ready: "coverage-tool" },
   { view: "health", hash: "#/health", ready: "health-tile" },
   { view: "attention", hash: "#/attention", ready: "attention-counts" },
-  { view: "here", hash: "#/here", ready: "here-source" },
 ] as const;
 
 /** The parts of the board each view draws under the same name in the code. */
@@ -106,7 +104,6 @@ const matched: Readonly<Record<string, readonly string[]>> = {
     "relations-graph",
     "relations-node",
   ],
-  here: ["here-source", "here-open"],
 };
 
 type Frame = Readonly<{ gutter: number; row: number; control: number }>;
@@ -154,7 +151,6 @@ function inline(file: string, text: string): void {
 
 function open(hash: string): void {
   for (const { file, text } of fixtureDocuments()) inline(file, text);
-  inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",
@@ -242,7 +238,6 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
     coverage: [],
     health: [],
     attention: [],
-    here: ["here-open: height #, the board's #"],
   },
   tablet: {
     rules: [
@@ -354,22 +349,6 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
         "attention-today",
         "link",
         "server-text",
-      ),
-    ],
-    here: [
-      ...past("identifier"),
-      "here-open: height #, the board's #",
-      "here-source: width #, the board's #",
-      ...past(
-        "here-counts",
-        "here-entries",
-        "here-open",
-        "here-rule",
-        "here-rules",
-        "here-source",
-        "here-waiver",
-        "here-waivers",
-        "status-mark",
       ),
     ],
   },
@@ -506,22 +485,6 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
         "attention-today",
         "link",
         "server-text",
-      ),
-    ],
-    here: [
-      ...past("identifier"),
-      "here-open: height #, the board's #",
-      "here-source: width #, the board's #",
-      ...past(
-        "here-counts",
-        "here-entries",
-        "here-open",
-        "here-rule",
-        "here-rules",
-        "here-source",
-        "here-waiver",
-        "here-waivers",
-        "status-mark",
       ),
     ],
   },

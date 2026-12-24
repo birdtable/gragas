@@ -66,6 +66,37 @@ func TestAnExampleAndACellReadAListedNameAsItShows(t *testing.T) {
 	}
 }
 
+// TestAPagesPairsSayNoLoginAsItsFilesDo: an example of JSON is said string by
+// string, another one word by word, and one with no login keeps its bytes.
+//
+// Risk: a password in an example is published, or an example is shown changed.
+func TestAPagesPairsSayNoLoginAsItsFilesDo(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	const registry = "{\"registry\":\"https://h.test\",\"scope\":\"@acme\"}\n"
+	root := w.Seed("held", map[string]string{
+		"pairs/go.a.1/1/good.json": registry,
+		"pairs/go.a.1/1/bad.json":  "{\"b\": \"" + fileLogin + "\",\n \"a\": \"https:\\/\\/someone:kumquat\\u0040host.example\\/r\"}\n",
+		"pairs/go.a.1/2/good.md":   "see ssh://git@host.example/r  now\n",
+		"pairs/go.a.1/2/bad.md":    "see " + fileLogin + "  now\n",
+	})
+	pairs, err := docsPairs(w.Ports(), project.Loaded{Rulebook: root}, "", []model.Rule{{ID: "go.a.1"}}, nil)
+	if err != nil || len(pairs["go.a.1"]) != 2 {
+		t.Fatalf("%+v, %v", pairs, err)
+	}
+	first, second := pairs["go.a.1"][0], pairs["go.a.1"][1]
+	for _, c := range []struct{ got, want string }{
+		{first.Good.Text, registry},
+		{first.Bad.Text, `{"a":"` + loginNotShown + `","b":"` + loginNotShown + `"}` + "\n"},
+		{second.Good.Text, "see ssh://git@host.example/r  now\n"},
+		{second.Bad.Text, "see " + loginNotShown + "  now\n"},
+	} {
+		if c.got != c.want {
+			t.Errorf("the page shows %q, want %q", c.got, c.want)
+		}
+	}
+}
+
 // busyDisk fails every bounded read with the system's words and a full path.
 type busyDisk struct{ port.Tree }
 

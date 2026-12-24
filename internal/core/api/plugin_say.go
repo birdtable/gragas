@@ -98,7 +98,7 @@ func saidProgram(p modelplugin.Program, say func(string) string) modelplugin.Pro
 
 // saidTool is what linkLines reads of m, as say lets it be said.
 func saidTool(m modelplugin.Tool, say func(string) string) modelplugin.Tool {
-	var out modelplugin.Tool
+	out := modelplugin.Tool{Tool: m.Tool}
 	if m.ResolveFrom != nil {
 		from := saidBy("/", *m.ResolveFrom, say)
 		out.ResolveFrom = &from
@@ -108,6 +108,17 @@ func saidTool(m modelplugin.Tool, say func(string) string) modelplugin.Tool {
 	}
 	w := *m.Wiring
 	w.Install = saidEach(w.Install, say)
+	w.RunLine, w.RunLineAll = saidOpt(w.RunLine, say), saidOpt(w.RunLineAll, say)
+	if w.Baseline != nil {
+		b := *w.Baseline
+		b.Command = saidOpt(b.Command, say)
+		if b.Setting != nil {
+			s := *b.Setting
+			s.At, s.Value = saidBy("/", s.At, say), say(s.Value)
+			b.Setting = &s
+		}
+		w.Baseline = &b
+	}
 	if w.Import != nil {
 		at := *w.Import
 		at.At = saidBy("/", at.At, say)

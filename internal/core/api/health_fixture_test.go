@@ -8,7 +8,6 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
 // fixtureHealth is the health of the contract fixture's rulebook at 1.2.0,
@@ -17,10 +16,10 @@ import (
 // fixture's bundle carries: the assembly runs no proof, so its own grid is all
 // not run and would mark every binding unproven. The release date is the
 // bundle's own, never a clock's.
-func fixtureHealth(t *testing.T) (release.Health, model.Bundle, mc.BundleDocument) {
+func fixtureHealth(t *testing.T) (release.Health, model.Bundle, releaseFacts) {
 	t.Helper()
 	b, _ := fixtureAssembled(t, "health/repo", true)
-	doc := fixtureBundleDoc(t)
+	doc := fixtureFacts(t)
 	var grid model.ProofGrid
 	for _, c := range doc.ProofGrid {
 		grid.Cells = append(grid.Cells, model.Cell{Binding: string(c.Binding), ToolVersion: string(c.ToolVersion), Result: model.Truth(c.Result)})
@@ -65,7 +64,7 @@ func TestTheFixtureOf120HasTheHealthItsGoldenHolds(t *testing.T) {
 
 // TestTheHealthOfTheFixtureIsTheSevenNumbersTheContractCarries holds HealthOf,
 // over the contract fixture's own data, to the seven numbers of
-// contract/fixture/bundle.json. The contract stands: the engine is held to it
+// testdata/fixture_facts.json. The contract stands: the engine is held to it
 // and never the other way. A rules-held that counted only the rules a passed
 // proof holds, or an attention-size that counted the attention list's kinds,
 // is red here.

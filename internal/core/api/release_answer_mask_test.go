@@ -19,10 +19,14 @@ import (
 // the name behind a character that is escaped.
 func namedRelease(t *testing.T) (*porttest.World, coreapi.ReleasePlan) {
 	t.Helper()
-	w, ask := ownerWorld(t, "package wrap\n")
-	const dir = "/owner/" + madeUpName
-	w.Seed(dir, map[string]string{"index.js": "export default {}\n"})
-	ask.Inputs.Checkers = []coreapi.OwnerFolder{{Name: madeUpName, Dir: dir}}
+	w, ask := ownerWorldOf(t, "package wrap\n", map[string]string{
+		"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n" +
+			`{"name":"` + madeUpName + `","tool":"eslint","publisher":"alex","licence":"MIT","tests":"x.test.js"}` + "\n",
+		"checkers/" + madeUpName + "/x.test.js": "test\n",
+	})
+	w.Seed(builtCheckers+"/"+madeUpName, map[string]string{"index.js": "export default {}\n"})
+	w.Seed(builtCheckers, map[string]string{madeUpName + "/index.js": "export default {}\n", "wrapcheck-plugin/run.wasm": "built\n",
+		"house-eslint/index.js": "export default {}\n", "house-eslint/rules/no-x.js": "export const x = 1\n"})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = "golangci-lint", true
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
@@ -69,7 +73,7 @@ func TestAReleasesPlanHidesAListedNameInEachField(t *testing.T) {
 	}
 	got := releaseUnder(t, plan, folder, hashOf(madeUpName))
 	doc := got.Plan.ReportOf(got.Folder)
-	if in := doc.Inputs[at]; in.At != "checkers/<name>/" || in.From != "/owner/<name>" || !strings.HasPrefix(in.Digest, "t2:") {
+	if in := doc.Inputs[at]; in.At != "checkers/<name>/" || in.From != "/built/<name>" || !strings.HasPrefix(in.Digest, "t2:") {
 		t.Errorf("the input is said as %+v", in)
 	}
 	if doc.Folder != "/out/<name>/1.2.0" || !slices.Contains(doc.Files, "checkers/<name>/index.js") || !slices.Contains(doc.Files, "rulebook.json") {
@@ -92,7 +96,7 @@ func TestAReleasesPlanHidesAListedNameInEachField(t *testing.T) {
 	if same := releaseUnder(t, plan, folder, otherHash()); !reflect.DeepEqual(same.Plan.ReportOf(same.Folder), plan.ReportOf(folder)) || !slices.Equal(same.Plan.Told, plan.Told) {
 		t.Errorf("a list with none of its words says %+v", same.Plan.ReportOf(same.Folder))
 	}
-	if in := plan.Inputs[at]; in.At != "checkers/"+madeUpName+"/" || in.From != "/owner/"+madeUpName {
+	if in := plan.Inputs[at]; in.At != "checkers/"+madeUpName+"/" || in.From != builtCheckers+"/"+madeUpName {
 		t.Errorf("the plan's own input is %+v once it is said", in)
 	}
 	if err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, plan); err != nil {

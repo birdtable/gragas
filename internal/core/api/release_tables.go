@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -15,7 +16,8 @@ import (
 
 // bookFilesAt are the files of the book kept in dir, under root, as the
 // release at version holds them: each file a load reads, byte for byte, but
-// rulebook.json, which states the release's version and tested set.
+// rulebook.json, which states the release's version and tested set, and no
+// source of a parent or an import that is no portable address.
 func bookFilesAt(tree port.Tree, root model.Root, dir string, book model.Book, version string) ([]model.File, error) {
 	paths, err := format.BookFiles(tree, root, dir)
 	if err != nil {
@@ -32,7 +34,10 @@ func bookFilesAt(tree port.Tree, root model.Root, dir string, book model.Book, v
 			return nil, fmt.Errorf("read %s: %w", at, err)
 		}
 		if at == below(dir, format.RulebookFile) {
-			if data, err = rulebookFileAt(data, version, book.Identity.Tested); err != nil {
+			if data, err = rulebookFileAt(data, version, book.Identity.Tested); err == nil {
+				data, err = withoutPaths(data)
+			}
+			if err != nil {
 				return nil, fmt.Errorf("%s: %w", at, err)
 			}
 		}
@@ -40,4 +45,27 @@ func bookFilesAt(tree port.Tree, root model.Root, dir string, book model.Book, v
 		out = append(out, model.File{Path: rel, Data: data})
 	}
 	return out, nil
+}
+
+// withoutPaths is rulebook.json, data, with no source for a parent or an import
+// that is no portable address.
+func withoutPaths(data []byte) ([]byte, error) {
+	row, err := rulebookObject(data)
+	if err != nil {
+		return nil, err
+	}
+	left := false
+	for _, key := range []string{"extends", "imports"} {
+		list, _ := row[key].(canon.Array)
+		for _, v := range list {
+			pin, _ := v.(canon.Object)
+			if source, ok := pin["source"].(canon.String); ok && !model.PortableSource(string(source)) {
+				pin["source"], left = canon.Null{}, true
+			}
+		}
+	}
+	if !left {
+		return data, nil
+	}
+	return canon.Encode(row, canon.Document)
 }

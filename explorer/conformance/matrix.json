@@ -25,10 +25,6 @@
     "narrow": {
       "light": ["reflow", "phone"],
       "dark": ["reflow", "phone"]
-    },
-    "here-states": {
-      "light": ["wide", "phone"],
-      "dark": ["wide", "phone"]
     }
   },
   "cuts": {
@@ -56,7 +52,6 @@
     ],
     "coverage": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
     "health": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
-    "here": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
     "relations": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
     "rule": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
     "rulebooks": ["Default", "Loading", "Empty", "Error", "Phone390", "Stale"],
@@ -91,5 +86,5 @@
       "Phone390"
     ]
   },
-  "noView": ["not found", "a refused search", "here unavailable"]
+  "noView": ["not found", "a refused search"]
 }

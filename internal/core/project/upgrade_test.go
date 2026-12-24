@@ -137,8 +137,8 @@ func TestAWaiverIsRedundantOnlyByTheReleasesOwnRules(t *testing.T) {
 func TestCheckerCodeChangesAreShownByName(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
-	in.OldCode = []project.CheckerCode{{"same", "p", "sha256:a"}, {"moved", "p", "sha256:b"}, {"rebuilt", "p", "sha256:c"}, {"dropped", "p", "sha256:d"}}
-	in.NewCode = []project.CheckerCode{{"same", "p", "sha256:a"}, {"moved", "q", "sha256:b"}, {"rebuilt", "p", "sha256:e"}, {"fresh", "p", "sha256:f"}}
+	in.OldCode = []project.CheckerCode{{Name: "same", Publisher: "p", Digest: "sha256:a"}, {Name: "moved", Publisher: "p", Digest: "sha256:b"}, {Name: "rebuilt", Publisher: "p", Digest: "sha256:c"}, {Name: "dropped", Publisher: "p", Digest: "sha256:d"}}
+	in.NewCode = []project.CheckerCode{{Name: "same", Publisher: "p", Digest: "sha256:a"}, {Name: "moved", Publisher: "q", Digest: "sha256:b"}, {Name: "rebuilt", Publisher: "p", Digest: "sha256:e"}, {Name: "fresh", Publisher: "p", Digest: "sha256:f"}}
 	_, secs := project.PlanUpgrade(in)
 	got := sectionOf(t, secs, project.UpgradeCode)
 	want := []string{

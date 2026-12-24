@@ -132,7 +132,7 @@ func seedContract(t *testing.T, w *porttest.World) {
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json", "v3/rulemap.schema.json", "v3/document-grid.schema.json",
-		"v3/document-bundle.schema.json", "v3/document-changelog.schema.json")
+		"v3/document-changelog.schema.json")
 }
 
 // checkerRow is the line of checkers.jsonl that names the checker name.

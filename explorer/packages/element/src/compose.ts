@@ -1,8 +1,7 @@
 // The element's composition (arch.ports.13): the one file that imports core's
 // views. It lists the eleven rulebook views the element draws (spec S38: a host
 // may name any of them), each as its search schema and its page, and hands on
-// their stylesheet. No here view is listed, and none can be: the element imports no
-// here module. A view's page is drawn through `draw`, which parses the search
+// their stylesheet. A view's page is drawn through `draw`, which parses the search
 // with the view's own schema, so the table holds each schema's type. The
 // element's address is its host's too, so a key the schema does not have is the
 // host's and is left out of the parse; a bad value under a key it has is shown

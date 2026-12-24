@@ -13,7 +13,9 @@ import (
 // withKinds is followed with the kinds go and library.
 func withKinds(t *testing.T) string {
 	t.Helper()
-	return strings.Replace(followed(t), `"kinds": []`, `"kinds": [{"slug": "go", "name": "Go"}, {"slug": "library", "name": "Library"}]`, 1)
+	book := followedBook(t)
+	book.Structure.Kinds = []model.ProgramKind{{Slug: "go", Name: "Go"}, {Slug: "library", Name: "Library"}}
+	return bookText(t, book)
 }
 
 // TestProjectInitEndsUsageOnANameTheReleaseDoesNotHave: a part or a kind the

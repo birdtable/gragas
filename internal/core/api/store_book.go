@@ -83,6 +83,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		r.prose = append(r.prose, f.Prose)
 	}
 	r.note(unchecked)
+	r.Notices = append(r.Notices, r.settingsNotices()...)
 	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, format.RulebookFile))
 	for _, f := range slices.Concat(bad, listed, namesInTables(names, l.Book, read())) {
 		r.add(f)
@@ -98,11 +99,11 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		file, line := placeOf(n)
 		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: n.Msg, File: file, Line: line})
 	}
-	code, err := checkerCode(p, root, dir, l.Book, composed)
+	code, err := tableCode(p, root, l, composed)
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	for _, f := range checkerNames(names, l, code) {
+	for _, f := range append(tableRows(dir, l.Checkers), checkerNames(names, l, code)...) {
 		r.add(f)
 	}
 	var held []model.Finding

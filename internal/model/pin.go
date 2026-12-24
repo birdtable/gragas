@@ -6,8 +6,9 @@ import "strings"
 // rulebook (.gragas/pin.json): one JSON object on one line, in the canonical
 // form go-files' jsonl writes, its members in byte order. Its version is
 // Format, an integer from 1, as the lock's is. It holds four members always,
-// the release a pin follows, Version and ContentHash, both or neither, and
-// the fingerprint of the key its releases are signed with, on its own.
+// the release a pin follows, Version and ContentHash, both or neither, and,
+// each on its own, the fingerprint of the key its releases are signed with and
+// the publishers of checker code the project takes.
 type Pin struct {
 	// Rulebook is the rulebook's short name, never empty.
 	Rulebook string `json:"rulebook"`
@@ -46,6 +47,12 @@ type Pin struct {
 	// one bare text where the place takes one, or a list by each group's
 	// name; nil where the project names nothing.
 	Places map[string]any `json:"places,omitzero"`
+	// Publishers are the publishers of checker code a person of this project
+	// said yes to, each by the name a release gives it (PublisherName), in
+	// byte order, none twice; nil when the pin names none. Set only with a
+	// Version. A name is text a release states: the release's ContentHash
+	// holds the code itself.
+	Publishers []string `json:"publishers,omitzero"`
 }
 
 // The dimensions whose tags choose rules: a rule's scope names parts and kinds.

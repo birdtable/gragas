@@ -1,0 +1,161 @@
+package coreapi
+
+// The publishers of a release's checks, as gragas check and status hold them
+// to the pin: a check by a publisher the pin doesn't name is a finding that
+// ends check, whatever it was told to fail on, and a warning of status.
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// openChecks are the checks of one release of a rulebook that want a yes.
+type openChecks struct {
+	rulebook, version string
+	code              []project.CheckerCode
+}
+
+// lines say each check in one sentence, by its name. Each name goes through
+// say.
+func (o openChecks) lines(say func(string) string) []string {
+	out := make([]string, 0, len(o.code))
+	for _, c := range o.code {
+		from := ""
+		if c.From != "" {
+			from = ", from rulebook " + say(c.From)
+		}
+		out = append(out, "release "+say(o.version)+" of "+say(o.rulebook)+" has the check "+say(c.Name)+" by "+say(c.Publisher)+from+
+			", and this project has not said yes to that")
+	}
+	return out
+}
+
+// releaseAtPin is the release the pin's file names, held to the pin, where the
+// lock holds another one and the run reads that: nil where the run reads the
+// pin's, and where the pin's can't be read.
+func releaseAtPin(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) *pinnedRelease {
+	if l.Bumped == "" {
+		return nil
+	}
+	got, err := heldAtLock(ctx, p, ask.atPin, ask)
+	if err != nil {
+		return nil
+	}
+	return &got
+}
+
+// publisherChecks adds to out a finding for each check by a publisher l's pin
+// doesn't name: the checks of got, the release the run reads, and those of
+// next, the one the pin's file names where that is another (releaseAtPin).
+// There a check that went from one named publisher to another wants a yes too,
+// as its upgrade says; with the lock at the pin's release nothing says who the
+// check was by before. A next that couldn't be read is a finding as well, and
+// so are the checks of a release read from its source files; those of a folder
+// are a row (unheldCode). It reads the pin, the releases' own tables and the
+// names of their files, and opens no plugin.
+func publisherChecks(tree port.Tree, l project.Loaded, got, next *pinnedRelease, say func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	var here, wants []project.CheckerCode
+	var open []openChecks
+	if got != nil {
+		here = codeOf(got.code)
+		wants = project.OpenCode(l.Pin.Publishers, here)
+		open = []openChecks{{l.Pin.Rulebook, l.Pin.Version, wants}}
+	} else if msg, fix := unheldCode(tree, l, say); fix != "" {
+		out.Findings = append(out.Findings, gateFinding(model.GateCheckPublisher, "release "+say(l.Pin.Version), l.PinPath, 0, msg, fix))
+	} else if msg != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: msg})
+	}
+	command := "gragas init"
+	if l.Bumped != "" {
+		command, wants = "gragas upgrade", nil
+	}
+	switch {
+	case next != nil:
+		wants = project.AnswerCode(project.CodeAsk{Recorded: l.Pin.Publishers, Was: here, Code: codeOf(next.code)}).Open
+		open = append(open, openChecks{l.Pin.Rulebook, l.Bumped, wants})
+	case l.Bumped != "":
+		out.Findings = append(out.Findings, gateFinding(model.GateCheckPublisher, "release "+say(l.Bumped), l.PinPath, 0,
+			"the checks of release "+say(l.Bumped)+" of "+say(l.Pin.Rulebook)+", which the pin names, were not held to the pin's publishers: the release could not be read",
+			publisherFix(command, nil, say)))
+	}
+	fix := publisherFix(command, wants, say)
+	for _, o := range open {
+		for i, line := range o.lines(say) {
+			out.Findings = append(out.Findings, gateFinding(model.GateCheckPublisher, "check "+say(o.code[i].Name), l.PinPath, 0, line, fix))
+		}
+	}
+	return out
+}
+
+// unheldCode is what is said of the checks of a rulebook read from its source
+// files, which give no table to hold to the pin's publishers: "" where it holds
+// none. The files of a release are those of the walk that held it to the pin,
+// and a walk that names no file holds nothing, so its checks are not known to
+// be none. fix is the way on for a release, "" for a folder of the repository,
+// which has no release to take a publisher's yes for.
+func unheldCode(tree port.Tree, l project.Loaded, say func(string) string) (msg, fix string) {
+	const unheld = " were not held to the pin's publishers: "
+	if l.Pin.Version == "" {
+		for _, at := range []string{release.CheckerTable, model.CheckersDir} {
+			if _, err := tree.Stat(l.Rulebook, at); !errors.Is(err, fs.ErrNotExist) {
+				return "the checks of the rulebook " + say(l.Pin.Rulebook) + unheld + "the pin names a folder, which is no release", ""
+			}
+		}
+		return "", ""
+	}
+	coded := len(l.Sum.Files) == 0
+	for at := range l.Sum.Files {
+		top, _, _ := strings.Cut(at, "/")
+		coded = coded || model.SameName(top, model.CheckersDir) || model.SameName(top, release.CheckerTable)
+	}
+	if !coded {
+		return "", ""
+	}
+	return "the checks of release " + say(l.Pin.Version) + " of " + say(l.Pin.Rulebook) + unheld + "the release holds no " + release.RulebookTable,
+		newerRelease(pinned{role: "project", rulebook: say(l.Pin.Rulebook)})
+}
+
+// publisherWarnings are status's words on the checks of got, the release l's
+// pin names, by a publisher the pin doesn't name, each with the way to say
+// yes, and on checks that could not be held to it (unheldCode).
+func publisherWarnings(tree port.Tree, l project.Loaded, got *pinnedRelease, say func(string) string) []model.StatusWarning {
+	if got == nil {
+		msg, fix := unheldCode(tree, l, say)
+		if msg == "" {
+			return nil
+		}
+		if fix != "" {
+			msg += "; " + fix
+		}
+		return []model.StatusWarning{{Kind: model.WarnPublisher, Msg: msg}}
+	}
+	command := "gragas init"
+	if held := l.Records.Lock.ReleaseVersion(); held != "" && held != l.Pin.Version {
+		command = "gragas upgrade"
+	}
+	open := openChecks{l.Pin.Rulebook, l.Pin.Version, project.OpenCode(l.Pin.Publishers, codeOf(got.code))}
+	fix := publisherFix(command, open.code, say)
+	var out []model.StatusWarning
+	for _, line := range open.lines(say) {
+		out = append(out, model.StatusWarning{Kind: model.WarnPublisher, Msg: line + "; " + fix})
+	}
+	return out
+}
+
+// publisherFix is the way to say yes to each publisher of code: the line to
+// type, or the words for it where the names list hides a publisher or no check
+// of the release the line would take is known to want one.
+func publisherFix(command string, code []project.CheckerCode, say func(string) string) string {
+	flags, whole := project.PublisherFlags(project.PublishersOf(code), say)
+	if !whole || flags == "" {
+		return "look at the plan of " + command + ", and say yes with " + publisherFlag + " and each name it asks for"
+	}
+	return "look at the check, then say yes: " + command + flags + " --apply"
+}

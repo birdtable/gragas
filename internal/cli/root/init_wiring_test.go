@@ -2,15 +2,19 @@ package root
 
 import (
 	"bytes"
+	"io/fs"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/go-shell/shell"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // unsaidIgnore is a tree whose every file is empty, so the .gitignore of the
@@ -18,6 +22,10 @@ import (
 type unsaidIgnore struct{ port.Tree }
 
 func (unsaidIgnore) Read(model.Root, string) ([]byte, error) { return nil, nil }
+
+func (unsaidIgnore) FS(model.Root) (fs.FS, error) { return fstest.MapFS{".gitignore": {}}, nil }
+
+func (unsaidIgnore) Locate(string, string) (model.Root, error) { return "", fs.ErrNotExist }
 
 // wiringOfTheGolden is the wiring of a project that names one tool. The tool's
 // two lines are built here; gragas's own lines are the ones init prints, from
@@ -30,8 +38,9 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// a form that names no tool opens no plugin, so it asks the tree alone
-	own, err := coreapi.ProjectWiringOf(t.Context(), port.Ports{Tree: unsaidIgnore{}}, coreapi.ProjectWiringAsk{Ignore: ".gragas/state.json", Line: line})
+	// a form that names no tool opens no plugin, so it asks the tree alone; the
+	// first line of a new hook is in the shipped words
+	own, err := coreapi.ProjectWiringOf(t.Context(), port.Ports{Tree: unsaidIgnore{}}, coreapi.ProjectWiringAsk{Ignore: ".gragas/state.json", Line: line, Words: shippedReaders(t).Words})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,5 +155,25 @@ func TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList(t *testing.T) {
 		if reads != 1 || strings.Contains(said, held) != c.holds || strings.Contains(said, "gragas <name>") || !strings.Contains(said, "Add these to the project") {
 			t.Errorf("%s: %d reads:\n%s", what, reads, said)
 		}
+	}
+}
+
+// TestInitPrintsNoLineOfAnUnapprovedPlugin: a plugin installed in the project
+// and not approved on this machine gives init no line: its tool, which the
+// release ships no adapter for, is named as one without, and the run ends as
+// it does without the plugin. Planted failure: a line read from the installed
+// plugin, or a run that ends on its missing approval.
+func TestInitPrintsNoLineOfAnUnapprovedPlugin(t *testing.T) {
+	t.Parallel()
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", "unsure", "--apply")
+	p := porttest.NewStandinPlugin()
+	p.Facts.Name, p.Facts.Tool, p.OpenErr = "unsure", "unsure", port.ErrNotApproved
+	j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "unsure", Version: "1.0.0"}, p)
+	if got := j.run(); got != exit.Done {
+		t.Fatalf("exit %d, want %d\n%s", got, exit.Done, j.told())
+	}
+	told := j.told() + sayOf(j)
+	if !strings.Contains(told, "no adapter for unsure") || strings.Contains(told, "install unsure") || strings.Contains(told, "run unsure") {
+		t.Errorf("want no line of unsure and the tool named as without:\n%s", told)
 	}
 }

@@ -102,7 +102,8 @@ func TestAReleaseAlteredAfterItsWalkIsRefused(t *testing.T) {
 					p := w.Ports()
 					remote = &altered{Remote: p.Remote, w: w, alter: a.alter, walk: c.walk, picks: func(root model.Root) bool {
 						bundle, _ := w.File(root, format.RulebookFile)
-						return strings.Contains(bundle, c.of)
+						// a release's rulebook.json is written compact or indented
+						return strings.Contains(strings.ReplaceAll(bundle, `": `, `":`), strings.ReplaceAll(c.of, `": `, `":`))
 					}}
 					p.Remote = remote
 					return p
@@ -177,7 +178,7 @@ func upgradeBeside(t *testing.T, over beside) string {
 // one's files. Planted: Unlike's test in ownerFiles taken out plans each.
 func TestACheckerFolderAlteredWhileAReleaseReadsItIsRefused(t *testing.T) {
 	t.Parallel()
-	for dir, file := range map[string]string{"/owner/eslint/dist": "index.js", "/owner/analyzers": "wrap/wrap.go"} {
+	for dir, file := range map[string]string{ownerESLint: "index.js", "/owner/analyzers": "wrap/wrap.go"} {
 		for how, c := range map[string]struct {
 			at    string // the file refused, "" for none
 			alter func(files map[string]string)
@@ -269,7 +270,7 @@ func TestAReleaseFolderAlteredAfterItsWalkIsNotTagged(t *testing.T) {
 // history, which the digest stated for the folder leaves out.
 func TestACheckerFolderWithAGitInItIsRefused(t *testing.T) {
 	t.Parallel()
-	const dir = "/owner/linted"
+	const dir = ownerESLint
 	git := func(at string) string { return "the checker folder " + dir + " holds " + at + "," }
 	for file, refused := range map[string]string{
 		".git/config":          git(".git"),
@@ -284,7 +285,6 @@ func TestACheckerFolderWithAGitInItIsRefused(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
 			w.Seed(dir, map[string]string{"index.js": "export default {}\n", file: "plain\n"})
-			ask.Inputs.Checkers = []coreapi.OwnerFolder{{Name: "house-eslint", Dir: dir}}
 			plan, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 			if refused == "" {
 				if err != nil || plan.Fingerprint == "" {

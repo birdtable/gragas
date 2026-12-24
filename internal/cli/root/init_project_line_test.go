@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -35,8 +36,8 @@ func releasedInit(t *testing.T, more map[string]string, args ...string) (j *jour
 		assets["contract/schema/v3/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
 	}
 	w := j.sc.out
-	readDocs(w)
-	w.SeedSchemas("v3/document-bundle.schema.json", "v3/history.schema.json")
+	readStandIns(w)
+	w.SeedSchemas("v3/history.schema.json")
 	w.SeedAssets(assets)
 	tree := map[string]string{rulebookFile: releaseFile(demoBundle(t))}
 	maps.Copy(tree, more)
@@ -57,12 +58,18 @@ func readFile(t *testing.T, name string) string {
 	return string(b)
 }
 
-// demoBundle is the stand-in's bundle with the parts base and std, and no kind.
+// demoBundle is the parent stand-in's book with the parts base and std, and no
+// kind.
 func demoBundle(t *testing.T) string {
 	t.Helper()
-	return strings.Replace(readFile(t, "../../core/api/testdata/parent/bundle.json"), `"layers": [],
-    "parts": []`, `"layers": [{"slug": "base", "name": "Base", "order": 1}, {"slug": "stack", "name": "Stack", "order": 2}],
-    "parts": [{"slug": "base", "name": "Base", "layer": "base", "order": 1}, {"slug": "std", "name": "Standard", "layer": "stack", "order": 2}]`, 1)
+	const at = "\"structure\": {\n    \"format\": 0"
+	book := readFile(t, "../../core/api/testdata/parent/book.json")
+	if !strings.Contains(book, at) {
+		t.Fatalf("the stand-in's structure no longer opens with %q", at)
+	}
+	return strings.Replace(book, at, at+`,
+    "layers": [{"slug": "base", "name": "Base", "parts": [{"slug": "base", "name": "Base"}]},
+      {"slug": "stack", "name": "Stack", "parts": [{"slug": "std", "name": "Standard"}]}]`, 1)
 }
 
 // applyLine is the one line j's plan ends on, as its words after gragas init
@@ -214,25 +221,32 @@ func TestInitWithoutAgentsWritesNoAgentFile(t *testing.T) {
 	}
 }
 
-// releaseFile is the rulebook.json of a release whose document is doc, and doc
-// itself where it names no rulebook.
-func releaseFile(doc string) string {
-	var d struct {
+// releaseFile is the rulebook.json of a release whose book is written as JSON
+// in book, and book itself where it names no rulebook.
+func releaseFile(book string) string {
+	var b struct {
 		Identity struct{ Name, Version string }
 	}
-	if json.Unmarshal([]byte(doc), &d) != nil || d.Identity.Name == "" {
-		return doc
+	if json.Unmarshal([]byte(book), &b) != nil || b.Identity.Name == "" {
+		return book
 	}
-	return fmt.Sprintf(`{"contract":3,"name":%q,"version":%q,"doc":%s}`+"\n", d.Identity.Name, d.Identity.Version, doc)
+	return fmt.Sprintf(`{"contract":3,"name":%q,"version":%q,"book":%s}`+"\n", b.Identity.Name, b.Identity.Version, book)
 }
 
-// readDocs has w load such a release as the book its document says.
-func readDocs(w *porttest.World) {
+// readStandIns has w load such a release as the book it holds.
+func readStandIns(w *porttest.World) {
 	w.ReadBooks(coreapi.LoadQueries(), func(data []byte) (model.Book, bool) {
-		var file struct{ Doc json.RawMessage }
-		if json.Unmarshal(data, &file) != nil || file.Doc == nil {
+		var file struct{ Book *model.Book }
+		if json.Unmarshal(data, &file) != nil || file.Book == nil {
 			return model.Book{}, false
 		}
-		return coreapi.DocumentBook(file.Doc)
+		return *file.Book, true
 	})
+}
+
+// seedCacheParent seeds the folder that holds the cache folder, named as the
+// program names it: a written "/" is another name of it on a system whose
+// separator differs, and the tree then has no root the program asked for.
+func seedCacheParent(j *journalProcess) {
+	j.sc.out.Seed(filepath.Dir(j.p.Config.CacheDir), nil)
 }

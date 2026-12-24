@@ -39,8 +39,7 @@ func (r fetchCount) Release(ctx context.Context, from, version string) (model.Pl
 func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest.World, fromHash, toHash string) {
 	t.Helper()
 	w = porttest.NewWorld(t)
-	w.SeedSchemas("v3/document-bundle.schema.json")
-	readDocs(w)
+	readStandIns(w)
 	w.SeedAssets(realContractSchemas(t))
 	bundle := standIn(t)
 	fromTag, _ := parentRelease(bundle)

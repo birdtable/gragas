@@ -112,8 +112,7 @@ export function releasesFolder(set: string | undefined, root: string): string {
 /**
  * The rulebook release the pin names, as `task tools` places it under
  * .tools/releases/<source>/<commit>/ (or the folder GRAGAS_DEV_RELEASES
- * names): its bundle.json where the release holds one, and else its rulebook/
- * folder. A missing or doubled release is a red naming the task, never a skip.
+ * names): its rulebook/ folder. A missing or doubled release is a red naming the task, never a skip.
  */
 function placedBook(): string {
   const base = releasesFolder(process.env[releasesVar], repo);
@@ -123,9 +122,7 @@ function placedBook(): string {
       if (source.endsWith(".git")) continue;
       for (const commit of readdirSync(`${base}/${source}`)) {
         const release = `${base}/${source}/${commit}`;
-        if (existsSync(`${release}/bundle.json`)) {
-          dirs.push(`${release}/bundle.json`);
-        } else if (existsSync(`${release}/rulebook`)) {
+        if (existsSync(`${release}/rulebook`)) {
           dirs.push(`${release}/rulebook`);
         }
       }
@@ -155,14 +152,8 @@ function ruleFiles(dir: string): string[] {
 const RuleFileSchema = z.object({
   rules: z.array(z.object({ id: z.string(), status: z.string() })),
 });
-/**
- * The id and status of every rule of a placed release: of its bundle.json,
- * which states them all, or of the rule files of its rulebook/ folder.
- */
+/** The id and status of every rule of a placed release's rulebook/ folder. */
 function placedRules(book: string): { id: string; status: string }[] {
-  if (book.endsWith("/bundle.json")) {
-    return RuleFileSchema.parse(JSON.parse(readFileSync(book, "utf8"))).rules;
-  }
   return ruleFiles(book).flatMap(
     (file) => RuleFileSchema.parse(load(readFileSync(file, "utf8"))).rules,
   );

@@ -35,7 +35,7 @@ func HookRuns(text, call string, wrappers HookWrappers) (ok bool, why, word stri
 		}
 		b.WriteString(line)
 	}
-	ok, why = runs(heldText{text: b.String()}, call)
+	ok, why = runs(heldText{text: b.String(), ends: shebangEnds(text)}, call)
 	if ok {
 		word = ""
 	}

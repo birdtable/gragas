@@ -19,7 +19,7 @@ The design goes in two passes, so the direction is set before every board is dra
 | 1 | relations at 390, 900 and 1440 (group A) | landed |
 | 2 | rules, rule and standing bars (group B) | landed |
 | 3 | rulebooks, terms and tools (group C) | drawn, in review |
-| 4 | coverage, health, changelog, attention and here (group D) | drawn, in review |
+| 4 | coverage, health, changelog and attention (group D) | drawn, in review |
 
 Each board file in [canvas/](canvas/) is one width of one view. It holds the Default state in light and dark, then Loading, Empty, Error and Stale in both themes, then the view with text grown to 200 percent. A note sits beside every frame. The first note says who opens the view, what it conveys in order, how the layout carries that order, and the measured parts.
 

@@ -131,11 +131,6 @@ const relativeImports = {
   regex: String.raw`^\.{1,2}(/[^/]+)*/[^/.]+$`,
   message: "A relative import carries its extension (ts.modules.3).",
 };
-const hereModules = {
-  regex: String.raw`(^|/)here(\.[a-z]+)?(/|$)`,
-  message:
-    "The here view is the standalone explorer's alone: a hosted packaging imports no here module (S38).",
-};
 const deprecatedPaths = deprecatedModules.map((name) => ({
   name,
   message: "A deprecated core module (ts.runtime.2).",
@@ -454,26 +449,6 @@ export default [
               allow: { dependency: { kind: "type" } },
             },
           ],
-        },
-      ],
-    },
-  },
-  // S38: the here view is the standalone explorer's alone. The hosted
-  // packagings (the element and the two plugins) import no module named here,
-  // by any path, so no here module can reach their builds; the rest of the
-  // packages' import rule is repeated because a later block replaces it.
-  {
-    files: [
-      "packages/element/**/*.{ts,tsx}",
-      "packages/plugin-docs/**/*.{ts,tsx}",
-      "packages/plugin-portal/**/*.{ts,tsx}",
-    ],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: [...deprecatedPaths, ...funnelLibraries, ...osImports],
-          patterns: [relativeImports, hereModules],
         },
       ],
     },

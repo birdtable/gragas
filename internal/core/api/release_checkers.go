@@ -242,7 +242,7 @@ func builtCheckerRows(ctx context.Context, p port.Ports, root model.Root, bookDi
 		if err != nil || !ok || !checkerName(row.Str("name")) {
 			return nil, &release.Refusal{Msg: at + " holds a line that names no checker a release can hold", Hint: "run gragas check", Advice: true}
 		}
-		r := model.CheckerRecord{Name: row.Str("name"), Tool: row.Str("tool"), Publisher: row.Str("publisher"), Licence: row.Str("licence")}
+		r := model.CheckerRecord{Name: row.Str("name"), Tool: row.Str("tool"), Publisher: row.Str("publisher"), Licence: row.Str("licence"), From: row.Str("from")}
 		if r.TestsPresent, err = rowTested(ctx, p.History, root, r.Name, row.Str("tests")); err != nil {
 			return nil, err
 		}

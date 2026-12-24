@@ -303,9 +303,9 @@ func TestTheSubsetListIsHeldToARealGitBase(t *testing.T) {
 	widen := func(decision string) func(string) string {
 		return func(s string) string {
 			return strings.Replace(s, `"decision": "explorer-iframe-build-entry",
-      "why": "the web component is built without the standalone package, so no here view and no shell travel with it",
+      "why": "the web component is built without the standalone package, so no shell travels with it",
       "forbidden": ["@gragas/standalone"]`, `"decision": "`+decision+`",
-      "why": "the web component is built without the standalone package, so no here view and no shell travel with it",
+      "why": "the web component is built without the standalone package, so no shell travels with it",
       "forbidden": ["@gragas/tokens"]`, 1)
 		}
 	}

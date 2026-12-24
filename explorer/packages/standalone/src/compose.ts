@@ -13,8 +13,7 @@ import { ruleManifest } from "@gragas/core/views/rule";
 import { termsManifest } from "@gragas/core/views/terms";
 import { standingManifest } from "@gragas/core/views/standing";
 import { toolsManifest } from "@gragas/core/views/tools";
-import { HerePage } from "./here/here.container.tsx";
-import { defineView, noSearchSchema } from "./manifest.ts";
+import { defineView } from "./manifest.ts";
 import { viewIds, type ViewId } from "./views.ts";
 
 export const manifests = {
@@ -30,18 +29,6 @@ export const manifests = {
   terms: defineView(termsManifest),
   attention: defineView(attentionManifest),
 } as const satisfies Readonly<Record<ViewId, unknown>>;
-
-/**
- * The page at #/here: the here view, which the standalone entry alone carries
- * (A53, S38). compose-embed.ts holds its absence in this row's place.
- */
-export const here = defineView({
-  search: noSearchSchema,
-  Page: HerePage,
-});
-
-/** The standalone entry reads the project's report.json beside the rows. */
-export const readsReport = true;
 
 /** The views whose pages have landed. */
 export const registered: readonly ViewId[] = viewIds.filter(

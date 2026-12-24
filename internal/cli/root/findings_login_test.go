@@ -54,7 +54,7 @@ func TestACheckThatGoesOnSaysNoLoginInARow(t *testing.T) {
 					if code := j.run(); code != exit.Done {
 						t.Fatalf("init ends %d\n%s", code, j.told())
 					}
-					j.sc.out.Seed("/", nil)
+					seedCacheParent(j)
 					j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json"),
 						".gragas/state.json": `{"format":2}` + "\n"})
 					c.fail(j)

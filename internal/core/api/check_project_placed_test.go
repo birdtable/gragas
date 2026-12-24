@@ -65,8 +65,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	}
 	maps.Copy(files, c.files)
 	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-	readDocs(w.World)
-	w.SeedSchemas("v3/document-bundle.schema.json")
+	readStandIns(w.World)
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -85,13 +84,13 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	tree := releaseBook(testedAt("0.1.0"), "k")
 	maps.Copy(tree, upRelease(t, "1.0.0"))
 	tree[format.RulebookFile] = strings.ReplaceAll(tree[format.RulebookFile], `"fixture-parent"`, `"example"`)
-	const partless = "\"layers\": [],\n    \"parts\": []"
+	const partless = "\"structure\": {\n    \"format\": 0\n  }"
 	if !strings.Contains(tree[format.RulebookFile], partless) {
 		t.Fatal("the stand-in bundle has a part now: pin that one")
 	}
 	tree[format.RulebookFile] = strings.Replace(tree[format.RulebookFile], partless,
-		`"layers": [{"name": "Language", "order": 1, "slug": "language"}],
-    "parts": [{"concerns": [], "layer": "language", "name": "Go", "order": 1, "slug": "go"}]`, 1)
+		`"structure": {"format": 0, "layers": [{"name": "Language", "order": 1, "slug": "language",
+    "parts": [{"concerns": [], "layer": "language", "name": "Go", "order": 1, "slug": "go"}]}]}`, 1)
 	tree[format.RulebookFile] = releaseJSON(tree[format.RulebookFile])
 	spoil := mergesOwn()
 	if c.noMerge {
@@ -590,5 +589,77 @@ func TestCheckSaysWhatTheProjectMadeWeaker(t *testing.T) {
 				t.Errorf("check says %s, want nothing of the placed files", said)
 			}
 		})
+	}
+}
+
+// replacedFiles notes the files a run replaces.
+type replacedFiles struct {
+	port.Writer
+	paths *[]string
+}
+
+func (r replacedFiles) Replace(root model.Root, path string, data []byte) error {
+	*r.paths = append(*r.paths, path)
+	if err := r.Writer.Replace(root, path, data); err != nil {
+		return fmt.Errorf("replace %s: %w", path, err)
+	}
+	return nil
+}
+
+// TestARedCheckKeepsTheRecordToo: what a check found held is written whatever
+// its verdict. Planted failure: the record kept from a green run stands after
+// a red one, and status counts from it.
+func TestARedCheckKeepsTheRecordToo(t *testing.T) {
+	t.Parallel()
+	var wrote []string
+	got, _, err := placedProject{have: "a off\n", held: presetKeys, wrap: func(p *port.Ports, a *coreapi.ProjectAsk) {
+		a.Files.Holds = ".gragas/holds.json"
+		p.Writer = replacedFiles{p.Writer, &wrote}
+	}}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Findings) == 0 || !slices.Contains(wrote, ".gragas/holds.json") {
+		t.Errorf("findings %d, written %v, rows %v", len(got.Findings), wrote, got.NotChecked)
+	}
+}
+
+// readOnlyRecord refuses to replace a file, as a read-only checkout does.
+type readOnlyRecord struct{ port.Writer }
+
+func (readOnlyRecord) Replace(model.Root, string, []byte) error {
+	return errors.New("read-only file system")
+}
+
+// TestACheckThatCannotKeepItsRecordSaysSo: it ends on the same findings, with
+// a row for each file that says it was not kept. Planted failure: the check fails,
+// or is silent about it.
+func TestACheckThatCannotKeepItsRecordSaysSo(t *testing.T) {
+	t.Parallel()
+	run := func(keep bool) model.ProjectCheck {
+		// a check that reads a config, so it has a tool to record
+		w, l, a := stateRecordWorld(t, "", map[string]string{})
+		a.Files.Holds = ".gragas/holds.json"
+		p := w.Ports()
+		if !keep {
+			p.Writer = readOnlyRecord{p.Writer}
+		}
+		got, err := coreapi.CheckProjectLoaded(t.Context(), p, l, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	kept, got := run(true), run(false)
+	said := map[string]int{}
+	for _, row := range got.NotChecked {
+		for _, want := range []string{"holds.json could not be written", "the tools found were not recorded"} {
+			if strings.Contains(row.Msg, want) {
+				said[want]++
+			}
+		}
+	}
+	if len(said) != 2 || len(got.Findings) != len(kept.Findings) || got.NotJudged() != kept.NotJudged() {
+		t.Errorf("rows %v, findings %d want %d, not judged %d want %d: %v", said, len(got.Findings), len(kept.Findings), got.NotJudged(), kept.NotJudged(), got.NotChecked)
 	}
 }

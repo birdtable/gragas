@@ -49,8 +49,9 @@ func textLogin(text string) bool { return holdsLogin(text) || sayNoLogin(text) !
 // slash, a query or a fragment. A quote ends it too, but for an @ after the
 // quote, as a login may hold one. A host that has a colon with a number or
 // nothing after it may be a user and the start of a password that holds one of
-// those marks (loginPast).
+// those marks (pastLogins).
 func holdsLogin(text string) bool {
+	past := pastLogins{after: len(text) + 1, at: -1}
 	for {
 		_, after, found := strings.Cut(text, ":")
 		if !found {
@@ -65,7 +66,7 @@ func holdsLogin(text string) bool {
 		if end := strings.IndexAny(host, "/\\?# \t\r\n\v\f"); end >= 0 {
 			host = host[:end]
 		}
-		if strings.Contains(host, "@") || loginPast(host, rest) || strings.HasPrefix(after, "//") && userHoldsBackslash(rest) {
+		if strings.Contains(host, "@") || past.login(host, rest) || strings.HasPrefix(after, "//") && userHoldsBackslash(rest) {
 			return true
 		}
 		if quote := strings.IndexAny(host, "'\"`"); quote >= 0 {
@@ -86,20 +87,47 @@ func userHoldsBackslash(rest string) bool {
 	return strings.Contains(rest, "@")
 }
 
-// loginPast says whether the login of an address stands past where its host
-// seemed to end: authority is what stands there, and rest all that follows the
-// scheme. Only an authority with a colon and a number, or nothing, after it
-// may be the start of a password, and only an @ with a host after it, in the
-// same word, ends one: a scoped package or a folder's name after an @ is none.
-func loginPast(authority, rest string) bool {
+// pastLogins holds, for the word now read, the last @ in it that a host
+// follows, so that a word of many addresses is looked through once. Both are
+// lengths up to the end of the text: after of what follows the word, and at of
+// what follows that @, -1 where the word has none.
+type pastLogins struct{ after, at int }
+
+// login says whether the login of an address stands past where its host seemed
+// to end: authority is what stands there, and rest all that follows the scheme.
+// Only an authority with a colon and a number, or nothing, after it may be the
+// start of a password, and only an @ with a host after it, in the same word,
+// ends one: a scoped package or a folder's name after an @ is none. Each rest
+// asked about starts after the one before it.
+func (p *pastLogins) login(authority, rest string) bool {
 	_, port, found := strings.Cut(authority[strings.LastIndex(authority, "]")+1:], ":")
 	if !found || strings.Trim(port, "0123456789") != "" {
 		return false
 	}
-	if end := strings.IndexAny(rest, " \t\r\n\v\f"); end >= 0 {
-		rest = rest[:end]
+	if len(rest) < p.after {
+		p.read(rest)
 	}
-	return slices.ContainsFunc(strings.Split(rest, "@")[1:], namesHost)
+	return p.at >= 0 && p.at < len(rest)
+}
+
+// read looks through the word rest starts in, from its end.
+func (p *pastLogins) read(rest string) {
+	word := rest
+	if end := strings.IndexAny(word, " \t\r\n\v\f"); end >= 0 {
+		word = word[:end]
+	}
+	p.after, p.at = len(rest)-len(word), -1
+	for end := len(word); ; {
+		at := strings.LastIndexByte(word[:end], '@')
+		if at < 0 {
+			return
+		}
+		if namesHost(word[at+1 : end]) {
+			p.at = len(rest) - at - 1
+			return
+		}
+		end = at
+	}
 }
 
 // namesHost says whether text starts as a host does: localhost, an address in

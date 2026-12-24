@@ -6,9 +6,6 @@ package contract
 // schemas' descriptions.
 func fieldMeanings() map[string]map[string]string {
 	return map[string]map[string]string{
-		"document-bundle": {
-			"adapters_used[].waiver_syntax": "how the tool writes a suppression that names a waiver",
-		},
 		"document-plan": {
 			"contract": "the version of the contract the document is written in",
 			"plan":     "the plan the document holds: `entity-plan`",
@@ -17,50 +14,9 @@ func fieldMeanings() map[string]map[string]string {
 			"contract": "the version of the contract the document is written in",
 			"proposal": "the proposal the document holds: `entity-proposal`",
 		},
-		"document-report": {
-			"project_checks":           "the project's own checks of rules, as .gragas/checks.json names them",
-			"project_checks[].rule":    "the rule the check holds",
-			"project_checks[].command": "the command that runs the check",
-			"project_checks[].file":    "the file that runs the command, relative to the repository",
-			"project_checks[].name":    "the script, task or hook in the file, empty for a hook script",
-			"project_checks[].state":   "`wired`, `missing`, `outside` for a rule whose part is not in play, or `no-effect` for one a tool holds already",
-			"project_checks[].why":     "why the check is not wired, only at state `missing`",
-			"contract":                 "the version of the contract the report is written in",
-			"format":                   "the format version of the rulebook the project runs",
-			"versions":                 "the versions of the contract and the engine",
-			"run_time":                 "when the run was made",
-			"pin":                      "the release the project pins", "pin.rulebook": "the pinned rulebook", "pin.version": "the pinned version",
-			"release":     "the digest of the release's content",
-			"lock_digest": "the digest of the project's lock",
-			"sections":    "one part of the report per manifest", "sections[].name": "the section's name", "sections[].manifest": "the manifest the section is about",
-			"sections[].per_rule":                       "how each rule stands in the project",
-			"sections[].per_rule[].rule":                "the rule's id",
-			"sections[].per_rule[].standing":            "the rule's standing in the project",
-			"sections[].per_rule[].marks":               "the marks beside that standing",
-			"sections[].per_rule[].bindings":            "the bindings that hold the rule in the project",
-			"sections[].per_rule[].observation":         "how the project's config stands for the rule",
-			"sections[].per_rule[].provenance":          "where the rule's value in the project comes from",
-			"sections[].per_rule[].provenance.layer":    "the layer that set it",
-			"sections[].per_rule[].provenance.switch":   "the switch that set it",
-			"sections[].per_rule[].provenance.decision": "the decision behind it",
-			"baselines":  "the counts the project still owes: `entity-baseline`",
-			"waivers":    "the project's waivers: `entity-waiver`",
-			"renderings": "exported files that are stale or edited", "renderings[].path": "the file's path", "renderings[].state": "stale or edited",
-			"mismatches": "versions that differ from the tested set", "mismatches[].what": "what differs: a tool, preset, adapter or the engine",
-			"mismatches[].expected": "the version the release names", "mismatches[].found": "the version found",
-			"drift": "differences between the project's config and the release", "drift[].entry": "the tool entry that differs", "drift[].kind": "how it differs",
-			"wiring": "whether the run points call gragas", "wiring[].line": "the line looked for", "wiring[].present": "whether it is there",
-			"last_change": "the project's last upgrade or switch",
-			"trust":       "what was verified of the release", "trust.signature": "whether its signature was verified or accepted unsigned",
-			"trust.digests_matched": "whether its files match their digests", "trust.release_state": "current, withdrawn or archived",
-		},
 		"document-sarif": {
 			"$schema": "the address of the SARIF schema",
 			"runs[].results[].properties.gragas.standing": "the standing of the rule a result is about",
-		},
-		"entity-baseline": {
-			"slug": "the baseline's id", "rule": "the rule it counts against", "tool": "the tool that counts", "count": "the findings still allowed",
-			"owner": "who is to bring the count down", "zero_by": "the date the count is to reach zero", "age_days": "the days since the baseline was taken",
 		},
 		"entity-binding": {
 			"no_pair":       "why the binding has no pair to prove it, in words",
@@ -162,10 +118,6 @@ func fieldMeanings() map[string]map[string]string {
 		"entity-upstream-set": {
 			"tool": "the tool", "version": "the version of the file's shape", "sets": "the upstream presets", "sets[].preset": "a preset's name",
 			"sets[].entries": "the entry keys it held at the pin", "observed": "every entry key the upstream config holds now",
-		},
-		"entity-waiver": {
-			"slug": "the waiver's id", "rule": "the rule waived", "kind": "whether it waives a path, a kind or the whole rule",
-			"expires": "when it ends", "age_days": "the days since it was made", "owner_present": "whether it still has an owner",
 		},
 	}
 }

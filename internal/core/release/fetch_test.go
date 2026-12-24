@@ -319,7 +319,7 @@ func TestAReleaseIsRefusedAtEachFault(t *testing.T) {
 		"a message of another version": {files, porttest.TagMessage(name, "9.9.9", sum), "", release.TagMessageBad, []string{"9.9.9"}},
 		"a message of no release":      {files, "just a tag\n", "", release.TagMessageBad, []string{"just a tag", release.MadeFirst, "--content-hash"}},
 		"a fingerprint of no form":     {files, "release " + name + " " + version + "\n\nfingerprint: sha256:" + strings.Repeat("a", 64) + "\n", "", release.TagMessageBad, []string{"fingerprint"}},
-		"no rulebook.json":             {noTable, porttest.TagMessage(name, version, fingerprintOf(noTable)), "", release.FileMissing, []string{release.RulebookTable, release.MadeFirst}},
+		"no rulebook.json":             {noTable, porttest.TagMessage(name, version, fingerprintOf(noTable)), "", release.FileMissing, []string{"the release " + release.NoTable}},
 		"a rulebook.json of no JSON":   {badTable, porttest.TagMessage(name, version, fingerprintOf(badTable)), "", release.FileNotPlain, []string{release.RulebookTable}},
 		"a contract of no number":      {badContract, porttest.TagMessage(name, version, fingerprintOf(badContract)), "", release.FileNotPlain, []string{"states no contract"}},
 	} {

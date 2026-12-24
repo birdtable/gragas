@@ -106,14 +106,7 @@ func TestThePageRowsCountCoverageAsTheBundleDoes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := coreapi.EncodeBundle(w, b, contracts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var bundle coverageLists
-	if err := json.Unmarshal(data, &bundle); err != nil {
-		t.Fatal(err)
-	}
+	release := releaseLists(b)
 	rows := coverageRows(t, dir, []model.BindingPlace{{Rule: "base.general.2", N: 1}})
 
 	// The book has each case, or the comparison below proves less than it says.
@@ -122,37 +115,53 @@ func TestThePageRowsCountCoverageAsTheBundleDoes(t *testing.T) {
 		standings[r.ID] = r.Standing
 	}
 	want := map[string]string{}
-	for _, r := range bundle.Rules {
+	for _, r := range release.Rules {
 		want[r.ID] = r.Standing
 	}
 	if !maps.Equal(standings, want) {
-		t.Errorf("standings = %v, the bundle says %v", standings, want)
+		t.Errorf("standings = %v, the release says %v", standings, want)
 	}
 	for id, standing := range map[string]string{"base.general.2": "enforced", "base.general.3": "reviewed", "base.general.4": "proposed", "base.general.5": "retired"} {
 		if want[id] != standing {
 			t.Fatalf("%s is %q, the case wants %q", id, want[id], standing)
 		}
 	}
-	rows.same(t, bundle)
+	rows.same(t, release)
 }
 
-// coverageLists is what the coverage view read of a bundle.
+// coverageLists is what the coverage view reads of a release.
 type coverageLists struct {
-	Rules []struct {
-		ID       string `json:"id"`
-		Standing string `json:"standing"`
-		Origin   string `json:"origin"`
-	} `json:"rules"`
-	Bindings []struct {
-		Rule     string `json:"rule"`
-		Tool     string `json:"tool"`
-		Key      string `json:"key"`
-		Severity string `json:"severity"`
-	} `json:"bindings"`
-	Coverage struct {
-		Held   []string `json:"rules_to_bindings"`
-		Traced []string `json:"bindings_to_rules"`
-	} `json:"coverage"`
+	Rules        []coverageRule
+	Bindings     []coverageBinding
+	Held, Traced []string
+}
+
+type coverageRule struct{ ID, Standing, Origin string }
+
+type coverageBinding struct{ Rule, Tool, Key, Severity string }
+
+// releaseLists are those lists of an assembled release.
+func releaseLists(b model.Bundle) coverageLists {
+	var out coverageLists
+	standing := map[model.RuleID]string{}
+	for _, h := range b.Held {
+		standing[h.Rule] = string(h.Standing)
+	}
+	for _, r := range b.Book.Rules {
+		out.Rules = append(out.Rules, coverageRule{ID: string(r.ID), Standing: standing[r.ID], Origin: string(r.Origin)})
+		for _, x := range r.Bindings {
+			out.Bindings = append(out.Bindings, coverageBinding{Rule: string(r.ID), Tool: x.Tool, Key: x.Key, Severity: string(x.Severity)})
+		}
+	}
+	for _, r := range b.Coverage.BoundRules(b.Book.Rules) {
+		out.Held = append(out.Held, string(r.ID))
+	}
+	for _, e := range b.Coverage.Entries {
+		if _, key, _ := strings.Cut(e.Entry, ": "); len(e.Rules) > 0 {
+			out.Traced = append(out.Traced, e.Tool+"/"+key)
+		}
+	}
+	return out
 }
 
 // coveragePage is the rows.json lists the coverage view reads in their place.
@@ -224,7 +233,7 @@ func bookFiles(t *testing.T, dir string) []model.StoreFile {
 	return files
 }
 
-// same compares the page's lists with the bundle's: which rules are held, which
+// same compares the page's lists with the release's: which rules are held, which
 // are imported, and each entry a binding that is on names, traced or not.
 func (p coveragePage) same(t *testing.T, b coverageLists) {
 	t.Helper()
@@ -246,17 +255,17 @@ func (p coveragePage) same(t *testing.T, b coverageLists) {
 	for _, x := range b.Bindings {
 		unit := x.Tool + "/" + x.Key
 		if x.Severity != "off" {
-			wantEntries = append(wantEntries, fmt.Sprintf("%s %s %t", unit, x.Rule, slices.Contains(b.Coverage.Traced, unit)))
+			wantEntries = append(wantEntries, fmt.Sprintf("%s %s %t", unit, x.Rule, slices.Contains(b.Traced, unit)))
 		}
 	}
 	for name, pair := range map[string][2][]string{
-		"rules-held":       {held, b.Coverage.Held},
+		"rules-held":       {held, b.Held},
 		"rules-imported":   {imported, wantImported},
 		"coverage-entries": {entries, wantEntries},
 	} {
 		got, want := slices.Sorted(slices.Values(pair[0])), slices.Compact(slices.Sorted(slices.Values(pair[1])))
 		if len(want) == 0 || !slices.Equal(got, want) {
-			t.Errorf("%s = %v, the bundle says %v", name, got, want)
+			t.Errorf("%s = %v, the release says %v", name, got, want)
 		}
 	}
 }

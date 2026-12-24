@@ -29,7 +29,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
 | init | A | plan | the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore and .gragas/.gitattributes where one is missing and the history line of a project, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, rulebook.json, the table files, the first part's rule file, .gitattributes and the first line of history.jsonl of a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
-| check | B | listing | nothing | done, findings, refused | check |
+| check | B | listing | in a project, .gragas/holds.json when every tool could be compared and git does not track it, .gragas/state.json where git does not track it and there is something new | done, findings, refused | check |
 | waive | P | plan | .gragas/waivers.jsonl | done, declined, refused, not ready | plan |
 | baseline | P | plan | .gragas/baselines.json | done, declined, refused, not ready | plan |
 | upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, .gragas/waivers.jsonl, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |

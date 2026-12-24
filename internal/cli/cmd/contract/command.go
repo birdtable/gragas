@@ -47,13 +47,12 @@ func New(s kit.Session) *cobra.Command {
 		Use:   "contract",
 		Short: Row().Summary,
 		Long: `The contract is the set of documents gragas reads and writes: the
-bundle, the report, the changelog, the SARIF, the plan and the
-proposal. validate checks one against the schemas of the version
-it names; fields lists what an entity holds and when each field
+changelog, the SARIF, the plan, the proposal and others. validate
+checks one against the schemas of the version it names; fields lists what an entity holds and when each field
 came in; fixture writes the fixture rulebook's documents, to read
 or to test against.
 
-  gragas contract validate bundle.json
+  gragas contract validate changelog.json
   gragas contract fields rule
   gragas contract fixture --out ./fixture --apply`,
 		Args: cobra.NoArgs,
@@ -69,15 +68,15 @@ func validate(s kit.Session) *cobra.Command {
 		Use:   "validate <file>",
 		Short: "Check a document against the contract",
 		Long: `Reads the file and checks it against the schema of the contract
-version it names. The kind of document is told from the fields only
-it has, or named with --as: bundle, report, changelog, sarif, plan
-or proposal. A finding is something the schema refuses; any one ends
-on findings. A document in a newer contract than this engine reads
-ends not ready and names both versions. It reads and changes
-nothing. --sarif writes the findings as one SARIF document.
+version it names. The kind, one of changelog, sarif, plan and
+proposal, follows from fields that no other kind carries, or is given
+with --as. Every refusal by the schema is a finding, and a single one
+ends the run on findings. A document in a newer contract than this
+engine reads ends not ready and names both versions. It reads and
+changes nothing. --sarif writes the findings as one SARIF document.
 
-  gragas contract validate bundle.json
-  gragas contract validate out.json --as report --json`,
+  gragas contract validate changelog.json
+  gragas contract validate --as changelog --json result.json`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			return s.Exit(runValidate(c, s, args[0], kind))

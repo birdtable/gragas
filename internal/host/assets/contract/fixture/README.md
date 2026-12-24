@@ -9,21 +9,19 @@ generated: the meaning of each field was written by hand, and `jq -S --indent
 
 | File | Document | What it is |
 |---|---|---|
-| `bundle.json` | bundle | `fixture-base` 1.2.0: its rules, bindings, sources, decisions, history, the release with its tested set and health, the proof grid, the rule map and the rendering manifest |
 | `changelog.json` | changelog | the three releases, 1.0.0, 1.1.0 and 1.2.0, each rule and term entry with its consumer action and remedy |
-| `report-clean.json` | report | the clean project: pinned to 1.2.0, every entry held, one live waiver and one baseline, no drift |
-| `report-weakened.json` | report | the weakened project: a weaker, an absent and an unmapped entry, an edited copy, a missing, an edited and a stale rendering, an expired waiver, a grown baseline, a withdrawn release |
 | `plan.json` | plan | the plan of the clean project's `init` (the digest its `yes` row names) |
 | `sarif.json` | SARIF | the weakened project's findings, with the engine's extension |
 | `proposal.json` | proposal | one open proposal to bind `go.errors.1` more tightly |
 | `rendering-manifest.json` | rendering manifest | one page of a docs export, with a field its profile left out and the credit for its rules |
-| `pages/` | renderings | the sample pages the bundle's rendering manifest hashes (see Renderings) |
+| `holds.json` | holds | how far the clean project holds its rules: the four counts, the open rule with why, what it was judged over and one waiver |
+| `pages/` | renderings | the sample pages the rendering manifest hashes (see Renderings) |
 
 `internal/host/jsonschema/contractschema_test.go` validates each against its real schema; `internal/core/contract/fixture_test.go` holds them to this page: each
 is its own canonical bytes (2-space indent,
 RFC 8785 key order, LF, one trailing LF), every field of the v2 schemas is in
 at least one document (the one exemption is named in the test and below), and
-the health numbers and the bump are recomputed from the bundle's own data.
+the bump is recomputed from the changelog's own data.
 
 ## Standing and marks (S32)
 
@@ -121,8 +119,8 @@ a major.
 - The fixture's own fields (`tested`, `budgets`, `verified`, and a source's
   `where`, `says` and `backs`, and the `aliases` of a layer or a concern) are not fields of the contract and are not
   carried.
-- The bundle is the 1.2.0 set of `fixture-base` alone. The imported
-  `ui.forms.1` and the parent's `std.*` rules are not rules of this bundle;
+- The release is the 1.2.0 set of `fixture-base` alone. The imported
+  `ui.forms.1` and the parent's `std.*` rules are not rules of this release;
   `std.*` appears only in its exclusions. Rule map rows: `go.errors.1` to
   `go.errors.1` weaker, `go.errors.2` to `go.errors.2` tighter, `go.layout.1`
   to nothing (`none`), `web.forms.1` to `ui.forms.1` same.
@@ -130,32 +128,18 @@ a major.
 
 ## Renderings
 
-The bundle's manifest for release 1.2.0, target `pages`, names two pages, each
+The manifest for release 1.2.0, target `pages`, names two pages, each
 hashed by its source's bytes: `pages/go/errors.md` (English) by
 `language/go/rules/errors.yaml`, and `pages/fr/go/errors.md` by
 `translations/fr/errors.yaml`. The French page records one omission, the
 stale translation of the `go.errors.1` reasoning, with the plan it was made
 under.
 
-## The two reports
-
-Both pin `fixture-base` 1.2.0 and the same release. `lock_digest` is the
-sha256 of each project's `.gragas/lock.json` as it stands in the fixture, and
-the section's `manifest` is the digest of the bundle's rendering manifest.
-Age is whole days from a waiver's or baseline's creation to the report's run
-time (2026-11-10 for the clean project, 2026-11-13 for the weakened one): `w-legacy-a`
-and `b-wrap` are 5 days old in the clean report, `w-old-b` and the grown
-`b-wrap` 104 days old in the weakened one (2026-08-01 to 2026-11-13). The
-closed waiver `w-closed-c` is not live and is not in the report.
-
-The weakened report's release carries `withdrawn`, and its `trust.release_state`
-says so, so the field is present in a document; `switch` is present, `null`,
-on the provenance of `go.errors.1`.
-
 ## What is not here
 
-- Of the schemas' fields only `deprecation.since` and `removed_in` are in no
-  document: v1.0 deprecates nothing. The test names them.
-- The `bundle` digest in each project's `.gragas/lock.json` still names the
-  earlier bundle. The lock rows are fixture input, outside this change; the
-  report's `lock_digest` is the sum of the lock as it is.
+- No document holds `deprecation.since` or `removed_in`, because v1.0 has
+  deprecated no shape. Nor does one hold `withdrawn`, as none of the releases
+  here is withdrawn. Each of these fields is listed in the test.
+- Each project's `.gragas/lock.json` still lists a `bundle.json`, which no
+  release holds. This change leaves the lock rows, an input of the fixture,
+  as they were.

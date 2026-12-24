@@ -13,7 +13,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -147,7 +146,8 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 			open = append(open, f)
 		}
 	}
-	code, err := checkerFiles(p, ask.Root, rep.Dir, rep.Checkers)
+	checkers := rep.sourceCheckers()
+	code, err := checkerFiles(p, ask.Root, rep.Dir, checkers)
 	if err != nil {
 		return model.Bundle{}, err
 	}
@@ -174,7 +174,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Coverage:      link.Coverage(book, held, up),
 		Conflicts:     open,
 		Chain:         chain,
-		Checkers:      rep.Checkers,
+		Checkers:      checkers,
 		// the files each own artifact is digested from, and the parent's and
 		// imports' code its references are listed against
 		CheckerFiles: code,
@@ -237,22 +237,6 @@ func adaptersOf(book model.Book, by map[string]port.Plugin) []model.BundleAdapte
 		}
 	}
 	return out
-}
-
-// EncodeBundle is the bytes of b, by the contract's encoder held to its
-// schemas: a bundle with a gap is refused, naming each.
-func EncodeBundle(p port.Ports, b model.Bundle, contracts port.Schema) ([]byte, error) {
-	if contracts == nil {
-		return nil, errors.New("this build has no contract schemas, so no bundle can be written")
-	}
-	// the writer judges the checker code again from the bundle itself, so a
-	// list of refusals handed in is never the only one
-	b.Refusals = withRefusals(b.Refusals, release.RecheckCode(b))
-	data, err := contract.EncodeBundle(b, contract.Schemas{Check: contracts, Files: p.Assets})
-	if err != nil {
-		return nil, fmt.Errorf("encode the bundle: %w", err)
-	}
-	return data, nil
 }
 
 // guidesOf is the path of each part's guide below the rulebook's folder, by

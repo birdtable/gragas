@@ -10,7 +10,7 @@ import (
 // the core, called once. They read the project and change nothing.
 type Projects interface {
 	// HoldsRulebook is whether the working folder itself holds a
-	// rulebook.yaml: the first thing check asks, so that inside rulebook/ the
+	// rulebook, in any of the forms one is written in: the first thing check asks, so that inside rulebook/ the
 	// rulebook's gate runs even where a pin is above it. It lists nothing
 	// below the folder.
 	HoldsRulebook(ctx context.Context) (bool, error)

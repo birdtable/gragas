@@ -9,7 +9,6 @@ import { CommandPalette, Dialog } from "@gragas/core/parts";
 import { useEffect, useState, type ReactElement } from "react";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import type { Root } from "react-dom/client";
 import { mount as app, unmount } from "./app.tsx";
 import { rootIn } from "../../core/test/root.ts";
@@ -37,7 +36,6 @@ function show(element: ReactElement): void {
 
 function open(hash: string): void {
   for (const { file, text } of fixtureDocuments()) inline(file, text);
-  inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",

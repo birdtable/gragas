@@ -233,7 +233,7 @@ func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, compos
 		if err != nil {
 			return in, err
 		}
-		in.Rows = rows
+		in.Named = rows
 	}
 	base := path.Join(dir, model.CheckersDir)
 	if _, err := p.Tree.Stat(root, base); errors.Is(err, fs.ErrNotExist) {

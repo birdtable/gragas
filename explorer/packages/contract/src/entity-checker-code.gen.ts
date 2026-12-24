@@ -10,7 +10,6 @@ export const CheckerCode = z.strictObject({
   digest: Digest,
   tool: Text,
   tests_present: z.boolean(),
-  reviewed_by: z.array(Text).default([]),
   licence: TextOrEmpty.default(""),
   by_reference: z.boolean().default(false),
 });

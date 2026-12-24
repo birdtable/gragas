@@ -67,11 +67,14 @@ type recordedCheck struct {
 	// rule named is one no recorded run shows.
 	taken func(rule string) string
 	out   model.ProjectCheck
+	// partly are the rules a judge could not compare all of.
+	partly []string
 }
 
 // recordedChecks adds to a check what the project's recorded runs show. Git is asked only where a run is there. A run
-// that is there and refused is a finding whether or not the project asks for it.
-func recordedChecks(ctx context.Context, tree port.Tree, l project.Loaded, ask ProjectAsk, book recordedBook, out model.ProjectCheck) model.ProjectCheck {
+// that is there and refused is a finding whether or not the project asks for it. The second answer is the rules a judge
+// could not compare all of.
+func recordedChecks(ctx context.Context, tree port.Tree, l project.Loaded, ask ProjectAsk, book recordedBook, out model.ProjectCheck) (model.ProjectCheck, []string) {
 	c := recordedCheck{ask: ask, names: book.names, file: checksFile(l, ask), folder: runsOf(l.Folder), out: out}
 	c.waived = func(rule string) (string, bool) { return checksWaiver(l, ask, rule) }
 	c.taken = func(rule string) string {
@@ -91,7 +94,7 @@ func recordedChecks(ctx context.Context, tree port.Tree, l project.Loaded, ask P
 		c.rule(ctx, r)
 	}
 	c.unflagged()
-	return c.out
+	return c.out, c.partly
 }
 
 // recordedBook is what the recorded runs ask of the rules and the names list.

@@ -12,7 +12,6 @@ import {
 } from "@gragas/core";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import type { AppRouter } from "../src/router.tsx";
 import { mount, unmount } from "./app.tsx";
 import { viewTitles } from "../src/views.ts";
@@ -31,7 +30,6 @@ function inline(file: string, text: string): void {
 
 function open(hash: string, rows = rowsOf()): AppRouter {
   for (const { file, text } of fixtureDocuments(rows)) inline(file, text);
-  inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",

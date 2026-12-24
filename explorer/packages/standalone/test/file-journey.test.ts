@@ -1,6 +1,5 @@
 // The built page opened from a file (web.speed.4, web.speed.7):
-// the one script and the policy run in a real engine from file://, with the
-// fixture documents written into the blocks as the engine does. Every route
+// the one script and the policy run in a real engine from file://. Every route
 // renders, no request leaves the file, no policy violation and no console
 // message are raised (gate/baselines.yaml allows none), and a script injected
 // from another origin is refused by the policy.
@@ -10,19 +9,9 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium, webkit, type BrowserType, type Page } from "playwright";
 import { engines as named, type Engine } from "../../../test/engines.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { buildPage, tags } from "./page-checks.ts";
+import { buildPage } from "./page-checks.ts";
 import { guard, outsideRuns } from "./outside-guard.ts";
 
-const fixture = (name: string): string =>
-  readFileSync(
-    fileURLToPath(
-      new URL(
-        `../../../../internal/host/assets/contract/fixture/${name}.json`,
-        import.meta.url,
-      ),
-    ),
-    "utf8",
-  );
 // The block the Go side wrote for a definition made to leave it
 // (cmd/gragas/page_rows_test.go holds this file to what the program writes).
 const hostileBlock = readFileSync(
@@ -35,23 +24,6 @@ const baselines = readFileSync(
   fileURLToPath(new URL("../../../../gate/baselines.yaml", import.meta.url)),
   "utf8",
 );
-
-/** A block's text, as the engine writes it: nothing can close the tag early. */
-const safe = (json: string): string => json.replaceAll("<", "\\u003c");
-
-function filled(html: string, docs: Record<string, string>): string {
-  let page = html;
-  for (const block of tags(html, "script")) {
-    const file = block.attrs["data-file"];
-    const text = file === undefined ? undefined : docs[file];
-    if (text === undefined) continue;
-    page = page.replace(
-      `<script type="application/json" data-file="${file}"></script>`,
-      `<script type="application/json" data-file="${file}">${safe(text)}</script>`,
-    );
-  }
-  return page;
-}
 
 const routes = [
   "rules",
@@ -106,12 +78,6 @@ let url = "";
 beforeAll(async () => {
   const out = await buildPage();
   const index = join(out, "index.html");
-  writeFileSync(
-    index,
-    filled(readFileSync(index, "utf8"), {
-      "report.json": fixture("report-clean"),
-    }),
-  );
   url = pathToFileURL(index).href;
 }, 120_000);
 

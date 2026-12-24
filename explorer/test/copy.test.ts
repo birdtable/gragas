@@ -37,11 +37,6 @@ const values: Readonly<Record<string, readonly string[]>> = {
   // A load's problem, kept for a developer; the page words the failure's kind.
   "packages/core/data/load.ts": ["not JSON"],
   "packages/core/data/states.ts": ["unknown error"],
-  // Each is a value of the report's contract.
-  "packages/standalone/src/here/model/selectors.ts": [
-    "not held",
-    "not observed",
-  ],
   "packages/tokens/src/status.ts": ["not run"],
   // What a link that leaves the page is given.
   "packages/core/markup/index.ts": ["noopener noreferrer"],

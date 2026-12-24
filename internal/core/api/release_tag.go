@@ -39,10 +39,10 @@ type TagAsk struct {
 // folder as the root it opened as, and release.PlanTag's tag and message,
 // stated here in plain fields so a command reaches no domain type.
 type TagPlan struct {
-	// Tag is v and the version the folder's bundle states.
+	// Tag is v and the version the folder's rulebook.json states.
 	Tag string
-	// Rulebook and Version are the message's: the bundle's name and
-	// version.
+	// Rulebook and Version are the message's: the name and the version
+	// that file states.
 	Rulebook, Version string
 	// Fingerprint is the tree sum taken again from the folder.
 	Fingerprint string

@@ -78,7 +78,7 @@ interface Tree {
   readonly columns: ReadonlyMap<string, readonly string[]>;
 }
 
-/** The views a composition file composes: its manifests' keys, and here. */
+/** The views a composition file composes: its manifests' keys. */
 function composed(file: string): string[] {
   const source = read(`packages/standalone/src/${file}`);
   const [, rows = ""] =
@@ -86,10 +86,7 @@ function composed(file: string): string[] {
   const views = [...rows.matchAll(/^ {2}([a-z]+)[:,]/gm)].map(
     (m) => m[1] ?? "",
   );
-  // The iframe's here is the page that says the view is not in it.
-  return /defineView\(\{[^}]*Page: HerePage,/.test(source)
-    ? [...views, "here"]
-    : views;
+  return views;
 }
 
 /** The element's views, where the plugin mounts the element. */
@@ -267,9 +264,9 @@ describe("the atlas", () => {
       atlas,
       {
         ...real,
-        lists: { ...real.lists, element: [...elementViews, "here"] },
+        lists: { ...real.lists, element: [...elementViews, "planted"] },
       },
-      "element: the atlas lacks here",
+      "element: the atlas lacks planted",
     ],
     [
       "a sentence the spec does not hold",

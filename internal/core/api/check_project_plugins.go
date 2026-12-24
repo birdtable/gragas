@@ -160,7 +160,8 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
-		findings, unchecked := heldFindings(src.Tool, file, at, want, got, p.exempt)
+		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
+		res.Judged = append(res.Judged, underWaiver(judged, p.exempt)...)
 		for _, f := range findings {
 			if until, ok := p.exempt(f.Rule); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})

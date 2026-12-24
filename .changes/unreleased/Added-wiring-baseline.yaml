@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin's manifest may name `baseline` under `wiring`, how the tool starts on old code: a `command` to run once, or a `setting` of the project's own settings file. An earlier gragas refuses a manifest that holds it.
+time: 2026-12-23T23:20:00Z

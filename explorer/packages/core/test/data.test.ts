@@ -22,7 +22,6 @@ import {
   loadRoot,
   missingFrame,
   noRowsFrame,
-  reportRegion,
   retryLoad,
   rowsRegion,
   searchPairs,
@@ -34,15 +33,7 @@ import {
   loadRows,
   unstampedProgram,
 } from "../index.ts";
-import {
-  base,
-  blocks,
-  documents,
-  field,
-  noBlocks,
-  snapshotOf,
-  type Report,
-} from "./support.ts";
+import { base, blocks, documents, noBlocks, snapshotOf } from "./support.ts";
 import { rowsOf } from "./rows.ts";
 
 const served = documents();
@@ -70,7 +61,7 @@ async function rowsState(
   now = 0,
 ): Promise<DataState<Page>> {
   const client = createExplorerClient();
-  await loadRoot(client, source, false);
+  await loadRoot(client, source);
   return rowsRegion(snapshotOf<Page>(client, keys.rows()), now);
 }
 
@@ -97,22 +88,6 @@ describe("the inline script blocks", () => {
   it("with no block: one request, for the rows", async () => {
     await rowsState();
     expect(requests).toEqual(["/rows.json"]);
-  });
-
-  it("standalone with every block: zero requests; hosted: one each", async () => {
-    const both = blocks({
-      "report.json": served.get("report"),
-      "rows.json": rowsOf(),
-    });
-    const inline = createExplorerClient();
-    await loadRoot(inline, { base, inline: both }, true);
-    expect(requests).toEqual([]);
-    const remote = createExplorerClient();
-    await loadRoot(remote, hosted, true);
-    expect([...requests].sort()).toEqual(["/report.json", "/rows.json"]);
-    expect(
-      reportRegion(snapshotOf<Report>(remote, keys.report()), 0).state,
-    ).toBe("ready");
   });
 
   it("a block that is not JSON is an error, not a fetch", async () => {
@@ -172,19 +147,26 @@ describe("the page's rows", () => {
 describe("the proof grid", () => {
   it("is not fetched at load, in either packaging", async () => {
     const client = createExplorerClient();
-    await loadRoot(client, hosted, true);
-    await loadRoot(
-      createExplorerClient(),
-      { base, inline: blocks({ "rows.json": rowsOf() }) },
-      false,
-    );
+    await loadRoot(client, hosted);
+    await loadRoot(createExplorerClient(), {
+      base,
+      inline: blocks({ "rows.json": rowsOf() }),
+    });
     expect(requests).not.toContain("/proof.json");
   });
 
   it("is fetched when a view asks, and only then", async () => {
     server.use(
       answers(`${base}proof.json`, () => ({
-        document: field(served.get("bundle"), "proof_grid"),
+        document: [
+          {
+            adapter_version: "1.0.0",
+            binding: "base.errors.1/golangci-lint/errorlint",
+            reason: "no pair",
+            result: "not run",
+            tool_version: "2.1.0",
+          },
+        ],
       })),
     );
     const loaded = await loadProofGrid(hosted);
@@ -276,7 +258,7 @@ describe("a failed load always offers Retry", () => {
     async (_, handler, expected) => {
       server.use(handler());
       const client = createExplorerClient();
-      await loadRoot(client, hosted, false);
+      await loadRoot(client, hosted);
       const failed = rowsRegion(snapshotOf<Page>(client, keys.rows()), 0);
       expect(failed.state).toBe(expected);
       expect(failed).toMatchObject({ retry: true });
@@ -292,7 +274,7 @@ describe("a failed load always offers Retry", () => {
 describe("a failed refresh", () => {
   it("keeps the last good data, marked stale with its age, and offers Retry", async () => {
     const client = createExplorerClient();
-    await loadRoot(client, hosted, false);
+    await loadRoot(client, hosted);
     const good = snapshotOf<Page>(client, keys.rows());
     server.use(answers(`${base}rows.json`, { status: 503 }));
     await retryLoad(client, "rows.json");
@@ -316,7 +298,7 @@ describe("a failed refresh", () => {
 
   it("a refused connection with data held is stale too, not disconnected", async () => {
     const client = createExplorerClient();
-    await loadRoot(client, hosted, false);
+    await loadRoot(client, hosted);
     server.use(answers(`${base}rows.json`, "no network"));
     await retryLoad(client, "rows.json");
     const state = rowsRegion(snapshotOf<Page>(client, keys.rows()), 0);
@@ -330,8 +312,8 @@ describe("a failed refresh", () => {
 describe("one cache", () => {
   it("asks the network once however often the root is loaded", async () => {
     const client = createExplorerClient();
-    await loadRoot(client, hosted, false);
-    await loadRoot(client, hosted, false);
+    await loadRoot(client, hosted);
+    await loadRoot(client, hosted);
     expect([...requests].sort()).toEqual(["/rows.json"]);
   });
 });

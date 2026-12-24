@@ -180,6 +180,8 @@ func names() map[string]string {
 		"tool/counted/loosening/[]/oneOf1": "LooseningUnless",
 		"tool/wiring":                      "Wiring",
 		"tool/wiring/import":               "WiringImport",
+		"tool/wiring/baseline":             "WiringBaseline",
+		"tool/wiring/baseline/setting":     "WiringBaselineSetting",
 		"tool/programs/[]":                 "Program",
 		"tool/programs/[]/oneOf0":          "ProgramFound",
 		"tool/programs/[]/oneOf1":          "ProgramAt",

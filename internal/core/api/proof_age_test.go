@@ -153,7 +153,7 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 // releasePlanOf is the plan of a release of pw's book.
 func releasePlanOf(t *testing.T, pw proveWorld) coreapi.ReleasePlan {
 	t.Helper()
-	pw.w.SeedSchemas(append(allSchemas(), "v3/document-grid.schema.json", "v3/document-bundle.schema.json", "v3/document-changelog.schema.json")...)
+	pw.w.SeedSchemas(append(allSchemas(), "v3/document-grid.schema.json", "v3/document-changelog.schema.json")...)
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for file, body := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v3", file)] = body

@@ -3,7 +3,6 @@
 import { walk, type Host } from "../../core/test/atlas-walk.ts";
 import {
   folder,
-  refuses,
   serveRulebook,
   shadowPage,
 } from "../../element/test/atlas-element.ts";
@@ -14,7 +13,6 @@ let site: ReturnType<typeof openSite> | undefined;
 
 const docs: Host = {
   name: "plugin-docs",
-  refuses,
   load: ({ address, documents }) => {
     serve(documents);
     const history = memoryHistory(`/standards/explorer${address}`);

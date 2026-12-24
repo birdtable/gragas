@@ -1,0 +1,6 @@
+[
+ {"name": "an unknown field", "patch": [{"op":"add","path":"/0/holds/extra","value":1}], "problem": "Additional properties are not allowed ('extra' was unexpected)"},
+ {"name": "no list of waivers", "patch": [{"op":"remove","path":"/0/waivers"}], "problem": "'waivers' is a required property"},
+ {"name": "no list of rulebooks not judged", "patch": [{"op":"remove","path":"/0/unjudged"}], "problem": "'unjudged' is a required property"},
+ {"name": "a digest that is none", "patch": [{"op":"replace","path":"/0/lock_digest","value":"sha256:short"}], "problem": "does not match"}
+]

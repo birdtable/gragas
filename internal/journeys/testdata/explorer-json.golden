@@ -5,7 +5,6 @@ $ gragas explorer --packaging standalone --out site --json
   "schema": 1,
   "word": "done",
   "released": false,
-  "report": false,
   "written": [],
   "removed": [],
   "edited": [],

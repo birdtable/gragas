@@ -21,7 +21,7 @@ func noMaps() map[string]string { return map[string]string{"rulemap/fixture-othe
 // planAsk is the ask for the base fixture at root, a first release.
 func planAsk(t *testing.T, root model.Root, rs coreapi.Releases) coreapi.ReleaseAsk {
 	t.Helper()
-	doc := fixtureBundleDoc(t)
+	doc := fixtureFacts(t)
 	data, err := os.ReadFile("../../host/assets/release/actions.json")
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestAFirstReleaseIsPlannedWithTheVersionIdentityDeclares(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PlanRelease of the base fixture: %v", err)
 	}
-	doc := fixtureBundleDoc(t)
+	doc := fixtureFacts(t)
 	if !got.First || got.Nothing || got.Previous != "" || got.Level != "" {
 		t.Fatalf("plan = first %v, nothing %v, previous %q, level %q; want a first release with no previous and no bump", got.First, got.Nothing, got.Previous, got.Level)
 	}
@@ -143,14 +143,15 @@ func settledFixture(t *testing.T) map[string]string {
 
 // TestAPlanOfUnreviewedCheckerCodeIsRefusedNotFailed: the writer's refusal of
 // the bundle is the plan's, listed with its cause, and the plan is still made.
+// In tables the review is of the built files: source changed in checkers/ and
+// not built is asked no review of.
 func TestAPlanOfUnreviewedCheckerCodeIsRefusedNotFailed(t *testing.T) {
 	t.Parallel()
 	planted := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
-	// with the source as the fixture's review has it, the built code alone is
-	// unreviewed, and its refusal names its digest
+	// the built code is unreviewed, and its refusal names its digest
 	alone := unreviewedPlan(t, nil)
 	if len(alone.Refused) != 1 || alone.Refused[0].Subject != "checker code wrapcheck-plugin" {
-		t.Fatalf("source reviewed, built code not: refused %v; want the built code alone", alone.Refused)
+		t.Fatalf("built code not reviewed: refused %v; want the built code alone", alone.Refused)
 	}
 	built := regexp.MustCompile("sha256:[0-9a-f]{64}").FindString(alone.Refused[0].Why)
 	history := filesBelow(t, fixtureBase)["history.jsonl"]
@@ -159,14 +160,11 @@ func TestAPlanOfUnreviewedCheckerCodeIsRefusedNotFailed(t *testing.T) {
 	reviewed["history.jsonl"] = history + `{"entity":"checker:wrapcheck-plugin","format":3,"kind":"checker-review","number":17,"plan":"sha256:` + strings.Repeat("d", 64) +
 		`","previous":"` + digest.Prefixed([]byte(lines[len(lines)-1])) + `","reviewed":"` + built + `","when":"2026-11-09T09:00:00Z","who":"sam"}` + "\n"
 
-	got := unreviewedPlan(t, reviewed)
-	if len(got.Refused) != 1 || got.Refused[0].Subject != "checker code wrapcheck-plugin" || got.Fingerprint != "" || got.Files != nil {
-		t.Errorf("refused %v, fingerprint %q; want the checker code refused, no files and no fingerprint", got.Refused, got.Fingerprint)
-	} else if strings.Contains(got.Refused[0].Why, built) {
-		t.Errorf("refused %v; want the source's digest, not the reviewed build's", got.Refused)
+	if got := unreviewedPlan(t, reviewed); len(got.Refused) != 0 || got.Fingerprint == "" || len(got.Files) == 0 {
+		t.Errorf("build reviewed: refused %v, fingerprint %q; want none, with files and a fingerprint", got.Refused, got.Fingerprint)
 	}
-	if neither := unreviewedPlan(t, planted); len(neither.Refused) != 2 {
-		t.Errorf("neither reviewed: refused %v; want the source and the built code", neither.Refused)
+	if neither := unreviewedPlan(t, planted); len(neither.Refused) != 1 || !strings.Contains(neither.Refused[0].Why, built) {
+		t.Errorf("source changed, built code not reviewed: refused %v; want the built code alone, at %s", neither.Refused, built)
 	}
 }
 

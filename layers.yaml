@@ -210,7 +210,7 @@ layers:
       - sync
       - time
       - unicode/utf8
-    why: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the bundle a parent's rules are read from, turned into the context's argument here; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows; runtime and sync are for sideBySide alone, which asks the installed plugins side by side"
+    why: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the contract's generated types, which its tests read documents with; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows; runtime and sync are for sideBySide alone, which asks the installed plugins side by side"
 
   - layer: core
     kind: pure
@@ -322,7 +322,7 @@ layers:
     kind: pure
     packages:
       - internal/core/contract
-    holds: "the contract context (domain 10): the one canonical encoder of every document, Validate against the schema of the contract version a document names, ReadBundle, and the findings-to-SARIF encoder"
+    holds: "the contract context (domain 10): the one canonical encoder of every document, Validate against the schema of the contract version a document names, the readers of its documents, and the findings-to-SARIF encoder"
     template: >-
       `contract`: a context like the core row's, in its own row for one leaf more: internal/model/contract, the
       generated types, which no other context reads yet. Each type's generated ToCanon and FromCanon turn a model
@@ -480,14 +480,12 @@ layers:
     template: "`internal/dev/*`: the engine's own tooling, not shipped; an edge for the read of the clone's pin and releases folder"
     product: "gragas's: internal/dev/pinned finds the release gragas's own pin names in the clone's releases folder, a layout of gragas's fetch; it serves no other program, and no platform home is named in this table"
     may:
-      - internal/core/contract
+      - internal/core/format
       - internal/core/project
-      - internal/host/assets
       - internal/host/fs
-      - internal/host/jsonschema
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: the release gragas pins for itself, of the older form, holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+    why: "supply.intake.2, arch.layers.13: the release gragas pins for itself is its source files or, as a package, rulebook.json and rule files of one rule a line; internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
 
   - layer: dev-entry
     kind: edge
@@ -1758,15 +1756,6 @@ explorer:
         - core/formatter
         - core/markup
         - core/parts
-    - name: standalone/here
-      path: explorer/packages/standalone/src/here
-      may:
-        - contract
-        - tokens
-        - core/data
-        - core/selectors
-        - core/messages
-        - core/parts
     - name: standalone
       path: explorer/packages/standalone
       may:
@@ -1778,7 +1767,6 @@ explorer:
         - core/formatter
         - core/parts
         - core/views/*
-        - standalone/here
     - name: element
       path: explorer/packages/element
       may:

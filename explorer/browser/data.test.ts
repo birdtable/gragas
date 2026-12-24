@@ -33,19 +33,16 @@ import {
 import { rowsOf } from "../packages/core/test/rows.ts";
 import type { QueryClient } from "@tanstack/react-query";
 
-type Doc = Record<string, unknown>;
-const files = import.meta.glob(
-  "../../internal/host/assets/contract/fixture/*.json",
-  { eager: true, import: "default" },
-);
-function fixture(name: string): Doc {
-  const doc = files[`../../internal/host/assets/contract/fixture/${name}.json`];
-  if (typeof doc !== "object" || doc === null) throw new Error(`no ${name}`);
-  return { ...doc };
-}
-
 const base = `${location.origin}/hosted/`;
-const bundle = fixture("bundle");
+const proofRows = [
+  {
+    adapter_version: "1.0.0",
+    binding: "base.errors.1/golangci-lint/errorlint",
+    reason: "no pair",
+    result: "not run",
+    tool_version: "2.1.0",
+  },
+];
 const rows = rowsOf();
 type Page = typeof rows;
 const worker = setupWorker();
@@ -224,7 +221,7 @@ describe("the inline script blocks, read from a real document", () => {
   });
 
   test("the reader finds a block by file and leaves other scripts alone", () => {
-    writeBlock("report.json", "{}");
+    writeBlock("rows.json", "{}");
     const other = document.createElement("script");
     other.type = "text/plain";
     other.dataset["file"] = "other.json";
@@ -237,7 +234,7 @@ describe("the inline script blocks, read from a real document", () => {
     byId.dataset["case"] = "";
     byId.textContent = "{}";
     document.head.append(byId);
-    expect(reader.read("report.json")).toBe("{}");
+    expect(reader.read("rows.json")).toBe("{}");
     expect(reader.read("other.json")).toBeUndefined();
     expect(reader.read("proof.json")).toBeUndefined();
   });
@@ -260,9 +257,7 @@ describe("the proof grid", () => {
   });
 
   test("is fetched when a view asks for it", async () => {
-    worker.use(
-      answers(`${base}proof.json`, { document: bundle["proof_grid"] }),
-    );
+    worker.use(answers(`${base}proof.json`, { document: proofRows }));
     const loaded = await loadProofGrid(page);
     expect(loaded.value.length).toBeGreaterThan(0);
     expect(requests).toEqual(["/hosted/proof.json"]);

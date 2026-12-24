@@ -55,7 +55,7 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 	write(".gitattributes", "rulebook/ids.lock export-ignore\n")
 	source := commit("source")
 	gitIn(t, work, "rm", "-rq", "rulebook", ".gitattributes")
-	write(pinned.BundleFile, "{}\n")
+	write("rulebook.json", "{}\n")
 	built := commit("built")
 	merge := gitIn(t, work, "commit-tree", "HEAD^{tree}", "-p", source, "-p", built, "-m", "two parents")
 	gitIn(t, work, "branch", "merge", merge)
@@ -78,7 +78,7 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 		return pinned.Release{Pin: model.Pin{Version: "1.5.0"}, Dir: dir, Releases: rels, Commit: id}
 	}
 
-	rel := release(built, pinned.BundleFile)
+	rel := release(built, "rulebook.json")
 	if _, err := rel.Source(); err == nil || !strings.Contains(err.Error(), pinned.FetchLine) {
 		t.Errorf("Source before it is placed = %v, want an error naming %q", err, pinned.FetchLine)
 	}
@@ -95,7 +95,7 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 	}
 
 	for name, id := range map[string]string{"no parent": source, "two parents": merge} {
-		rel := release(id, pinned.BundleFile)
+		rel := release(id, "rulebook.json")
 		if err := placeSource(t.Context(), program, os.Environ(), rel); err == nil || !strings.Contains(err.Error(), "exactly one") {
 			t.Errorf("%s: placeSource = %v, want a refusal", name, err)
 		}
@@ -187,7 +187,7 @@ func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
 	}
 	commit("source.yaml", "name: book\n")
 	gitIn(t, work, "rm", "-q", "source.yaml")
-	commit(pinned.BundleFile, "{}\n")
+	commit("rulebook.json", "{}\n")
 	gitIn(t, work, "tag", "-a", "-m", "release", "v1.5.0")
 	built := gitIn(t, work, "rev-parse", "HEAD")
 

@@ -29,18 +29,6 @@ export function notReadyFrame(
   });
 }
 
-export function otherReleaseBanner(
-  reportRelease: string,
-  rulebookRelease: string,
-): string {
-  return say("frame.other-release", {
-    report: reportRelease,
-    rulebook: rulebookRelease,
-  });
-}
-
-export const otherReleaseMark = say("frame.other-release.mark");
-
 export function staleBanner(ageMs: number): string {
   const count = Math.floor(ageMs / 60_000);
   return count < 1 ? say("frame.stale.now") : say("frame.stale", { count });

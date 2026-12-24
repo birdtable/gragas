@@ -39,9 +39,6 @@
     "ChangelogDesktop.dc.html": { "x": 2410, "y": 189000, "w": 1920, "h": 20000, "title": "Changelog at 1440 (desktop)", "page": "views" },
     "AttentionPhone.dc.html": { "x": 0, "y": 210000, "w": 870, "h": 20000, "title": "Attention at 390 (phone)", "page": "views" },
     "AttentionTablet.dc.html": { "x": 950, "y": 210000, "w": 1380, "h": 20000, "title": "Attention at 900 (tablet)", "page": "views" },
-    "AttentionDesktop.dc.html": { "x": 2410, "y": 210000, "w": 1920, "h": 20000, "title": "Attention at 1440 (desktop)", "page": "views" },
-    "HerePhone.dc.html": { "x": 0, "y": 231000, "w": 870, "h": 20000, "title": "Here at 390 (phone)", "page": "views" },
-    "HereTablet.dc.html": { "x": 950, "y": 231000, "w": 1380, "h": 20000, "title": "Here at 900 (tablet)", "page": "views" },
-    "HereDesktop.dc.html": { "x": 2410, "y": 231000, "w": 1920, "h": 20000, "title": "Here at 1440 (desktop)", "page": "views" }
+    "AttentionDesktop.dc.html": { "x": 2410, "y": 210000, "w": 1920, "h": 20000, "title": "Attention at 1440 (desktop)", "page": "views" }
   }
 }

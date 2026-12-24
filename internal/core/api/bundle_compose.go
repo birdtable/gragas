@@ -95,7 +95,7 @@ func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*for
 		if why == "" {
 			why = pe.Msg
 		}
-		return nil, left{why: why, refused: RefusedRelease(err), way: wayOut(err, pin.rulebook, "")}, nil
+		return nil, left{why: why, refused: RefusedRelease(err), way: wayOut(err, pin, "")}, nil
 	}
 	if err != nil {
 		return nil, left{}, err
@@ -114,7 +114,7 @@ func foreignOf(ctx context.Context, p port.Ports, rs Releases, pin pinned) (*for
 		f.Rules[i].Aliases = append(f.Rules[i].Aliases, rule.Aliases...)
 	}
 	for _, c := range r.code {
-		f.CheckerCode = append(f.CheckerCode, model.CheckerArtifact{Name: string(c.Name), Publisher: string(c.Publisher), Tool: string(c.Tool)})
+		f.CheckerCode = append(f.CheckerCode, model.CheckerArtifact{Name: string(c.Name), Publisher: string(c.Publisher), Tool: string(c.Tool), Digest: string(c.Digest)})
 	}
 	return f, left{}, nil
 }

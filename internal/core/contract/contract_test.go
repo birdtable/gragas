@@ -73,10 +73,6 @@ func world(t testing.TB, files map[string]string) (*porttest.World, Schemas) {
 // newOf is a pointer to the zero model value of a document of kind k.
 func newOf(k Kind) any {
 	switch k {
-	case Bundle:
-		return &mc.BundleDocument{}
-	case Report:
-		return &mc.ReportDocument{}
 	case Changelog:
 		return &mc.ChangelogDocument{}
 	case SARIF:
@@ -186,7 +182,7 @@ func TestEncodeRefusesAValueThatIsNotTheDocument(t *testing.T) {
 		v    any
 		want string
 	}{
-		{"another document", Bundle, &mc.PlanDocument{}, "encode a bundle: the value is a plan"},
+		{"another document", Changelog, &mc.PlanDocument{}, "encode a changelog: the value is a plan"},
 		{"no document", Plan, map[string]any{"contract": "3.0"}, "the value is not a document of the contract"},
 		{"an unknown kind", "memo", &mc.PlanDocument{}, `"memo" is not a document of the contract`},
 		{"another contract", Plan, &mc.PlanDocument{Contract: "4.0"}, `it names contract "4.0", and this engine writes contract 3.0`},
@@ -411,251 +407,122 @@ func TestTheDeprecationWalkFailsOnASchemaItCannotFollow(t *testing.T) {
 	}
 }
 
-// TestReadBundleReadsTheMinimalBundle: a valid bundle comes back as its
-// model value.
-func TestReadBundleReadsTheMinimalBundle(t *testing.T) {
-	t.Parallel()
-	_, s := world(t, schemaFiles(t))
-	got, err := ReadBundle(golden(t, Bundle), s)
-	if err != nil || got.Contract != "3.0" || got.Identity.Name != "example" || len(got.Health.Numbers) != 7 || got.Rules == nil {
-		t.Fatalf("ReadBundle(minimal) = %+v, %v", got, err)
-	}
-	again, err := Encode(Bundle, got)
-	if err != nil || !bytes.Equal(again, golden(t, Bundle)) {
-		t.Errorf("Encode(ReadBundle(minimal)) = %v\n%s", err, again)
-	}
+// emptyChangelog is the smallest document ReadChangelog takes.
+func emptyChangelog(version string) []byte {
+	return []byte(`{"contract": "` + version + `", "releases": [], "rulebook": "example"}`)
 }
 
-// with is the minimal bundle with its text old replaced by new, once.
-func with(t *testing.T, old, new string) []byte {
+// canonical is data as canon writes it, the bytes a schema is given.
+func canonical(t *testing.T, data []byte) []byte {
 	t.Helper()
-	b := golden(t, Bundle)
-	if bytes.Count(b, []byte(old)) != 1 {
-		t.Fatalf("the minimal bundle holds %q %d times", old, bytes.Count(b, []byte(old)))
-	}
-	return bytes.Replace(b, []byte(old), []byte(new), 1)
-}
-
-// withRelease is the minimal bundle whose release has one member more.
-func withRelease(t *testing.T, member string) []byte {
-	t.Helper()
-	return with(t, `"release": {`, `"release": {`+member)
-}
-
-// TestReadBundleReadsAnAbsentHealthNumberWithItsReason: the reader takes a
-// number with a reason and no value, and it comes back absent, never 0, as the
-// writer wrote it.
-func TestReadBundleReadsAnAbsentHealthNumberWithItsReason(t *testing.T) {
-	t.Parallel()
-	_, s := world(t, schemaFiles(t))
-	doc := with(t, `"name": "review-currency",
-        "value": 0`, `"name": "review-currency",
-        "reason": "no live rule has a review-by"`)
-	got, err := ReadBundle(doc, s)
+	v, err := canon.Decode(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := got.Health.Numbers[4]
-	if n.Name != "review-currency" || n.Value != nil || n.Reason == nil || *n.Reason != "no live rule has a review-by" {
-		t.Errorf("the absent number is read as %+v", n)
+	out, err := canon.Encode(v, canon.Document)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return out
 }
 
-// TestReadBundleRefusesEachPlantedInputAtItsStep: each step of ReadBundle
-// refuses the input planted for it, with the schema passing everything but
-// the input planted for it, so each step is held alone.
-func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
+// TestAReadRefusesEachPlantedInputAtItsStep: each step of a document's
+// reading refuses the input planted for it, with the schema passing everything
+// but the input planted for it, so each step is held alone.
+func TestAReadRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	t.Parallel()
 	w, s := world(t, schemaFiles(t))
-	schemaBad := with(t, `"name": "example"`, `"name": "planted"`)
-	v, err := canon.Decode(schemaBad)
-	if err != nil {
-		t.Fatal(err)
+	cur := Current().String()
+	with := func(member string) []byte {
+		return []byte(`{"contract": "` + cur + `", ` + member + `, "releases": [], "rulebook": "example"}`)
 	}
-	body, err := canon.Encode(v, canon.Document)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Plant(Bundle.schema(3), body, model.Problem{Msg: "schema at /identity/name: planted"})
+	schemaBad := []byte(`{"contract": "` + cur + `", "releases": [], "rulebook": "planted"}`)
+	w.Plant(Changelog.schema(3), canonical(t, schemaBad), model.Problem{Msg: "schema at /rulebook: planted"})
 	cases := []struct {
 		name, step string
 		doc        []byte
 		want       string
 	}{
-		{"a duplicate key", "2 canon", with(t, `"released": false,`, `"released": false, "released": true,`), "(duplicate key at byte"},
-		{"a schema finding", "3 the schema", schemaBad, "fails its contract (schema at /identity/name: planted)"},
-		{"an unknown field", "4 the decode", with(t, `"released": false,`, `"released": false, "trusted": true,`), `its fields are not the model's: the document has no field "trusted"`},
-		{"a key that differs only in case, beside its field", "4 the decode", with(t, `"released": false,`, `"released": false, "Rules": [],`), `the document has no field "Rules"`},
-		{"a key that differs only in case, for its field", "4 the decode", with(t, `"identity": {`, `"Identity": {`), `the document has no field "Identity"`},
-		{"a nested key that differs only in case", "4 the decode", with(t, `"review_days": 1,`, `"review_days": 1, "Review_Days": 9,`), `/identity/governance has no field "Review_Days"`},
-		// encoding/json read this one into the exclusions field, and the drift
-		// check could not tell it from the field's own empty value.
-		{"a lone empty key that differs only in case", "4 the decode", with(t, `"released": false,`, `"released": false, "Exclusions": [],`), `the document has no field "Exclusions"`},
-		{"a member of another JSON type than its field", "4 the decode", with(t, `"released": false,`, `"released": "no",`), `/released: want a boolean, found a string`},
-		{"a health number with both", "6 the health", with(t, `"name": "rules-held",`, `"name": "rules-held", "reason": "no rules",`), "its health holds the health number rules-held, which has both a value and a reason"},
-		{"a health number with an empty reason", "6 the health", with(t, `"name": "rules-held",`, `"name": "rules-held", "reason": "",`), `its health holds the health number "rules-held", whose reason is empty`},
-		{"a health number with neither", "6 the health", with(t, `"name": "attention-size",
-        "value": 0`, `"name": "attention-size"`), "its health holds the health number attention-size, which has no value and no reason"},
-		{"a health number of null", "6 the health", with(t, `"name": "attention-size",
-        "value": 0`, `"name": "attention-size", "value": null`), "its health holds the health number attention-size, which has no value and no reason"},
-		{"a health number twice and one missing", "6 the health", with(t, `"name": "attention-size"`, `"name": "rules-held"`), "its health holds the health number rules-held a second time; health numbers without attention-size"},
-		{"a health number of an unknown name", "6 the health", with(t, `"name": "attention-size"`, `"name": "coverage"`), `its health holds the health number "coverage", which is none of the seven; health numbers without attention-size`},
-		{"a health number with another's reason", "6 the health", with(t, `"name": "proof-pass-rate",
-        "value": 0`, `"name": "proof-pass-rate", "reason": "no rule is active"`), `its health holds the health number proof-pass-rate, whose reason "no rule is active" is none it has`},
-		{"the release's health with one number", "6 the health", withRelease(t, `"health": {"numbers": [{"name": "rules-held", "value": 1}]},`), "its release's health holds health numbers without entries-explained"},
+		{"a duplicate key", "2 canon", with(`"rulebook": "example"`), "(duplicate key at byte"},
+		{"a schema finding", "3 the schema", schemaBad, "fails its contract (schema at /rulebook: planted)"},
+		{"an unknown field", "4 the decode", with(`"trusted": true`), `its fields are not the model's: the document has no field "trusted"`},
+		{"a key that differs only in case, beside its field", "4 the decode", with(`"Releases": []`), `the document has no field "Releases"`},
+		{"a key that differs only in case, for its field", "4 the decode", []byte(`{"contract": "` + cur + `", "releases": [], "Rulebook": "example"}`), `the document has no field "Rulebook"`},
+		{"a member of another JSON type than its field", "4 the decode", []byte(`{"contract": "` + cur + `", "releases": [], "rulebook": true}`), `/rulebook: want a string, found a boolean`},
 	}
 	for _, c := range cases {
-		got, err := ReadBundle(c.doc, s)
+		got, err := ReadChangelog(c.doc, s)
 		var r *Refused
-		if !errors.As(err, &r) || !strings.Contains(err.Error(), c.want) || r.Word() != model.Refused || got.Contract != "" {
-			t.Errorf("%s (step %s): ReadBundle = %v, want refused with %q", c.name, c.step, err, c.want)
+		if !errors.As(err, &r) || !strings.Contains(err.Error(), c.want) || r.Word() != model.Refused || got.Rulebook != "" {
+			t.Errorf("%s (step %s): ReadChangelog = %v, want refused with %q", c.name, c.step, err, c.want)
 		}
 	}
-	for _, found := range []string{"4.0", "3.1", "1.5"} {
+	for _, found := range []string{"1.0", "1.5", "2.99", "3.1", "4.0"} {
 		var nr *NotReady
-		_, err := ReadBundle(with(t, `"contract": "3.0",
-  "decisions"`, `"contract": "`+found+`",
-  "decisions"`), s)
-		if !errors.As(err, &nr) || nr.Found.String() != found || nr.Reads != Current() {
-			t.Errorf("ReadBundle of contract %s = %v, want not ready naming both versions", found, err)
+		got, err := ReadChangelog(emptyChangelog(found), s)
+		if !errors.As(err, &nr) || nr.Found.String() != found || nr.Reads != Current() || got.Rulebook != "" {
+			t.Errorf("ReadChangelog of contract %s = %+v, %v, want not ready naming both versions", found, got, err)
 		}
+	}
+	if _, err := ReadChangelog(emptyChangelog(cur), s); err != nil {
+		t.Errorf("a changelog naming the current contract %s: %v, want read", cur, err)
 	}
 	// A later minor's new field fails the 3.0 schema, which closes every
-	// object; the bundle is still not ready, naming both versions, and not
+	// object; the document is still not ready, naming both versions, and not
 	// refused for the field it adds.
-	later := with(t, `"contract": "3.0",
-  "decisions"`, `"contract": "3.1",
-  "added_in_3_1": true,
-  "decisions"`)
-	lv, err := canon.Decode(later)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lb, err := canon.Encode(lv, canon.Document)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.Plant(Bundle.schema(3), lb, model.Problem{Msg: "schema at /added_in_3_1: planted"})
-	if got, err := Validate(Bundle, later, s); err != nil || len(got.Findings) == 0 {
-		t.Fatalf("Validate of the later minor's bundle = %+v, %v, want the planted finding", got, err)
+	later := []byte(`{"added_in_3_1": true, "contract": "3.1", "releases": [], "rulebook": "example"}`)
+	w.Plant(Changelog.schema(3), canonical(t, later), model.Problem{Msg: "schema at /added_in_3_1: planted"})
+	if got, err := Validate(Changelog, later, s); err != nil || len(got.Findings) == 0 {
+		t.Fatalf("Validate of the later minor's changelog = %+v, %v, want the planted finding", got, err)
 	}
 	var nr *NotReady
-	if _, err := ReadBundle(later, s); !errors.As(err, &nr) || nr.Found.String() != "3.1" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 3.1") || !strings.Contains(err.Error(), "contract 3.0") {
-		t.Errorf("ReadBundle of a 3.1 bundle with a field 3.0 lacks = %v, want not ready naming 3.1 and 3.0", err)
+	if _, err := ReadChangelog(later, s); !errors.As(err, &nr) || nr.Found.String() != "3.1" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 3.1") || !strings.Contains(err.Error(), "contract 3.0") {
+		t.Errorf("ReadChangelog of a 3.1 changelog with a field 3.0 lacks = %v, want not ready naming 3.1 and 3.0", err)
 	}
 	// Validate reads a newer minor against its major's schema.
-	if got, err := Validate(Changelog, []byte(`{"contract": "3.1", "releases": [], "rulebook": "example"}`), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "3.1" {
+	if got, err := Validate(Changelog, emptyChangelog("3.1"), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "3.1" {
 		t.Errorf("Validate of a changelog in contract 3.1 =%+v, %v, want valid", got, err)
 	}
 }
 
-// bundleNaming is the minimal bundle, whole and valid, with only its top-level
-// contract changed to found. It sets the field by its place in the decoded
-// document, so a nested bundle's contract, which names the same version, is
-// left as it is.
-func bundleNaming(t testing.TB, found string) []byte {
-	t.Helper()
-	v, err := canon.Decode(golden(t, Bundle))
-	if err != nil {
-		t.Fatal(err)
-	}
-	obj, isObject := v.(canon.Object)
-	if !isObject {
-		t.Fatalf("the minimal bundle is a %T, want an object", v)
-	}
-	if _, has := obj["contract"].(canon.String); !has {
-		t.Fatal("the minimal bundle names no contract at its top level")
-	}
-	obj["contract"] = canon.String(found)
-	b, err := canon.Encode(obj, canon.Document)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
-}
-
-// TestReadBundleRefusesAContractItWouldNotWrite: the current contract is read;
-// a whole bundle of an older major, one main wrote before 2.0, ends not ready
-// as an unsupported contract and is never decoded; a newer minor is not ready.
-func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
-	t.Parallel()
-	_, s := world(t, schemaFiles(t))
-	cur := Current().String()
-	for _, found := range []string{"1.0", "1.5"} {
-		var nr *NotReady
-		got, err := ReadBundle(bundleNaming(t, found), s)
-		if !errors.As(err, &nr) || nr.Found.String() != found || got.Contract != "" || !strings.Contains(err.Error(), "which this engine does not support") {
-			t.Errorf("a bundle naming contract %s: %+v, %v, want not ready as unsupported and nothing decoded", found, got, err)
-		}
-	}
-	if _, err := ReadBundle(bundleNaming(t, cur), s); err != nil {
-		t.Errorf("a bundle naming the current contract %s: %v, want read", cur, err)
-	}
-	var nr *NotReady
-	if _, err := ReadBundle(bundleNaming(t, "2.99"), s); !errors.As(err, &nr) {
-		t.Errorf("a bundle naming a newer minor: %v, want not ready", err)
-	}
-}
-
-// keptBundle is a whole bundle written in contract 3.0, kept as it was: a
-// later minor's engine reads it as the pin or the parent it is. It is never
-// written again.
-const keptBundle = "testdata/bundle-3.0.json"
-
-// TestReadBundleReadsAnOlderMinor: an engine of a later minor reads the kept
-// 3.0 bundle, which keeps the contract it names.
-func TestReadBundleReadsAnOlderMinor(t *testing.T) {
-	t.Parallel()
-	_, s := world(t, schemaFiles(t))
-	data, err := os.ReadFile(keptBundle)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, cur := range []Version{{Major: 3}, {Major: 3, Minor: 1}, {Major: 3, Minor: 9}} {
-		doc, err := readBundle(data, s, cur)
-		if err != nil || doc.Contract != "3.0" || len(doc.Rules) == 0 {
-			t.Errorf("the 3.0 bundle read by an engine of contract %s: contract %q, %d rules, %v, want read", cur, doc.Contract, len(doc.Rules), err)
-		}
-	}
-}
-
-// FuzzReadBundle: anything ReadBundle accepts encodes to bytes that read back
-// to a value that encodes to the same bytes (tests.generated.1).
-func FuzzReadBundle(f *testing.F) {
+// FuzzReadChangelog: a changelog document the reading accepts encodes to bytes
+// that read back to a value that encodes to the same bytes
+// (tests.generated.1).
+func FuzzReadChangelog(f *testing.F) {
 	files := schemaFiles(f)
-	f.Add(golden(f, Bundle))
-	f.Add(bundleNaming(f, "1.5")) // an older major, whole: never decoded
-	f.Add([]byte(`{"contract": "3.0", "rules": [], "Rules": [{}]}`))
-	f.Add([]byte(`{"contract": "3.0", "identity": {"name": "a", "Name": "b"}}`))
+	f.Add(golden(f, Changelog))
+	f.Add(emptyChangelog("1.5")) // an older major: never decoded
+	f.Add([]byte(`{"contract": "3.0", "releases": [], "Releases": [{}]}`))
 	f.Add([]byte(`{"contract": "3.0"}`))
-	f.Add([]byte(`{"contract": "3.0", "health": {"numbers": [{"name": "a", "value": 1.5e300}]}}`))
-	// a parent that pins a parent of its own (a third layer), and exclusions
-	hash := "sha256:" + strings.Repeat("a", 64)
-	f.Add([]byte(`{"contract": "3.0", "identity": {"kind": "overlay", "extends": {"rulebook": "p", "version": "1.0.0", "content_hash": "` + hash + `"}}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d"}]}`))
-	f.Add([]byte(`{"contract": "3.0", "identity": {"extends": {"rulebook": "p\u001b", "version": "1.0.0", "content_hash": "md5:0", "source": "../x"}}}`))
-	f.Add([]byte(`{"contract": "3.0", "identity": {"extends": null}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d", "lifted": {"decision": "e"}}]}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, s := world(t, files)
-		first, err := ReadBundle(data, s)
+		read := func(b []byte) (mc.ChangelogDocument, error) {
+			var doc mc.ChangelogDocument
+			obj, err := readCurrent(Changelog, b, s)
+			if err != nil {
+				return doc, err
+			}
+			return doc, strict(Changelog, obj, &doc, s.say)
+		}
+		first, err := read(data)
 		if err != nil {
 			var nr *NotReady
 			var r *Refused
 			if !errors.As(err, &nr) && !errors.As(err, &r) {
-				t.Fatalf("ReadBundle failed: %v", err)
+				t.Fatalf("the reading failed: %v", err)
 			}
 			return
 		}
-		// an older minor's bundle is written as this engine writes any
 		first.Contract = mc.Contract(Current().String())
-		b1, err := Encode(Bundle, first)
+		b1, err := Encode(Changelog, first)
 		if err != nil {
-			t.Fatalf("Encode of an accepted bundle: %v", err)
+			t.Fatalf("Encode of an accepted changelog: %v", err)
 		}
-		second, err := ReadBundle(b1, s)
+		second, err := read(b1)
 		if err != nil {
-			t.Fatalf("ReadBundle of its own encoding: %v\n%s", err, b1)
+			t.Fatalf("reading its own encoding: %v\n%s", err, b1)
 		}
-		b2, err := Encode(Bundle, second)
+		b2, err := Encode(Changelog, second)
 		if err != nil || !bytes.Equal(b1, b2) {
 			t.Fatalf("the encoding is not stable: %v\n%s\n%s", err, b1, b2)
 		}
@@ -705,14 +572,14 @@ func TestTheSizeCapIsHeldAtItsBoundary(t *testing.T) {
 	if len(at) != s.Cap {
 		t.Fatalf("the document at the cap is %d bytes, want %d", len(at), s.Cap)
 	}
-	_, err := ReadBundle(at, s)
+	_, err := ReadChangelog(at, s)
 	var r *Refused
 	if !errors.As(err, &r) || strings.Contains(err.Error(), "more than the") {
 		t.Errorf("a document of the cap: %v, want a refusal for something other than its size", err)
 	}
 	over := append(slices.Clone(at), ' ')
-	_, err = ReadBundle(over, s)
-	if !errors.As(err, &r) || !strings.Contains(err.Error(), "the bundle is 17 bytes, more than the 16 a document may hold") {
+	_, err = ReadChangelog(over, s)
+	if !errors.As(err, &r) || !strings.Contains(err.Error(), "the changelog is 17 bytes, more than the 16 a document may hold") {
 		t.Errorf("a document one byte over the cap: %v, want it refused for its size", err)
 	}
 	if MaxDocument != 64<<20 {

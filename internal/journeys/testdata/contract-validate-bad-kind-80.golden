@@ -1,9 +1,8 @@
-$ gragas contract validate bundle.json --as nope
+$ gragas contract validate changelog.json --as nope
 --- exit 2
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  bundle
   report
   changelog
   sarif
@@ -13,5 +12,5 @@ gragas  v1.2.3 (abc1234) go<version>
   rendering-manifest
 
   usage      "nope" is not a kind of document. The kinds are listed above
-    gragas contract validate bundle.json --as bundle
+    gragas contract validate changelog.json --as changelog
 --- stderr

@@ -15,17 +15,20 @@ import (
 )
 
 // TestStatusSaysWhatAppliesAndEndsDone: the built binary, run in a project
-// that pins a folder of its repository, lists the book's one rule of the
-// pin's part with its statement, says the pin names no release and that no
-// fetch is recorded, and ends done; under --json it is one document with a
-// schema number, the rule under its standing and the release null with why.
-// Risk: a status that lists no rule, or a null with no reason.
+// that pins a folder of its repository, counts the book's one rule of the
+// pin's part, says that no check has told how many rules hold and which line
+// does, that the pin names no release and that no fetch is recorded, and ends
+// done; under --json it is one document with a schema number, the rule with
+// its statement under its standing, and the counts and the release each left
+// out with why.
+// Risk: a status that lists no rule, a null with no reason, or a count no
+// check has made.
 func TestStatusSaysWhatAppliesAndEndsDone(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	dir := projectRepo(t, "gate")
-	ends(t, "status", run(t, dir, env, "status"), 0,
-		"go.errors.1", "Hold the gate task.", "rulebook: example", "release: none: the pin names a folder of the repository",
+	ends(t, "status", run(t, dir, env, "status"), 0, neverChecked,
+		"rulebook: example", "release: none: the pin names a folder of the repository",
 		"last fetch: none: no fetch is recorded on this machine", "1 rule applies, 0 warnings")
 
 	r := run(t, dir, env, "status", "--json")
@@ -40,9 +43,14 @@ func TestStatusSaysWhatAppliesAndEndsDone(t *testing.T) {
 		} `json:"release"`
 		Standings []struct {
 			Rules []struct {
-				ID string `json:"id"`
+				ID        string `json:"id"`
+				Statement string `json:"statement"`
 			} `json:"rules"`
 		} `json:"standings"`
+		Holds struct {
+			Counts any    `json:"counts"`
+			Reason string `json:"reason"`
+		} `json:"holds"`
 		Warnings   []any    `json:"warnings"`
 		NotChecked []string `json:"not_checked"`
 	}
@@ -52,10 +60,18 @@ func TestStatusSaysWhatAppliesAndEndsDone(t *testing.T) {
 	if doc.Schema != 1 || doc.Release.Value != nil || doc.Release.Reason == "" || doc.Warnings == nil || doc.NotChecked == nil {
 		t.Fatalf("status --json: %+v\n%s", doc, r.stdout)
 	}
-	if len(doc.Standings) != 1 || len(doc.Standings[0].Rules) != 1 || doc.Standings[0].Rules[0].ID != "go.errors.1" {
-		t.Fatalf("status --json lists %+v, want go.errors.1 alone\n%s", doc.Standings, r.stdout)
+	if len(doc.Standings) != 1 || len(doc.Standings[0].Rules) != 1 || doc.Standings[0].Rules[0].ID != "go.errors.1" ||
+		doc.Standings[0].Rules[0].Statement != "Hold the gate task." {
+		t.Fatalf("status --json lists %+v, want go.errors.1 alone, with its statement\n%s", doc.Standings, r.stdout)
+	}
+	if doc.Holds.Counts != nil || doc.Holds.Reason == "" {
+		t.Fatalf("status --json counts %+v before any check, want no counts and why\n%s", doc.Holds, r.stdout)
 	}
 }
+
+// neverChecked is what status says of the rules in a project where no whole
+// check has run.
+const neverChecked = "How many rules hold is not compared: no gragas check has written it here. Run gragas check."
 
 // releaseProject is a project in a git repository of its own that pins
 // release 1.0.0 of a tagged bare repository and has fetched it, so that the
@@ -205,9 +221,9 @@ func TestStatusReadsTheListAgainWhenTheLastFetchIsOldAndWritesOnlyTheStateFile(t
 // TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked: over
 // a fetched release whose source is gone and whose last fetch is old, status
 // says the withdrawn list was not checked on this machine, warns of nothing,
-// and still ends done.
+// and still ends done; under --json it lists the release's rule all the same.
 // Risk: a status that takes a state file's word that nothing is withdrawn, or
-// ends failed for want of the network.
+// ends failed, or lists no rule, for want of the network.
 func TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
@@ -217,7 +233,8 @@ func TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked(t *tes
 		t.Fatal(err)
 	}
 	ends(t, "status", run(t, dir, env, "status"), 0,
-		"release: 1.0.0", "withdrawn: not checked on this machine", "0 warnings", "go.errors.1")
+		"release: 1.0.0", "withdrawn: not checked on this machine", "0 warnings", "1 rule applies", neverChecked)
+	ends(t, "status --json", run(t, dir, env, "status", "--json"), 0, "go.errors.1")
 }
 
 // TestStatusWithNoPinEndsNotReadyOnInit: in a repository with no pin,

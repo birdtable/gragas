@@ -12,8 +12,11 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -34,14 +37,15 @@ func (m unreadTip) Withdrawn(context.Context, string) (model.TipFile, error) {
 }
 
 // statusCase is an explainWorld for status: its state file, the withdrawn list
-// at its source's tip or the error the source gives, and the names list, "" for
-// none.
+// at its source's tip or the error the source gives, the names list, "" for none,
+// and the open rules of its holds file, nil for no such file.
 type statusCase struct {
 	extra map[string]string
 	state string
 	tip   string
 	err   error
 	names string
+	open  []model.OpenRuleRecord
 }
 
 // status is what status says of c, its state file this machine's own.
@@ -61,6 +65,10 @@ func (c statusCase) status(t *testing.T) (model.ProjectStatus, error) {
 	ask := coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Releases: e.ask.Releases, Contracts: p.Schema, WithdrawnDays: 7,
 		OpenHistory: func() (port.History, error) { return p.History, nil }}
 	ask.Files.State = stateFile
+	if c.open != nil {
+		ask.Files.Holds = holdsFile
+		e.holds(t, c.open)
+	}
 	if c.names != "" {
 		e.SeedOutside("/names", c.names)
 		ask.NamesFile = "/names"
@@ -212,5 +220,61 @@ func TestStatusIsAsReadWithNoNamesList(t *testing.T) {
 	}
 	if other := read("quuxzorb\n"); !reflect.DeepEqual(other, none) {
 		t.Errorf("with a list that names nothing here, %+v, want %+v", other, none)
+	}
+}
+
+const holdsFile = ".gragas/holds.json"
+
+// holds writes e's holds file with the open rules open, as a check that judged
+// the project as it is now leaves it.
+func (e *explained) holds(t *testing.T, open []model.OpenRuleRecord) {
+	t.Helper()
+	e.SeedSchemas("v3/document-holds.schema.json")
+	data, err := contract.EncodeHolds(model.HoldsRecord{Format: 1, Rulebook: "example", Version: "0.9.0", Held: 1, Open: open,
+		LockDigest: digest.Prefixed([]byte(e.files[".gragas/lock.json"])),
+		MadeOver:   []model.JudgedBy{{Path: ".gragas/pin.json", Digest: digest.Prefixed([]byte(e.files[".gragas/pin.json"]))}, {Path: project.ExemptionsFile}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Ports().Writer.Replace(e.root, holdsFile, data); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestStatusHidesAListedNameInTheOpenRules: the open rules status reads from the
+// holds file are said without the listed name in a rule's id or in its why, with
+// the rest of the row and the counts as they are; with no list, and with one that
+// names nothing there, they are said as read, a character that does not show
+// escaped.
+//
+// Risk: anyone can write the holds file of a project, so a private name in it is
+// printed, and stands in the document under --json. Planted: the holds left out
+// of maskedStatus; the rule's id, or its why, left out of maskedHolds.
+func TestStatusHidesAListedNameInTheOpenRules(t *testing.T) {
+	t.Parallel()
+	const named, plain = "go." + madeUpName + ".1", "no tool holds it"
+	open := []model.OpenRuleRecord{{Rule: "go.errors.2", Why: "asked of " + behindEscape}, {Rule: named, Why: plain}}
+	asRead := []model.StatusOpen{{Rule: "go.errors.2", Why: `asked of \u202e` + madeUpName}, {Rule: named, Why: plain}}
+	for name, c := range map[string]struct {
+		names string
+		want  []model.StatusOpen
+	}{
+		"the name is listed":     {madeUpHash(), []model.StatusOpen{{Rule: "go.errors.2", Why: format.MaskedName}, {Rule: format.MaskedName, Why: plain}}},
+		"no list":                {"", asRead},
+		"another name is listed": {"quuxzorb\n", asRead},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := statusCase{state: stateHeld("t", nextBook), tip: archivedTip(nextBook), names: c.names, open: open}.status(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Holds == nil || got.Holds.Counts == nil {
+				t.Fatalf("holds = %+v, want the counts of the file", got.Holds)
+			}
+			if n := got.Holds.Counts; n.Held != 1 || !slices.Equal(n.Open, c.want) {
+				t.Errorf("held %d, open %+v, want 1 and %+v", n.Held, n.Open, c.want)
+			}
+		})
 	}
 }

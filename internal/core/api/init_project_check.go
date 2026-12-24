@@ -1,0 +1,127 @@
+package coreapi
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// pin is the pin this form writes.
+func (f ProjectInit) pin() model.Pin {
+	if f.kept {
+		pin := f.keeps
+		pin.Publishers = f.code.answer.Publishers
+		return pin
+	}
+	if f.moved != nil {
+		// the pin as it was read but for its parts' tags and the publishers
+		// this yes adds, so that nothing it holds is dropped by a move
+		pin := *f.moved
+		pin.Tags = model.DeclaredTags(f.Parts, f.moved.Kinds())
+		pin.Publishers = f.code.answer.Publishers
+		return pin
+	}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash, Places: f.Places, Publishers: f.code.answer.Publishers}
+	if f.replaced != nil {
+		// a pin replaced keeps what the project named about itself
+		pin.KeyFingerprint = f.replaced.KeyFingerprint
+		if pin.Places == nil {
+			pin.Places = f.replaced.Places
+		}
+	}
+	return pin
+}
+
+// projectInitFiles are the files the project form makes a project of: the pin,
+// the lock, the state file and the history its yes is appended to. Beside them
+// it writes the files the release places (placeScope), and no other.
+func projectInitFiles() []string {
+	return []string{projectPinPath, projectLockPath, projectStatePath, format.ProjectHistoryFile}
+}
+
+// problem is the first thing wrong with the form, "" when there is none, as
+// the flag that answers it.
+func (f ProjectInit) problem() string {
+	if p := f.releaseProblem(); p != "" {
+		return p
+	}
+	if len(f.Parts) == 0 {
+		return "name at least one part with --parts"
+	}
+	return ""
+}
+
+// releaseProblem is the first thing wrong with the answers that name the
+// release, as problem says it, "" when there is none.
+func (f ProjectInit) releaseProblem() string {
+	switch {
+	case strings.TrimSpace(f.Rulebook) == "":
+		return "name the rulebook with --rulebook"
+	case f.Source == "":
+		return "say where the release is fetched from with --from"
+	case !model.VersionWhole(f.Version):
+		return "--version is a release, major.minor.patch with no v, as 1.0.0"
+	case f.ContentHash != "" && !strings.HasPrefix(f.ContentHash, release.TreeHash):
+		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
+	}
+	return ""
+}
+
+// CheckRelease judges the answers that name the release alone, as Check does
+// and before the parts are chosen: a question that reads the release is asked
+// only once they hold.
+func (f ProjectInit) CheckRelease(p port.Ports) error {
+	if problem := f.releaseProblem(); problem != "" {
+		return errors.New(problem)
+	}
+	if len(f.Parts) == 0 {
+		// a pin names a part: a stand-in, as no part is chosen yet
+		f.Parts = []string{"any"}
+	}
+	return f.checkPin(p)
+}
+
+// CheckSource judges the source as CheckRelease does and before the version is
+// known: a source is asked for its versions only once it holds. The rulebook
+// may be asked for later, so one not given yet is no fault here.
+func (f ProjectInit) CheckSource(p port.Ports) error {
+	if strings.TrimSpace(f.Rulebook) == "" {
+		f.Rulebook = "any"
+	}
+	f.Version = "1.0.0"
+	return f.CheckRelease(p)
+}
+
+// Check judges the form as InitProject does, and writes and fetches nothing: a
+// flag that is wrong is named, and the pin the form would write is read as a pin
+// file is, so a source that holds a secret is refused. A command calls it
+// before it makes any line from its arguments, as a line quotes the source.
+func (f ProjectInit) Check(p port.Ports) error {
+	if problem := f.problem(); problem != "" {
+		return errors.New(problem)
+	}
+	return f.checkPin(p)
+}
+
+// checkPin reads the pin the form would write as a pin file is read.
+func (f ProjectInit) checkPin(p port.Ports) error {
+	if f.ContentHash == "" {
+		// the tag's message states the hash: a stand-in is rendered here
+		// so the rest of the pin is still checked.
+		f.ContentHash = release.TreeHash + strings.Repeat("0", 64)
+	}
+	pin, err := project.RenderPin(f.pin())
+	if err != nil {
+		return fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	if _, err := project.ParsePin(p.FileNames, projectPinPath, pin); err != nil {
+		return fmt.Errorf("the pin this form would write is refused: %w", err)
+	}
+	return nil
+}

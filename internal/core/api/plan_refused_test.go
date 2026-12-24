@@ -57,13 +57,13 @@ func fetchedInto(t *testing.T, w *porttest.World, sum string) {
 func parted(t *testing.T) (upProject, string) {
 	t.Helper()
 	tree := upRelease(t, "1.0.0")
-	const partless = "\"layers\": [],\n    \"parts\": []"
+	const partless = "\"structure\": {\n    \"format\": 0\n  }"
 	if !strings.Contains(tree[format.RulebookFile], partless) {
 		t.Fatal("the stand-in bundle has a part now: pin that one")
 	}
 	tree[format.RulebookFile] = strings.Replace(tree[format.RulebookFile], partless,
-		`"layers": [{"name": "Base", "order": 1, "slug": "bases"}],
-    "parts": [{"concerns": [], "layer": "bases", "name": "Base", "order": 1, "slug": "base"}]`, 1)
+		`"structure": {"format": 0, "layers": [{"name": "Base", "order": 1, "slug": "bases",
+    "parts": [{"concerns": [], "layer": "bases", "name": "Base", "order": 1, "slug": "base"}]}]}`, 1)
 	sum := porttest.TreeSum(tree)
 	return upProject{pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", sum), upLock: upLockOf("1.0.0", sum, tree)},
 		plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {

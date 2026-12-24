@@ -55,11 +55,16 @@ func TestEveryFieldOfTheAuditResultIsConvertedToTheMirror(t *testing.T) {
 			}
 			continue
 		}
+		// Judged is no command's output: check reads it here, before the
+		// conversion, to count the rules that are held.
+		if f.Name == "Judged" && f.Tag.Get("json") == "-" {
+			continue
+		}
 		if !ok || cf.Type.Kind() != reflect.Slice || cf.Type.Elem().Kind() != reflect.Struct || cf.Type.Elem().NumField() == 0 {
 			t.Errorf("audit.Result.%s has no slice of the mirror in Conformance", f.Name)
 		}
 	}
-	if res.NumField() != 7 {
-		t.Errorf("audit.Result has %d fields, the conversion handles 7: Findings, Exempt, NotChecked, Unjudged, Unmatched, Given, Halt", res.NumField())
+	if res.NumField() != 8 {
+		t.Errorf("audit.Result has %d fields, the test knows 8: Findings, Exempt, NotChecked, Unjudged, Unmatched, Given, Halt, Judged", res.NumField())
 	}
 }

@@ -53,8 +53,8 @@ func TestASwitchStopsWhereThereIsNoReleaseToLeaveOrNoneToReach(t *testing.T) {
 // TestASwitchRefusesAReleaseNotHeldNamingTheFieldToHold: the project's
 // release or the target, read from the cache and refused, whether its copy
 // is not held to the content hash or its bundle changed, ends the switch
-// refused, naming the field to hold to its maintainer's hash, and one with no
-// bundle, which no hash mends, asks for a built release; a release the
+// refused, naming the field to hold to its maintainer's hash, and one no hash mends
+// asks for a newer release where it holds no rulebook.json, else for a built one; a release the
 // cache does not hold, or any other error, is itself, and a stop ends on its
 // own word and line. Risk: a target whose copy no maintainer gave the hash
 // of planned from, or its refusal reported as a release to fetch again.
@@ -63,7 +63,8 @@ func TestASwitchRefusesAReleaseNotHeldNamingTheFieldToHold(t *testing.T) {
 	target := pinned{role: "target", rulebook: "globex", version: "2.0.0", field: "the switch's content hash"}
 	own := pinned{role: "release", rulebook: "acme", version: "1.2.0", field: ".gragas/pin.json: content_hash"}
 	notHeld := &release.Refused{Cause: release.HashMismatch, Msg: "the copy is not the one held"}
-	unbuilt := &release.Refused{Cause: release.FileMissing, Msg: "no bundle: " + release.MadeFirst, NotBuilt: true}
+	noTable := &release.Refused{Cause: release.FileMissing, Msg: "the release " + release.NoTable, NotBuilt: true}
+	unbuilt := &release.Refused{Cause: release.TagNotAnnotated, Msg: "a lightweight tag: " + release.MadeFirst, NotBuilt: true}
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -77,9 +78,13 @@ func TestASwitchRefusesAReleaseNotHeldNamingTheFieldToHold(t *testing.T) {
 			hint: "hold .gragas/pin.json: content_hash to the content hash the maintainer of acme gives for release 1.2.0"},
 		{name: "a bundle changed", err: target.unread(&release.Refused{Cause: release.FileChanged, Msg: "changed"}, ""), pin: target, word: model.Refused,
 			hint: "hold the switch's content hash"},
-		{name: "a target with no bundle", err: target.unread(unbuilt, ""), pin: target, word: model.Refused,
+		{name: "a target with no rulebook.json", err: target.unread(noTable, ""), pin: target, word: model.Refused,
+			hint: "take a newer release of globex, or ask its maintainer for one"},
+		{name: "its own release with no rulebook.json", err: own.unread(noTable, ""), pin: own, word: model.Refused,
+			hint: "take a newer release of acme, or ask its maintainer for one"},
+		{name: "a target not built", err: target.unread(unbuilt, ""), pin: target, word: model.Refused,
 			hint: "ask the maintainer of globex for a release made with gragas release"},
-		{name: "its own release with no bundle", err: own.unread(unbuilt, ""), pin: own, word: model.Refused,
+		{name: "its own release not built", err: own.unread(unbuilt, ""), pin: own, word: model.Refused,
 			hint: "ask the maintainer of acme for a release made with gragas release"},
 		{name: "not in the cache", err: target.notFetched("not held", "", port.ErrNotFetched), pin: target},
 		{name: "anything else", err: errors.New("disk"), pin: target},

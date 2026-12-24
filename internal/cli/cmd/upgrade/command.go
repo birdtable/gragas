@@ -65,6 +65,11 @@ changed is refused by name, with the lines that would go: move it away
 or delete it and run again. So is a waivers.yaml that an earlier gragas
 wrote, which is not read any more.
 
+A check the release ships by a publisher the pin does not name asks
+first: the plan names the check, its publisher and its digest, and
+--apply is refused until --publisher names that publisher too. So does
+a check that comes from another publisher than before.
+
 With --apply it writes, in the project's .gragas folder:
   waivers.jsonl   a waiver of a rule with a new id names that id, and
                  one the release leaves without a rule is marked
@@ -72,13 +77,14 @@ With --apply it writes, in the project's .gragas folder:
   state.json     the releases the source withdraws, when the file is
                  this machine's own
   pin.json       the release and its content_hash, when the pin names
-                 another
+                 another, and each publisher --publisher adds
   presets/       each file the release ships for a tool that cannot
                  extend an installed preset, with the project's own
                  settings merged in
   lock.json      the release, its commit, its fingerprint and the
                  digest of each of its files and of each placed file
-  history.jsonl  one line for the yes
+  history.jsonl  one line for the yes, and one for each check
+                 --publisher takes
 Every file is written or none is. A file that changed after the plan
 was made is refused.
 
@@ -96,6 +102,7 @@ or another rulebook, is refused; a project with no lock is not ready.
 	}
 	c.Flags().String("to", "", "The release to upgrade to, when no build of the rulebook is installed")
 	c.Flags().String("content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none")
+	c.Flags().StringArray("publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeatable)")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
 }

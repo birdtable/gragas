@@ -25,11 +25,11 @@ import (
 // A second implementation of the conformance suite: it reads the committed
 // list of cases, the schemas and the fixture, with none of the program's own
 // code but the one door to the YAML library, and agrees with every case. The base fixture's rule ids are the
-// list's and the golden bundle's.
+// list's and the fixture facts'.
 
 const (
 	casesFile    = "fixture/cases.json"
-	goldenBundle = "../../core/api/testdata/bundle-fixture-base.golden"
+	fixtureFacts = "../../core/api/testdata/fixture_facts.json"
 )
 
 type suite struct {
@@ -294,7 +294,7 @@ func (s *second) uncased(cases []suiteCase) ([]string, error) {
 }
 
 // runSuite is every way the fixture in files differs from the list and from
-// the golden bundle's rule ids.
+// the fixture facts' rule ids.
 func runSuite(files fs.FS, golden []string) []string {
 	data, err := fs.ReadFile(files, casesFile)
 	if err != nil {
@@ -330,7 +330,7 @@ func runSuite(files fs.FS, golden []string) []string {
 
 func goldenRules(t *testing.T) []string {
 	t.Helper()
-	data, err := os.ReadFile(goldenBundle)
+	data, err := os.ReadFile(fixtureFacts)
 	if err != nil {
 		t.Fatal(err)
 	}

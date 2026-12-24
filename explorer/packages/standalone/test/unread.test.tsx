@@ -11,7 +11,6 @@ import {
   type RowsDocumentValue,
 } from "@gragas/core";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { say } from "../src/say.ts";
 import { render } from "../../core/test/render.tsx";
 import { mount, routes, unmount } from "./app.tsx";
@@ -69,10 +68,7 @@ function faults(main: ParentNode): string[] {
 const blocks: HTMLScriptElement[] = [];
 
 beforeAll(() => {
-  const files = [
-    ...fixtureDocuments(unread()),
-    { file: "report.json", text: reportText },
-  ];
+  const files = fixtureDocuments(unread());
   for (const { file, text } of files) {
     const block = document.createElement("script");
     block.type = "application/json";
@@ -110,7 +106,6 @@ const budget: Readonly<Record<string, number>> = {
   "/changelog": 2,
   "/coverage": 2,
   "/health": 2,
-  "/here": 2,
   "/relations/$kind/$id": 2,
   "/rulebooks": 2,
   "/rules": 2,

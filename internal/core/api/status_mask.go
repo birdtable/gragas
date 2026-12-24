@@ -30,7 +30,23 @@ func maskedStatus(s model.ProjectStatus, names *format.Names) model.ProjectStatu
 	for i := range s.Warnings {
 		s.Warnings[i].Msg = say(s.Warnings[i].Msg)
 	}
+	s.Holds = maskedHolds(s.Holds, say)
 	return s
+}
+
+// maskedHolds is h with the words read from the file as say gives them,
+// escaped: the file is in the project, where anyone can write it.
+func maskedHolds(h *model.StatusHolds, say func(string) string) *model.StatusHolds {
+	if h == nil || h.Counts == nil {
+		return h
+	}
+	counts := *h.Counts
+	counts.Open = slices.Clone(counts.Open)
+	for i := range counts.Open {
+		o := &counts.Open[i]
+		o.Rule, o.Why = model.RuleID(model.Shown(say(string(o.Rule)))), model.Shown(say(o.Why))
+	}
+	return &model.StatusHolds{Counts: &counts}
 }
 
 // maskedTold is t with its value, a copy, and its reason as say gives them.

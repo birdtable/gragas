@@ -37,7 +37,7 @@ func releaseShown(args []string, r result, dir string) string {
 
 // releasable is the base fixture as a rulebook a release is planned from, in
 // the form a release is made from (testdata/releasable): the proof grid the
-// fixture bundle holds, the one binding that blocks a key set apart, and no
+// fixture's facts hold, the one binding that blocks a key set apart, and no
 // rule map, whose parent import is a release this journey does not fetch.
 func releasable(t *testing.T) map[string]string {
 	t.Helper()
@@ -47,13 +47,13 @@ func releasable(t *testing.T) map[string]string {
 		t.Fatalf("%s no longer holds the binding that conflicts", layout)
 	}
 	files[layout] = strings.Replace(files[layout], conflicting, `"entry":"unused","value":false`, 1)
-	data, err := os.ReadFile(filepath.Join(moduleRoot(), "contract", "fixture", "bundle.json"))
+	data, err := os.ReadFile(filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "fixture_facts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var b map[string]any
 	if err := json.Unmarshal(data, &b); err != nil {
-		t.Fatalf("read the fixture bundle: %v", err)
+		t.Fatalf("read the fixture's facts: %v", err)
 	}
 	grid, err := json.MarshalIndent(map[string]any{"contract": b["contract"], "cells": b["proof_grid"], "tested_set": b["tested_set"]}, "", "  ")
 	if err != nil {

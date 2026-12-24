@@ -91,15 +91,14 @@ func ExplorerExport(ctx context.Context, p port.Ports, req model.ExplorerRequest
 	}
 	got, err := writeExplorer(ctx, p, req, explorerWanted(req.Packaging, made.rows, files), line)
 	got.Released, got.Version = req.Pinned, made.version
-	got.Report = got.Word == model.Done && made.report != nil
-	got.OverInline = got.Word == model.Done && overInline(req.Packaging, len(made.rows), len(made.report))
+	got.OverInline = got.Word == model.Done && rowsPastOnePage(req.Packaging, len(made.rows))
 	return shownExplorer(got, made.names), maskErr(made.names, err)
 }
 
-// overInline says whether a page of packaging holds more data than a page is
-// meant to hold. Only standalone holds its data.
-func overInline(packaging string, rows, report int) bool {
-	return packaging == "standalone" && rows+report > model.InlineDataLimit
+// rowsPastOnePage says whether a page of the packaging form holds its rows
+// itself, as the standalone one does, and size bytes of them are over the limit.
+func rowsPastOnePage(form string, size int) bool {
+	return form == "standalone" && size > model.InlineDataLimit
 }
 
 // builtExplorer is the built copy of one packaging, by path below its folder,
@@ -166,9 +165,6 @@ func explorerPage(ctx context.Context, p port.Ports, req model.ExplorerRequest, 
 	}
 	made, err := releasePage(ctx, p, got.held.Root, listed, releasedBook{book: rep.Book, trials: &trials}, ask)
 	made.version = l.Pin.Version
-	if err == nil && req.Packaging == "standalone" {
-		made.report, err = hereReport(p.Tree, l.Root, l.Folder, req.Report, made.names)
-	}
 	return made, err
 }
 
@@ -186,7 +182,7 @@ func shownExplorer(got model.ExplorerExport, names *format.Names) model.Explorer
 
 // explorerFiles are the files of the folder: the built copy, the rows in the
 // standalone page's block or beside the iframe's page, and the rulebook's own
-// files in their folder. A release's bundle.json is not one of them.
+// files in their folder.
 func explorerFiles(packaging string, app []model.File, made pageMade) ([]model.File, error) {
 	out := slices.Clone(app)
 	if packaging == "standalone" {
@@ -195,19 +191,11 @@ func explorerFiles(packaging string, app []model.File, made pageMade) ([]model.F
 		if err != nil {
 			return nil, fmt.Errorf("fill the explorer's page: %w", err)
 		}
-		if made.report != nil {
-			if page, err = putBlock(page, reportBlock, made.report); err != nil {
-				return nil, fmt.Errorf("fill the explorer's page: %w", err)
-			}
-		}
 		out[i].Data = page
 	} else {
 		out = append(out, model.File{Path: RowsFile, Data: made.rows})
 	}
 	for _, f := range made.files {
-		if path.Base(f.Path) == "bundle.json" {
-			continue
-		}
 		out = append(out, model.File{Path: path.Join(explorerData, f.Path), Data: f.Data})
 	}
 	return out, nil

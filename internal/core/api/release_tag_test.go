@@ -22,7 +22,7 @@ const (
 	tagName    = "example"
 )
 
-// tagFolderFiles is a release folder of tagVersion, its bundle naming
+// tagFolderFiles is a release folder of tagVersion, its rulebook.json naming
 // tagName, as release --apply writes it in the parts release tag reads: a
 // package, with its licence stated.
 func tagFolderFiles() map[string]string {
@@ -57,7 +57,7 @@ func aRepo() porttest.Repo {
 }
 
 // TestTheReleaseTagPlanStatesTheRecomputedFingerprintAndWritesNothing: the
-// plan's tag is v and the bundle's version, its message the writer's, its
+// plan's tag is v and rulebook.json's version, its message the writer's, its
 // fingerprint the folder's own tree sum; and nothing is tagged.
 func TestTheReleaseTagPlanStatesTheRecomputedFingerprintAndWritesNothing(t *testing.T) {
 	t.Parallel()
@@ -76,6 +76,26 @@ func TestTheReleaseTagPlanStatesTheRecomputedFingerprintAndWritesNothing(t *test
 	}
 	if len(w.Tags) != 0 {
 		t.Errorf("the plan tagged %+v; want nothing written", w.Tags)
+	}
+}
+
+// TestTheReleaseTagTakesItsVersionFromTheRulebookFile: the folder's name and
+// the tags before say 1.2.3, its rulebook.json says 4.5.6, and the tag is of
+// what the file says.
+func TestTheReleaseTagTakesItsVersionFromTheRulebookFile(t *testing.T) {
+	t.Parallel()
+	w := tagWorld(t, aRepo())
+	files := tagFolderFiles()
+	files["rulebook.json"] = `{"contract":3,"licence_rules":"MIT","name":"` + tagName + `","version":"4.5.6"}` + "\n"
+	// a release is a package, which states the same version
+	files[release.PackageFile] = strings.Replace(files[release.PackageFile], tagVersion, "4.5.6", 1)
+	w.Seed(tagFolder, files)
+	plan, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), coreapi.TagAsk{Root: tagBook, Folder: tagFolder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Tag != "v4.5.6" || plan.Version != "4.5.6" {
+		t.Errorf("PlanReleaseTag = %q of version %q; want v4.5.6 of 4.5.6", plan.Tag, plan.Version)
 	}
 }
 

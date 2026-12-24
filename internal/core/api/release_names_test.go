@@ -61,7 +61,9 @@ func TestAReleaseThatWouldHoldAListedNameIsRefused(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorldOf(t, "package wrap\n", c.book)
-			w.Seed("/owner/eslint/dist", c.owner)
+			if c.owner != nil {
+				w.Seed(ownerESLint, c.owner)
+			}
 			ask.Note = c.note
 			if _, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask); err != nil {
 				t.Fatalf("with no list: %v; want a plan", err)
@@ -118,7 +120,7 @@ func TestAReleasePlanSaysWhatTheNamesListWasAskedOf(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
-			w.Seed("/owner/eslint/dist", map[string]string{"logo.js": "\x00\x01"})
+			w.Seed(ownerESLint, map[string]string{"logo.js": "\x00\x01"})
 			w.SeedOutside(releaseList, c.list)
 			ask.NamesFile = c.file
 			plan := plannedOf(t, w, ask)

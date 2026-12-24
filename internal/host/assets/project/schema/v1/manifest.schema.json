@@ -36,7 +36,7 @@
     "name": {
       "type": "string",
       "pattern": "\\S",
-      "description": "a label for the here view, never in the report unless the team turns it on"
+      "description": "a label of the package, which the holds file leaves out"
     }
   }
 }

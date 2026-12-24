@@ -25,7 +25,7 @@ func (f ProjectInit) refusedPlan(err error, again string) error {
 	case !ok:
 		return err
 	case RefusedRelease(err):
-		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, f.Rulebook, f.refusedHint(ref)), Advice: true}
+		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, pinned{role: "project", rulebook: f.Rulebook}, f.refusedHint(ref)), Advice: true}
 	}
 	// the release is the one asked for, and what it places is refused
 	why := "release " + f.Version + " of " + f.Rulebook + ": " + err.Error()

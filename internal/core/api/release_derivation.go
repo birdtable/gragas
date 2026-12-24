@@ -8,7 +8,6 @@ package coreapi
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -42,16 +41,4 @@ func bundleDerivationOf(p port.Ports, ask BundleAsk) (*release.Derivation, error
 	}
 	d.Previous = ask.Previous
 	return &d, nil
-}
-
-// withRefusals is have with each of found it does not already hold, so a
-// finding the assembler and the writer both make is named once.
-func withRefusals(have, found []model.BundleRefusal) []model.BundleRefusal {
-	out := slices.Clone(have)
-	for _, f := range found {
-		if !slices.Contains(out, f) {
-			out = append(out, f)
-		}
-	}
-	return out
 }

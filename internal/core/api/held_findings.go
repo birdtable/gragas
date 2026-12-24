@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -14,24 +15,29 @@ import (
 // finding for each rule whose entry the project switched off, loosened,
 // changed or took away, and for each rule bound off that it has on. unchecked
 // is what could not be judged, with why, and is never held: a side that was
-// not read says nothing of any entry, and where neither was, both are said. bound are the entries of that tool and
-// target (boundIn), want what the release's own preset reads back as, got the
+// not read says nothing of any entry, and where neither was, both are said.
+// bound are the entries of that tool and target (boundIn), judged the word of each of them, want what the release's own preset reads back as, got the
 // project's config, file the config the findings name.
-func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, exempt func(string) (string, bool)) (findings []audit.Finding, unchecked []string) {
+func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, exempt func(string) (string, bool)) (findings []audit.Finding, unchecked []string, judged []audit.Judged) {
 	for _, side := range []toolConfig{want, got} {
 		if side.Uncompared != "" {
 			unchecked = append(unchecked, side.Uncompared)
 		}
 	}
 	if len(unchecked) > 0 {
-		return nil, slices.Compact(unchecked)
+		for _, b := range bound {
+			judged = append(judged, judgedOf(tool, b.Key, b.Rules, whyUncompared)...)
+		}
+		return nil, slices.Compact(unchecked), judged
 	}
 	var entries []link.HeldEntry
 	wanted, runs := slices.Clone(want.Entries), slices.Clone(got.Entries)
 	for _, b := range bound {
 		drop, clash := waivedOnly(b, exempt)
 		if clash != "" {
-			unchecked = append(unchecked, b.Key+": the options of the rules not waived do not join: "+clash)
+			why := "the options of the rules not waived do not join: " + clash
+			unchecked = append(unchecked, b.Key+": "+why)
+			judged = append(judged, judgedOf(tool, b.Key, b.Rules, whyUncompared)...)
 			continue
 		}
 		entries = append(entries, b.HeldEntry)
@@ -51,6 +57,7 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 		if why != "" {
 			unchecked = append(unchecked, strings.Join(rules, ", ")+": "+h.Key+": "+why)
 		}
+		judged = append(judged, judgedOf(tool, h.Key, h.Rules, heldWhy(h.Word, missing, why))...)
 		if missing == "" {
 			continue
 		}
@@ -62,7 +69,63 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 			findings = append(findings, audit.Finding{Rule: r, Tool: tool, Key: h.Key, File: at, Missing: missing})
 		}
 	}
-	return findings, unchecked
+	return findings, unchecked, judged
+}
+
+// The reasons check keeps of a binding that does not hold: gragas's own
+// sentences, since what they are kept in quotes nothing of the project.
+const (
+	whyUncompared = "it could not be compared"
+	whyOff        = "its tool entry is off"
+	whyWeaker     = "its tool entry is weaker than the rulebook's rule"
+	whyDiffers    = "its tool entry differs from the rulebook's rule"
+	whyAbsent     = "its tool entry is not set"
+	whyOn         = "its tool entry is on and the rulebook binds it off"
+)
+
+// heldWhy is the kept reason of an entry's word, from what is missing of it
+// and why it was not judged; "" for an entry that is held.
+func heldWhy(word link.HeldWord, missing, unjudged string) string {
+	switch {
+	case missing == "" && unjudged == "":
+		return ""
+	case missing == "":
+		return whyUncompared
+	}
+	switch word {
+	case link.HeldOff:
+		return whyOff
+	case link.HeldWeaker:
+		return whyWeaker
+	case link.HeldDiffers:
+		return whyDiffers
+	case link.HeldAbsent:
+		return whyAbsent
+	case link.HeldAsSet, link.HeldTighter:
+		return whyOn
+	case link.HeldNotJudged, link.HeldUnmapped:
+	}
+	return whyUncompared
+}
+
+// underWaiver is judged with the reason of each entry that does not hold, of a
+// rule under a live waiver, said as the waiver.
+func underWaiver(judged []audit.Judged, exempt func(string) (string, bool)) []audit.Judged {
+	for i, j := range judged {
+		if until, ok := exempt(j.Rule); ok && j.Why != "" {
+			judged[i].Why = "waived until " + until
+		}
+	}
+	return judged
+}
+
+// judgedOf is why, as found of the entry key for each of rules.
+func judgedOf(tool, key string, rules []model.RuleID, why string) []audit.Judged {
+	out := make([]audit.Judged, len(rules))
+	for i, r := range rules {
+		out[i] = audit.Judged{Rule: string(r), Tool: tool, Key: key, Why: why}
+	}
+	return out
 }
 
 // heldSaid is what is missing of an entry's word, or why it was not judged;

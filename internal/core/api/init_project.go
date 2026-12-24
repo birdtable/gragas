@@ -2,13 +2,8 @@ package coreapi
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -32,6 +27,11 @@ type ProjectInit struct {
 	// Places is what the project names, as a places file holds it, nil for
 	// none: a pin replaced then keeps its own.
 	Places map[string]any
+	// Publishers are the publishers of checks the command says yes to.
+	Publishers []string
+	// Moves says the command moves the parts of a pinned project (PartsToMove):
+	// Parts are those it is to follow, and the other answers are the pin's.
+	Moves bool
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
 	// Engine is this build's version, as the build recorded it: the release's
@@ -43,12 +43,24 @@ type ProjectInit struct {
 	Wiring model.ProjectWiring
 	// replaced is the pin the plan replaces, nil when there is none.
 	replaced *model.Pin
+	// replacedWhy is why no project is set up on the release of replaced, as
+	// holdsSource says it.
+	replacedWhy string
+	// moved is the pin of a set up project whose parts this form moves, nil
+	// when it moves none.
+	moved *model.Pin
+	// gone are the tools the parts moved from had and the new ones have not.
+	gone []string
 	// say hides what the names list holds in the drawn form of a line that cuts
 	// a word; nil draws it as it is. Nothing written or digested goes through it.
 	say func(string) string
 	// kept says the project has the pin this form says, of a built release and
 	// with no lock: it stays as it is, and the files beside it are made.
 	kept bool
+	// keeps is the pin that stays, where kept says one does.
+	keeps model.Pin
+	// code is what the publishers of the release's checks come to.
+	code codeYes
 	// unread is why AtItsHash could not read the release, nil when it could.
 	unread error
 	// list is what the plan read of the withdrawn list.
@@ -60,107 +72,6 @@ const (
 	projectLockPath  = ".gragas/lock.json"
 	projectStatePath = ".gragas/state.json"
 )
-
-// pin is the pin this form writes.
-func (f ProjectInit) pin() model.Pin {
-	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash, Places: f.Places}
-	if f.replaced != nil {
-		// a pin replaced keeps what the project named about itself
-		pin.KeyFingerprint = f.replaced.KeyFingerprint
-		if pin.Places == nil {
-			pin.Places = f.replaced.Places
-		}
-	}
-	return pin
-}
-
-// projectInitFiles are the files the project form makes a project of: the pin,
-// the lock, the state file and the history its yes is appended to. Beside them
-// it writes the files the release places (placeScope), and no other.
-func projectInitFiles() []string {
-	return []string{projectPinPath, projectLockPath, projectStatePath, format.ProjectHistoryFile}
-}
-
-// problem is the first thing wrong with the form, "" when there is none, as
-// the flag that answers it.
-func (f ProjectInit) problem() string {
-	if p := f.releaseProblem(); p != "" {
-		return p
-	}
-	if len(f.Parts) == 0 {
-		return "name at least one part with --parts"
-	}
-	return ""
-}
-
-// releaseProblem is the first thing wrong with the answers that name the
-// release, as problem says it, "" when there is none.
-func (f ProjectInit) releaseProblem() string {
-	switch {
-	case strings.TrimSpace(f.Rulebook) == "":
-		return "name the rulebook with --rulebook"
-	case f.Source == "":
-		return "say where the release is fetched from with --from"
-	case !model.VersionWhole(f.Version):
-		return "--version is a release, major.minor.patch with no v, as 1.0.0"
-	case f.ContentHash != "" && !strings.HasPrefix(f.ContentHash, release.TreeHash):
-		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
-	}
-	return ""
-}
-
-// CheckRelease judges the answers that name the release alone, as Check does
-// and before the parts are chosen: a question that reads the release is asked
-// only once they hold.
-func (f ProjectInit) CheckRelease(p port.Ports) error {
-	if problem := f.releaseProblem(); problem != "" {
-		return errors.New(problem)
-	}
-	if len(f.Parts) == 0 {
-		// a pin names a part: a stand-in, as no part is chosen yet
-		f.Parts = []string{"any"}
-	}
-	return f.checkPin(p)
-}
-
-// CheckSource judges the source as CheckRelease does and before the version is
-// known: a source is asked for its versions only once it holds. The rulebook
-// may be asked for later, so one not given yet is no fault here.
-func (f ProjectInit) CheckSource(p port.Ports) error {
-	if strings.TrimSpace(f.Rulebook) == "" {
-		f.Rulebook = "any"
-	}
-	f.Version = "1.0.0"
-	return f.CheckRelease(p)
-}
-
-// Check judges the form as InitProject does, and writes and fetches nothing: a
-// flag that is wrong is named, and the pin the form would write is read as a pin
-// file is, so a source that holds a secret is refused. A command calls it
-// before it makes any line from its arguments, as a line quotes the source.
-func (f ProjectInit) Check(p port.Ports) error {
-	if problem := f.problem(); problem != "" {
-		return errors.New(problem)
-	}
-	return f.checkPin(p)
-}
-
-// checkPin reads the pin the form would write as a pin file is read.
-func (f ProjectInit) checkPin(p port.Ports) error {
-	if f.ContentHash == "" {
-		// the tag's message states the hash: a stand-in is rendered here
-		// so the rest of the pin is still checked.
-		f.ContentHash = release.TreeHash + strings.Repeat("0", 64)
-	}
-	pin, err := project.RenderPin(f.pin())
-	if err != nil {
-		return fmt.Errorf("the pin this form would write is refused: %w", err)
-	}
-	if _, err := project.ParsePin(p.FileNames, projectPinPath, pin); err != nil {
-		return fmt.Errorf("the pin this form would write is refused: %w", err)
-	}
-	return nil
-}
 
 // InitProject is the project form of init (S39): it fetches the release the
 // form names, held to the hash given, and plans the three files a project is
@@ -188,6 +99,8 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	}
 	f.Engine = engine
 	var targets []model.Target
+	var code codeYes
+	var ch *Change
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
 		if err != nil {
@@ -216,20 +129,28 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if f, err = f.readingList(ctx, p, root, got.book.Identity.Kind); err != nil {
 			return model.Plan{}, err
 		}
+		if f, err = f.answering(p, root, got); err != nil {
+			return model.Plan{}, err
+		}
+		code = f.code
 		var pl model.Plan
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say}, f, got, inputs)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		return pl, nil
+		return pl, code.refused(ch)
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
-	record := format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version})
-	return NewChange(p, root, Spec{
+	record := func(y model.Yes) (model.Target, error) {
+		return format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version}, code.entries()...)(y)
+	}
+	ch = NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
 		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath), Plan: plan, Render: render, Record: record,
-	}), nil
+	})
+	ch.unanswered = func() (string, wayOn) { return code.unanswered(l.Applies) }
+	return ch, nil
 }
 
 func lockPath() string { return projectLockPath }

@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -64,32 +63,29 @@ func explainWorld(t *testing.T, extra map[string]string) *explained {
 // explainWorldOf is explainWorld with the release edited before it is published.
 func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ...map[string]string) *explained {
 	t.Helper()
-	doc := fixtureBundleDoc(t)
+	doc := releasedBook(t)
 	doc.Identity.Extends, doc.Exclusions = nil, nil
 	for i := range doc.Rules {
-		if doc.Rules[i].Origin == mc.OriginImported {
-			doc.Rules[i].Origin = mc.OriginAuthored
+		if doc.Rules[i].Origin == model.Imported {
+			doc.Rules[i].Origin = model.Authored
 		}
 		if doc.Rules[i].ID == untooled {
-			doc.Rules[i].Reasoning, doc.Rules[i].Pros = "A lost error is found late.", []mc.Text{"The cause is kept."}
+			doc.Rules[i].Reasoning = &model.Reasoning{Definition: "A lost error is found late.", Pros: []string{"The cause is kept."}}
+			doc.Rules[i].Bindings = nil
 		}
 	}
-	doc.Bindings = slices.DeleteFunc(doc.Bindings, func(b mc.Binding) bool { return b.Rule == untooled })
-	data, err := contract.Encode(contract.Bundle, doc)
-	if err != nil {
-		t.Fatalf("Encode the bundle: %v", err)
-	}
+	data := bookText(t, doc)
 	e := &explained{World: porttest.NewWorld(t), release: map[string]string{
-		format.RulebookFile: releaseJSON(string(data)), "package.json": "{\"name\":\"@example/rulebook\",\"version\":\"0.9.0\"}\n",
+		format.RulebookFile: releaseJSON(data), "package.json": "{\"name\":\"@example/rulebook\",\"version\":\"0.9.0\"}\n",
 		goodFile: "if err != nil {\n\treturn err\n}\n", badFile: "_ = err\n",
 	}}
 	edit(e.release)
-	e.SeedSchemas("v3/document-bundle.schema.json", "v3/identity.schema.json")
+	e.SeedSchemas("v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v3", name)] = body
 	}
-	readDocs(e.World)
+	readStandIns(e.World)
 	e.SeedAssets(assets)
 	e.Seed(releasesCache, nil)
 	e.SeedRelease(explainSource, parentTag, e.release)
@@ -396,11 +392,13 @@ func TestExplainNeverShowsAPairFileChangedAfterTheBuildWasHeld(t *testing.T) {
 func TestExplainSaysItDoesNotReadRuleFiles(t *testing.T) {
 	t.Parallel()
 	e := explainWorld(t, nil)
-	for _, b := range fixtureBundleDoc(t).Bindings {
-		p := porttest.NewStandinPlugin()
-		p.Facts.Tool = string(b.Tool)
-		p.Facts.Config = &plugin.ToolConfig{Files: []string{"sgconfig.yml"}, Beside: []string{}, RuleFiles: &plugin.ConfigRules{Dirs: "ruleDirs", Ext: []string{".yml"}, As: "rules.yml"}}
-		e.PluginsOf().Install(string(e.root), model.PluginRef{Name: string(b.Tool), Version: "1.0.0"}, p)
+	for _, r := range releasedBook(t).Rules {
+		for _, b := range r.Bindings {
+			p := porttest.NewStandinPlugin()
+			p.Facts.Tool = b.Tool
+			p.Facts.Config = &plugin.ToolConfig{Files: []string{"sgconfig.yml"}, Beside: []string{}, RuleFiles: &plugin.ConfigRules{Dirs: "ruleDirs", Ext: []string{".yml"}, As: "rules.yml"}}
+			e.PluginsOf().Install(string(e.root), model.PluginRef{Name: b.Tool, Version: "1.0.0"}, p)
+		}
 	}
 	e.ask.Plugins = coreapi.AuditPlugins{Plugins: e.Ports().Plugins, Root: e.root}
 	got, err := e.explain(t, "", "go.layout.2")

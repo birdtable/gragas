@@ -3,14 +3,9 @@
 import { answers } from "@gragas/contract/fixtures/answers";
 import { setupWorker } from "msw/browser";
 import { afterAll, beforeAll, expect, vi } from "vitest";
-import type { Host, Loaded, Page } from "../../core/test/atlas-walk.ts";
+import type { Loaded, Page } from "../../core/test/atlas-walk.ts";
 
 export const folder = `${location.origin}/rulebook/`;
-
-export const refuses: Host["refuses"] = {
-  selector: '[data-view="error"]',
-  says: "not offered in an embedded explorer",
-};
 
 /** Serves the folder for the file's tests; each load says what is in it. */
 export function serveRulebook(): (documents: Loaded["documents"]) => void {

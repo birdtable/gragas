@@ -1,26 +1,28 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-22
-for: The questions an organisation asks over its projects' reports
+as-of: 2026-12-24
+for: The questions an organisation asks over how far its projects hold their rules
 ---
 # The organisation's queries
 
-Each `.sql` file here is one documented question over every project's `report.json`. A query reads one relation, `reports(project, body JSON)`, with DuckDB's JSON functions, and reads `report.json` by its published contract alone. No file here defines or restates a view; the ones a query joins (`rules_in_force`) are the shared views the store keeps.
+Each `.sql` file here is one documented question over every project's `.gragas/holds.json`, which a check in the project writes. A query reads one relation, `project_holds(project, body JSON)`, with DuckDB's JSON functions, and reads the file by its published contract alone. No file here defines or restates a view; the ones a query joins (`rules_in_force`) are the shared views the store keeps.
 
-## Making reports.jsonl
+## Making project_holds.jsonl
 
-The relation is the published `reports` table, one row a project, in the file `reports.jsonl` of a rulebook folder. This one line, run in your own `duckdb` shell, is the only place a path appears. It writes the file from your projects' reports, each project named by its folder:
+The relation is the published `project_holds` table, one row a project, in the file `project_holds.jsonl` of a rulebook folder. Git ignores `.gragas/holds.json`, so an organisation collects it from each project's CI run, into one folder a project, named for the project. Whoever collects the file gets the paths of the project's waivers and of the configs it was judged over, and the values the project gave its places, in its own words. The queries here print no path and no place's value.
+
+This one line, run in your own `duckdb` shell over those folders, is the only place a path appears:
 
 ```sql
-COPY (SELECT regexp_extract(filename, '([^/]+)/report\.json$', 1) AS project, json(content) AS body FROM read_text('*/report.json')) TO 'reports.jsonl' (FORMAT json);
+COPY (SELECT regexp_extract(filename, '([^/]+)/\.gragas/holds\.json$', 1) AS project, json(content) AS body FROM read_text('*/.gragas/holds.json')) TO 'project_holds.jsonl' (FORMAT json);
 ```
 
-A query runs where the store has loaded that rulebook folder, as `.read docs/organisation/<name>.sql`; a plain `duckdb` shell has neither `reports` nor `rules_in_force`.
+A project with no file here was not counted, and no answer speaks of it.
+
+A query runs where the store has loaded that rulebook folder, as `.read docs/organisation/<name>.sql`; a plain `duckdb` shell has neither `project_holds` nor `rules_in_force`.
 
 | File | Answers |
 |---|---|
-| `standing-by-project.sql` | how many rules stand at each standing, by project |
-| `unheld-rules.sql` | the rules in force that a project does not hold |
-| `drift-by-project.sql` | how many entries drifted from the release, by kind |
-| `waivers-by-age.sql` | every project's waivers, oldest first |
+| `unheld-rules.sql` | the rules in force that no tool and no reader holds in a project, with why; a rule held in part is not among them, nor is a rule of a parent or an imported rulebook, one that an overlay dropped included; `unjudged` in the project's holds file tells of the parents' and imports' rules that the check did not judge |
+| `waivers-by-end.sql` | every project's live waivers of the pinned rulebook's own rules, the nearest end first |

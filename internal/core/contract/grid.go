@@ -9,7 +9,7 @@ import (
 
 // ReadGrid reads data, a proof grid from outside (supply.scans.5, S57), into
 // its cells, in the order the document holds them, and its tested set. It reads in the order
-// ReadBundle does, the size cap, canon's decode, the contract version and its
+// every document is read in, the size cap, canon's decode, the contract version and its
 // schema, then the decode into the model type, and ends the same ways: a grid
 // in a newer major, or in a newer minor of this major, is *NotReady naming both
 // versions, and anything else wrong is *Refused. The grid holds no time and no

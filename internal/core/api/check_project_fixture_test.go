@@ -4,12 +4,15 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -45,7 +48,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json")
-	book := w.Seed("/cache/fixture-base", filesBelow(t, fixtureBase))
+	fetched, sum := fixtureRelease(t, w)
 	files := filesBelow(t, path.Join(fixtureProjects, name))
 	root := w.Seed("/proj", files)
 	pin, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(files[".gragas/pin.json"]))
@@ -59,7 +62,8 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	w.SeedRepo(root, porttest.Repo{Index: index,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})
-	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Folder: ".", Pin: pin}
+	pin.ContentHash, pin.Publishers = sum, []string{"alex"}
+	l := project.Loaded{Root: root, Rulebook: fetched.Root, PinPath: ".gragas/pin.json", Folder: ".", Pin: pin}
 	walkedPin(t, projWorld{World: w}, &l)
 	a := coreapi.ProjectAsk{
 		Today:         func() string { return fixtureToday },
@@ -69,6 +73,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.jsonl", Baselines: ".gragas/baselines.json", State: ".gragas/state.json"},
 		WithdrawnDays: 30,
 		Engine:        "v" + model.DocumentsEngine,
+		Releases:      coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema},
 	}
 	if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(a.Files)); err != nil {
 		t.Fatalf("the %s fixture's files beside the pin: %v", name, err)
@@ -118,4 +123,55 @@ func TestTheFixtureProjectsGiveTheirCommittedFindings(t *testing.T) {
 			t.Errorf("the weakened fixture project plants %s and the check does not find it:\n%s", k, listed(weakened))
 		}
 	}
+}
+
+// fixtureRelease fetches the fixture's base into the cache as the release a
+// project pins, with its parent; and gives the fingerprint of its tree. The
+// base in the tree is source files, and a release holds built ones: a
+// rulebook.json, where its checks' publishers are read, checkers.jsonl with
+// the digest of each check's folder, and no source rule map.
+func fixtureRelease(t *testing.T, w *porttest.World) (release.Fetched, string) {
+	t.Helper()
+	readStandIns(w)
+	w.Seed(releasesCache, nil)
+	fetch := func(source, version string, files map[string]string) (release.Fetched, string) {
+		sum := porttest.TreeSum(files)
+		w.SeedRelease(source, "v"+version, files)
+		got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache,
+			release.Want{Source: source, Version: version, ContentHash: sum}, nil)
+		if err != nil {
+			t.Fatalf("Fetch %s %s: %v", source, version, err)
+		}
+		return got, sum
+	}
+	// the parent has no rule of its own, so none goes unjudged
+	parent := releasedBook(t)
+	parentless(&parent)
+	parent.Rules, parent.Identity.Name = nil, "fixture-parent"
+	parentTree, _ := parentRelease(bookText(t, parent))
+	_, parentSum := fetch("https://example.com/fixture-parent.git", "0.9.0", parentTree)
+	released := filesBelow(t, fixtureBase)
+	maps.DeleteFunc(released, func(p, _ string) bool { return strings.HasPrefix(p, release.RuleMapDir+"/") })
+	released[release.CheckerTable] = listedCheck(t, released, "wrapcheck-plugin")
+	base := releasedBook(t)
+	base.Identity.Extends.ContentHash = model.Digest(parentSum)
+	released[format.RulebookFile] = releaseJSON(bookText(t, base))
+	return fetch("https://example.com/fixture-base.git", "1.2.0", released)
+}
+
+// listedCheck is the checkers.jsonl row of the check name, whose folder of
+// files is below checkers/, as a release lists it.
+func listedCheck(t *testing.T, files map[string]string, name string) string {
+	t.Helper()
+	var code []model.File
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if in, ok := strings.CutPrefix(p, model.CheckersDir+"/"+name+"/"); ok {
+			code = append(code, model.File{Path: in, Data: []byte(files[p])})
+		}
+	}
+	sum, err := release.CodeDigest(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return `{"name":"` + name + `","tool":"golangci-lint","publisher":"alex","licence":"Apache-2.0","digest":"` + sum + `"}` + "\n"
 }

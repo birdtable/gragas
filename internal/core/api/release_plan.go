@@ -2,13 +2,13 @@ package coreapi
 
 // The plan of a release (docs/spec.md S11, S68): what a yes would write,
 // worked out and written nowhere. One function makes it, for the dry listing
-// and for the apply alike (cli.commands.17): the bundle of the release before
-// it, read from that release's folder, this release's bundle assembled with
-// the version the diff computes, every file of the release folder, each
-// input with its digest, the fingerprint the folder will have, and what the
-// release is refused over or only told. Nothing here reads the clock (the
-// date is the caller's, taken once), nothing reads git, and nothing is
-// written but the scratch folder the fingerprint is taken in.
+// and for the apply alike (cli.commands.17): the release before it, read from
+// its folder, this release assembled with the version the diff computes,
+// every file of the release folder, each input with its digest, the
+// fingerprint the folder will have, and what the release is refused over or
+// only told. Nothing here reads the clock (the date is the caller's, taken
+// once), nothing reads git, and nothing is written but the scratch folder the
+// fingerprint is taken in.
 
 import (
 	"context"
@@ -70,7 +70,7 @@ type ReleasePlan struct {
 	Identity string
 	// Level is the size of the bump, "" for a first release.
 	Level string
-	// Bundle is the bundle that would be written.
+	// Bundle is the release as assembled, which Files are made from.
 	Bundle model.Bundle
 	// Changelog is the entry the release adds.
 	Changelog model.ChangelogRelease
@@ -100,10 +100,10 @@ type ReleasePlan struct {
 // PlanRelease is the plan of the release of the rulebook at ask.Root. A
 // rulebook with findings is ErrNotReady, as AssembleBundle says. The version
 // is never typed: identity's for a first release, the bump of the diff from
-// the previous release's bundle after it. A release with nothing changed
-// since the previous one is Nothing, and has no further plan. Refused: a
-// blocked entry, an entry conflict a decision settles (the bundle does not say
-// which rule won), what the bundle's checker code is refused over, a version
+// the previous release after it. A release with nothing changed since the
+// previous one is Nothing, and has no further plan. Refused: a blocked entry,
+// an entry conflict a decision settles (nothing assembled says which rule
+// won), what the checker code is refused over, a version
 // that cannot be the bump's, and a declared version that is neither the
 // previous release's nor this one's. A name on the names list, in the rulebook or
 // in a file the release would write, is an error that refuses it, and a list that
@@ -195,7 +195,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
 	}
-	f := folderAsk{ask: ask, dir: rep.Dir, maps: got.Maps, before: before.changelog}
+	f := folderAsk{ask: ask, judged: code, dir: rep.Dir, maps: got.Maps, before: before.changelog}
 	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
 		return ReleasePlan{}, err
 	}

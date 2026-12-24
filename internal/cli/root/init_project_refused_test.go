@@ -55,7 +55,7 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 		"not built": {
 			seed: func(j *journalProcess) { j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", source) },
 			word: model.Refused, code: exit.Refused, says: "file-missing",
-			next: "ask the maintainer of demo for a release made with gragas release",
+			next: "take a newer release of demo, or ask its maintainer for one (the release notes of gragas say how a project on an older one is moved)",
 		},
 		"a plugin that is not its own": {
 			tree: map[string]string{"plugins/standin/1.0.0/plugin.json": "{}\n"},

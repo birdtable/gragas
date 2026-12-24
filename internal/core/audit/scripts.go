@@ -2,6 +2,7 @@ package audit
 
 import (
 	"cmp"
+	"fmt"
 	"io/fs"
 	"path"
 	"regexp"
@@ -54,7 +55,7 @@ type reach struct {
 // CheckScripts is the script check's findings and rows.
 func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 	if len(in.Folders) == 0 {
-		return nil, []NotChecked{Unjudged(KeyScripts, "the checks file names no check_folders, so no script was asked for a caller")}
+		return nil, []NotChecked{Unjudged(KeyScripts, noFolders)}
 	}
 	r := &reach{in: in, tracked: map[string]bool{}, dirs: map[string][]string{}, seen: map[string]bool{}, hooks: map[string]bool{}}
 	for _, p := range in.Tracked {
@@ -85,7 +86,7 @@ func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 	if len(r.unread) > 0 {
 		slices.Sort(r.unread)
 		for _, why := range slices.Compact(r.unread) {
-			rows = append(rows, Unjudged(KeyScripts, "no script was judged: "+why))
+			rows = append(rows, Unjudged(KeyScripts, noScript+why))
 		}
 		return out, rows
 	}
@@ -617,7 +618,7 @@ func (r *reach) word(w, from string) {
 func (r *reach) named(c, w string) {
 	switch {
 	case isGlob(c, w):
-		r.glob(c)
+		r.glob(c, w)
 	case r.tracked[c]:
 		r.file(c)
 	case r.dirs[c] != nil:
@@ -646,15 +647,24 @@ func isGlob(c, w string) bool {
 	return strings.ContainsAny(c, "*?") && strings.Trim(w, "*/") != "" && (strings.Contains(w, "/") || path.Ext(w) != "")
 }
 
-// glob reaches the files the glob c names, once.
-func (r *reach) glob(c string) {
+// glob reaches the files the glob c names, written as w, once. A word of more
+// bytes than a file set's glob may have is not followed.
+func (r *reach) glob(c, w string) {
 	if r.seen["glob "+c] {
 		return
 	}
 	r.seen["glob "+c] = true
+	// a word outside the grammar is no glob and names nothing
+	g, err := pathglob.Parse(c)
+	if err != nil {
+		return
+	}
+	if len(w) > maxGlobBytes {
+		r.cannot(fmt.Sprintf("a line names a glob of more than %d bytes, which is not followed", maxGlobBytes))
+		return
+	}
 	for _, p := range r.in.Tracked {
-		// a word outside the grammar is no glob and names nothing
-		if ok, err := pathglob.Matches(c, p); err == nil && ok {
+		if g.Match(p) {
 			r.file(p)
 		}
 	}

@@ -285,6 +285,12 @@ func leaves(word string) bool {
 	}
 }
 
+// setOptions and setLetters are the options of a shell, by name and by
+// letter, that never hide a command's failure.
+func setOptions() []string { return []string{"errexit", "nounset", "pipefail", "xtrace"} }
+
+const setLetters = "eux"
+
 // setLine is whether a failing command ends the shell after set with these
 // words, which ended it before or did not; known is false for an option gragas
 // does not know.
@@ -292,7 +298,7 @@ func setLine(words []string, before bool) (ends, known bool) {
 	ends = before
 	for i := 0; i < len(words); i++ {
 		w := words[i]
-		if len(w) < 2 || w[0] != '-' && w[0] != '+' || strings.Trim(w[1:], "euxo") != "" {
+		if len(w) < 2 || w[0] != '-' && w[0] != '+' || strings.Trim(w[1:], setLetters+"o") != "" {
 			return ends, false
 		}
 		if strings.Contains(w, "e") {
@@ -302,7 +308,7 @@ func setLine(words []string, before bool) (ends, known bool) {
 			continue
 		}
 		i++
-		if i == len(words) || !slices.Contains([]string{"errexit", "nounset", "pipefail", "xtrace"}, words[i]) {
+		if i == len(words) || !slices.Contains(setOptions(), words[i]) {
 			return ends, false
 		}
 		if words[i] == "errexit" {
@@ -328,6 +334,18 @@ func shellScript(text string) bool {
 		return false
 	}
 	return !slices.ContainsFunc(words[1:], func(w string) bool { return w[0] != '-' || strings.Trim(w[1:], "eux") != "" })
+}
+
+// shebangEnds is whether the first line names a shell with -e, which ends the
+// script at its first failing command. It counts only where the file is started
+// by itself, as a git hook is: a shell that is handed the text reads that line
+// as a comment. runs refuses a text of another interpreter before it counts.
+func shebangEnds(text string) bool {
+	line, _, _ := strings.Cut(text, "\n")
+	named, ok := strings.CutPrefix(line, "#!")
+	return ok && slices.ContainsFunc(strings.Fields(named), func(w string) bool {
+		return strings.HasPrefix(w, "-") && strings.Contains(w, "e")
+	})
 }
 
 // isShell is whether gragas reads the shell of this name. zsh has words of its
@@ -476,6 +494,9 @@ func taskFails(top *ordered.Map, file, name string) ([]string, error) {
 	if by := taskCondition(entry); by != "" {
 		return nil, fmt.Errorf("the task %s in %s runs only under a condition (%s)", name, file, by)
 	}
+	if !plainSet(top) || !plainSets(entry) {
+		return nil, fmt.Errorf("the task %s in %s runs under a set, at the top of the file, on the task or on a command, that is no list of %s and %s alone, so a failure may not count", name, file, strings.Join(strings.Split(setLetters, ""), ", "), strings.Join(setOptions(), ", "))
+	}
 	texts := taskTexts(entry)
 	fails := false
 	for i, text := range texts {
@@ -494,6 +515,32 @@ func taskFails(top *ordered.Map, file, name string) ([]string, error) {
 		return nil, fmt.Errorf("the task %s in %s runs no command of its own that can fail, and gragas does not read a call of another task", name, file)
 	}
 	return texts, nil
+}
+
+// plainSets is whether the task v and each cmd of it write no set but a plain
+// one.
+func plainSets(v any) bool {
+	switch t := v.(type) {
+	case []any:
+		return !slices.ContainsFunc(t, func(c any) bool { return !plainSets(c) })
+	case *ordered.Map:
+		return plainSet(t) && plainSets(t.Val("cmd")) && plainSets(t.Val("cmds"))
+	}
+	return true
+}
+
+// plainSet is whether m writes no set, or a list of options that never hide a
+// failure.
+func plainSet(m *ordered.Map) bool {
+	v, ok := m.Get("set")
+	if !ok {
+		return true
+	}
+	list, ok := v.([]any)
+	return ok && !slices.ContainsFunc(list, func(o any) bool {
+		name, ok := o.(string)
+		return !ok || !slices.Contains(setOptions(), name) && (len(name) != 1 || !strings.Contains(setLetters, name))
+	})
 }
 
 // NamesTool is whether text holds name as whole words.

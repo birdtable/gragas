@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -195,22 +196,44 @@ func TestTheTestsKeepTheReleasesVar(t *testing.T) {
 	}
 }
 
-// TestStatedIsTheBundleOrNothing: a release with no bundle.json states nothing and is no error, and
-// one whose bundle.json is broken or a folder is an error, never read as a release of files. Risk: a
-// damaged built release read from files it does not hold.
-func TestStatedIsTheBundleOrNothing(t *testing.T) {
+// TestStatedIsThePackagesRulesOrNothing: a release with no rulebook.json states nothing and is no
+// error, one that is a package states every rule of its rule files, and one whose rule line cannot
+// be read, or whose rulebook.json is a folder, is an error, never read as a release of files. Risk: a
+// damaged package read from files it does not hold, or a rule left out without a word.
+func TestStatedIsThePackagesRulesOrNothing(t *testing.T) {
 	t.Parallel()
 	_, dir, _ := world(t)
 	rel := pinned.Release{Dir: dir}
 	if rules, held, err := rel.Stated(); rules != nil || held || err != nil {
-		t.Errorf("Stated with no bundle = %v, %v, %v; want nothing", rules, held, err)
+		t.Errorf("Stated with no rulebook.json = %v, %v, %v; want nothing", rules, held, err)
 	}
-	write(t, filepath.Join(dir, pinned.BundleFile), "{")
-	if _, _, err := rel.Stated(); err == nil || !strings.Contains(err.Error(), pinned.BundleFile) {
-		t.Errorf("Stated over a broken bundle = %v; want an error naming it", err)
+	write(t, filepath.Join(dir, "rulebook.json"), "{}\n")
+	file := filepath.Join(dir, "code", "go", "rules", "errors.jsonl")
+	const line = `{"id":"go.errors.1","statement":"Wrap an error.","strength":"must","status":"active",` +
+		`"origin":"migrated","files":["repository","**/*.go"],"tags":["code"],"reasoning":{"definition":"d","pros":["p"],"cons":["c"]}}` + "\n"
+	write(t, file, line)
+	want := []pinned.Rule{{
+		ID: "go.errors.1", Status: "active", Strength: "must", Statement: "Wrap an error.", Definition: "d",
+		Pros: []string{"p"}, Cons: []string{"c"}, Paths: []string{"**/*.go"},
+	}}
+	if rules, held, err := rel.Stated(); !held || err != nil || !reflect.DeepEqual(rules, want) {
+		t.Errorf("Stated = %v, %v, %v; want %v", rules, held, err, want)
+	}
+	for bad, said := range map[string]string{
+		"{":       "it is no rule",
+		`{"a":1}`: "no id",
+		line:      "in a line before it",
+		`{"id":"go.errors.2","status":"live","strength":"must"}`:                                 "the status",
+		`{"id":"go.errors.2","status":"active","strength":"may be"}`:                             "the strength",
+		`{"id":"go.errors.2","status":"active","strength":"must","scope":{"paths":["**/*.go"]}}`: "holds scope",
+	} {
+		write(t, file, line+bad)
+		if _, _, err := rel.Stated(); err == nil || !strings.Contains(err.Error(), said) || !strings.Contains(err.Error(), "errors.jsonl:2") {
+			t.Errorf("Stated over the line %q = %v; want an error saying %q of line 2", bad, err, said)
+		}
 	}
 	_, folder, _ := world(t)
-	write(t, filepath.Join(folder, pinned.BundleFile, "a"), "a")
+	write(t, filepath.Join(folder, "rulebook.json", "a"), "a")
 	if _, _, err := (pinned.Release{Dir: folder}).Stated(); err == nil || !strings.Contains(err.Error(), "no plain file") {
 		t.Errorf("Stated over a folder = %v; want the refusal", err)
 	}

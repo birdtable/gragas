@@ -1,0 +1,3 @@
+kind: Changed
+body: 'A project pinned to a rulebook that extends or imports others is judged by that rulebook''s own rules alone, and `gragas check` and `gragas status` now say so: one line for each release of the chain and each import with rules not judged, with how many, or that this is not known where the release could not be read here. The ending does not change. `gragas check` also writes this in the holds file as `unjudged`, a list that is empty where no parent or import has a rule the check did not judge. Consumer action: none.'
+time: 2026-12-24T03:55:00+01:00

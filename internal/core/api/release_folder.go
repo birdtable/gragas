@@ -54,8 +54,10 @@ func RefusalOf(err error) (*model.Refusal, bool, error) { return refusalOf(err) 
 
 // folderAsk is what folderFiles reads beyond the plan.
 type folderAsk struct {
-	ask    ReleaseAsk
-	dir    string
+	ask ReleaseAsk
+	dir string
+	// judged are the records the built checks were judged at
+	judged []model.CheckerRecord
 	maps   []release.RuleMap
 	before model.Changelog
 }
@@ -112,7 +114,16 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	if err != nil {
 		return nil, nil, err
 	}
-	files = append(files, owned...)
+	files, rows, err := releasedCheckers(append(files, owned...))
+	if err == nil {
+		err = heldToReviewed(rows, f.judged)
+	}
+	if err == nil {
+		err = heldToSource(ctx, p, f.ask.Releases, b.Book, rows)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
 	pkg := release.Package{Name: b.Book.Identity.Name, Version: plan.Version, License: b.Book.Identity.Licences.Rules}
 	made, err := pkg.Files()
 	if err != nil {

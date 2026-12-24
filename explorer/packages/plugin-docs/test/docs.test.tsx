@@ -1,7 +1,7 @@
 // The docs plugin's journey in the sample docs site: the route draws the
 // filtered list in the site's theme from the address in the hash, a reload
 // draws the same, Back returns, a deep link opens a rule, and each of the
-// eleven rulebook views is reachable by the route; the here view is not.
+// eleven rulebook views is reachable by the route.
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import { viewIds } from "@gragas/element";
 import { answers } from "../../core/test/answers.ts";
@@ -137,14 +137,6 @@ test.each(viewIds)("the route reaches the %s view", async (id) => {
   const page = drawn(`${route}#${addresses[id]}`);
   await ready(page, id);
   expect(inside(page, '[data-state="refused"]')).toBeNull();
-});
-
-test("the route does not reach the here view", async () => {
-  const page = drawn(`${route}#/here`);
-  await expect
-    .poll(() => inside(page, '[data-state="refused"]'), { timeout: 10_000 })
-    .not.toBeNull();
-  expect(inside(page, '[data-view="here"]')).toBeNull();
 });
 
 describe("the accessibility sweep in the sample docs site", () => {

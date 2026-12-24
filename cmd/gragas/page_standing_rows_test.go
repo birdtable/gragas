@@ -82,6 +82,7 @@ func TestARulebooksPageRowsSayWhatIsProvenAndBlocked(t *testing.T) {
 	}
 
 	workingNames(t, w, root, dir)
+	workingLogins(t, w, root, dir)
 	// The same folder with its grid at the top is a release's folder.
 	releaseHalf(t, w, root, dir, string(grid))
 }
@@ -184,6 +185,35 @@ func digestsOf(t *testing.T, dir string) map[string]string {
 		t.Fatal(err)
 	}
 	return listed
+}
+
+// workingLogins holds the page's rows to a login in an address: with a list and
+// with none it is not in them, and an ssh user with no password stands.
+//
+// Risk: a password in a rule's words is published on a page.
+func workingLogins(t *testing.T, w port.Ports, root model.Root, dir string) {
+	t.Helper()
+	list := filepath.Join(t.TempDir(), "names")
+	if err := os.WriteFile(list, []byte("zorbquux\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	was := readIn(t, dir, "rules.jsonl")
+	text := strings.Replace(was, "Say how.", "See https://someone:kumquat@host.example/r and ssh://git@host.example/r now.", 1)
+	if was == text {
+		t.Fatal("the plant changes nothing")
+	}
+	writeIn(t, dir, "rules.jsonl", text)
+	defer writeIn(t, dir, "rules.jsonl", was)
+	for _, names := range []string{"", list} {
+		out, err := coreapi.RulebookPageRows(t.Context(), w, root, jsonschema.Embedded(w.Assets, contractSchemas), names, "v1.2.3")
+		if err != nil {
+			t.Errorf("list %q: %v", names, err)
+			continue
+		}
+		if doc := string(out); strings.Contains(doc, "kumquat") || !strings.Contains(doc, "See (not shown: it may hold a login) and ssh://git@host.example/r now.") {
+			t.Errorf("list %q: the rows hold a login, or not the rest of the words:\n%s", names, doc)
+		}
+	}
 }
 
 // workingNames holds the working rulebook to the list: a listed name in a

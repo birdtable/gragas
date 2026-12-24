@@ -92,7 +92,9 @@ func (r *projectRead) docsPair(at pairPlace, files []model.LockFile, n int, name
 		return model.RulePair{Number: n, Good: model.PairText{Text: textSaid(names, "pair "+strconv.Itoa(n)+" is not shown: "+why)}}, nil
 	}
 	for _, side := range []*model.PairText{&pair.Good, &pair.Bad} {
-		side.File, side.Text = names.Mask(side.File), names.Mask(side.Text)
+		// a login is hidden as in the same file beside the page
+		shown := loginlessFiles([]model.File{{Path: side.File, Data: []byte(side.Text)}})[0]
+		side.File, side.Text = names.Mask(shown.Path), names.Mask(string(shown.Data))
 	}
 	return pair, nil
 }

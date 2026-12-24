@@ -23,12 +23,6 @@ func TestAPathThatIsNotUTF8IsRefusedWhereItGoesIntoADocument(t *testing.T) {
 		"a plan": func(file string) ([]byte, error) {
 			return contract.Encode(contract.Plan, mc.PlanDocument{Plan: mc.Plan{Writes: []mc.PlanWrites{{Path: mc.Path(file), What: "w"}}}})
 		},
-		"a rule's scope": func(file string) ([]byte, error) {
-			return contract.Encode(contract.Bundle, mc.BundleDocument{Rules: []mc.Rule{{Scope: &mc.RuleScope{Paths: []mc.Path{mc.Path(file)}}}}})
-		},
-		"a pair's path": func(file string) ([]byte, error) {
-			return contract.Encode(contract.Bundle, mc.BundleDocument{Bindings: []mc.Binding{{PairPath: mc.PathOrEmpty(file)}}})
-		},
 	} {
 		out, err := write(bad)
 		if err == nil || out != nil {

@@ -108,7 +108,7 @@ func planRefusal(err error, pin pinned, again string) error {
 	if !RefusedRelease(err) {
 		return err
 	}
-	hint := wayOut(err, pin.rulebook, "hold "+pin.field+" to the content hash the "+pin.role+"'s maintainer gives for "+pin.name())
+	hint := wayOut(err, pin, "hold "+pin.field+" to the content hash the "+pin.role+"'s maintainer gives for "+pin.name())
 	if again != "" {
 		hint += ", then run " + again
 	}
@@ -225,7 +225,7 @@ func parentBundle(ctx context.Context, p port.Ports, rs Releases, b model.Book) 
 	}
 	if b.Identity.Extends.SourceRefused {
 		// the value is another party's and may hold a secret, so it is not said
-		return nil, &ParentError{Msg: "parent not fetched: identity.extends.source of the release's bundle is no https:// or ssh:// address a release carries, so nothing is fetched from it for the parent " +
+		return nil, &ParentError{Msg: "parent not fetched: identity.extends.source of the release is no https:// or ssh:// address a release carries, so nothing is fetched from it for the parent " +
 			pin.rulebook + " " + pin.version}
 	}
 	r, err := readPinned(ctx, p, rs, pin)

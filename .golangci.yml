@@ -957,7 +957,7 @@ linters:
           files: ["**/internal/core/api/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the bundle a parent's rules are read from, turned into the context's argument here; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows; runtime and sync are for sideBySide alone, which asks the installed plugins side by side"
+              desc: "arch.layers.1: the operations import the contexts, the port and the leaves, nothing above them; internal/model/contract is the contract's generated types, which its tests read documents with; internal/model/plugin is the plugin contract's types, which the import's bridge over the adapter reader gives link as a plugin's entries until Ports.Plugins is wired; internal/core/plugins is the plan rounds those entries are asked through, which its tests compose over the stand-in; internal/pluginbundle is the one judge of a bundle as read, which plugin list asks for the tool a row shows; runtime and sync are for sideBySide alone, which asks the installed plugins side by side"
           allow:
             - github.com/birdtable/gragas/internal/answer$
             - github.com/birdtable/gragas/internal/apply$
@@ -1515,15 +1515,13 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: the release gragas pins for itself, of the older form, holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+              desc: "supply.intake.2, arch.layers.13: the release gragas pins for itself is its source files or, as a package, rulebook.json and rule files of one rule a line; internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/contract$
+            - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/project$
             - github.com/birdtable/gragas/internal/dev/pinned$
-            - github.com/birdtable/gragas/internal/host/assets$
             - github.com/birdtable/gragas/internal/host/fs$
-            - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/port/contracttest$

@@ -19,17 +19,12 @@
         "id": "unreleased-mark",
         "says": "An unreleased rulebook carries its mark",
         "spec": "an unreleased bundle shows its mark on every view"
-      },
-      {
-        "id": "says-packaging",
-        "says": "The iframe, the element and the plugins say they show the rulebook's views",
-        "spec": "the iframe, the web component and the plugins show the rulebook views and say so"
       }
     ],
     "cannot": [
       {
         "id": "computes-nothing-else",
-        "says": "Show anything computed from more than the rulebook's documents and, for here, the report",
+        "says": "Show anything computed from more than the rulebook's documents",
         "spec": "Nothing in a view is computed from anything but the bundle and, for here, the report"
       }
     ]
@@ -441,11 +436,6 @@
           "id": "zero-for-missing",
           "says": "Show 0 for a missing number",
           "spec": "never both and never a 0 for a missing one"
-        },
-        {
-          "id": "names-a-project",
-          "says": "Name a project",
-          "spec": "health names no project even indirectly"
         }
       ],
       "markdown": {
@@ -563,47 +553,6 @@
         "conflicts": ["n", "id", "message", "fix"],
         "rulebook": ["decision_required", "trial_releases"],
         "not-checked": ["what", "why"]
-      }
-    },
-    {
-      "view": "here",
-      "route": "/here",
-      "packagings": ["standalone"],
-      "shows": [
-        {
-          "id": "no-report",
-          "says": "With no report, how to make one and point here at it",
-          "spec": "No report in standalone: the here view says"
-        },
-        {
-          "id": "other-release-banner",
-          "says": "A report from another release, with a banner",
-          "spec": "A report from another release: a banner and a mark per row that differs"
-        },
-        {
-          "id": "other-release-rows",
-          "says": "A mark on each row that differs",
-          "spec": "A report from another release: a banner and a mark per row that differs"
-        },
-        {
-          "id": "excluded",
-          "says": "An excluded rule greyed with its reason",
-          "spec": "the explorer's here view shows it greyed with the reason"
-        }
-      ],
-      "cannot": [
-        {
-          "id": "outside-standalone",
-          "says": "Be reached in the iframe, the element or a plugin",
-          "spec": "the here view exists only in the standalone packaging"
-        }
-      ],
-      "markdown": {
-        "none": "a project's report is no part of the rulebook's pages"
-      },
-      "data": {
-        "rules": ["id"],
-        "identity": ["version"]
       }
     }
   ]

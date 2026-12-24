@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas init` makes each tool's lines from the manifest the release ships and runs no plugin, so a first init needs no approval. A tool the release ships no plugin for gets no line and is named.
+time: 2026-12-23T23:20:00Z

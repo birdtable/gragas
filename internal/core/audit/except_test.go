@@ -20,6 +20,7 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 	files := func(g ...string) plugin.Except { return plugin.Except{Files: g, On: &off} }
 	whole := audit.TrackedFiles{Known: true, Paths: []string{"a.go", "gen/b.go", "pkg/c.go"}}
 	sub := audit.TrackedFiles{Known: true, Paths: []string{"a.go"}, Submodules: []string{"vendor/x"}}
+	paren := audit.TrackedFiles{Known: true, Paths: []string{"a(1).go"}}
 	for _, c := range []struct {
 		name    string
 		dir     string
@@ -43,6 +44,12 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 		{"outside that leaves one out", "", sub, []plugin.Except{{Outside: []string{"a.go"}, On: &off}}, "", "submodule vendor/x", ""},
 		{"read in part", "", whole, []plugin.Except{{Partial: &yes}}, "", "was not read whole", ""},
 		{"the second of two on a path", "", whole, []plugin.Except{{Files: []string{"a.go"}, On: &yes}, files("a.go")}, "k for a.go is weaker", "", ""},
+		{"a choice by @", "", whole, []plugin.Except{files("@(a|b).go")}, "", "the glob @(a|b).go is none the engine reads", ""},
+		{"a choice by +", "", whole, []plugin.Except{files("+(a).go")}, "", "is none the engine reads", ""},
+		{"a choice by ?", "", whole, []plugin.Except{files("a?(b).go")}, "", "is none the engine reads", ""},
+		{"a choice by !", "", whole, []plugin.Except{{Outside: []string{"!(gen)/**"}, On: &off}}, "", "is none the engine reads", ""},
+		{"a choice by *", "", whole, []plugin.Except{files("gen/*(b).go")}, "", "is none the engine reads", ""},
+		{"a name with a parenthesis", "", paren, []plugin.Except{files("a(1).go")}, "k for a(1).go is weaker", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

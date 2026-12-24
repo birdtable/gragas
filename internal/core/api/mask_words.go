@@ -199,8 +199,43 @@ func shownWiring(mask func(string) string, line string) string {
 // (MaskWords): one read of the list holds a line back and hides the names in the rest.
 func SaidWiring(mask func(string) string, w model.ProjectWiring) model.ProjectWiring {
 	w.Lines = slices.Clone(w.Lines)
+	// the files a line of which is held back or changed: none of them is given whole
+	held := map[string]bool{}
 	for i := range w.Lines {
+		if l := w.Lines[i]; shownWiring(mask, l.Text) != l.Text {
+			held[l.Place.File] = true
+		}
 		w.Lines[i].Text = shownWiring(mask, w.Lines[i].Text)
+		// a file's name and a place in it are the project's and the plugin's words
+		if p := &w.Lines[i].Place; mask(p.File) != p.File || mask(p.At) != p.At {
+			p.File, p.At, p.Unknown = "", "", heldWiring
+		}
+		w.Lines[i].Place.Unknown = mask(w.Lines[i].Place.Unknown)
+		w.Lines[i].Where = mask(w.Lines[i].Where)
+		w.Lines[i].Tool = mask(w.Lines[i].Tool)
+	}
+	// a file is made of the lines as they are said; one that a line was held back from would be saved broken
+	w.Files = slices.Clone(w.Files)
+	for i := range w.Files {
+		if f := &w.Files[i]; held[f.File] || mask(f.File) != f.File || mask(f.Text) != f.Text {
+			f.File, f.Text, f.Unknown = mask(f.File), "", heldWiring
+		}
+		w.Files[i].Unknown = mask(w.Files[i].Unknown)
+	}
+	w.From = mask(w.From)
+	w.NoHook = slices.Clone(w.NoHook)
+	for i := range w.NoHook {
+		w.NoHook[i].Tool = mask(w.NoHook[i].Tool)
+	}
+	for _, words := range []*[]string{&w.Without, &w.FromRules, &w.Proposed} {
+		*words = slices.Clone(*words)
+		for i := range *words {
+			(*words)[i] = mask((*words)[i])
+		}
+	}
+	w.Remove = slices.Clone(w.Remove)
+	for i := range w.Remove {
+		w.Remove[i].File, w.Remove[i].Command = mask(w.Remove[i].File), mask(w.Remove[i].Command)
 	}
 	return w
 }

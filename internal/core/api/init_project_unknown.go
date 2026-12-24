@@ -14,8 +14,12 @@ import (
 // was given by nobody now, and check says what is wrong with it.
 func (f ProjectInit) unknownNames(book model.Book) error {
 	parts, kinds := partsLacking(book, f.Parts), f.kindsUnknown(book)
-	if f.replaced != nil {
-		parts, kinds = without(parts, f.replaced.Parts()), without(kinds, f.replaced.Kinds())
+	old := f.replaced
+	if f.moved != nil {
+		old = f.moved
+	}
+	if old != nil {
+		parts, kinds = without(parts, old.Parts()), without(kinds, old.Kinds())
 	}
 	var why []string
 	if len(parts) > 0 {

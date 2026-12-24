@@ -179,14 +179,14 @@ func TestHeldFindingsNeverSayHeldWhereNothingWasRead(t *testing.T) {
 		"project not read":           {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Uncompared: "no config"}, unchecked: "no config"},
 		"release not read":           {boundOn: true, want: toolConfig{Uncompared: "no preset"}, got: toolConfig{Entries: on}, unchecked: "no preset"},
 	} {
-		findings, unchecked := heldFindings("lint", "lint.yml", bound(c.boundOn), c.want, c.got, noWaiver)
+		findings, unchecked, _ := heldFindings("lint", "lint.yml", bound(c.boundOn), c.want, c.got, noWaiver)
 		if (c.finding == "") != (len(findings) == 0) || c.finding != "" && !strings.Contains(findings[0].Missing, c.finding) ||
 			(c.unchecked == "") != (len(unchecked) == 0) || c.unchecked != "" && !strings.Contains(unchecked[0], c.unchecked) {
 			t.Errorf("%s: got %+v and %v", name, findings, unchecked)
 		}
 	}
 	// neither side read: what stopped the project's is not hidden behind the release's
-	_, both := heldFindings("lint", "lint.yml", bound(true), toolConfig{Uncompared: "no preset"}, toolConfig{Uncompared: "no config"}, noWaiver)
+	_, both, _ := heldFindings("lint", "lint.yml", bound(true), toolConfig{Uncompared: "no preset"}, toolConfig{Uncompared: "no config"}, noWaiver)
 	if !slices.Equal(both, []string{"no preset", "no config"}) {
 		t.Errorf("neither side read: %v", both)
 	}
@@ -260,7 +260,7 @@ func TestAWaivedRulesOptionsAreNotAsked(t *testing.T) {
 		"the waived option kept": {got: entry("one", "two")},
 		"the other's gone":       {got: entry("two"), findings: 2},
 	} {
-		findings, unchecked := heldFindings("lint", "lint.yml", bound, entry("one", "two"), c.got, second)
+		findings, unchecked, _ := heldFindings("lint", "lint.yml", bound, entry("one", "two"), c.got, second)
 		if len(findings) != c.findings || len(unchecked) > 0 {
 			t.Errorf("%s: got %+v, %q", name, findings, unchecked)
 		}
@@ -303,7 +303,7 @@ func TestATscShapedToolIsHeldAgainstItsManifestsPreset(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		findings, unchecked := heldFindings("tsc", "tsconfig.json", bound, want, got, noWaiver)
+		findings, unchecked, _ := heldFindings("tsc", "tsconfig.json", bound, want, got, noWaiver)
 		said := strings.Join(unchecked, "; ")
 		if len(findings) != c.found || (c.said == "") != (said == "") || !strings.Contains(said, c.said) {
 			t.Errorf("%s: findings %+v, not checked %q", name, findings, said)

@@ -74,10 +74,11 @@ func refusedNext(err error) (next string, advice bool) {
 }
 
 // lockedHint is the way on from err, the release the project l is held to
-// refused: what to hold its pin to, or to ask for a release made with gragas
-// release.
+// refused: what to hold its pin to, or which release to take or to ask for
+// (wayOut).
 func lockedHint(err error, l project.Loaded) string {
-	return wayOut(err, l.Pin.Rulebook, holdHint(sourceOf(l.Pin, l.PinPath)))
+	pin := sourceOf(l.Pin, l.PinPath)
+	return wayOut(err, pin, holdHint(pin))
 }
 
 // copyHint is the way on from err, a project not loaded since the cached copy

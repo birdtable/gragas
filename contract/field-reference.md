@@ -1,43 +1,6 @@
 # The contract's field reference, v3
 
-The fields of contract 3, written from the schemas under `internal/host/assets/contract/schema/v3/` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost.
-
-## document-bundle
-
-Holds: [entity-binding](#entity-binding), [entity-changelog-entry](#entity-changelog-entry), [entity-checker-code](#entity-checker-code), [entity-decision](#entity-decision), [entity-exclusion](#entity-exclusion), [entity-finding](#entity-finding), [entity-health](#entity-health), [entity-history-entry](#entity-history-entry), [entity-preset](#entity-preset), [entity-proof-result](#entity-proof-result), [entity-release](#entity-release), [entity-rendering-manifest](#entity-rendering-manifest), [entity-rule](#entity-rule), [entity-rule-map](#entity-rule-map), [entity-rulebook](#entity-rulebook), [entity-source](#entity-source), [entity-structure](#entity-structure), [entity-term](#entity-term), [entity-tested-set](#entity-tested-set).
-
-| Field | Type | Since | Default | Derivation |
-|---|---|---|---|---|
-| adapters_used | array | 1.0 | `[]` | the plugins that serve the tools, one per tool ([shown](fixture/bundle.json)) |
-| adapters_used[].adapter_version | text | 1.0 | required | the plugin's version ([shown](fixture/bundle.json)) |
-| adapters_used[].tool | text | 1.0 | required | the tool the plugin serves ([shown](fixture/bundle.json)) |
-| adapters_used[].waiver_syntax |  | 1.3 | `null` | nothing writes this yet: how the tool writes a suppression that names a waiver |
-| bindings | array | 1.0 | required | every binding of every rule, in the order of the rules' ids and of each rule's bindings: `entity-binding` ([shown](fixture/bundle.json)) |
-| changelog | array | 1.0 | required | the entries of this release's changelog: `entity-changelog-entry`; empty for a bundle from a working tree ([shown](fixture/bundle.json)) |
-| checker_code | array | 1.0 | `[]` | each checker code artifact by digest, a parent's or an import's by reference: `entity-checker-code` ([shown](fixture/bundle.json)) |
-| conflicts | array | 1.0 | `[]` | the findings of the open entry conflicts, each of kind `conflict` ([shown](fixture/bundle.json)) |
-| contract | contract | 1.0 | required | the version of the contract the bundle is written in ([shown](fixture/bundle.json)) |
-| coverage | object | 1.0 | `{}` | both directions, counted from the bindings of the rules that are neither proposed nor retired: see the two lists ([shown](fixture/bundle.json)) |
-| coverage.bindings_to_rules | array | 1.0 | `[]` | each entry a rule explains, as `tool/key`, once, sorted ([shown](fixture/bundle.json)) |
-| coverage.rules_to_bindings | array | 1.0 | `[]` | the ids of the rules a binding explains an entry for, sorted ([shown](fixture/bundle.json)) |
-| decisions | array | 1.0 | required | the rulebook's decisions, in the order it lists them: `entity-decision` ([shown](fixture/bundle.json)) |
-| exclusions | array | 1.0 | `[]` | the exclusions of the rulebook, as recorded: `entity-exclusion` ([shown](fixture/bundle.json)) |
-| format | integer | 2.0 | required | the format version the rulebook's identity declares ([shown](fixture/bundle.json)) |
-| health | entity-health | 1.0 | required | the release's seven health numbers: `entity-health`, computed by the engine at the release and never edited (S29) ([shown](fixture/bundle.json)) |
-| history | array | 1.0 | required | every step of the history file: `entity-history-entry` ([shown](fixture/bundle.json)) |
-| identity | entity-rulebook | 1.0 | required | the rulebook's identity: `entity-rulebook` ([shown](fixture/bundle.json)) |
-| presets | array | 1.0 | `[]` | the presets generated for the release, one per tool: `entity-preset` ([shown](fixture/bundle.json)) |
-| proof_grid | array | 1.0 | `[]` | one cell per binding and tool version of the proof grid: `entity-proof-result` ([shown](fixture/bundle.json)) |
-| release | entity-release | 1.0 | required | this release: `entity-release` ([shown](fixture/bundle.json)) |
-| released | boolean | 1.0 | required | true for the bundle of a release, false for one built from a working tree ([shown](fixture/bundle.json)) |
-| rendering_manifest | array | 1.0 | `[]` | always empty: the engine renders nothing that a release ships ([shown](fixture/bundle.json)) |
-| rule_map | array | 1.0 | `[]` | the rule maps the release publishes toward other rulebooks: `entity-rule-map` ([shown](fixture/bundle.json)) |
-| rules | array | 1.0 | required | every rule, in the order of the ids, so a rule moved between files does not move: `entity-rule` ([shown](fixture/bundle.json)) |
-| sources | array | 1.0 | required | the rulebook's sources, in the order it lists them: `entity-source` ([shown](fixture/bundle.json)) |
-| structure | entity-structure | 1.0 | required | from the structure file, or from the tags where the rulebook's tables hold them; each part with its layer and its concerns, numbered in order ([shown](fixture/bundle.json)) |
-| terms | array | 1.0 | required | the rulebook's terms, in the order it lists them: `entity-term` ([shown](fixture/bundle.json)) |
-| tested_set | entity-tested-set | 1.0 | required | the tested set the rulebook's identity holds, which the release fixes from the proposal of `prove`: `entity-tested-set` ([shown](fixture/bundle.json)) |
-| versions | versions | 1.0 | required | the contract's version and the version of the engine that built the bundle ([shown](fixture/bundle.json)) |
+The fields of contract 3, written from the schemas under `internal/host/assets/contract/schema/v3/` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost. An entity that no document carries describes a word of the contract and is promised to nobody until a document carries it.
 
 ## document-changelog
 
@@ -65,6 +28,38 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | cells | array | 1.0 | required | the proof grid's cells in the order given: `entity-proof-result` ([shown](fixture/grid.json)) |
 | contract | contract | 1.0 | required | the version of the contract the grid is written in ([shown](fixture/grid.json)) |
 | tested_set |  | 1.0 | `null` | the tool versions the grid was proven on, where it names them: `entity-tested-set` ([shown](fixture/grid.json)) |
+
+## document-holds
+
+| Field | Type | Since | Default | Derivation |
+|---|---|---|---|---|
+| contract | contract | 3.0 | required | to be written |
+| format | integer | 3.0 | required | to be written |
+| holds | object | 3.0 | required | to be written |
+| holds.half | integer | 3.0 | required | to be written |
+| holds.held | integer | 3.0 | required | to be written |
+| holds.open | array | 3.0 | required | to be written |
+| holds.open[].rule | id | 3.0 | required | to be written |
+| holds.open[].why | text | 3.0 | required | to be written |
+| holds.reader | integer | 3.0 | required | to be written |
+| lock_digest | digestOrEmpty | 3.0 | required | to be written |
+| made_over | array | 3.0 | required | to be written |
+| made_over[].digest | digestOrEmpty | 3.0 | required | to be written |
+| made_over[].path | path | 3.0 | required | to be written |
+| pin | object | 3.0 | required | to be written |
+| pin.rulebook | text | 3.0 | required | to be written |
+| pin.version | textOrEmpty | 3.0 | required | to be written |
+| places | array | 3.0 | `[]` | to be written |
+| places[].place | text | 3.0 | required | to be written |
+| places[].values | array | 3.0 | required | to be written |
+| unjudged | array | 3.0 | required | to be written |
+| unjudged[].as | enum | 3.0 | required | to be written |
+| unjudged[].rulebook | text | 3.0 | required | to be written |
+| unjudged[].rules |  | 3.0 | required | to be written |
+| waivers | array | 3.0 | required | to be written |
+| waivers[].path | textOrEmpty | 3.0 | required | to be written |
+| waivers[].rule | id | 3.0 | required | to be written |
+| waivers[].until | date | 3.0 | required | to be written |
 
 ## document-plan
 
@@ -110,62 +105,6 @@ Holds: [entity-proposal](#entity-proposal).
 | renderings[].source_hash | digest | 2.0 | required | the digest of what the file was made from: its rows, or for the navigation file and the rows file their own bytes ([shown](fixture/rendering-manifest.json)) |
 | renderings[].written_hash | digest | 2.0 | required | the digest of the page's bytes ([shown](fixture/rendering-manifest.json)) |
 
-## document-report
-
-Holds: [entity-baseline](#entity-baseline), [entity-release](#entity-release), [entity-waiver](#entity-waiver).
-
-| Field | Type | Since | Default | Derivation |
-|---|---|---|---|---|
-| baselines | array | 1.0 | `[]` | nothing writes this yet: the counts the project still owes: `entity-baseline` |
-| contract | contract | 1.0 | required | nothing writes this yet: the version of the contract the report is written in |
-| drift | array | 1.0 | `[]` | nothing writes this yet: differences between the project's config and the release |
-| drift[].entry | text | 1.0 | required | nothing writes this yet: the tool entry that differs |
-| drift[].kind | enum | 1.0 | required | nothing writes this yet: how it differs |
-| format | integer | 2.0 | required | nothing writes this yet: the format version of the rulebook the project runs |
-| last_change |  | 1.0 | `null` | nothing writes this yet: the project's last upgrade or switch |
-| lock_digest | digest | 1.0 | required | nothing writes this yet: the digest of the project's lock |
-| mismatches | array | 1.0 | `[]` | nothing writes this yet: versions that differ from the tested set |
-| mismatches[].expected | text | 1.0 | required | nothing writes this yet: the version the release names |
-| mismatches[].found | text | 1.0 | required | nothing writes this yet: the version found |
-| mismatches[].what | enum | 1.0 | required | nothing writes this yet: what differs: a tool, preset, adapter or the engine |
-| pin | object | 1.0 | required | nothing writes this yet: the release the project pins |
-| pin.rulebook | text | 1.0 | required | nothing writes this yet: the pinned rulebook |
-| pin.version | semver | 1.0 | required | nothing writes this yet: the pinned version |
-| project_checks | array | 2.1 | `[]` | nothing writes this yet: the project's own checks of rules, as .gragas/checks.json names them |
-| project_checks[].command | text | 2.1 | required | nothing writes this yet: the command that runs the check |
-| project_checks[].file | path | 2.1 | required | nothing writes this yet: the file that runs the command, relative to the repository |
-| project_checks[].name | textOrEmpty | 2.1 | `""` | nothing writes this yet: the script, task or hook in the file, empty for a hook script |
-| project_checks[].rule | id | 2.1 | required | nothing writes this yet: the rule the check holds |
-| project_checks[].state | enum | 2.1 | required | nothing writes this yet: `wired`, `missing`, `outside` for a rule whose part is not in play, or `no-effect` for one a tool holds already |
-| project_checks[].why | textOrEmpty | 2.1 | `""` | nothing writes this yet: why the check is not wired, only at state `missing` |
-| release | entity-release | 1.0 | required | nothing writes this yet: the digest of the release's content |
-| renderings | array | 1.0 | `[]` | nothing writes this yet: exported files that are stale or edited |
-| renderings[].path | path | 1.0 | required | nothing writes this yet: the file's path |
-| renderings[].state | enum | 1.0 | required | nothing writes this yet: stale or edited |
-| run_time | timestamp | 1.0 | required | nothing writes this yet: when the run was made |
-| sections | array | 1.0 | required | nothing writes this yet: one part of the report per manifest |
-| sections[].manifest | digest | 1.0 | required | nothing writes this yet: the manifest the section is about |
-| sections[].name | textOrEmpty | 1.0 | `""` | nothing writes this yet: the section's name |
-| sections[].per_rule | array | 1.0 | required | nothing writes this yet: how each rule stands in the project |
-| sections[].per_rule[].bindings | array | 1.0 | `[]` | nothing writes this yet: the bindings that hold the rule in the project |
-| sections[].per_rule[].marks | array | 1.0 | `[]` | nothing writes this yet: the marks beside that standing |
-| sections[].per_rule[].observation | enum | 1.0 | `"held"` | nothing writes this yet: how the project's config stands for the rule |
-| sections[].per_rule[].provenance | object | 1.0 | `{}` | nothing writes this yet: where the rule's value in the project comes from |
-| sections[].per_rule[].provenance.decision |  | 1.0 | `null` | nothing writes this yet: the decision behind it |
-| sections[].per_rule[].provenance.layer |  | 1.0 | `null` | nothing writes this yet: the layer that set it |
-| sections[].per_rule[].provenance.switch |  | 1.0 | `null` | nothing writes this yet: the switch that set it |
-| sections[].per_rule[].rule | id | 1.0 | required | nothing writes this yet: the rule's id |
-| sections[].per_rule[].standing | standing | 1.0 | required | nothing writes this yet: the rule's standing in the project |
-| trust | object | 1.0 | required | nothing writes this yet: what was verified of the release |
-| trust.digests_matched | boolean | 1.0 | required | nothing writes this yet: whether its files match their digests |
-| trust.release_state | enum | 1.0 | required | nothing writes this yet: current, withdrawn or archived |
-| trust.signature | enum | 1.0 | required | nothing writes this yet: whether its signature was verified or accepted unsigned |
-| versions | versions | 1.0 | required | nothing writes this yet: the versions of the contract and the engine |
-| waivers | array | 1.0 | `[]` | nothing writes this yet: the project's waivers: `entity-waiver` |
-| wiring | array | 1.0 | `[]` | nothing writes this yet: whether the run points call gragas |
-| wiring[].line | text | 1.0 | required | nothing writes this yet: the line looked for |
-| wiring[].present | boolean | 1.0 | required | nothing writes this yet: whether it is there |
-
 ## document-sarif
 
 | Field | Type | Since | Default | Derivation |
@@ -200,23 +139,9 @@ Holds: [entity-baseline](#entity-baseline), [entity-release](#entity-release), [
 | runs[].tool.driver.version |  | 1.0 | `null` | its version, written only when it is a semantic version ([shown](fixture/sarif.json)) |
 | version |  | 1.0 | required | the SARIF version the engine writes ([shown](fixture/sarif.json)) |
 
-## entity-baseline
-
-Held by: [document-report](#document-report).
-
-| Field | Type | Since | Default | Derivation |
-|---|---|---|---|---|
-| age_days | integer | 1.0 | `0` | nothing writes this yet: the days since the baseline was taken |
-| count | integer | 1.0 | required | nothing writes this yet: the findings still allowed |
-| owner | text | 1.0 | required | nothing writes this yet: who is to bring the count down |
-| rule | id | 1.0 | required | nothing writes this yet: the rule it counts against |
-| slug | slug | 1.0 | required | nothing writes this yet: the baseline's id |
-| tool | text | 1.0 | required | nothing writes this yet: the tool that counts |
-| zero_by | date | 1.0 | required | nothing writes this yet: the date the count is to reach zero |
-
 ## entity-binding
 
-Holds: [entity-proof-result](#entity-proof-result). Held by: [document-bundle](#document-bundle).
+Holds: [entity-proof-result](#entity-proof-result).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
@@ -228,10 +153,10 @@ Holds: [entity-proof-result](#entity-proof-result). Held by: [document-bundle](#
 | pair |  | 1.0 | `null` | authored: the number of the example pair that proves it |
 | pair_path | pathOrEmpty | 1.0 | `""` | authored: where the pair stands in the fixture it is run in |
 | pair_path_bad | pathOrEmpty | 2.1 | `""` | nothing writes this yet: the path the bad side of the pair stands at, where it is not `pair_path` |
-| proof |  | 1.0 | `null` | the proof grid's result for this binding, found by what decides it, not by its place; none when the grid has no cell for it ([shown](fixture/bundle.json)) |
+| proof |  | 1.0 | `null` | the proof grid's result for this binding, found by what decides it, not by its place; none when the grid has no cell for it |
 | reason |  | 1.0 | `null` | authored: why the entry is switched off |
 | remedy | textOrEmpty | 1.0 | `""` | authored: what to do about a finding |
-| rule | id | 1.0 | required | the id of the rule the binding stands on ([shown](fixture/bundle.json)) |
+| rule | id | 1.0 | required | the id of the rule the binding stands on |
 | run_point | runPoint | 1.0 | required | authored: when it runs |
 | rung | rung | 1.0 | required | authored: how strong the enforcement is, 0 to 6 |
 | severity | bindingSeverity | 1.0 | required | authored: how the tool reports it |
@@ -242,38 +167,35 @@ Holds: [entity-proof-result](#entity-proof-result). Held by: [document-bundle](#
 
 ## entity-changelog-entry
 
-Held by: [document-bundle](#document-bundle), [document-changelog](#document-changelog).
+Held by: [document-changelog](#document-changelog).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| bump |  | 1.1 | `null` | the bump of the release the entry is in, the same for each of its entries; none for a first release ([shown](fixture/bundle.json)) |
-| change | enum | 1.0 | required | the kind of change the diff found ([shown](fixture/bundle.json)) |
-| consumer_action | textOrEmpty | 1.0 | `""` | the phrase of the engine's closed table of consumer actions that the change draws ([shown](fixture/bundle.json)) |
-| date |  | 1.1 | `null` | the release's date ([shown](fixture/bundle.json)) |
-| diff |  | 1.0 | `null` | the link to the rule's diff, none where there is no link to give ([shown](fixture/bundle.json)) |
-| entity | text | 1.0 | required | the rule, preset or checker code that changed, from the diff of the two releases ([shown](fixture/bundle.json)) |
-| release | semver | 1.0 | required | the version of the release the entry is in ([shown](fixture/bundle.json)) |
-| remedy | textOrEmpty | 1.0 | `""` | the id of the replacing rule, or the old id of a renumbered one, else empty ([shown](fixture/bundle.json)) |
-| sentence | textOrEmpty | 1.0 | `""` | the sentence the engine proposes for the change, or the person's rewrite of it ([shown](fixture/bundle.json)) |
+| bump |  | 1.1 | `null` | the bump of the release the entry is in, the same for each of its entries; none for a first release |
+| change | enum | 1.0 | required | the kind of change the diff found ([shown](fixture/changelog.json)) |
+| consumer_action | textOrEmpty | 1.0 | `""` | the phrase of the engine's closed table of consumer actions that the change draws ([shown](fixture/changelog.json)) |
+| date |  | 1.1 | `null` | the release's date |
+| diff |  | 1.0 | `null` | the link to the rule's diff, none where there is no link to give ([shown](fixture/changelog.json)) |
+| entity | text | 1.0 | required | the rule, preset or checker code that changed, from the diff of the two releases ([shown](fixture/changelog.json)) |
+| release | semver | 1.0 | required | the version of the release the entry is in ([shown](fixture/changelog.json)) |
+| remedy | textOrEmpty | 1.0 | `""` | the id of the replacing rule, or the old id of a renumbered one, else empty ([shown](fixture/changelog.json)) |
+| sentence | textOrEmpty | 1.0 | `""` | the sentence the engine proposes for the change, or the person's rewrite of it ([shown](fixture/changelog.json)) |
 
 ## entity-checker-code
 
-Held by: [document-bundle](#document-bundle), [document-changelog](#document-changelog).
+Held by: [document-changelog](#document-changelog).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| by_reference | boolean | 1.0 | `false` | true for an artifact of a parent or an import, which the release names and does not carry ([shown](fixture/bundle.json)) |
-| digest | digest | 1.0 | required | the digest its rulebook lists ([shown](fixture/bundle.json)) |
-| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook gives it ([shown](fixture/bundle.json)) |
-| name | slug | 1.0 | required | the artifact's name ([shown](fixture/bundle.json)) |
-| publisher | text | 1.0 | required | the publisher the rulebook lists for it ([shown](fixture/bundle.json)) |
-| reviewed_by | array | 1.0 | `[]` | who reviewed it, as the rulebook records ([shown](fixture/bundle.json)) |
-| tests_present | boolean | 1.0 | required | whether the artifact holds tests ([shown](fixture/bundle.json)) |
-| tool | text | 1.0 | required | the tool the code runs under ([shown](fixture/bundle.json)) |
+| by_reference | boolean | 1.0 | `false` | true for an artifact of a parent or an import, which the release names and does not carry |
+| digest | digest | 1.0 | required | the digest its rulebook lists |
+| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook gives it |
+| name | slug | 1.0 | required | the artifact's name |
+| publisher | text | 1.0 | required | the publisher the rulebook lists for it |
+| tests_present | boolean | 1.0 | required | whether the artifact holds tests |
+| tool | text | 1.0 | required | the tool the code runs under |
 
 ## entity-decision
-
-Held by: [document-bundle](#document-bundle).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
@@ -292,8 +214,6 @@ Held by: [document-bundle](#document-bundle).
 
 ## entity-exclusion
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | decision | slug | 1.0 | required | authored: the decision that says why |
@@ -306,48 +226,44 @@ Held by: [document-bundle](#document-bundle).
 
 ## entity-finding
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| entity | text | 1.0 | required | what the finding is about ([shown](fixture/bundle.json)) |
-| fix | textOrEmpty | 1.0 | `""` | the fix, empty where none is offered ([shown](fixture/bundle.json)) |
-| kind | slug | 1.0 | required | `conflict`: the bundle's conflicts are the one list that writes findings ([shown](fixture/bundle.json)) |
-| location | textOrEmpty | 1.0 | `""` | the file it is in, empty where it is in none ([shown](fixture/bundle.json)) |
-| message | text | 1.0 | required | what is wrong ([shown](fixture/bundle.json)) |
+| entity | text | 1.0 | required | what the finding is about |
+| fix | textOrEmpty | 1.0 | `""` | the fix, empty where none is offered |
+| kind | slug | 1.0 | required | `conflict`: the conflicts a release finds are the one list of findings |
+| location | textOrEmpty | 1.0 | `""` | the file it is in, empty where it is in none |
+| message | text | 1.0 | required | what is wrong |
 | notice | boolean | 1.0 | `false` | nothing writes this yet: whether the finding is only a notice |
 | refusal | boolean | 1.0 | `false` | nothing writes this yet: whether the finding refused the run |
-| rule |  | 1.0 | `null` | the rule's id, none where the finding names no rule ([shown](fixture/bundle.json)) |
+| rule |  | 1.0 | `null` | the rule's id, none where the finding names no rule |
 
 ## entity-health
 
-Held by: [document-bundle](#document-bundle), [entity-release](#entity-release).
+Held by: [entity-release](#entity-release).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) ([shown](fixture/bundle.json)) |
-| numbers[].name | enum | 1.0 | required | one of the seven names above, in that order; each stands once in every release, whether or not it has a value ([shown](fixture/bundle.json)) |
+| numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median; a release folder holds them in `health.json`. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
+| numbers[].name | enum | 1.0 | required | one of the seven names above, in that order; each stands once in every release, whether or not it has a value |
 | numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran" or "a proof is out of date". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". A number with another number's reason is refused |
-| numbers[].value |  | 1.0 | `null` | the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, has a reason in place of a value and is never 0 ([shown](fixture/bundle.json)) |
-| resolved | boolean | 1.0 | `false` | true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54) ([shown](fixture/bundle.json)) |
+| numbers[].value |  | 1.0 | `null` | the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, has a reason in place of a value and is never 0 |
+| resolved | boolean | 1.0 | `false` | true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54) |
 
 ## entity-history-entry
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| after | object | 1.0 | required | the lifecycle fields that are set after the step, by their names in the history file ([shown](fixture/bundle.json)) |
-| before | object | 1.0 | `{}` | the lifecycle fields that were set before the step, by their names in the history file ([shown](fixture/bundle.json)) |
+| after | object | 1.0 | required | the lifecycle fields that are set after the step, by their names in the history file |
+| before | object | 1.0 | `{}` | the lifecycle fields that were set before the step, by their names in the history file |
 | command |  | 1.0 | `null` | the command that made the step, none where the history records none |
-| decision |  | 1.0 | `null` | the decision the step names, none where it names none ([shown](fixture/bundle.json)) |
-| entity | text | 1.0 | required | what the step changed, as the history file records it ([shown](fixture/bundle.json)) |
-| kind | slug | 1.0 | required | the kind of step, as the history file records it ([shown](fixture/bundle.json)) |
-| number | integer | 1.0 | required | the step's number, as the history file records it; the command that makes a step writes it ([shown](fixture/bundle.json)) |
-| plan | digest | 1.0 | required | the digest of the plan the step was confirmed by ([shown](fixture/bundle.json)) |
-| status |  | 1.3 | `null` | the status in `after`, written from that one value so the two never differ ([shown](fixture/bundle.json)) |
-| when | timestamp | 1.0 | required | when the step was taken, as the history file records it ([shown](fixture/bundle.json)) |
-| who | text | 1.0 | required | who took the step, as the history file records it ([shown](fixture/bundle.json)) |
+| decision |  | 1.0 | `null` | the decision the step names, none where it names none |
+| entity | text | 1.0 | required | what the step changed, as the history file records it |
+| kind | slug | 1.0 | required | the kind of step, as the history file records it |
+| number | integer | 1.0 | required | the step's number, as the history file records it; the command that makes a step writes it |
+| plan | digest | 1.0 | required | the digest of the plan the step was confirmed by |
+| status |  | 1.3 | `null` | the status in `after`, written from that one value so the two never differ |
+| when | timestamp | 1.0 | required | when the step was taken, as the history file records it |
+| who | text | 1.0 | required | who took the step, as the history file records it |
 
 ## entity-plan
 
@@ -380,40 +296,38 @@ Held by: [document-plan](#document-plan).
 
 ## entity-preset
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| digest | digest | 1.0 | required | the digest of the preset's bytes ([shown](fixture/bundle.json)) |
-| entries | integer | 1.0 | `0` | the entries of the tool its plugin was given. A tool of several preset files has a row for each, every one with this whole count, so a reader that adds up counts a tool once ([shown](fixture/bundle.json)) |
+| digest | digest | 1.0 | required | the digest of the preset's bytes |
+| entries | integer | 1.0 | `0` | the entries of the tool its plugin was given. A tool of several preset files has a row for each, every one with this whole count, so a reader that adds up counts a tool once |
 | extends | array | 1.0 | `[]` | nothing writes this yet: the presets this one builds on |
 | extends[].rulebook | text | 1.0 | required | nothing writes this yet: the rulebook of such a preset |
 | extends[].version | semver | 1.0 | required | nothing writes this yet: its version |
-| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook's identity gives presets ([shown](fixture/bundle.json)) |
-| name | slug | 1.0 | required | the tool's name: one preset per tool ([shown](fixture/bundle.json)) |
+| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook's identity gives presets |
+| name | slug | 1.0 | required | the tool's name: one preset per tool |
 | path | pathOrEmpty | 2.1 | `""` | the file's path below the rulebook's folder, `presets/<tool>/<path>`, where the tool's plugin declares several preset files; not written for a tool of one file |
-| release | semver | 1.0 | required | the version of the release that generated it ([shown](fixture/bundle.json)) |
-| tool | text | 1.0 | required | the tool the preset is for ([shown](fixture/bundle.json)) |
+| release | semver | 1.0 | required | the version of the release that generated it |
+| tool | text | 1.0 | required | the tool the preset is for |
 
 ## entity-proof-result
 
-Held by: [document-bundle](#document-bundle), [document-grid](#document-grid), [entity-binding](#entity-binding).
+Held by: [document-grid](#document-grid), [entity-binding](#entity-binding).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| adapter_version | textOrEmpty | 1.0 | `""` | the version of the adapter that ran the tool, empty for a run no adapter made ([shown](fixture/bundle.json)) |
-| binding | text | 1.0 | required | the text of what decides the binding, which the cell is matched by and no reader looks inside ([shown](fixture/bundle.json)) |
+| adapter_version | textOrEmpty | 1.0 | `""` | the version of the adapter that ran the tool, empty for a run no adapter made ([shown](fixture/grid.json)) |
+| binding | text | 1.0 | required | the text of what decides the binding, which the cell is matched by and no reader looks inside ([shown](fixture/grid.json)) |
 | entry | textOrEmpty | 2.6 | `""` | the binding's entry ([shown](fixture/grid.json)) |
 | inputs | digestOrEmpty | 1.0 | `""` | the digest of what the cell was proven on; the cell keeps its result only while that stays the same ([shown](fixture/grid.json)) |
 | reached_level |  | 1.4 | `null` | the proof level the sandbox reported as reached; none for a cell no run made ([shown](fixture/grid.json)) |
-| reason | enum | 1.0 | `"no pair"` | why the cell was not run: no pair, tool missing, limit hit, sandbox missing or tool failed; none for every other result ([shown](fixture/bundle.json)) |
-| result | result | 1.0 | required | `pass`, `fail`, `not run` or `reviewed`; a binding at rung 6 is never `pass` or `fail` ([shown](fixture/bundle.json)) |
+| reason | enum | 1.0 | `"no pair"` | why the cell was not run: no pair, tool missing, limit hit, sandbox missing or tool failed; none for every other result ([shown](fixture/grid.json)) |
+| result | result | 1.0 | required | `pass`, `fail`, `not run` or `reviewed`; a binding at rung 6 is never `pass` or `fail` ([shown](fixture/grid.json)) |
 | rule | textOrEmpty | 2.6 | `""` | the rule the binding holds, named in a release by the digest match ([shown](fixture/grid.json)) |
-| run_level | enum | 1.0 | `"fixture"` | the run level the cell was proven at ([shown](fixture/bundle.json)) |
-| rung | rung | 1.0 | `0` | the rung of the binding ([shown](fixture/bundle.json)) |
+| run_level | enum | 1.0 | `"fixture"` | the run level the cell was proven at ([shown](fixture/grid.json)) |
+| rung | rung | 1.0 | `0` | the rung of the binding ([shown](fixture/grid.json)) |
 | target | textOrEmpty | 2.6 | `""` | the binding's target ([shown](fixture/grid.json)) |
 | tool | textOrEmpty | 1.0 | `""` | the tool the binding ran under; display only ([shown](fixture/grid.json)) |
-| tool_version | text | 1.0 | required | the version of the tool it ran under ([shown](fixture/bundle.json)) |
+| tool_version | text | 1.0 | required | the version of the tool it ran under ([shown](fixture/grid.json)) |
 
 ## entity-proposal
 
@@ -437,30 +351,28 @@ Held by: [document-proposal](#document-proposal).
 
 ## entity-release
 
-Holds: [entity-health](#entity-health), [entity-tested-set](#entity-tested-set). Held by: [document-bundle](#document-bundle), [document-report](#document-report).
+Holds: [entity-health](#entity-health), [entity-tested-set](#entity-tested-set).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| assets | array | 1.0 | `[]` | the files a project imports from the release, each accepted by its digest: its presets ([shown](fixture/bundle.json)) |
-| assets[].digest | digest | 1.0 | required | the digest of the preset's bytes ([shown](fixture/bundle.json)) |
-| assets[].path | path | 1.0 | required | the preset's path in the release ([shown](fixture/bundle.json)) |
-| bump | enum | 1.0 | required | the largest level any difference from the previous release draws (major, minor or patch), from the diff of the two releases' rules, bindings and presets ([shown](fixture/bundle.json)) |
-| checker_code | array | 1.0 | `[]` | the checker code of the release, one row per artifact ([shown](fixture/bundle.json)) |
-| checker_code[].digest | digest | 1.0 | required | the digest of the artifact ([shown](fixture/bundle.json)) |
-| checker_code[].name | slug | 1.0 | required | the artifact's name ([shown](fixture/bundle.json)) |
-| checker_code[].publisher | text | 1.0 | required | the publisher the rulebook lists for it ([shown](fixture/bundle.json)) |
-| contract | contract | 1.0 | required | the version of the contract the release is written in ([shown](fixture/bundle.json)) |
+| assets | array | 1.0 | `[]` | the files a project imports from the release, each accepted by its digest: its presets |
+| assets[].digest | digest | 1.0 | required | the digest of the preset's bytes |
+| assets[].path | path | 1.0 | required | the preset's path in the release |
+| bump | enum | 1.0 | required | the largest level any difference from the previous release draws (major, minor or patch), from the diff of the two releases' rules, bindings and presets |
+| checker_code | array | 1.0 | `[]` | the checker code of the release, one row per artifact |
+| checker_code[].digest | digest | 1.0 | required | the digest of the artifact |
+| checker_code[].name | slug | 1.0 | required | the artifact's name |
+| checker_code[].publisher | text | 1.0 | required | the publisher the rulebook lists for it |
+| contract | contract | 1.0 | required | the version of the contract the release is written in |
 | date | date | 1.0 | required | authored: when the release was made |
-| format | integer | 1.0 | required | the format version the rulebook's identity declares ([shown](fixture/bundle.json)) |
-| health |  | 1.0 | `null` | the seven health numbers of the release, computed by the engine from the rulebook, its proof grid and its history at the release; never typed, never edited, and never folded with signals (S29) ([shown](fixture/bundle.json)) |
+| format | integer | 1.0 | required | the format version the rulebook's identity declares |
+| health |  | 1.0 | `null` | the seven health numbers of the release, computed by the engine from the rulebook, its proof grid and its history at the release; never typed, never edited, and never folded with signals (S29) |
 | release_note | textOrEmpty | 1.0 | `""` | authored: what a person says about the release |
-| tested_set |  | 1.0 | `null` | as `document-bundle` `tested_set` ([shown](fixture/bundle.json)) |
-| version | semver | 1.0 | required | the version the changes draw from the previous release by the largest bump; a first release declares its own, and a version that is not the bump's is refused ([shown](fixture/bundle.json)) |
+| tested_set |  | 1.0 | `null` | the tested set the rulebook's identity holds, which the release fixes from the proposal of `prove`: `entity-tested-set` |
+| version | semver | 1.0 | required | the version the changes draw from the previous release by the largest bump; a first release declares its own, and a version that is not the bump's is refused |
 | withdrawn |  | 1.0 | `null` | nothing writes this yet: whether the release is withdrawn |
 
 ## entity-rendering-manifest
-
-Held by: [document-bundle](#document-bundle).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
@@ -481,33 +393,31 @@ Held by: [document-bundle](#document-bundle).
 
 ## entity-rule-map
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| rows | array | 1.0 | required | one row per rule that left or arrived, from the declared map and the two rulebooks ([shown](fixture/bundle.json)) |
-| rows[].arrived |  | 1.0 | `null` | the id that takes its place, none for a rule that only leaves ([shown](fixture/bundle.json)) |
-| rows[].left |  | 1.0 | `null` | the id left behind, none for a rule that only arrives ([shown](fixture/bundle.json)) |
-| rows[].mark | mark | 1.0 | required | how the row maps the rule ([shown](fixture/bundle.json)) |
-| rows[].reason |  | 1.0 | `null` | why, where the row gives a reason ([shown](fixture/bundle.json)) |
-| rulebook | text | 1.0 | required | the rulebook the map is toward ([shown](fixture/bundle.json)) |
+| rows | array | 1.0 | required | one row per rule that left or arrived, from the declared map and the two rulebooks; a release folder holds each map under `rulemap/` |
+| rows[].arrived |  | 1.0 | `null` | the id that takes its place, none for a rule that only leaves |
+| rows[].left |  | 1.0 | `null` | the id left behind, none for a rule that only arrives |
+| rows[].mark | mark | 1.0 | required | how the row maps the rule |
+| rows[].reason |  | 1.0 | `null` | why, where the row gives a reason |
+| rulebook | text | 1.0 | required | the rulebook the map is toward |
 
 ## entity-rule
 
-Holds: [entity-translation](#entity-translation). Held by: [document-bundle](#document-bundle).
+Holds: [entity-translation](#entity-translation).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | aliases | array | 1.0 | `[]` | authored: its earlier ids |
-| anchor | textOrEmpty | 1.0 | `""` | the anchor of the guide block the rule is read from; empty for a rule of a rules file ([shown](fixture/bundle.json)) |
-| bindings | array | 1.0 | `[]` | each binding of the rule as `tool/key`, in the order they stand on the rule ([shown](fixture/bundle.json)) |
+| anchor | textOrEmpty | 1.0 | `""` | the anchor of the guide block the rule is read from; empty for a rule of a rules file |
+| bindings | array | 1.0 | `[]` | each binding of the rule as `tool/key`, in the order they stand on the rule |
 | cons | array | 1.3 | `[]` | authored: what speaks against it |
 | exemptions | array | 1.0 | `[]` | authored: where it does not apply |
 | exemptions[].kind |  | 1.0 | `null` | authored: what kind of exemption |
 | exemptions[].path | pathOrEmpty | 1.0 | `""` | authored: the paths exempted |
 | exemptions[].reason | reason | 1.0 | required | authored: why |
 | id | id | 1.0 | required | authored: the rule's frozen id |
-| marks | array | 1.0 | `[]` | `trial` when the status is trial; `blocked` when a binding at rung 0 to 5 is in an open entry conflict; `unproven` when a binding that is neither at severity `off` nor blocked is not effective: its proof is not `pass`, or at rung 6 its pair is missing; `warns` when the rule is an active must, a binding of it is proven at rung 0 to 5 and none at severity `error` is. A retired or proposed rule has none ([shown](fixture/bundle.json)) |
+| marks | array | 1.0 | `[]` | `trial` when the status is trial; `blocked` when a binding at rung 0 to 5 is in an open entry conflict; `unproven` when a binding that is neither at severity `off` nor blocked is not effective: its proof is not `pass`, or at rung 6 its pair is missing; `warns` when the rule is an active must, a binding of it is proven at rung 0 to 5 and none at severity `error` is. A retired or proposed rule has none |
 | origin | origin | 1.0 | required | authored: authored, imported or migrated |
 | owner | textOrEmpty | 1.0 | `""` | authored: who answers for the rule |
 | pairs | array | 1.0 | `[]` | authored: the good and bad examples |
@@ -519,30 +429,28 @@ Holds: [entity-translation](#entity-translation). Held by: [document-bundle](#do
 | reasoning | textOrEmpty | 1.0 | `""` | authored: why the rule holds |
 | reasoning_decision |  | 1.2 | `null` | authored: the decision the reasoning names |
 | relations | array | 1.0 | `[]` | authored: how it relates to other rules |
-| relations[].kind | enum | 1.0 | required | from the rule's four lists: `relates` and `depends` read `see-also`, `conflicts` reads `conflicts-with`, `covers` reads `refines` ([shown](fixture/bundle.json)) |
-| relations[].rule | id | 1.0 | required | the id named in one of the rule's lists `relates`, `conflicts`, `depends` and `covers` ([shown](fixture/bundle.json)) |
+| relations[].kind | enum | 1.0 | required | from the rule's four lists: `relates` and `depends` read `see-also`, `conflicts` reads `conflicts-with`, `covers` reads `refines` |
+| relations[].rule | id | 1.0 | required | the id named in one of the rule's lists `relates`, `conflicts`, `depends` and `covers` |
 | replaced_by |  | 1.0 | `null` | authored: the rule that replaces it |
 | review_by |  | 1.0 | `null` | authored: when it is to be reviewed |
 | scope | object | 1.0 | `{}` | authored: where the rule applies |
 | scope.kinds | array | 1.0 | `[]` | authored: the kinds of code it applies to |
 | scope.parts | array | 1.0 | `[]` | authored: the parts it applies to |
-| scope.paths | array | 1.0 | `[]` | authored: path matchers, each matched from the project's root: a `*` and a `?` stop at a `/`, and `**/` is any number of folders, none included. So `*.go` holds only a Go file at the root and `**/*.go` one at any depth, `**/go.mod` a `go.mod` at the root or below, and a root file is named literally (`go.mod`): a matcher means the depth it writes. The gate refuses one that starts with `*` but not `**/` ([shown](fixture/bundle.json)) |
+| scope.paths | array | 1.0 | `[]` | authored: path matchers, each matched from the project's root: a `*` and a `?` stop at a `/`, and `**/` is any number of folders, none included. So `*.go` holds only a Go file at the root and `**/*.go` one at any depth, `**/go.mod` a `go.mod` at the root or below, and a root file is named literally (`go.mod`): a matcher means the depth it writes. The gate refuses one that starts with `*` but not `**/` |
 | sources | array | 1.0 | `[]` | authored: what it rests on |
-| standing | standing | 1.0 | required | from the status, the strength and the bindings, the first that holds: `retired` or `proposed` as the status says; `enforced`, a binding at rung 0 to 5 whose proof is `pass`, for an active must only one at severity `error`; `reviewed`, a binding at rung 6 whose pair exists; `advisory`, a may; else `planned`. A binding at severity `off` holds nothing, and one at rung 0 to 5 in an open entry conflict holds nothing either ([shown](fixture/bundle.json)) |
+| standing | standing | 1.0 | required | from the status, the strength and the bindings, the first that holds: `retired` or `proposed` as the status says; `enforced`, a binding at rung 0 to 5 whose proof is `pass`, for an active must only one at severity `error`; `reviewed`, a binding at rung 6 whose pair exists; `advisory`, a may; else `planned`. A binding at severity `off` holds nothing, and one at rung 0 to 5 in an open entry conflict holds nothing either |
 | statement | text | 1.0 | required | authored: the rule in one sentence |
 | status | status | 1.0 | required | authored: proposed, trial, active or retired |
 | strength | strength | 1.0 | required | authored: must, should or may |
 | translations | array | 1.0 | `[]` | nothing writes this yet: the rule's words in other languages |
-| trial_shipped | array | 1.1 | `[]` | the releases that shipped the rule on trial, none for a rule not on trial now: the previous bundle's list, and this release when an entry of the history left the rule on trial ([shown](fixture/bundle.json)) |
+| trial_shipped | array | 1.1 | `[]` | the releases that shipped the rule on trial, none for a rule not on trial now: the previous release's list, and this release when an entry of the history left the rule on trial |
 | zero_by |  | 1.0 | `null` | authored: when a planned rule is to be enforced |
 
 ## entity-rulebook
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| docs_profile |  | 2.1 | `null` | the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.yaml or of the `rulebook` table, absent when the rulebook sets none ([shown](fixture/bundle.json)) |
+| docs_profile |  | 2.1 | `null` | the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.yaml or of the `rulebook` table, absent when the rulebook sets none |
 | docs_url |  | 1.0 | `null` | authored: where its pages are published |
 | explorer_url |  | 1.0 | `null` | authored: where its owner hosts an explorer |
 | extends |  | 1.0 | `null` | authored: the parent rulebook an overlay builds on |
@@ -576,8 +484,6 @@ Held by: [document-bundle](#document-bundle).
 
 ## entity-source
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | attribution | textOrEmpty | 1.0 | `""` | authored: who to credit |
@@ -588,8 +494,6 @@ Held by: [document-bundle](#document-bundle).
 
 ## entity-structure
 
-Held by: [document-bundle](#document-bundle).
-
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | kinds | array | 1.0 | required | authored: the kinds of code a rule can apply to |
@@ -598,24 +502,24 @@ Held by: [document-bundle](#document-bundle).
 | kinds[].slug | slug | 1.0 | required | authored: a kind's id |
 | layers | array | 1.0 | required | authored: the layers parts are ordered in |
 | layers[].name | text | 1.0 | required | authored: its name |
-| layers[].order | integer | 1.0 | required | the layer's place in the order the structure gives them, from 1 ([shown](fixture/bundle.json)) |
+| layers[].order | integer | 1.0 | required | the layer's place in the order the structure gives them, from 1 |
 | layers[].slug | slug | 1.0 | required | authored: a layer's id |
 | parts | array | 1.0 | required | authored: the parts the rules are grouped in |
 | parts[].aliases | array | 1.0 | `[]` | authored: its other ids |
 | parts[].concerns | array | 1.0 | `[]` | authored: the concerns within it |
 | parts[].concerns[].name | text | 1.0 | required | authored: its name |
-| parts[].concerns[].order | integer | 1.0 | required | the concern's place in its part, from 1 ([shown](fixture/bundle.json)) |
+| parts[].concerns[].order | integer | 1.0 | required | the concern's place in its part, from 1 |
 | parts[].concerns[].slug | slug | 1.0 | required | authored: a concern's id |
-| parts[].guide | textOrEmpty | 1.0 | `""` | the text of the part's guide, empty where the part has none ([shown](fixture/bundle.json)) |
-| parts[].layer | slug | 1.0 | required | the layer the part stands under ([shown](fixture/bundle.json)) |
+| parts[].guide | textOrEmpty | 1.0 | `""` | the text of the part's guide, empty where the part has none |
+| parts[].layer | slug | 1.0 | required | the layer the part stands under |
 | parts[].name | text | 1.0 | required | authored: its name |
-| parts[].order | integer | 1.0 | required | the part's place in its layer, from 1 ([shown](fixture/bundle.json)) |
+| parts[].order | integer | 1.0 | required | the part's place in its layer, from 1 |
 | parts[].owners | array | 1.0 | `[]` | authored: who owns it |
 | parts[].slug | slug | 1.0 | required | authored: a part's id |
 
 ## entity-term
 
-Holds: [entity-translation](#entity-translation). Held by: [document-bundle](#document-bundle).
+Holds: [entity-translation](#entity-translation).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
@@ -627,23 +531,23 @@ Holds: [entity-translation](#entity-translation). Held by: [document-bundle](#do
 
 ## entity-tested-set
 
-Held by: [document-bundle](#document-bundle), [document-grid](#document-grid), [entity-release](#entity-release).
+Held by: [document-grid](#document-grid), [entity-release](#entity-release).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| adapters | array | 1.0 | `[]` | the adapters the proof ran with ([shown](fixture/bundle.json)) |
-| adapters[].adapter | text | 1.0 | required | the adapter ([shown](fixture/bundle.json)) |
-| adapters[].version | text | 1.0 | required | its version ([shown](fixture/bundle.json)) |
-| kits | array | 1.0 | `[]` | the kits the proof ran with ([shown](fixture/bundle.json)) |
-| kits[].kit | text | 1.0 | required | the kit ([shown](fixture/bundle.json)) |
-| kits[].version | text | 1.0 | required | its version ([shown](fixture/bundle.json)) |
-| minimum_engine | semver | 1.0 | required | the oldest engine the tested set names; the whole set is the rulebook identity's, which the release fixes from the proposal of `prove` ([shown](fixture/bundle.json)) |
-| plugins | array | 1.0 | `[]` | the plugins the proof ran with ([shown](fixture/bundle.json)) |
-| plugins[].plugin | text | 1.0 | required | the plugin ([shown](fixture/bundle.json)) |
-| plugins[].version | text | 1.0 | required | its version ([shown](fixture/bundle.json)) |
-| tools | array | 1.0 | required | the tools the rulebook was proven on ([shown](fixture/bundle.json)) |
-| tools[].tool | text | 1.0 | required | the tool ([shown](fixture/bundle.json)) |
-| tools[].version | text | 1.0 | required | its version ([shown](fixture/bundle.json)) |
+| adapters | array | 1.0 | `[]` | the adapters the proof ran with |
+| adapters[].adapter | text | 1.0 | required | the adapter |
+| adapters[].version | text | 1.0 | required | its version |
+| kits | array | 1.0 | `[]` | the kits the proof ran with |
+| kits[].kit | text | 1.0 | required | the kit |
+| kits[].version | text | 1.0 | required | its version |
+| minimum_engine | semver | 1.0 | required | the oldest engine the tested set names; the whole set is the rulebook identity's, which the release fixes from the proposal of `prove` |
+| plugins | array | 1.0 | `[]` | the plugins the proof ran with |
+| plugins[].plugin | text | 1.0 | required | the plugin |
+| plugins[].version | text | 1.0 | required | its version |
+| tools | array | 1.0 | required | the tools the rulebook was proven on |
+| tools[].tool | text | 1.0 | required | the tool |
+| tools[].version | text | 1.0 | required | its version |
 
 ## entity-translation
 
@@ -669,16 +573,3 @@ Held by: [entity-rule](#entity-rule), [entity-term](#entity-term).
 | tool | slug | 1.0 | required | nothing writes this yet: the tool |
 | tool_version | textOrEmpty | 2.1 | `""` | the version of the tool the preset was read with, as the run that wrote the list found it; a list of version 2 names it, one of version 1 names none. A link finding says the list is older than the newest tested version of the tool |
 | version | integer | 1.0 | required | nothing writes this yet: the version of the file's shape |
-
-## entity-waiver
-
-Held by: [document-report](#document-report).
-
-| Field | Type | Since | Default | Derivation |
-|---|---|---|---|---|
-| age_days | integer | 1.0 | required | nothing writes this yet: the days since it was made |
-| expires | date | 1.0 | required | nothing writes this yet: when it ends |
-| kind | enum | 1.0 | required | nothing writes this yet: whether it waives a path, a kind or the whole rule |
-| owner_present | boolean | 1.0 | required | nothing writes this yet: whether it still has an owner |
-| rule | id | 1.0 | required | nothing writes this yet: the rule waived |
-| slug | slug | 1.0 | required | nothing writes this yet: the waiver's id |

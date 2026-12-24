@@ -28,7 +28,7 @@ func TestOfIsThePinnedReleaseAndShippedTheRepositorysPresets(t *testing.T) {
 	}
 	held, name := book.Rulebook, "rulebook.yaml"
 	if book.Bundled {
-		held, name = os.DirFS(book.Dir), pinned.BundleFile
+		held, name = os.DirFS(book.Dir), "rulebook.json"
 	}
 	if _, err := fs.Stat(held, name); err != nil {
 		t.Fatalf("the pinned book holds no %s: %v", name, err)

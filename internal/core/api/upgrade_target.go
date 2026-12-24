@@ -58,16 +58,20 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 
 // unlocked is the stop of a project with no lock: that its pin names the
 // rulebook's source, which init replaces, when the release was not made with gragas release;
+// that it holds no rulebook.json, which init sets up on a newer one;
 // that the release is refused, when it is not the one pinned; and otherwise
 // noLock, which holds whatever the release is.
 func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, noLock error) error {
-	source, err := holdsSource(ctx, p, rs, l.Pin, l.PinPath, "")
+	why, err := holdsSource(ctx, p, rs, l.Pin, l.PinPath, "")
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
-	case source:
-		return notReadyUpgrade(toType(project.InitLine), "release %s of %s, which %s names, was not made with gragas release: %s, and %s then sets the project up on it",
-			l.Pin.Version, l.Pin.Rulebook, l.PinPath, release.MadeFirst, project.InitLine)
+	case why == release.NoTable:
+		return notReadyUpgrade(toType(project.InitLine), "release %s of %s, which %s names, %s: %s sets the project up on a newer one",
+			l.Pin.Version, l.Pin.Rulebook, l.PinPath, why, project.InitLine)
+	case why != "":
+		return notReadyUpgrade(toType(project.InitLine), "release %s of %s, which %s names, %s: %s, and %s then sets the project up on it",
+			l.Pin.Version, l.Pin.Rulebook, l.PinPath, why, release.MadeFirst, project.InitLine)
 	case RefusedRelease(err):
 		return refusedOver(err, advise(holdHint(sourceOf(l.Pin, l.PinPath))), "%v", err)
 	}
@@ -165,6 +169,9 @@ func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer stri
 		return err
 	}
 	if err := r.givenHeld(t.version, r.lock.Fingerprint, r.lockFile); err != nil {
+		return err
+	}
+	if err := r.yesAtLock(t.version); err != nil {
 		return err
 	}
 	return &upToDate{said: func(say func(string) string) string {

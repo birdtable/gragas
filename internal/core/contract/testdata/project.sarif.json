@@ -1265,12 +1265,14 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it"
+              "fix": "mend it",
+              "notice": true
             }
           },
           "ruleId": "gragas.project.27"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -1286,6 +1288,7 @@
           "ruleId": "gragas.project.27"
         },
         {
+          "level": "note",
           "message": {
             "text": "a finding with no file"
           },
@@ -1485,7 +1488,7 @@
             {
               "id": "gragas.project.10",
               "shortDescription": {
-                "text": "A waiver's suppression text does not carry its id"
+                "text": "A waiver's suppression text does not carry its id, or a new ignore comment on a must rule cites no open waiver's id"
               }
             },
             {

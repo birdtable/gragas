@@ -2,7 +2,6 @@ package coreapi_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -20,38 +19,19 @@ import (
 // database.sql.1 is held by review alone.
 func pickerBundle(t *testing.T) string {
 	t.Helper()
-	var doc map[string]any
-	if err := json.Unmarshal([]byte(standIn(t)), &doc); err != nil {
-		t.Fatal(err)
+	book := standInBook(t)
+	book.Structure.Layers = []model.Layer{
+		{Slug: "base", Name: "Base", Parts: []model.Part{{Slug: "std", Name: "Standard"}}},
+		{Slug: "stack", Name: "Stack", Parts: []model.Part{{Slug: "web", Name: "Web"}, {Slug: "database", Name: "Database"}}},
 	}
-	doc["structure"] = map[string]any{
-		"kinds": []any{},
-		"layers": []any{
-			map[string]any{"slug": "base", "name": "Base", "order": 1},
-			map[string]any{"slug": "stack", "name": "Stack", "order": 2},
-		},
-		"parts": []any{
-			map[string]any{"slug": "std", "name": "Standard", "layer": "base", "order": 1},
-			map[string]any{"slug": "web", "name": "Web", "layer": "stack", "order": 2},
-			map[string]any{"slug": "database", "name": "Database", "layer": "stack", "order": 3},
-		},
+	held := func(id model.RuleID, b model.Binding) model.Rule {
+		return model.Rule{ID: id, Statement: "A rule.", Strength: model.Must, Status: model.Active, Origin: model.Authored, Bindings: []model.Binding{b}}
 	}
-	rules, _ := doc["rules"].([]any)
-	for _, id := range []string{"web.forms.1", "database.sql.1"} {
-		rules = append(rules, map[string]any{"id": id, "statement": "A rule.", "strength": "must", "status": "active", "standing": "planned", "origin": "authored"})
-	}
-	doc["rules"] = rules
-	bindings, _ := doc["bindings"].([]any)
-	bindings = append(bindings,
-		map[string]any{"rule": "web.forms.1", "tool": "golangci-lint", "key": "forms", "target_type": "source", "value": true, "severity": "error", "rung": 1, "run_point": "commit"},
-		map[string]any{"rule": "database.sql.1", "tool": "review", "key": "Is the migration reversible?", "target_type": "prose", "severity": "warning", "rung": 6, "run_point": "review"},
+	book.Rules = append(book.Rules,
+		held("web.forms.1", model.Binding{Tool: "golangci-lint", Key: "forms", Target: model.TargetSource, Value: true, Severity: "error", Rung: 1, RunPoint: "commit"}),
+		held("database.sql.1", model.Binding{Tool: "review", Key: "Is the migration reversible?", Target: model.TargetProse, Severity: "warning", Rung: 6, RunPoint: "review"}),
 	)
-	doc["bindings"] = bindings
-	out, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(out)
+	return bookText(t, book)
 }
 
 // TestTheReleaseGivesThePickerItsLayersAndTheSummaryItsCounts: init reads the

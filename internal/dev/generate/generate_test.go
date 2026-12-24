@@ -361,7 +361,7 @@ func TestTheExportsFileNamesEachDeclarationAndEachConsumersReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(made[generate.ExportsFile])
-	for _, want := range []string{`"name": "Finding"`, `"name": "ReportDocument"`, `"name": "explorerReads"`} {
+	for _, want := range []string{`"name": "Finding"`, `"name": "ChangelogDocument"`, `"name": "explorerReads"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s lacks %s", generate.ExportsFile, want)
 		}

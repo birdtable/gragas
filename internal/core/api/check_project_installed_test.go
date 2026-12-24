@@ -156,6 +156,75 @@ func TestCheckHoldsEachInstalledFileToTheLock(t *testing.T) {
 	}
 }
 
+// TestCheckNamesTheRuleOfAChangedInstalledAndPlacedFile: an edited installed
+// file is under the rule bound to installed, and a placed file that is gone
+// under the one bound to placed. The rule's name takes nothing from the
+// finding: it is red where the binding is off or lowered, and where the rule
+// is waived. No row says either rule was not checked.
+//
+// Planted: ruleByDigest left out of the check, one key for both, a finding
+// dropped for a binding that is off or a waiver, or the two keys left among
+// unjudgedKeys'.
+func TestCheckNamesTheRuleOfAChangedInstalledAndPlacedFile(t *testing.T) {
+	t.Parallel()
+	const preset = installedAt + "/presets/lint-a/a.json"
+	const placed = ".gragas/presets/lint-a/b.json"
+	for name, c := range map[string]struct {
+		severity string
+		waived   bool
+	}{
+		"as written": {severity: "error"},
+		"off":        {severity: "off"},
+		"lowered":    {severity: "warn"},
+		"waived":     {severity: "error", waived: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := below(installedAt, installedFiles("1.0.0"))
+			files[preset] = "{\"k\":\"off\"}\n"
+			w, l, a := installedWorld(t, true, files)
+			book := releaseBook(testedAt("0.1.0"), "k")
+			book["package.json"] = installedFiles("1.0.0")["package.json"]
+			bound := func(id, key string) string {
+				severity := "severity: \"" + c.severity + "\""
+				// an entry that is off says why
+				if c.severity == "off" {
+					severity += ", reason: the project's own build"
+				}
+				return strings.Replace(rule(id, "active", "gragas", key), "severity: error", severity, 1)
+			}
+			book["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"),
+				bound("go.errors.2", "installed"), bound("go.errors.3", "placed"))
+			w.Seed(string(w.book), book)
+			l.Records.Lock.Tools = []model.LockFile{{Path: placed, Digest: digest.Prefixed([]byte("{}\n"))}}
+			if c.waived {
+				for _, id := range []string{"go.errors.2", "go.errors.3"} {
+					l.Records.Waivers.Waivers = append(l.Records.Waivers.Waivers, model.Waiver{ID: "w-" + id, Rule: id, Path: "."})
+				}
+			}
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rules := map[string]model.RuleID{}
+			for _, f := range ofKind(got, model.GateInstalledFileDiffers) {
+				rules[f.File] = f.Rule
+			}
+			if want := map[string]model.RuleID{preset: "go.errors.2", placed: "go.errors.3"}; !maps.Equal(rules, want) {
+				t.Errorf("rules by file = %v, want %v; findings = %+v", rules, want, got.Findings)
+			}
+			if !failsOn(got, []model.GateKind{model.GateInstalledFileDiffers}) {
+				t.Errorf("the finding must fail the check")
+			}
+			for _, row := range got.NotChecked {
+				if strings.Contains(row.Msg, "no check below a pin judges") {
+					t.Errorf("a row says a judged rule was not checked: %s", row.Msg)
+				}
+			}
+		})
+	}
+}
+
 // TestCheckSaysThatNoBuildIsInstalled: a project with a lock and no installed
 // build, before its install or with no plugin that locates one as a Go
 // project's, has one finding that says so and no file's; it is no reason to end
@@ -361,5 +430,47 @@ func TestACheckFailsOnAnEditedInstalledFile(t *testing.T) {
 				t.Errorf("the check fails on an installed file: %t, want %t; findings %+v", !edited, edited, got.Findings)
 			}
 		})
+	}
+}
+
+// TestCheckSaysTheInstalledAndPlacedKeysAreNotJudgedWithNoLock: with no lock of
+// a release nothing holds an installed or a placed file, so a rule bound to
+// either key has its row, with no lock and under a folder pin, and the row ends
+// nothing.
+// Risk: a rule nobody judges, and check silent about it.
+func TestCheckSaysTheInstalledAndPlacedKeysAreNotJudgedWithNoLock(t *testing.T) {
+	t.Parallel()
+	for name, unlock := range map[string]func(*project.Loaded){
+		"no lock":    func(l *project.Loaded) { l.Records.Lock = nil },
+		"folder pin": func(l *project.Loaded) { l.Pin.Version, l.Records.Lock = "", nil },
+	} {
+		for _, key := range []string{"installed", "placed"} {
+			t.Run(name+", "+key, func(t *testing.T) {
+				t.Parallel()
+				w, l, a := installedWorld(t, true, below(installedAt, installedFiles("1.0.0")))
+				book := releaseBook(testedAt("0.1.0"), "k")
+				book["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.2", "active", "gragas", key))
+				w.Seed(string(w.book), book)
+				unlock(&l)
+				got, err := checkIn(t, w, l, a)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// the same run where no rule binds the key: the row ends nothing
+				book["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"))
+				w.Seed(string(w.book), book)
+				without, err := checkIn(t, w, l, a)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if endsRun(got) != endsRun(without) {
+					t.Errorf("the row moves the ending: %+v, without the rule %+v", got.Findings, without.Findings)
+				}
+				want := "go.errors.2 binds the " + key + " key, and the project has no lock of a release"
+				if !slices.ContainsFunc(got.NotChecked, func(r model.NotChecked) bool { return strings.Contains(r.Msg, want) }) {
+					t.Errorf("no row says %q: %+v", want, got.NotChecked)
+				}
+			})
+		}
 	}
 }

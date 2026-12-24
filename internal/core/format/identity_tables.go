@@ -107,6 +107,10 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 				continue
 			}
 			flag[name], ok = c.(bool)
+			// left out, the key is true
+			if c == nil && name == "presets_in_tree" {
+				flag[name], ok = true, true
+			}
 		}
 		if !ok {
 			return none, fmt.Errorf("%w: rulebook has %T in %s", ErrBadTables, c, want[i])

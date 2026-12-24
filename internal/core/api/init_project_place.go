@@ -29,7 +29,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, err
 	}
 	book := releaseBook(got)
-	if digestIn(own, projectPinPath) == "" || f.replaced != nil {
+	if digestIn(own, projectPinPath) == "" || f.replaced != nil || f.moved != nil {
 		if err := f.unknownNames(book); err != nil {
 			return nil, model.Plan{}, err
 		}
@@ -50,9 +50,14 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
+	f.gone = f.goneTools(book)
 	targets, pl, err := projectPlan(f, got.held, made, placed, lock)
 	if err != nil {
 		return nil, model.Plan{}, err
+	}
+	// a move writes over the lock it read; every other plan makes one
+	if f.moved != nil {
+		targets[slices.IndexFunc(targets, isLock)].Before = digestIn(own, projectLockPath)
 	}
 	if digestIn(own, projectPinPath) == "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
@@ -74,7 +79,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, placedSection(placed)
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections())
 		targets = placed.Targets
 	}
 	for _, write := range ownWrites() {
@@ -129,3 +134,5 @@ func placedSection(placed project.Placing) []model.Section {
 	}
 	return []model.Section{{Title: "files the release places", Lines: placed.Lines}}
 }
+
+func isLock(t model.Target) bool { return t.Path == projectLockPath }

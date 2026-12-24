@@ -27,23 +27,23 @@ func (c standinCopy) Read(p string) ([]byte, error) {
 	return nil, fs.ErrNotExist
 }
 
-// withStandinCopy is a with a stand-in copy of the three packagings: a page
-// and one script for two of them, the standalone page with its empty blocks of
-// rows and report, and the element's one script.
+// withStandinCopy hands back a holding a stand-in for each of the three
+// packagings: a lone script for the element, a script with its page for the two
+// others, and in the standalone page the empty tag that takes the rows.
 func withStandinCopy(a port.Assets, version string) standinCopy {
 	c := standinCopy{Assets: a, files: map[string]string{}}
 	var packagings []string
 	var tree strings.Builder
 	type made struct{ path, data string }
 	page := func(html string) []made { return []made{{"explorer.js", "1;\n"}, {"index.html", html}} }
+	slot := "<script type=\"application/json\" data-file=\"" + coreapi.RowsFile + "\"></script>\n"
 	for _, p := range []struct {
 		name  string
 		files []made
 	}{
 		{"element", []made{{"gragas-element.js", "2;\n"}}},
 		{"embed", page("<p>frame</p>\n")},
-		{"standalone", page(`<p>one</p><script type="application/json" data-file="rows.json"></script>` +
-			`<script type="application/json" data-file="report.json"></script>` + "\n")},
+		{"standalone", page("<p>one</p>" + slot)},
 	} {
 		var files []string
 		for _, f := range p.files {

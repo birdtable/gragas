@@ -16,7 +16,6 @@ import (
 func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]contract.Kind{
-		"bundle.json": contract.Bundle, "report-clean.json": contract.Report, "report-weakened.json": contract.Report,
 		"changelog.json": contract.Changelog, "sarif.json": contract.SARIF, "plan.json": contract.Plan, "proposal.json": contract.Proposal,
 		"grid.json": contract.Grid, "rendering-manifest.json": contract.RenderingManifest,
 	} {
