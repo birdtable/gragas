@@ -25,6 +25,7 @@ func backslashPath(t *testing.T) string {
 
 // TestTheConfigNamesPlainFiles: a config names files below the project's
 // folder that are neither git's nor gragas's, each once, up to 128 a list. Risk: a plugin reads a path outside its own.
+// The two lists of 129 are the bound, one over (boundary: maxConfigNames).
 func TestTheConfigNamesPlainFiles(t *testing.T) {
 	t.Parallel()
 	with := func(c plugin.ToolConfig) plugin.Tool {

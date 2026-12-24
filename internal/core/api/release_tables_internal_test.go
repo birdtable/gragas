@@ -20,7 +20,7 @@ import (
 // Risk: a release names a source that others cannot fetch.
 func TestNoPathOfAParentOrAnImportIsInTheRelease(t *testing.T) {
 	t.Parallel()
-	const parent, imported, address = "/Users/someone/parent.git", "../imported.git", "https://example.com/web.git"
+	const parent, imported, address = "/work/someone/parent.git", "../imported.git", "https://example.com/web.git"
 	w := porttest.NewWorld(t)
 	root := w.Seed("/rb", map[string]string{"rulebook.json": `{"contract":3,"name":"house","version":"1.0.0","rule_file_dimensions":["language"],"language":"en","kind":"organisation",` +
 		`"statement_words":0,"reasoning_words":0,"contribution":"closed","checker_second_reviewer":false,"decision_required":false,` +
