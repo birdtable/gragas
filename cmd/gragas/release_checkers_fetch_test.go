@@ -31,7 +31,7 @@ func TestAProjectTakesAReleaseWhoseChecksAgreeWithItsTable(t *testing.T) {
 		"another folder":         {folder: "loops", says: "holds no folder of it"},
 		"no digest":              {old: stated + ",", says: "and its files have"},
 		"another digest":         {old: `"digest":"sha256:`, now: `"digest":"sha256:0`, says: "and its files have"},
-		"a publisher of 2 words": {old: "@oak", now: "oak tree", says: "a publisher's name is"},
+		"a publisher of 2 words": {old: `"publisher":"me"`, now: `"publisher":"oak tree"`, says: "a publisher's name is"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -66,7 +66,8 @@ func TestAProjectTakesAReleaseWhoseChecksAgreeWithItsTable(t *testing.T) {
 func releaseWithACheck(t *testing.T) (folder, version string) {
 	t.Helper()
 	dir, run := lineBook(t)
-	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"@oak","licence":"MIT"}`+"\n")
+	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"me","licence":"MIT","tests":"testdata"}`+"\n")
+	checkedBy(t, dir, "no-loops")
 	built, out := t.TempDir(), t.TempDir()
 	if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func initOnRelease(t *testing.T, versions, version string) (string, int, string)
 	}
 	try := func(hash string) (int, string) {
 		return ranOver(t.Context(), t, cfg, dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), "init", "--kind", "project", "--rulebook", "my-rules", "--from", filepath.ToSlash(versions),
-			"--version", version, "--content-hash", hash, "--parts", "base", "--apply")
+			"--version", version, "--content-hash", hash, "--parts", "base", "--publisher", "me", "--apply")
 	}
 	// a folder states no fingerprint: the refusal of a wrong one names the folder's
 	wrong := "t2:" + strings.Repeat("0", 64)

@@ -11,11 +11,9 @@ import (
 func TestAQuerysRowsShowNoLoginInAnAddress(t *testing.T) {
 	t.Parallel()
 	dir, run := queryProject(t)
-	writeFiles(t, dir, map[string]string{
-		"book/saved_queries.jsonl": `{"description":"see https://someone:kumquat@host.example/r or ssh://git@host.example/r","name":"ids","sql":"SELECT rule_id FROM rules"}` + "\n",
-	})
+	edit(t, dir, "book/rules.jsonl", `"statement":"Say why."`, `"statement":"see https://someone:kumquat@host.example/r or ssh://git@host.example/r"`)
 	for _, args := range [][]string{nil, {"--json"}} {
-		code, said := run("book", append([]string{"query", "SELECT description FROM saved_queries"}, args...)...)
+		code, said := run("book", append([]string{"query", "SELECT statement FROM rules WHERE rule_id = 'go.a.1'"}, args...)...)
 		if code != 0 || strings.Contains(said, "quat") || !strings.Contains(said, "see (not shown: it may hold a login) or ssh://git@host.example/r") {
 			t.Errorf("%q: exit %d, want the row with no login\n%s", args, code, said)
 		}

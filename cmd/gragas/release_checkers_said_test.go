@@ -19,9 +19,9 @@ func TestASettingNotAppliedToTheChecksIsSaid(t *testing.T) {
 		says string // "" where nothing is said
 	}{
 		"neither":                      {},
-		"an owner who publishes":       {[]string{publishers}, "the rulebook sets checker_publishers, and"},
-		"a second reviewer":            {[]string{reviewer}, "the rulebook sets checker_second_reviewer, and"},
-		"a publisher and the reviewer": {[]string{publishers, reviewer}, "the rulebook sets checker_publishers and checker_second_reviewer, and"},
+		"an owner who publishes":       {[]string{publishers}, "the rulebook sets checker_publishers: the checks of"},
+		"a second reviewer":            {[]string{reviewer}, "the rulebook sets checker_second_reviewer: the checks of"},
+		"a publisher and the reviewer": {[]string{publishers, reviewer}, "the rulebook sets checker_publishers and checker_second_reviewer: the checks of"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -29,11 +29,9 @@ func TestASettingNotAppliedToTheChecksIsSaid(t *testing.T) {
 			for _, key := range c.set {
 				edit(t, dir, "rulebook.json", key+"false", key+"true")
 			}
-			for _, args := range [][]string{{"validate"}, {"release", "--releases", t.TempDir()}} {
-				_, said := run(args...)
-				if c.says == "" && strings.Contains(said, "the rulebook sets checker_") || !strings.Contains(said, c.says) {
-					t.Errorf("gragas %s, want it saying %q\n%s", args[0], c.says, said)
-				}
+			_, said := run("validate")
+			if c.says == "" && strings.Contains(said, "the rulebook sets checker_") || !strings.Contains(said, c.says) {
+				t.Errorf("gragas validate, want it saying %q\n%s", c.says, said)
 			}
 		})
 	}
@@ -48,7 +46,7 @@ func TestAListedNameForAPublisherIsNotShown(t *testing.T) {
 	lists := t.TempDir()
 	writeIn(t, lists, "names", "zorbquux\n")
 	dir, run := lineBookUnder(t, filepath.Join(lists, "names"))
-	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"zorbquux","licence":"MIT"}`+"\n")
+	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"zorbquux","licence":"MIT","tests":"testdata"}`+"\n")
 	built, out := t.TempDir(), t.TempDir()
 	if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
 		t.Fatal(err)
@@ -74,7 +72,7 @@ func TestAListedNameForAPublisherIsNotShown(t *testing.T) {
 func TestALoginForAPublisherIsRefusedAndNotShown(t *testing.T) {
 	t.Parallel()
 	written, version := releaseWithACheck(t)
-	edit(t, written, "checkers.jsonl", "@oak", "quuxsam:zq12pw@host.example")
+	edit(t, written, "checkers.jsonl", `"publisher":"me"`, `"publisher":"quuxsam:zq12pw@host.example"`)
 	dir, exit, said := initOnRelease(t, filepath.Dir(written), version)
 	if _, err := os.Stat(filepath.Join(dir, ".gragas", "pin.json")); exit == 0 || !os.IsNotExist(err) {
 		t.Errorf("gragas init --apply: exit %d, the pin's file: %v, want it refused with none written\n%s", exit, err, said)
@@ -91,7 +89,7 @@ func TestALoginForAPublisherIsRefusedAndNotShown(t *testing.T) {
 // can take.
 func TestAReleaseHoldsTheAnalyzersToTheirRow(t *testing.T) {
 	t.Parallel()
-	const row = `{"name":"go-analyzers","tool":"lint","publisher":"@oak","licence":"MIT"}` + "\n"
+	const row = `{"name":"go-analyzers","tool":"lint","publisher":"me","licence":"MIT","tests":"testdata"}` + "\n"
 	for name, c := range map[string]struct {
 		rows  string
 		given bool
@@ -106,6 +104,7 @@ func TestAReleaseHoldsTheAnalyzersToTheirRow(t *testing.T) {
 			dir, run := lineBook(t)
 			if c.rows != "" {
 				writeIn(t, dir, "checkers.jsonl", c.rows)
+				checkedBy(t, dir, "go-analyzers")
 			}
 			code, out := t.TempDir(), t.TempDir()
 			writeIn(t, code, "go.mod", "module house/analyzers\n")

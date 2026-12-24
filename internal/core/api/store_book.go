@@ -99,11 +99,14 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		file, line := placeOf(n)
 		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: n.Msg, File: file, Line: line})
 	}
-	code, err := tableCode(p, root, l, composed)
+	code, written, err := tableCode(p, root, l, composed)
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	for _, f := range append(tableRows(dir, l.Checkers), checkerNames(names, l, code)...) {
+	// the rows declare the code; a declaration file left there is still held to the names list
+	scanned := code
+	scanned.Files = written
+	for _, f := range append(tableRows(dir, l.Checkers), checkerNames(names, l, scanned)...) {
 		r.add(f)
 	}
 	var held []model.Finding

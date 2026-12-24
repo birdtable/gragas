@@ -30,7 +30,7 @@ const (
 func TestAReleaseWritesTheDigestOfEachCheckItLists(t *testing.T) {
 	t.Parallel()
 	want := `"digest":"` + noLoopsDigest + `"`
-	const row = `{"name":"no-loops","tool":"lint","publisher":"@oak","licence":"MIT"}` + "\n"
+	const row = `{"name":"no-loops","tool":"lint","publisher":"me","licence":"MIT","tests":"testdata"}` + "\n"
 	for name, c := range map[string]struct {
 		rows  string
 		given bool
@@ -40,7 +40,7 @@ func TestAReleaseWritesTheDigestOfEachCheckItLists(t *testing.T) {
 		"with a digest by hand":   {rows: strings.Replace(row, `}`, `,"digest":"sha256:00"}`, 1), given: true},
 		"listed and not given":    {rows: row, says: "no --checkers folder is given"},
 		"given and not listed":    {given: true, says: "which no row of checkers.jsonl names"},
-		"a publisher of 2 words":  {rows: strings.Replace(row, "@oak", "oak tree", 1), given: true, says: "a publisher's name is"},
+		"a publisher of 2 words":  {rows: strings.Replace(row, `"me"`, `"oak tree"`, 1), given: true, says: "a publisher's name is"},
 		"no checks in any manner": {},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -48,6 +48,7 @@ func TestAReleaseWritesTheDigestOfEachCheckItLists(t *testing.T) {
 			dir, run := lineBook(t)
 			if c.rows != "" {
 				writeIn(t, dir, "checkers.jsonl", c.rows)
+				checkedBy(t, dir, "no-loops")
 			}
 			built, out := t.TempDir(), t.TempDir()
 			if c.given {
@@ -78,11 +79,27 @@ func TestAReleaseWritesTheDigestOfEachCheckItLists(t *testing.T) {
 				return
 			}
 			got := readIn(t, filepath.Join(out, folders[0].Name()), "checkers.jsonl")
-			if strings.Count(got, `"digest"`) != 1 || !strings.Contains(got, want) || !strings.Contains(got, `"publisher":"@oak"`) {
+			if strings.Count(got, `"digest"`) != 1 || !strings.Contains(got, want) || !strings.Contains(got, `"publisher":"me"`) {
 				t.Errorf("the released checkers.jsonl:\n%swant the row with %s", got, want)
 			}
 		})
 	}
+}
+
+// checkedBy lets the owner me publish checker code in the rulebook at dir, and
+// commits a test below the folder of each check named, as a release asks of a
+// row.
+func checkedBy(t *testing.T, dir string, names ...string) {
+	t.Helper()
+	edit(t, dir, "rulebook.json", `"checker_publishers": false`, `"checker_publishers": true`)
+	for _, name := range names {
+		if err := os.MkdirAll(filepath.Join(dir, "checkers", name, "testdata"), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		writeIn(t, dir, "checkers/"+name+"/testdata/case.txt", "a case\n")
+	}
+	configtest.MustGit(t, dir, nil, "add", "checkers")
+	configtest.MustGit(t, dir, nil, "commit", "-qm", "tests")
 }
 
 // lineBook is a new rulebook my-rules with one rule in its own rule file, and

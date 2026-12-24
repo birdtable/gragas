@@ -17,10 +17,11 @@ import (
 
 // tableCode is checkerCode for the rulebook l, kept in tables: its
 // declarations are the rows of its table, and no file of checkers/ is one.
-func tableCode(p port.Ports, root model.Root, l format.Loaded, composed format.Composed) (link.CheckerCode, error) {
-	in, err := checkerCode(p, root, l.Dir, l.Book, composed)
-	in.Files, in.Table, in.Rows = nil, release.CheckerTable, l.Checkers
-	return in, err
+func tableCode(p port.Ports, root model.Root, l format.Loaded, composed format.Composed) (code link.CheckerCode, written []model.File, err error) {
+	code, err = checkerCode(p, root, l.Dir, l.Book, composed)
+	written = code.Files
+	code.Files, code.Table, code.Rows = nil, release.CheckerTable, l.Checkers
+	return code, written, err
 }
 
 // tableRows is the finding, if any, about the words of rows, the table of

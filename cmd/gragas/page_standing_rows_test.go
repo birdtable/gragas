@@ -228,6 +228,7 @@ func workingNames(t *testing.T, w port.Ports, root model.Root, dir string) {
 	const checker = "format: 3\nname: kept\ntool: golangci-lint\npublisher: alex\ntests: testdata\nlicence: Apache-2.0\n"
 	writeIn(t, dir, declared, checker)
 	writeIn(t, dir, "checkers/kept/testdata/case.txt", "one case\n")
+	writeIn(t, dir, "checkers.jsonl", `{"name":"kept","tool":"golangci-lint","publisher":"alex","licence":"Apache-2.0","tests":"testdata"}`+"\n")
 	rows := func() (string, error) {
 		out, err := coreapi.RulebookPageRows(t.Context(), w, root, jsonschema.Embedded(w.Assets, contractSchemas), list, "v1.2.3")
 		return string(out), err

@@ -34,6 +34,8 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 	t.Parallel()
 	zeros := "t2:" + strings.Repeat("0", 64)
 	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
+	unplaced := shippedPlugins(t, []string{"standin@1.0.0"}, false)
+	delete(unplaced, "presets/standin/standin.conf")
 	for name, c := range map[string]struct {
 		args       []string
 		tree       map[string]string
@@ -41,6 +43,7 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 		word       model.Word
 		code       int
 		says, next string
+		unsaid     string
 	}{
 		"another hash given": {
 			args: []string{"--content-hash", zeros},
@@ -79,6 +82,17 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 			args: []string{"--tools", "standin"},
 			tree: shippedPlugins(t, []string{"standin@1.0.0", "standin@1.1.0"}, false),
 			word: model.Refused, code: exit.Refused, says: "two versions of the plugin of standin",
+			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
+		},
+		"a preset the release does not list": {
+			tree: unplaced,
+			word: model.Refused, code: exit.Refused, says: "standin.conf", unsaid: "--config",
+			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
+		},
+		"a preset the release does not list, its tool named": {
+			args: []string{"--tools", "standin"},
+			tree: unplaced,
+			word: model.Refused, code: exit.Refused, says: "standin.conf", unsaid: "--config",
 			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
 		},
 		"a fetch that broke": {
@@ -120,6 +134,9 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 				said := j.told() + sayOf(j) + out.String()
 				if code != c.code || !strings.Contains(said, c.says) || j.has(pinPath) {
 					t.Fatalf("exit %d, want %d, %q said and no pin\n%s", code, c.code, c.says, said)
+				}
+				if c.unsaid != "" && strings.Contains(said, c.unsaid) {
+					t.Errorf("a line of the refused release's tool is said:\n%s", said)
 				}
 				if !asJSON {
 					if j.sc.closing() != c.word || !strings.Contains(said, c.next) {
