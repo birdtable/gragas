@@ -80,7 +80,7 @@ func TestTheLockedToolsAreTheReleasesOwn(t *testing.T) {
 	if got := lockedTools(of("rulebook.json")); got != nil {
 		t.Errorf("a release with no plugin locks %v, want not known", got)
 	}
-	got := lockedTools(of("plugins/vale/1.0.0/manifest.json", "presets/eslint/x.json"))
+	got := lockedTools(of("plugins/vale/1.0.0/plugin.json", "presets/eslint/x.json"))
 	if len(got) != 1 || !got["vale"] {
 		t.Errorf("lockedTools = %v, want vale alone", got)
 	}
