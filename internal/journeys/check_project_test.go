@@ -60,7 +60,16 @@ func holdTiers(t *testing.T, dir, task string) {
 	t.Helper()
 	clean := filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "tiers", "clean")
 	write(t, dir, "Taskfile.yml", read(t, clean, "Taskfile.yml")+"  "+task+": {cmds: [echo]}\n")
-	put(t, dir, map[string]string{"hooks/pre-push": read(t, clean, "hooks/pre-push")})
+	put(t, dir, map[string]string{"hooks/pre-push": heldHook(t)})
+}
+
+// heldHook is the pre-push hook of the tier contract's clean project with the
+// set -e a check asks of a tracked script; without it each check lists a
+// missing line that is none of the test's.
+func heldHook(t *testing.T) string {
+	t.Helper()
+	text := read(t, filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "tiers", "clean"), "hooks/pre-push")
+	return strings.Replace(text, "\n", "\nset -e\n", 1)
 }
 
 // projectRepoOf is projectRepo with the book and the pin given.
