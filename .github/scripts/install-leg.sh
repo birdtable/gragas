@@ -305,5 +305,6 @@ bad() { echo "$1"; red=1; }
 [ "$code" -eq 0 ] || bad "gragas check ended $code ($word), not green"
 [ "$off" -eq 1 ] || bad "with govet off, gragas check ended $off, not 1 (findings)"
 # The screen may break the finding's line at a space, so the output is joined first.
-printf '%s\n' "$out" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -q 'go\.general\.1 (golangci-lint govet)' || bad "with govet off, gragas check names no go.general.1 (golangci-lint govet)"
+screen=$(printf '%s\n' "$out" | tr -d '\r' | tr '\n' ' ' | tr -s ' ')
+grep -q 'go\.general\.1 (golangci-lint govet)' <<<"$screen" || bad "with govet off, gragas check names no go.general.1 (golangci-lint govet)"
 [ "$red" -eq 0 ] || exit 1
