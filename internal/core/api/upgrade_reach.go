@@ -4,7 +4,7 @@ import "github.com/birdtable/gragas/internal/core/release"
 
 // cacheReach is the way out where the releases cache's copy cannot be read. It
 // names no path: the cache's holds a login name.
-const cacheReach = "make the releases cache readable " + againLine
+const cacheReach = "make the releases cache readable and run gragas upgrade again"
 
 func (r upgradeRead) reach() string {
 	return "make " + release.Shown(r.said.say(r.l.Pin.Source)) + " readable from here " + againLine
