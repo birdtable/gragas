@@ -3,7 +3,6 @@ $ gragas contract validate nokind.json
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  report
   changelog
   sarif
   plan
