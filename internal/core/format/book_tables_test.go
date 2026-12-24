@@ -511,7 +511,7 @@ func TestARulebookTableThatSaysItsPresetsAreNotInTheTreeIsReadSo(t *testing.T) {
 	}
 }
 
-// TestAnAddressWithAPortIsReadFromTheTables:a parent and an import whose address
+// TestAnAddressWithAPortIsReadFromTheTables: a parent and an import whose address
 // has a port, after a name or an IPv6 address, are read as they are. Risk: a colon
 // alone is read as a login's.
 func TestAnAddressWithAPortIsReadFromTheTables(t *testing.T) {
