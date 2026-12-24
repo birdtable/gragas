@@ -22,6 +22,10 @@ const goldenUpdateFile = ".github/workflows/golden-update.yml"
 // goldenSetupScript is golden-update.yml's prepare: the host and the tools, before go test -update.
 const goldenSetupScript = ".github/scripts/golden-setup.sh"
 
+// goldenSetupHistory is the fetch the script holds: the checkout has depth 1, and the tests that read the
+// merge base with origin's main are red without the history and that branch.
+const goldenSetupHistory = `git fetch --unshallow --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" +refs/heads/main:refs/remotes/origin/main`
+
 // goldenUpdatePushes is a command that pushes or reaches the remote, as a word of a script: at a line's start or after
 // a space, a shell operator, a backtick or a path's /, so a message such as "through a link" is not gh.
 var goldenUpdatePushes = regexp.MustCompile(`(?m)(?:^|[\s;&|(/` + "`" + `])(git\s+(?:push|remote|config)|gh)(?:[\s;&|)` + "`" + `]|$)`)
@@ -99,6 +103,9 @@ func TestTheGoldenUpdateWorkflowPushesNothing(t *testing.T) {
 		{"it runs -update itself", last, last + "go test ./... -update\n"},
 		{"it reads a secret", last, last + "echo \"${{ secrets.GITHUB_TOKEN }}\"\n"},
 		{"an error goes on", "set -euo pipefail\n", "set -u\n"},
+		{"no history", goldenSetupHistory + "\n", ""},
+		{"the history stays shallow", "--unshallow ", ""},
+		{"origin's main is not brought", " +refs/heads/main:refs/remotes/origin/main", ""},
 	} {
 		planted := strings.Replace(setup, plant.old, plant.new, 1)
 		if planted == setup {
@@ -182,12 +189,15 @@ func goldenUpdateProblems(text string) []string {
 	return out
 }
 
-// goldenSetupProblems is what is wrong with golden-setup.sh: it stops at its first error, and it pushes
-// nothing, runs no gh, reads no secret and passes no -update.
+// goldenSetupProblems is what is wrong with golden-setup.sh: it stops at its first error, fetches the
+// history and origin's main, and it pushes nothing, runs no gh, reads no secret and passes no -update.
 func goldenSetupProblems(script string) []string {
 	var out []string
 	if !strings.Contains(script, "\nset -euo pipefail\n") {
 		out = append(out, "golden-setup.sh does not stop at its first error: set -euo pipefail")
+	}
+	if !strings.Contains(script, "\n"+goldenSetupHistory+"\n") {
+		out = append(out, "golden-setup.sh does not fetch the history and origin's main: "+goldenSetupHistory)
 	}
 	for _, m := range goldenUpdatePushes.FindAllStringSubmatch(script, -1) {
 		out = append(out, "golden-setup.sh runs "+m[1])

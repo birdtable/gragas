@@ -10,7 +10,8 @@
 # (or ./...) and a pattern that is empty or more than one line, before any checkout; it resolves
 # refs/heads/<branch> on this repository alone as exactly one commit and checks out that commit,
 # never the input's text, so no dispatch runs a fork's commit or a tag's. Before the tests it runs
-# .github/scripts/golden-setup.sh, the host the test job's ubuntu leg gives the tests and the tools.
+# .github/scripts/golden-setup.sh: the history and origin's main, which the checkout of depth 1 has
+# not, the host the test job's ubuntu leg gives the tests, and the tools.
 # What each step does and every setting: birdtable/ci docs/go-golden-update.md
 name: golden-update
 
