@@ -161,7 +161,7 @@ func stalePresets(ctx context.Context, p port.Ports, root model.Root, rep BookRe
 	}
 	var out []link.StalePreset
 	for _, f := range r.Files {
-		if f.State == PresetDiffers || f.State == PresetUnwanted {
+		if f.State == PresetDiffers {
 			out = append(out, link.StalePreset{Tool: f.Tool, Path: f.Path, First: r.firsts[f.Path](rep.names.Mask), Unwanted: f.State == PresetUnwanted})
 		}
 	}
