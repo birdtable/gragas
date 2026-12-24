@@ -253,6 +253,7 @@ jobs:
         with:
           persist-credentials: false
       - name: gragas from its release archive, its sum checked
+        working-directory: ${{ runner.temp }}
         env:
           VERSION: <the version the project uses>
         run: |
