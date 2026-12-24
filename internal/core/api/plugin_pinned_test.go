@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -47,7 +46,7 @@ func pinnedPlugins(t *testing.T, rows []model.LockPlugin, edit func(map[string]s
 // what reads the releases cache.
 func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, edit func(map[string]string)) (*porttest.World, *coreapi.PinnedBundles, project.Loaded, coreapi.Releases) {
 	t.Helper()
-	w, l, a := releasePin(t, func(*mc.BundleDocument) {}, ships)
+	w, l, a := releasePinFrom(t, bookFrom, func(*model.Book) {}, ships)
 	doc, err := w.Ports().Tree.Read(l.Rulebook, format.RulebookFile)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +60,7 @@ func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, 
 	}
 	files := map[string]string{
 		".git": "gitdir: elsewhere\n", ".gragas/lock.json": string(lock), "sub/a.txt": "a\n",
-		".gragas/pin.json": `{"content_hash":"` + l.Pin.ContentHash + `","format":1,"rulebook":"example","source":"` + parentSource + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
+		".gragas/pin.json": `{"content_hash":"` + l.Pin.ContentHash + `","format":1,"rulebook":"example","source":"` + l.Pin.Source + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
 	}
 	if edit != nil {
 		edit(files)

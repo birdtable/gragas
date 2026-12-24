@@ -7,7 +7,6 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -16,7 +15,7 @@ import (
 // no pin.
 func shippedRelease(t *testing.T, more map[string]string) (*porttest.World, model.Pin, coreapi.Releases) {
 	t.Helper()
-	w, l, a := releasePin(t, func(*mc.BundleDocument) {}, more)
+	w, l, a := releasePin(t, func(*model.Book) {}, more)
 	return w, model.Pin{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Pin.ContentHash}, a.Releases
 }
 
