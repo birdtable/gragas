@@ -12,6 +12,8 @@ $ gragas --help
     gragas rule new                                        add a draft rule
     gragas rule retire <id>                                retire a rule and
   keep its id
+    gragas bind <id> <tool> <entry> ...                    plan the binding
+    gragas bind <id> <tool> <entry> ... --apply            write it
     gragas coverage                                        list it
     gragas coverage --json                                 as one JSON document
     gragas tools                                           list them
@@ -94,6 +96,8 @@ $ gragas --help
 
   COMMANDS
 
+    bind <id> <tool> <entry> [--flags]    Bind a rule to the tool entry that
+                                          holds it
     cache [command]                       List or clear what gragas keeps in its
                                           cache
     check [--flags]                       Check a project against its rules, or

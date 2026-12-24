@@ -7,8 +7,8 @@ import (
 )
 
 // TestTheRefusedFlagGoldens: what check says of a run point it does not know,
-// and init of places with nothing else to set up, in a folder that holds no
-// project. Neither writes anything.
+// and init of places from a file that is not there, in a pinned project.
+// Neither writes anything.
 //
 // Risk: one of the two flags changes or goes and no golden shows it.
 func TestTheRefusedFlagGoldens(t *testing.T) {
@@ -17,12 +17,12 @@ func TestTheRefusedFlagGoldens(t *testing.T) {
 		"check-run-point-refused-80": {"check", "--run-point", "never"},
 		"init-places-refused-80":     {"init", "--places", "the old code"},
 	} {
-		env := ruleEnv(t)
+		dir, env := builtProject(t)
 		env["COLUMNS"] = "80"
-		r := run(t, t.TempDir(), env, line...)
+		r := run(t, dir, env, line...)
 		if r.code == 0 {
 			t.Errorf("%v was not refused\n%s%s", line, r.stdout, r.stderr)
 		}
-		uitest.Golden(t, name, transcript(line, r))
+		uitest.Golden(t, name, runMasked(transcript(line, r)))
 	}
 }

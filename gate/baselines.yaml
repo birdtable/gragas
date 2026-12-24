@@ -15,7 +15,7 @@ shared_allowances: 15
 # with its reason in the list. A test holds the count to the list and the list
 # to the declared types; review holds the ruling and the reason for a rise, since
 # no test reads the merge base or asks for one.
-api_types: 123
+api_types: 124
 
 # The caps with no boundary test yet (gate/caps-owed.txt): the count only falls,
 # and a test holds it to the list.

@@ -1,0 +1,8 @@
+$ gragas bind base.general.1 ruff E1 --rung 1 --run-point commit --bad bad.py --good good.py
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    there is no rulebook of tables here
+    run it in the rulebook's repository, or give its folder with -C
+--- stderr

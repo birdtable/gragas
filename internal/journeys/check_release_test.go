@@ -38,6 +38,11 @@ func judgedAlone(t *testing.T, s builtSource) {
 	t.Helper()
 	const rules, grid = "core/base/rules", "proof/grid.json"
 	kept := []string{"task", "review"}
+	// sqlfluff keeps its row and loses its bindings, so its preset is no
+	// longer one the rulebook writes by hand: a release refuses that.
+	const catalog = "tools.jsonl"
+	write(t, s.book, catalog, replaced(t, read(t, s.book, catalog),
+		`"hand_written_presets":true,"tool_id":"sqlfluff"`, `"hand_written_presets":false,"tool_id":"sqlfluff"`, 1))
 	bound := regexp.MustCompile(`"tool":"([^"]*)"`)
 	files, err := os.ReadDir(filepath.Join(s.book, filepath.FromSlash(rules)))
 	if err != nil {

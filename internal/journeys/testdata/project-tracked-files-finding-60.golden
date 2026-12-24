@@ -1,8 +1,8 @@
-$ gragas check --fail-on tracked-files
+$ gragas check
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-Findings
+Findings that end the check
 kind           about      what is wrong, and the fix
 tracked-files  notes.lnk  go.errors.2 (gragas link): is a
                           tracked symbolic link, which Git
@@ -16,9 +16,8 @@ Not checked
   config was judged
   task: a member's timeout holds only from go-task 3.53.1;
   this check cannot see the go-task version
-  task: whether a CI job runs "task landing" before a change
-  is on main: .github/workflows/ci.yml cannot be read as a
-  mapping
+  the merge base is HEAD: nothing was compared with it
 
-  findings   1 finding, 0 exempt, 3 not checked
+  findings   1 finding, 0 exempt, 3 not checked, 0 not
+  judged
 --- stderr

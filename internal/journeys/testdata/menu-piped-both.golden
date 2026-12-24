@@ -10,6 +10,8 @@ $ gragas
     gragas validate --json                                 as one JSON document
     gragas rule new                                        add a draft rule
     gragas rule retire <id>                                retire a rule and keep its id
+    gragas bind <id> <tool> <entry> ...                    plan the binding
+    gragas bind <id> <tool> <entry> ... --apply            write it
     gragas prove                                           show the cases that would run and the file
     gragas prove --show                                    print the last proof grid, running nothing
     gragas release --releases <path>                       show the plan
@@ -80,6 +82,7 @@ $ gragas
   COMMANDS  
             
     baseline <id> [--flags]               Record today's findings so only new ones fail
+    bind <id> <tool> <entry> [--flags]    Bind a rule to the tool entry that holds it
     cache [command]                       List or clear what gragas keeps in its cache
     check [--flags]                       Check a project against its rules, or a rulebook against its gate
     contract [command]                    Check documents, read fields, write a fixture

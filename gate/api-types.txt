@@ -10,6 +10,10 @@ BindAsk
 BookReport
 BundleAsk
 BundleWords
+# CIWords: the words gragas looks for in a project's own files, loaded by a
+# caller and handed to Readers; its field is unexported, so no type of the
+# project layer is carried out of the operations.
+CIWords
 CacheAsk
 CacheKind
 CacheKindRow
