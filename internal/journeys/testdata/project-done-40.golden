@@ -2,63 +2,10 @@ $ gragas check
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-Findings that end the check
-about           what is wrong, and the
-                fix
-Taskfile.yml:2  gates.command.1 (task
-                pre-commit): no task
-                pre-commit Fix: mend
-                what this names, or
-                write an exception for
-                the rule with its end
-                day in
-                gate/exemptions.yaml
-Taskfile.yml:2  gates.command.1 (task
-                pre-push): no task
-                pre-push Fix: mend what
-                this names, or write an
-                exception for the rule
-                with its end day in
-                gate/exemptions.yaml
-Taskfile.yml:2  gates.command.1 (task
-                full): no task full Fix:
-                mend what this names, or
-                write an exception for
-                the rule with its end
-                day in
-                gate/exemptions.yaml
-Taskfile.yml:2  gates.command.1 (task
-                release): no task
-                release Fix: mend what
-                this names, or write an
-                exception for the rule
-                with its end day in
-                gate/exemptions.yaml
-Taskfile.yml:2  gates.command.1 (task
-                land landing): no task
-                landing: the land job,
-                which runs pre-push then
-                full on the merged tree
-                before main Fix: mend
-                what this names, or
-                write an exception for
-                the rule with its end
-                day in
-                gate/exemptions.yaml
-hooks/pre-push  gates.hooks.1 (task
-                pre-push hook): there is
-                no pre-push hook file
-                (hooks/pre-push,
-                .githooks/pre-push,
-                .husky/pre-push) Fix:
-                mend what this names, or
-                write an exception for
-                the rule with its end
-                day in
-                gate/exemptions.yaml
-1 column not shown: kind
-
 Not checked
+  task: a member's timeout holds only
+  from go-task 3.53.1; this check cannot
+  see the go-task version
   systems: none declared in
   .gragas/systems, so one build and one
   lint member are asked for
@@ -86,6 +33,6 @@ Not checked
   approved plugin of it says how it is
   run
 
-  findings   6 findings, 0 exempt, 7 not
+  done       0 findings, 0 exempt, 8 not
   checked, 0 not judged
 --- stderr

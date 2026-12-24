@@ -3,37 +3,41 @@ $ gragas check
 gragas  v1.2.3 (abc1234) go<version>
 
 Findings that end the check
-kind           about               what is wrong, and the fix
-tier-contract  Taskfile.yml:2      gates.command.1 (task pre-commit): no task
-                                   pre-commit Fix: mend what this names, or
-                                   write an exception for the rule with its end
-                                   day in gate/exemptions.yaml
-tier-contract  Taskfile.yml:2      gates.command.1 (task pre-push): no task
-                                   pre-push Fix: mend what this names, or write
-                                   an exception for the rule with its end day in
-                                   gate/exemptions.yaml
-tier-contract  Taskfile.yml:2      gates.command.1 (task full): no task full
-                                   Fix: mend what this names, or write an
-                                   exception for the rule with its end day in
-                                   gate/exemptions.yaml
-tier-contract  Taskfile.yml:2      gates.command.1 (task release): no task
-                                   release Fix: mend what this names, or write
-                                   an exception for the rule with its end day in
-                                   gate/exemptions.yaml
-tier-contract  Taskfile.yml:2      gates.command.1 (task land landing): no task
-                                   landing: the land job, which runs pre-push
-                                   then full on the merged tree before main Fix:
-                                   mend what this names, or write an exception
-                                   for the rule with its end day in
-                                   gate/exemptions.yaml
-tier-contract  .githooks/pre-push  gates.hooks.1 (task pre-push hook): the hook
-                                   .githooks/pre-push is there and cannot be
-                                   read inside the repository (read
-                                   .githooks/pre-push: it is a folder, not a
-                                   file), so what it calls is not checked Fix:
-                                   mend what this names, or write an exception
-                                   for the rule with its end day in
-                                   gate/exemptions.yaml
+kind            about               what is wrong, and the fix
+tier-contract   Taskfile.yml:2      gates.command.1 (task pre-commit): no task
+                                    pre-commit Fix: mend what this names, or
+                                    write an exception for the rule with its end
+                                    day in gate/exemptions.yaml
+tier-contract   Taskfile.yml:2      gates.command.1 (task pre-push): no task
+                                    pre-push Fix: mend what this names, or write
+                                    an exception for the rule with its end day
+                                    in gate/exemptions.yaml
+tier-contract   Taskfile.yml:2      gates.command.1 (task full): no task full
+                                    Fix: mend what this names, or write an
+                                    exception for the rule with its end day in
+                                    gate/exemptions.yaml
+tier-contract   Taskfile.yml:2      gates.command.1 (task release): no task
+                                    release Fix: mend what this names, or write
+                                    an exception for the rule with its end day
+                                    in gate/exemptions.yaml
+tier-contract   Taskfile.yml:2      gates.command.1 (task land landing): no task
+                                    landing: the land job, which runs pre-push
+                                    then full on the merged tree before main
+                                    Fix: mend what this names, or write an
+                                    exception for the rule with its end day in
+                                    gate/exemptions.yaml
+tier-contract   .githooks/pre-push  gates.hooks.1 (task pre-push hook): the hook
+                                    .githooks/pre-push is there and cannot be
+                                    read inside the repository (read
+                                    .githooks/pre-push: it is a folder, not a
+                                    file), so what it calls is not checked Fix:
+                                    mend what this names, or write an exception
+                                    for the rule with its end day in
+                                    gate/exemptions.yaml
+wiring-missing  the CI line         the line "gragas check" is missing: not run
+                                    by .github/workflows/ci.yml Fix: add to one
+                                    step of your CI, after the install: gragas
+                                    check
 
 Not checked
   systems: none declared in .gragas/systems, so one build and one lint member
@@ -50,10 +54,8 @@ Not checked
   GRAGAS_BASE_REF to a ref this clone has
   whether the line of the pre-push hook is there is not known:
   .githooks/pre-push is not a regular file
-  whether the line "gragas check" is run is not known: .github/workflows/ci.yml
-  cannot be read as a mapping
   whether CI runs task, which holds go.errors.1, was not checked: no approved
   plugin of it says how it is run
 
-  findings   6 findings, 0 exempt, 9 not checked, 0 not judged
+  findings   7 findings, 0 exempt, 8 not checked, 0 not judged
 --- stderr
