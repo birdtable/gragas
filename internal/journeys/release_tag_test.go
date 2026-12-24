@@ -125,7 +125,7 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r := run(t, book, env, "release", "--releases", out, "--checkers", t.TempDir(), "--package", filepath.Join(dir, "owner", "rulebook.pkg"), "--apply")
+	r := run(t, book, env, "release", "--releases", out, "--checkers", builtCheckers(t), "--package", filepath.Join(dir, "owner", "rulebook.pkg"), "--apply")
 	ends(t, "release --apply", r, 0, "done")
 	written, err := os.ReadDir(out)
 	if err != nil || len(written) != 1 {

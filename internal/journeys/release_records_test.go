@@ -26,7 +26,7 @@ func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 	// the rulebook in rulebook/, its built checkers in checkers/ at the top
 	files := map[string]string{}
 	for name, body := range withOwnerCheckers(releasable(t)) {
-		if !strings.HasPrefix(name, "checkers/go-analyzers/") && !strings.HasPrefix(name, "checkers/sample/") {
+		if !strings.HasPrefix(name, "checkers/go-analyzers/") && !strings.HasPrefix(name, "checkers/sample/") && !strings.HasPrefix(name, "checkers/wrapcheck-plugin/") {
 			name = "rulebook/" + name
 		}
 		files[name] = body
@@ -35,6 +35,7 @@ func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 	put(t, filepath.Join(dir, "owner"), map[string]string{
 		"rulebook.pkg":              "the owner's package\n",
 		"checkers/sample/main.wasm": "a checker's compiled output\n",
+		"checkers/" + ownBuilt:      "a checker's compiled output\n",
 		"analyzers/analyzers.wasm":  "the Go analyzers' compiled output\n",
 	})
 	releases := filepath.Join(dir, "releases")

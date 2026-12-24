@@ -1,0 +1,1 @@
+{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"Apache-2.0","tests":"testdata"}

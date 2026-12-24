@@ -1,6 +1,6 @@
 {
   "checker_proof": "sandboxed",
-  "checker_second_reviewer": true,
+  "checker_second_reviewer": false,
   "contract": 3,
   "contribution": "proposals",
   "decision_required": true,

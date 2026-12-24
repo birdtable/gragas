@@ -64,6 +64,9 @@ owner inputs
   checkers/sample/ from
   <repo>/owner/checkers/sample
   at t2:<sum>
+  checkers/wrapcheck-plugin/ from
+  <repo>/owner/checkers/wrapcheck-plugin
+  at t2:<sum>
   checkers/go-analyzers/ from
   <repo>/owner/analyzers
   at t2:<sum>
