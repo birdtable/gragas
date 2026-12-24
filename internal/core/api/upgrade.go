@@ -69,6 +69,8 @@ type upgrading struct {
 	in      project.UpgradeInput
 	code    codeYes
 	plugins *pluginsYes
+	// onCI says the line CI approves the lock's plugins with, where it changes.
+	onCI    []model.Section
 	targets []model.Target
 	// agents is what the plan says of the harnesses' files, and folders where
 	// those are written.
@@ -126,7 +128,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 			pl.Inputs = u.inputs
 			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
 			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
-			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections())
+			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.onCI)
 			return pl, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },

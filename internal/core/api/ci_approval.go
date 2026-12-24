@@ -1,0 +1,177 @@
+package coreapi
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pluginbundle"
+)
+
+// lockApproval is the command that approves every plugin a project's lock
+// names.
+const lockApproval = "gragas plugin approve --from-lock"
+
+// ciApproval is the line with which a project's CI approves the plugins of its
+// lock, whose rows are rows: the approval of the lock, with the one digest over
+// them typed in it. Init's plan, upgrade's plan and check all say this one. It
+// is "" for a lock that names no plugin, and words where say hides a part of a
+// plugin's name or version, since a digest over a hidden name is not said.
+func ciApproval(rows []model.LockPlugin, say func(string) string) (way wayOn, sum model.Digest, err error) {
+	if len(rows) == 0 {
+		return wayOn{}, "", nil
+	}
+	if sum, err = pluginbundle.RowsDigest(rows); err != nil {
+		return wayOn{}, "", fmt.Errorf("the digest over the lock's plugins: %w", err)
+	}
+	if slices.ContainsFunc(rows, func(r model.LockPlugin) bool { return hidesWord(r.Name, say) || hidesWord(r.Version, say) }) {
+		return advise("the line " + lockApproval + " ends on, run where the names of the lock's plugins may be said"), sum, nil
+	}
+	return toType(lockApproval + " --digest " + string(sum) + " --apply"), sum, nil
+}
+
+// ciSections say the line a project's CI approves its plugins with, where a plan
+// writes a lock whose plugins, now, are others than those of the lock before,
+// was. There is none where they are the same, since the line stays.
+func ciSections(was, now []model.LockPlugin, say func(string) string) ([]model.Section, error) {
+	_, before, err := ciApproval(was, asIs)
+	if err != nil {
+		before = "" // rows that can't be counted are none the new ones agree with
+	}
+	way, sum, err := ciApproval(now, asIs)
+	if err != nil {
+		return nil, err
+	}
+	if sum == before {
+		return nil, nil
+	}
+	shown, _, err := ciApproval(now, say)
+	if err != nil {
+		return nil, err
+	}
+	const title = "the plugins on CI"
+	lines := func(way wayOn) []string {
+		if way.hint == "" {
+			return []string{"the lock names no plugin now: take the line with " + lockApproval + " out of your CI"}
+		}
+		return []string{"one step of your CI before gragas check, in place of each older line that approves this project's plugins: " + way.hint}
+	}
+	return []model.Section{{Title: title, Lines: lines(way), Shown: &model.Section{Title: title, Lines: lines(shown)}}}, nil
+}
+
+// ciApprovals are the lines that approve a lock's plugins in the CI files that
+// were read: whether one holds the digest looked for, the files with one that
+// holds another, and those with one whose digest can't be read.
+type ciApprovals struct {
+	here            bool
+	other, unread   []string
+	read, notOpened []string
+}
+
+// ciApprovalChecks adds to out what the project's CI files say of the approval
+// of its lock's plugins. They are the files the tier table looks for the line of
+// gragas check in, read for this line alone. A line with another digest than the
+// lock's plugins give now, and none with that one, is one wiring-missing finding
+// that names each such file, with the line to type. A line whose digest can't be
+// read, a file that can't be, and files with no such line are a row, since what
+// CI approves is then not known.
+func ciApprovalChecks(repo fs.FS, l project.Loaded, t TierTable, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	places := t.table.Wired[string(model.WiringCI)]
+	lock := l.Records.Lock
+	if lock == nil || len(lock.Plugins) == 0 || len(places) == 0 {
+		return out
+	}
+	way, sum, err := ciApproval(lock.Plugins, mask)
+	if err != nil {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the approval of the plugins on CI was not checked: " + err.Error()})
+		return out
+	}
+	seen := readCIApprovals(repo, l.Folder, places, sum)
+	why := ""
+	switch {
+	case seen.here:
+		return out
+	case len(seen.other) > 0:
+		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, "plugin approval on CI", seen.other[0], 0,
+			"the line that approves the plugins has the digest of others than the lock names now: in "+strings.Join(seen.other, ", "),
+			"for this project's lock, the line is: "+way.hint))
+		return out
+	case len(seen.unread) > 0:
+		why = "no digest can be read on the line in " + strings.Join(seen.unread, ", ")
+	case len(seen.notOpened) > 0:
+		why = strings.Join(seen.notOpened, "; ")
+	case len(seen.read) > 0:
+		why = "no line with " + lockApproval + " was seen in " + strings.Join(seen.read, ", ")
+	default:
+		return out // no CI file is there, which the line of gragas check says
+	}
+	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI approves the plugins the lock names is not known: " + why + "; the line is: " + way.hint})
+	return out
+}
+
+// readCIApprovals reads the files of places for the lines that approve a lock's
+// plugins, and holds each to sum.
+func readCIApprovals(repo fs.FS, folder string, places []string, sum model.Digest) ciApprovals {
+	var seen ciApprovals
+	files, unread := wiredFiles(repo, folder, places)
+	seen.notOpened = unread
+	for _, file := range files {
+		text, err := readCapped(repo, file)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, file):
+			continue
+		case errors.Is(err, errPastCap):
+			seen.notOpened = append(seen.notOpened, file+" is larger than the read cap")
+			continue
+		case err != nil:
+			seen.notOpened = append(seen.notOpened, err.Error())
+			continue
+		}
+		seen.read = append(seen.read, file)
+		for _, got := range approvalDigests(text) {
+			switch got {
+			case sum:
+				seen.here = true
+			case "":
+				seen.unread = append(seen.unread, file)
+			default:
+				seen.other = append(seen.other, file)
+			}
+		}
+	}
+	seen.other, seen.unread = slices.Compact(seen.other), slices.Compact(seen.unread)
+	return seen
+}
+
+// approvalDigests are the digests of the lines of text that approve a lock's
+// plugins, "" for one with none that can be read. A line that ends on a
+// backslash goes on in the next, and a comment is no line.
+func approvalDigests(text string) []model.Digest {
+	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\\\n", " ")
+	var out []model.Digest
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "#") || !strings.Contains(line, "plugin approve") || !strings.Contains(line, "--from-lock") {
+			continue
+		}
+		_, after, _ := strings.Cut(line, "--digest")
+		out = append(out, digestFirst(strings.TrimLeft(after, "= \t\"'")))
+	}
+	return out
+}
+
+// digestFirst is the digest text begins with, "" where it begins with none.
+func digestFirst(text string) model.Digest {
+	const word, size = "sha256:", 64
+	hex, ok := strings.CutPrefix(text, word)
+	if !ok || len(hex) < size {
+		return ""
+	}
+	if strings.Trim(hex[:size], "0123456789abcdef") != "" || len(hex) > size && strings.ContainsAny(hex[size:size+1], "0123456789abcdefABCDEF") {
+		return ""
+	}
+	return model.Digest(word + hex[:size])
+}

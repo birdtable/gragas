@@ -48,7 +48,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, err
 	}
 	lock := heldLock(o.tree, o.root)
+	was := lock.Plugins
 	lock.Plugins = lockedPlugins(shipped, lock)
+	onCI, err := ciSections(was, lock.Plugins, o.say)
+	if err != nil {
+		return nil, model.Plan{}, err
+	}
 	locked := lock.Tools
 	brings := o.release
 	if err := brings.ask(ctx, shipped, harnessRelease{rulebook: f.Rulebook, source: f.Source, version: f.Version, hash: got.held.Hash}); err != nil {
@@ -80,7 +85,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
-	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections())
+	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections(), onCI)
 	pl.Sections = append(pl.Sections, summarySection(f, book))
 	if len(book.Vocabulary.Places) > 0 {
 		places, err := placesSection(book, nil, f.pin().Places, nil, o.say)

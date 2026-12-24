@@ -184,6 +184,10 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		next.Plugins, next.Written = w.agents.plugins, w.agents.written
 	}
 	next.Plugins = lockedPlugins(w.shipped, next)
+	var err error
+	if u.onCI, err = ciSections(w.r.lock.Plugins, next.Plugins, w.r.say); err != nil {
+		return upgrading{}, fmt.Errorf("upgrade: %w", err)
+	}
 	data, err := project.WriteLockRecord(next)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
