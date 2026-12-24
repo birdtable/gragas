@@ -1,11 +1,13 @@
 package journeys
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-proc/sandbox"
 )
 
 // standinAdded puts the standin plugin, which says its config is standin.conf,
@@ -56,6 +58,19 @@ func TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset(t *testing.T) {
 	t.Parallel()
 	dir, env := builtProject(t, standinBound)
 	standinAdded(t, dir, env)
+	// check reads a config by its plugin only behind the network block, which
+	// the settings turn on and a host may not give.
+	settings := env["GRAGAS_CONFIG"]
+	before := read(t, filepath.Dir(settings), filepath.Base(settings))
+	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\n"))
+	block, err := sandbox.Check(sandbox.Folders{}, "")
+	if err != nil && !errors.Is(err, sandbox.ErrNoBlock) {
+		t.Fatalf("sandbox.Check: %v, want a block or ErrNoBlock", err)
+	}
+	if err != nil || !block.Network {
+		ends(t, "with no block", run(t, dir, env, "check"), 4, "standin rules were not checked")
+		return
+	}
 	for _, c := range []struct {
 		name, config string
 		code         int
