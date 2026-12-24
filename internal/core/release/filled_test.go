@@ -25,7 +25,7 @@ type fills struct {
 func (f *fills) at(hash string) string { return cache + "/filled/" + strings.TrimPrefix(hash, "t2:") }
 
 func (f *fills) Filled(_ context.Context, hash string) (model.Root, error) {
-	if _, ok := f.w.File(model.Root(f.at(hash)), "bundle.json"); !ok {
+	if _, ok := f.w.File(model.Root(f.at(hash)), release.RulebookTable); !ok {
 		return "", port.ErrNotFetched
 	}
 	return model.Root(f.at(hash)), nil
