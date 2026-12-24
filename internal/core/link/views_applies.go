@@ -8,7 +8,7 @@ import (
 
 // The views that answer which rules apply. They decide nothing: rule_answers
 // holds what project.Scope.Applies, which check asks, said of each rule in
-// each package, and file_exceptions the files such a rule does not judge. A
+// each package, and rule_globs and glob_files the files such a rule judges. A
 // rule is in the views only when rules_in_force holds it; the proposed_ views
 // give the proposed rules in the same way, apart. tag_closure is what a tag
 // implies.
@@ -44,6 +44,8 @@ FROM rule_answers a JOIN ` + from + ` r USING (rule_id) LEFT JOIN rule_scopes s 
 WHERE a.verdict = 'applies'`},
 		{Name: prefix + "file_rules", Query: `SELECT f.path, p.rule_id, p.scope_id
 FROM files f JOIN ` + prefix + `package_rules p USING (package_id)
-WHERE NOT EXISTS (SELECT 1 FROM file_exceptions x WHERE x.path = f.path AND x.rule_id = p.rule_id)`},
+WHERE (NOT EXISTS (SELECT 1 FROM rule_globs g WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption)
+    OR EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (glob) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption AND m.path = f.path))
+  AND NOT EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (glob) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND g.is_exemption AND m.path = f.path)`},
 	}
 }

@@ -1,7 +1,9 @@
 package project
 
 import (
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -24,18 +26,26 @@ type AnswerRow struct {
 	Reason  string `json:"reason,omitempty"`
 }
 
-// A FileExceptionRow is a row of file_exceptions: a file a rule that applies to
-// its package does not judge.
-type FileExceptionRow struct {
-	Path    string `json:"path"`
-	Rule    string `json:"rule_id"`
-	Verdict string `json:"verdict"`
+// An AnswerGlobRow is a row of rule_globs: a glob of files that a rule which
+// applies to a package holds in, or that an exemption takes away there.
+type AnswerGlobRow struct {
+	Package   int64  `json:"package_id"`
+	Rule      string `json:"rule_id"`
+	Glob      string `json:"glob"`
+	Exemption bool   `json:"is_exemption"`
+}
+
+// A GlobFileRow is a row of glob_files: a file a glob of rule_globs reaches.
+type GlobFileRow struct {
+	Glob string `json:"glob"`
+	Path string `json:"path"`
 }
 
 // Answered is rows with the answer of each rule in each package, whose parts
-// and kinds are those of its package_tags rows, and the files each answer
-// leaves out. folder is the project's, from the repository's root, which the
-// globs count from.
+// and kinds are those of its package_tags rows, and the globs of files each
+// answer turns on. Each glob is matched once against every file, from the
+// repository's root, under which folder is the project's, so no row is per
+// rule and file.
 func Answered(rules []model.Rule, folder string, rows Rows, match Glob) Rows {
 	scopes := map[int64]*Scope{}
 	for _, p := range rows.Packages {
@@ -52,10 +62,7 @@ func Answered(rules []model.Rule, folder string, rows Rows, match Glob) Rows {
 			s.Parts = append(s.Parts, t.Tag)
 		}
 	}
-	files := map[int64][]string{}
-	for _, f := range rows.Files {
-		files[f.Package] = append(files[f.Package], f.Path)
-	}
+	globs := map[string]bool{}
 	for _, p := range rows.Packages {
 		for _, r := range rules {
 			a := scopes[p.ID].Applies(r)
@@ -71,17 +78,27 @@ func Answered(rules []model.Rule, folder string, rows Rows, match Glob) Rows {
 				continue
 			}
 			rows.Answers = append(rows.Answers, row)
-			if a.Verdict != InScope || len(a.Files) == 0 && len(a.Except) == 0 {
+			if a.Verdict != InScope {
 				continue
 			}
-			for _, f := range files[p.ID] {
-				switch a.File(path.Join(folder, f), match) {
-				case Exempt:
-					rows.Exceptions = append(rows.Exceptions, FileExceptionRow{Path: f, Rule: row.Rule, Verdict: AnswerExempt})
-				case OutOfScope:
-					rows.Exceptions = append(rows.Exceptions, FileExceptionRow{Path: f, Rule: row.Rule, Verdict: AnswerOutOfScope})
-				case InScope, Undecided:
+			add := func(named []string, exemption bool) {
+				for _, g := range slices.Compact(slices.Sorted(slices.Values(named))) {
+					globs[g] = true
+					rows.Globs = append(rows.Globs, AnswerGlobRow{Package: p.ID, Rule: row.Rule, Glob: g, Exemption: exemption})
 				}
+			}
+			add(a.Files, false)
+			var except []string
+			for _, e := range a.Except {
+				except = append(except, e.Paths...)
+			}
+			add(except, true)
+		}
+	}
+	for _, g := range slices.Sorted(maps.Keys(globs)) {
+		for _, f := range rows.Files {
+			if reaches([]string{g}, path.Join(folder, f.Path), match) {
+				rows.GlobFiles = append(rows.GlobFiles, GlobFileRow{Glob: g, Path: f.Path})
 			}
 		}
 	}

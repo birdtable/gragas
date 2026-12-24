@@ -144,7 +144,8 @@ type Rows struct {
 	FileTags    []FileTagRow
 	PackageTags []PackageTagRow
 	Answers     []AnswerRow
-	Exceptions  []FileExceptionRow
+	Globs       []AnswerGlobRow
+	GlobFiles   []GlobFileRow
 }
 
 // A PackageRow is a row of packages. Its number is the database's, which

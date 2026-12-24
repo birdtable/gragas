@@ -240,7 +240,8 @@ func factFiles(rows project.Rows) ([]model.StoreFile, error) {
 		add("file_tags", anyRows(rows.FileTags)),
 		add("package_tags", anyRows(rows.PackageTags)),
 		add("rule_answers", anyRows(rows.Answers)),
-		add("file_exceptions", anyRows(rows.Exceptions)),
+		add("rule_globs", anyRows(rows.Globs)),
+		add("glob_files", anyRows(rows.GlobFiles)),
 	)
 	return out, err
 }
