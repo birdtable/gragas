@@ -86,7 +86,7 @@ if ($sum -and (Select-String -Quiet -SimpleMatch "$sum  $name.tar.gz" checksums.
 
 The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\Programs\gragas`. Add it to your `PATH` where it is not on it.
 
-In CI, install gragas the same way and run `gragas check`. gragas runs no linter, so your CI has to run your linters itself, over the whole tree.
+In CI, install gragas the same way and run `gragas check`. gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
 
 ## Plugins
 
