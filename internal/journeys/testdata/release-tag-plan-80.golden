@@ -11,6 +11,8 @@ commit
   the tree of
   <repo>/out/1.2.0,
   34 files
+  the names check did not run: no names list was given; set the names-file key
+  or GRAGAS_NAMES_FILE
   its parent the commit HEAD names, or none when there is no commit
   no branch, work tree or HEAD moves, no hook runs, nothing is pushed
 
