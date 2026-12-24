@@ -11,9 +11,10 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// ErrRowsDigest is a digest given for the plugins of a lock that is not theirs,
-// or none given: the approval is of the rows shown, and these are others.
-var ErrRowsDigest = errors.New("the digest given is not that of the lock's plugins")
+// ErrRowsDigest is a digest given for the plugins of a lock or of a release that
+// is not theirs, or none given: the approval is of the rows shown, and these are
+// others.
+var ErrRowsDigest = errors.New("the digest given is not the one over these plugins")
 
 // ShowLock is what approving every plugin the lock of root names covers, one
 // answer for each, in the lock's order. Every bundle is judged: the first that
@@ -45,14 +46,14 @@ func LockRows(shown []model.PluginApproval) (model.Digest, error) {
 	for _, a := range shown {
 		ref := a.Name + "@" + a.Version
 		if seen[ref] {
-			return "", fmt.Errorf("%w: the lock names %s twice", ErrRowsDigest, ref)
+			return "", fmt.Errorf("%w: %s stands among them twice", ErrRowsDigest, ref)
 		}
 		seen[ref] = true
 		rows = append(rows, model.LockPlugin{Name: a.Name, Version: a.Version, Digest: string(a.Digest)})
 	}
 	is, err := pluginbundle.RowsDigest(rows)
 	if err != nil {
-		return "", fmt.Errorf("the digest over the lock's plugins: %w", err)
+		return "", fmt.Errorf("the digest over the plugins: %w", err)
 	}
 	return is, nil
 }
@@ -90,7 +91,7 @@ func heldToRows(shown []model.PluginApproval, want model.Digest) error {
 		if want == "" {
 			return nil
 		}
-		return fmt.Errorf("%w: the lock names no plugin, or there is no lock", ErrRowsDigest)
+		return fmt.Errorf("%w: there is no plugin to approve", ErrRowsDigest)
 	}
 	is, err := LockRows(shown)
 	if err != nil {

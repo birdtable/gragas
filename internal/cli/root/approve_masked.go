@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // hidesApproval is whether this run answers under --json and the mask of the names list
@@ -59,4 +60,40 @@ func (k kitSession) lockUnshown(ctx context.Context) error {
 		return nil
 	}
 	return k.s.unshown(got, err)
+}
+
+// releaseApprovals is the approvals of the plugins of the release from names.
+func (k kitSession) releaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error) {
+	world, err := k.withRemote("plugin approve")
+	if err != nil {
+		return nil, err
+	}
+	return listedBy(ctx, k, world, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
+		return coreapi.PluginReleaseApprovals(ctx, p, r, from, k.s.releases(false, ""))
+	})
+}
+
+// PluginReleaseApprovals says what approving every tool plugin of the release
+// from names covers.
+func (k kitSession) PluginReleaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error) {
+	return k.s.each(k.releaseApprovals(ctx, from))
+}
+
+// PluginReleaseApprove records the approval of every tool plugin of the release
+// from names, or of none. It waits for the state folder's lock as PluginApprove
+// does.
+func (k kitSession) PluginReleaseApprove(ctx context.Context, from model.Pin, d model.Digest) ([]model.PluginApproval, error) {
+	if k.s.json {
+		if err := k.s.unshown(k.releaseApprovals(ctx, from)); err != nil {
+			return nil, err
+		}
+	}
+	world, err := k.withRemote("plugin approve")
+	if err != nil {
+		return nil, err
+	}
+	return listedBy(ctx, k, world, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
+		k.s.sayWaiting(p.Trust)
+		return coreapi.PluginReleaseApprove(ctx, p, r, from, k.s.releases(false, ""), d)
+	})
 }

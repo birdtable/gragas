@@ -68,6 +68,12 @@ func (s *session) End(e kit.Ending) int {
 
 func run(t *testing.T, s *session, args ...string) {
 	t.Helper()
+	runOn(t, s, args...)
+}
+
+// runOn runs the command with args over s.
+func runOn(t *testing.T, s kit.Session, args ...string) {
+	t.Helper()
 	c := plugin.New(s)
 	c.SetArgs(args)
 	c.SilenceUsage, c.SilenceErrors = true, true

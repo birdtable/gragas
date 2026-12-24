@@ -523,13 +523,19 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 		}
 	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.PluginApproval, error) {
-		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
-			w.OnWaiting(func() {
-				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
-			})
-		}
+		k.s.sayWaiting(p.Trust)
 		return coreapi.PluginApprove(ctx, p, r, ref, d)
 	})
+}
+
+// sayWaiting has the run say that it waits where another holds the lock of the
+// state folder t records in.
+func (s *session) sayWaiting(t port.Trust) {
+	if w, ok := t.(interface{ OnWaiting(func()) }); ok {
+		w.OnWaiting(func() {
+			s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
+		})
+	}
 }
 
 // PluginLockApprovals says what approving every locked plugin covers.
@@ -546,11 +552,7 @@ func (k kitSession) PluginLockApprove(ctx context.Context, d model.Digest) ([]mo
 		}
 	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
-		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
-			w.OnWaiting(func() {
-				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
-			})
-		}
+		k.s.sayWaiting(p.Trust)
 		return coreapi.PluginLockApprove(ctx, p, r, d)
 	})
 }

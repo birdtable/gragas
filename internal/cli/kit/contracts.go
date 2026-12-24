@@ -74,6 +74,16 @@ type Plugins interface {
 	// the one digest over them all: another approves nothing
 	// (coreapi.ErrRowsDigest).
 	PluginLockApprove(ctx context.Context, d model.Digest) ([]model.PluginApproval, error)
+	// PluginReleaseApprovals says what approving every tool plugin of the
+	// release from names covers, by its source, version and content hash, as
+	// PluginLockApprovals does for a lock. The release is read from the releases
+	// cache alone: one it does not hold is coreapi.ErrNotReady, and one that is
+	// refused, or named by words that name none, coreapi.ErrReleaseNamed.
+	PluginReleaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error)
+	// PluginReleaseApprove records the approval of each of them, when d is the
+	// one digest over them all, as PluginLockApprove does for a lock. Nothing in
+	// the working folder is written.
+	PluginReleaseApprove(ctx context.Context, from model.Pin, d model.Digest) ([]model.PluginApproval, error)
 	// PluginRecord plans the recording of the plugin in the author's folder dir and,
 	// under --apply, runs the real tool and files the recording and the case in
 	// it. It never asks: --apply says yes.
