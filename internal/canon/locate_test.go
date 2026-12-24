@@ -52,6 +52,7 @@ func TestLocateRefusesWhatIsNoObject(t *testing.T) {
 	for name, text := range map[string]string{
 		"nothing": "", "a list": "[]", "no end": "{", "no key": "{1:2}", "no colon": `{"a" 1}`, "no value": `{"a":}`,
 		"no comma": `{"a":1 "b":2}`, "a comma at the end": `{"a":1,}`, "a key cut short": `{"a`, "a key alone": `{"a"`, "no brace behind": `{"a":1`,
+		"another brace": `["a":1}`, "a key with one quote": `{xa":1}`, "a letter for the colon": `{"a"x1}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -103,6 +103,7 @@ func TestAPlanSaysHowEachPackageStands(t *testing.T) {
 		"a short address":           {dev("zorb/quux#1.2.3"), kept("zorb/quux#1.2.3")},
 		"another package":           {dev("npm:quux@1.2.3"), kept("npm:quux@1.2.3")},
 		"a tag":                     {dev("latest"), kept("latest")},
+		"a version and a word":      {dev("1.2.3 quux"), kept("1.2.3 quux")},
 		"a dependency":              {`{"dependencies":{"@zorb/quux":"1.0.0"}}`, under("dependencies")},
 		"a peer":                    {`{"peerDependencies":{"@zorb/quux":"1.0.0"}}`, under("peerDependencies")},
 		"an optional one":           {`{"optionalDependencies":{"@zorb/quux":"1.0.0"}}`, under("optionalDependencies")},
@@ -175,6 +176,10 @@ func TestAPlanOfSeveralToolsAndTwoReleases(t *testing.T) {
 		"one package, two versions": {
 			lines(npmLine("lint", "gamma@3.0.0 delta@4.0.0"), npmLine("types", "gamma@3.0.1"), npmLine("format", "delta@4.0.0")), nil,
 			"added delta@4.0.0 for format\nrefused lint: it asks for gamma at 3.0.0, and types asks for it at 3.0.1\nrefused types: it asks for gamma at 3.0.1, and lint asks for it at 3.0.0",
+		},
+		"two packages, two versions each": {
+			lines(npmLine("lint", "gamma@3.0.0 delta@4.0.0"), npmLine("types", "gamma@3.0.1 delta@4.0.1")), nil,
+			"refused lint: it asks for gamma at 3.0.0, and types asks for it at 3.0.1\nrefused types: it asks for gamma at 3.0.1, and lint asks for it at 3.0.0",
 		},
 		"no longer named":        {lines(npmLine("lint", "alpha@1.0.0")), lines(npmLine("lint", "alpha@1.0.0 beta@2.0.0")), "same alpha@1.0.0 for lint, has 1.0.0\ngone beta@2.0.0 for lint, has ^2.0.0"},
 		"named by another tool":  {lines(npmLine("types", "beta@2.1.0")), lines(npmLine("lint", "beta@2.0.0")), "differs beta@2.1.0 for types, has ^2.0.0"},
