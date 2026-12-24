@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/assets"
@@ -38,7 +40,7 @@ const (
 
 // scaleAsks is each question the measure asks, by the id of its row of kind
 // measure in gate/budgets.yaml. It answers how many rows it found.
-func scaleAsks() map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
+func scaleAsks(wholeBook func(context.Context) (int, error)) map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
 	search := func(text string) func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
 		return func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
 			found, err := scaletest.Search(ctx, rb, text)
@@ -72,14 +74,14 @@ func scaleAsks() map[string]func(context.Context, scaletest.Book, port.Rulebook)
 			return len(found.Groups), err
 		},
 		// What explain, status and check ask: the whole book, row by row.
-		"store-whole-book": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
-			return scaletest.WholeBook(ctx, rb)
+		"store-whole-book": func(ctx context.Context, _ scaletest.Book, _ port.Rulebook) (int, error) {
+			return wholeBook(ctx)
 		},
 		"store-rule-text": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
 			rows, err := scaletest.RuleText(ctx, rb, "area-1.rule-1")
 			return len(rows.Rows), err
 		},
-		// Asked of a store that keeps no copy (scaleStores), so the files load.
+		// Asked of a store that keeps no copy, so the files load.
 		scaleLoadAsk: func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
 			rows, err := scaletest.FileRules(ctx, rb, b.Written())
 			return len(rows.Rows), err
@@ -90,6 +92,51 @@ func scaleAsks() map[string]func(context.Context, scaletest.Book, port.Rulebook)
 		},
 		"store-search-word":     search("library"),
 		"store-search-sentence": search("the caught error in area 12 is narrowed to its own type before rule 340 reads it tsx"),
+	}
+}
+
+// loadedFolder writes b as a rulebook's folder, and answers the read of that
+// whole book as explain, status and check make it. A refused book, or one short
+// of a rule, is an error and never a time.
+func loadedFolder(t *testing.T, b scaletest.Book) func(context.Context) (int, error) {
+	t.Helper()
+	files, err := b.Folder()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for p, data := range files {
+		full := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		filestest.WriteFile(t, full, data)
+	}
+	p := testWorld(t, nil, config.Config{})
+	root := opened(t, p, dir)
+	return func(ctx context.Context) (int, error) {
+		rep, err := coreapi.LoadBook(ctx, p, root)
+		switch {
+		case err != nil:
+			return 0, fmt.Errorf("load the whole book: %w", err)
+		case rep.Refused || len(rep.Book.Rules) != b.All():
+			return 0, fmt.Errorf("the whole book loads as %d of %d rules, refused %t: %v", len(rep.Book.Rules), b.All(), rep.Refused, rep.Findings[:min(len(rep.Findings), 5)])
+		}
+		return len(rep.Book.Rules), nil
+	}
+}
+
+// TestEachQuestionOfTheScaleMeasureFindsRows asks each question once of a
+// small book, on every run. Risk: a question that times an empty answer.
+func TestEachQuestionOfTheScaleMeasureFindsRows(t *testing.T) {
+	t.Parallel()
+	b, err := scaletest.Rules(400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := copyingStore(t)
+	for _, ask := range scaleAsks(loadedFolder(t, b)) {
+		scaleTime(t, b, s, ask)
 	}
 }
 
@@ -159,7 +206,7 @@ func readScaleFloors(t *testing.T) []scaleFloor {
 func TestEachQuestionOfTheScaleMeasureHasItsFloor(t *testing.T) {
 	t.Parallel()
 	asks, rows := []string{}, []string{}
-	for id := range scaleAsks() {
+	for id := range scaleAsks(nil) {
 		asks = append(asks, id)
 	}
 	for _, f := range readScaleFloors(t) {
@@ -223,7 +270,7 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := copyingStore(t)
-	asks, times := scaleAsks(), map[string][]time.Duration{}
+	asks, times := scaleAsks(loadedFolder(t, b)), map[string][]time.Duration{}
 	// The first open loads the files and keeps the copy: once, not ten times.
 	built := scaleTime(t, b, s, asks["store-file-rules"])
 	if t.Failed() {
