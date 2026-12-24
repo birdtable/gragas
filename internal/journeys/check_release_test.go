@@ -120,7 +120,7 @@ func builtProject(t *testing.T, edits ...func(*testing.T, builtSource)) (dir str
 	built := source.release(t, "")
 	dir = newFolder(t)
 	ends(t, "init from the built release", run(t, dir, env, "init", "--kind", "project", "--rulebook", built.name,
-		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--parts", "base", "--apply"), 0, "done")
+		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--parts", "base", "--publisher", "alex", "--apply"), 0, "done")
 	write(t, dir, "Taskfile.yml", gateTaskfile)
 	return dir, env
 }

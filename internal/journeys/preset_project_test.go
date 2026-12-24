@@ -29,9 +29,10 @@ func TestPresetStartsNoListInAProject(t *testing.T) {
 	uitest.Golden(t, "preset-start-upstream-project-80", scrub(transcript(args, r), dir))
 }
 
-// initArgs sets a new project up on release r.
+// initArgs sets a new project up on release r, with the yes to alex, who
+// publishes the one check releasable ships.
 func (s builtSource) initArgs(r builtRelease) []string {
-	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--parts", "base"}
+	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--parts", "base", "--publisher", "alex"}
 }
 
 // TestInitPlacesAPresetThatPresetKeepsInAProject: the built binary over a

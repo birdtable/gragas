@@ -219,7 +219,7 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	gitIn(t, source, env, "fetch", "-q", book, "refs/tags/"+tag+":refs/tags/"+tag)
 	project := newFolder(t)
 	r = run(t, project, env, "init", "--kind", "project", "--rulebook", name, "--from", filepath.ToSlash(source),
-		"--version", version, "--parts", "base", "--apply")
+		"--version", version, "--parts", "base", "--publisher", "alex", "--apply")
 	ends(t, "init from the tag", r, 0, "done")
 	pin := read(t, project, filepath.Join(".gragas", "pin.json"))
 	if !strings.Contains(pin, `"version":"`+version+`"`) || !strings.Contains(pin, fingerprint) {
