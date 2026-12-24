@@ -35,8 +35,7 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 	for name, c := range map[string]struct {
 		files     map[string]string
 		rows      []model.LockPlugin
-		lists     []model.LockFile // of the lock, whose release is the pin's
-		moved     bool             // the pin, to another release than the lock's
+		lists     []model.LockFile // of the lock's release
 		mask      func(string) string
 		find, row []string
 		never     string
@@ -58,10 +57,7 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 			row: []string{"the digest of others than the lock names now: in " + ci, second + " is larger than the read cap", now}},
 		"an older digest beside a file that can't be read": {files: map[string]string{ci: old, one + "/a.txt": "a"}, rows: rows,
 			row: []string{"the digest of others than the lock names now: in " + ci, one, now}},
-		"a lock that lacks a row":                {files: map[string]string{ci: old}, rows: rows, lists: lacks, row: []string{"no row for each plugin", "next: gragas init"}, never: "sha256:"},
-		"a lock that lacks every row":            {files: map[string]string{ci: old}, lists: lacks, row: []string{"no row for each plugin", "next: gragas init"}, never: "sha256:"},
-		"a lock that lacks a row, the pin moved": {files: map[string]string{ci: now}, rows: rows, lists: lacks, moved: true, row: []string{"no row for each plugin", "next: put .gragas/pin.json back to the release the lock holds"}, never: string(sum)},
-		"a lock that lacks a row, no file of CI": {files: map[string]string{"a.txt": old}, rows: rows, lists: lacks},
+		"a lock that lacks a row": {files: map[string]string{ci: old}, rows: rows, lists: lacks},
 		"a name that is not said": {files: map[string]string{ci: old}, rows: rows, find: []string{ci, "gragas plugin approve --from-lock"}, never: string(sum),
 			mask: func(s string) string { return strings.ReplaceAll(s, "alpha", "<hidden>") }},
 	} {
@@ -77,9 +73,6 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 			}
 			l := project.Loaded{Folder: "."}
 			l.Records.Lock = &model.LockRecord{Plugins: c.rows, Files: c.lists}
-			if c.moved {
-				l.Pin.Version = "2.0.0"
-			}
 			out := ciApprovalChecks(repo, l, tiers, mask, model.ProjectCheck{})
 			var found, said []string
 			for _, f := range out.Findings {

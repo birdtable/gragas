@@ -67,10 +67,9 @@ func ciSections(was, now []model.LockPlugin, say func(string) string) ([]model.S
 
 // harnessOnCI is ciSections for a plan that takes a harness into lock or out of
 // it, whose rows were was. There is none over a lock that lacks a row of its
-// release: no digest over it is the one CI needs, and check says the step that
-// writes the rows.
+// release: no digest over it is one CI needs, and check refuses it.
 func harnessOnCI(was []model.LockPlugin, lock model.LockRecord, say func(string) string) ([]model.Section, error) {
-	if gapOf(project.Loaded{Records: project.Records{Lock: &lock}}) != nil {
+	if gapOf(&lock) != nil {
 		return nil, nil
 	}
 	return ciSections(was, lock.Plugins, say)
@@ -91,16 +90,12 @@ type ciApprovals struct {
 // lock's plugins give now, where every file and line was read and none has that
 // one, is one wiring-missing finding that names each such file, with the line to
 // type. A line whose digest can't be read, a file that can't be, and files with
-// no such line are a row, since what CI approves is then not known. So is a lock
-// that lacks a row: no digest over it is the one CI needs, and the row has the
-// step that writes the rows.
+// no such line are a row, since what CI approves is then not known. Nothing is
+// said over a lock that lacks a row: no digest over it is one CI needs, and
+// check has ended on it (lockApproved).
 func ciApprovalChecks(repo fs.FS, l project.Loaded, t TierTable, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
 	places, lock := t.table.Wired[string(model.WiringCI)], l.Records.Lock
-	if lock == nil || len(places) == 0 {
-		return out
-	}
-	gap := gapOf(l)
-	if gap == nil && len(lock.Plugins) == 0 {
+	if lock == nil || len(places) == 0 || len(lock.Plugins) == 0 || gapOf(lock) != nil {
 		return out
 	}
 	step, sum, err := ciApproval(lock.Plugins, mask)
@@ -115,8 +110,6 @@ func ciApprovalChecks(repo fs.FS, l project.Loaded, t TierTable, mask func(strin
 	const older = "the line that approves the plugins has the digest of others than the lock names now: in "
 	unknown := seen.unknown()
 	switch {
-	case gap != nil:
-		unknown, step = []string{"the lock has no row for each plugin of its release"}, mask(gap.Next)
 	case seen.here:
 		return out
 	case len(seen.other) > 0 && len(unknown) == 0:

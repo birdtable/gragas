@@ -35,16 +35,17 @@ func (e *UnservedTools) Error() string {
 func (e *UnservedTools) Unwrap() error { return ErrNotReady }
 
 // PluginNext is the line to type after a read ended by the plugins: the
-// install of a tool no plugin serves, what writes the rows a lock lacks, the one
-// approval of a project's plugins, the approval of one Open refuses anywhere
-// else, or the listing where the newest version of one is not known or does not
-// open; false for any other error. PluginProse says when it is no line but words.
+// install of a tool no plugin serves, what to do about a lock that lacks a row,
+// the one approval of a project's plugins, the approval of one Open refuses
+// anywhere else, or the listing where the newest version of one is not known or
+// does not open; false for any other error. PluginProse says when it is no line
+// but words.
 func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*UnservedTools](err); ok {
 		return "gragas plugin add <folder>", true
 	}
-	if gap, ok := errors.AsType[*UnrowedLock](err); ok {
-		return gap.Next, true
+	if _, ok := errors.AsType[*UnrowedLock](err); ok {
+		return lockAnew, true
 	}
 	if _, ok := errors.AsType[*UnapprovedLock](err); ok {
 		return "gragas plugin approve --from-lock", true
@@ -60,8 +61,8 @@ func PluginNext(err error) (string, bool) {
 
 // PluginProse says that what PluginNext gives for err is what to do in words.
 func PluginProse(err error) bool {
-	gap, ok := errors.AsType[*UnrowedLock](err)
-	return ok && gap.Prose
+	_, ok := errors.AsType[*UnrowedLock](err)
+	return ok
 }
 
 // presetChain is the resolved chain of book, the rulebook at root, as its

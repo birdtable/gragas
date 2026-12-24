@@ -17,12 +17,11 @@ import (
 )
 
 // UnlockedPin is the pin of the project at root when init sets the project up
-// from it: one of a release, in a project with no lock, or with a lock on that
-// release that lacks the row of a plugin of it (unrowed). built says the release
-// was made with gragas release, so the pin stays and init makes the
-// lock; otherwise the release holds no rulebook.json or its tag states no
+// from it: one of a release, in a project with no lock. built says the release
+// was made with gragas release, so the pin stays and init makes the lock it
+// lacks; otherwise the release holds no rulebook.json or its tag states no
 // fingerprint (holdsSource), and init replaces the pin. It is nil for a pin that is not
-// init's to touch: one beside any other lock, readable or not, one that is refused, and
+// init's to touch: one beside a lock, readable or not, one that is refused, and
 // one that names a folder of the repository. The release is fetched into the
 // cache and held to the pin's own content hash first: a tree that is not the
 // one pinned is a refusal (RefusalOf), and one that cannot be read is an error.
@@ -37,9 +36,10 @@ func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases
 // unlockedPin is UnlockedPin with why the pin is one init replaces, as
 // holdsSource says it, "" for a built release.
 func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook, typed string) (old *model.Pin, why string, err error) {
-	locked, lacks, err := lacksRows(p, root)
-	if err != nil || locked && !lacks {
-		return nil, "", err
+	if _, err := p.Tree.Stat(root, projectLockPath); err == nil {
+		return nil, "", nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, "", fmt.Errorf("%s could not be read: %w", projectLockPath, err)
 	}
 	data, err := p.Tree.Read(root, projectPinPath)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -52,18 +52,12 @@ func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	if !ok {
 		return nil, "", nil
 	}
-	if locked && !atPinned(heldLock(p.Tree, root), pin) {
-		return nil, "", nil
-	}
 	why, err = holdsSource(ctx, p, rs, pin, projectPinPath, typed)
 	if err != nil {
 		return nil, "", planRefusal(err, sourceOf(pin, projectPinPath), "")
 	}
 	if why == "" {
 		return &pin, "", nil
-	}
-	if locked {
-		return nil, "", nil
 	}
 	if rulebook != "" && rulebook != pin.Rulebook {
 		return nil, "", &release.Refusal{
@@ -72,19 +66,6 @@ func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases
 		}
 	}
 	return &pin, why, nil
-}
-
-// lacksRows reports whether the project at root has a lock, and whether that lock
-// lacks the row of a plugin of its release. One that does not read lacks none.
-func lacksRows(p port.Ports, root model.Root) (locked, lacks bool, err error) {
-	_, err = p.Tree.Stat(root, projectLockPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, false, nil
-	}
-	if err != nil {
-		return false, false, fmt.Errorf("%s could not be read: %w", projectLockPath, err)
-	}
-	return true, len(unrowed(heldLock(p.Tree, root))) > 0, nil
 }
 
 // releasePin is the pin in data, and whether it is one of a release: a pin
@@ -140,7 +121,7 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 	return "", tableErr
 }
 
-// overPin is the form f over the pin UnlockedPin answers of the project at root:
+// overPin is the form f over the pin of the project at root that has no lock:
 // one init replaces, or one of a built release, which it keeps; and f when there
 // is none. The pinned release again, in place of a pin that goes, is not ready,
 // as it is no built release.
@@ -186,7 +167,7 @@ func (f ProjectInit) keeping(pin model.Pin) (ProjectInit, error) {
 	if len(other) > 0 {
 		flags := strings.Join(other, ", ")
 		return f, &release.Refusal{
-			Msg:  fmt.Sprintf("%s stays, and init makes the lock of what that pin says: the command says something else with %s", projectPinPath, flags),
+			Msg:  fmt.Sprintf("%s has no lock beside it, and init makes the lock of what that pin says: the command says something else with %s", projectPinPath, flags),
 			Hint: "leave " + flags + " out", Advice: true,
 		}
 	}
@@ -281,7 +262,7 @@ func sameWords(a, b []string) bool {
 
 // held reports whether the project has every file of targets already, as
 // heldAlready says it. A pin the form replaces says something else, and one it
-// keeps lacks its lock or rows of it, so nothing is held.
+// keeps lacks its lock, so nothing is held.
 func (f ProjectInit) held(inputs []model.Input, targets []model.Target) (bool, error) {
 	if f.replaced != nil || f.kept || f.moved != nil {
 		return false, nil
