@@ -252,7 +252,16 @@ jobs:
       - uses: actions/checkout@<a full commit sha>
         with:
           persist-credentials: false
-      # Install gragas from its release archive here.
+      - name: gragas from its release archive, its sum checked
+        env:
+          VERSION: <the version the project uses>
+        run: |
+          curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/gragas_${VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          tar -xzf "gragas_${VERSION}_linux_amd64.tar.gz"
+          install -D "gragas_${VERSION}_linux_amd64/gragas" "$HOME/.local/bin/gragas"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: a state folder made for this run
         run: |
           mkdir "$RUNNER_TEMP/gragas-state"
