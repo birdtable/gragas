@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -99,10 +100,21 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && ref.Cause == release.FileMissing {
 		return release.NoTable, nil
 	}
-	if err != nil || got.held.Tag.Folder {
-		return "", err
+	tag := got.held.Tag
+	// a source's checker rows carry no digest, so its table is refused before
+	// its tag is asked: a tag that states nothing is said ahead of the table
+	var tableErr error
+	if bad, ok := errors.AsType[*release.Refused](err); ok && bad.Cause == release.CheckerBad {
+		fetched, ferr := release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, rs.Cache, want.want(), nil)
+		if ferr != nil {
+			return "", err
+		}
+		tableErr, tag, err = err, fetched.Tag, nil
 	}
-	stated, err := release.TagStates(got.held.Tag, pin.Rulebook, pin.Version)
+	if err != nil || tag.Folder {
+		return "", cmp.Or(err, tableErr)
+	}
+	stated, err := release.TagStates(tag, pin.Rulebook, pin.Version)
 	if err != nil {
 		want.say = rs.Say
 		return "", want.unread(err, rs.Again)
@@ -110,7 +122,7 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 	if stated == "" && typed != pin.ContentHash {
 		return notMade, nil
 	}
-	return "", nil
+	return "", tableErr
 }
 
 // overPin is the form f over the pin of the project at root that has no lock:
