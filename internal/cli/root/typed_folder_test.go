@@ -87,6 +87,9 @@ func releasingOver(t *testing.T, typed string, more map[string]string, args ...s
 	t.Helper()
 	files := below(t, "../../host/assets/fixture/base")
 	const layout = "language/go/rules/layout.yaml"
+	// the rows below need no review: this gragas records none
+	const identity, second = "rulebook.yaml", "checker_second_reviewer: "
+	files[identity] = strings.Replace(files[identity], second+"true", second+"false", 1)
 	files[layout] = strings.Replace(files[layout], "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
 	delete(files, "rulemap/fixture-other.yaml")
 	maps.Copy(files, more)
@@ -105,7 +108,13 @@ func releasingOver(t *testing.T, typed string, more map[string]string, args ...s
 	}
 	holdTables(w, files, book)
 	seedContract(t, w)
-	w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a.person@host.example"}})
+	// the tests the rows of checkerRow name, as HEAD holds them
+	tests := map[string]string{}
+	for _, checker := range []string{"wrapcheck-plugin", "a"} {
+		tests["checkers/"+checker+"/a.test.mjs"] = "test()\n"
+	}
+	w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a.person@host.example"},
+		Heads: map[string]porttest.Rev{"HEAD": {Files: tests}}})
 	return typedAs(j, typed, j.sc.out.Seed(typedRoot, nil))
 }
 
@@ -129,7 +138,7 @@ func seedContract(t *testing.T, w *porttest.World) {
 // checkerRow is the line of checkers.jsonl that names the checker name.
 func checkerRow(t *testing.T, name string) string {
 	t.Helper()
-	return `{"name":"` + name + `","tool":"` + boundTool(t) + `","publisher":"house","licence":"MIT"}` + "\n"
+	return `{"name":"` + name + `","tool":"` + boundTool(t) + `","publisher":"alex","licence":"MIT","tests":"a.test.mjs"}` + "\n"
 }
 
 // seedBuilt has w hold dir as the folder --checkers names, with the built files

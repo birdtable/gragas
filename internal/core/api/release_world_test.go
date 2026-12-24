@@ -21,9 +21,65 @@ const builtCheckers = "/built"
 // release is made from.
 func releasableWorld(t *testing.T, dir string, change map[string]string, repo porttest.Repo) (*porttest.World, model.Root) {
 	t.Helper()
-	w, root := fixtureWorldOf(t, dir, change, repo)
+	w, root := fixtureWorldOf(t, dir, oneReviewer(t, change), repo)
 	keptAsTables(t, w, root)
+	checkersCommitted(t, w, root, repo)
 	return w, root
+}
+
+// checkersCommitted puts the files below checkers/ at root in the HEAD of
+// repo: a release looks for a checker's tests among the committed files.
+func checkersCommitted(t *testing.T, w *porttest.World, root model.Root, repo porttest.Repo) {
+	t.Helper()
+	tree := w.Ports().Tree
+	entries, err := tree.List(root, "", model.Every)
+	if err != nil {
+		t.Fatalf("list %s: %v", root, err)
+	}
+	head := repo.Heads["HEAD"]
+	files := maps.Clone(head.Files)
+	if files == nil {
+		files = map[string]string{}
+	}
+	found := false
+	for _, e := range entries {
+		if e.Dir || !strings.HasPrefix(e.Path, "checkers/") {
+			continue
+		}
+		data, err := tree.Read(root, e.Path)
+		if err != nil {
+			t.Fatalf("read %s: %v", e.Path, err)
+		}
+		files[e.Path], found = string(data), true
+	}
+	if !found {
+		return
+	}
+	head.Files = files
+	heads := maps.Clone(repo.Heads)
+	if heads == nil {
+		heads = map[string]porttest.Rev{}
+	}
+	heads["HEAD"] = head
+	repo.Heads = heads
+	w.SeedRepo(root, repo)
+}
+
+// oneReviewer is change with the rulebook asking for no second reviewer: a
+// release refuses a built checker nobody reviewed, and no fixture's history
+// reviews one.
+func oneReviewer(t *testing.T, change map[string]string) map[string]string {
+	t.Helper()
+	identity, ok := change[format.IdentityFile]
+	if !ok {
+		identity = filesBelow(t, fixtureBase)[format.IdentityFile]
+	}
+	out := maps.Clone(change)
+	if out == nil {
+		out = map[string]string{}
+	}
+	out[format.IdentityFile] = strings.Replace(identity, "checker_second_reviewer: true", "checker_second_reviewer: false", 1)
+	return out
 }
 
 // keptAsTables turns the rulebook at root into one kept as tables: the fake
@@ -65,7 +121,7 @@ func keptAsTables(t *testing.T, w *porttest.World, root model.Root) model.Book {
 			rest, ok := format.Below(path.Join(report.Dir, "checkers"), name)
 			checker, _, below := strings.Cut(rest, "/")
 			if ok && below {
-				built[checker] = `{"name":"` + checker + `","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n"
+				built[checker] = `{"name":"` + checker + `","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"checker.yaml"}` + "\n"
 			}
 		}
 		if len(built) > 0 {

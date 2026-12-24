@@ -33,8 +33,11 @@ func (k kitSession) QueryProject(ctx context.Context, q model.QueryAsk) (model.Q
 
 // queryHistory is the history a query reads: one that answers why, where no
 // git can be opened.
-func (k kitSession) queryHistory() port.History {
-	h, err := k.s.p.History("query")
+func (k kitSession) queryHistory() port.History { return k.historyFor("query") }
+
+// historyFor is the history of the command run, or one that answers why.
+func (k kitSession) historyFor(run string) port.History {
+	h, err := k.s.p.History(run)
 	if err != nil {
 		return NoHistory{Err: err}
 	}

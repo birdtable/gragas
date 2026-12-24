@@ -63,7 +63,8 @@ func ownerWorld(t *testing.T, analyzer string) (*porttest.World, coreapi.Release
 func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*porttest.World, coreapi.ReleaseAsk) {
 	t.Helper()
 	// the analyzers are given by --go-analyzers, which the row of their name asks for
-	rows := map[string]string{"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n"}
+	rows := map[string]string{"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n",
+		"checkers/go-analyzers/wrap_test.go": "package wrap\n"}
 	maps.Copy(rows, change)
 	w, root := releasableWorld(t, "repo", unblocked(t, rows), porttest.Repo{})
 	w.Seed("/owner", map[string]string{"house.pkg": "house\n"})
@@ -331,23 +332,37 @@ func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
 	}
 }
 
-// TestAReleaseReachesNoGit: with no history port at all, and a remote that
-// fails the test on a commit or a tag, the release is planned and written,
-// so it reads no log, makes no commit or tag and pushes nothing (the remote
-// has no push): the repository's log is as it was, and what the apply
-// leaves is files.
-func TestAReleaseReachesNoGit(t *testing.T) {
+// headOnly is a history that answers what HEAD holds and nothing else: any
+// other call goes to the nil history inside, and panics.
+type headOnly struct {
+	port.History
+	of port.History
+}
+
+func (h headOnly) Files(ctx context.Context, root model.Root, rev string) ([]model.Entry, error) {
+	return h.of.Files(ctx, root, rev)
+}
+
+func (h headOnly) Blob(ctx context.Context, root model.Root, rev, at string) ([]byte, error) {
+	return h.of.Blob(ctx, root, rev, at)
+}
+
+// TestAReleaseReadsOnlyHeadOfGit: with a history that answers HEAD's files and
+// nothing else, and a remote that fails the test on a commit or a tag, the
+// release is planned and written, so it reads no log, makes no commit or tag
+// and pushes nothing (the remote has no push): what the apply leaves is files.
+func TestAReleaseReadsOnlyHeadOfGit(t *testing.T) {
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
 	p := w.Ports()
-	p.History = nil
+	p.History = headOnly{of: p.History}
 	p.Remote = noCommitRemote{Remote: p.Remote, t: t}
 	plan, err := coreapi.PlanRelease(t.Context(), p, ask)
 	if err != nil || plan.Fingerprint == "" {
-		t.Fatalf("PlanRelease with no git: fingerprint %q, %v", plan.Fingerprint, err)
+		t.Fatalf("PlanRelease reading HEAD alone: fingerprint %q, %v", plan.Fingerprint, err)
 	}
 	if err := coreapi.WriteRelease(t.Context(), p, releaseOut, plan); err != nil {
-		t.Fatalf("WriteRelease with no git: %v", err)
+		t.Fatalf("WriteRelease reading HEAD alone: %v", err)
 	}
 	if _, ok := w.File(releaseOut, path.Join(plan.Version, format.RulebookFile)); !ok {
 		t.Error("the release was not written")

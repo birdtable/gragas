@@ -823,7 +823,7 @@
           "name": "owner",
           "type": "stringArray",
           "default": "[]",
-          "usage": "Who owns the rulebook, shown in its views; it grants nothing (repeat for more)"
+          "usage": "Who owns the rulebook, shown in its views; a review of checker code counts only by an owner (repeat for more)"
         },
         {
           "name": "parent",

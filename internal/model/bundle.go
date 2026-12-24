@@ -174,8 +174,9 @@ type CheckerRecord struct {
 	TestsPresent bool `json:"tests_present"`
 	// ReviewedBy are the people a checker-review entry records as having
 	// reviewed it at Digest, in the order of the history. Decides: the
-	// release refuses the rulebook's own artifact with none where the
-	// governance requires a second reviewer.
+	// release refuses the rulebook's own artifact where the governance
+	// requires a second reviewer and none of them is an owner other than the
+	// publisher.
 	ReviewedBy []string `json:"reviewed_by,omitempty"`
 	// From is the rulebook it is listed under by reference, "" for the
 	// rulebook's own. Decides: the bundle's checker code lists it by
