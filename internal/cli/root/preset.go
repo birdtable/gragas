@@ -134,6 +134,9 @@ func noneKeptEnding(differ, unwanted, lists int) ending {
 	switch {
 	case differ > 0:
 		end.word, end.next = model.Findings, "gragas preset --apply"
+		if unwanted > 0 {
+			end.next = "take out each file named, then gragas preset --apply"
+		}
 		end.what += fmt.Sprintf("; %d of %s of the upstream lists differ", differ, model.Plural(lists, "file"))
 	case lists > 0:
 		end.what += fmt.Sprintf("; %s of the upstream lists compared, none differs", model.Plural(lists, "file"))

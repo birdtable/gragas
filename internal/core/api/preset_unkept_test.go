@@ -119,6 +119,14 @@ func TestCheckOfARulebookThatKeepsNoGeneratedPreset(t *testing.T) {
 			if ref != nil || err != nil || !out.NoPresetsKept || !slices.Equal(linkKinds(out.Gate), c.want) {
 				t.Fatalf("check = %+v, %v, %v; want %v", out.Gate, ref, err, c.want)
 			}
+			if !coreapi.CheckDoc(out, 50).NoneKept {
+				t.Error("check's document does not say none_kept")
+			}
+			for _, g := range out.Gate {
+				if g.Kind == model.GatePreset && g.Fix != "take out "+g.File {
+					t.Errorf("the fix is %q", g.Fix)
+				}
+			}
 		})
 	}
 }

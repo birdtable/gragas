@@ -308,7 +308,7 @@ func presetFindings(stale []StalePreset) []model.GateFinding {
 	for _, s := range stale {
 		says, fix := s.Path+" is not what the book generates for "+s.Tool+": "+s.First, "gragas preset --apply"
 		if s.Unwanted {
-			says, fix = s.Path+" is a generated preset of "+s.Tool+", and this rulebook keeps none: "+s.First, "git rm "+s.Path
+			says, fix = s.Path+" is a generated preset of "+s.Tool+", and this rulebook keeps none: "+s.First, "take out "+s.Path
 		}
 		out = append(out, gateFinding(model.GatePreset, "", s.Path, s.Path, says, fix))
 	}
