@@ -171,15 +171,20 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		for _, why := range unchecked {
 			res.NotChecked = append(res.NotChecked, audit.NotChecked{Tool: src.Tool, Why: why})
 		}
-		// a rule found elsewhere does not make an unread file or folder read
-		for _, u := range got.Unread {
-			n := audit.NotChecked{Tool: src.Tool, Why: u, Partial: true}
-			if !slices.Contains(res.NotChecked, n) {
-				res.NotChecked = append(res.NotChecked, n)
-			}
-		}
+		addUnread(&res, src.Tool, got.Unread)
 	}
 	return res
+}
+
+// addUnread says each file or folder of tool's config that was not read, once:
+// a rule found elsewhere does not make it read.
+func addUnread(res *audit.Result, tool string, unread []string) {
+	for _, u := range unread {
+		n := audit.NotChecked{Tool: tool, Why: u, Partial: true}
+		if !slices.Contains(res.NotChecked, n) {
+			res.NotChecked = append(res.NotChecked, n)
+		}
+	}
 }
 
 // judges is whether the group's bindings hold rule's binding bd and it waits
