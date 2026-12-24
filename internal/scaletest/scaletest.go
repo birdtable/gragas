@@ -140,6 +140,15 @@ func FileRules(ctx context.Context, rb port.Rulebook, path string) (model.StoreR
 	return rows, nil
 }
 
+// RuleText asks rb for the statement and the reasoning of the rule id.
+func RuleText(ctx context.Context, rb port.Rulebook, id string) (model.StoreRows, error) {
+	rows, err := rb.Select(ctx, `SELECT r.statement, w.definition FROM rules r JOIN rule_reasoning w USING (rule_id) WHERE r.rule_id = ?`, id)
+	if err != nil {
+		return model.StoreRows{}, fmt.Errorf("scaletest: the text of %s: %w", id, err)
+	}
+	return rows, nil
+}
+
 // Search asks rb for the rules that match text best, best first.
 func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, error) {
 	found, err := link.SearchWords(ctx, rb, text)

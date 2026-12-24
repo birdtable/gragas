@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,7 +15,10 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/host/assets"
 	"github.com/birdtable/gragas/internal/host/clock"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/scaletest"
 )
@@ -24,6 +28,8 @@ const (
 	// scaleRuns is how often each question is asked, each time of a store opened
 	// for it. The best is judged: other work on a machine only ever adds time.
 	scaleRuns = 10
+	// scaleLoadAsk is the question that pays for a load of the files.
+	scaleLoadAsk = "store-load-without-copy"
 )
 
 // scaleAsks is each question the measure asks, by the id of its row of kind
@@ -35,7 +41,33 @@ func scaleAsks() map[string]func(context.Context, scaletest.Book, port.Rulebook)
 			return len(found), err
 		}
 	}
+	saved := func(name string) func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
+		return func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
+			rows, err := coreapi.RunSaved(ctx, assets.New(), rb, nil, name)
+			return len(rows.Rows), err
+		}
+	}
 	return map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error){
+		"store-agent-index":  saved("agent-index"),
+		"store-agent-rules":  saved("agent-rules"),
+		"store-review-rules": saved("review-rules"),
+		// What the before-edit hook's line asks of the file about to be edited.
+		"store-hook-line": func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
+			found, err := coreapi.RulesForFiles(ctx, assets.New(), rb, []string{b.Written()}, false)
+			if len(found.Unknown) != 0 {
+				return 0, fmt.Errorf("%v is no file of the book", found.Unknown)
+			}
+			return len(found.Groups), err
+		},
+		"store-rule-text": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
+			rows, err := scaletest.RuleText(ctx, rb, "area-1.rule-1")
+			return len(rows.Rows), err
+		},
+		// Asked of a store that keeps no copy (scaleStores), so the files load.
+		scaleLoadAsk: func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
+			rows, err := scaletest.FileRules(ctx, rb, b.Written())
+			return len(rows.Rows), err
+		},
 		"store-file-rules": func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
 			rows, err := scaletest.FileRules(ctx, rb, b.Written())
 			return len(rows.Rows), err
@@ -181,9 +213,15 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 		t.Fatal("no copy is kept, so every open would load the files: nothing is measured")
 	}
 	asks, times := scaleAsks(), map[string][]time.Duration{}
+	ids := slices.Sorted(maps.Keys(asks))
+	fresh := hoststore.New(scaletest.TableFiles(), nil, scaletest.Fill()...)
 	for range scaleRuns {
-		for _, f := range floors {
-			times[f.id] = append(times[f.id], scaleTime(t, b, s, asks[f.id]))
+		for _, id := range ids {
+			store := s
+			if id == scaleLoadAsk {
+				store = fresh
+			}
+			times[id] = append(times[id], scaleTime(t, b, store, asks[id]))
 		}
 	}
 	load := "unknown"
@@ -194,9 +232,13 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 	}
 	t.Logf("the files loaded in %d ms, once", built.Milliseconds())
 	t.Logf("%d rules on %s, load %s, %s", scaleRules, machine, load, clock.Clock{}.Now().Format(time.RFC3339))
+	// Every question is timed and said, its row or none, so that a first run
+	// shows the figures a floor is written from.
+	for _, id := range ids {
+		t.Logf("%s: best %d ms, worst %d ms of %v", id, slices.Min(times[id]).Milliseconds(), slices.Max(times[id]).Milliseconds(), times[id])
+	}
 	for _, f := range floors {
-		best, worst := slices.Min(times[f.id]), slices.Max(times[f.id])
-		t.Logf("%s: best %d ms, worst %d ms of %v", f.id, best.Milliseconds(), worst.Milliseconds(), times[f.id])
+		best := slices.Min(times[f.id])
 		if machine != f.machine {
 			t.Logf("%s: not judged, its floor is of %s", f.id, f.machine)
 		}
