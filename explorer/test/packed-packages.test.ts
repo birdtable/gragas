@@ -39,6 +39,7 @@ const contractModules = [
   "common.gen",
   "document-changelog.gen",
   "document-grid.gen",
+  "document-holds.gen",
   "document-plan.gen",
   "document-proposal.gen",
   "document-rendering-manifest.gen",

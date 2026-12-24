@@ -519,8 +519,6 @@ const pageOf: Readonly<Record<string, string | undefined>> = {
   "changelog.tsx": `${views}/changelog`,
   "coverage.tsx": `${views}/coverage`,
   "health.tsx": `${views}/health`,
-  // Each entry's composition file says which here page it carries.
-  "here.tsx": "../compose.ts",
   // The bare address redirects.
   "index.tsx": undefined,
   "relations.$kind.$id.tsx": `${views}/relations`,
@@ -1023,9 +1021,10 @@ describe("the explorer holds", () => {
   });
 
   it("only a page or a container fetches (react.components.1)", () => {
+    // A floor at today's count: the sweep must still be reading the containers.
     expect(
       sources.filter((f) => /\.container\.tsx$/.test(f.path)).length,
-    ).toBeGreaterThan(2);
+    ).toBeGreaterThan(1);
     expect(strayFetch(sources)).toEqual([]);
     const call = "export const X = () => useQuery(q).data;";
     expect(
@@ -1845,8 +1844,8 @@ describe("react.performance.1", () => {
   });
 });
 
-// A page is a view's folder in core, or the here page; its stories are the
-// states a reader can meet. No page has a NoPermission story: the explorer
+// A page is a view's folder in core; its stories are the states a reader can
+// meet. No page has a NoPermission story: the explorer
 // signs nobody in, and the rows that ask for one say so.
 const pages = (files: readonly File[]): string[] => [
   ...new Set(
@@ -1880,7 +1879,7 @@ describe("web.testing.8, react.testing.4", () => {
     .map(read);
 
   it("holds", () => {
-    expect(pages(all)).toHaveLength(12);
+    expect(pages(all)).toHaveLength(11);
     expect(unstoried(all)).toEqual([]);
   });
 

@@ -101,18 +101,18 @@ function source(asked: string[] = []): DataSource {
 
 /** How many documents each route may read on a first load (react.cycle.5). */
 const budget: Readonly<Record<string, number>> = {
-  "/": 2,
-  "/attention": 2,
-  "/changelog": 2,
-  "/coverage": 2,
-  "/health": 2,
-  "/relations/$kind/$id": 2,
-  "/rulebooks": 2,
-  "/rules": 2,
-  "/rules/$id": 2,
-  "/standing": 2,
-  "/terms": 2,
-  "/tools": 2,
+  "/": 1,
+  "/attention": 1,
+  "/changelog": 1,
+  "/coverage": 1,
+  "/health": 1,
+  "/relations/$kind/$id": 1,
+  "/rulebooks": 1,
+  "/rules": 1,
+  "/rules/$id": 1,
+  "/standing": 1,
+  "/terms": 1,
+  "/tools": 1,
 };
 
 const views = Object.keys(routes(source())).map((path): [string, string] => [

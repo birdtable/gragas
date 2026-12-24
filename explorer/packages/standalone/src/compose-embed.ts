@@ -1,6 +1,6 @@
 // The iframe entry's one composition file (A53, arch.ports.13): the eleven
 // rulebook views. It never imports compose.ts; the embed build swaps this file
-// in where the routes name compose.ts, and the gate's module listing holds
+// in wherever a module names compose.ts, and the gate's module listing holds
 // compose.ts out (test/iframe-modules.test.ts).
 // compose.test.ts holds its rows to compose.ts's, one for one.
 import { rulesManifest } from "@gragas/core/views";

@@ -222,9 +222,9 @@ describe("the atlas", () => {
     expect(faults(atlas, real)).toEqual([]);
   });
 
-  it("reads twelve views for the standalone and eleven for the rest", () => {
+  it("reads eleven views in every packaging", () => {
     expect(packagings.map((p) => real.lists[p].length)).toEqual([
-      12, 11, 11, 11, 11,
+      11, 11, 11, 11, 11,
     ]);
   });
 

@@ -25,7 +25,7 @@
       {
         "id": "computes-nothing-else",
         "says": "Show anything computed from more than the rulebook's documents",
-        "spec": "Nothing in a view is computed from anything but the bundle and, for here, the report"
+        "spec": "Nothing in a view is computed from anything but the bundle"
       }
     ]
   },

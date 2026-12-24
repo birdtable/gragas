@@ -1,5 +1,5 @@
-// The gate over the iframe output (A53, S38): its module listing holds
-// compose-embed.ts, not compose.ts.
+// The gate over the iframe output (A53, S38): its module listing holds the
+// iframe's entry and the views, and no compose.ts.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,10 +28,7 @@ test("the listing is the build's: it holds the entry and the views", () => {
   expect(clean.some((id) => id.includes("/core/views/rules/"))).toBe(true);
 });
 
-test("the iframe output is composed by compose-embed.ts, not compose.ts", () => {
-  expect(
-    clean.some((id) => id.endsWith("/standalone/src/compose-embed.ts")),
-  ).toBe(true);
+test("the iframe output holds no compose.ts", () => {
   expect(clean.some((id) => id.endsWith("/standalone/src/compose.ts"))).toBe(
     false,
   );

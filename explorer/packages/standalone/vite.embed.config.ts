@@ -1,7 +1,7 @@
 // The iframe build (A53, S38): the second entry of the
-// standalone package, entry-embed.ts composed by compose-embed.ts. Its output
-// is the page and its module scripts; the gate lists that output's modules
-// and holds it to that composition (test/iframe-modules.test.ts).
+// standalone package, entry-embed.ts, with compose-embed.ts in place of
+// compose.ts. Its output is the page and its module scripts; the gate lists
+// that output's modules (test/iframe-modules.test.ts).
 import { defineConfig } from "vite";
 import { buildTarget } from "../../build-target.ts";
 import { embedComposition, embedPage } from "./embed-plugin.ts";

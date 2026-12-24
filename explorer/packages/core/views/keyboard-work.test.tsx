@@ -133,7 +133,7 @@ describe("the stories' controls work by keyboard alone", () => {
 
   test("pressed a button, a link and a tab, in the parts and the views", () => {
     expect(Object.keys(modules).length).toBe(
-      Object.keys(catalogue).length + 12,
+      Object.keys(catalogue).length + 11,
     );
     const kinds = [...seen];
     for (const start of ["button ", "a ", " tab "]) {
