@@ -14,6 +14,8 @@ bindings           rulebook  bindings are the checks that hold a rule, one per
                              from its place in the list, as a source's is.
 blocked_bindings   rulebook  blocked_bindings are the bindings in an open entry
                              conflict.
+checkers           rulebook  checkers are the checkers the rulebook holds the
+                             code of.
 decisions          rulebook  decisions are what was decided, with the reasons.
                              What a decision cites, the sources, the rules and
                              the bindings, are lists of names.
@@ -163,5 +165,5 @@ tag_levels              project   each tag, whether it is judged for a file or
 words                   rulebook  words are the words of an item's text, one row
                                   a word of an item, for ranked word search.
 
-  done       49 tables
+  done       50 tables
 --- stderr

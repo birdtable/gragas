@@ -6,6 +6,7 @@ gragas  v1.2.3 (abc1234) go<version>
   binding_proofs
   bindings
   blocked_bindings
+  checkers
   decisions
   dimensions
   document_scopes
