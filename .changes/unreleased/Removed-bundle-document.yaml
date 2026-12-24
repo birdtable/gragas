@@ -1,3 +1,0 @@
-kind: Removed
-body: "The rulebook bundle document is gone from contract 3.0: a release does not hold it, and `gragas contract validate` no longer checks one. Consumer action: what reads `bundle.json` or uses its type reads a release's `rulebook.json`, tables and rule files instead."
-time: 2026-12-24T03:35:00Z

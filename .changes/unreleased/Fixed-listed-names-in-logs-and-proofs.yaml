@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'gragas hides a listed name in the log and the answer of a failed plugin, in a line of a held tool, and in what `gragas prove`, `gragas explain` and `gragas release` say of a proof run. Where the names list cannot be read, such a word is not shown. Consumer action: none.'
-time: 2026-12-23T16:50:00.000000000Z

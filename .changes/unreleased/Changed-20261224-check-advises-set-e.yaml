@@ -1,3 +1,0 @@
-kind: Changed
-body: '`gragas check` lists, as advice that fails nothing, a hook script the repository carries that does not stop at its first failing command: a script ends with its last command''s code, so put `set -e` before its lines.'
-time: 2026-12-24T19:08:12.504488+01:00

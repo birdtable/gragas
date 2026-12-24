@@ -1,3 +1,0 @@
-kind: Added
-body: "`gragas check` names a part it sees in the project's tracked files that the pin does not follow: none of that part's rules applies until the pin's tags hold it."
-time: 2026-12-24T01:35:00.000000000Z

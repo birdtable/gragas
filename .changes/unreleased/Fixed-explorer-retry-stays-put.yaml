@@ -1,5 +1,0 @@
-kind: Fixed
-body: >-
-  In the explorer, a press on Retry could be lost while the words above the
-  button came in. The button now stays where it is first drawn.
-time: 2026-12-23T19:00:00Z

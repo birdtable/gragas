@@ -1,4 +1,0 @@
-kind: Added
-body: >-
-  A plugin's manifest names the tool's config in `config`, and the approval screen says which files of the project it reads.
-time: 2026-12-23T20:35:00Z

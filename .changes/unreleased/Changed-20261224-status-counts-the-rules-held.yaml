@@ -1,3 +1,0 @@
-kind: Changed
-body: '`gragas status` says how many of the rules that apply a tool holds, holds in part, a reader judges, or nothing holds, with each open rule and why, in place of the list of rules by standing. It reads what the last whole `gragas check` wrote and says "not compared" where that is missing or older than the pin, the lock or a file it was judged by. `gragas query rules` still lists the rules.'
-time: 2026-12-24T02:50:00+01:00

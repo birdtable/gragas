@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Where `gragas check` in a project names the rule or the folder glob of a file set, or the rule of a check taken out, it hides a login in that word before a control character in it is escaped. Consumer action: none.'
-time: 2026-12-23T18:36:09Z
