@@ -262,6 +262,10 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `changelog.json` | a rulebook | a file of the rulebook's release folder |
 | `health.json` | a rulebook | a file of the rulebook's release folder |
 | `proof.json` | a rulebook | a file of the rulebook's release folder |
+| `checkers.jsonl` | a rulebook | a file of the rulebook the engine works on |
+| `checkers/` | a rulebook | a folder of the rulebook the engine works on |
+| `checker.yaml` | a rulebook | a file of a folder below the rulebook's `checkers/` |
+| `audit/readers.yaml` | this repository | `internal/host/assets/audit/readers.yaml`, an asset the engine carries |
 | `.gragas/state.json` | a project | a file of the project the engine works on |
 | `.gragas/lock.json` | a project | a file of the project the engine works on |
 | `.gragas/history.jsonl` | a project | a file of the project the engine works on |
