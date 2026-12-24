@@ -294,6 +294,15 @@ func installLegProblems(leg string) []string {
 		// The bundle is the pinned version's folder, and a tree without it is refused by name.
 		`source="plugins/golangci-lint/$plugin_version"`,
 		`[ -d "$source" ] || fail`, `[ -f "$source/plugin.json" ] || fail`,
+		// check judges the project against a release the leg makes, ends green, and then ends on
+		// a finding with govet switched off.
+		`gragas release tag "$work/releases/1.0.0" --apply`, `[ "$code" -eq 0 ] || bad`, `[ "$off" -eq 1 ] || bad`,
+		`grep -q 'go\.general\.1 (golangci-lint govet)' || bad`,
+		// The release's preset holds the rule, the project holds the placed file, and a
+		// failed judgement ends the leg.
+		`grep -qw govet "$preset" || fail`, `[ "$held" -eq 1 ] || bad`, `[ "$red" -eq 0 ] || exit 1`,
+		// The project is committed and its base ref named, or CI finds no merge base.
+		`git commit -q -m 'the project'`, `export GRAGAS_BASE_REF=main`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -332,7 +341,8 @@ func testTagProblems(test string) []string {
 // verify, test.yml run on a tag again, install-run.yml run on a push, go-release at a tag there, run
 // at the tag itself, its leg not install-leg.sh or its digests not held, and install-leg.sh naming the
 // snapshot's archive on a tag, taking any runner, leaving its sum unchecked or writing no digest, or
-// naming a version of its own or not looking for the pinned folder or its manifest.
+// naming a version of its own or not looking for the pinned folder or its manifest, tagging no release,
+// taking a check that is not green, or letting govet switched off pass.
 func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	t.Parallel()
 	release, script, test := read(t, releaseWorkflowFile), read(t, releaseBuildScript), read(t, testWorkflowFile)
@@ -454,6 +464,15 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a version written in the script":  {plant(leg, `source="plugins/golangci-lint/$plugin_version"`, `source="plugins/golangci-lint/3.0.0"`), "lacks source="},
 		"a folder not looked for":          {plant(leg, `[ -d "$source" ] || fail`, `true`), "lacks [ -d"},
 		"a manifest not looked for":        {plant(leg, `[ -f "$source/plugin.json" ] || fail`, `true`), "lacks [ -f"},
+		"no release tagged":                {plant(leg, `gragas release tag "$work/releases/1.0.0" --apply`, `true`), "lacks gragas release tag"},
+		"a check that need not be green":   {plant(leg, `[ "$code" -eq 0 ] || bad`, `true`), "lacks [ \"$code\""},
+		"a finding of no named rule":       {plant(leg, `grep -q 'go\.general\.1 (golangci-lint govet)' || bad`, `true`), "lacks grep -q"},
+		"govet off passes":                 {plant(leg, `[ "$off" -eq 1 ] || bad`, `true`), "lacks [ \"$off\""},
+		"a preset without the rule":        {plant(leg, `grep -qw govet "$preset" || fail`, `true`), "lacks grep -qw"},
+		"no placed file looked for":        {plant(leg, `[ "$held" -eq 1 ] || bad`, `true`), "lacks [ \"$held\""},
+		"a red judgement that passes":      {plant(leg, `[ "$red" -eq 0 ] || exit 1`, `true`), "lacks [ \"$red\""},
+		"a project not committed":          {plant(leg, `git commit -q -m 'the project'`, `true`), "lacks git commit"},
+		"no base ref named":                {plant(leg, `export GRAGAS_BASE_REF=main`, `true`), "lacks export GRAGAS_BASE_REF"},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {
