@@ -107,8 +107,13 @@ func TestCheckOfARulebookThatKeepsNoGeneratedPreset(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root := linkCheckWorld(t, presetRulesActive(), c.written)
-			w.Seed(string(root), map[string]string{"book/rulebook.yaml": noPresetsIdentity})
+			// the key is in the world from its start: a second Seed would be a tree of that file alone
+			more := map[string]string{"book/rulebook.yaml": noPresetsIdentity}
+			if c.written {
+				more[pluginPresetFile] = "# " + link.Mark() + "\nwrap-errors error\n"
+			}
+			w, root := presetBook(t, presetRulesActive(), more)
+			seedBookRepo(w, root, presetRulesActive())
 			if c.refuses {
 				p := servedBy(w, root, "standin", "1.0.0", "lint-a")
 				p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
