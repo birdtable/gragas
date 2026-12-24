@@ -235,7 +235,7 @@ func summedFiles(tree port.Tree, book model.Root, list List) (paths []string, re
 			return nil, readFault(at, err, FileNotPlain)
 		}
 		if digest.Hex(data) != sums[at] {
-			return nil, changedSince(at)
+			return nil, SinceWalk(at, true, true)
 		}
 		return data, nil
 	}
