@@ -216,5 +216,10 @@ func TestApproveFromLockEndsOnWhatWritesTheRowsItLacks(t *testing.T) {
 		if s.ending == nil || s.ending.Word != model.NotReady || s.ending.Next != "gragas init" || !strings.Contains(s.ending.What, "beta 1.0.0") || strings.Contains(s.ending.What, "sha256:") {
 			t.Errorf("apply %v: ending %+v, want not ready on gragas init, naming beta", apply, s.ending)
 		}
+		s = &session{lock: lockOf("alpha"), apply: apply, err: &coreapi.UnrowedLock{Plugins: gap.Plugins, Next: "put the pin back", Prose: true}}
+		run(t, s, "approve", "--from-lock")
+		if s.ending == nil || s.ending.Word != model.NotReady || s.ending.Next != "put the pin back" || !s.ending.Prose {
+			t.Errorf("apply %v: ending %+v, want not ready on words, and no line to type", apply, s.ending)
+		}
 	}
 }

@@ -13,9 +13,11 @@ import (
 // TestALockThatLacksARowEndsOnWhatWritesIt: over a lock that has no row for a
 // plugin among the files of its release, the check's question, the approval of
 // the lock and the refusal of a plugin not approved each end not ready, naming
-// every plugin without a row, on init; or on upgrade, where the pin names another
-// release than the lock holds. A whole lock ends none, nor does one whose row
-// names another version, and a folder that pins no release has no such lock.
+// every plugin without a row, on init; or, where the pin names another release than
+// the lock holds or gives it another content hash, on words that put the pin back
+// first. A whole lock ends none, nor does one whose row names another version or
+// whose release was not made with gragas release, and a folder that pins no
+// release has no such lock.
 //
 // Risk: one approval that leaves out a plugin of the release, or a row nobody
 // wrote. Planted: the question left out of each of the three; the pin not
@@ -34,6 +36,9 @@ func TestALockThatLacksARowEndsOnWhatWritesIt(t *testing.T) {
 		}}}
 	}
 	zed, fixture := model.LockPlugin{Name: "zed", Version: "1.0.0"}, model.LockPlugin{Name: "fixture", Version: "2.0.0"}
+	const back = "put .gragas/pin.json back to the release the lock holds, example 0.9.0 with the content hash h, and run gragas init; an upgrade comes after that"
+	rehashed := at(true, "0.9.0", files, zed)
+	rehashed.is.loaded.Pin.ContentHash = "other"
 	for name, c := range map[string]struct {
 		b    bundlesAt
 		next string
@@ -41,7 +46,9 @@ func TestALockThatLacksARowEndsOnWhatWritesIt(t *testing.T) {
 	}{
 		"no row":                    {at(true, "0.9.0", files), "gragas init", ": it lacks fixture 2.0.0, zed 1.0.0"},
 		"one row of two":            {at(true, "0.9.0", files, zed), "gragas init", ": it lacks fixture 2.0.0"},
-		"a pin at another release":  {at(true, "0.9.1", files, zed), "gragas upgrade", ": it lacks fixture 2.0.0"},
+		"a pin at another release":  {at(true, "0.9.1", files, zed), back, ": it lacks fixture 2.0.0"},
+		"a pin with another hash":   {rehashed, back, ": it lacks fixture 2.0.0"},
+		"a release with no table":   {at(true, "0.9.0", files[1:]), "", ""},
 		"a row for each":            {at(true, "0.9.0", files, fixture, zed), "", ""},
 		"a row at another version":  {at(true, "0.9.0", files, fixture, model.LockPlugin{Name: "zed", Version: "0.1.0"}), "", ""},
 		"a release with no plugin":  {at(true, "0.9.0", files[:2]), "", ""},
@@ -67,6 +74,9 @@ func TestALockThatLacksARowEndsOnWhatWritesIt(t *testing.T) {
 				next, _ := PluginNext(err)
 				if !errors.Is(err, ErrNotReady) || next != c.next || !strings.HasSuffix(err.Error(), c.says) {
 					t.Errorf("%s ends on %q, saying %v; want not ready, %q, ending %q", by, next, err, c.next, c.says)
+				}
+				if PluginProse(err) != (c.next == back) {
+					t.Errorf("%s says the step %q is words: %t", by, next, PluginProse(err))
 				}
 			}
 		})

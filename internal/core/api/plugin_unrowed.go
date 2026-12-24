@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -23,6 +24,8 @@ import (
 type UnrowedLock struct {
 	Plugins []model.PluginRef
 	Next    string
+	// Prose says that Next is what to do in words, and no line to type.
+	Prose bool
 }
 
 func (e *UnrowedLock) Error() string {
@@ -76,8 +79,12 @@ func atPinned(lock model.LockRecord, pin model.Pin) bool {
 // wholeLock is nil where the lock of the project the folder root is of has a row
 // for each plugin of its release, and where the folder is no project of a pinned
 // release; and the UnrowedLock where it lacks one. The line is init's, which
-// makes the lock of the pin, and upgrade's where the pin names another release
-// than the lock holds.
+// makes the lock of the pin. Where the pin names another release than the lock
+// holds, no line leads on: init leaves such a lock alone, and an upgrade needs
+// the plugins of the lock approved, which takes its rows. So the words put the
+// pin back first. A release that lists no rulebook.json was not made with gragas
+// release: none of its plugins opens, init writes no rows from it, and what reads
+// the release says so.
 func wholeLock(ctx context.Context, b port.Bundles, root model.Root) error {
 	r, ok := b.(heldReader)
 	if !ok {
@@ -88,16 +95,17 @@ func wholeLock(ctx context.Context, b port.Bundles, root model.Root) error {
 		return fmt.Errorf("the plugins of the release the project pins: %w", err)
 	}
 	lock := at.loaded.Records.Lock
-	if !at.pinned || lock == nil {
+	if !at.pinned || lock == nil || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool { return f.Path == release.RulebookTable }) {
 		return nil
 	}
 	lacks := unrowed(*lock)
 	if len(lacks) == 0 {
 		return nil
 	}
-	next := project.InitLine
-	if !atPinned(*lock, at.loaded.Pin) {
-		next = "gragas upgrade"
+	if atPinned(*lock, at.loaded.Pin) {
+		return &UnrowedLock{Plugins: lacks, Next: project.InitLine}
 	}
-	return &UnrowedLock{Plugins: lacks, Next: next}
+	return &UnrowedLock{Plugins: lacks, Prose: true, Next: fmt.Sprintf(
+		"put %s back to the release the lock holds, %s %s with the content hash %s, and run %s; an upgrade comes after that",
+		projectPinPath, plugin.Shown(lock.Release), plugin.Shown(lock.ReleaseVersion()), plugin.Shown(lock.Fingerprint), project.InitLine)}
 }

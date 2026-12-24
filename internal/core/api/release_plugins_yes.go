@@ -283,6 +283,9 @@ func (o ownSettings) over(shipped []releasedPlugin, y *pluginsYes) ownSettings {
 // is installed by hand.
 func (o ownSettings) wayTo(err error, other string) wayOn {
 	if o.release == nil {
+		if PluginProse(err) {
+			return advise(other)
+		}
 		return toType(other)
 	}
 	if _, ok := errors.AsType[*UnapprovedPlugin](err); ok {

@@ -108,7 +108,7 @@ func refused(s kit.Session, err error) int {
 	next, byPlugin := coreapi.PluginNext(err)
 	switch {
 	case byPlugin:
-		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next, Prose: coreapi.PluginProse(err)})
 	case errors.As(err, &unknown):
 		return s.End(kit.Ending{Word: model.Usage, What: err.Error(), Next: "gragas coverage"})
 	case coreapi.IsOpenRecord(err):

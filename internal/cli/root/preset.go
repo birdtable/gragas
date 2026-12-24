@@ -153,7 +153,7 @@ func (s *session) presetNotReady(err error) int {
 	next, byPlugin := coreapi.PluginNext(err)
 	switch {
 	case byPlugin:
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
 	case errors.As(err, &stop):
 		return s.end(ending{word: stop.Word, what: stop.Why, next: stop.Next, prose: stop.Advice})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
