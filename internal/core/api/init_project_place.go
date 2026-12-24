@@ -87,6 +87,13 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections())
 		targets = placed.Targets
 	}
+	targets, pl = withOwnWrites(o, targets, pl)
+	return targets, pl, nil
+}
+
+// withOwnWrites is targets and pl with each of the files gragas keeps of its own
+// that is to be written.
+func withOwnWrites(o ownSettings, targets []model.Target, pl model.Plan) ([]model.Target, model.Plan) {
 	for _, write := range ownWrites() {
 		if t, c, ok := write(o.tree, o.root, ""); ok {
 			targets = slices.Insert(targets, 0, t)
@@ -94,7 +101,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 			pl.Inputs = append(pl.Inputs, model.Input{Path: t.Path})
 		}
 	}
-	return targets, pl, nil
+	return targets, pl
 }
 
 // besideBook is what a first pin changes in a folder that keeps a rulebook in

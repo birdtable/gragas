@@ -3,7 +3,6 @@ package coreapi_test
 import (
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -27,15 +26,13 @@ func initTaking(t *testing.T, given []string, checks ...bookCheck) (*porttest.Wo
 	return w, root, f
 }
 
-// yesRuns numbers the runs of yesIn, as the journal takes an id once.
-var yesRuns atomic.Int32
-
-// yesIn is the yes alone in the project root of w is set up as.
-func yesIn(w *porttest.World, root model.Root, names string, given ...string) *coreapi.Change {
+// yesIn is the yes alone in the project root of w is set up as, run under the id
+// run, as the journal takes an id once.
+func yesIn(w *porttest.World, root model.Root, run int, names string, given ...string) *coreapi.Change {
 	ask := coreapi.ProjectAsk{NamesFile: names, Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}}
 	l := coreapi.Lines{Command: "gragas init", Applies: "gragas init --apply", Who: "gragas init"}
 	ask.Publishers = given
-	return coreapi.PublishersIn(w.Ports(), root, ask, l, "yes-"+strconv.Itoa(int(yesRuns.Add(1))), "v0.0.0-test")
+	return coreapi.PublishersIn(w.Ports(), root, ask, l, "yes-"+strconv.Itoa(run), "v0.0.0-test")
 }
 
 // asBefore reports each file that differs between was and is.
@@ -193,7 +190,7 @@ func TestAYesAloneWritesThePinAndTheHistory(t *testing.T) {
 	birch := bookCheck{name: "no-dots", publisher: "birch", text: "b"}
 	w, root := setUp(t, birch)
 	before := heldFiles(t, w, root)
-	out := yesIn(w, root, "", "birch").Apply(t.Context(), "")
+	out := yesIn(w, root, 1, "", "birch").Apply(t.Context(), "")
 	if out.Word != model.Done || out.Nothing {
 		t.Fatalf("it ended %+v, want done", out)
 	}
@@ -208,7 +205,7 @@ func TestAYesAloneWritesThePinAndTheHistory(t *testing.T) {
 	if !grown || !strings.Contains(added, "publisher:birch check:no-dots") || !strings.Contains(added, birch.digest(t)) {
 		t.Errorf("the history gained\n%s\nwant the check and its digest", added)
 	}
-	if again := yesIn(w, root, "", "birch").Apply(t.Context(), ""); again.Word != model.Done || !again.Nothing {
+	if again := yesIn(w, root, 2, "", "birch").Apply(t.Context(), ""); again.Word != model.Done || !again.Nothing {
 		t.Errorf("the same yes again ended %+v, want done with nothing to write", again)
 	}
 	asBefore(t, after, heldFiles(t, w, root))
@@ -282,7 +279,7 @@ func TestAYesAloneIsRefused(t *testing.T) {
 				w.SeedOutside(names, c.names)
 			}
 			before := heldFiles(t, w, root)
-			out := yesIn(w, root, names, c.given).Apply(t.Context(), "")
+			out := yesIn(w, root, 1, names, c.given).Apply(t.Context(), "")
 			got := said(out.Refusal)
 			if out.Word != c.word || strings.Contains(got, madeUpName) {
 				t.Errorf("it ended %s saying\n%s\nwant %s and no listed name", out.Word, got, c.word)

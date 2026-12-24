@@ -30,20 +30,8 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 		}
 		return nil, slices.Compact(unchecked), judged
 	}
-	var entries []link.HeldEntry
 	wanted, runs := slices.Clone(want.Entries), slices.Clone(got.Entries)
-	for _, b := range bound {
-		drop, clash := waivedOnly(b, exempt)
-		if clash != "" {
-			why := "the options of the rules not waived do not join: " + clash
-			unchecked = append(unchecked, b.Key+": "+why)
-			judged = append(judged, judgedOf(tool, b.Key, b.Rules, whyUncompared)...)
-			continue
-		}
-		entries = append(entries, b.HeldEntry)
-		dropOptions(wanted, b.Key, drop)
-		dropOptions(runs, b.Key, drop)
-	}
+	entries, unchecked, judged := unwaived(tool, bound, wanted, runs, exempt)
 	for _, h := range link.HeldAgainst(entries, wanted, runs) {
 		if len(h.Rules) == 0 {
 			continue
@@ -70,6 +58,25 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 		}
 	}
 	return findings, unchecked, judged
+}
+
+// unwaived are the entries of bound to hold the project to, with the options
+// only waived rules bring taken from wanted and runs; an entry whose options do
+// not join is said unchecked and judged so.
+func unwaived(tool string, bound []boundEntry, wanted, runs []plugin.Entry, exempt func(string) (string, bool)) (entries []link.HeldEntry, unchecked []string, judged []audit.Judged) {
+	for _, b := range bound {
+		drop, clash := waivedOnly(b, exempt)
+		if clash != "" {
+			why := "the options of the rules not waived do not join: " + clash
+			unchecked = append(unchecked, b.Key+": "+why)
+			judged = append(judged, judgedOf(tool, b.Key, b.Rules, whyUncompared)...)
+			continue
+		}
+		entries = append(entries, b.HeldEntry)
+		dropOptions(wanted, b.Key, drop)
+		dropOptions(runs, b.Key, drop)
+	}
+	return entries, unchecked, judged
 }
 
 // The reasons check keeps of a binding that does not hold: gragas's own

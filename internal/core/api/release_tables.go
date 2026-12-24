@@ -56,16 +56,31 @@ func withoutPaths(data []byte) ([]byte, error) {
 	}
 	left := false
 	for _, key := range []string{"extends", "imports"} {
-		list, _ := row[key].(canon.Array)
-		for _, v := range list {
-			pin, _ := v.(canon.Object)
-			if source, ok := pin["source"].(canon.String); ok && !model.PortableSource(string(source)) {
-				pin["source"], left = canon.Null{}, true
-			}
+		if list, ok := row[key].(canon.Array); ok {
+			left = dropPaths(list) || left
 		}
 	}
 	if !left {
 		return data, nil
 	}
-	return canon.Encode(row, canon.Document)
+	out, err := canon.Encode(row, canon.Document)
+	if err != nil {
+		return nil, fmt.Errorf("write it without paths: %w", err)
+	}
+	return out, nil
+}
+
+// dropPaths empties each source of pins that is no portable address, and says
+// whether one was.
+func dropPaths(pins canon.Array) (left bool) {
+	for _, v := range pins {
+		pin, ok := v.(canon.Object)
+		if !ok {
+			continue
+		}
+		if source, ok := pin["source"].(canon.String); ok && !model.PortableSource(string(source)) {
+			pin["source"], left = canon.Null{}, true
+		}
+	}
+	return left
 }
