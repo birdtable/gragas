@@ -29,6 +29,7 @@
       "owner_id": "alex"
     },
     {
+      "checker_publishers": false,
       "owner_id": "sam"
     }
   ],
