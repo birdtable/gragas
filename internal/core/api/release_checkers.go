@@ -84,7 +84,7 @@ func needsNoFolder(tree port.Tree, root model.Root, rows, code []model.CheckerRe
 	}
 	// a checkers/ whose one row is the analyzers' needs no --checkers
 	if len(rows) > 0 || err == nil && held.Dir && len(code) == 0 {
-		return checkerRefusal("give each checker a row in "+checkersTable+", build the checkers, then give --checkers the folder that holds one folder for each",
+		return checkerRefusal("give each checker a row in "+checkersTable+", build the checkers, then give --checkers the folder that holds one folder for each, an empty one where none is to be released",
 			"the rulebook holds checkers, and no --checkers folder is given")
 	}
 	return nil
