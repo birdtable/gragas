@@ -228,7 +228,7 @@ func TestTheProjectCheckOfTheWiringIsAGoldenAt80Columns(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
-		".githooks/pre-commit":     "gragas check\n",
+		".githooks/pre-commit":     "set -e\ngragas check\n",
 		".githooks/pre-push/notes": "",
 		".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: task test\n",
 	} {
