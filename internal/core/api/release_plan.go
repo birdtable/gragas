@@ -84,7 +84,8 @@ type ReleasePlan struct {
 	LeftOut int
 	// Inputs are the owner's inputs, each with its digest.
 	Inputs []ReleaseInput
-	// Names is what the names list was asked of, "" where none is set.
+	// Names is what the names list was asked of, or that the names check did not
+	// run.
 	Names string
 	// Files are the files of the release folder, sorted by path.
 	Files []model.File

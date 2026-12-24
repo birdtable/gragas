@@ -148,11 +148,12 @@ func listedInTag() error {
 	}
 }
 
-// namesAsked is what a plan says of the names list: "" where none is set, else
-// what it was asked of and how many files are no text.
+// namesAsked is what a plan says of the names list: that the names check did not
+// run where none is set, else what it was asked of and how many files are no
+// text.
 func namesAsked(names *format.Names, unjudged int) string {
 	if names == nil {
-		return ""
+		return format.NamesUnlisted
 	}
 	return fmt.Sprintf("the names list was asked of each path and each text file; not text, so not judged: %s", model.Plural(unjudged, "file"))
 }
