@@ -248,14 +248,14 @@ The full tier's `self-check` member runs the engine's own `gragas check` over gr
 `gragas check` over a plugin-bound rule passes only where each plugin the lock pins is approved, and approval is kept in the state folder, outside every repository (`docs/settings.md`, `docs/architecture.md`: Trust is per machine), so a clone carries none. No setting approves for a machine, and no committed file does: a digest that approved by being committed would be a clone carrying trust, and gragas cannot tell a CI runner from a person's machine, since `CI` and every such marker is a variable anyone sets.
 
 - **A person's new machine.** The person runs `gragas plugin approve <name>@<version>`, reads the digest, the tool and every grant it shows, and types the line it ends on. Nothing else approves there.
-- **A project's CI.** The job approves, in a state folder made for its run, what `plugins/lock.json` pins at the commit it checked out, with `gragas plugin approve --from-lock --apply`, and then runs `gragas check`. The person's yes, on CI, is the review of the lock line before it lands. `gragas plugin approve --from-lock` holds each bundle to the lock: where one differs from its lock entry, nothing of the lock is approved. gragas's own `.github/workflows/install-run.yml`, `generated-presets` and `self-check` approve in a state folder of their run too, digest by digest, and so does `task gen`'s preset step, which writes the presets with `gragas-dev preset-plugins -write` through the pinned plugins approved in a state folder of its run, so regenerating them asks no one to approve by hand. These members run on GitHub Actions alone (`GITHUB_ACTIONS`): anywhere else each is left out and says so, and on another CI it is red. Until `plugins/lock.json` is in the tree, `generated-presets`, `self-check` and that preset step run nothing: no preset is compared or written.
+- **A project's CI.** The job approves, in a state folder made for its run, what `plugins/lock.json` pins at the commit it checked out, with `gragas plugin approve --from-lock --digest <digest> --apply`, and then runs `gragas check`. The digest is the one over the name, version and bundle digest of every plugin the lock names, and `gragas plugin approve --from-lock` ends on the line that holds it. The person's yes, on CI, is the review of the lock and of that line before they land. The command holds each bundle to the lock: where one differs from its lock entry, or the digest is another or left out, nothing of the lock is approved. gragas's own `.github/workflows/install-run.yml`, `generated-presets` and `self-check` approve in a state folder of their run too, digest by digest, and so does `task gen`'s preset step, which writes the presets with `gragas-dev preset-plugins -write` through the pinned plugins approved in a state folder of its run, so regenerating them asks no one to approve by hand. These members run on GitHub Actions alone (`GITHUB_ACTIONS`): anywhere else each is left out and says so, and on another CI it is red. Until `plugins/lock.json` is in the tree, `generated-presets`, `self-check` and that preset step run nothing: no preset is compared or written.
 
 Four things hold for that job, and the snippet below states each:
 
 1. The workflow and the lock come from one commit: it approves only under an event whose workflow is the one at the commit it checks out (`push`, `pull_request`), and never under `pull_request_target` or `workflow_run` with a checkout of a pull request's head, where the base's workflow, token and secrets would approve a digest the head wrote.
 2. The job that approves reads with `permissions: contents: read` and uses no `secrets.`. A plugin runs under the grants it was shown, and on CI no one reads them before it runs, so what the job can reach the plugin can reach within its grants. A job that needs a secret runs as a separate job after this one.
 3. The state folder is new, under `$RUNNER_TEMP` and outside the checkout, and the job holds that nothing is approved before it approves. It is never cached, uploaded or restored from another run: an approval that travelled between runs would be a committed approval by another road.
-4. The digests are read from the lock at the checked-out commit, never written into the workflow and never read from another branch.
+4. The workflow holds the one digest over the lock's plugins, as the plan printed it, and never works it out itself. A pull request that changes a plugin has to change that line too, where a reviewer sees it; it doesn't stop one that changes both. A change of rules alone leaves the line as it is.
 
 ```yaml
 on: [push, pull_request]
@@ -288,7 +288,7 @@ jobs:
           approved=$(gragas plugin list --json | jq '[.rows[] | select(.approved)] | length')
           [ "$approved" -eq 0 ] || { echo "a plugin is approved before this run approved one"; exit 1; }
           gragas plugin approve --from-lock
-          gragas plugin approve --from-lock --apply
+          gragas plugin approve --from-lock --digest sha256:<the digest the plan printed> --apply
       - run: gragas check
 ```
 

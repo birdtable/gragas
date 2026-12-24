@@ -20,7 +20,10 @@ func runApproveLock(c *cobra.Command, s kit.Session, digest model.Digest) int {
 	if err != nil {
 		return approveEnding(s, "--from-lock", err)
 	}
-	if len(shown) == 0 && digest == "" {
+	if len(shown) == 0 {
+		if digest != "" {
+			return s.End(kit.Ending{Word: model.Refused, What: "a digest was given, and the lock names no plugin, or there is no lock: nothing was recorded", Next: "gragas plugin list"})
+		}
 		if s.JSON() {
 			s.Document(shown)
 		}

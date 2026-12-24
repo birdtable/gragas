@@ -28,6 +28,8 @@ type session struct {
 	// lock is what the lock's plugins show; lockApplied counts the runs that approved them.
 	lock        []model.PluginApproval
 	lockApplied int
+	// lockGiven is each digest the approving call was handed.
+	lockGiven []model.Digest
 	// applyErr is the failure of the approving call alone, after the plan was read whole.
 	applyErr error
 	apply    bool

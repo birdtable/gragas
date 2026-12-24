@@ -15,7 +15,8 @@ func (s *session) PluginLockApprovals(context.Context) ([]model.PluginApproval, 
 	return s.lock, s.err
 }
 
-func (s *session) PluginLockApprove(context.Context) ([]model.PluginApproval, error) {
+func (s *session) PluginLockApprove(_ context.Context, d model.Digest) ([]model.PluginApproval, error) {
+	s.lockGiven = append(s.lockGiven, d)
 	if s.err == nil && s.applyErr == nil {
 		s.lockApplied++
 	}
@@ -36,7 +37,8 @@ func lockOf(names ...string) []model.PluginApproval {
 }
 
 // TestApproveFromLockWithoutApplyPlansAndEndsOnTheApplyLine: the dry run draws
-// each locked plugin, approves none and ends on the line to type. Planted
+// each locked plugin, approves none and ends on the line to type, which holds
+// the one digest over them. Planted
 // failure: the dry run calls the record. Risk: an approval of the whole lock
 // before anyone has read it.
 func TestApproveFromLockWithoutApplyPlansAndEndsOnTheApplyLine(t *testing.T) {
@@ -46,7 +48,11 @@ func TestApproveFromLockWithoutApplyPlansAndEndsOnTheApplyLine(t *testing.T) {
 	if s.lockApplied != 0 || s.ending == nil || s.ending.Word != model.Done {
 		t.Fatalf("ending %+v, applied %d; want done and nothing approved", s.ending, s.lockApplied)
 	}
-	if want := "gragas plugin approve --from-lock --apply"; s.ending.Next != want {
+	rows, err := coreapi.LockRows(s.lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "gragas plugin approve --from-lock --digest " + string(rows) + " --apply"; s.ending.Next != want {
 		t.Errorf("next = %q, want %q", s.ending.Next, want)
 	}
 	screen := fmt.Sprint(s.ending.Lead)
@@ -58,12 +64,15 @@ func TestApproveFromLockWithoutApplyPlansAndEndsOnTheApplyLine(t *testing.T) {
 }
 
 // TestApproveFromLockWithApplyApprovesTheLock: --apply approves the lock in one
-// call and says how many. Risk: a lock approved plugin by plugin from the
+// call, for the digest given, and says how many. Risk: a lock approved plugin by plugin from the
 // shell, by a script that reads the lock.
 func TestApproveFromLockWithApplyApprovesTheLock(t *testing.T) {
 	t.Parallel()
 	s := &session{lock: lockOf("alpha", "beta"), apply: true}
-	run(t, s, "approve", "--from-lock", "--apply")
+	run(t, s, "approve", "--from-lock", "--digest", string(dig), "--apply")
+	if len(s.lockGiven) != 1 || s.lockGiven[0] != dig {
+		t.Errorf("the approving call was handed %v, want the digest given", s.lockGiven)
+	}
 	if s.lockApplied != 1 || s.ending.Word != model.Done || !strings.Contains(s.ending.What, "2 locked plugins are approved") {
 		t.Errorf("applied %d, ending %+v; want the lock approved once and done", s.lockApplied, s.ending)
 	}
@@ -100,11 +109,41 @@ func TestApproveFromLockWithNoLockSaysSoAndIsDone(t *testing.T) {
 	}
 }
 
-// TestApproveFromLockTakesNoNameAndNoDigest: a name or a digest beside the flag
-// is refused, and a call with neither a name nor the flag is refused.
-func TestApproveFromLockTakesNoNameAndNoDigest(t *testing.T) {
+// TestApproveFromLockWithADigestAndNoPluginIsRefused: a digest given where the
+// lock names no plugin ends refused, planned or applied.
+//
+// Risk: a job whose lock is gone stays green. Planted: the empty lock answered
+// before the digest is looked at.
+func TestApproveFromLockWithADigestAndNoPluginIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{{"approve", "--from-lock", "alpha"}, {"approve", "--from-lock", "--digest", string(dig)}, {"approve"}} {
+	for _, apply := range []bool{false, true} {
+		s := &session{apply: apply}
+		run(t, s, "approve", "--from-lock", "--digest", string(dig))
+		if s.ending == nil || s.ending.Word != model.Refused || s.lockApplied != 0 || strings.Contains(s.ending.Next, "--apply") {
+			t.Errorf("apply %v: ending %+v, applied %d; want refused with no approving line", apply, s.ending, s.lockApplied)
+		}
+	}
+}
+
+// TestApproveFromLockOfOtherRowsIsRefused: a digest that is not that of the
+// lock's plugins ends refused, on the line that shows them.
+//
+// Risk: the refusal is read as a machine's failure, or ends on a line that
+// approves. Planted: ErrRowsDigest left out of the refusals.
+func TestApproveFromLockOfOtherRowsIsRefused(t *testing.T) {
+	t.Parallel()
+	s := &session{lock: lockOf("alpha"), apply: true, applyErr: fmt.Errorf("%w: another was given", coreapi.ErrRowsDigest)}
+	run(t, s, "approve", "--from-lock", "--digest", string(dig), "--apply")
+	if s.ending == nil || s.ending.Word != model.Refused || s.ending.Next != "gragas plugin approve --from-lock" {
+		t.Errorf("ending %+v, want refused with the plan's line", s.ending)
+	}
+}
+
+// TestApproveFromLockTakesNoName: a name beside the flag is refused, and a call
+// with neither a name nor the flag is refused.
+func TestApproveFromLockTakesNoName(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"approve", "--from-lock", "alpha"}, {"approve", "--from-lock", "alpha", "--digest", string(dig)}, {"approve"}} {
 		s := &session{lock: lockOf("alpha")}
 		run(t, s, args...)
 		if s.ending == nil || s.ending.Word != model.Refused || s.lockApplied != 0 {
@@ -150,7 +189,7 @@ func TestApproveFromLockReportsAPartialWriteThenFails(t *testing.T) {
 // TestAWithheldDigestLeavesNoApprovingLine: under --json a plan of the lock
 // whose approvals came without their digests ends on the plan's own line.
 //
-// Risk: the line approves what was not shown, since it needs no digest.
+// Risk: a line with a digest over what was not shown.
 // Planted: the apply line whatever the approvals hold.
 func TestAWithheldDigestLeavesNoApprovingLine(t *testing.T) {
 	t.Parallel()

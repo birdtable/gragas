@@ -4,6 +4,8 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,29 +62,45 @@ func TestPluginApproveShowsWhatItCoversAndWritesOnlyWithApply(t *testing.T) {
 	}
 }
 
+// lockLine is the line a plan of the lock's approval ends on, with its digest.
+var lockLine = regexp.MustCompile(`gragas plugin approve --from-lock --digest (sha256:[0-9a-f]{64}) --apply`)
+
 // TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply: --from-lock
-// takes the place of a name and a digest, the dry run shows each plugin the
-// lock names and records nothing, and --apply records every one, so a list
-// after it says yes. Each is held by a golden. Risk: a lock-wide approval that
+// takes the place of a name, the dry run shows each plugin the lock names,
+// records nothing and ends on the line with the one digest over them, and
+// --apply with that digest records every one, so a list after it says yes.
+// Each is held by a golden. Risk: a lock-wide approval that
 // records on a dry run, or one that leaves a plugin of the lock unapproved.
 func TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply(t *testing.T) {
 	t.Parallel()
 	dir, env, d := onePlugin(t)
+	const wanted = "ROWS"
+	var rows string
 	steps := []struct {
 		name string
 		args []string
 	}{
 		{"plugin-approve-from-lock-dry-run", []string{"plugin", "approve", "--from-lock"}},
 		{"plugin-list-after-the-dry-run-from-lock", []string{"plugin", "list"}},
-		{"plugin-approve-from-lock-apply", []string{"plugin", "approve", "--from-lock", "--apply"}},
+		{"plugin-approve-from-lock-apply", []string{"plugin", "approve", "--from-lock", "--digest", wanted, "--apply"}},
 		{"plugin-list-after-the-yes-from-lock", []string{"plugin", "list"}},
 	}
 	for _, s := range steps {
+		if i := slices.Index(s.args, wanted); i >= 0 {
+			s.args[i] = rows
+		}
 		r, tr := approvalRun(t, dir, env, s.args...)
 		if r.code != 0 {
 			t.Fatalf("%s: exit %d, want 0\n%s", s.name, r.code, tr)
 		}
-		uitest.Golden(t, s.name, strings.ReplaceAll(tr, d, "<digest>"))
+		if rows == "" {
+			found := lockLine.FindStringSubmatch(tr)
+			if found == nil {
+				t.Fatalf("%s: no line with the digest of the lock's plugins\n%s", s.name, tr)
+			}
+			rows = found[1]
+		}
+		uitest.Golden(t, s.name, strings.NewReplacer(d, "<digest>", rows, "<rows>").Replace(tr))
 	}
 }
 
