@@ -1,3 +1,0 @@
-kind: Added
-body: '`gragas check` writes `.gragas/holds.json`: how many of the rules that apply a tool holds, holds in part, a reader judges, or nothing holds, each open rule with why, and the live waivers with their days. It is written only when every tool could be asked, it decides nothing, and the `.gragas/.gitignore` gragas writes names it.'
-time: 2026-12-24T02:45:00+01:00

@@ -1,3 +1,0 @@
-kind: Removed
-body: "Contract 3 drops the report document and the two entities only it used, for waivers and for baselines. gragas never wrote `.gragas/report.json`. So the standalone page has no view of one, the answer of `gragas explorer --json` loses `report`, `gragas contract validate` no longer takes `--as report`, and the package exports neither `Observation` nor `closedUnions.observation`. In `docs/organisation` the queries `drift-by-project`, `standing-by-project` and `waivers-by-age` are removed and `waivers-by-end` is new. It reads `project_holds`, the table that was `reports`. Consumer action: take out whatever reads any of what is gone, and read `project_holds` for `reports`."
-time: 2026-12-24T03:10:00Z

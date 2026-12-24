@@ -1,3 +1,0 @@
-kind: Changed
-body: "validate: a rulebook with a place whose example cannot be read, one that names a key twice or holds a number too large, now fails with a finding at places.jsonl; before, check and prove filled that place with nothing and said nothing."
-time: 2026-12-24T03:10:00Z

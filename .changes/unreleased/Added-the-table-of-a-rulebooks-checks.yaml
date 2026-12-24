@@ -1,3 +1,0 @@
-kind: Added
-body: "A rulebook kept in tables lists its checks in `checkers.jsonl`: name, tool, publisher and licence, and the rulebook a check is taken from. `gragas release` writes the digest of each check's files into its row, and a release whose rows and `checkers/` folders disagree is refused, by `release` and by the project that would take it. Consumer action: none."
-time: 2026-12-23T21:08:00.000000000Z

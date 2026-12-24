@@ -1,3 +1,0 @@
-kind: Added
-body: "In a rulebook kept in tables that sets `checker_publishers` or `checker_second_reviewer`, `gragas release` refuses a check of `checkers.jsonl` that does not meet it, and `gragas validate` says in a notice that it is held when a release is made. A check taken from another rulebook is held to the tool that rulebook's release lists too. Consumer action: none."
-time: 2026-12-23T21:28:00.000000000Z

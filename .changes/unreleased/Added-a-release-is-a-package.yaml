@@ -1,4 +1,0 @@
-kind: Added
-body: >-
-  `gragas release` writes a `package.json` at the release's root, with the rulebook's name, the release's version, the licence of the rules and `type`, and the one `.gitattributes`, `* -text`. `gragas release` and `gragas release tag` refuse a release that holds a name an installer leaves out of a package, such as `.gitignore` or `.npmrc`, a lock file at its root, or another `package.json` or `.gitattributes` in their place. A `package.json` given with `--package` is refused.
-time: 2026-12-23T21:50:00Z

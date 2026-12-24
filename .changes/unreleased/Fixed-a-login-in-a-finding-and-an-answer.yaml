@@ -1,3 +1,0 @@
-kind: Fixed
-body: '`gragas check` hides a login in each finding, in each row of what was not checked, in the values, commands and file sets it lists and in its `--sarif` file; `gragas validate` and `gragas contract validate` hide it in a finding. `gragas prove` hides it in why a tool was left out, in what it says of a pair and in the sandbox''s own line. `gragas explain`, `gragas tools` and `gragas status` hide it in what was typed and in what the project, its files or a plugin wrote, and the list of plugins in the reason a manifest is refused. Consumer action: none.'
-time: 2026-12-23T15:20:00Z

@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Where a command holds a login, words stand in its place: in a cache listing to run again, in `gragas journal list` and `gragas journal recover`, in what a command says of another run that is open, and in what `gragas check` says to do after the history of the base began again. A change line of `gragas cache`, `fetch`, `journal recover`, `prove` and `validate` hides a login. Consumer action: none.'
-time: 2026-12-23T15:05:00Z

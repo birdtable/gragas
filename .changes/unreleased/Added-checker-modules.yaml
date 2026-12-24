@@ -1,4 +1,0 @@
-kind: Added
-body: >-
-  A release's `rulebook.json` can hold `checker_modules`, the module each Go checker is run from. A load reads the list and refuses an item that is not whole, names no checker of the rulebook, or is a second one for its checker. `gragas release` does not write the list yet.
-time: 2026-12-24T02:10:00Z

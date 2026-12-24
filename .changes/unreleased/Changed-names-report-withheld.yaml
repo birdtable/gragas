@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Under a names list that cannot be read for a line of a report, no further line is said, the run ends not ready, and it says that the report is not shown whole; a cut answer in a hook says so in the answer or on standard error, and the run still exits 0. `gragas init` says the lines to add whole or not at all, and where it cannot say them it ends not ready and writes nothing; where it cannot list the parts of a release it asks for them by name. `gragas release` says why where the names list could not be read, and says that a change may have been made only where its write may have begun.'
-time: 2026-12-23T16:40:00Z

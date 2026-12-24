@@ -1,3 +1,0 @@
-kind: Changed
-body: "A plugin manifest whose `delivery` disagrees with its `place` and `extends` is refused at `/delivery`: a place list is `place`, with or without `extends: true`. Consumer action: none for the published plugins of this contract; a plugin's author sets `delivery` to the word the refusal names."
-time: 2026-12-23T22:15:00.000000000Z
