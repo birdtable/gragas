@@ -52,7 +52,7 @@ on the line that holds it, and with --apply another digest, or none, approves
 nothing. With --apply every approved plugin's line (and its --json entry) names
 the bundle digest that was trusted.
 
---from takes the place of the name too: it approves every tool plugin that one
+--from takes the place of the name too: it approves every plugin that one
 release ships, for a project that does not pin the release yet. It needs
 --version and --content-hash, the hash the release's tree must have, as the plan
 of gragas init prints them. The release is read from the releases cache, held to
@@ -69,7 +69,7 @@ and writes nothing in the project.
 		RunE:        func(c *cobra.Command, args []string) error { return s.Exit(f.run(c, s, args)) },
 	}
 	c.Flags().BoolVar(&f.fromLock, "from-lock", false, "Approve every plugin the lock names")
-	c.Flags().StringVar(&f.release.Source, "from", "", "Approve every tool plugin of one release: where the release is fetched from")
+	c.Flags().StringVar(&f.release.Source, "from", "", "Approve every plugin of one release: where the release is fetched from")
 	c.Flags().StringVar(&f.release.Version, "version", "", "With --from: the version of the release")
 	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", "With --from: the hash the release's tree must have, t2:<64 hex digits>")
 	c.Flags().StringVar(&f.digest, "digest", "", "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records")
@@ -98,7 +98,7 @@ func (f approveFlags) run(c *cobra.Command, s kit.Session, args []string) int {
 	case f.fromLock:
 		return runApproveSeveral(c, s, ofLock(s), digest)
 	case named && len(args) != 0:
-		return s.End(kit.Ending{Word: model.Refused, What: "--from takes no name: it approves every tool plugin the release ships", Next: approveHelp})
+		return s.End(kit.Ending{Word: model.Refused, What: "--from takes no name: it approves every plugin the release ships", Next: approveHelp})
 	case named && (f.release.Source == "" || f.release.Version == "" || f.release.ContentHash == ""):
 		return s.End(kit.Ending{Word: model.Refused, What: "a release is named by --from, --version and --content-hash, all three", Next: approveHelp})
 	case named:
@@ -161,7 +161,8 @@ func nextOf(shown model.PluginApproval, line string) string {
 // approveEnding ends a run on an error: a plugin that is not meant, a digest
 // that is not the bundle's, and a bundle the judge refuses are refused, each
 // with nothing recorded and the line to type: plan, the approve line that shows the
-// digest when it is the digest that is not the bundle's, plugin list otherwise.
+// digest when it is the digest that is not the bundle's, the opt-out of a plugin
+// whose row the release does not ship, plugin list otherwise.
 // A release that is not here or cannot be read yet is not ready;
 // anything else, a record that cannot be read among
 // them, is failed.
@@ -170,6 +171,11 @@ func approveEnding(s kit.Session, plan string, err error) int {
 		next := "gragas plugin list"
 		if errors.Is(err, coreapi.ErrDigestGiven) || errors.Is(err, coreapi.ErrRowsDigest) {
 			next = plan
+		}
+		if row, ok := errors.AsType[*coreapi.UnshippedPlugin](err); ok {
+			if line, lerr := s.Line([]string{"gragas", "init", "--no-agents", row.Ref.Name}); lerr == nil {
+				next = line
+			}
 		}
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error(), Next: next})
 	}
@@ -261,6 +267,9 @@ func harnessScreen(a model.PluginApproval) []model.Block {
 		"programs     none: a harness plugin runs no program",
 		"folder       " + h.Folder,
 		"index        " + h.Index,
+	}
+	if h.Off {
+		rows = append(rows, "off          nothing of it is written until the project opts in: gragas init --agents "+a.Name)
 	}
 	if h.FilePattern != nil {
 		rows = append(rows, "file pattern each rule file names its patterns in the field "+h.FilePattern.Field+", as a "+h.FilePattern.Form)

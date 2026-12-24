@@ -332,13 +332,21 @@ func TestInitNamesAnUnlistedFileAndOptsInOnce(t *testing.T) {
 	}
 }
 
-// nextRelease publishes release 1.1.0 of demo, its one rule worded otherwise.
+// nextRelease publishes release 1.1.0 of demo, its one rule worded otherwise,
+// which ships the harness plugin helper as withHarness has it approved.
 func nextRelease(t *testing.T, j *journalProcess) {
+	t.Helper()
+	nextReleaseWith(t, j, []byte("harness module"))
+}
+
+// nextReleaseWith is nextRelease, with the harness plugin it ships over module.
+func nextReleaseWith(t *testing.T, j *journalProcess, module []byte) {
 	t.Helper()
 	w := j.sc.out
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{
 		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
 		storedAt:     storedRule, "history.jsonl": "",
+		"plugins/helper/1.0.0/plugin.json": string(harnessManifest(module)), "plugins/helper/1.0.0/plugin.wasm": string(module),
 	})
 	seed := agentStore(t)
 	for q, rows := range seed.Selects {
@@ -364,10 +372,11 @@ func TestUpgradeBringsAHarnessUpToTheTarget(t *testing.T) {
 				t.Fatalf("opt in: exit %d\n%s", code, j.told()+sayOf(j))
 			}
 			index := j.file(".helper/demo-base.md")
-			nextRelease(t, j)
+			module := []byte("harness module")
 			if unapproved {
-				seedPlugin(j, harnessManifest([]byte("changed")), []byte("changed"))
+				module = []byte("changed")
 			}
+			nextReleaseWith(t, j, module)
 			lock := j.file(agentLockPath)
 			j.p.Args = []string{"upgrade", "--apply"}
 			code := j.run()

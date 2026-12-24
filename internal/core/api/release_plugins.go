@@ -13,18 +13,21 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// releasedPlugin is one tool plugin a release ships: the row a project's lock
-// holds of it, and the bundle the row's digest was summed over, from one read.
+// releasedPlugin is one plugin a release ships: the row a project's lock holds of
+// it, and the bundle the row's digest was summed over, from one read.
 type releasedPlugin struct {
 	row    model.LockPlugin
 	bundle model.PluginBundle
+	// harness says that it is a harness's plugin, which is off in a project
+	// until the project opts in to it.
+	harness bool
 }
 
-// releasedPlugins is every tool plugin the release got ships, in the order of
-// their names, each read from the release as it was held to its fingerprint and
-// judged as a plugin opened here is. A harness plugin is no row of it. A bundle
-// that is refused, and a name two folders share, refuse the release. No module
-// is opened.
+// releasedPlugins is every plugin the release got ships, a tool's or a
+// harness's, in the order of their names, each read from the release as it was
+// held to its fingerprint and judged as a plugin installed here is. A bundle that
+// is refused, and a name two folders share, refuse the release. No module is
+// opened.
 func releasedPlugins(tree port.Tree, got release.Fetched) ([]releasedPlugin, error) {
 	folders := map[string][]string{}
 	for _, e := range got.List.Files {
@@ -35,12 +38,9 @@ func releasedPlugins(tree port.Tree, got release.Fetched) ([]releasedPlugin, err
 	}
 	var out []releasedPlugin
 	for _, at := range canon.SortedKeys(folders) {
-		one, tool, err := releasedBundle(tree, got, at, folders[at])
+		one, err := releasedBundle(tree, got, at, folders[at])
 		if err != nil {
 			return nil, err
-		}
-		if !tool {
-			continue
 		}
 		if slices.ContainsFunc(out, func(p releasedPlugin) bool { return p.row.Name == one.row.Name }) {
 			return nil, pluginBad(at, "another folder of the release ships a plugin of the name "+plugin.Shown(one.row.Name))
@@ -52,20 +52,25 @@ func releasedPlugins(tree port.Tree, got release.Fetched) ([]releasedPlugin, err
 }
 
 // releasedBundle is the plugin in the folder at, whose files the release lists
-// at paths, and whether it is a tool's.
-func releasedBundle(tree port.Tree, got release.Fetched, at string, paths []string) (releasedPlugin, bool, error) {
-	m, err := releasedTool(tree, got, path.Base(path.Dir(at)), path.Base(at))
-	if err != nil || m == nil {
-		return releasedPlugin{}, false, err
+// at paths. A harness's is held to the name and the version of its folder.
+func releasedBundle(tree port.Tree, got release.Fetched, at string, paths []string) (releasedPlugin, error) {
+	ref := model.PluginRef{Name: path.Base(path.Dir(at)), Version: path.Base(at)}
+	m, err := releasedTool(tree, got, ref.Name, ref.Version)
+	if err != nil {
+		return releasedPlugin{}, err
+	}
+	if m != nil {
+		ref = model.PluginRef{Name: m.Name, Version: m.Version}
 	}
 	b, err := bundleAt(tree, got, at, paths)
 	if err != nil {
-		return releasedPlugin{}, false, err
+		return releasedPlugin{}, err
 	}
-	if _, err := pluginbundle.JudgeManifest(model.PluginRef{Name: m.Name, Version: m.Version}, b); err != nil {
-		return releasedPlugin{}, false, pluginBad(at, err.Error())
+	either, err := pluginbundle.Installable(ref, b)
+	if err != nil {
+		return releasedPlugin{}, pluginBad(at, err.Error())
 	}
-	return releasedPlugin{row: model.LockPlugin{Name: m.Name, Version: m.Version, Digest: string(b.Read)}, bundle: b}, true, nil
+	return releasedPlugin{row: model.LockPlugin{Name: ref.Name, Version: ref.Version, Digest: string(b.Read)}, bundle: b, harness: either.Harness != nil}, nil
 }
 
 // bundleAt is the bundle of the folder at, whose files the release lists at

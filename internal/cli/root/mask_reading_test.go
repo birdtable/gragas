@@ -74,8 +74,7 @@ func TestAnUpgradeThatMeetsAPluginNotApprovedSaysNoListedName(t *testing.T) {
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
-	nextRelease(t, j)
-	seedPlugin(j, harnessManifest([]byte("changed")), []byte("changed"))
+	nextReleaseWith(t, j, []byte("changed"))
 	stdout, stderr, shown := len(j.sc.output()), len(j.sc.diag.Said), len(sayOf(j))
 	names := filepath.Join(t.TempDir(), "names")
 	j.sc.out.SeedOutside(names, "^helper$\n")

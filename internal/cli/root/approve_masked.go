@@ -73,13 +73,13 @@ func (k kitSession) releaseApprovals(ctx context.Context, from model.Pin) ([]mod
 	})
 }
 
-// PluginReleaseApprovals says what approving every tool plugin of the release
+// PluginReleaseApprovals says what approving every plugin of the release
 // from names covers.
 func (k kitSession) PluginReleaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error) {
 	return k.s.each(k.releaseApprovals(ctx, from))
 }
 
-// PluginReleaseApprove records the approval of every tool plugin of the release
+// PluginReleaseApprove records the approval of every plugin of the release
 // from names, or of none. It waits for the state folder's lock as PluginApprove
 // does.
 func (k kitSession) PluginReleaseApprove(ctx context.Context, from model.Pin, d model.Digest) ([]model.PluginApproval, error) {

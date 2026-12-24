@@ -48,7 +48,7 @@ func ofLock(s kit.Session) several {
 	}
 }
 
-// ofRelease is the tool plugins of the release from names. The words given are
+// ofRelease is the plugins of the release from names. The words given are
 // made into a line by the session, which quotes them, and hides them or gives
 // no line where one may not be said.
 func ofRelease(s kit.Session, from model.Pin) (several, error) {
@@ -61,7 +61,7 @@ func ofRelease(s kit.Session, from model.Pin) (several, error) {
 	return several{
 		plan: plan, line: line,
 		all: "the release", many: "plugins of the release", each: "every plugin of the release",
-		none: "the release ships no plugin of a tool", after: "; nothing in the project changed",
+		none: "the release ships no plugin", after: "; nothing in the project changed",
 		lead: []model.Block{model.Heading{Text: "the release"}, model.List{Items: []string{
 			"from         " + from.Source, "version      " + from.Version, "content hash " + from.ContentHash,
 		}}},

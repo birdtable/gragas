@@ -33,6 +33,14 @@ func shippedZed() (map[string]string, string) {
 func pinnedPlugins(t *testing.T, rows []model.LockPlugin, edit func(map[string]string)) (*porttest.World, *coreapi.PinnedBundles, project.Loaded) {
 	t.Helper()
 	ships, _ := shippedZed()
+	w, b, l, _ := pinnedWith(t, ships, rows, edit)
+	return w, b, l
+}
+
+// pinnedWith is pinnedPlugins over a release that ships the files ships, with
+// what reads the releases cache.
+func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, edit func(map[string]string)) (*porttest.World, *coreapi.PinnedBundles, project.Loaded, coreapi.Releases) {
+	t.Helper()
 	w, l, a := releasePin(t, func(*mc.BundleDocument) {}, ships)
 	doc, err := w.Ports().Tree.Read(l.Rulebook, format.RulebookFile)
 	if err != nil {
@@ -57,11 +65,12 @@ func pinnedPlugins(t *testing.T, rows []model.LockPlugin, edit func(map[string]s
 	for _, root := range []string{"/proj", "/proj/sub"} {
 		own.Put(root, model.PluginRef{Name: "own", Version: "1.0.0"}, listManifest("own", "1.0.0"), listWasm())
 	}
+	own.Put("/proj/book", model.PluginRef{Name: "book", Version: "1.0.0"}, listManifest("book", "1.0.0"), listWasm())
 	p := w.Ports()
 	return w, coreapi.NewPinnedBundles(coreapi.PinnedSource{
 		Own: own, Ports: p, Readers: func() (port.Readers, error) { return port.Readers{Medium: p.Medium, Remote: p.Remote}, nil },
 		Cache: a.Releases.Cache, PinFile: ".gragas/pin.json", Lock: ".gragas/lock.json",
-	}), l
+	}), l, a.Releases
 }
 
 func zedRow(sum string) []model.LockPlugin {
@@ -197,6 +206,30 @@ func TestAFolderWithNoPinHasThePluginsOnItsDisk(t *testing.T) {
 				t.Errorf("List = %v, %v; want %v", refs, err, want)
 			}
 		})
+	}
+}
+
+// TestAProjectThatPinsAFolderHasThePluginsOfThatFolder: a pin of a rulebook's
+// folder in the same repository gives the plugins that folder holds, from the
+// project's root and from below it, and not those of the folder asked.
+//
+// Risk: a project beside its rulebook runs plugins nobody keeps there. Planted:
+// Own read at the folder asked.
+func TestAProjectThatPinsAFolderHasThePluginsOfThatFolder(t *testing.T) {
+	t.Parallel()
+	_, b, _ := pinnedPlugins(t, nil, func(f map[string]string) {
+		delete(f, ".gragas/lock.json")
+		f[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"book","tags":["part:base"]}` + "\n"
+		f["book/"+format.RulebookFile] = "{}\n"
+	})
+	want := model.PluginRef{Name: "book", Version: "1.0.0"}
+	for _, root := range []string{"/proj", "/proj/sub"} {
+		if refs, err := b.List(t.Context(), root); err != nil || !slices.Equal(refs, []model.PluginRef{want}) {
+			t.Errorf("List(%s) = %v, %v; want %v alone", root, refs, err, want)
+		}
+		if got, err := b.Read(t.Context(), root, want); err != nil || len(got.Module) == 0 {
+			t.Errorf("Read(%s) = a module of %d bytes, %v; want the folder's bundle", root, len(got.Module), err)
+		}
 	}
 }
 

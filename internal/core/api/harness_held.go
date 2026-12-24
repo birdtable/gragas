@@ -1,0 +1,164 @@
+package coreapi
+
+// A harness plugin in a project that pins a release: it comes from the release
+// the lock holds, as every plugin does, and is off until the project opts in.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pluginbundle"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// projectHeld is what a project that pins a release holds: the release, by its
+// lock, and the harness plugins the project is opted in to. The rows of the lock
+// say what the release ships, so a row alone is no opt-in: the files written are.
+type projectHeld struct {
+	rulebook, version string
+	on                []string
+}
+
+// heldReader is a reader of bundles that knows the project a folder is of. A
+// folder that is no project of a pinned release has none, a nil answer.
+type heldReader interface {
+	projectHeld(ctx context.Context, root string) (*projectHeld, error)
+}
+
+var _ heldReader = (*PinnedBundles)(nil)
+
+// projectHeld is what the project at root holds.
+func (b *PinnedBundles) projectHeld(ctx context.Context, root string) (*projectHeld, error) {
+	at, err := b.at(ctx, root)
+	if err != nil || !at.pinned {
+		return nil, err
+	}
+	lock := at.loaded.Records.Lock
+	if lock == nil {
+		return &projectHeld{rulebook: at.loaded.Pin.Rulebook, version: at.loaded.Pin.Version}, nil
+	}
+	return &projectHeld{rulebook: lock.Release, version: lock.Version, on: lockedIn(*lock)}, nil
+}
+
+// heldOf is what the project at root holds as b knows it, nil where b knows none.
+func heldOf(ctx context.Context, b port.Bundles, root model.Root) (*projectHeld, error) {
+	r, ok := b.(heldReader)
+	if !ok {
+		return nil, nil
+	}
+	return r.projectHeld(ctx, string(root))
+}
+
+// harnessesFrom is where the harness plugins of a project are opened from.
+type harnessesFrom struct {
+	bundles port.Bundles
+	line    LineMaker
+	// to is the release an upgrade moves the project to, whose plugins bundles
+	// are, and nil for the project as it stands.
+	to *harnessRelease
+}
+
+// harnessRelease names a release the project does not hold yet.
+type harnessRelease struct{ rulebook, source, version, hash string }
+
+// missing is the answer for the harness name, which is not there to open: a
+// project that pins a release gets its plugins from that release alone, so it is
+// never told to install one.
+func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string) error {
+	if f.to != nil {
+		return &apply.NotReadyError{
+			Reason: "release " + f.to.version + " of " + f.to.rulebook + " ships no harness plugin " + name + ", which the project is opted in to: opt out of it first, or upgrade to a release that ships it",
+			Hint:   f.typed("gragas status", "gragas", "init", "--no-agents", name),
+		}
+	}
+	held, err := heldOf(ctx, f.bundles, root)
+	if err != nil {
+		return unasked{fmt.Errorf("the release the project holds: %w", err)}
+	}
+	if held == nil {
+		return &apply.NotReadyError{Reason: "no plugin " + name + " is installed in this project: install it with gragas plugin add <folder>", Hint: "gragas plugin add <folder>"}
+	}
+	return &apply.NotReadyError{Reason: "release " + held.version + " of " + held.rulebook + " ships no harness plugin " + name + "; one that does comes by gragas upgrade", Hint: "gragas upgrade"}
+}
+
+// approve is the line that approves the harness name at version: alone for the
+// release the project holds, and with the other plugins of the release for one it
+// does not hold yet. The words are the lock's, the pin's or the release's, so the
+// line maker quotes them.
+func (f harnessesFrom) approve(name, version string) string {
+	if f.to != nil {
+		return f.typed("gragas plugin list", "gragas", "plugin", "approve", "--from", f.to.source, "--version", f.to.version, "--content-hash", f.to.hash)
+	}
+	return approveHint(f.line, name, version)
+}
+
+// typed is argv as a line to type, or other where none can be made.
+func (f harnessesFrom) typed(other string, argv ...string) string {
+	if f.line != nil {
+		if line, err := f.line(argv); err == nil {
+			return line
+		}
+	}
+	return other
+}
+
+// UnshippedPlugin is a plugin the lock names and the release the lock holds
+// does not ship: none of the lock's plugins is approved while the row stands.
+type UnshippedPlugin struct {
+	Ref model.PluginRef
+	Err error
+}
+
+func (e *UnshippedPlugin) Error() string {
+	return e.Err.Error() + ": no plugin of the lock is approved while its row stands"
+}
+
+func (e *UnshippedPlugin) Unwrap() error { return e.Err }
+
+// isOff says that the harness name is off in the project held: the project has
+// it and is not opted in to it, so nothing of it is written there. A release that
+// is not pinned yet is of no project, and its harness is off. A folder that is no
+// project of a pinned release has none that is.
+func isOff(held *projectHeld, name string, released bool) bool {
+	if held == nil {
+		return released
+	}
+	return !slices.Contains(held.on, name)
+}
+
+// offSection says which harness plugins of shipped are off in the project whose
+// lock is lock, each with the line that opts in to it, and nothing for none.
+func offSection(shipped []releasedPlugin, lock model.LockRecord) []model.Section {
+	var lines []string
+	on := lockedIn(lock)
+	for _, p := range shipped {
+		if p.harness && !slices.Contains(on, p.row.Name) {
+			lines = append(lines, p.row.Name+" "+p.row.Version+": gragas init --agents "+p.row.Name)
+		}
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return []model.Section{{Title: "harness plugins, off until the project opts in", Lines: lines}}
+}
+
+// shipsRow says that the release lock holds ships the plugin of the row e, as
+// the lock's own list of the release's files has it. No bundle is opened.
+func shipsRow(lock model.LockRecord, e model.LockPlugin) bool {
+	folder := pluginbundle.FolderOf(model.PluginRef{Name: e.Name, Version: e.Version}) + "/"
+	return slices.ContainsFunc(lock.Files, func(f model.LockFile) bool { return strings.HasPrefix(f.Path, folder) })
+}
+
+// unshipped is err, of reading the plugin ref for an approval of all of them, as
+// an UnshippedPlugin where the project held names a plugin its release has not.
+func unshipped(held *projectHeld, ref model.PluginRef, err error) error {
+	if held != nil && errors.Is(err, port.ErrNotInstalled) {
+		return &UnshippedPlugin{Ref: ref, Err: err}
+	}
+	return err
+}

@@ -74,6 +74,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
+	pl.Sections = append(pl.Sections, offSection(shipped, lock)...)
 	pl.Sections = append(pl.Sections, summarySection(f, book))
 	if len(book.Vocabulary.Places) > 0 {
 		places, err := placesSection(book, nil, f.pin().Places, nil, o.say)

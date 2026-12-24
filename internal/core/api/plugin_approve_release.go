@@ -14,7 +14,7 @@ import (
 // or one that is refused: no plugin of it is shown for a yes.
 var ErrReleaseNamed = errors.New("no plugin of the release named can be approved")
 
-// shippedBundles are the tool plugins of one release, each as it was read when
+// shippedBundles are the plugins of one release, each as it was read when
 // the release was held to its fingerprint, so what is judged, shown, counted
 // and approved is one read. The root asked about decides nothing.
 type shippedBundles []releasedPlugin
@@ -47,29 +47,34 @@ func (b shippedBundles) Read(ctx context.Context, _ string, ref model.PluginRef)
 	return model.PluginBundle{}, fmt.Errorf("the release ships no %s@%s: %w", ref.Name, ref.Version, port.ErrNotInstalled)
 }
 
-// PluginReleaseApprovals is what approving every tool plugin of the release
-// from names covers, as ShowLock says it of a lock. from holds the source, the
-// version and the content hash, and all three are needed: the hash is never
-// taken from the release itself. The release is read from the releases cache
-// alone, and one it does not hold is ErrNotReady.
+// PluginReleaseApprovals is what approving every plugin of the release from names
+// covers, as ShowLock says it of a lock; a harness's is off where the project in
+// root is not opted in to it. from holds the source, the version and the content
+// hash, and all three are needed: the hash is never taken from the release
+// itself. The release is read from the releases cache alone, and one it does not
+// hold is ErrNotReady.
 func PluginReleaseApprovals(ctx context.Context, p port.Ports, root model.Root, from model.Pin, rs Releases) ([]model.PluginApproval, error) {
 	b, err := heldBundles(ctx, p, from, rs)
 	if err != nil {
 		return nil, err
 	}
-	return ShowLock(ctx, b, p.Trust, p.Tree, root)
+	held, err := heldOf(ctx, p.Bundles, root)
+	if err != nil {
+		return nil, err
+	}
+	return showing{b: b, t: p.Trust, tree: p.Tree, root: root, held: held, released: true, all: true}.lock(ctx)
 }
 
-// PluginReleaseApprove records the approval of every tool plugin of the release
+// PluginReleaseApprove records the approval of every plugin of the release
 // from names, when want is the one digest over them, as ApproveLock does for a
 // lock: all or none, over one read of the release. It writes approvals and
 // nothing in the folder root.
 func PluginReleaseApprove(ctx context.Context, p port.Ports, root model.Root, from model.Pin, rs Releases, want model.Digest) ([]model.PluginApproval, error) {
-	b, err := heldBundles(ctx, p, from, rs)
+	shown, err := PluginReleaseApprovals(ctx, p, root, from, rs)
 	if err != nil {
 		return nil, err
 	}
-	return ApproveLock(ctx, b, p.Trust, p.Tree, root, want)
+	return approveShown(ctx, p.Trust, shown, want)
 }
 
 // heldBundles is the plugins of the release from names, as the releases cache

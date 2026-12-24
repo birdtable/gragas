@@ -29,19 +29,47 @@ var (
 // ShowPlugin is what an approval of the plugin ref names covers, read from its
 // manifest alone. ref is a name, or a name and a version as name@version; a name the lock holds in more than one version needs the
 // version (ErrManyVersions). A harness is also held to the places it names in
-// the project at root, read through tree, which a tool's plugin never asks.
+// the project at root, read through tree, which a tool's plugin never asks, and
+// is said to be off where the project is not opted in to it.
 // The bundle is judged first, by pluginbundle.Installable:
 // a bundle that changed since it was locked or whose manifest is refused is
 // that error, and no screen of grants is built for it, so a refused manifest is
 // never shown for a yes. Every text is written by plugin.Shown. A record of
 // approvals that cannot be read is an error, never "not approved".
 func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root, ref string) (model.PluginApproval, error) {
-	var out model.PluginApproval
 	which, err := pluginRefOf(ctx, b, root, ref)
 	if err != nil {
-		return out, err
+		return model.PluginApproval{}, err
 	}
-	bundle, err := b.Read(ctx, string(root), which)
+	held, err := heldOf(ctx, b, root)
+	if err != nil {
+		return model.PluginApproval{}, err
+	}
+	return showing{b: b, t: t, tree: tree, root: root, held: held}.plugin(ctx, which)
+}
+
+// showing is what approvals are shown from: the bundles and the record of
+// approvals, the folder root read through tree, and the project it is of.
+type showing struct {
+	b    port.Bundles
+	t    port.Trust
+	tree port.Tree
+	root model.Root
+	held *projectHeld
+	// released says that the plugins are those of a release named by itself,
+	// which no project need hold.
+	released bool
+	// all says that every plugin is shown for one yes. The places of a harness
+	// that is off are then not held: nothing is written to them before an opt-in,
+	// which holds them itself, and until then they stop no other plugin's yes.
+	all bool
+}
+
+// plugin is ShowPlugin for the plugin which.
+func (s showing) plugin(ctx context.Context, which model.PluginRef) (model.PluginApproval, error) {
+	var out model.PluginApproval
+	t := s.t
+	bundle, err := s.b.Read(ctx, string(s.root), which)
 	if err != nil {
 		return out, err
 	}
@@ -50,12 +78,7 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tre
 		return out, err //nolint:wrapcheck // the refusal's own words are what the person reads (plugin-add-refused-*, plugin-approve-refused-* and plugin-standin-wrong-contract goldens); a wrap would put its step in front of them
 	}
 	if either.Harness != nil {
-		if out, err = approvalOfHarness(tree, root, *either.Harness); err != nil {
-			return model.PluginApproval{}, err
-		}
-		out.Digest = bundle.Read
-		out.Approved, err = t.Approved(ctx, bundle.Read)
-		return out, err
+		return s.harness(ctx, *either.Harness, bundle.Read)
 	}
 	m := *either.Tool
 	g, err := pluginbundle.GrantsDigest(m)
@@ -95,6 +118,24 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tre
 	out.BaselineCommand, out.BaselineAt, out.BaselineValue = baselineShown(m)
 	out.Reads = configReads(m.Config, func(s string) string { return s })
 	return out, nil
+}
+
+// harness is ShowPlugin's answer for the harness h, whose bundle has the digest
+// read.
+func (s showing) harness(ctx context.Context, h modelplugin.Harness, read model.Digest) (model.PluginApproval, error) {
+	off := isOff(s.held, h.Name, s.released)
+	if !s.all || !off {
+		if err := placesHeld(s.tree, s.root, h.Name, h.Version, h.Harness); err != nil {
+			return model.PluginApproval{}, err
+		}
+	}
+	out, err := approvalOfHarness(h)
+	if err != nil {
+		return model.PluginApproval{}, err
+	}
+	out.Digest, out.Harness.Off = read, off
+	out.Approved, err = s.t.Approved(ctx, read)
+	return out, err
 }
 
 // linksShown is what an approval shows of how a run reaches past the bundle:
@@ -251,7 +292,8 @@ func grantOf(p modelplugin.Program) model.PluginGrant {
 // PluginRefused is whether err is a refusal of the person's request, with
 // nothing recorded and nothing wrong with the machine: a plugin that is not
 // meant, a digest that is not the bundle's or the lock's, a release named that
-// is refused, or a bundle the judge refuses. Any
+// is refused, a row of the lock whose plugin its release does not ship, or a
+// bundle the judge refuses. Any
 // other error is a failure: a record or a bundle that could not be read.
 func PluginRefused(err error) bool {
 	for _, target := range []error{ErrNoSuchPlugin, ErrManyVersions, ErrDigestGiven, ErrRowsDigest, ErrReleaseNamed, port.ErrDigest, port.ErrManifest, port.ErrModule, port.ErrContract, port.ErrFeature} {
@@ -259,5 +301,6 @@ func PluginRefused(err error) bool {
 			return true
 		}
 	}
-	return false
+	_, is := errors.AsType[*UnshippedPlugin](err)
+	return is
 }

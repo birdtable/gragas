@@ -34,23 +34,26 @@ type unasked struct{ error }
 
 func (u unasked) Unwrap() error { return u.error }
 
-// harnessAt opens the harness plugin name of the project in root: the newest
-// version its plugins/lock.json names. One that is not there, is a tool's, names
+// harnessAt opens the harness plugin name of the project in root as from has it:
+// the newest version its lock names. One that is not there, is a tool's, names
 // an index that does not end in .md or .mdc, or is not approved on this machine
 // is refused, each said as what it is. No module is run.
-func harnessAt(ctx context.Context, p port.Ports, root model.Root, name string, line LineMaker) (harnessHere, error) {
-	refs, err := p.Bundles.List(ctx, string(root))
+func harnessAt(ctx context.Context, trust port.Trust, from harnessesFrom, root model.Root, name string) (harnessHere, error) {
+	refs, err := from.bundles.List(ctx, string(root))
 	if err != nil {
 		return harnessHere{}, unasked{fmt.Errorf("the plugins installed under %s could not be listed: %w", root, err)}
 	}
 	if !slices.ContainsFunc(refs, func(r model.PluginRef) bool { return r.Name == name }) {
-		return harnessHere{}, &apply.NotReadyError{Reason: "no plugin " + name + " is installed in this project: install it with gragas plugin add <folder>", Hint: "gragas plugin add <folder>"}
+		return harnessHere{}, from.missing(ctx, root, name)
 	}
 	ref, err := newestOf(refs, name)
 	if err != nil {
 		return harnessHere{}, err
 	}
-	b, err := p.Bundles.Read(ctx, string(root), ref)
+	b, err := from.bundles.Read(ctx, string(root), ref)
+	if errors.Is(err, port.ErrNotInstalled) {
+		return harnessHere{}, from.missing(ctx, root, name)
+	}
 	if err != nil {
 		return harnessHere{}, fmt.Errorf("the plugin %s: %w", name, err)
 	}
@@ -69,12 +72,12 @@ func harnessAt(ctx context.Context, p port.Ports, root model.Root, name string, 
 		}
 		return harnessHere{}, &apply.RefusedError{Reason: "the harness plugin " + name + " names an index with " + end + ": the index and the rule files end in .md or .mdc and nothing else", Hint: "gragas plugin list"}
 	}
-	approved, err := p.Trust.Approved(ctx, b.Read)
+	approved, err := trust.Approved(ctx, b.Read)
 	if err != nil {
 		return harnessHere{}, unasked{fmt.Errorf("the approvals of this machine: %w", err)}
 	}
 	if !approved {
-		return harnessHere{}, &apply.NotReadyError{Reason: "the harness plugin " + name + " " + ref.Version + " is not approved on this machine", Hint: approveHint(line, name, ref.Version)}
+		return harnessHere{}, &apply.NotReadyError{Reason: "the harness plugin " + name + " " + ref.Version + " is not approved on this machine", Hint: from.approve(name, ref.Version)}
 	}
 	return harnessHere{entry: model.LockPlugin{Name: name, Version: ref.Version, Digest: string(b.Read)}, spec: m.Harness.Harness, read: b.Read}, nil
 }
@@ -87,23 +90,24 @@ func harnessAt(ctx context.Context, p port.Ports, root model.Root, name string, 
 // is made by the function answered, from the command's two lines, the run id
 // and the engine's version.
 func AgentsIn(ctx context.Context, p port.Ports, root model.Root, names []string, ask ProjectAsk) func(l Lines, run, engine string) *Change {
-	o := openHarnesses(ctx, p, root, slices.Compact(slices.Sorted(slices.Values(names))), ask.Line)
+	o := openHarnesses(ctx, p.Trust, harnessesFrom{bundles: p.Bundles, line: ask.Line}, root, slices.Compact(slices.Sorted(slices.Values(names))))
 	return func(l Lines, run, engine string) *Change { return o.change(p, root, ask, l, run, engine) }
 }
 
-// opened are the harnesses of an opt-in as they were opened: the names, those
-// that could be, the first refusal, and the files a change of them may write.
+// opened are the harnesses of an opt-in as they were opened: the names, where
+// from, those that could be, the first refusal, and the files a change of them
+// may write.
 type opened struct {
 	names, scope []string
 	open         []harnessHere
 	refused      error
-	line         LineMaker
+	from         harnessesFrom
 }
 
-func openHarnesses(ctx context.Context, p port.Ports, root model.Root, names []string, line LineMaker) opened {
-	o := opened{line: line, names: names, scope: []string{projectLockPath, format.ProjectHistoryFile}}
+func openHarnesses(ctx context.Context, trust port.Trust, from harnessesFrom, root model.Root, names []string) opened {
+	o := opened{from: from, names: names, scope: []string{projectLockPath, format.ProjectHistoryFile}}
 	for _, name := range names {
-		h, err := harnessAt(ctx, p, root, name, line)
+		h, err := harnessAt(ctx, trust, from, root, name)
 		if err != nil {
 			o.refused = err
 			break
@@ -116,9 +120,9 @@ func openHarnesses(ctx context.Context, p port.Ports, root model.Root, names []s
 
 // again opens each harness of o once more, as the run writes: an approval
 // withdrawn since the plan, or another bundle under the name, writes nothing.
-func (o opened) again(ctx context.Context, p port.Ports, root model.Root) error {
+func (o opened) again(ctx context.Context, trust port.Trust, root model.Root) error {
 	for _, was := range o.open {
-		now, err := harnessAt(ctx, p, root, was.entry.Name, o.line)
+		now, err := harnessAt(ctx, trust, o.from, root, was.entry.Name)
 		if err != nil {
 			return err
 		}
@@ -150,7 +154,7 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		if o.refused != nil {
 			return model.Plan{}, saidRefused(o.refused, say)
 		}
-		if err := o.again(ctx, p, root); err != nil {
+		if err := o.again(ctx, p.Trust, root); err != nil {
 			return model.Plan{}, saidRefused(err, say)
 		}
 		files, err := agentsPlan(ctx, p, root, o.open, lock, ask)
@@ -169,8 +173,8 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		for _, h := range o.open {
 			entries = append(entries, format.Entry{Kind: "init", Entity: "plugin:" + h.entry.Name + "@" + h.entry.Version})
 		}
-		kept, hooks = keptLines(files, o.line, say, o.names...), hookLines(o.open, o.line, say)
-		pl := agentsInPlan(o.open, targets, files, o.line, say)
+		kept, hooks = keptLines(files, o.from.line, say, o.names...), hookLines(o.open, o.from.line, say)
+		pl := agentsInPlan(o.open, targets, files, o.from.line, say)
 		pl.Inputs = append(files.inputs, model.Input{Path: projectLockPath, Digest: before})
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		return pl, nil

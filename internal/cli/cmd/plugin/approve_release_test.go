@@ -29,12 +29,14 @@ func (s *releaseSession) PluginReleaseApprove(ctx context.Context, from model.Pi
 
 // theRelease is the words that name a release, and releaseLine the plan's line
 // of it as the fake session makes a line.
-var theRelease = model.Pin{Source: "a b", Version: "1.0.0", ContentHash: "t2:" + strings.Repeat("0", 64)}
+func theRelease() model.Pin {
+	return model.Pin{Source: "a b", Version: "1.0.0", ContentHash: "t2:" + strings.Repeat("0", 64)}
+}
 
 const releaseLine = "<gragas><plugin><approve><--from><a b><--version><1.0.0><--content-hash><t2:0000000000000000000000000000000000000000000000000000000000000000>"
 
 func ofTheRelease(more ...string) []string {
-	return append([]string{"approve", "--from", theRelease.Source, "--version", theRelease.Version, "--content-hash", theRelease.ContentHash}, more...)
+	return append([]string{"approve", "--from", theRelease().Source, "--version", theRelease().Version, "--content-hash", theRelease().ContentHash}, more...)
 }
 
 // TestApproveARelease: the dry run asks for the release named, shows its words
@@ -56,7 +58,7 @@ func TestApproveARelease(t *testing.T) {
 		t.Fatalf("ending %+v, applied %d; want done on %q", s.ending, s.lockApplied, want)
 	}
 	screen := fmt.Sprint(s.ending.Lead)
-	for _, want := range []string{theRelease.Source, theRelease.Version, theRelease.ContentHash, "alpha@1.0.0", "beta@1.0.0"} {
+	for _, want := range []string{theRelease().Source, theRelease().Version, theRelease().ContentHash, "alpha@1.0.0", "beta@1.0.0"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("the plan lacks %q: %s", want, screen)
 		}
@@ -67,8 +69,8 @@ func TestApproveARelease(t *testing.T) {
 		t.Errorf("applied %d for %v, ending %+v; want the release approved once for the digest given", a.lockApplied, a.lockGiven, a.ending)
 	}
 	for _, got := range append(s.from, a.from...) {
-		if got.Source != theRelease.Source || got.Version != theRelease.Version || got.ContentHash != theRelease.ContentHash {
-			t.Errorf("asked for %+v, want %+v", got, theRelease)
+		if got.Source != theRelease().Source || got.Version != theRelease().Version || got.ContentHash != theRelease().ContentHash {
+			t.Errorf("asked for %+v, want %+v", got, theRelease())
 		}
 	}
 }
@@ -110,7 +112,7 @@ func TestApproveNamesOneThing(t *testing.T) {
 	for _, args := range [][]string{
 		ofTheRelease("alpha"), ofTheRelease("--from-lock"),
 		{"approve", "--from", "a"}, {"approve", "--from", "a", "--version", "1.0.0"}, {"approve", "--version", "1.0.0"},
-		{"approve", "alpha", "--content-hash", theRelease.ContentHash}, {"approve", "--from", "", "--version", "1.0.0", "--content-hash", theRelease.ContentHash},
+		{"approve", "alpha", "--content-hash", theRelease().ContentHash}, {"approve", "--from", "", "--version", "1.0.0", "--content-hash", theRelease().ContentHash},
 	} {
 		s := &releaseSession{session: &session{lock: lockOf("alpha"), shown: shownPlugin()}}
 		runOn(t, s, args...)

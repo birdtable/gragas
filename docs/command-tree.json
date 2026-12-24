@@ -1139,7 +1139,7 @@
     {
       "path": "gragas plugin approve",
       "state": "built",
-      "positionals": "\u003cname\u003e[@\u003cversion\u003e] | --from-lock",
+      "positionals": "\u003cname\u003e[@\u003cversion\u003e] | --from-lock | --from \u003csource\u003e --version \u003cversion\u003e --content-hash \u003chash\u003e",
       "context": "both",
       "flags": [
         {
@@ -1149,16 +1149,34 @@
           "usage": "Write the files"
         },
         {
+          "name": "content-hash",
+          "type": "string",
+          "default": "",
+          "usage": "With --from: the hash the release's tree must have, t2:\u003c64 hex digits\u003e"
+        },
+        {
           "name": "digest",
           "type": "string",
           "default": "",
-          "usage": "The digest of the bundle shown, or with --from-lock of all the plugins shown, which --apply records"
+          "usage": "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records"
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "default": "",
+          "usage": "Approve every plugin of one release: where the release is fetched from"
         },
         {
           "name": "from-lock",
           "type": "bool",
           "default": "false",
           "usage": "Approve every plugin the lock names"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "default": "",
+          "usage": "With --from: the version of the release"
         }
       ],
       "exits": [

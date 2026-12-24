@@ -19,18 +19,28 @@ var ErrRowsDigest = errors.New("the digest given is not the one over these plugi
 // ShowLock is what approving every plugin the lock of root names covers, one
 // answer for each, in the lock's order. Every bundle is judged: the first that
 // changed since it was locked, or whose manifest is refused, is that error and
-// no answer, so nothing past it is shown for a yes. A root with no lock, or a
-// lock that names none, is a nil list and no error.
+// no answer, so nothing past it is shown for a yes. A row of a project's lock
+// whose plugin the release does not ship is an UnshippedPlugin, never passed over.
+// A root with no lock, or a lock that names none, is a nil list and no error.
 func ShowLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root) ([]model.PluginApproval, error) {
-	refs, err := b.List(ctx, string(root))
+	held, err := heldOf(ctx, b, root)
+	if err != nil {
+		return nil, err
+	}
+	return showing{b: b, t: t, tree: tree, root: root, held: held, all: true}.lock(ctx)
+}
+
+// lock is ShowLock over every plugin the bundles list.
+func (s showing) lock(ctx context.Context) ([]model.PluginApproval, error) {
+	refs, err := s.b.List(ctx, string(s.root))
 	if err != nil {
 		return nil, err
 	}
 	var out []model.PluginApproval
 	for _, r := range refs {
-		got, err := ShowPlugin(ctx, b, t, tree, root, r.Name+"@"+r.Version)
+		got, err := s.plugin(ctx, r)
 		if err != nil {
-			return nil, err
+			return nil, unshipped(s.held, r, err)
 		}
 		out = append(out, got)
 	}
@@ -70,11 +80,17 @@ func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tr
 	if err != nil {
 		return nil, err
 	}
+	return approveShown(ctx, t, shown, want)
+}
+
+// approveShown records the approval of every plugin shown, when want is the one
+// digest over them.
+func approveShown(ctx context.Context, t port.Trust, shown []model.PluginApproval, want model.Digest) ([]model.PluginApproval, error) {
 	if err := heldToRows(shown, want); err != nil {
 		return nil, err
 	}
 	for i, a := range shown {
-		err = t.Approve(ctx, model.Approval{Digest: a.Digest, Ref: a.Name + "@" + a.Version, Grants: a.GrantsDigest, Held: a.Held})
+		err := t.Approve(ctx, model.Approval{Digest: a.Digest, Ref: a.Name + "@" + a.Version, Grants: a.GrantsDigest, Held: a.Held})
 		if err != nil {
 			return shown[:i], err
 		}
