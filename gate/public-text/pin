@@ -1,5 +1,6 @@
 # The birdtable/ci commit gate/public-text-commit.txt names, and the digest of each byte copy of its public-text/ files here.
 # task public-text-patterns writes this file and the copies; nothing is edited by hand.
-sha 1ae000cbcb9f71585c62da8082fc7f1be0779be7
-patterns.json sha256:48add707f8b0a63f539eeebc18ab45dac58fa2d4132d531982cdbaba66a16171
-check.mjs sha256:2ab04f8eaca9c020b23c14e3c872a5aeeaf32e39bdee300d29edbc19748a2f93
+sha a7c0fe5a638843d9fe9e907201bd6be16c55c7f7
+patterns.json sha256:91a151903c3e55f267cf9140b87421d107bd7c705e7b2529ea9d3c21a0717fcd
+check.mjs sha256:e8f15be9d2e51c1d66ae6774199cc031b8448079eb1b598788428f5a8c7612de
+exceptions.json sha256:10a83fc7d6ab7817b1a6deac8905538b848562667dcfd5441c245c94d2fd05e3

@@ -13,6 +13,8 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/gragas/internal/digest"
 )
 
 // TestShapesGatherReadsWhatADiffDoesNotCarry holds shapesGather to the entries it makes: each commit's whole
@@ -311,6 +313,67 @@ func TestShapesCheckReadsTheLinesEachCommitAdds(t *testing.T) {
 	stderr.Reset()
 	if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", clean, "--tools", ctools, "--check"}, &stdout, &stderr); code != 0 {
 		t.Errorf("a clean added line is red (%d): %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// TestShapesAppliesARecordedExceptionToItsRepositoryAndBytesAlone plants a file holding a plan id and an
+// exceptions list that records it. It is green only where the push url names the recorded repository and the file
+// has the recorded bytes: a changed byte, another repository, a push url that names none (whatever
+// GITHUB_REPOSITORY the caller has), a second push url and no list are each red. A url holding an @ is written in
+// two parts, so this file holds no address shape.
+func TestShapesAppliesARecordedExceptionToItsRepositoryAndBytesAlone(t *testing.T) {
+	t.Parallel()
+	text := "see g" + "12.3 here\n"
+	sum := strings.TrimPrefix(digest.Prefixed([]byte(text)), digest.Prefix)
+	list := `{"version":1,"exceptions":[{"repo":"owner/repo","path":"note.txt","sha256":"` + sum + `","reason":"a test"}]}`
+	named := []string{"GITHUB_REPOSITORY=owner/repo"}
+	cases := []struct {
+		name, url, body, list string
+		env                   []string
+		green                 bool
+	}{
+		{"https", "https://github.com/owner/repo.git", text, list, nil, true},
+		{"scp form", "git" + "@github.com:owner/repo", text, list, nil, true},
+		{"ssh form", "ssh://git" + "@github.com/owner/repo.git", text, list, nil, true},
+		{"a second push url", "https://github.com/owner/repo.git", text, list, named, false},
+		{"a changed byte", "https://github.com/owner/repo.git", text + " ", list, nil, false},
+		{"another repository", "https://github.com/owner/other.git", text, list, named, false},
+		{"another host", "https://example.com/owner/repo.git", text, list, named, false},
+		{"a path", "", text, list, named, false},
+		{"no list", "https://github.com/owner/repo.git", text, "", nil, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir, tools := shapesCheckRepo(t, "fine-branch", "Add a note")
+			shapesRemote(t, dir)
+			if c.url != "" {
+				// The push url alone: the refs are still listed from the local repository.
+				git(t, dir, "remote", "set-url", "--push", "origin", c.url)
+			}
+			if c.name == "a second push url" {
+				git(t, dir, "remote", "set-url", "--add", "--push", "origin", "https://github.com/owner/other.git")
+			}
+			if c.list != "" {
+				if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(shapesExceptions)), []byte(c.list), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte(c.body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			git(t, dir, "add", "note.txt")
+			git(t, dir, "commit", "-q", "-m", "Add the note")
+			var stdout, stderr strings.Builder
+			code := runShapes(t.Context(), shapesEnv(t, c.env), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+			out := stdout.String() + stderr.String()
+			if (code == 0) != c.green {
+				t.Fatalf("exit %d, want green %t: %q", code, c.green, out)
+			}
+			if !c.green && (!strings.Contains(out, "note.txt") || !strings.Contains(out, "plan")) {
+				t.Errorf("red for another cause than the planted line: %q", out)
+			}
+		})
 	}
 }
 

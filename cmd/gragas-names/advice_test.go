@@ -7,15 +7,20 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/format"
 )
 
 // readsAList prints how many lines of a text the public-text reader finds by a
 // plain names list: list, text and reader are files beside it, the last with the reader's path.
+// The reader reads a head's tracked files besides the lines it is given, so the folder is a
+// repository whose one commit holds no file, and each line is asked by itself.
 const readsAList = `import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 const { parsePlain, plainNames } = await import(pathToFileURL(readFileSync("reader", "utf8")).href);
-console.log("lines found: " + plainNames(parsePlain("list"), ["--stdin"], readFileSync("text", "utf8")).length);
+const names = parsePlain("list");
+const lines = readFileSync("text", "utf8").split("\n");
+console.log("lines found: " + lines.filter((line) => plainNames(names, ".", "HEAD", [line]).hit).length);
 `
 
 // TestALineWrittenAsAdvisedFindsItsName: a made-up name written with a sign that
@@ -42,6 +47,9 @@ func TestALineWrittenAsAdvisedFindsItsName(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.email=a@example.com", "-c", "user.name=a", "commit", "-qm", "empty", "--allow-empty"}} {
+		configtest.MustGit(t, dir, nil, args...)
 	}
 	write("reads.mjs", readsAList)
 	write("reader", reader)

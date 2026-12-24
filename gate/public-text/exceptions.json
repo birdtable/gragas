@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "about": "The recorded exceptions of the public-text check (check.mjs --exceptions). Each is a file of one repository at one content: the repo as GITHUB_REPOSITORY names it, the path, the sha256 of the file's bytes, and why the check's patterns read it wrongly. The content lines of that file are not read where it is that repository's file at that sha256, and nowhere else; its path is still read, and a change of any byte voids the exception. One other case is recorded the same way: published licence texts, word for word, whose addresses are meant to be public, each checked against its package. docs/public-text.md, Exceptions.",
+  "exceptions": [
+    {
+      "repo": "birdtable/gragas",
+      "path": "explorer/NOTICES.md",
+      "sha256": "9c01ef3c4e53ed288a5772b9c337d72422a9b4c4faaa688156fae3d02263431a",
+      "reason": "Licence texts of the packages the explorer ships, word for word as their publishers wrote them. The e-mail addresses in them are copyright and credit lines of outside authors."
+    }
+  ]
+}
