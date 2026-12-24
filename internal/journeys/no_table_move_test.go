@@ -3,6 +3,7 @@ package journeys
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 
@@ -179,6 +180,14 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 		body := replaced(t, read(t, dir, at), `"version":"`+first.version+`"`, `"version":"`+version+`"`, 1)
 		write(t, dir, at, replaced(t, body, `"`+hashKey+`":"`+first.fingerprint+`"`, `"`+hashKey+`":"`+sum+`"`, 1))
 	}
+	// a lock of such a release lists no rulebook.json
+	lock := filepath.Join(".gragas", "lock.json")
+	listed := regexp.MustCompile(`\{[^{}]*"rulebook\.json"[^{}]*\},`)
+	held := read(t, dir, lock)
+	if n := len(listed.FindAllString(held, -1)); n != 1 {
+		t.Fatalf("the lock lists rulebook.json %d times, want 1:\n%s", n, held)
+	}
+	write(t, dir, lock, listed.ReplaceAllString(held, ""))
 	// check fetches nothing, so the release is brought to the cache first, as
 	// a project on it has it there.
 	ends(t, "fetch of the release with no rulebook.json", run(t, dir, source.env, "fetch", "--apply"), 0, "is fetched")
