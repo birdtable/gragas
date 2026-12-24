@@ -13,9 +13,11 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// TestThePushHookRefusesPrivateTextInATagMessage pushes annotated tags through hooks/pre-push in a repository of
-// the test's own, whose pre-push task is the leak member's hatch leak and nothing else. A tag whose message holds a
-// word of the names list is refused, and a tag with a clean message passes. No hook is armed: the script is run by name.
+// TestThePushHookRefusesPrivateTextInATagMessage pushes tags through hooks/pre-push in a repository of
+// the test's own, whose pre-push task is the leak member's hatch leak and nothing else. An annotated tag whose
+// message holds a word of the names list is refused, and one with a clean message passes. A lightweight tag, which
+// has no object and publishes its name alone, is refused where the name holds such a word. No hook is armed: the
+// script is run by name.
 func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -54,8 +56,13 @@ func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// An empty message makes a lightweight tag.
 	push := func(tag, message string) (string, error) {
-		mustGit(t, dir, "tag", "-a", "-m", message, tag)
+		if message == "" {
+			mustGit(t, dir, "tag", tag)
+		} else {
+			mustGit(t, dir, "tag", "-a", "-m", message, tag)
+		}
 		sha := strings.TrimSpace(mustGit(t, dir, "rev-parse", tag))
 		cmd := exec.CommandContext(t.Context(), "sh", "hooks/pre-push", "origin", "none")
 		cmd.Dir = dir
@@ -71,5 +78,8 @@ func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 	// The word of the names file made above, which stands for private text and names nothing.
 	if out, err := push("v0.0.0-plant", "about zzdummyword"); err == nil || !strings.Contains(out, "names refused") {
 		t.Errorf("a tag whose message holds a listed word: %v\n%s\nwant names refused", err, out)
+	}
+	if out, err := push("v0.0.0-zzdummyword", ""); err == nil || !strings.Contains(out, "names refused") || !strings.Contains(out, "the pushed ref name") {
+		t.Errorf("a tag whose name holds a listed word: %v\n%s\nwant names refused for the pushed ref name", err, out)
 	}
 }
