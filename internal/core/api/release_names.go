@@ -32,11 +32,12 @@ func listNotReady(err error) error {
 }
 
 // listThere is not ready for a names list that is set and is not there, or holds
-// no name, as notice says: nothing could be held to it.
+// no name, as notice says: nothing could be held to it. With no list set
+// there is nothing to hold, whether notice says so or says nothing.
 func listThere(notice string) error {
 	hint := "put the names list where the setting says, or set none, then run this again"
 	switch notice {
-	case "":
+	case "", format.NamesUnlisted:
 		return nil
 	case namesEmpty:
 		hint = "put the names in the list, or set none, then run this again"
