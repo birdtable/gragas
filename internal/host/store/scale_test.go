@@ -73,10 +73,10 @@ func TestAWordSearchFindsTheFiveBestRulesFromTheFilesAndFromTheCopy(t *testing.T
 		}
 		t.Cleanup(func() { _ = rb.Close() })
 		for text, want := range map[string][]string{
-			"library":                    {"package.exempt"},
-			"LIBRARY, library: (names)!": {"package.exempt"},
-			"rule 37":                    {"area-2.rule-37", "area-1.rule-1", "area-1.rule-10", "area-1.rule-11", "area-1.rule-12"},
-			"tsx":                        {"package.exempt", "area-1.rule-1", "area-1.rule-10", "area-1.rule-11", "area-1.rule-12"},
+			"library":                    {"package.exempt.1"},
+			"LIBRARY, library: (names)!": {"package.exempt.1"},
+			"rule 37":                    {"areab.rule.37", "areaa.rule.1", "areaa.rule.10", "areaa.rule.11", "areaa.rule.12"},
+			"tsx":                        {"package.exempt.1", "areaa.rule.1", "areaa.rule.10", "areaa.rule.11", "areaa.rule.12"},
 			"'; DROP TABLE words; --":    nil,
 			"?!":                         nil,
 		} {

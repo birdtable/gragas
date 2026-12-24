@@ -19,16 +19,22 @@ import (
 // answer in its place, so nothing else would show it.
 func copyingStore(t *testing.T) (port.Store, string) {
 	t.Helper()
+	return copyingStoreOf(t, scaletest.TableFiles(), scaletest.Fill()...)
+}
+
+// copyingStoreOf is copyingStore of the tables and the fill a caller names.
+func copyingStoreOf(t *testing.T, files map[string]string, fill ...string) (port.Store, string) {
+	t.Helper()
 	tree := newTree(t)
 	root, err := tree.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return hoststore.WithCache(scaletest.TableFiles(), &hoststore.Cache{
+	return hoststore.WithCache(files, &hoststore.Cache{
 		Dir: root, Version: "v1", Threshold: 1,
 		Lock: &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}}, Writer: hostfs.Writer{Tree: tree},
 		Report: func(msg string) { t.Errorf("the copy: %s", msg) },
-	}, scaletest.Fill()...), string(root)
+	}, fill...), string(root)
 }
 
 // TestTheSpeedCopyIsKeptAndReadThroughTheHostsWriter: over the disk's Writer,

@@ -22,7 +22,8 @@ func (b Book) All() int { return b.rules + 1 }
 
 // Folder is the book as the folder of a rulebook, by path: its rules as lines,
 // one file for each area, beside the tables such a folder holds at its top.
-// The tables of a project stay out.
+// The tables of a project stay out, and so does the exemption by a package's
+// scope: a rulebook's folder exempts by paths or kinds alone.
 func (b Book) Folder() (map[string][]byte, error) {
 	out := map[string][]byte{"rulebook.json": []byte(rulebookFile)}
 	lines := ruleLines{of: map[string]*ruleLine{}}
@@ -39,6 +40,9 @@ func (b Book) Folder() (map[string][]byte, error) {
 	}
 	return out, lines.byArea(out)
 }
+
+// packageScope is the scope of the seeds that holds packages and no file.
+const packageScope = "web-app"
 
 // ruleLine is one rule as its line is written: its own keys, the lists beside
 // them and its relations by their name.
@@ -94,6 +98,11 @@ func (r *ruleLine) add(table string, row map[string]any) error {
 		delete(row, "n")
 	}
 	switch table {
+	case "exemptions":
+		if row["scope_id"] != packageScope {
+			renamed("scope_id", "scope")
+			list("exemptions", row)
+		}
 	case "rules":
 		maps.Copy(r.keys, row)
 	case "rule_reasoning":
@@ -109,9 +118,6 @@ func (r *ruleLine) add(table string, row map[string]any) error {
 		renamed("source_id", "ref")
 		renamed("location", "where")
 		list("sources", row)
-	case "exemptions":
-		renamed("scope_id", "scope")
-		list("exemptions", row)
 	case "example_pairs":
 		list("pairs", row)
 	case "bindings":

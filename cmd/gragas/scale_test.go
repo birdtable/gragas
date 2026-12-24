@@ -76,12 +76,12 @@ func scaleAsks(wholeBook func(context.Context) (int, error)) map[string]func(con
 			}
 			return len(found.Groups), err
 		},
-		// What explain, status and check ask: the whole book, read from its folder.
+		// What explain, status and check ask: the whole book, read from its folder, with the copy.
 		scaleWholeBookAsk: func(ctx context.Context, _ scaletest.Book, _ port.Rulebook) (int, error) {
 			return wholeBook(ctx)
 		},
 		"store-rule-text": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
-			rows, err := scaletest.RuleText(ctx, rb, "area-1.rule-1")
+			rows, err := scaletest.RuleText(ctx, rb, "areaa.rule.1")
 			return len(rows.Rows), err
 		},
 		// Asked of a store that keeps no copy, so the files load.
@@ -99,8 +99,10 @@ func scaleAsks(wholeBook func(context.Context) (int, error)) map[string]func(con
 }
 
 // loadedFolder writes b as a rulebook's folder, and answers the read of that
-// whole book as explain, status and check make it. A refused book, or one short
-// of a rule, is an error and never a time.
+// whole book as explain, status and check make it: with the speed copy, which
+// is opened anew at each read. The first read, which writes the copy, is made
+// here and timed nowhere. A refused book, or one short of a rule, is an error
+// and never a time.
 func loadedFolder(t *testing.T, b scaletest.Book) func(context.Context) (int, error) {
 	t.Helper()
 	files, err := b.Folder()
@@ -116,8 +118,10 @@ func loadedFolder(t *testing.T, b scaletest.Book) func(context.Context) (int, er
 		filestest.WriteFile(t, full, data)
 	}
 	p := testWorld(t, nil, config.Config{})
+	// not the world's store, which keeps what it loaded for its process
+	p.Store, _ = copyingStoreOf(t, storeFiles(), coreapi.StoreFill()...)
 	root := opened(t, p, dir)
-	return func(ctx context.Context) (int, error) {
+	read := func(ctx context.Context) (int, error) {
 		rep, err := coreapi.LoadBook(ctx, p, root)
 		switch {
 		case err != nil:
@@ -127,6 +131,10 @@ func loadedFolder(t *testing.T, b scaletest.Book) func(context.Context) (int, er
 		}
 		return len(rep.Book.Rules), nil
 	}
+	if _, err := read(t.Context()); err != nil || t.Failed() {
+		t.Fatalf("no copy of the whole book is kept: %v", err)
+	}
+	return read
 }
 
 // TestEachQuestionOfTheScaleMeasureFindsRows asks each question once of a

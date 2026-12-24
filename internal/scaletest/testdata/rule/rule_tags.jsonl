@@ -1,2 +1,2 @@
-{"rule_id":"area-{area}.rule-{rule}","tag_id":"typescript"}
-{"rule_id":"area-{area}.rule-{rule}","tag_id":"area-{area}"}
+{"rule_id":"{part}.rule.{rule}","tag_id":"typescript"}
+{"rule_id":"{part}.rule.{rule}","tag_id":"{part}"}

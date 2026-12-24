@@ -31,8 +31,10 @@ import (
 // once for each area, rule/ once for each rule, paired/ for 22 rules of each
 // 100 and related/ for 27. In a row {area} is the area's number, {rule} the
 // rule's (in area/ the area's first rule's), {first} the area's first rule's,
-// {matcher} the number the database gives the area's matcher, and {strength}
-// and {status} the rule's.
+// {matcher} the number the database gives the area's matcher, {part} the
+// area's part, spelled in letters as a rule's id takes it, and {strength},
+// {status} and {scope} the rule's. A rule has one scope: every TypeScript file
+// for an area's first rule, the area's files for any other.
 //
 //go:embed testdata
 var seeds embed.FS
@@ -248,11 +250,31 @@ func statusOf(rule int) string {
 	return "proposed"
 }
 
+// partOf is the name of the area's part: "area" and its number in letters, a
+// to z, then aa, since a part's id holds no digit.
+func partOf(area int) string {
+	name := ""
+	for n := area; n > 0; n = (n - 1) / 26 {
+		name = string(rune('a'+(n-1)%26)) + name
+	}
+	return "area" + name
+}
+
+// scopeOf is the scope of the rule numbered rule.
+func scopeOf(rule int) string {
+	if rule%rulesPerArea == 1 {
+		return "typescript"
+	}
+	return "area-" + strconv.Itoa((rule-1)/rulesPerArea+1)
+}
+
 // write writes each row of seed for the rule numbered rule.
 func write(w *jsonl.Writer, seed string, rule int) error {
 	area := (rule-1)/rulesPerArea + 1
 	rows := strings.NewReplacer(
 		"{area}", strconv.Itoa(area),
+		"{part}", partOf(area),
+		"{scope}", scopeOf(rule),
 		"{rule}", strconv.Itoa(rule),
 		"{first}", strconv.Itoa((area-1)*rulesPerArea+1),
 		"{strength}", strengthOf(rule),

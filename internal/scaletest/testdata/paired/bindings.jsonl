@@ -1,1 +1,1 @@
-{"rule_id":"area-{area}.rule-{rule}","n":2,"tool_id":"linter","target":"typescript","entry":"Is the caught value of rule {rule} narrowed before it is read?","severity":"error","rung":6,"run_point":"push","pair":1}
+{"rule_id":"{part}.rule.{rule}","n":2,"tool_id":"linter","target":"source","entry":"Is the caught value of rule {rule} narrowed before it is read?","severity":"error","rung":6,"run_point":"push","pair":1}
