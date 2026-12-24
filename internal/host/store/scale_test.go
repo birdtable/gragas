@@ -55,13 +55,13 @@ func TestAWordSearchFindsTheFiveBestRulesFromTheFilesAndFromTheCopy(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A rule of an area has 22 words with its tag's term, four of them twice,
-	// and the one rule that names a library has 10: 1,000 words in 46 rules.
+	// A rule of an area has 21 words with its tag's term, two of them twice,
+	// and the one rule that names a library has 11: 956 words in 46 rules.
 	// Its score is of a word it has once and holding rules have.
 	score := func(length, holding float64) float64 {
-		return math.Log(1+(46-holding+0.5)/(holding+0.5)) * 2.2 / (1 + 1.2*(0.25+0.75*length*46/1000))
+		return math.Log(1+(46-holding+0.5)/(holding+0.5)) * 2.2 / (1 + 1.2*(0.25+0.75*length*46/956))
 	}
-	last := map[string]float64{"library": score(10, 1), "tsx": score(22, 46)}
+	last := map[string]float64{"library": score(11, 1), "tsx": score(21, 46)}
 	var builds atomic.Int32
 	for name, s := range map[string]port.Store{
 		"files": New(scaletest.TableFiles(), nil, scaletest.Fill()...),
