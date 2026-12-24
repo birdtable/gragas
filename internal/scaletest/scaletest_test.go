@@ -104,8 +104,8 @@ func TestABookIsTheSameEachTimeAndHoldsARule(t *testing.T) {
 	if !reflect.DeepEqual(a, b) {
 		t.Error("two books of 21 rules differ")
 	}
-	if got := []int{a.Applying(), a.areas()}; !slices.Equal(got, []int{13, 2}) {
-		t.Errorf("a book of 21 rules has %v applying rules and areas, want 13 and 2", got)
+	if got := []int{a.Applying(), a.areas()}; !slices.Equal(got, []int{12, 2}) {
+		t.Errorf("a book of 21 rules has %v applying rules and areas, want 12 and 2", got)
 	}
 	if _, err := Rules(0); err == nil {
 		t.Error("a book of no rules was made")

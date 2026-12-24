@@ -29,7 +29,7 @@ import (
 
 // seeds are the rows a rulebook is made of: once/ is written one time, area/
 // once for each area, rule/ once for each rule, paired/ for 22 rules of each
-// 100 and related/ for 27. In a row {area} is the area's number, {rule} the
+// 100 and related/ for 26. In a row {area} is the area's number, {rule} the
 // rule's (in area/ the area's first rule's), {first} the area's first rule's,
 // {matcher} the number the database gives the area's matcher, {part} the
 // area's part, spelled in letters as a rule's id takes it, and {strength},
@@ -40,9 +40,9 @@ import (
 var seeds embed.FS
 
 const (
-	// rulesPerArea is how many rules one area holds. A file has its area's
+	// RulesPerArea is how many rules one area holds. A file has its area's
 	// rules and the first rule of every area, so 1 rule in 20 applies to all.
-	rulesPerArea = 20
+	RulesPerArea = 20
 	// Of an area's rules the first activeRules are active, the next trialRules
 	// on trial and the rest proposed, which apply to no file.
 	activeRules = 9
@@ -179,10 +179,11 @@ func (b Book) Committed(n int) []string {
 func (b Book) Generated() string { return "src/area-1/client.gen.ts" }
 
 // Applying is the number of rows that answer which rules apply to Written: the
-// first area's rules in force, and the first rule of each area.
-func (b Book) Applying() int { return min(b.rules, activeRules+trialRules) + b.areas() }
+// first area's rules in force, its first rule among them, and the first rule of
+// each other area.
+func (b Book) Applying() int { return min(b.rules, activeRules+trialRules) + b.areas() - 1 }
 
-func (b Book) areas() int { return (b.rules + rulesPerArea - 1) / rulesPerArea }
+func (b Book) areas() int { return (b.rules + RulesPerArea - 1) / RulesPerArea }
 
 // table is the rows of the file name: those written once, then each area's,
 // then each rule's.
@@ -195,7 +196,7 @@ func (b Book) table(name string) ([]byte, error) {
 		of           func(rule int) bool
 	}{
 		{"once", 1, 1, every},
-		{"area", b.areas(), rulesPerArea, every},
+		{"area", b.areas(), RulesPerArea, every},
 		{"rule", b.rules, 1, every},
 		{"paired", b.rules, 1, paired},
 		{"related", b.rules, 1, related},
@@ -227,7 +228,7 @@ func every(int) bool { return true }
 func paired(rule int) bool { return rule*13%100 < 22 }
 
 // An area's first rule relates to none: it is the one the others relate to.
-func related(rule int) bool { return rule%rulesPerArea != 1 && rule*11%100 < 27 }
+func related(rule int) bool { return rule%RulesPerArea != 1 && rule*11%100 < 27 }
 
 // strengthOf is must for 80 rules of each 100, should for 10 and may for 10.
 func strengthOf(rule int) string {
@@ -241,7 +242,7 @@ func strengthOf(rule int) string {
 }
 
 func statusOf(rule int) string {
-	switch at := (rule - 1) % rulesPerArea; {
+	switch at := (rule - 1) % RulesPerArea; {
 	case at < activeRules:
 		return "active"
 	case at < activeRules+trialRules:
@@ -262,35 +263,45 @@ func partOf(area int) string {
 
 // scopeOf is the scope of the rule numbered rule.
 func scopeOf(rule int) string {
-	if rule%rulesPerArea == 1 {
+	if rule%RulesPerArea == 1 {
 		return "typescript"
 	}
-	return "area-" + strconv.Itoa((rule-1)/rulesPerArea+1)
+	return "area-" + strconv.Itoa((rule-1)/RulesPerArea+1)
 }
 
 // write writes each row of seed for the rule numbered rule.
 func write(w *jsonl.Writer, seed string, rule int) error {
-	area := (rule-1)/rulesPerArea + 1
+	area := (rule-1)/RulesPerArea + 1
 	rows := strings.NewReplacer(
 		"{area}", strconv.Itoa(area),
 		"{part}", partOf(area),
 		"{scope}", scopeOf(rule),
 		"{rule}", strconv.Itoa(rule),
-		"{first}", strconv.Itoa((area-1)*rulesPerArea+1),
+		"{first}", strconv.Itoa((area-1)*RulesPerArea+1),
 		"{strength}", strengthOf(rule),
 		"{status}", statusOf(rule),
 		"{matcher}", strconv.Itoa(area+onceMatchers),
 	).Replace(seed)
-	r := jsonl.NewReader(strings.NewReader(rows))
+	return eachRow(strings.NewReader(rows), func(row json.RawMessage) error {
+		if err := w.Write(row); err != nil {
+			return fmt.Errorf("write a row: %w", err)
+		}
+		return nil
+	})
+}
+
+// eachRow hands do each line of in, read into a new T.
+func eachRow[T any](in io.Reader, do func(T) error) error {
+	r := jsonl.NewReader(in)
 	for {
-		var row json.RawMessage
+		var row T
 		if err := r.Next(&row); errors.Is(err, io.EOF) {
 			return nil
 		} else if err != nil {
 			return fmt.Errorf("read a row: %w", err)
 		}
-		if err := w.Write(row); err != nil {
-			return fmt.Errorf("write a row: %w", err)
+		if err := do(row); err != nil {
+			return err
 		}
 	}
 }

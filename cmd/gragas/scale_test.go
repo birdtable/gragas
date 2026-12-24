@@ -151,10 +151,11 @@ func loadedFolder(t *testing.T, b scaletest.Book) (copied, fresh func(context.Co
 }
 
 // TestEachQuestionOfTheScaleMeasureFindsRows asks each question once of a
-// small book, on every run. Risk: a question that times an empty answer.
+// small book, on every run. The book has an area for each file of the commit,
+// so no file of it is unknown. Risk: a question that times an empty answer.
 func TestEachQuestionOfTheScaleMeasureFindsRows(t *testing.T) {
 	t.Parallel()
-	b, err := scaletest.Rules(400)
+	b, err := scaletest.Rules(scaleCommitFiles * scaletest.RulesPerArea)
 	if err != nil {
 		t.Fatal(err)
 	}

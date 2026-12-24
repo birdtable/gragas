@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"strings"
 )
@@ -68,20 +67,11 @@ func (l *ruleLines) line(id string) *ruleLine {
 
 // add puts each row of a table of rules into its rule's line.
 func (l *ruleLines) add(table string, data []byte) error {
-	d := json.NewDecoder(bytes.NewReader(data))
-	for {
-		var row map[string]any
-		if err := d.Decode(&row); errors.Is(err, io.EOF) {
-			return nil
-		} else if err != nil {
-			return fmt.Errorf("read a row: %w", err)
-		}
+	return eachRow(bytes.NewReader(data), func(row map[string]any) error {
 		id := fmt.Sprint(row["rule_id"])
 		delete(row, "rule_id")
-		if err := l.line(id).add(table, row); err != nil {
-			return err
-		}
-	}
+		return l.line(id).add(table, row)
+	})
 }
 
 // add puts a row, without its rule_id, where its table goes in the line. A
