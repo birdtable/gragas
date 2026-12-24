@@ -119,7 +119,7 @@ func unheldCode(tree port.Tree, l project.Loaded, say func(string) string) (msg,
 		return "", ""
 	}
 	return "the checks of release " + say(l.Pin.Version) + " of " + say(l.Pin.Rulebook) + unheld + "the release holds no " + release.RulebookTable,
-		newerRelease(pinned{role: "project", rulebook: say(l.Pin.Rulebook)})
+		newerRelease(pinned{role: "project", rulebook: say(l.Pin.Rulebook), say: say})
 }
 
 // publisherWarnings are status's words on the checks of got, the release l's

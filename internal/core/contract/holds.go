@@ -34,11 +34,8 @@ func ReadHolds(data []byte, s Schemas) (model.HoldsRecord, error) {
 			return model.WaivedRule{Rule: string(w.Rule), Path: string(w.Path), Until: string(w.Until)}
 		}),
 		Unjudged: mapped(doc.Unjudged, func(u mc.HoldsDocumentUnjudged) model.UnjudgedRulebook {
-			out := model.UnjudgedRulebook{Rulebook: string(u.Rulebook), As: string(u.As)}
-			if u.Rules != nil {
-				out.Rules = *u.Rules
-			}
-			return out
+			// a count not known is 0 here, copied: nothing is decided by it
+			return model.UnjudgedRulebook{Rulebook: string(u.Rulebook), As: string(u.As), Rules: *cmp.Or(u.Rules, new(0))}
 		}),
 		Places: mapped(doc.Places, func(p mc.HoldsDocumentPlaces) model.FilledPlace {
 			return model.FilledPlace{Place: string(p.Place), Values: mapped(p.Values, func(v mc.Text) string { return string(v) })}

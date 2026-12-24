@@ -42,8 +42,8 @@ func (s *session) initPublishers(ctx context.Context, cmd *cobra.Command, world 
 		run = "init-preview"
 	}
 	s.applied = applyGiven(cmd)
-	ask := coreapi.ProjectAsk{Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Releases: s.releases(true, line), Line: s.line}
+	ask := coreapi.ProjectAsk{Publishers: f.publishers, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Releases: s.releases(true, line), Line: s.line}
 	lines := coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}
-	change := coreapi.PublishersIn(world, root, coreapi.PublishersAsk{Given: f.publishers, Project: ask}, lines, run, s.build.Version)
+	change := coreapi.PublishersIn(world, root, ask, lines, run, s.build.Version)
 	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()})
 }

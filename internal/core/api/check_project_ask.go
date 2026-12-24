@@ -10,8 +10,10 @@ import (
 // the program's answers the read needs, the clock, and the names list's path.
 // Nothing in it is read from the repository.
 type ProjectAsk struct {
-	Readers Readers
-	Tiers   TierTable
+	// Publishers are the publishers PublishersIn gives a yes to.
+	Publishers []string
+	Readers    Readers
+	Tiers      TierTable
 	// Plugins is the ports the tools' installed plugins are read through; its
 	// zero value reads no tool (ErrNoPlugin).
 	Plugins AuditPlugins

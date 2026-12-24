@@ -34,7 +34,8 @@ var yesRuns atomic.Int32
 func yesIn(w *porttest.World, root model.Root, names string, given ...string) *coreapi.Change {
 	ask := coreapi.ProjectAsk{NamesFile: names, Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}}
 	l := coreapi.Lines{Command: "gragas init", Applies: "gragas init --apply", Who: "gragas init"}
-	return coreapi.PublishersIn(w.Ports(), root, coreapi.PublishersAsk{Given: given, Project: ask}, l, "yes-"+strconv.Itoa(int(yesRuns.Add(1))), "v0.0.0-test")
+	ask.Publishers = given
+	return coreapi.PublishersIn(w.Ports(), root, ask, l, "yes-"+strconv.Itoa(int(yesRuns.Add(1))), "v0.0.0-test")
 }
 
 // asBefore reports each file that differs between was and is.

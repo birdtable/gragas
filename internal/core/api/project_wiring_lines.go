@@ -28,7 +28,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	}
 	out = append(out, setting...)
 	if len(w.Install) > 0 {
-		text, err := installText(tool, w.Install, ask, PackageManagerBelow(files.repo, files.above))
+		text, err := installText(tool, w.Install, ask, packageManagerBelow(files.repo, files.above))
 		if err != nil {
 			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
 		}
@@ -37,7 +37,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 			note += ". It also raises the go line of your project"
 		}
 		// npm's waiver of its peer check, given with one install, sets nothing in the project
-		if waivesPeers(w.Install, ask, PackageManagerBelow(files.repo, files.above)) {
+		if waivesPeers(w.Install, ask, packageManagerBelow(files.repo, files.above)) {
 			note += ". Every later npm install in this project needs --legacy-peer-deps too, npm ci in CI as well"
 		}
 		before, err := moduleFirst(tool, w.Install, ask.Line, files)

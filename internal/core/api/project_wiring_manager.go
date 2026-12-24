@@ -19,8 +19,8 @@ const (
 	managerBun  = "bun"
 )
 
-// PackageManager is what a project's own folder says of its package manager.
-type PackageManager struct {
+// packageManager is what a project's own folder says of its package manager.
+type packageManager struct {
 	// Name is npm, pnpm, yarn or bun, "" where nothing says or Why says why not.
 	Name string
 	// Why is why the one that is there cannot be told: two that disagree, or one
@@ -49,11 +49,11 @@ func lockSays(files wired) (said, by []string) {
 	return said, by
 }
 
-// PackageManagerBelow is PackageManagerOf for a project's folder below its repository's root: where the folder says
+// packageManagerBelow is packageManagerOf for a project's folder below its repository's root: where the folder says
 // nothing, the lock files at the root count. root is nil where there is no such root. Only npm's line is given then:
 // npm's pages say that a line run in a workspace's folder adds there.
-func PackageManagerBelow(folder, root fs.FS) PackageManager {
-	own := PackageManagerOf(folder)
+func packageManagerBelow(folder, root fs.FS) packageManager {
+	own := packageManagerOf(folder)
 	if own.Name != "" || own.Why != "" || root == nil {
 		return own
 	}
@@ -82,9 +82,9 @@ func repositoryAbove(tree port.Tree, folder model.Root) fs.FS {
 	return files
 }
 
-// PackageManagerOf reads the lock files of repo and the packageManager of its
+// packageManagerOf reads the lock files of repo and the packageManager of its
 // package.json.
-func PackageManagerOf(repo fs.FS) PackageManager {
+func packageManagerOf(repo fs.FS) packageManager {
 	files := wired{repo: repo}
 	said, by := lockSays(files)
 	var pkg struct {
@@ -94,22 +94,22 @@ func PackageManagerOf(repo fs.FS) PackageManager {
 	if there, _ := files.look("package.json"); there {
 		data, err := readCapped(repo, "package.json")
 		if err != nil || json.Unmarshal([]byte(data), &pkg) != nil {
-			return PackageManager{Why: "its package.json cannot be read"}
+			return packageManager{Why: "its package.json cannot be read"}
 		}
 	}
 	name, version, _ := strings.Cut(pkg.PackageManager, "@")
 	if pkg.PackageManager != "" {
 		if !slices.Contains([]string{managerNPM, managerPNPM, managerYarn, managerBun}, name) {
-			return PackageManager{Why: "the packageManager of its package.json is none of npm, pnpm, yarn and bun"}
+			return packageManager{Why: "the packageManager of its package.json is none of npm, pnpm, yarn and bun"}
 		}
 		if !slices.Contains(said, name) {
 			said, by = append(said, name), append(by, "the packageManager of package.json")
 		}
 	}
 	if len(said) > 1 {
-		return PackageManager{Why: "the project names more than one package manager, by " + strings.Join(by, " and ")}
+		return packageManager{Why: "the project names more than one package manager, by " + strings.Join(by, " and ")}
 	}
-	out := PackageManager{version: version, workspaces: pkg.Workspaces != nil}
+	out := packageManager{version: version, workspaces: pkg.Workspaces != nil}
 	if len(said) == 1 {
 		out.Name = said[0]
 	}
@@ -123,7 +123,7 @@ func PackageManagerOf(repo fs.FS) PackageManager {
 // a manifest, which are npm's. Words that are no npm install stand as they are,
 // as npm's do in a project that says nothing. why is set where there is no line
 // to give.
-func (m PackageManager) Install(words []string) (own []string, why string) {
+func (m packageManager) Install(words []string) (own []string, why string) {
 	if len(words) < 2 || words[0] != managerNPM || (words[1] != "install" && words[1] != "i") {
 		return words, ""
 	}
@@ -174,7 +174,7 @@ func namedPackages(words []string) []string {
 
 // atWorkspaceRoot is the line with the word pnpm and Yarn 1 need to add at the
 // root of a workspace.
-func (m PackageManager) atWorkspaceRoot(own []string) ([]string, string) {
+func (m packageManager) atWorkspaceRoot(own []string) ([]string, string) {
 	if !m.workspaces {
 		return own, ""
 	}

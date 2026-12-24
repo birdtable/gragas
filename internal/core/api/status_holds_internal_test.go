@@ -60,7 +60,7 @@ func TestStatusShowsNoNumberForAHoldsFileThatIsOld(t *testing.T) {
 			p := w.Ports()
 			l := project.Loaded{Root: root, PinPath: ".gragas/pin.json",
 				Pin: model.Pin{Rulebook: "fixture-base", Version: "1.2.0"}}
-			if got := statusHolds(p, l, files, p.Schema); got.Counts != nil || got.Reason != holdsNone {
+			if got := statusHolds(p, l, files, p.Schema, asIs); got.Counts != nil || got.Reason != holdsNone {
 				t.Fatalf("with no file: %+v", got)
 			}
 			record := model.HoldsRecord{Format: 3, Rulebook: "fixture-base", Version: "1.2.0", Held: 2, Half: 1, Reader: 1,
@@ -78,7 +78,7 @@ func TestStatusShowsNoNumberForAHoldsFileThatIsOld(t *testing.T) {
 			if c.pinned != "" {
 				l.Pin.Version = c.pinned
 			}
-			got := statusHolds(p, l, files, p.Schema)
+			got := statusHolds(p, l, files, p.Schema, asIs)
 			if got.Reason != c.want {
 				t.Fatalf("reason = %q, want %q", got.Reason, c.want)
 			}
@@ -146,10 +146,62 @@ func TestStatusReadsABoundedNumberOfTheFilesARecordNames(t *testing.T) {
 			if err := p.Writer.Replace(root, files.Holds, data); err != nil {
 				t.Fatal(err)
 			}
-			if got := statusHolds(p, l, files, p.Schema); got.Counts != nil || got.Reason != holdsChanged {
+			if got := statusHolds(p, l, files, p.Schema, asIs); got.Counts != nil || got.Reason != holdsChanged {
 				t.Errorf("status = %+v, want no number: %s", got, holdsChanged)
 			}
 		})
+	}
+}
+
+// TestStatusTakesARecordAtEachOfItsBounds: a record of exactly as many files as
+// status reads, one of them exactly at the byte bound, in a holds file of
+// exactly its bound, gives its number; a holds file one byte longer gives none.
+// Risk: a bound that refuses what it names as the most.
+// boundary: maxHolds
+// boundary: maxJudgedFiles
+// boundary: maxJudgedBytes
+func TestStatusTakesARecordAtEachOfItsBounds(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.SeedSchemas("v3/document-holds.schema.json")
+	schemas := map[string]string{}
+	for _, n := range []string{"document-holds.schema.json", "common.schema.json"} {
+		b, err := os.ReadFile(path.Join("../../host/assets/contract/schema/v3", n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		schemas[contract.SchemaDir+"/v3/"+n] = string(b)
+	}
+	w.SeedAssets(schemas)
+	root := w.Seed("proj", map[string]string{".gragas/pin.json": "{}\n", "big": strings.Repeat("x", maxJudgedBytes)})
+	p := w.Ports()
+	l := project.Loaded{Root: root, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "fixture-base", Version: "1.2.0"}}
+	files := ProjectNames{Holds: ".gragas/holds.json"}
+	fixed, _, err := judgedByFiles(p, l, files, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := newHeldInputs(p, l, files)
+	read.note("big")
+	for i := range maxJudgedFiles - len(fixed) - 1 {
+		read.note(fmt.Sprintf("f%05d", i))
+	}
+	record := model.HoldsRecord{Format: 3, Rulebook: "fixture-base", Version: "1.2.0", Open: []model.OpenRuleRecord{}, Waivers: []model.WaivedRule{}}
+	if err := writeHolds(p, l, files, record, read); err != nil {
+		t.Fatalf("a record at the bounds is not written: %v", err)
+	}
+	data, err := p.Tree.Read(root, files.Holds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for size, taken := range map[int]bool{maxHolds: true, maxHolds + 1: false} {
+		padded := append(slices.Clone(data), strings.Repeat(" ", size-len(data))...)
+		if err := p.Writer.Replace(root, files.Holds, padded); err != nil {
+			t.Fatal(err)
+		}
+		if got := statusHolds(p, l, files, p.Schema, asIs); (got.Counts != nil) != taken {
+			t.Errorf("a holds file of %d bytes: status = %+v, want a number: %v", size, got, taken)
+		}
 	}
 }
 

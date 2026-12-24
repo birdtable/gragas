@@ -19,7 +19,7 @@ const installWord = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456
 // the pin and made into a line, or words for a person where there is no line
 // that can be pasted. Where it is the project's package manager that gives no
 // line, those words name the packages, if they pass what a line's words pass.
-func installText(tool string, words []string, ask ProjectWiringAsk, manager PackageManager) (string, error) {
+func installText(tool string, words []string, ask ProjectWiringAsk, manager packageManager) (string, error) {
 	own, unsaid := manager.Install(words)
 	if unsaid != "" {
 		text := byHand(tool, unsaid, ask)
@@ -44,7 +44,7 @@ func installText(tool string, words []string, ask ProjectWiringAsk, manager Pack
 
 // waivesPeers says whether installText gives the manager's words, as a line or in words, with npm's waiver of its peer
 // check among them. The text does not say it: a shell with no line has each word quoted.
-func waivesPeers(words []string, ask ProjectWiringAsk, manager PackageManager) bool {
+func waivesPeers(words []string, ask ProjectWiringAsk, manager packageManager) bool {
 	own, unsaid := manager.Install(words)
 	if unsaid != "" {
 		return false

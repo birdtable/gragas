@@ -39,11 +39,11 @@ type codeYes struct {
 // release is by.
 func answerCode(rulebook, version string, ask project.CodeAsk, say func(string) string) (codeYes, error) {
 	if err := publishersFormed(ask.Given); err != nil {
-		return codeYes{}, err
+		return codeYes{say: say}, err
 	}
 	y := codeYes{rulebook: rulebook, version: version, ask: ask, answer: project.AnswerCode(ask), say: say}
 	if none := y.answer.Unborne; len(none) > 0 {
-		return codeYes{}, &apply.RefusedError{
+		return codeYes{say: say}, &apply.RefusedError{
 			Reason: "no check of release " + say(version) + " of " + say(rulebook) + " is by " + y.names(none) + ", so there is nothing to say yes to",
 			Hint:   "leave out each " + publisherFlag + " the plan names no check of", Advice: true,
 		}

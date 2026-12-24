@@ -121,10 +121,9 @@ func wiringLine(in wiredProject, sought soughtLine, out model.ProjectCheck) mode
 	}
 	if len(unread) > 0 {
 		row := model.NotChecked{Msg: "whether the line of " + what + " is there is not known: " + mask(strings.Join(unread, "; "))}
-		// a script's two lines lie in one file: one row says it for both
-		if !slices.Contains(out.NotChecked, row) {
-			out.NotChecked = append(out.NotChecked, row)
-		}
+		// a script's two lines lie in one file and are looked for one after the
+		// other: one row says it for both
+		out.NotChecked = slices.Compact(append(out.NotChecked, row))
 		return out
 	}
 	if why := unseen(wl.Place); why != "" {

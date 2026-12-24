@@ -13,7 +13,7 @@ import (
 // after. A release that asks for a newer gragas ends it not ready. Any other
 // error, a disk or a network that failed, is itself and ends
 // it failed.
-func (f ProjectInit) refusedPlan(err error, again string) error {
+func (f ProjectInit) refusedPlan(err error, again string, say func(string) string) error {
 	if ref, ok := errors.AsType[*release.Refusal](err); ok {
 		return &apply.RefusedError{Reason: ref.Msg, Hint: ref.Hint, Advice: ref.Advice}
 	}
@@ -25,7 +25,7 @@ func (f ProjectInit) refusedPlan(err error, again string) error {
 	case !ok:
 		return err
 	case RefusedRelease(err):
-		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, pinned{role: "project", rulebook: f.Rulebook}, f.refusedHint(ref)), Advice: true}
+		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, pinned{role: "project", rulebook: f.Rulebook, say: say}, f.refusedHint(ref)), Advice: true}
 	}
 	// the release is the one asked for, and what it places is refused
 	why := "release " + f.Version + " of " + f.Rulebook + ": " + err.Error()

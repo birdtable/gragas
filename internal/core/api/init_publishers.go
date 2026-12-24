@@ -40,18 +40,11 @@ func (f ProjectInit) publishersThere(p port.Ports, root model.Root) []string {
 	return pin.Publishers
 }
 
-// PublishersAsk is what PublishersIn is asked: the publishers a yes is given to,
-// and what it reads the project's release by.
-type PublishersAsk struct {
-	Given   []string
-	Project ProjectAsk
-}
-
 // PublishersIn says yes to the publishers given in the project set up in root,
 // for the checks of the release its pin and its lock hold: it writes those names
 // to the pin and a history line for each check, and nothing else. A pin and a
 // lock that hold two releases are refused, as the upgrade between them asks.
-func PublishersIn(p port.Ports, root model.Root, ask PublishersAsk, l Lines, run, engine string) *Change {
+func PublishersIn(p port.Ports, root model.Root, ask ProjectAsk, l Lines, run, engine string) *Change {
 	var targets []model.Target
 	var code codeYes
 	var at model.Pin
@@ -61,21 +54,21 @@ func PublishersIn(p port.Ports, root model.Root, ask PublishersAsk, l Lines, run
 		if err != nil {
 			return model.Plan{}, err
 		}
-		say, err := planWords(p.Owned, ask.Project.NamesFile)
+		say, err := planWords(p.Owned, ask.NamesFile)
 		if err != nil {
 			return model.Plan{}, err
 		}
-		held, err := heldPin(p, root, ask.Given, say)
+		held, err := heldPin(p, root, ask.Publishers, say)
 		if err != nil {
 			return model.Plan{}, err
 		}
 		at = held.pin
-		got, err := readHeld(ctx, p, ask.Project.Releases, at, engine)
+		got, err := readHeld(ctx, p, ask.Releases, at, engine)
 		if err != nil {
-			f := ProjectInit{Rulebook: say(at.Rulebook), Version: say(at.Version)}
-			return model.Plan{}, f.refusedPlan(planRefusal(err, sourceOf(at, projectPinPath), l.Command), l.Command)
+			f := ProjectInit{Rulebook: say(at.Rulebook), Version: say(at.Version), say: say}
+			return model.Plan{}, f.refusedPlan(planRefusal(err, sourceOf(at, projectPinPath), l.Command), l.Command, say)
 		}
-		code, err = answerCode(at.Rulebook, at.Version, project.CodeAsk{Recorded: at.Publishers, Given: ask.Given, Code: codeOf(got.code)}, say)
+		code, err = answerCode(at.Rulebook, at.Version, project.CodeAsk{Recorded: at.Publishers, Given: ask.Publishers, Code: codeOf(got.code)}, say)
 		if err != nil {
 			return model.Plan{}, err
 		}

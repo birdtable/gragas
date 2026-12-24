@@ -12,7 +12,7 @@ func FuzzPackageManagerOf(f *testing.F) {
 	f.Add([]byte(`{"packageManager":"other@1"}`))
 	f.Add([]byte(`{`))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		m := PackageManagerOf(fstest.MapFS{"package.json": {Data: data}})
+		m := packageManagerOf(fstest.MapFS{"package.json": {Data: data}})
 		switch m.Name {
 		case "", managerNPM, managerPNPM, managerYarn, managerBun:
 		default:

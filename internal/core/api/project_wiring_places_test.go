@@ -161,7 +161,7 @@ func TestWiringStagedAndRealInstallWords(t *testing.T) {
 		t.Errorf("--staged at a commit: %q %q", line.Text, why)
 	}
 	words := []string{"go", "get", "-modfile=tools/go.mod", "-tool", "example.test/a/v3@v{version}"}
-	got, err := installText("go-vet", words, ProjectWiringAsk{Source: "https://example.test/r", Version: "3.0.0", Line: plainWords}, PackageManager{})
+	got, err := installText("go-vet", words, ProjectWiringAsk{Source: "https://example.test/r", Version: "3.0.0", Line: plainWords}, packageManager{})
 	if err != nil || got != "go get -modfile=tools/go.mod -tool example.test/a/v3@v3.0.0" {
 		t.Errorf("a path the manifest writes out: %q, %v", got, err)
 	}
@@ -174,7 +174,7 @@ func TestWiringStagedAndRealInstallWords(t *testing.T) {
 // sentence stands without them.
 func TestWiringPackagesNamedByHand(t *testing.T) {
 	t.Parallel()
-	yarn := PackageManager{Name: managerYarn}
+	yarn := packageManager{Name: managerYarn}
 	for name, c := range map[string]struct {
 		word    string
 		version string

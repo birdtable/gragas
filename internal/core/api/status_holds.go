@@ -23,7 +23,7 @@ const (
 // statusHolds is what the last whole check wrote of how far the project holds
 // its rules, read as it stands: no plugin is opened. A record made over
 // another release or other project files gives no number.
-func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts port.Schema) *model.StatusHolds {
+func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts port.Schema, say func(string) string) *model.StatusHolds {
 	if files.Holds == "" || contracts == nil {
 		return nil
 	}
@@ -35,7 +35,7 @@ func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts p
 	if err != nil {
 		return not(holdsUnread)
 	}
-	got, err := contract.ReadHolds(data, contract.Schemas{Check: contracts, Files: p.Assets})
+	got, err := contract.ReadHolds(data, contract.Schemas{Check: contracts, Files: p.Assets, Say: say})
 	if err != nil {
 		return not(holdsUnread)
 	}
