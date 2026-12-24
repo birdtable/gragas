@@ -75,8 +75,12 @@ type pluginsYes struct {
 // it is for, its path as the lock has it and from the root, and the project's
 // own settings, by their path from the root, that are to be merged into it, or
 // "" where that is the places the pin names. A file that waits for both is there
-// once for each.
-type unshownFile struct{ tool, at, shown, own string }
+// once for each. unsure says that the tool's plugin merges nothing, so only its
+// ranks tell whether a place goes into the file.
+type unshownFile struct {
+	tool, at, shown, own string
+	unsure               bool
+}
 
 // ask asks this machine for the approval of each of shipped, the plugins of the
 // release to. It opens none of them.
@@ -120,6 +124,21 @@ func (y *pluginsYes) leaveOut(from toPlace, folder, tool, own string) toPlace {
 	one.shown = path.Join(folder, one.at)
 	from.files = slices.DeleteFunc(slices.Clone(from.files), func(f project.PlaceFile) bool { return f.Path() == one.at })
 	y.unshown = append(y.unshown, one)
+	return from
+}
+
+// leaveTool is from without every file of tool, whose plugin merges none, each
+// noted as one the plan could not show for the places the pin names.
+func (y *pluginsYes) leaveTool(from toPlace, folder, tool string) toPlace {
+	var left []project.PlaceFile
+	for _, f := range from.files {
+		if f.Tool != tool {
+			left = append(left, f)
+			continue
+		}
+		y.unshown = append(y.unshown, unshownFile{tool: tool, at: f.Path(), shown: path.Join(folder, f.Path()), unsure: true})
+	}
+	from.files = left
 	return from
 }
 
@@ -188,7 +207,11 @@ func (y *pluginsYes) lines(say func(string) string) []string {
 		out = append(out, say(ref.Name)+" "+say(ref.Version)+" is not approved on this machine")
 	}
 	for _, f := range y.unshown {
-		out = append(out, saidFolder(f.shown, say)+" is not shown: the plugin of "+say(f.tool)+" merges "+f.waits(say)+" into it, and no plugin of the release runs before all of them are approved")
+		why := "the plugin of " + say(f.tool) + " merges " + f.waits(say) + " into it"
+		if f.unsure {
+			why = "only the plugin of " + say(f.tool) + " tells whether " + f.waits(say) + " go into it"
+		}
+		out = append(out, saidFolder(f.shown, say)+" is not shown: "+why+", and no plugin of the release runs before all of them are approved")
 	}
 	way := y.way()
 	if way.advice {
@@ -207,7 +230,9 @@ func (y *pluginsYes) unanswered() (why string, way wayOn) {
 	}
 	own, out := make([]string, 0, len(y.unshown)), make([]string, 0, len(y.unshown))
 	for _, f := range y.unshown {
-		own = append(own, f.waits(y.say))
+		if waits := f.waits(y.say); !slices.Contains(own, waits) {
+			own = append(own, waits)
+		}
 		// a file that waits for the settings and for the places is named once
 		if at := saidFolder(f.shown, y.say) + " of the tool " + y.say(f.tool); !slices.Contains(out, at) {
 			out = append(out, at)

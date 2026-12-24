@@ -57,7 +57,9 @@ func (o ownSettings) fill(ctx context.Context, from toPlace, book model.Book, pi
 }
 
 // leaveUnfilled is from without the files the pin's places go into, each noted
-// as one the plan could not show.
+// as one the plan could not show. A tool whose plugin merges nothing is no refusal
+// here, since toolsToFill may name one too many: its files wait for the approval
+// too, and fillOne refuses after it where a place really goes into one.
 func (o ownSettings) leaveUnfilled(from toPlace, book model.Book, pinned map[string]any) (toPlace, error) {
 	tools, err := toolsToFill(from, book, pinned)
 	if err != nil {
@@ -65,7 +67,8 @@ func (o ownSettings) leaveUnfilled(from toPlace, book model.Book, pinned map[str
 	}
 	for _, tool := range tools {
 		if _, merges := from.merges[tool]; !merges {
-			return toPlace{}, o.mergesNothing(tool)
+			from = o.release.leaveTool(from, o.folder, tool)
+			continue
 		}
 		from = o.release.leaveOut(from, o.folder, tool, "")
 	}
