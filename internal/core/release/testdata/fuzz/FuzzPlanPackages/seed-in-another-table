@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"dependencies\":{\"alpha\":\"1.0.0\"},\r\n\"devDependencies\":{}}")

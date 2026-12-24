@@ -20,7 +20,7 @@ type Located struct {
 // a value and leaves every other byte of b: the object that begins at from, or
 // behind the white space there. It reads as Decode does and refuses what Decode
 // refuses, apart from a key that stands twice in this object, which is two
-// members.
+// members, and from what stands behind the object, which it does not look at.
 func Locate(b []byte, from int) (Located, error) {
 	d := decoder{b: b, i: from}
 	d.space()
