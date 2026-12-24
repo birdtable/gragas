@@ -310,14 +310,14 @@ func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
 		release string
 		lacks   []string
 	}{
-		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin", ownAt}, "gragas plugin add <folder>",
+		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin", ownAt}, "gragas upgrade",
 			approveWords, []string{"not approved on this machine", ownAt}},
 		"a plugin not approved": {own, with(func(p *porttest.StandinPlugin) { p.OpenErr = port.ErrNotApproved }), model.NotReady,
 			[]string{"standin 1.0.0"}, "gragas plugin approve standin@1.0.0", approveWords, nil},
 		"a plugin that merges another file": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge.Project = "project.yml" }), model.NotReady,
-			[]string{"standin 1.0.0", "project.yml into standin.conf", ownAt}, "gragas plugin add <folder>", mendWords, nil},
+			[]string{"standin 1.0.0", "project.yml into standin.conf", ownAt}, "gragas upgrade", mendWords, nil},
 		"a plugin that merges none": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge = nil }), model.NotReady,
-			[]string{"standin 1.0.0", "merges no file", ownAt}, "gragas plugin add <folder>", mendWords, nil},
+			[]string{"standin 1.0.0", "merges no file", ownAt}, "gragas upgrade", mendWords, nil},
 		"a setting that would lose a rule": {own, with(answers(plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns errcheck off"})), model.Refused,
 			[]string{ownAt, "it turns errcheck off"}, "mend " + ownAt, "", nil},
 		"an answer of nothing to merge": {own, with(answers(plugin.MergeResponse{}, nil)), model.Refused, []string{ownAt, "nothing to merge"}, "mend " + ownAt, "", nil},

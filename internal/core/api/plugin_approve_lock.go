@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -86,7 +87,7 @@ func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tr
 // approveShown records the approval of every plugin shown, when want is the one
 // digest over them.
 func approveShown(ctx context.Context, t port.Trust, shown []model.PluginApproval, want model.Digest) ([]model.PluginApproval, error) {
-	if err := heldToRows(shown, want); err != nil {
+	if err := HeldToRows(shown, want); err != nil {
 		return nil, err
 	}
 	for i, a := range shown {
@@ -99,15 +100,20 @@ func approveShown(ctx context.Context, t port.Trust, shown []model.PluginApprova
 	return shown, nil
 }
 
-// heldToRows refuses a want that is not the digest over the plugins shown. It
+// HeldToRows refuses a want that is not the digest over the plugins shown. It
 // names those this machine has not approved, whose rows are new to it, and not
-// the digest that would be right: that one is read where they are shown.
-func heldToRows(shown []model.PluginApproval, want model.Digest) error {
+// the digest that would be right: that one is read where they are shown. A plan
+// is held to the digest it is given as an approval is, and one whose digests
+// were withheld is ErrApprovalHidden.
+func HeldToRows(shown []model.PluginApproval, want model.Digest) error {
 	if len(shown) == 0 {
 		if want == "" {
 			return nil
 		}
 		return fmt.Errorf("%w: there is no plugin to approve", ErrRowsDigest)
+	}
+	if slices.ContainsFunc(shown, func(a model.PluginApproval) bool { return a.Digest == "" }) {
+		return ErrApprovalHidden
 	}
 	is, err := LockRows(shown)
 	if err != nil {

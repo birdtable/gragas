@@ -74,7 +74,8 @@ func ofRelease(s kit.Session, from model.Pin) (several, error) {
 
 // runApproveSeveral is the plan of approving every plugin of of, and under
 // --apply the approval of them all. digest is the one digest over them all that
-// the person gave.
+// the person gave: a plan given one is held to it too, so no screen is read
+// under the digest of others.
 func runApproveSeveral(c *cobra.Command, s kit.Session, of several, digest model.Digest) int {
 	shown, err := of.show(c.Context())
 	if err != nil {
@@ -90,6 +91,11 @@ func runApproveSeveral(c *cobra.Command, s kit.Session, of several, digest model
 		return s.End(kit.Ending{Word: model.Done, What: of.none + ": nothing to approve"})
 	}
 	if !s.Applying() {
+		if digest != "" {
+			if err := coreapi.HeldToRows(shown, digest); err != nil {
+				return approveEnding(s, of.plan, err)
+			}
+		}
 		return planSeveral(s, of, shown)
 	}
 	return applySeveral(c, s, of, digest)

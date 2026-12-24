@@ -3,7 +3,6 @@ package root
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -35,7 +34,7 @@ func (s *session) unshown(doc any, err error) error {
 	if err != nil || !s.hidesApproval(doc) {
 		return err
 	}
-	return fmt.Errorf("%w: the names list hides part of this approval, so nothing is recorded under --json; read the approval on the screen, without --json", coreapi.ErrDigestGiven)
+	return coreapi.ErrApprovalHidden
 }
 
 // approval is what an approval of the plugin ref names covers.

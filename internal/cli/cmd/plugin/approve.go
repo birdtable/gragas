@@ -41,7 +41,8 @@ refused.
 
 The approval is of the bytes: a plugin whose module or grants
 change by a byte has another digest and is not approved. A name the lock holds
-in more than one version takes name@version.
+in more than one version takes name@version. A run without --apply that is given
+--digest is refused where the digest is another than the one it shows.
 
 --from-lock takes the place of the name: it approves every plugin the lock
 names, each for the digest its bundle has, which is the lock's. A bundle that
@@ -127,6 +128,11 @@ func runApprove(c *cobra.Command, s kit.Session, ref string, digest model.Digest
 		line = "gragas plugin approve " + shown.Name + "@" + shown.Version
 	}
 	if !s.Applying() {
+		if digest != "" {
+			if err := coreapi.HeldToDigest(shown, digest); err != nil {
+				return approveEnding(s, "gragas plugin approve "+ref, err)
+			}
+		}
 		if s.JSON() {
 			s.Document(shown)
 			return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: line})

@@ -48,12 +48,12 @@ func TestARefusalOfAProjectsOwnSettingsHidesAListedName(t *testing.T) {
 		release, lacks string
 	}{
 		"no plugin of the tool": {own, nil,
-			"no plugin is installed for <name>, so " + ownMasked + " cannot be merged into the file the release places", "gragas plugin add <folder>",
+			"no plugin is installed for <name>, so " + ownMasked + " cannot be merged into the file the release places", "gragas upgrade",
 			approveWords, " not approved on this machine, and " + ownMasked + " can't be merged without them"},
 		"a plugin not approved": {own, with(func(p *porttest.StandinPlugin) { p.OpenErr = port.ErrNotApproved }), "<name> 1.0.0", "gragas plugin approve standin@1.0.0", approveWords, ""},
 		"a plugin that merges another file": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge.Project = "standin/project.yml" }),
-			"the installed plugin <name> 1.0.0 merges <name>/project.yml into <name>.conf, and the release's merges project.json into <name>.conf, so " + ownMasked + " cannot be merged",
-			"gragas plugin add <folder>", mendWords, ""},
+			"the release's plugin <name> 1.0.0 merges <name>/project.yml into <name>.conf, and the files of the release are made to merge project.json into <name>.conf, so " + ownMasked + " cannot be merged",
+			"gragas upgrade", mendWords, ""},
 		"a setting that would lose a rule": {own, with(func(p *porttest.StandinPlugin) {
 			p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
 				return plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns 'standin' off"}
@@ -203,11 +203,11 @@ func TestProjectInitsFileInTheWayHidesAListedName(t *testing.T) {
 func TestAChecksRowGivesNoLineTheNamesListChanges(t *testing.T) {
 	t.Parallel()
 	names := filepath.Join(t.TempDir(), "names")
-	const typed = "; type gragas plugin add <folder>"
+	const typed = "; type gragas upgrade"
 	for list, want := range map[string]string{
 		"^zorbquux$\n": "no plugin is installed for standin, so " + ownAt + " cannot be merged into the file the release places" + typed,
 		"^standin$\n":  "no plugin is installed for <name>, so " + ownMasked + " cannot be merged into the file the release places" + typed,
-		"^add$\n":      "no plugin is installed for standin, so " + ownAt + " cannot be merged into the file the release places",
+		"^upgrade$\n":  "no plugin is installed for standin, so " + ownAt + " cannot be merged into the file the release places",
 	} {
 		in := placedProject{own: "d on\n", install: func(w *porttest.World, _ model.Root) *porttest.StandinPlugin {
 			w.SeedOutside(names, list)

@@ -75,8 +75,8 @@ type harnessRelease struct {
 }
 
 // missing is the answer for the harness name, which is not there to open: a
-// project that pins a release gets its plugins from that release alone, so it is
-// never told to install one.
+// project that pins a release gets its plugins from that release alone, and one
+// that pins a folder from that folder, so neither is told to add one to itself.
 func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string) error {
 	if f.to != nil {
 		return &apply.NotReadyError{
@@ -89,6 +89,14 @@ func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string
 		return unasked{fmt.Errorf("the release the project holds: %w", err)}
 	}
 	if held == nil {
+		way, err := pluginWayAt(ctx, f.bundles, root)
+		if err != nil {
+			return unasked{fmt.Errorf("the rulebook the project pins: %w", err)}
+		}
+		if way == addedThere {
+			return &apply.NotReadyError{Reason: "the rulebook this project pins holds no plugin " + name,
+				Hint: "run gragas plugin add <folder> in the folder of the rulebook the project pins", Advice: true}
+		}
 		return &apply.NotReadyError{Reason: "no plugin " + name + " is installed in this project: install it with gragas plugin add <folder>", Hint: "gragas plugin add <folder>"}
 	}
 	return &apply.NotReadyError{Reason: "release " + held.version + " of " + held.rulebook + " ships no harness plugin " + name + "; one that does comes by gragas upgrade", Hint: "gragas upgrade"}

@@ -97,7 +97,7 @@ type ownFile struct {
 }
 
 // into is from with each settings file the project keeps merged into the file
-// it is for, by the installed plugin of the tool. With none kept, no plugin is
+// it is for, by the release's plugin of the tool. With none kept, no plugin is
 // opened, and with a plugin of the release not approved none is either: the
 // file is then left out, as one the plan can't show. held are the lock's tool
 // files. A file that is no plain file, that the lock holds as placed, or that
@@ -136,7 +136,7 @@ func (o ownSettings) into(ctx context.Context, from toPlace, held []model.LockFi
 	for _, tool := range canon.SortedKeys(own) {
 		pl, found := chosen[tool]
 		if !found {
-			way := o.wayTo(nil, "gragas plugin add <folder>")
+			way := o.wayTo(nil, "gragas upgrade")
 			return toPlace{}, &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
 				Reason: "no plugin is installed for " + o.say(tool) + ", so " + saidFolder(own[tool].path, o.say) + " cannot be merged into the file the release places"}
 		}
@@ -197,8 +197,8 @@ func notOwnFile(tree port.Tree, root model.Root, at string, err error) string {
 	return ""
 }
 
-// mergesAs holds an installed plugin to what the release's own plugin merges:
-// the same file of the project's into the same placed file.
+// mergesAs holds the plugin opened to what the release's files are made to
+// merge: the same file of the project's into the same placed file.
 func (o ownSettings) mergesAs(m plugin.Tool, want plugin.Merge, own string) error {
 	if m.Merge != nil && *m.Merge == want {
 		return nil
@@ -207,9 +207,9 @@ func (o ownSettings) mergesAs(m plugin.Tool, want plugin.Merge, own string) erro
 	if m.Merge != nil {
 		does = "merges " + saidFolder(m.Merge.Project, o.say) + " into " + saidFolder(m.Merge.File, o.say)
 	}
-	way := o.wayTo(nil, "gragas plugin add <folder>")
+	way := o.wayTo(nil, "gragas upgrade")
 	return &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
-		Reason: fmt.Sprintf("the installed plugin %s %s %s, and the release's merges %s into %s, so %s cannot be merged; install the plugin the release ships",
+		Reason: fmt.Sprintf("the release's plugin %s %s %s, and the files of the release are made to merge %s into %s, so %s cannot be merged",
 			o.say(m.Name), o.say(m.Version), does, saidFolder(want.Project, o.say), saidFolder(want.File, o.say), saidFolder(own, o.say))}
 }
 

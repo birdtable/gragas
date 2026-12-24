@@ -24,6 +24,9 @@ var (
 	// ErrDigestGiven is a digest the person gave that is not the installed
 	// bundle's: the approval is of the bytes shown, and these are others.
 	ErrDigestGiven = errors.New("the digest given is not the installed bundle's")
+	// ErrApprovalHidden is an approval whose digest was withheld, since the names
+	// list hides part of what it covers: it is read on the screen alone.
+	ErrApprovalHidden = fmt.Errorf("%w: the names list hides part of this approval, so nothing is recorded under --json; read the approval on the screen, without --json", ErrDigestGiven)
 )
 
 // ShowPlugin is what an approval of the plugin ref names covers, read from its
@@ -209,12 +212,8 @@ func PluginApprove(ctx context.Context, p port.Ports, root model.Root, ref strin
 	if err != nil {
 		return got, err
 	}
-	// an empty digest approves nothing, whatever the bundle's is
-	if digest == "" || digest != got.Digest {
-		if digest == "" {
-			return got, fmt.Errorf("%w: it is %s, and no digest was given", ErrDigestGiven, got.Digest)
-		}
-		return got, fmt.Errorf("%w: it is %s, and %s was given", ErrDigestGiven, got.Digest, modelplugin.Shown(ShownWord(string(digest))))
+	if err := HeldToDigest(got, digest); err != nil {
+		return got, err
 	}
 	err = p.Trust.Approve(ctx, model.Approval{Digest: got.Digest, Ref: got.Name + "@" + got.Version, Grants: got.GrantsDigest, Held: got.Held})
 	if err != nil {
@@ -303,4 +302,20 @@ func PluginRefused(err error) bool {
 	}
 	_, is := errors.AsType[*UnshippedPlugin](err)
 	return is
+}
+
+// HeldToDigest refuses a digest that is not the one of the plugin shown. An
+// empty one approves nothing, whatever the plugin's is. A plan is held to the
+// digest it is given as an approval is, and one whose digest was withheld is
+// ErrApprovalHidden.
+func HeldToDigest(shown model.PluginApproval, digest model.Digest) error {
+	switch {
+	case shown.Digest == "":
+		return ErrApprovalHidden
+	case digest == "":
+		return fmt.Errorf("%w: it is %s, and no digest was given", ErrDigestGiven, shown.Digest)
+	case digest != shown.Digest:
+		return fmt.Errorf("%w: it is %s, and %s was given", ErrDigestGiven, shown.Digest, modelplugin.Shown(ShownWord(string(digest))))
+	}
+	return nil
 }
