@@ -1,0 +1,230 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"strings"
+	"sync"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pluginbundle"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// PinnedSource is what PinnedBundles reads a project's plugins with.
+type PinnedSource struct {
+	// Own is the bundles of a rulebook's own plugins folder, which a folder
+	// that is no pinned project is read by.
+	Own port.Bundles
+	// Ports is the Tree, the Owned and the FileNames a project is read through.
+	Ports port.Ports
+	// Readers makes the readers of the releases cache, asked once, and only
+	// when a bundle of a pinned release is read.
+	Readers func() (port.Readers, error)
+	// Cache is the releases cache folder. Nothing is fetched into it.
+	Cache string
+	// PinFile is the pin, and Lock the lock beside it, each relative to the
+	// folder that holds .gragas/.
+	PinFile, Lock string
+	// NamesFile is the private names list's path; "" when none is named.
+	NamesFile string
+	// Say is SayBeforeCut over that list.
+	Say func(word string) string
+}
+
+// PinnedBundles is port.Bundles for a project as for a rulebook. The plugins of
+// a project that pins a release are the rows of its lock, and each bundle is
+// read from the releases cache's copy of that release, once the copy is held to
+// the lock: never from the project's folder, whatever lies there. The project
+// is the one a command run in the folder finds: the nearest pin at or above it.
+//
+// A folder that holds a rulebook, or has no pin at or above it, is read by Own,
+// and a project that pins a folder by Own at that folder. A pin, a lock or a
+// copy that cannot be read is an error, never a reason to read Own.
+type PinnedBundles struct {
+	from PinnedSource
+
+	mu sync.Mutex
+	// held is each copy this run held, by the project and the lock's
+	// fingerprint. A file of it is held to its digest again as it is read.
+	held map[string]release.Fetched
+	// readers is what Readers made, nil until it is asked.
+	readers *port.Readers
+}
+
+var _ port.Bundles = (*PinnedBundles)(nil)
+
+// NewPinnedBundles is the PinnedBundles over from.
+func NewPinnedBundles(from PinnedSource) *PinnedBundles {
+	return &PinnedBundles{from: from, held: map[string]release.Fetched{}}
+}
+
+// List is the plugins the lock of the project at root names, or Own's. A
+// project that has a pin and no lock has none.
+func (b *PinnedBundles) List(ctx context.Context, root string) ([]model.PluginRef, error) {
+	at, err := b.at(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	if !at.pinned {
+		return b.from.Own.List(ctx, at.own)
+	}
+	var out []model.PluginRef
+	for _, row := range at.rows() {
+		if err := formedRow(row); err != nil {
+			return nil, fmt.Errorf("%s: %w", b.from.Lock, err)
+		}
+		out = append(out, model.PluginRef{Name: row.Name, Version: row.Version})
+	}
+	return out, nil
+}
+
+// Read is the bundle of ref as the release the project's lock holds ships it,
+// with the lock's digest beside the digest of the bytes read, or Own's. A
+// release that ships no such folder is port.ErrNotInstalled, as a ref the lock
+// does not name is. Whether the two digests agree is the opener's to judge, as
+// for every reader of the port.
+func (b *PinnedBundles) Read(ctx context.Context, root string, ref model.PluginRef) (model.PluginBundle, error) {
+	at, err := b.at(ctx, root)
+	if err != nil {
+		return model.PluginBundle{}, err
+	}
+	if !at.pinned {
+		return b.from.Own.Read(ctx, at.own, ref)
+	}
+	for _, row := range at.rows() {
+		if row.Name != ref.Name || row.Version != ref.Version {
+			continue
+		}
+		if err := formedRow(row); err != nil {
+			return model.PluginBundle{}, fmt.Errorf("%s: %w", b.from.Lock, err)
+		}
+		return b.shipped(ctx, at, row)
+	}
+	return model.PluginBundle{}, fmt.Errorf("the project's lock does not name %s@%s: %w", ref.Name, ref.Version, port.ErrNotInstalled)
+}
+
+// formedRow holds a lock's row to a plugin's name and version, before a folder
+// is made of them.
+func formedRow(row model.LockPlugin) error {
+	if !pluginbundle.NameFormed(row.Name) || !pluginbundle.VersionFormed(row.Version) {
+		return fmt.Errorf("the lock names a plugin %q at %q, which is no plugin's name and version", row.Name, row.Version)
+	}
+	return nil
+}
+
+// pluginsAt is where the plugins of a folder are: a pinned project's lock, or
+// the folder Own reads.
+type pluginsAt struct {
+	pinned bool
+	own    string
+	here   string
+	loaded project.Loaded
+}
+
+func (at pluginsAt) rows() []model.LockPlugin {
+	if at.loaded.Records.Lock == nil {
+		return nil
+	}
+	return at.loaded.Records.Lock.Plugins
+}
+
+// at finds where the plugins of the folder root are.
+func (b *PinnedBundles) at(ctx context.Context, root string) (pluginsAt, error) {
+	if err := ctx.Err(); err != nil {
+		return pluginsAt{}, err
+	}
+	p := b.from.Ports
+	here, err := p.Tree.Open(root)
+	if err != nil {
+		return pluginsAt{}, err
+	}
+	switch _, err := p.Tree.Stat(here, format.RulebookFile); {
+	case err == nil:
+		return pluginsAt{own: root}, nil
+	case !errors.Is(err, fs.ErrNotExist):
+		return pluginsAt{}, fmt.Errorf("stat %s: %w", format.RulebookFile, err)
+	}
+	l, err := loadPin(p, b.from.NamesFile, string(here), b.from.PinFile)
+	if _, none := errors.AsType[*project.NotReady](err); none {
+		return pluginsAt{own: root}, nil // no repository, or no pin in it
+	} else if err != nil {
+		return pluginsAt{}, projectNotReady(err)
+	}
+	if l.Pin.Version == "" {
+		if l, err = loadProject(ctx, p, b.from.NamesFile, string(here), b.from.PinFile); err != nil {
+			return pluginsAt{}, projectNotReady(err)
+		}
+		return pluginsAt{own: string(l.Rulebook)}, nil
+	}
+	if l.Records, err = projectRecords(p, b.from.NamesFile, l, ProjectNames{Lock: b.from.Lock}); err != nil {
+		return pluginsAt{}, projectNotReady(err)
+	}
+	return pluginsAt{pinned: true, here: string(here), loaded: l}, nil
+}
+
+// shipped is the bundle of row in the release the lock of at holds.
+func (b *PinnedBundles) shipped(ctx context.Context, at pluginsAt, row model.LockPlugin) (model.PluginBundle, error) {
+	got, err := b.copyOf(ctx, at)
+	if err != nil {
+		return model.PluginBundle{}, err
+	}
+	folder := pluginbundle.FolderOf(model.PluginRef{Name: row.Name, Version: row.Version})
+	var paths []string
+	for _, f := range got.List.Files {
+		if strings.HasPrefix(f.Path, folder+"/") {
+			paths = append(paths, f.Path)
+		}
+	}
+	if len(paths) == 0 {
+		return model.PluginBundle{}, fmt.Errorf("the lock names %s@%s, and the release it holds ships no %s: %w", row.Name, row.Version, folder, port.ErrNotInstalled)
+	}
+	out, err := bundleAt(b.from.Ports.Tree, got, folder, paths)
+	if err != nil {
+		return model.PluginBundle{}, err
+	}
+	out.Locked = model.Digest(row.Digest)
+	return out, nil
+}
+
+// copyOf is the cache's copy of the release the lock of at holds, held to the
+// lock as every command that reads it holds it, once in a run.
+func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt) (release.Fetched, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	key := string(at.loaded.Root) + "\x00" + at.loaded.PinPath + "\x00" + at.loaded.Records.Lock.Fingerprint
+	if got, ok := b.held[key]; ok {
+		return got, nil
+	}
+	if b.readers == nil {
+		made, err := b.from.Readers()
+		if err != nil {
+			return release.Fetched{}, err
+		}
+		b.readers = &made
+	}
+	p := b.from.Ports
+	p.Medium, p.Remote = b.readers.Medium, b.readers.Remote
+	l, err := loadAtLock(ctx, p, at.here, b.from.PinFile, ProjectAsk{NamesFile: b.from.NamesFile, Files: ProjectNames{Lock: b.from.Lock}})
+	if err != nil {
+		return release.Fetched{}, err
+	}
+	// The lock read above is the one whose rows are asked for, so the copy is
+	// held to its fingerprint, at the pin's own version too.
+	if l.Pin.ContentHash != at.loaded.Records.Lock.Fingerprint {
+		return release.Fetched{}, fmt.Errorf("%w: %s: the lock holds the release %s of %s at another content hash than the copy's, so no plugin of it is read", ErrNotReady, l.PinPath, l.Pin.Version, l.Pin.Rulebook)
+	}
+	pin := lockedPin(l)
+	pin.say = b.from.Say
+	got, err := heldCopy(ctx, p, Releases{Cache: b.from.Cache, Say: b.from.Say}, pin)
+	if err != nil {
+		return release.Fetched{}, copyNotReady(l, err)
+	}
+	b.held[key] = got
+	return got, nil
+}

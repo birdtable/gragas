@@ -97,7 +97,7 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say word
 	judged := stateRoots(cfg, config.SystemHome, roots)
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
-	bundles := hostfs.NewBundles(tree, hostfs.DefaultLimits())
+	bundles := bundlesOf(tree, cfg, say)
 	calls := callsOf(tree, callLimit, callReport)
 	calls.say = say
 	plugins := pluginsOf(tree, trust, bundles, calls)

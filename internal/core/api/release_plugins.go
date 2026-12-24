@@ -58,19 +58,29 @@ func releasedBundle(tree port.Tree, got release.Fetched, at string, paths []stri
 	if err != nil || m == nil {
 		return releasedPlugin{}, false, err
 	}
-	files := make([]model.File, 0, len(paths))
-	for _, p := range paths {
-		data, err := listedFile(tree, got, p, "the plugin at "+at+" cannot be read")
-		if err != nil {
-			return releasedPlugin{}, false, err
-		}
-		files = append(files, model.File{Path: strings.TrimPrefix(p, at+"/"), Data: data})
+	b, err := bundleAt(tree, got, at, paths)
+	if err != nil {
+		return releasedPlugin{}, false, err
 	}
-	b := pluginbundle.BundleOf(files)
 	if _, err := pluginbundle.JudgeManifest(model.PluginRef{Name: m.Name, Version: m.Version}, b); err != nil {
 		return releasedPlugin{}, false, pluginBad(at, err.Error())
 	}
 	return releasedPlugin{row: model.LockPlugin{Name: m.Name, Version: m.Version, Digest: string(b.Read)}, bundle: b}, true, nil
+}
+
+// bundleAt is the bundle of the folder at, whose files the release lists at
+// paths: each held to the digest the release lists for it, and the bundle's own
+// digest summed over those very bytes. Nothing of it is judged.
+func bundleAt(tree port.Tree, got release.Fetched, at string, paths []string) (model.PluginBundle, error) {
+	files := make([]model.File, 0, len(paths))
+	for _, p := range paths {
+		data, err := listedFile(tree, got, p, "the plugin at "+at+" cannot be read")
+		if err != nil {
+			return model.PluginBundle{}, err
+		}
+		files = append(files, model.File{Path: strings.TrimPrefix(p, at+"/"), Data: data})
+	}
+	return pluginbundle.BundleOf(files), nil
 }
 
 // pluginBad is the refusal of the plugin a release ships at at.

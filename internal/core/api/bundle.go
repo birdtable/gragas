@@ -152,14 +152,32 @@ type pinnedRelease struct {
 // holds the tag and nothing else, so no caller takes a refused release's files.
 func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
 	pin.say = rs.Say
+	got, err := heldCopy(ctx, p, rs, pin)
+	if err != nil {
+		return pinnedRelease{}, err
+	}
+	content, err := tableContent(ctx, p, rs, got)
+	got.List.FormBytes = nil // and this too
+	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.Cause == release.CheckerBad {
+		return pinnedRelease{held: release.Fetched{Tag: got.Tag}}, pin.unread(err, rs.Again)
+	}
+	if err != nil {
+		return pinnedRelease{}, pin.unread(err, rs.Again)
+	}
+	releasedParent(content.book.Identity.Extends)
+	return pinnedRelease{releaseContent: content, pin: pin, source: pin.want().Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
+}
+
+// heldCopy is the release pin names as the cache holds it, held as readPinned
+// says, with no table of it read.
+func heldCopy(ctx context.Context, p port.Ports, rs Releases, pin pinned) (release.Fetched, error) {
 	if !versionText(pin.version) {
-		return pinnedRelease{}, &ParentError{Msg: fmt.Sprintf("%s pins the %s %s at %q, which is not a version; gragas validate lists it", format.IdentityFile, pin.role, pin.rulebook, pin.version)}
+		return release.Fetched{}, &ParentError{Msg: fmt.Sprintf("%s pins the %s %s at %q, which is not a version; gragas validate lists it", format.IdentityFile, pin.role, pin.rulebook, pin.version)}
 	}
 	if rs.Cache == "" {
-		return pinnedRelease{}, pin.notFetched("no cache folder is set, so no release is read or fetched", rs.Again, nil)
+		return release.Fetched{}, pin.notFetched("no cache folder is set, so no release is read or fetched", rs.Again, nil)
 	}
 	want := pin.want()
-	source := want.Source
 	// A pin whose content hash is empty or in no form is refused, as Fetch
 	// refuses it before it fetches, so a run that fetches nothing names the
 	// refusal, not a fetch that would be refused. Such a run reads the cache
@@ -168,7 +186,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	// keep their plain notice for it (foreignOf).
 	refused := pin.formRefused(rs.Again)
 	if refused != nil && rs.Fetch {
-		return pinnedRelease{}, refused
+		return release.Fetched{}, refused
 	}
 	var got release.Fetched
 	var err error
@@ -180,27 +198,18 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if refused != nil {
 		_, noGit := errors.AsType[*release.NotReady](err)
 		refused.unheld = noGit || errors.Is(err, port.ErrNotFetched)
-		return pinnedRelease{}, refused
+		return release.Fetched{}, refused
 	}
 	if errors.Is(err, port.ErrNotFetched) {
-		return pinnedRelease{}, pin.absent(err, rs.Again, source)
+		return release.Fetched{}, pin.absent(err, rs.Again, want.Source)
 	}
 	if older := pin.engineHolds(got.List, err); older != nil {
-		return pinnedRelease{}, older
+		return release.Fetched{}, older
 	}
 	if err != nil {
-		return pinnedRelease{}, pin.unread(err, rs.Again)
+		return release.Fetched{}, pin.unread(err, rs.Again)
 	}
-	content, err := tableContent(ctx, p, rs, got)
-	got.List.FormBytes = nil // and this too
-	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.Cause == release.CheckerBad {
-		return pinnedRelease{held: release.Fetched{Tag: got.Tag}}, pin.unread(err, rs.Again)
-	}
-	if err != nil {
-		return pinnedRelease{}, pin.unread(err, rs.Again)
-	}
-	releasedParent(content.book.Identity.Extends)
-	return pinnedRelease{releaseContent: content, pin: pin, source: source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
+	return got, nil
 }
 
 // absent is the error for a release the cache does not hold, on a run that
