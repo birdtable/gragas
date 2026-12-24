@@ -47,6 +47,11 @@ func padded(s string, size int) string {
 }
 
 // TestARecordedRunBounds reads run.json at each bound and one past it. Risk: a bound one too low, or none.
+//
+// boundary: maxRunBytes
+// boundary: maxText
+// boundary: maxEach
+// boundary: maxTotalBytes
 func TestARecordedRunBounds(t *testing.T) {
 	t.Parallel()
 	bare := runOf(commandOf("", ""))
@@ -110,6 +115,10 @@ func recordOf(said int, lines ...string) string {
 }
 
 // TestARecordedRecordBounds reads a record at each bound and one past it.
+//
+// boundary: maxOutputBytes
+// boundary: maxItems
+// boundary: maxList
 func TestARecordedRecordBounds(t *testing.T) {
 	t.Parallel()
 	item := `{"item":"reaches","what":"a"}`

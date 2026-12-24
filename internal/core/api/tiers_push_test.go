@@ -100,7 +100,7 @@ func pushRows(t *testing.T, repo fstest.MapFS, tiers audit.Tiers, names *format.
 	t.Helper()
 	res := audit.CheckTiers(audit.TierInput{
 		Repo: repo, Sources: []audit.Source{{Tool: audit.TaskTool, Files: []string{"Taskfile.yml"}}}, Tiers: tiers,
-		CI: ciRuns(ShippedWords(), repo, names), PushHook: pushHook(repo, names),
+		CI: ciRuns(ShippedWords().read, repo, names), PushHook: pushHook(repo, names),
 	})
 	if _, goes := repo["go.mod"]; !goes && len(res.Findings) != 0 {
 		t.Errorf("findings = %+v, want none", res.Findings)

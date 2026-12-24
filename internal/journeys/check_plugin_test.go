@@ -18,8 +18,9 @@ func standinAdded(t *testing.T, dir string, env map[string]string) {
 	}
 	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "preset"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "standin.conf", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
-	put(t, filepath.Join(dir, "vendor", "standin"), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
-	ends(t, "plugin add", run(t, dir, env, "plugin", "add", filepath.Join("vendor", "standin"), "--apply"), 0, "done")
+	folder := filepath.Join("vendor", "standin", "1.0.0")
+	put(t, filepath.Join(dir, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
+	ends(t, "plugin add", run(t, dir, env, "plugin", "add", folder, "--apply"), 0, "done")
 	shown := run(t, dir, env, "plugin", "approve", "standin@1.0.0")
 	digest := recordDigest.FindString(shown.stdout + shown.stderr)
 	if digest == "" {

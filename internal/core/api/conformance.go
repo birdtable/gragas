@@ -251,6 +251,6 @@ func declaredSystems(src fs.FS) []audit.Declared {
 func TierContract(src fs.FS, rd Readers, t TierTable, today string) Conformance {
 	return conformanceOf(nil, audit.CheckTiers(audit.TierInput{
 		Repo: src, Sources: sourcesOf(rd.Rows), Tiers: t.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(src), Exempt: liveRows(src, today), CI: ciRuns(rd.Words, src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
+		Systems: declaredSystems(src), Exempt: liveRows(src, today), CI: ciRuns(rd.Words.read, src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
 	}))
 }

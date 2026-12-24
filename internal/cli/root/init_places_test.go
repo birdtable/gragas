@@ -33,3 +33,27 @@ func TestThePlacesFileIsReadUpToItsCap(t *testing.T) {
 		t.Errorf("a file over the bound: %d places, %v", len(named), err)
 	}
 }
+
+// TestAPlacesPathThatReadsAsALoginIsRefusedUnopened: such a path, for a new
+// project or a pinned one, is refused before a folder is opened, and the
+// refusal names the flag alone. Risk: the error of a file that is not there
+// repeats a password.
+func TestAPlacesPathThatReadsAsALoginIsRefusedUnopened(t *testing.T) {
+	t.Parallel()
+	for _, login := range typedLogins() {
+		t.Run(login, func(t *testing.T) {
+			t.Parallel()
+			// a world with nothing seeded fails the test at any folder opened
+			s := &session{p: Process{World: porttest.NewWorld(t).Ports()}}
+			cmd := &cobra.Command{}
+			cmd.Flags().String("places", "", "")
+			if err := cmd.Flags().Set("places", login); err != nil {
+				t.Fatal(err)
+			}
+			named, err := s.placesFile(cmd, login)
+			if err == nil || named != nil || !strings.HasPrefix(err.Error(), "--places is given ") || strings.Contains(err.Error(), typedPassword) {
+				t.Errorf("%d places, %v; want a refusal that names the flag and nothing of its value", len(named), err)
+			}
+		})
+	}
+}

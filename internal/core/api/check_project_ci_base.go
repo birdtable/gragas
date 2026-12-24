@@ -76,8 +76,8 @@ func ranAtBase(ctx context.Context, in wiredProject, places []string, command st
 			why = firstSaid(why, f+": "+err.Error())
 			continue
 		}
-		run := in.ask.Readers.Words.ReadCIRun(f, data, command, in.l.Folder)
-		if run.Held || in.ask.Readers.Words.ReadCICalls(read, in.l.Folder, f, data, command).Held {
+		run := in.ask.Readers.Words.read.ReadCIRun(f, data, command, in.l.Folder)
+		if run.Held || in.ask.Readers.Words.read.ReadCICalls(read, in.l.Folder, f, data, command).Held {
 			return f, ""
 		}
 		why = firstSaid(why, run.Unread)

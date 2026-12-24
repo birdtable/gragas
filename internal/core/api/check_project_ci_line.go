@@ -82,7 +82,7 @@ func firstSaid(a, b string) string {
 // known, and whether it was held at the merge base.
 func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.ProjectCheck) model.ProjectCheck {
 	wl, what, mask := sought.line, sought.what, sought.mask
-	seen := seeCI(in.ask.Readers.Words, in.repo, in.l.Folder, sought.places, wl.Text)
+	seen := seeCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, sought.places, wl.Text)
 	if seen.held != "" {
 		out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: seen.held, Present: true})
 		return out

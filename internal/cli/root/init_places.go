@@ -5,6 +5,7 @@ package root
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -35,10 +36,14 @@ func placesAlone(cmd *cobra.Command) bool {
 	return places && !other
 }
 
-// placesFile reads what --places names, nil where the flag was not given.
+// placesFile reads what --places names, nil where the flag was not given. A path
+// that reads as a login is refused before anything is opened, so no error holds it.
 func (s *session) placesFile(cmd *cobra.Command, file string) (map[string]any, error) {
 	if !cmd.Flags().Changed("places") {
 		return nil, nil
+	}
+	if why := coreapi.AddressTyped([]string{"--places", file}); why != "" {
+		return nil, errors.New(why)
 	}
 	dir, err := s.p.World.Tree.Open(filepath.Dir(file))
 	if err != nil {

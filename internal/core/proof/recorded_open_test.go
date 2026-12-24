@@ -75,6 +75,26 @@ func TestARecordedRunIsOpened(t *testing.T) {
 	}
 }
 
+// TestTheRunsFolderHoldsAtMostItsBoundOfRuns: the bound of runs is opened, and
+// one run more is refused. Risk: a bound one too low, or none.
+//
+// boundary: maxRuns
+func TestTheRunsFolderHoldsAtMostItsBoundOfRuns(t *testing.T) {
+	t.Parallel()
+	of := func(n int) map[string]string {
+		all := joined()
+		for i := range n {
+			maps.Copy(all, runFolder(t, "run-"+strconv.Itoa(i), nil))
+		}
+		return all
+	}
+	if runs, err := opened(t, of(proof.MaxRuns), nil); err != nil || len(runs) != proof.MaxRuns {
+		t.Errorf("at the bound: %d runs, %v", len(runs), err)
+	}
+	_, err := opened(t, of(proof.MaxRuns+1), nil)
+	refused(t, "one past the bound", err, "over "+strconv.Itoa(proof.MaxRuns)+" runs")
+}
+
 // TestARecordedRunIsNoneOnlyWhereNothingIsThere tells a project with no runs from one whose folder is not one.
 func TestARecordedRunIsNoneOnlyWhereNothingIsThere(t *testing.T) {
 	t.Parallel()

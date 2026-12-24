@@ -11,7 +11,7 @@ import (
 )
 
 // ShippedWords is the words file the product ships, as its reader takes it.
-func ShippedWords() project.Words {
+func ShippedWords() CIWords {
 	data, err := os.ReadFile("../../host/assets/audit/ci_words.yaml")
 	if err != nil {
 		panic(err)
@@ -20,8 +20,14 @@ func ShippedWords() project.Words {
 	if err != nil {
 		panic(err)
 	}
-	return words
+	return CIWords{words}
 }
+
+// WordsOf are words a test writes itself, as the operations hold them.
+func WordsOf(words project.Words) CIWords { return CIWords{words} }
+
+// ProgramEnds are the endings of a program's file name the words list.
+func (w CIWords) ProgramEnds() []string { return w.read.ProgramEnds }
 
 type oneAsset struct {
 	port.Assets

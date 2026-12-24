@@ -170,6 +170,11 @@ func TestHeldFindingsNeverSayHeldWhereNothingWasRead(t *testing.T) {
 			t.Errorf("%s: got %+v and %v", name, findings, unchecked)
 		}
 	}
+	// neither side read: what stopped the project's is not hidden behind the release's
+	_, both := heldFindings("lint", "lint.yml", bound(true), toolConfig{Uncompared: "no preset"}, toolConfig{Uncompared: "no config"}, noWaiver)
+	if !slices.Equal(both, []string{"no preset", "no config"}) {
+		t.Errorf("neither side read: %v", both)
+	}
 }
 
 // TestAPluginThatDoesNotOpenIsALinePerTool: the check goes on. Risk: one

@@ -92,6 +92,8 @@ func TestCheckBelowAPinListsACitedRuleThatIsNotThere(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "sub", ".gragas"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// a tier finding fails a check, so the project holds the contract
+	holdTiers(t, dir, "gate")
 	write(t, dir, "loud.md", "See `go.errors.99`.\n")
 	write(t, dir, "sub/.gragas/pin.json", bookPin)
 	write(t, dir, "sub/inner.md", "See `go.errors.97`.\n")

@@ -126,7 +126,7 @@
     {
       "path": "gragas bind",
       "state": "built",
-      "positionals": "\u003crule-id\u003e \u003ctool\u003e \u003centry\u003e",
+      "positionals": "\u003cid\u003e \u003ctool\u003e \u003centry\u003e",
       "context": "rulebook",
       "flags": [
         {
@@ -169,7 +169,7 @@
           "name": "run-point",
           "type": "string",
           "default": "",
-          "usage": "Where in the work it runs"
+          "usage": "say where in the work the check runs (the run points are edit, commit, push, land, review, release, deploy)"
         },
         {
           "name": "rung",
@@ -325,7 +325,7 @@
           "name": "run-point",
           "type": "string",
           "default": "",
-          "usage": "say where in the work a project's check runs, so the recorded runs due by then are asked for (the run points are edit, commit, push, land, review, release, deploy)"
+          "usage": "say where in the work the check runs (the run points are edit, commit, push, land, review, release, deploy)"
         },
         {
           "name": "sarif",

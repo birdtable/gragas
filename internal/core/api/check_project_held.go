@@ -21,7 +21,7 @@ func heldChecks(tree port.Tree, l project.Loaded, ask ProjectAsk, seat func(stri
 	if ask.Readers.Words.Missing() != "" {
 		return out
 	}
-	rows, outside := ownCheckRows(ask.Readers.Words, tree, l, seat, names)
+	rows, outside := ownCheckRows(ask.Readers.Words.read, tree, l, seat, names)
 	out.ProjectChecks = rows
 	file := path.Join(l.Folder, ask.Files.Checks)
 	for _, r := range rows {
@@ -106,7 +106,7 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 	var by pluginTools
 	by.book, by.show = book, func(s string) string { return s }
 	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units, l.Pin.Kinds()).all, sourcesOf(ask.Readers.Rows))
-	rows, _ := ownCheckRows(ask.Readers.Words, p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, plugged...), names)
+	rows, _ := ownCheckRows(ask.Readers.Words.read, p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, plugged...), names)
 	if unread != nil {
 		for i := range rows {
 			rule := rows[i].Rule

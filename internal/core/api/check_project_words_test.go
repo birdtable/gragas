@@ -39,7 +39,7 @@ func TestCheckWithNoWordsIsNotReady(t *testing.T) {
 		if got := check(); len(ofKind(got, model.GateProjectCheckMissing)) != 1 {
 			t.Fatalf("%s: with the words the findings are %+v", name, got.Findings)
 		}
-		a.Readers.Words = c.words
+		a.Readers.Words = coreapi.WordsOf(c.words)
 		got := check()
 		row := false
 		for _, n := range got.NotChecked {
@@ -56,7 +56,7 @@ func TestCheckWithNoWordsIsNotReady(t *testing.T) {
 // Risk: the endings are not handed to the reading of the project's files.
 func TestCheckFindsAFlagPassedUnderAProgramsEnding(t *testing.T) {
 	t.Parallel()
-	ends := coreapi.ShippedWords().ProgramEnds
+	ends := coreapi.ShippedWords().ProgramEnds()
 	if len(ends) == 0 {
 		t.Fatal("the words file lists no program_ends")
 	}

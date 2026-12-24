@@ -95,7 +95,9 @@ func TestCheckListsTheExportsOfAProject(t *testing.T) {
 	ends(t, "docs", run(t, dir, env, export...), 0, "exported")
 	commitAll(t, dir, env)
 	r := run(t, dir, env, "check")
-	if r.code != 0 || strings.Contains(r.stdout, "rendering-") || strings.Contains(r.stdout, "not judged") {
+	// the last line counts what was not judged, none here
+	said := strings.Replace(flat(r.stdout), ", 0 not judged", "", 1)
+	if r.code != 0 || strings.Contains(said, "rendering-") || strings.Contains(said, "not judged") {
 		t.Errorf("a new export: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	write(t, dir, "pages/rows.json", read(t, dir, "pages/rows.json")+"\n")

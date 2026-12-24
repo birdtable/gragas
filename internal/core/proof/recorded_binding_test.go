@@ -33,7 +33,7 @@ func ownCell(b model.Book, n int, version string) model.Cell {
 func TestOnlyACellOfARecordedRunProvesABindingOfGragas(t *testing.T) {
 	t.Parallel()
 	own, linter := model.Version{Name: "gragas", Version: proof.Judging}, model.Version{Name: "lint", Version: "1"}
-	const computes, outside, short = "gragas computes it, no pair is run", "the tested set names no version of gragas", "it has no cell under gragas " + proof.Judging
+	const computes, outside, short = "computed by gragas, no pair is run", "the tested set names no version of gragas", "it has no cell under gragas " + proof.Judging
 	for _, c := range []struct {
 		name               string
 		tested             []model.Version

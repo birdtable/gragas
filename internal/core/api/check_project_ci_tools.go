@@ -154,7 +154,7 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 			out.Exempt = append(out.Exempt, "the CI step of "+mask(tool)+": waived")
 			continue
 		}
-		if at, ok := unknownInCI(in.ask.Readers.Words, in.repo, in.l.Folder, seen.read, ownName(tool, c.manifests[tool])); ok {
+		if at, ok := unknownInCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, seen.read, ownName(tool, c.manifests[tool])); ok {
 			out = cannotTell(ctx, in, mask, untold{tool, command, open, places, at}, out)
 			continue
 		}
@@ -215,9 +215,9 @@ func joinRules(ids []model.RuleID) string {
 // followedCI is what the steps of the files show of command, and then what the
 // calls of those steps show.
 func followedCI(in wiredProject, places []string, command string) (seen ciSeen, called project.CICalled) {
-	seen = seeCI(in.ask.Readers.Words, in.repo, in.l.Folder, places, command)
+	seen = seeCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, places, command)
 	if seen.held == "" {
-		seen.held, called = calledInCI(in.ask.Readers.Words, in.repo, in.l.Folder, seen.read, command)
+		seen.held, called = calledInCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, seen.read, command)
 	}
 	return seen, called
 }

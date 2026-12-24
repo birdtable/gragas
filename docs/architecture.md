@@ -279,6 +279,8 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `.gragas/report.json` | a project | a file of the project the engine works on |
 | `.gragas/settings.json` | a project | a file of the project the engine works on |
 | `report.json` | a project | a file of the project the engine works on |
+| `run.json` | a project | the account of a recorded run, in its folder under `.gragas/runs/` |
+| `record.jsonl` | a project | an output of a recorded run, in its folder under `.gragas/runs/` |
 | `.yml` | a project | an ending of ast-grep's rule files |
 | `.yaml` | a project | an ending of ast-grep's rule files |
 | `conftest.json` | a project | a config Conftest may read at the project's root |

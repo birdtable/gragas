@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -20,9 +21,13 @@ func TestABindsEntriesAreWhatTheToolReadsFromThePresetOfThatBinding(t *testing.T
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(allSchemas()...)
-	w.SeedStore(porttest.StoreSeed{})
+	// the store answers the book's rows to the load that holds its rule file
+	rule := stepRule(model.Must, model.Trial)
+	var seed porttest.StoreSeed
+	seed.HoldBook(rule, format.LoadQueries(), model.Book{Rules: []model.Rule{{ID: "go.style.1", Statement: "Wrap errors.", Strength: model.Must, Status: model.Trial, Origin: model.Authored}}})
+	w.SeedStore(seed)
 	// the plugin's call takes an absolute root
-	root := w.Seed("/book", stepBook(stepRule(model.Must, model.Trial)))
+	root := w.Seed("/book", stepBook(rule))
 	w.Instant(ruleStoreAt())
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"

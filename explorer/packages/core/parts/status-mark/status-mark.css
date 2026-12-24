@@ -69,7 +69,6 @@
 
 .gr-status-mark[data-mark="trial"] {
   color: var(--gr-mark-trial);
-  background: transparent;
 }
 
 .gr-status-mark[data-mark="blocked"] {

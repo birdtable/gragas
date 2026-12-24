@@ -200,7 +200,7 @@ func cells(bs []model.ExplainedBinding) (model.Table, bool) {
 			t.Rows = append(t.Rows, []string{entry, "-", string(model.TruthNotRun), "-", "-", "tool not in the tested set"})
 		}
 		if b.Computed {
-			t.Rows = append(t.Rows, []string{entry, "-", string(model.TruthNotRun), "-", "-", "gragas computes it, no pair is run"})
+			t.Rows = append(t.Rows, []string{entry, "-", string(model.TruthNotRun), "-", "-", "computed by gragas, no pair is run"})
 		}
 	}
 	return t, len(t.Rows) > 0

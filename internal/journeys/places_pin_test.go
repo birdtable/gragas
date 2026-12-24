@@ -21,7 +21,8 @@ func TestCheckNamesARefusedPlaceAndStillHoldsAPlacedFile(t *testing.T) {
 	write(t, dir, pin, replaced(t, read(t, dir, pin), `"rulebook":`, `"places":{"made-up":["zorb"]},"rulebook":`, 1))
 	write(t, dir, placedPreset, read(t, dir, placedPreset)+"a line of the team's own\n")
 	r := run(t, dir, env, "check")
-	ends(t, "check", r, 1, "refuses the places", "made-up", placedPreset)
+	// the placed tool has no approved plugin here, so the run is not ready
+	ends(t, "check", r, 4, "refuses the places", "made-up", placedPreset, "golangci-lint: no reader is held for this tool")
 	if strings.Contains(r.stdout+r.stderr, "zorb") {
 		t.Errorf("check says a value of the pin's places:\n%s%s", r.stdout, r.stderr)
 	}

@@ -14,14 +14,17 @@ import (
 // finding for each rule whose entry the project switched off, loosened,
 // changed or took away, and for each rule bound off that it has on. unchecked
 // is what could not be judged, with why, and is never held: a side that was
-// not read says nothing of any entry. bound are the entries of that tool and
+// not read says nothing of any entry, and where neither was, both are said. bound are the entries of that tool and
 // target (boundIn), want what the release's own preset reads back as, got the
 // project's config, file the config the findings name.
 func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, exempt func(string) (string, bool)) (findings []audit.Finding, unchecked []string) {
 	for _, side := range []toolConfig{want, got} {
 		if side.Uncompared != "" {
-			return nil, []string{side.Uncompared}
+			unchecked = append(unchecked, side.Uncompared)
 		}
+	}
+	if len(unchecked) > 0 {
+		return nil, slices.Compact(unchecked)
 	}
 	var entries []link.HeldEntry
 	wanted, runs := slices.Clone(want.Entries), slices.Clone(got.Entries)

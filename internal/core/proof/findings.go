@@ -148,7 +148,7 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 			"add the versions of "+clip(f.say, b.Tool)+" the rulebook is tested on to the tested set, then prove the binding")
 	}
 	if got.Computed {
-		f.add(model.GateProofNotRun, "gragas computes it, no pair is run", "leave it: no example pair proves what gragas computes")
+		f.add(model.GateProofNotRun, "computed by gragas, no pair is run", "leave it: no example pair proves what gragas computes")
 	}
 	if noPair && tool.asked && !computed(b) {
 		f.add(model.GateProofNoPair, "it has no example pair to be proven on",

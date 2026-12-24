@@ -259,6 +259,8 @@ func TestAFileAnIgnoreFileNewlyLeavesOutIsNoted(t *testing.T) {
 // Planted failure: git is asked about a line once for every file it leaves
 // out, or for a tool no rule binds, or past the run's bound, or a finding
 // past that bound does not say its line was not looked for.
+//
+// boundary: maxAskedAll
 func TestEachLineOfAnIgnoreFileIsAskedOnce(t *testing.T) {
 	t.Parallel()
 	flat := patternFiles{Files: []string{".prettierignore"}}
@@ -280,6 +282,33 @@ func TestEachLineOfAnIgnoreFileIsAskedOnce(t *testing.T) {
 		last := lines.leftOut[len(lines.leftOut)-1]
 		if len(lines.leftOut) != 3 || asked != c.asks || last.line != c.line || last.unsought != c.unsought {
 			t.Errorf("%s: %d hits after %d asks, the last at line %d (unsought %t)", name, len(lines.leftOut), asked, last.line, last.unsought)
+		}
+	}
+}
+
+// Planted failure: an ignore file at the bound of lines is not asked line by
+// line, or one past it is.
+//
+// boundary: maxAsked
+func TestAnIgnoreFileIsAskedLineByLineUpToItsBound(t *testing.T) {
+	t.Parallel()
+	flat := patternFiles{Files: []string{".prettierignore"}}
+	for name, c := range map[string]struct {
+		lines, asks int
+		unsought    bool
+	}{
+		"at the bound":       {maxAsked, maxAsked + 1, false},
+		"one past the bound": {maxAsked + 1, 1, true},
+	} {
+		asked := 0
+		lines := &ignoreLines{binds: func(string) bool { return true }}
+		lines.patterned(t.Context(), RepoAudit{
+			Counting: []Counting{{Tool: "scan", Patterns: flat}},
+			History:  patternHistory{files: []string{".prettierignore", "g/a"}, asked: &asked},
+			Src:      fstest.MapFS{".prettierignore": {Data: []byte(strings.Join(slices.Repeat([]string{"g/a"}, c.lines), "\n"))}},
+		}, "base", nil)
+		if len(lines.leftOut) != 1 || asked != c.asks || lines.leftOut[0].unsought != c.unsought {
+			t.Errorf("%s: left out %+v after %d asks", name, lines.leftOut, asked)
 		}
 	}
 }

@@ -73,7 +73,7 @@ func TestTheCIStepCheckReadsFromTheProjectsFolderThroughNoLink(t *testing.T) {
 	}
 	call := file("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make lint\n")
 	tree := fstest.MapFS{flow: call, "Makefile": {Data: []byte("other.mk"), Mode: fs.ModeSymlink}, "other.mk": file(".PHONY: lint\nlint:\n\tlint run\n")}
-	if held, called := calledInCI(ShippedWords(), tree, "", []string{flow}, "lint run"); held != "" || !strings.Contains(called.Why, "a link") {
+	if held, called := calledInCI(ShippedWords().read, tree, "", []string{flow}, "lint run"); held != "" || !strings.Contains(called.Why, "a link") {
 		t.Errorf("a Makefile that is a link: held %q, %+v", held, called)
 	}
 }

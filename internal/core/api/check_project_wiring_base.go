@@ -62,7 +62,7 @@ func lineAtBase(ctx context.Context, l project.Loaded, ask ProjectAsk, places []
 		return false, fmt.Errorf("read the CI files at the merge base: %w", err)
 	}
 	for i, text := range texts {
-		if isWorkflow(held[i]) && ask.Readers.Words.ReadCIRun(held[i], text, want, l.Folder).Held {
+		if isWorkflow(held[i]) && ask.Readers.Words.read.ReadCIRun(held[i], text, want, l.Folder).Held {
 			return true, nil
 		}
 	}

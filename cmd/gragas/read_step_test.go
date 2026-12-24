@@ -42,6 +42,9 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 	t.Parallel()
 	git := configtest.Git(t)
 	const listed = ""
+	// a book read from source holds no preset, which is said beside what the
+	// read itself met
+	const unheld = "golangci-lint rules were not checked: the release holds no file golangci-lint is read from"
 	const refused = "vendored/.golangci.yaml the read matches is in the submodule vendored"
 	const below = "the folder is not the top of its git repository"
 	for _, c := range []struct {
@@ -75,7 +78,7 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			got, rounds := checkWithAReadStep(t, git, c.project, c.conf, c.submodule, c.extra)
-			if c.want == listed && (rounds < 2 || strings.Contains(got, "golangci-lint rules were not checked")) {
+			if c.want == listed && (rounds < 2 || strings.Count(got, "golangci-lint rules were not checked") != 1 || !strings.Contains(got, unheld)) {
 				t.Fatalf("the read step did not run after %d plan calls; check said:\n%s", rounds, got)
 			}
 			if c.want != listed && (!strings.Contains(got, "golangci-lint rules were not checked") || !strings.Contains(got, c.want)) {

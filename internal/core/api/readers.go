@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/audit"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
@@ -77,7 +76,7 @@ type Readers struct {
 	Refused string
 	// Words are what the check looks for in a project's own files
 	// (LoadCIWords).
-	Words project.Words
+	Words CIWords
 }
 
 // LoadReaders reads the readers file from the Assets port.

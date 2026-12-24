@@ -105,7 +105,7 @@ func TestTheCellsSayWhatGragasComputes(t *testing.T) {
 		{Tool: "lint-a", Target: model.TargetSource, Key: "wrap", Proof: model.TruthNotRun},
 		{Tool: "gragas", Target: model.TargetSource, Key: "count", Proof: model.TruthNotRun, Computed: true},
 	})
-	if !some || len(got.Rows) != 1 || strings.Join(got.Rows[0], "|") != "gragas source: count|-|not run|-|-|gragas computes it, no pair is run" {
+	if !some || len(got.Rows) != 1 || strings.Join(got.Rows[0], "|") != "gragas source: count|-|not run|-|-|computed by gragas, no pair is run" {
 		t.Errorf("rows %q, want the one of what gragas computes", got.Rows)
 	}
 }
