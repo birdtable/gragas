@@ -52,7 +52,12 @@ func checked(t *testing.T, dir string, env map[string]string, when string) {
 	t.Helper()
 	before := filesBelow(t, dir)
 	ends(t, "check "+when, run(t, dir, env, "check"), 0, "done")
-	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+	now := filesBelow(t, dir)
+	// check writes how far the rules are held, in a file git ignores
+	holds := filepath.Join(dir, ".gragas", "holds.json")
+	delete(before, holds)
+	delete(now, holds)
+	if !maps.Equal(now, before) {
 		t.Errorf("check %s changed the project's files", when)
 	}
 }
