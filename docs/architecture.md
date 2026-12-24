@@ -262,6 +262,10 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `changelog.json` | a rulebook | a file of the rulebook's release folder |
 | `health.json` | a rulebook | a file of the rulebook's release folder |
 | `proof.json` | a rulebook | a file of the rulebook's release folder |
+| `checkers.jsonl` | a rulebook | a file of the rulebook the engine works on |
+| `checkers/` | a rulebook | a folder of the rulebook the engine works on |
+| `checker.yaml` | a rulebook | a file of a folder below the rulebook's `checkers/` |
+| `audit/readers.yaml` | this repository | `internal/host/assets/audit/readers.yaml`, an asset the engine carries |
 | `.gragas/state.json` | a project | a file of the project the engine works on |
 | `.gragas/lock.json` | a project | a file of the project the engine works on |
 | `.gragas/history.jsonl` | a project | a file of the project the engine works on |
@@ -427,7 +431,7 @@ An apply that changes several files rolls back; it never resumes from a mark [cl
 
 ### 5.3 Release writes a folder and never commits
 
-Release reaches no git: it reads no log, makes no commit and no tag, and pushes nothing. Its plan reads the previous release from that release's folder (`--previous`), never from history, and states the version, the changelog, the proof, each owner input with its digest, the folder's files and the fingerprint. The fingerprint is go-files' tree sum, the one the pin already holds (`t2:` and 64 lowercase hex), taken through Remote's sum over the folder's files staged in a sandbox, so the plan states the very number the written folder sums to. `--apply` writes the folder at `<releases>/<version>/` under the folder's lock, refuses a version already written, sums what it wrote and checks that sum against the plan's, and prints it. Then the records go through this section's write path into the rulebook: the version and the tested set in `rulebook.yaml` and one `release` line in `history.jsonl`, as files in the working tree. The fingerprint is never written into the folder. The commit, the tag and the push are the owner's [supply.release.1].
+Release makes no commit and no tag, and pushes nothing. It reads no log, and reads git only where a row of `checkers.jsonl` names its tests, to see that HEAD holds them. Its plan reads the previous release from that release's folder (`--previous`), never from history, and states the version, the changelog, the proof, each owner input with its digest, the folder's files and the fingerprint. The fingerprint is go-files' tree sum, the one the pin already holds (`t2:` and 64 lowercase hex), taken through Remote's sum over the folder's files staged in a sandbox, so the plan states the very number the written folder sums to. `--apply` writes the folder at `<releases>/<version>/` under the folder's lock, refuses a version already written, sums what it wrote and checks that sum against the plan's, and prints it. Then the records go through this section's write path into the rulebook: the version and the tested set in `rulebook.yaml` and one `release` line in `history.jsonl`, as files in the working tree. The fingerprint is never written into the folder. The commit, the tag and the push are the owner's [supply.release.1].
 
 ### 5.4 The run-level way back
 

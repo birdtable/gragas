@@ -132,6 +132,7 @@ func Checkers() ddl.Table {
 			required("tool", "the tool that runs it"),
 			required("publisher", "who the checker is published by"),
 			required("licence", "the licence it is held under"),
+			{Name: "tests", Type: ddl.Text, Nullable: true, Comment: "the checker's tests, a path below its folder; a release refuses a row without them"},
 		},
 		PrimaryKey: []string{"name"},
 	}

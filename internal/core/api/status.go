@@ -143,6 +143,11 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
 		return none, err
 	}
+	left, lines, err := statusLeft(ctx, p, l, asked, rep.Book, got)
+	if err != nil {
+		return none, err
+	}
+	out.RulesLeft, out.NotChecked = left, append(out.NotChecked, lines...)
 	return out, nil
 }
 

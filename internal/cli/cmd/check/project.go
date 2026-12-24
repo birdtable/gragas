@@ -76,6 +76,15 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 func projectSaid(p model.ProjectCheck) string {
 	said := fmt.Sprintf("%s, %s exempt, %s not checked, %s not judged", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
 		model.Count(len(p.NotChecked)), model.Count(p.NotJudged()))
+	if n, must := p.Left(false); n > 0 {
+		said += fmt.Sprintf(", %s not checked for want of a plugin in the release, %s of them MUST", model.Plural(n, "rule"), model.Count(must))
+	}
+	if n, must := p.Left(true); n > 0 {
+		said += fmt.Sprintf(", %s not for this project's parts, %s of them MUST", model.Plural(n, "rule"), model.Count(must))
+	}
+	if n := p.MustNotInCI; n > 0 {
+		said += ", " + model.Plural(n, "MUST rule") + " not known to run in CI"
+	}
 	switch n := len(p.Unmatched); n {
 	case 0:
 	case 1:
@@ -146,7 +155,10 @@ func projectLead(p model.ProjectCheck) []model.Block {
 		items := make([]string, len(p.NotChecked))
 		for i, n := range p.NotChecked {
 			items[i] = n.Msg
-			if n.Tool != "" {
+			switch {
+			case n.Left != nil:
+				items[i] = fmt.Sprintf("%s (%s, %s MUST): %s", n.Tool, model.Plural(len(n.Left.Rules), "rule"), model.Count(len(n.Left.MustRules)), n.Msg)
+			case n.Tool != "":
 				items[i] = fmt.Sprintf("%s (%s): %s", n.Tool, model.Plural(n.Bindings, "binding"), n.Msg)
 			}
 		}

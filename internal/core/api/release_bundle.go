@@ -184,7 +184,8 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		TrialShipped: trial,
 		Derive:       derive,
 	})
-	bundle.Code = append(bundle.Code, ask.Code...)
+	rows, unmet := release.RowCode(ask.Code, book.Identity.Governance, book.Identity.Owners, book.History)
+	bundle.Code, bundle.Refusals = append(bundle.Code, rows...), append(bundle.Refusals, unmet...)
 	return bundle, nil
 }
 

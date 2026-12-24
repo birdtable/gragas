@@ -228,6 +228,13 @@ func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, compos
 	for _, f := range composed.Imports {
 		in.Imports = append(in.Imports, link.Imported{Rulebook: f.Rulebook, Code: f.CheckerCode})
 	}
+	if dir == "" {
+		rows, err := checkerRowNames(p.Tree, root)
+		if err != nil {
+			return in, err
+		}
+		in.Rows = rows
+	}
 	base := path.Join(dir, model.CheckersDir)
 	if _, err := p.Tree.Stat(root, base); errors.Is(err, fs.ErrNotExist) {
 		return in, nil

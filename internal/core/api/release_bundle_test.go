@@ -118,12 +118,7 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json", "v3/document-grid.schema.json", "v3/document-bundle.schema.json",
 		"v3/document-changelog.schema.json")
-	assets := map[string]string{}
-	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v3", name)] = body
-	}
-	assets["release/actions.json"] = actionsTable(t)
-	w.SeedAssets(assets)
+	w.SeedAssets(fixtureAssets(t))
 	files := fixtureFiles(t, change)
 	root := w.Seed(dir, files)
 	w.SeedRepo(root, repo)
@@ -131,6 +126,18 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 		w.Track(root, slices.Sorted(maps.Keys(head.Files))...)
 	}
 	return w, root
+}
+
+// fixtureAssets are the files a release reads beside the rulebook: the
+// contract's schemas and the actions table.
+func fixtureAssets(t *testing.T) map[string]string {
+	t.Helper()
+	assets := map[string]string{}
+	for name, body := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v3", name)] = body
+	}
+	assets["release/actions.json"] = actionsTable(t)
+	return assets
 }
 
 // fixtureGrid is the proof grid file of the base fixture: the cells and the
@@ -219,8 +226,8 @@ func TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder(t *testing.T) {
 func TestUnreviewedCheckerCodeIsRefusedByTheWriter(t *testing.T) {
 	t.Parallel()
 	clean, _ := fixtureAssembled(t, "repo", true)
-	if len(clean.Refusals) != 0 || len(clean.Code) != 1 || !slices.Equal(clean.Code[0].ReviewedBy, []string{"alex"}) {
-		t.Fatalf("control: the fixture's refusals are %v and its checker code %+v; want none, and wrapcheck-plugin reviewed by alex", clean.Refusals, clean.Code)
+	if len(clean.Refusals) != 0 || len(clean.Code) != 1 || !slices.Equal(clean.Code[0].ReviewedBy, []string{"sam"}) {
+		t.Fatalf("control: the fixture's refusals are %v and its checker code %+v; want none, and wrapcheck-plugin reviewed by sam", clean.Refusals, clean.Code)
 	}
 	more := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
 	b, p := fixtureAssembledIn(t, "repo", true, more, porttest.Repo{})
@@ -510,10 +517,15 @@ func knownDifferences() map[string]string {
 		apart     = "the base fixture and the fixture bundle were written apart, and the base fixture's book differs here"
 		codeBytes = "the fixture bundle's checker code digest was written by hand; the assembled one is the digest of " +
 			"the base fixture's checkers/wrapcheck-plugin files, which its history reviews"
+		secondOwner = "the base fixture has a second owner who reviews its checker code, since a release counts a review only " +
+			"by an owner who is not the publisher; the fixture bundle names the publisher"
 		noRender = "the engine renders nothing a release ships before export, so the manifest lists none; the fixture " +
 			"bundle's was written by hand for the explorer"
 	)
 	out := map[string]string{
+		"checker_code[0].reviewed_by[0]": secondOwner,
+		"identity.owners[1]":             secondOwner,
+
 		"rules[6].standing":  noJoin,
 		"rules[6].marks[1]":  noJoin,
 		"rules[12].standing": noJoin,

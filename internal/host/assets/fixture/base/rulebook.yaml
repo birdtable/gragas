@@ -21,7 +21,7 @@ imports:
     source: https://example.org/fixture-other.git
     content_hash: t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2
     parts: [ui]
-owners: [alex]
+owners: [alex, sam]
 governance:
   contribution: proposals
   checker_publishers: [alex]

@@ -22,10 +22,18 @@ type toolConfig struct {
 	// Files are the config files read, each from the repository's root.
 	Files   []string
 	Entries []plugin.Entry
+	// FileOf is the file of each entry by its key, for a tool that keeps each
+	// rule in a file of its own.
+	FileOf map[string]string
+	// FilesOf is every such file of each entry by its key.
+	FilesOf map[string][]string
 	// Unread is each file or folder passed over, with why.
 	Unread []string
 	// Unsure is why no entry read is sure to hold, "" for no reason.
 	Unsure string
+	// Utils is the key by which the config names folders of rules that an entry
+	// may refer to, "" where it sets none.
+	Utils string
 	// Uncompared is why the entries say nothing, "" when they do.
 	Uncompared string
 	// Missing is why the tool has no config at all, "" where it has one: it
@@ -168,11 +176,16 @@ func (r toolReader) ruleConfig(ctx context.Context, file string, data []byte) (t
 	if err != nil {
 		return toolConfig{}, fmt.Errorf("read the rules %s names: %w", file, err)
 	}
-	out := toolConfig{Files: []string{file}, Unread: read.Unread, Unsure: read.Unsure, Uncompared: why}
+	out := toolConfig{Files: []string{file}, Unread: read.Unread, Unsure: read.Unsure, Utils: read.Utils, Uncompared: why, FileOf: map[string]string{}, FilesOf: map[string][]string{}}
 	for _, f := range read.Found {
 		out.Entries = append(out.Entries, f.Entry)
 		// ReadRules names a file from the config's folder.
-		if at := path.Join(path.Dir(file), f.File); !slices.Contains(out.Files, at) {
+		at := path.Join(path.Dir(file), f.File)
+		out.FileOf[f.Entry.Key] = at
+		if !slices.Contains(out.FilesOf[f.Entry.Key], at) {
+			out.FilesOf[f.Entry.Key] = append(out.FilesOf[f.Entry.Key], at)
+		}
+		if !slices.Contains(out.Files, at) {
 			out.Files = append(out.Files, at)
 		}
 	}

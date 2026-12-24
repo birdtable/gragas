@@ -150,6 +150,10 @@ type CheckerCode struct {
 	Book    model.Book
 	Parent  *Imported
 	Imports []Imported
+	// Rows are the names of the rows of checkers.jsonl, each of which declares
+	// its folder under checkers/: handed in only for a rulebook whose folder
+	// is the repository's root, where that folder is the one the table names.
+	Rows []string
 	// Said, when there is one, is what a finding writes out for a whole value of
 	// a declaration: the value with each word to hide hidden.
 	Said func(any) any
@@ -199,7 +203,7 @@ func Checkers(s port.Schema, in CheckerCode) ([]model.Checker, []model.Finding) 
 	byImport := func(name string) bool {
 		return slices.ContainsFunc(in.Imports, func(im Imported) bool { _, ok := carries(&im, name); return ok })
 	}
-	out = append(out, undeclared(t, in.Parent, byImport)...)
+	out = append(out, undeclared(t, in.Parent, byImport, in.Rows)...)
 	for _, c := range decls {
 		out = append(out, contents(c, in.Listing)...)
 	}
@@ -284,7 +288,7 @@ const renamed = "move it to " + model.CheckersDir + "/<new>/ with its declaratio
 // to report, as the shared name it is; code under a name the parent carries
 // is the overlay's own, so its one way out is a name of its own, never a
 // declaration from the parent over it.
-func undeclared(t folders, parent *Imported, byImport func(string) bool) []model.Finding {
+func undeclared(t folders, parent *Imported, byImport func(string) bool, rows []string) []model.Finding {
 	var out []model.Finding
 	seen := map[string]bool{}
 	for _, p := range t.listing {
@@ -298,13 +302,14 @@ func undeclared(t folders, parent *Imported, byImport func(string) bool) []model
 				"move it into "+model.CheckersDir+"/<name>/ beside its declaration "+model.CheckerFile))
 			continue
 		}
-		if seen[name] || t.written(name) || byImport(name) {
+		_, carried := carries(parent, name)
+		if seen[name] || t.written(name) || byImport(name) || !carried && slices.Contains(rows, name) {
 			continue
 		}
 		seen[name] = true
 		msg := "checker code in " + model.CheckersDir + "/" + name + "/ has no declaration, so a consumer's tools would load code the rulebook does not declare"
 		fix := "declare it in " + declarationPath(name) + " by its tool, publisher and tests (docs/format/checkers.md)"
-		if _, ok := carries(parent, name); ok {
+		if carried {
 			msg += ", under the name of the parent " + parent.Rulebook + "'s checker code"
 			fix = renamed
 		}

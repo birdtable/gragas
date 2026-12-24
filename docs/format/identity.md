@@ -37,11 +37,11 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `imports[].source` | no | Where to fetch it from |
 | `imports[].content_hash` | no | The content hash of the pinned release, as `extends.content_hash` is. `gragas init` takes it with each `--import`; an import you add later is an edit of this file with its hash written in (S69) |
 | `imports[].parts` | yes | The part slugs taken, at least one |
-| `owners` | yes | The people or teams that own the rulebook, at least one. |
+| `owners` | yes | The people or teams that own the rulebook, at least one. A review of checker code counts only by one of them ([checkers](checkers.md)). |
 | `governance` | yes | How the rulebook takes change |
 | `governance.contribution` | yes | `open`, `proposals` or `closed`: who may propose a change |
 | `governance.checker_publishers` | no | Who may publish checker code |
-| `governance.checker_second_reviewer` | no | Whether checker code needs a second reviewer |
+| `governance.checker_second_reviewer` | no | Whether checker code needs a second reviewer: one of `owners` other than its publisher |
 | `governance.checker_proof` | no | `isolated` or `sandboxed`: the proof level checker code from a third party must reach |
 | `governance.decision_required` | yes | Whether a promotion to trial or active needs a recorded decision |
 | `governance.trial_releases` | yes | The longest a trial lasts, in releases, at least 1 |

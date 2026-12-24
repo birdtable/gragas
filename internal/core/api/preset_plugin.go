@@ -27,28 +27,31 @@ import (
 // cannot be told from a tampered plugin of this tool (fail
 // closed). The caller closes each.
 func presetPlugins(ctx context.Context, p port.Ports, root model.Root, tested *model.Tested) (map[string]port.Plugin, error) {
-	chosen, _, err := presetChoice(ctx, p, root, tested)
+	chosen, _, _, err := presetChoice(ctx, p, root, tested)
 	return chosen, err
 }
 
-// presetChoice is presetPlugins with the ref each was opened by, by tool.
-func presetChoice(ctx context.Context, p port.Ports, root model.Root, tested *model.Tested) (map[string]port.Plugin, map[string]model.PluginRef, error) {
+// presetChoice is presetPlugins with the ref each was opened by, by tool, and
+// in bare the ref of each tool's chosen plugin that writes no preset.
+func presetChoice(ctx context.Context, p port.Ports, root model.Root, tested *model.Tested) (served map[string]port.Plugin, refOf, bare map[string]model.PluginRef, err error) {
 	chosen, refOf, err := choosePlugins(ctx, p.Plugins, root, tested)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
+	bare = map[string]model.PluginRef{}
 	for _, tool := range canon.SortedKeys(chosen) {
 		if chosen[tool].Manifest().Preset != nil {
 			continue
 		}
 		pl := chosen[tool]
+		bare[tool] = refOf[tool]
 		delete(chosen, tool)
 		delete(refOf, tool)
 		if err := pl.Close(); err != nil {
-			return nil, nil, errors.Join(fmt.Errorf("the plugin of %s could not be closed: %w", tool, err), closePresetPlugins(chosen))
+			return nil, nil, nil, errors.Join(fmt.Errorf("the plugin of %s could not be closed: %w", tool, err), closePresetPlugins(chosen))
 		}
 	}
-	return chosen, refOf, nil
+	return chosen, refOf, bare, nil
 }
 
 // closePresetPlugins closes every plugin of by and answers what failed.
@@ -269,32 +272,4 @@ func presetEntry(tool string, e link.Entry) (pe plugin.PresetEntry, err error) {
 		}
 	}
 	return pe, nil
-}
-
-// presetsRefused is every plugin that refused an entry of its preset, where no
-// plugin failed any other way: the files of the other tools are made with it,
-// for check to compare. Every other caller ends on it (fail closed).
-type presetsRefused struct {
-	Refused []link.PluginRefusal
-	errs    []error
-}
-
-func (e *presetsRefused) Error() string { return errors.Join(e.errs...).Error() }
-
-// Unwrap is each plugin's own error.
-func (e *presetsRefused) Unwrap() []error { return e.errs }
-
-// add keeps err, which failed wraps, where it is a refusal of one of the
-// entries asked, named by its path into the request, and says whether it is.
-func (e *presetsRefused) add(tool string, asked []link.Entry, err, failed error) bool {
-	ce, ok := errors.AsType[*plugin.CallError](err)
-	if !ok || ce.Code != plugin.CodeRefused {
-		return false
-	}
-	if _, ok := entryAt(asked, ce.Path); !ok {
-		return false
-	}
-	e.Refused = append(e.Refused, refusalsOf(tool, asked, ce)...)
-	e.errs = append(e.errs, failed)
-	return true
 }

@@ -111,8 +111,19 @@ func summary(p model.ProjectStatus) string {
 	if rules == 1 {
 		verb = "applies"
 	}
-	return fmt.Sprintf("%s %s, %s, %s not checked", model.Plural(rules, "rule"), verb, model.Plural(len(p.Warnings), "warning"),
+	said := fmt.Sprintf("%s %s, %s, %s not checked", model.Plural(rules, "rule"), verb, model.Plural(len(p.Warnings), "warning"),
 		model.Count(len(p.NotChecked)))
+	if left := p.RulesLeft; left.NoPlugin > 0 {
+		said += fmt.Sprintf(", %s not checked for want of a plugin in the release, %s of them MUST", model.Plural(left.NoPlugin, "rule"), model.Count(left.NoPluginMust))
+	}
+	if left := p.RulesLeft; left.OtherParts > 0 {
+		said += fmt.Sprintf(", %s not for this project's parts, %s of them MUST", model.Plural(left.OtherParts, "rule"), model.Count(left.OtherPartsMust))
+	}
+	// status opens no plugin, so it cannot look for a tool's command in CI
+	if len(p.Tools) > 0 {
+		said += ", gragas check tells how many MUST rules are not known to run in CI"
+	}
+	return said
 }
 
 // lead is the listing above the closing word: the warnings first, then the

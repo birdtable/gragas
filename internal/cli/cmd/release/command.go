@@ -1,7 +1,8 @@
 // Package release is the release command: it plans a rulebook's release
 // folder from the rulebook, the folder of the release before it and the
 // owner's built inputs, and states the folder's fingerprint; with --apply it
-// writes the folder to <releases>/<version>/. It makes no git call: it never
+// writes the folder to <releases>/<version>/. It reads git's HEAD only where a
+// row of checkers.jsonl names its tests, and writes nothing to git: it never
 // commits, tags or pushes. Its mode release tag stores a folder it wrote in
 // the rulebook's repository as one commit and the annotated tag
 // v<version>, and pushes nothing.
@@ -56,7 +57,8 @@ file at its root, each built checker under checkers/<name>/ and the Go
 analyzers' source under checkers/go-analyzers/. No fingerprint file is
 written: the fingerprint is printed.
 
-release makes no git call. gragas release tag <folder> then stores
+release reads git's HEAD only where a row of checkers.jsonl names its
+tests, and writes nothing to git. gragas release tag <folder> then stores
 the folder in the rulebook's repository as one commit and the tag
 v<version>; pushing the tag is yours.
 

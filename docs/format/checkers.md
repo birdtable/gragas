@@ -34,14 +34,22 @@ Schema: [checker.schema.json](../../internal/host/assets/format/schema/v3/checke
 - an empty publisher or licence, one that prints as nothing, such as one Hangul filler, or one with a control character, a format character such as a zero-width space or a right-to-left override, or a line or paragraph separator, which the reader refuses whatever the schema says;
 - a binding whose `checker` names no declaration, or one of another tool.
 
+In a rulebook whose folder is the repository's root, a row of `checkers.jsonl` declares the folder `checkers/<name>/` of its name, and it needs no `checker.yaml`. A folder with neither is a finding. A rulebook in a folder below the root is not excused by a row for the folders under its own `checkers/`.
+
 ## What the release refuses
 
 The release lists each artifact by the digest of its files: the rulebook's own digested from every file in its folder, tracked or not, and a parent's or an import's by reference, at the digest its own rulebook's release gives, with nothing of it copied. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. The release is refused, naming the artifact and the reason, over:
 
 - the rulebook's own artifact with no tests;
 - the rulebook's own artifact by a publisher the identity's `governance.checker_publishers` does not name; a governance that names none takes none;
-- the rulebook's own artifact with no review recorded at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own;
+- the rulebook's own artifact with no review that counts at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own. It counts only where its `who` is one of the identity's `owners` and is not the artifact's publisher, letter for letter; the refusal says which of the two a line at the digest fails;
 - a parent's or an import's artifact that rulebook gives no digest for, or does not carry.
+
+A built checker, a row of `checkers.jsonl` at the rulebook's own, is refused the same way, when a release is made and at no other time:
+
+- a row whose `tests` is not given, or names a path below `checkers/<name>/` at the repository's root that holds no committed file with more than white space in it; a path that is not below that folder is refused outright. Committed means held by HEAD, so `gragas release` has to run at the top of the git repository; the rulebook's folder may lie below it;
+- a row whose `publisher` is not an `owner_id`, letter for letter, of an owner who may publish checker code;
+- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. No command of gragas records a review.
 
 A checker folder the owner hands the release is refused, by the path, where a `.git` stands anywhere in it.
 

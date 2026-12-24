@@ -35,6 +35,18 @@ type ProjectStatus struct {
 	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
 	// NotChecked is each thing this machine could not check, in a sentence.
 	NotChecked []string `json:"not_checked"`
+	// RulesLeft counts the rules check would leave unchecked and end no run
+	// for; NotChecked names them.
+	RulesLeft StatusLeft `json:"rules_not_checked,omitzero"`
+}
+
+// StatusLeft is check's two numbers of rules that nothing checks, never summed:
+// for want of a plugin in the release, and not for the project's parts.
+type StatusLeft struct {
+	NoPlugin       int `json:"no_plugin,omitempty"`
+	NoPluginMust   int `json:"no_plugin_must,omitempty"`
+	OtherParts     int `json:"other_parts,omitempty"`
+	OtherPartsMust int `json:"other_parts_must,omitempty"`
 }
 
 // StatusGroup is the applying rules of one standing.

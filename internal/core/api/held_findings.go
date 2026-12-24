@@ -54,8 +54,12 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 		if missing == "" {
 			continue
 		}
+		at := file
+		if own := got.FileOf[h.Key]; own != "" {
+			at = own
+		}
 		for _, r := range rules {
-			findings = append(findings, audit.Finding{Rule: r, Tool: tool, Key: h.Key, File: file, Missing: missing})
+			findings = append(findings, audit.Finding{Rule: r, Tool: tool, Key: h.Key, File: at, Missing: missing})
 		}
 	}
 	return findings, unchecked
@@ -70,6 +74,11 @@ func heldSaid(h link.Held, on bool, got toolConfig) (missing, why string) {
 	case link.HeldWeaker:
 		return h.Key + " is weaker than the rulebook's rule", ""
 	case link.HeldDiffers:
+		// of an entry in two rule files the finding stands at one, so both are
+		// named
+		if in := got.FilesOf[h.Key]; len(in) > 1 {
+			return h.Key + " differs from the rulebook's rule: " + h.Reason + ": it is in " + strings.Join(in, " and "), ""
+		}
 		return h.Key + " differs from the rulebook's rule: " + h.Reason, ""
 	case link.HeldAbsent:
 		// A file nobody read may be the one that holds it.
@@ -86,7 +95,16 @@ func heldSaid(h link.Held, on bool, got toolConfig) (missing, why string) {
 		if !on && h.Word == link.HeldTighter {
 			return h.Key + " is on, and the rulebook binds it off", ""
 		}
-		return "", got.Unsure
+		if got.Unsure != "" || got.Utils == "" {
+			return "", got.Unsure
+		}
+		// the project can empty a utility the entry refers to
+		for _, e := range got.Entries {
+			if names := refers(e); e.Key == h.Key && len(names) > 0 {
+				return "", h.Key + " refers to " + strings.Join(names, ", ") + ", which " + got.Files[0] + " may define in " + got.Utils
+			}
+		}
+		return "", ""
 	case link.HeldUnmapped:
 	}
 	return "", ""

@@ -64,6 +64,9 @@ func (t bookTables) identity(book model.Book) {
 			t.add("toolParts", tool, part)
 		}
 	}
+	for _, sign := range book.Signs {
+		t.add("signs", sign.Part, sign.Pattern, sign.Dependency)
+	}
 }
 
 // entities is the rows of the terms, the sources and the decisions.

@@ -523,7 +523,7 @@
       "name": "wrapcheck-plugin",
       "publisher": "alex",
       "reviewed_by": [
-        "alex"
+        "sam"
       ],
       "tests_present": true,
       "tool": "golangci-lint"
@@ -886,7 +886,7 @@
       "number": 16,
       "plan": "sha256:9b3e5c7a1d0f4e2b8c6a3d9f1e7b5c20a4d8e6f3b1c9a7e5d2f0b8c6a4e1d3f7",
       "when": "2026-11-08T09:00:00Z",
-      "who": "alex"
+      "who": "sam"
     }
   ],
   "identity": {
@@ -928,7 +928,8 @@
     },
     "name": "fixture-base",
     "owners": [
-      "alex"
+      "alex",
+      "sam"
     ],
     "version": "1.2.0"
   },
