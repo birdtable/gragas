@@ -122,6 +122,16 @@ func (s *Standin) Open(ctx context.Context, root string, ref model.PluginRef) (p
 	return &opened{p: p}, nil
 }
 
+// OpenFrom is Open of the plugin installed at root under ref, once from holds a
+// bundle of it: a bundle it cannot read is its error, and nothing is opened.
+// The bundle is not judged, as Open judges none.
+func (s *Standin) OpenFrom(ctx context.Context, from port.Bundles, root string, ref model.PluginRef) (port.Plugin, error) {
+	if _, err := from.Read(ctx, root, ref); err != nil {
+		return nil, err
+	}
+	return s.Open(ctx, root, ref)
+}
+
 // StandinPlugin is one plugin a test installs: its facts, what each operation
 // answers and what it cannot be opened for. An operation with no answer
 // scripted answers unsupported.

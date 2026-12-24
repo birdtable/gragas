@@ -67,7 +67,12 @@ type harnessesFrom struct {
 }
 
 // harnessRelease names a release the project does not hold yet.
-type harnessRelease struct{ rulebook, source, version, hash string }
+type harnessRelease struct {
+	rulebook, source, version, hash string
+	// rows is the one digest over the plugins it ships, "" where they were not
+	// counted.
+	rows model.Digest
+}
 
 // missing is the answer for the harness name, which is not there to open: a
 // project that pins a release gets its plugins from that release alone, so it is
@@ -95,7 +100,7 @@ func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string
 // line maker quotes them.
 func (f harnessesFrom) approve(name, version string) string {
 	if f.to != nil {
-		return f.typed("gragas plugin list", "gragas", "plugin", "approve", "--from", f.to.source, "--version", f.to.version, "--content-hash", f.to.hash)
+		return f.typed("gragas plugin list", f.to.approveArgv()...)
 	}
 	return approveHint(f.line, name, version)
 }

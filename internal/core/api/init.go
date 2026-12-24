@@ -47,6 +47,8 @@ func InitDoc(f model.InitForm, ignore string) Init {
 // rulebook is shared and published.
 type Lines struct {
 	Command, Applies, Who string
+	// Line makes the other lines a plan prints; nil says them in words.
+	Line LineMaker
 }
 
 // CheckInit judges the form as InitRulebook does, and reads and writes nothing:

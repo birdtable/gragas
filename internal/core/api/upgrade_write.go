@@ -46,6 +46,8 @@ type upgradeWrite struct {
 	placedFrom                     []model.Input
 	// shipped are the plugins of the release the upgrade moves to.
 	shipped []releasedPlugin
+	// brings is the approvals those want on this machine.
+	brings *pluginsYes
 	// agents is what becomes of the harnesses' files, agentSections what the
 	// plan says of them, and folders where they are written.
 	agents        agentFiles
@@ -107,14 +109,18 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
 	words := placeWords{"gragas upgrade", r.say}
-	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words)
+	w.brings = &pluginsYes{trust: r.p.Trust, line: r.ask.Line, say: r.say}
+	if err := w.brings.ask(ctx, w.shipped, harnessRelease{rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: to.pin.version, hash: to.held.Hash}); err != nil {
+		return err
+	}
+	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
 	if files, err = own.fill(ctx, files, to.book, l.Pin.Places); err != nil {
 		return err
 	}
 	if files, err = own.into(ctx, files, held); err != nil {
 		return err
 	}
-	w.placed, w.placedFrom, err = placing(r.p.Tree, l.Root, l.Folder, files, held, words)
+	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
 	return err
 }
 
@@ -130,7 +136,7 @@ func besidePin(l project.Loaded, name string) string {
 // files it depends on and the files it writes, the lock last.
 func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	l := w.r.l
-	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
+	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
 	u.in.Files = project.UpgradeFiles{Waivers: w.waiverAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}

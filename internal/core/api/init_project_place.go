@@ -50,13 +50,18 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	lock := heldLock(o.tree, o.root)
 	lock.Plugins = lockedPlugins(shipped, lock)
 	locked := lock.Tools
+	brings := o.release
+	if err := brings.ask(ctx, shipped, harnessRelease{rulebook: f.Rulebook, source: f.Source, version: f.Version, hash: got.held.Hash}); err != nil {
+		return nil, model.Plan{}, err
+	}
+	o = o.over(shipped, brings)
 	if files, err = o.fill(ctx, files, book, f.pin().Places); err != nil {
 		return nil, model.Plan{}, err
 	}
 	if files, err = o.into(ctx, files, locked); err != nil {
 		return nil, model.Plan{}, err
 	}
-	placed, inputs, err := placing(o.tree, o.root, "", files, locked, placeWords{o.again, o.say})
+	placed, inputs, err := brings.placing(o, files, locked, placeWords{o.again, o.say})
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
@@ -74,7 +79,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
-	pl.Sections = append(pl.Sections, offSection(shipped, lock)...)
+	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections())
 	pl.Sections = append(pl.Sections, summarySection(f, book))
 	if len(book.Vocabulary.Places) > 0 {
 		places, err := placesSection(book, nil, f.pin().Places, nil, o.say)
@@ -90,7 +95,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections())
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections(), brings.sections())
 		targets = placed.Targets
 	}
 	targets, pl = withOwnWrites(o, targets, pl)

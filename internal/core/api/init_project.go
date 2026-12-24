@@ -100,6 +100,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	f.Engine = engine
 	var targets []model.Target
 	var code codeYes
+	var brings *pluginsYes
 	var ch *Change
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
@@ -134,12 +135,13 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		code = f.code
 		var pl model.Plan
-		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say}, f, got, inputs)
+		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
+		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		return pl, code.refused(ch)
+		return pl, refusedOpen(ch, code, brings)
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := func(y model.Yes) (model.Target, error) {
@@ -149,7 +151,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
 		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath), Plan: plan, Render: render, Record: record,
 	})
-	ch.unanswered = func() (string, wayOn) { return code.unanswered(l.Applies) }
+	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	return ch, nil
 }
 

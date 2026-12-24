@@ -296,7 +296,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if form.Wiring, behind, err = s.projectWiring(ctx, world, form, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}
-	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
+	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath(), Line: s.line}, run, s.build.Version)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}

@@ -18,8 +18,13 @@ import (
 // fill merges into the files from places what the pin's places complete: the
 // entries a release's preset could not hold, or holds unfilled. A tool none of
 // whose bindings names a place the pin names is left as the release ships it,
-// so a project that names none needs no plugin for this.
+// so a project that names none needs no plugin for this. With a plugin of the
+// release not approved none is opened, to rank or to merge: each file the places
+// go into is then left out, as one the plan can't show.
 func (o ownSettings) fill(ctx context.Context, from toPlace, book model.Book, pinned map[string]any) (_ toPlace, err error) {
+	if o.release != nil && len(o.release.open) > 0 {
+		return o.leaveUnfilled(from, book, pinned)
+	}
 	filled, err := o.filledEntries(ctx, from, book, pinned)
 	if err != nil {
 		return toPlace{}, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say)}
@@ -30,7 +35,8 @@ func (o ownSettings) fill(ctx context.Context, from toPlace, book model.Book, pi
 	chosen, err := chosenPlugins(ctx, o.plugins, o.at, from.tested)
 	if err != nil {
 		if next, ok := PluginNext(err); ok {
-			return toPlace{}, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: next}
+			way := o.wayTo(err, next)
+			return toPlace{}, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: way.hint, Advice: way.advice}
 		}
 		return toPlace{}, &maskedError{err: err, text: saidSentence(err.Error(), o.say)}
 	}
@@ -39,7 +45,8 @@ func (o ownSettings) fill(ctx context.Context, from toPlace, book model.Book, pi
 	for _, f := range filled {
 		pl, found := chosen[f.tool]
 		if !found {
-			return toPlace{}, &apply.NotReadyError{Hint: "gragas plugin add <folder>",
+			way := o.wayTo(nil, "gragas plugin add <folder>")
+			return toPlace{}, &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
 				Reason: "no plugin is installed for " + o.say(f.tool) + ", so the places the pin names cannot be written into the file the release places"}
 		}
 		if err := o.fillOne(ctx, pl, f.entries, &from); err != nil {
@@ -47,6 +54,64 @@ func (o ownSettings) fill(ctx context.Context, from toPlace, book model.Book, pi
 		}
 	}
 	return from, nil
+}
+
+// leaveUnfilled is from without the files the pin's places go into, each noted
+// as one the plan could not show.
+func (o ownSettings) leaveUnfilled(from toPlace, book model.Book, pinned map[string]any) (toPlace, error) {
+	tools, err := toolsToFill(from, book, pinned)
+	if err != nil {
+		return toPlace{}, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say)}
+	}
+	for _, tool := range tools {
+		if _, merges := from.merges[tool]; !merges {
+			return toPlace{}, o.mergesNothing(tool)
+		}
+		from = o.release.leaveOut(from, o.folder, tool, "")
+	}
+	return from, nil
+}
+
+// toolsToFill are the tools from places a file for that have a binding which
+// names a place the pin names. Only a plugin's ranks say which bindings the
+// release withholds, and none is asked here, so a tool too many may be named and
+// never one too few.
+func toolsToFill(from toPlace, book model.Book, pinned map[string]any) ([]string, error) {
+	if len(pinned) == 0 {
+		return nil, nil
+	}
+	if _, err := newPlaceFill(book, pinned); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, file := range from.files {
+		if !slices.Contains(out, file.Tool) && slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return fillsTool(r, file.Tool, pinned) }) {
+			out = append(out, file.Tool)
+		}
+	}
+	return out, nil
+}
+
+// fillsTool is whether r, active or on trial, has an entry of tool that a place
+// pinned names goes into.
+func fillsTool(r model.Rule, tool string, pinned map[string]any) bool {
+	if r.Status != model.Active && r.Status != model.Trial {
+		return false
+	}
+	return slices.ContainsFunc(r.Bindings, func(bd model.Binding) bool {
+		return isEntryOf(bd, tool) && fillsPinned(bd, pinned)
+	})
+}
+
+// isEntryOf is whether bd is an entry of tool's preset.
+func isEntryOf(bd model.Binding, tool string) bool {
+	return bd.Tool == tool && bd.Rung < model.MaxRung && bd.Key != ""
+}
+
+// mergesNothing is why the pin's places can't go into a file of tool, whose
+// plugin merges none.
+func (o ownSettings) mergesNothing(tool string) error {
+	return &apply.NotReadyError{Reason: "the plugin of " + o.say(tool) + " merges nothing, so the places the pin names cannot be written into the file the release places"}
 }
 
 // filledTool is one placed tool's entries with the pin's places filled.
@@ -78,7 +143,7 @@ func (o ownSettings) filledEntries(ctx context.Context, from toPlace, book model
 		}
 		seen = append(seen, tool)
 		entries, _ := f.entries(chain, func(_ model.RuleID, bd model.Binding) bool {
-			return bd.Tool == tool && bd.Rung < model.MaxRung && bd.Key != ""
+			return isEntryOf(bd, tool)
 		})
 		if !namesPinned(entries, pinned) {
 			continue
@@ -98,12 +163,15 @@ func (o ownSettings) filledEntries(ctx context.Context, from toPlace, book model
 // names.
 func namesPinned(entries []link.Entry, pinned map[string]any) bool {
 	return slices.ContainsFunc(entries, func(e link.Entry) bool {
-		return slices.ContainsFunc(e.Bound, func(b link.Bound) bool {
-			return slices.ContainsFunc(placeIDs(b.Binding.Fills), func(id string) bool {
-				_, named := pinned[id]
-				return named
-			})
-		})
+		return slices.ContainsFunc(e.Bound, func(b link.Bound) bool { return fillsPinned(b.Binding, pinned) })
+	})
+}
+
+// fillsPinned is whether bd fills a spot with a place pinned names.
+func fillsPinned(bd model.Binding, pinned map[string]any) bool {
+	return slices.ContainsFunc(placeIDs(bd.Fills), func(id string) bool {
+		_, named := pinned[id]
+		return named
 	})
 }
 
@@ -127,7 +195,7 @@ func placeIDs(fills any) []string {
 func (o ownSettings) fillOne(ctx context.Context, pl port.Plugin, entries []link.Entry, to *toPlace) error {
 	m := pl.Manifest()
 	if m.Merge == nil {
-		return &apply.NotReadyError{Reason: "the plugin of " + o.say(m.Tool) + " merges nothing, so the places the pin names cannot be written into the file the release places"}
+		return o.mergesNothing(m.Tool)
 	}
 	presets := map[string][]byte{}
 	for _, f := range to.files {

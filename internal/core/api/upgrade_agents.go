@@ -36,9 +36,7 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return projectNotReady(err)
 	}
-	from := harnessesFrom{bundles: shippedBundles(w.shipped), line: r.ask.Line, to: &harnessRelease{
-		rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: to.pin.version, hash: to.held.Hash,
-	}}
+	from := harnessesFrom{bundles: shippedBundles(w.shipped), line: r.ask.Line, to: &w.brings.to}
 	o := openHarnesses(ctx, r.p.Trust, from, root, names)
 	if o.refused != nil {
 		return o.refused
