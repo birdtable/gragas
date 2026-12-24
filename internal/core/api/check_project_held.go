@@ -157,7 +157,7 @@ func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string
 		}
 		r := book.Rules[i]
 		judged := (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(units, func(u unit) bool {
-			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
+			return u.scope.Applies(r).Verdict == project.InScope
 		})
 		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", own),
 			Recorded: slices.ContainsFunc(r.Bindings, recordedBinding)}

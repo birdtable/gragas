@@ -37,7 +37,7 @@ func scopeBook(b model.Book, units []unit) scoped {
 		bs := configBindings(r)
 		in := false
 		for i, u := range units {
-			a := u.scope.Applies(r, u.dir, folderGlob)
+			a := u.scope.Applies(r)
 			if a.Verdict == project.Undecided {
 				out.undecided[i] = append(out.undecided[i], string(r.ID))
 				continue
@@ -49,6 +49,12 @@ func scopeBook(b model.Book, units []unit) scoped {
 			case project.InScope:
 				in = true
 				out.inUnit[i] = append(out.inUnit[i], bs...)
+				for _, e := range a.Except {
+					line := string(r.ID) + ": exempt in the files " + strings.Join(e.Paths, ", ") + ": " + e.Reason
+					if !slices.Contains(out.exempt, line) {
+						out.exempt = append(out.exempt, line)
+					}
+				}
 			case project.Exempt:
 				out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
 			case project.OutOfScope, project.Undecided:
@@ -89,7 +95,7 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 		if !ok || at < 0 {
 			return audit.UnitJudged
 		}
-		switch units[at].scope.Applies(r, units[at].dir, folderGlob).Verdict {
+		switch units[at].scope.Applies(r).File(file, folderGlob) {
 		case project.Exempt:
 			return audit.UnitLifted
 		case project.OutOfScope, project.Undecided:
@@ -152,9 +158,6 @@ func exemptLine(rule, dir string, a project.Applied) string {
 	var why []string
 	if a.Kind != "" {
 		why = append(why, "kind "+a.Kind)
-	}
-	if a.Path != "" {
-		why = append(why, "path "+a.Path)
 	}
 	where := dir
 	if where == "" {

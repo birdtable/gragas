@@ -195,28 +195,19 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	if err != nil {
 		return nil, false, err
 	}
+	file := ""
+	if len(dirs) > 1 { // dirsOf answers a file with itself and its folder
+		file = rel
+	}
 	for _, row := range r.idx.Rows {
 		if row.Standing == string(model.Retired) {
 			continue
 		}
-		lifted := dirs
-		if len(dirs) > 1 { // a file: check matches an exemption against its package
-			lifted = []string{packageDir(sc, r.ask.Files.Manifest, r.l.Folder)}
-		}
-		if appliesTo(sc, row, dirs, lifted) {
+		if appliesTo(sc, row, file) {
 			rows = append(rows, row)
 		}
 	}
 	return rows, true, nil
-}
-
-// packageDir is the folder of the package sc was read from, the pin's folder
-// when no manifest below it applies: the dir check judges a file's unit at.
-func packageDir(sc project.Scope, manifest, pinFolder string) string {
-	if dir, ok := strings.CutSuffix(sc.Manifest, "/"+manifest); ok {
-		return dir
-	}
-	return pinFolder
 }
 
 // nestedAt refuses a path of a nested project, as check leaves one out, with
