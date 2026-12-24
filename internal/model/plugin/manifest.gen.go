@@ -2715,6 +2715,179 @@ func (e Delivery) Valid() bool {
 	return false
 }
 
+// ManifestBuild is what build may write and is handed.
+type ManifestBuild struct {
+	// Names is the patterns, below .gragas/presets/<tool>/, of the files build may answer.
+	Names []string `json:"names"`
+	// Inputs is the files handed to build as inputs.
+	Inputs []string `json:"inputs"`
+	// Mark is true: the mark stands in the first line of every built file.
+	Mark bool `json:"mark"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x ManifestBuild) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["names"] = listOf(x.Names, func(x0 string) canon.Value { return canon.String(x0) })
+	o["inputs"] = listOf(x.Inputs, func(x0 string) canon.Value { return canon.String(x0) })
+	o["mark"] = canon.Bool(x.Mark)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *ManifestBuild) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *ManifestBuild) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "names", "inputs", "mark"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["names"]
+		if !ok {
+			return fault(p, "has no member names")
+		}
+		a1, err := array(m, pointer(p, "names"), 1, 64)
+		if err != nil {
+			return err
+		}
+		x.Names = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "names"), i1), 1, 256, nil)
+			if err != nil {
+				return err
+			}
+			x.Names[i1] = s2
+		}
+		if err := distinct(x.Names, pointer(p, "names")); err != nil {
+			return err
+		}
+	}
+	{
+		m, ok := o["inputs"]
+		if !ok {
+			return fault(p, "has no member inputs")
+		}
+		a1, err := array(m, pointer(p, "inputs"), 0, 16)
+		if err != nil {
+			return err
+		}
+		x.Inputs = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "inputs"), i1), 0, 4096, pattern5)
+			if err != nil {
+				return err
+			}
+			x.Inputs[i1] = s2
+		}
+		if err := distinct(x.Inputs, pointer(p, "inputs")); err != nil {
+			return err
+		}
+	}
+	{
+		m, ok := o["mark"]
+		if !ok {
+			return fault(p, "has no member mark")
+		}
+		t1, err := truth(m, pointer(p, "mark"))
+		if err != nil {
+			return err
+		}
+		x.Mark = t1
+	}
+	return nil
+}
+
+// Ability is one of the strings leave-out, leave-out-folder, level-report, level-warn, change, change-folder, own-lines lists.
+type Ability string
+
+const (
+	// AbilityLeaveOut is "leave-out".
+	AbilityLeaveOut Ability = "leave-out"
+	// AbilityLeaveOutFolder is "leave-out-folder".
+	AbilityLeaveOutFolder Ability = "leave-out-folder"
+	// AbilityLevelReport is "level-report".
+	AbilityLevelReport Ability = "level-report"
+	// AbilityLevelWarn is "level-warn".
+	AbilityLevelWarn Ability = "level-warn"
+	// AbilityChange is "change".
+	AbilityChange Ability = "change"
+	// AbilityChangeFolder is "change-folder".
+	AbilityChangeFolder Ability = "change-folder"
+	// AbilityOwnLines is "own-lines".
+	AbilityOwnLines Ability = "own-lines"
+)
+
+// Valid says whether Ability is one of the values.
+func (e Ability) Valid() bool {
+	switch e {
+	case AbilityLeaveOut, AbilityLeaveOutFolder, AbilityLevelReport, AbilityLevelWarn, AbilityChange, AbilityChangeFolder, AbilityOwnLines:
+		return true
+	}
+	return false
+}
+
+// ManifestComments is a message or part of one of plugin contract 2.
+type ManifestComments struct {
+	// Files is the patterns of the source files comments is handed.
+	Files []string `json:"files"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x ManifestComments) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["files"] = listOf(x.Files, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *ManifestComments) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *ManifestComments) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "files"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["files"]
+		if !ok {
+			return fault(p, "has no member files")
+		}
+		a1, err := array(m, pointer(p, "files"), 1, 64)
+		if err != nil {
+			return err
+		}
+		x.Files = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "files"), i1), 1, 256, nil)
+			if err != nil {
+				return err
+			}
+			x.Files[i1] = s2
+		}
+		if err := distinct(x.Files, pointer(p, "files")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Merge is the project-owned file merged with the preset, whether the tool extends or not: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge.
 type Merge struct {
 	// Project is the project's own file below .gragas/presets/<tool>/, in the tool's own syntax; the plugin gives the extension (project.yml).
@@ -2822,6 +2995,13 @@ type Tool struct {
 	Wasm string `json:"wasm"`
 	// Delivery is how the tool is given the rules, said outright so gragas can tell a person: extend, the project's config extends the installed build; place, gragas places the files of place; none, there is nothing to place and nothing to extend (go vet), which gragas says in a sentence of its own. place is a place list, extends true beside it or not, since something is written; extend is extends true and no place list; none is neither; the opener refuses a manifest whose delivery disagrees with them.
 	Delivery Delivery `json:"delivery"`
+	// Build is what build may write and is handed.
+	Build *ManifestBuild `json:"build"`
+	// Can is what build can do to a rule; gragas refuses what is not listed.
+	Can []Ability `json:"can"`
+	// Cannot is what the tool cannot do, each with the try that showed it.
+	Cannot   canon.Object      `json:"cannot"`
+	Comments *ManifestComments `json:"comments"`
 	// Merge is the project-owned file merged with the preset, whether the tool extends or not: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge.
 	Merge *Merge `json:"merge"`
 }
@@ -2883,6 +3063,18 @@ func (x Tool) ToCanon() canon.Value {
 	o["programs"] = listOf(x.Programs, func(x0 Program) canon.Value { return x0.ToCanon() })
 	o["wasm"] = canon.String(x.Wasm)
 	o["delivery"] = canon.String(x.Delivery)
+	if x.Build != nil {
+		o["build"] = (*x.Build).ToCanon()
+	}
+	if x.Can != nil {
+		o["can"] = listOf(x.Can, func(x0 Ability) canon.Value { return canon.String(x0) })
+	}
+	if x.Cannot != nil {
+		o["cannot"] = x.Cannot
+	}
+	if x.Comments != nil {
+		o["comments"] = (*x.Comments).ToCanon()
+	}
 	if x.Merge != nil {
 		o["merge"] = (*x.Merge).ToCanon()
 	}
@@ -2901,7 +3093,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "code_configs", "pair_trees", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "config", "counted", "baseline", "programs", "wasm", "delivery", "merge"); err != nil {
+	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "code_configs", "pair_trees", "preset", "wiring", "resolve_from", "place", "setting", "locate", "waive", "config", "counted", "baseline", "programs", "wasm", "delivery", "build", "can", "cannot", "comments", "merge"); err != nil {
 		return err
 	}
 	{
@@ -3259,6 +3451,59 @@ func (x *Tool) read(v canon.Value, p string) error {
 			return fault(pointer(p, "delivery"), "is not one of extend, place, none")
 		}
 		x.Delivery = Delivery(s1)
+	}
+	{
+		m, ok := o["build"]
+		if ok {
+			var s ManifestBuild
+			if err := s.read(m, pointer(p, "build")); err != nil {
+				return err
+			}
+			x.Build = &s
+		}
+	}
+	{
+		m, ok := o["can"]
+		if ok {
+			a1, err := array(m, pointer(p, "can"), 0, 16)
+			if err != nil {
+				return err
+			}
+			x.Can = make([]Ability, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "can"), i1), 0, -1, nil)
+				if err != nil {
+					return err
+				}
+				if !Ability(s2).Valid() {
+					return fault(index(pointer(p, "can"), i1), "is not one of leave-out, leave-out-folder, level-report, level-warn, change, change-folder, own-lines")
+				}
+				x.Can[i1] = Ability(s2)
+			}
+			if err := distinct(x.Can, pointer(p, "can")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["cannot"]
+		if ok {
+			o1, err := object(m, pointer(p, "cannot"))
+			if err != nil {
+				return err
+			}
+			x.Cannot = o1
+		}
+	}
+	{
+		m, ok := o["comments"]
+		if ok {
+			var s ManifestComments
+			if err := s.read(m, pointer(p, "comments")); err != nil {
+				return err
+			}
+			x.Comments = &s
+		}
 	}
 	{
 		m, ok := o["merge"]

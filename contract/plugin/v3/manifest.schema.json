@@ -1071,6 +1071,87 @@
           ],
           "description": "how the tool is given the rules, said outright so gragas can tell a person: extend, the project's config extends the installed build; place, gragas places the files of place; none, there is nothing to place and nothing to extend (go vet), which gragas says in a sentence of its own. place is a place list, extends true beside it or not, since something is written; extend is extends true and no place list; none is neither; the opener refuses a manifest whose delivery disagrees with them"
         },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "names",
+            "inputs",
+            "mark"
+          ],
+          "description": "what build may write and is handed",
+          "properties": {
+            "names": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "description": "the patterns, below .gragas/presets/<tool>/, of the files build may answer"
+            },
+            "inputs": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "maxLength": 4096,
+                "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+              },
+              "description": "the files handed to build as inputs"
+            },
+            "mark": {
+              "type": "boolean",
+              "description": "true: the mark stands in the first line of every built file"
+            }
+          }
+        },
+        "can": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "leave-out",
+              "leave-out-folder",
+              "level-report",
+              "level-warn",
+              "change",
+              "change-folder",
+              "own-lines"
+            ]
+          },
+          "description": "what build can do to a rule; gragas refuses what is not listed"
+        },
+        "cannot": {
+          "type": "object",
+          "description": "what the tool cannot do, each with the try that showed it"
+        },
+        "comments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "description": "the patterns of the source files comments is handed"
+            }
+          }
+        },
         "merge": {
           "type": "object",
           "additionalProperties": false,
