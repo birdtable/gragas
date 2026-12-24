@@ -79,10 +79,10 @@ func ruleGlobs() ddl.Table {
 		Columns: []ddl.Column{
 			{Name: "package_id", Type: ddl.Integer, Comment: "the package answered for"},
 			required("rule_id", "the rule"),
-			required("glob", "the glob, matched from the repository's root"),
+			required("pattern", "the glob, matched from the repository's root"),
 			{Name: "is_exemption", Type: ddl.Bool, Comment: "true when the glob takes the files away, false when the rule holds in them"},
 		},
-		PrimaryKey:  []string{"package_id", "rule_id", "glob", "is_exemption"},
+		PrimaryKey:  []string{"package_id", "rule_id", "pattern", "is_exemption"},
 		ForeignKeys: []ddl.ForeignKey{refer("packages", "package_id"), refer("rules", "rule_id")},
 	}
 }
@@ -93,10 +93,10 @@ func globFiles() ddl.Table {
 		Name:    "glob_files",
 		Comment: "glob_files are the files that each glob of rule_globs matches, the file or the folder that holds it, one row for a glob and a file.",
 		Columns: []ddl.Column{
-			required("glob", "the glob"),
+			required("pattern", "the glob"),
 			required("path", "the file, from the project root"),
 		},
-		PrimaryKey:  []string{"glob", "path"},
+		PrimaryKey:  []string{"pattern", "path"},
 		ForeignKeys: []ddl.ForeignKey{refer("files", "path")},
 	}
 }

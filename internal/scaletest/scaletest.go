@@ -91,9 +91,9 @@ func Of(rows map[string][]any) (Book, error) {
 func (b Book) Files() []model.StoreFile { return slices.Clone(b.files) }
 
 // EveryRuleOfAFile answers, one "path rule" a row, which rules apply to each
-// file: the views of files and of packages together.
+// file, as the view of files gives them.
 func EveryRuleOfAFile(ctx context.Context, rb port.Rulebook) (model.StoreRows, error) {
-	rows, err := rb.Select(ctx, "SELECT path, rule_id FROM file_rules UNION SELECT f.path, p.rule_id FROM package_rules p JOIN files f USING (package_id)")
+	rows, err := rb.Select(ctx, "SELECT DISTINCT path, rule_id FROM file_rules")
 	if err != nil {
 		return model.StoreRows{}, fmt.Errorf("scaletest: the rules of each file: %w", err)
 	}

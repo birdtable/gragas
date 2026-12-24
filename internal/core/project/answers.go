@@ -31,13 +31,13 @@ type AnswerRow struct {
 type AnswerGlobRow struct {
 	Package   int64  `json:"package_id"`
 	Rule      string `json:"rule_id"`
-	Glob      string `json:"glob"`
+	Glob      string `json:"pattern"`
 	Exemption bool   `json:"is_exemption"`
 }
 
 // A GlobFileRow is a row of glob_files: a file a glob of rule_globs reaches.
 type GlobFileRow struct {
-	Glob string `json:"glob"`
+	Glob string `json:"pattern"`
 	Path string `json:"path"`
 }
 

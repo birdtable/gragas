@@ -1,6 +1,6 @@
-{"glob":"**/*.ts","path":"app/view.ts"}
-{"glob":"**/*.ts","path":"app/client.gen.ts"}
-{"glob":"**/*.ts","path":"library/index.ts"}
-{"glob":"**/*.ts","path":"script.ts"}
-{"glob":"**/*.gen.ts","path":"app/client.gen.ts"}
-{"glob":"library","path":"library/index.ts"}
+{"pattern":"**/*.ts","path":"app/view.ts"}
+{"pattern":"**/*.ts","path":"app/client.gen.ts"}
+{"pattern":"**/*.ts","path":"library/index.ts"}
+{"pattern":"**/*.ts","path":"script.ts"}
+{"pattern":"**/*.gen.ts","path":"app/client.gen.ts"}
+{"pattern":"library","path":"library/index.ts"}

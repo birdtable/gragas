@@ -1,1 +1,1 @@
-{"package_id":1,"rule_id":"area-{area}.rule-{rule}","glob":"src/area-{area}/**","is_exemption":false}
+{"package_id":1,"rule_id":"area-{area}.rule-{rule}","pattern":"src/area-{area}/**","is_exemption":false}

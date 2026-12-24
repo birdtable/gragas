@@ -45,7 +45,7 @@ WHERE a.verdict = 'applies'`},
 		{Name: prefix + "file_rules", Query: `SELECT f.path, p.rule_id, p.scope_id
 FROM files f JOIN ` + prefix + `package_rules p USING (package_id)
 WHERE (NOT EXISTS (SELECT 1 FROM rule_globs g WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption)
-    OR EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (glob) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption AND m.path = f.path))
-  AND NOT EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (glob) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND g.is_exemption AND m.path = f.path)`},
+    OR EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption AND m.path = f.path))
+  AND NOT EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND g.is_exemption AND m.path = f.path)`},
 	}
 }

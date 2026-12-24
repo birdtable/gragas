@@ -1,5 +1,5 @@
-{"glob":"src/area-{area}/**","path":"src/area-{area}/view.ts"}
-{"glob":"src/area-{area}/**","path":"src/area-{area}/client.gen.ts"}
-{"glob":"**/*.ts","path":"src/area-{area}/view.ts"}
-{"glob":"**/*.ts","path":"src/area-{area}/client.gen.ts"}
-{"glob":"**/*.gen.ts","path":"src/area-{area}/client.gen.ts"}
+{"pattern":"src/area-{area}/**","path":"src/area-{area}/view.ts"}
+{"pattern":"src/area-{area}/**","path":"src/area-{area}/client.gen.ts"}
+{"pattern":"**/*.ts","path":"src/area-{area}/view.ts"}
+{"pattern":"**/*.ts","path":"src/area-{area}/client.gen.ts"}
+{"pattern":"**/*.gen.ts","path":"src/area-{area}/client.gen.ts"}
