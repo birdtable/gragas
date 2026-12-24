@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,11 +54,13 @@ func TestInitWritesTheRowsALockLacks(t *testing.T) {
 		if len(l.Tools) == 0 {
 			t.Fatal("the lock lists no file of a tool")
 		}
-		l.Written = []model.WrittenFile{{Path: "a/written.txt", Digest: model.Digest("sha256:" + strings.Repeat("a", 64)), Plugin: "standin"}}
+		l.Written = []model.WrittenFile{{Path: "docs/written.md", Digest: model.Digest("sha256:" + strings.Repeat("a", 64)), Plugin: "standin"}}
 	})
-	older := lockWith(t, first, func(l *model.LockRecord) { l.Plugins = nil })
+	older := lockWith(t, first, func(l *model.LockRecord) {
+		l.Plugins = slices.DeleteFunc(l.Plugins, func(r model.LockPlugin) bool { return r.Name == "other" })
+	})
 	if older == first {
-		t.Fatal("the lock names no plugin")
+		t.Fatal("the lock names no plugin called other")
 	}
 	if err := b.w.Ports().Writer.Replace(b.root, unrowedLock, []byte(older)); err != nil {
 		t.Fatal(err)
@@ -94,7 +97,7 @@ func TestInitWritesTheRowsALockLacks(t *testing.T) {
 func TestTheStepsOverALockThatLacksARowEndInAWholeOne(t *testing.T) {
 	t.Parallel()
 	const pinAt = ".gragas/pin.json"
-	made := bringers("", "")["init"](t, map[string]string{ownAt: ownText})
+	made := bringers("", "")["init"](t, map[string]string{ownAt: ownText, ".git": "gitdir: elsewhere\n"})
 	approvesShipped(made.w, made.tree)
 	if out := made.change(t).Apply(t.Context(), ""); out.Word != model.Done {
 		t.Fatalf("the first init = %+v", out)
