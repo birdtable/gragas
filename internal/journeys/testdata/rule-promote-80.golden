@@ -2,9 +2,9 @@ $ gragas rule promote go.errors.1 --decision wrap
 --- exit 6
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
-rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
-rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"trial","strength":"must"}
-history.jsonl adds: {"after":{"status":"trial"},"before":{"status":"proposed"},"command":"gragas rule promote go.errors.1 --decision wrap","decision":"wrap","entity":"rule:go.errors.1","format":3,"kind":"promote","number":3,"plan":"sha256:42a4611db070ba1ebbfb110c045521461eb6000271a6c9e8e36db1df2a1367d2","previous":"sha256:bd66eab31794be7d794e4421b61ce54f186d09bead784b32760f9e81c66fe495","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+core/go/rules/errors.jsonl before: {"id":"go.errors.1","origin":"authored","pairs":[{"number":1,"target":"source"}],"sources":[{"backs":"statement","ref":"go-blog"}],"statement":"Wrap errors.","status":"proposed","strength":"must","tags":["core","go"]}
+core/go/rules/errors.jsonl after:  {"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"trial","origin":"authored","tags":["core","go"],"sources":[{"ref":"go-blog","backs":"statement"}],"pairs":[{"number":1,"target":"source"}]}
+history.jsonl adds: {"after":{"status":"trial"},"before":{"status":"proposed"},"command":"gragas rule promote go.errors.1 --decision wrap","decision":"wrap","entity":"rule:go.errors.1","format":3,"kind":"promote","number":3,"plan":"sha256:89e856919b1efc736279c2e2f92dfc9bd22e3db54f6ff9c34c2c9afa9158cdb1","previous":"sha256:06f7edc2b104f7c9e9172d61c02aa6b735ff1feba7f722cc53d49284828ca05e","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   promote go.errors.1: nothing was written
     gragas rule promote go.errors.1 --decision wrap --apply

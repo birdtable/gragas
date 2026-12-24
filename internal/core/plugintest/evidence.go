@@ -372,6 +372,9 @@ type readbackRule struct {
 	// except is whether the manifest needs entry-except, and so says except
 	// in every entry.
 	except bool
+	// fromFile is whether the request hands the plugin a settings file among
+	// its preset inputs; diff's caller sets it.
+	fromFile bool
 }
 
 // readbackOf reads the declaration from the manifest; a manifest with none
@@ -546,7 +549,9 @@ func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req 
 			what = append(what, fmt.Sprintf("case %s: reading the preset back for %s failed: %v", name, t, err))
 			continue
 		}
-		red, lines := diff(name, t, want, got.Entries, trial[t], rb, len(req.Inputs) > 0)
+		asked := rb
+		asked.fromFile = len(req.Inputs) > 0
+		red, lines := diff(name, t, want, got.Entries, trial[t], asked)
 		what, said = append(what, red...), append(said, lines...)
 	}
 	return what, said
@@ -590,11 +595,11 @@ func severityNotPlaced(name string, t plugin.Target, got []plugin.Entry) []strin
 // whatever the declaration says. An entry bound off holds when it is read back
 // off or not at all, and is red when it is read back on, as audit judges it.
 //
-// fromFile is whether the request hands the plugin a settings file among its
+// rb.fromFile is whether the request hands the plugin a settings file among its
 // preset inputs. What that file says of a key is in the files written, so an
 // entry the request gives no options may read back with some: said, not red.
 // The golden response holds the written files byte for byte.
-func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.Entry, trial map[string]bool, rb readbackRule, fromFile bool) (red, said []string) {
+func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.Entry, trial map[string]bool, rb readbackRule) (red, said []string) {
 	sev := func(s *plugin.Severity) string {
 		if s == nil || !rb.severity {
 			return ""
@@ -622,7 +627,7 @@ func diff(name string, t plugin.Target, want []plugin.PresetEntry, got []plugin.
 		case !ok:
 			what = append(what, fmt.Sprintf("case %s: %s of %s is in the preset and not read back", name, w.Key, t))
 		case enc(g.Value) != enc(w.Value) || sev(g.Severity) != sev(w.Severity) ||
-			enc(g.Options) != enc(w.Options) && (enc(w.Options) != enc(nil) || !fromFile):
+			enc(g.Options) != enc(w.Options) && (enc(w.Options) != enc(nil) || !rb.fromFile):
 			what = append(what, fmt.Sprintf("case %s: %s of %s reads back with another value, options or severity", name, w.Key, t))
 		case enc(g.Options) != enc(w.Options):
 			said = append(said, fmt.Sprintf("case %s: %s of %s reads back with options the request does not give; a settings file is among its inputs: not compared", name, w.Key, t))

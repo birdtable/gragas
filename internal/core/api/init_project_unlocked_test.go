@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -195,7 +196,7 @@ func TestInitTakesNoPinAsUnlockedOverALockItCannotRead(t *testing.T) {
 		})
 		p := w.Ports()
 		p.Tree = wrap(p.Tree)
-		got, _, err := coreapi.UnlockedPin(t.Context(), p, root, coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}, "")
+		got, _, err := coreapi.UnlockedPin(t.Context(), p, root, coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}, "", "")
 		return got, err
 	}
 	asIs := func(tree port.Tree) port.Tree { return tree }
@@ -212,5 +213,63 @@ func TestInitTakesNoPinAsUnlockedOverALockItCannotRead(t *testing.T) {
 	pin, err := ask(t, moved, "", asIs)
 	if r, ok, rerr := coreapi.RefusalOf(err); pin != nil || !ok || rerr != nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), "hash-mismatch") {
 		t.Errorf("over a pin with another hash: %+v, %v, want a refusal by the hash", pin, err)
+	}
+}
+
+// TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage: a release holds the
+// source's own files, so a tag that states no fingerprint is what makes the
+// tree at the pin's hash the source, which init replaces. A tag as gragas
+// release writes it keeps the pin, and so does the hash typed by a person.
+// Risk: a source tag kept as a release, or a release's pin replaced.
+func TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		message string
+		folder  bool
+		typed   bool
+		built   bool
+		refused bool
+	}{
+		"a fingerprint line, no release's": {message: "the source\nfingerprint: " + porttest.TreeSum(sourceTree()) + "\n", refused: true},
+		"a versions folder":                {folder: true, built: true},
+		"a lightweight tag":                {},
+		"a message of a person's own":      {message: "the source at 0.8.0\n"},
+		"no fingerprint line":              {message: "release fixture-parent 0.8.0\n"},
+		"the hash typed":                   {typed: true, built: true},
+		"a release's message":              {message: "release", built: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, _, _ := projectInitWorldOf(t, placingRelease(t), "")
+			hash := porttest.TreeSum(placingRelease(t))
+			// a tag of its own: lightweight until a message is seeded
+			w.SeedRelease(bookFrom, "v0.8.0", placingRelease(t))
+			message := c.message
+			if message == "release" {
+				message = porttest.TagMessage("fixture-parent", "0.8.0", hash)
+			}
+			if message != "" {
+				w.SeedTag(bookFrom, "v0.8.0", strings.Repeat("ab", 20), message)
+			}
+			if c.folder {
+				w.SeedFolderRelease(bookFrom, "v0.8.0", placingRelease(t))
+			}
+			root := w.Seed("proj", map[string]string{".gragas/pin.json": handPin(hash)})
+			typed := ""
+			if c.typed {
+				typed = hash
+			}
+			pin, built, err := coreapi.UnlockedPin(t.Context(), w.Ports(), root,
+				coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}, "", typed)
+			if c.refused {
+				if r, ok, rerr := coreapi.RefusalOf(err); pin != nil || !ok || rerr != nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), string(release.TagMessageBad)) {
+					t.Errorf("= %+v, %v; want the tag's message refused", pin, err)
+				}
+				return
+			}
+			if err != nil || pin == nil || built != c.built {
+				t.Errorf("= %+v, built %v, %v; want built %v", pin, built, err, c.built)
+			}
+		})
 	}
 }

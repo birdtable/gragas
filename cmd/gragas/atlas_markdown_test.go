@@ -150,12 +150,15 @@ func matched(pattern, name string) bool {
 func markdownPages(t *testing.T) map[string]string {
 	t.Helper()
 	cfg, dir, run, _ := tablesProject(t)
-	old, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	old, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range old {
-		if err := os.Remove(f); err != nil {
+	for _, e := range old {
+		if e.Name() == ".git" {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
 			t.Fatal(err)
 		}
 	}

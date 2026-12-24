@@ -49,7 +49,7 @@ func TestAReleaseOfTableFilesIsRefusedUnlessItIsAsItWasHeld(t *testing.T) {
 		says          string
 	}{
 		"a table file changed":   {changed: "dimensions.jsonl", cause: release.FileChanged, says: "dimensions.jsonl changed after"},
-		"a table file gone":      {gone: "dimensions.jsonl", cause: release.FileMissing, says: "dimensions.jsonl"},
+		"a table file gone":      {gone: "dimensions.jsonl", cause: release.FileChanged, says: "dimensions.jsonl"},
 		"a table file put there": {unlisted: "tags.jsonl", cause: release.FileChanged, says: "tags.jsonl was put"},
 	} {
 		t.Run(name, func(t *testing.T) {

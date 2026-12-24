@@ -81,6 +81,7 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		{"the name .git", func(m *plugin.Tool) { m.Place[1] = ".git" }, placing, "/place/1", "git reads as its own"},
 		{"the name .git in capitals", func(m *plugin.Tool) { m.Place[1] = ".GIT" }, placing, "/place/1", "git reads as its own"},
 		{"the name .gitattributes", func(m *plugin.Tool) { m.Place[1] = ".gitattributes" }, placing, "/place/1", "git reads as its own"},
+		{"the config name git would read as its own", func(m *plugin.Tool) { m.Place[1] = ".gitleaks.toml" }, placing, "/place/1", "git reads as its own"},
 		{"a name past 128 bytes", func(m *plugin.Tool) { m.Place[1] = strings.Repeat("a", 129) }, placing, "/place/1", "at most 128 bytes"},
 		{"a name a folding disk holds as an earlier one", func(m *plugin.Tool) { m.Place[1] = "LINTEL.yaml" }, placing, "/place/1", "is place 0's name"},
 		{"a merge into a file that is not placed", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "project.yaml", File: "other.yaml"} }, placing, "/merge/file", "is not one of place"},

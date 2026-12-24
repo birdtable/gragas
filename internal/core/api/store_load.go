@@ -43,11 +43,12 @@ func storeLoad(p port.Ports) format.StoreLoad {
 	}
 }
 
-// StoreFill is what fills the derived tables on every load: the statements the
-// wiring makes the store with. The contract context declares the word table
-// and the link context says what text its words are read from.
+// StoreFill is what fills the derived tables on every load, and then drops the
+// tables that only read files in: the statements the wiring makes the store
+// with. The contract context declares the word table and the link context says
+// what text its words are read from.
 func StoreFill() []string {
-	return append(append(contract.FillRulebookFile(), contract.FillRuleLines()...), link.FillWords())
+	return slices.Concat(contract.FillRulebookFile(), contract.FillRuleLines(), []string{link.FillWords()}, contract.DropReadIn())
 }
 
 // loadChecks are the checks every load of a rulebook runs: every rule of the

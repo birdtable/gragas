@@ -43,9 +43,10 @@ func newBuiltSource(t *testing.T, env map[string]string) builtSource {
 }
 
 // declaring is the line of rulebook.json that declares the rulebook's own
-// version.
+// version, with no comma: a release writes the file with its keys in order,
+// and version is then the last.
 func declaring(version string) string {
-	return "\n  \"version\": \"" + version + "\","
+	return "\n  \"version\": \"" + version + "\""
 }
 
 // ownerPackage is a package file of the owner's own, outside the book.

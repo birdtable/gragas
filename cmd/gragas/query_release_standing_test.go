@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -37,7 +36,7 @@ func TestAPinnedReleasesStandingIsWhatStatusSays(t *testing.T) {
 	}
 	writeFiles(t, dir, map[string]string{"book/proof/grid.json": string(grid)})
 
-	project, in, copied := pinnedToARelease(t, dir, run, nil)
+	project, in := pinnedToARelease(t, dir, run, nil)
 
 	var status struct {
 		Standings []struct {
@@ -66,23 +65,25 @@ func TestAPinnedReleasesStandingIsWhatStatusSays(t *testing.T) {
 	if !slices.Contains(said, "go.a.1 enforced") || !slices.Equal(got, said) {
 		t.Errorf("the query says %q, status says %q", got, said)
 	}
-	// A release lists no history.jsonl: the rows are its bundle's history, the
-	// lines the rulebook held when it was built.
-	var history struct{ Rows [][]any }
+	// A release holds no history, so there is no row and the answer says why.
+	var history struct {
+		Rows       [][]any
+		NotChecked []string `json:"not_checked"`
+	}
 	if err := json.Unmarshal([]byte(in(project, "query", "SELECT number, who, plan FROM rule_history ORDER BY number", "--json")), &history); err != nil {
 		t.Fatal(err)
 	}
-	if built := len(strings.Split(strings.TrimSpace(copied["history.jsonl"]), "\n")); built == 0 || len(history.Rows) != built {
-		t.Errorf("rule_history has %d rows, the release was built from %d lines", len(history.Rows), built)
+	const unheld = "the history: not read, since the pinned release holds no bundle, which is where it is"
+	if len(history.Rows) != 0 || !slices.Equal(history.NotChecked, []string{unheld}) {
+		t.Errorf("rule_history has %d rows and says %q, want none and %q", len(history.Rows), history.NotChecked, unheld)
 	}
 }
 
-// pinnedToARelease is a project pinned to a release of dir's book, and the
-// files the release was built from. prepare, where it is not nil, runs in the
+// pinnedToARelease is a project pinned to a release of dir's book. prepare, where it is not nil, runs in the
 // rulebook's own repository before the release.
 func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...string) (int, string),
 	prepare func(source string, in func(folder string, args ...string) string),
-) (string, func(folder string, args ...string) string, map[string]string) {
+) (string, func(folder string, args ...string) string) {
 	t.Helper()
 	// The rulebook is released from a repository of its own.
 	source := t.TempDir()
@@ -121,14 +122,7 @@ func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...
 	if err != nil || len(written) != 1 {
 		t.Fatalf("release wrote %v, %v, want one folder", written, err)
 	}
-	// A release of this engine holds its bundle alone: the tables are laid
-	// beside it before the tag, as a release that holds both forms has them.
 	folder := filepath.Join(out, written[0].Name())
-	for name, data := range copied {
-		if filepath.Ext(name) == ".jsonl" {
-			writeFiles(t, folder, map[string]string{name: data})
-		}
-	}
 	in(source, "release", "tag", folder, "--apply")
 
 	project := t.TempDir()
@@ -138,5 +132,5 @@ func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...
 	in(project, "init", "--kind", "project", "--rulebook", "my-rules", "--from", filepath.ToSlash(source),
 		"--version", written[0].Name(), "--parts", "go", "--apply")
 
-	return project, in, copied
+	return project, in
 }

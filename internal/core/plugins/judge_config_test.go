@@ -17,7 +17,7 @@ func TestTheConfigNamesPlainFiles(t *testing.T) {
 		m.Config = &c
 		return m
 	}
-	if err := plugins.Judge(with(plugin.ToolConfig{Files: []string{".lint.yml"}, Beside: []string{"lint.toml"}})); err != nil {
+	if err := plugins.Judge(with(plugin.ToolConfig{Files: []string{".lint.yml", ".gitleaks.toml"}, Beside: []string{"lint.toml"}})); err != nil {
 		t.Fatalf("a plain config is refused: %v", err)
 	}
 	for _, c := range []struct {
@@ -28,6 +28,13 @@ func TestTheConfigNamesPlainFiles(t *testing.T) {
 		{"the folder above", "/config/beside/0", plugin.ToolConfig{Files: []string{"a"}, Beside: []string{".."}}},
 		{"git's", "/config/files/0", plugin.ToolConfig{Files: []string{".GIT"}}},
 		{"gragas's", "/config/files/0", plugin.ToolConfig{Files: []string{".gragas"}}},
+		{".gitleaks.toml.x", "/config/files/0", plugin.ToolConfig{Files: []string{".gitleaks.toml.x"}}},
+		{".GITLEAKS.TOML", "/config/files/0", plugin.ToolConfig{Files: []string{".GITLEAKS.TOML"}}},
+		{".gitconfig", "/config/files/0", plugin.ToolConfig{Files: []string{".gitconfig"}}},
+		{".gitattributes", "/config/files/0", plugin.ToolConfig{Files: []string{".gitattributes"}}},
+		{".gitmodules", "/config/files/0", plugin.ToolConfig{Files: []string{".gitmodules"}}},
+		{".GITMODULES", "/config/files/0", plugin.ToolConfig{Files: []string{".GITMODULES"}}},
+		{".git", "/config/files/0", plugin.ToolConfig{Files: []string{".git"}}},
 		{"twice", "/config/beside/0", plugin.ToolConfig{Files: []string{"a"}, Beside: []string{"A"}}},
 		{"a rule file's name", "/config/rule_files/as", plugin.ToolConfig{Files: []string{"a"}, RuleFiles: &plugin.ConfigRules{Dirs: "d", Ext: []string{".yml"}, As: "../x"}}},
 		{"a set's word", "/config/sets/of/1/word", plugin.ToolConfig{Files: []string{"a"}, Sets: &plugin.ConfigSets{Of: []plugin.ConfigWord{{Word: "all"}, {Word: "all"}}}}},

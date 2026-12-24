@@ -1,0 +1,14 @@
+$ gragas release --releases <repo>/out --checkers <repo>/checkers --apply
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+refused
+  entry:golangci-lint config: wrapcheck: a settled conflict: golangci-lint
+  config: wrapcheck is set differently by go.errors.1 and go.layout.2 (value,
+  options), and the bundle of release 1.2.0 does not say which of them ships;
+  give the rules the same value and options, or retire one binding
+
+  refused    the release is refused
+    gragas check
+--- stderr

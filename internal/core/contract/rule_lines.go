@@ -2,10 +2,26 @@ package contract
 
 import "github.com/birdtable/go-sql/ddl"
 
-// LineTables are the tables a load reads lines into and publishes nothing
-// from. Every load of a rulebook declares them beside Tables.
+// LineTables are the tables every load of a rulebook declares beside Tables:
+// those a file is only read in by, and checkers.
 func LineTables() []ddl.Table {
-	return []ddl.Table{RuleLines(), RulebookFile(), GuideFiles(), Checkers()}
+	return append(readInTables(), Checkers())
+}
+
+// readInTables hold files as they are written. A load fills the published
+// tables from them, and nothing queries them.
+func readInTables() []ddl.Table {
+	return []ddl.Table{RuleLines(), RulebookFile(), GuideFiles()}
+}
+
+// DropReadIn is the statements that take those tables out of a loaded store,
+// once the fills and the checks are through.
+func DropReadIn() []string {
+	var out []string
+	for _, t := range readInTables() {
+		out = append(out, "DROP TABLE "+t.Name)
+	}
+	return out
 }
 
 // RuleLines is the table a rule file is read into, one row a line:

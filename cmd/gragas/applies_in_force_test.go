@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -65,10 +66,6 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 		writeIn(t, made, name, string(was)+rows+"\n")
 	}
 
-	entries, err := os.ReadDir(made)
-	if err != nil {
-		t.Fatal(err)
-	}
 	dir := t.TempDir()
 	files := map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
@@ -77,18 +74,40 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 		"Taskfile.yml":          "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n",
 		"main.go":               "package main\n",
 	}
+	// the book is what the store loads: each table's file, rulebook.json as
+	// one row and the rule files' lines as one file; the history is no table
+	// of the views
 	var book []model.StoreFile
-	for _, e := range entries {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".jsonl" {
-			continue
+	var lines []byte
+	err := fs.WalkDir(os.DirFS(made), ".", func(name string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir() && d.Name() == ".git":
+			return fs.SkipDir
+		case d.IsDir():
+			return nil
 		}
-		body := readIn(t, made, e.Name())
-		files["book/"+e.Name()] = body
-		// the history is a file of the rulebook and no table of the views
-		if e.Name() != "history.jsonl" {
-			book = append(book, model.StoreFile{Name: e.Name(), Data: []byte(body)})
+		b, err := os.ReadFile(filepath.Join(made, filepath.FromSlash(name)))
+		if err != nil {
+			return err
 		}
+		files["book/"+name] = string(b)
+		switch {
+		case name == "rulebook.json":
+			row := strings.ReplaceAll(strings.TrimSpace(string(b)), "\n", " ")
+			book = append(book, model.StoreFile{Name: "rulebook_file.jsonl", Data: []byte(row + "\n")})
+		case path.Base(path.Dir(name)) == "rules":
+			lines = append(lines, b...)
+		case path.Ext(name) == ".jsonl" && name != "history.jsonl":
+			book = append(book, model.StoreFile{Name: name, Data: b})
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
+	book = append(book, model.StoreFile{Name: "rule_lines.jsonl", Data: lines})
 	writeFiles(t, dir, files)
 
 	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})

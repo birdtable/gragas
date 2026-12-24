@@ -107,11 +107,14 @@ func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
 	files[layout] = releasableBook(t)[layout]
 	files[decisions] = strings.Replace(files[decisions], last, strings.Replace(last, `"cited_bindings":[]`, `"cited_bindings":["go.errors.1 golangci-lint wrapcheck"]`, 1), 1)
 	put(t, book, files)
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		t.Fatal(err)
+	checkers := filepath.Join(dir, "checkers")
+	for _, folder := range []string{out, checkers} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
-	refused := []string{"release", "--releases", out, "--checkers", filepath.Join(dir, "checkers"), "--apply"}
+	refused := []string{"release", "--releases", out, "--checkers", checkers, "--apply"}
 	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, refused...)
 	uitest.Golden(t, "release-refused-80", releaseShown(refused, r, dir))
 	// the list wraps, so the words are held without their line breaks

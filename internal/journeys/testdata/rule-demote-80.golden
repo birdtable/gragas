@@ -2,9 +2,9 @@ $ gragas rule demote go.errors.1 --reason superseded
 --- exit 6
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
-rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"trial","strength":"must"}
-rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
-history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"trial"},"command":"gragas rule demote go.errors.1 --reason superseded","entity":"rule:go.errors.1","format":3,"kind":"demote","number":4,"plan":"sha256:c9e121e54cb7996e0bd169e8a64e7ce77cef36b7b4c84af6f6c1cf14edd6ff3f","previous":"sha256:08179ad480a8887ce824ef7595cb8b6ac9f6991859693e29221dad906b0d46c7","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+core/go/rules/errors.jsonl before: {"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"trial","origin":"authored","tags":["core","go"],"sources":[{"ref":"go-blog","backs":"statement"}],"pairs":[{"number":1,"target":"source"}]}
+core/go/rules/errors.jsonl after:  {"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"],"sources":[{"ref":"go-blog","backs":"statement"}],"pairs":[{"number":1,"target":"source"}]}
+history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"trial"},"command":"gragas rule demote go.errors.1 --reason superseded","entity":"rule:go.errors.1","format":3,"kind":"demote","number":4,"plan":"sha256:24a07ae58b0d35847f4e57dc5609f5cd00a01886618719c3417abc247554ac0d","previous":"sha256:179e41fdc95ac12b6dda34c6b91ca6b24ac3f7310bf062d6c1846cddeffd995f","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   demote go.errors.1: nothing was written
     gragas rule demote go.errors.1 --reason superseded --apply

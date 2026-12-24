@@ -122,7 +122,7 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 // TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit: a project
 // whose pin was written by hand names a tag that holds the rulebook's source
 // and no bundle, with the content hash of that tree, and has no lock. upgrade
-// says in one line that the pinned release holds no bundle and that gragas
+// says in one line that the pinned release was not made with gragas release and that gragas
 // init sets the project up. That line, typed as it is, shows the pin it
 // replaces and writes nothing; with --apply it leaves the pin and the lock at
 // the built release. A pin with another hash is refused and stays, and a
@@ -146,11 +146,11 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 
 	dir := pinnedAt(tree)
 	before := filesBelow(t, dir)
-	ends(t, "init with no built release", run(t, dir, env, "init", "--apply"), 4, "not ready", "holds no bundle", "--version")
+	ends(t, "init with no built release", run(t, dir, env, "init", "--apply"), 4, "not ready", "was not made with gragas release", "--version")
 	built := source.release(t, "")
 	ends(t, "init on another rulebook", run(t, dir, env, "init", "--rulebook", "elsewhere", "--apply"), 5, "refused", "is a switch")
 	ends(t, "init of a rulebook in a project", run(t, dir, env, "init", "--kind", "rulebook"), 4, "already pinned")
-	ends(t, "upgrade from a source tag", run(t, dir, env, "upgrade"), 4, "not ready", "1.1.0", "holds no bundle", "gragas init")
+	ends(t, "upgrade from a source tag", run(t, dir, env, "upgrade"), 4, "not ready", "1.1.0", "was not made with gragas release", "gragas init")
 	ends(t, "init over a pin of a source tag", run(t, dir, env, "init"), 6, "the pin it replaces: "+built.name+" 1.1.0", built.version, "nothing was changed")
 	if now := filesBelow(t, dir); !maps.Equal(now, before) {
 		t.Fatal("a plan changed the project's files")
