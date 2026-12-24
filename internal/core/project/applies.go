@@ -21,6 +21,9 @@ const (
 	// Exempt is a rule in scope that one of its exemptions lifts: it is not
 	// judged there, and the check counts it exempt.
 	Exempt
+	// Undecided is a rule whose answer turns on the kind, in a folder that
+	// declares none: it is never counted as held.
+	Undecided
 )
 
 // Applied is a rule's verdict in a folder and, when it is Exempt, the
@@ -41,12 +44,12 @@ type Glob func(glob, dir string) bool
 //   - the rule's part, the first word of its id, is one of the scope's parts;
 //   - each field its scope gives holds, and one it leaves out holds: parts
 //     when one of them is the scope's, kinds when one of them is a kind the
-//     scope declares, paths when one of them matches dir. A scope that
-//     declares no kind narrows nothing by kind;
+//     scope declares, paths when one of them matches dir;
 //   - then the first exemption whose given fields all hold lifts it: kinds
 //     when the scope declares one of them, paths when one matches dir. An
-//     exemption that gives neither lifts nothing, and a scope that declares
-//     no kind is lifted by no kind.
+//     exemption that gives neither lifts nothing;
+//   - a rule that nothing else puts out or lifts, and whose scope or an
+//     exemption names a kind, is Undecided where the scope declares none.
 //
 // A path is matched against the folder, since a config is judged for a
 // folder, never per file.
@@ -66,6 +69,7 @@ func (s Scope) Applies(r model.Rule, dir string, match Glob) Applied {
 			return Applied{}
 		}
 	}
+	undecided := len(s.Kinds) == 0 && r.Scope != nil && len(r.Scope.Kinds) > 0
 	for _, e := range r.Exemptions {
 		if len(e.Kinds) == 0 && len(e.Paths) == 0 {
 			continue
@@ -74,6 +78,12 @@ func (s Scope) Applies(r model.Rule, dir string, match Glob) Applied {
 		if (len(e.Kinds) == 0 || kind != "") && (len(e.Paths) == 0 || glob != "") {
 			return Applied{Verdict: Exempt, By: e, Kind: kind, Path: glob}
 		}
+		if len(s.Kinds) == 0 && len(e.Kinds) > 0 && (len(e.Paths) == 0 || glob != "") {
+			undecided = true
+		}
+	}
+	if undecided {
+		return Applied{Verdict: Undecided}
 	}
 	return Applied{Verdict: InScope}
 }

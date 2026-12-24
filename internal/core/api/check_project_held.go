@@ -105,7 +105,7 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 	// A plugin that does not open names no tool here, and check says why.
 	var by pluginTools
 	by.book, by.show = book, func(s string) string { return s }
-	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units, l.Pin.Kinds()).all, sourcesOf(ask.Readers.Rows))
+	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units).all, sourcesOf(ask.Readers.Rows))
 	rows, _ := ownCheckRows(ask.Readers.Words.read, p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, plugged...), names)
 	if unread != nil {
 		for i := range rows {

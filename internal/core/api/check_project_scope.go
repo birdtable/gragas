@@ -20,41 +20,42 @@ type scoped struct {
 	all    []audit.Binding
 	inUnit [][]audit.Binding
 	exempt []string
-	// unnarrowed counts the rules scoped or exempted by kind that a pin with
-	// no kinds left as they are.
-	unnarrowed int
-	read       *heldInputs
+	// undecided are, for each unit, the rules whose answer turns on a kind the
+	// unit does not declare: none of them is judged there.
+	undecided [][]string
+	read      *heldInputs
 }
 
 // scopeBook holds each active and trial rule with a config binding below the review rung to
 // each unit (project.Scope.Applies).
-func scopeBook(b model.Book, units []unit, pinKinds []string) scoped {
-	out := scoped{inUnit: make([][]audit.Binding, len(units))}
+func scopeBook(b model.Book, units []unit) scoped {
+	out := scoped{inUnit: make([][]audit.Binding, len(units)), undecided: make([][]string, len(units))}
 	for _, r := range b.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
 		bs := configBindings(r)
-		if len(bs) == 0 {
-			continue
-		}
 		in := false
 		for i, u := range units {
 			a := u.scope.Applies(r, u.dir, folderGlob)
+			if a.Verdict == project.Undecided {
+				out.undecided[i] = append(out.undecided[i], string(r.ID))
+				continue
+			}
+			if len(bs) == 0 {
+				continue
+			}
 			switch a.Verdict {
 			case project.InScope:
 				in = true
 				out.inUnit[i] = append(out.inUnit[i], bs...)
 			case project.Exempt:
 				out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
-			case project.OutOfScope:
+			case project.OutOfScope, project.Undecided:
 			}
 		}
 		if in {
 			out.all = append(out.all, bs...)
-			if len(pinKinds) == 0 && byKind(r) {
-				out.unnarrowed++
-			}
 		}
 	}
 	return out
@@ -91,7 +92,7 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 		switch units[at].scope.Applies(r, units[at].dir, folderGlob).Verdict {
 		case project.Exempt:
 			return audit.UnitLifted
-		case project.OutOfScope:
+		case project.OutOfScope, project.Undecided:
 			return audit.UnitOutside
 		case project.InScope:
 		}
@@ -142,14 +143,6 @@ func ownerPlace(o *model.BindingOwner) string {
 		return ""
 	}
 	return o.Filled().Place
-}
-
-// byKind is whether r's scope or one of its exemptions names a kind.
-func byKind(r model.Rule) bool {
-	if r.Scope != nil && len(r.Scope.Kinds) > 0 {
-		return true
-	}
-	return slices.ContainsFunc(r.Exemptions, func(e model.Exemption) bool { return len(e.Kinds) > 0 })
 }
 
 // exemptLine is the line of the Exempt block for a rule an exemption lifts in
