@@ -301,6 +301,8 @@ func installLegProblems(leg string) []string {
 		// The release's preset holds the rule, the project holds the placed file, and a
 		// failed judgement ends the leg.
 		`grep -qw govet "$preset" || fail`, `[ "$held" -eq 1 ] || bad`, `[ "$red" -eq 0 ] || exit 1`,
+		// The project is committed and its base ref named, or CI finds no merge base.
+		`git commit -q -m 'the project'`, `export GRAGAS_BASE_REF=main`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -469,6 +471,8 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a preset without the rule":        {plant(leg, `grep -qw govet "$preset" || fail`, `true`), "lacks grep -qw"},
 		"no placed file looked for":        {plant(leg, `[ "$held" -eq 1 ] || bad`, `true`), "lacks [ \"$held\""},
 		"a red judgement that passes":      {plant(leg, `[ "$red" -eq 0 ] || exit 1`, `true`), "lacks [ \"$red\""},
+		"a project not committed":          {plant(leg, `git commit -q -m 'the project'`, `true`), "lacks git commit"},
+		"no base ref named":                {plant(leg, `export GRAGAS_BASE_REF=main`, `true`), "lacks export GRAGAS_BASE_REF"},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {

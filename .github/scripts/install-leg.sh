@@ -146,7 +146,7 @@ gragas version
 # project's root.
 project="$work/project"
 mkdir "$project"
-git init -q "$project"
+git init -q -b main "$project"
 # The rulebook the project follows, released below by the installed gragas: init's skeleton, and
 # one active rule bound to golangci-lint's govet.
 book="$work/book"
@@ -272,6 +272,13 @@ gragas init --kind project --rulebook example --from "$work/book.git" --version 
 gragas plugin add "$bundle" --apply
 approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
 [ "$approved" -eq 1 ] || fail "the project's golangci-lint does not read as approved"
+# On a runner, where CI is set, a project with no merge base is a finding. The project is committed
+# on main and main is named as the base, so the merge base is HEAD, which is no finding.
+git config user.name 'install leg'
+git config user.email 'install-leg@example.test'
+git add -A
+git commit -q -m 'the project'
+export GRAGAS_BASE_REF=main
 
 # gragas check, run in the project with no -C: check's -C names a repository holding rulebook/ and
 # takes the old rulebook check. Below the pin, a bare check is the project's.
