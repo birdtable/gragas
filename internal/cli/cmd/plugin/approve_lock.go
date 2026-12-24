@@ -14,12 +14,13 @@ import (
 
 // runApproveLock is gragas plugin approve --from-lock: the plan of approving
 // every plugin the lock names, and under --apply the approval of them all.
-func runApproveLock(c *cobra.Command, s kit.Session) int {
+// digest is the one digest over them all that the person gave.
+func runApproveLock(c *cobra.Command, s kit.Session, digest model.Digest) int {
 	shown, err := s.PluginLockApprovals(c.Context())
 	if err != nil {
 		return approveEnding(s, "--from-lock", err)
 	}
-	if len(shown) == 0 {
+	if len(shown) == 0 && digest == "" {
 		if s.JSON() {
 			s.Document(shown)
 		}
@@ -28,21 +29,25 @@ func runApproveLock(c *cobra.Command, s kit.Session) int {
 	if !s.Applying() {
 		return planLock(s, shown)
 	}
-	return applyLock(c, s)
+	return applyLock(c, s, digest)
 }
 
-// planLock is the dry run: each locked plugin's screen, ending on the apply line.
+// planLock is the dry run: each locked plugin's screen, ending on the apply
+// line, which holds the one digest over the plugins shown.
 func planLock(s kit.Session, shown []model.PluginApproval) int {
 	const plan = "gragas plugin approve --from-lock"
-	const line = plan + " --apply"
+	line := plan
+	// a digest the run withheld is read on the screen, so the line is the plan's
+	if !slices.ContainsFunc(shown, func(a model.PluginApproval) bool { return a.Digest == "" }) {
+		rows, err := coreapi.LockRows(shown)
+		if err != nil {
+			return approveEnding(s, "--from-lock", err)
+		}
+		line += " --digest " + string(rows) + " --apply"
+	}
 	if s.JSON() {
 		s.Document(shown)
-		next := line
-		if slices.ContainsFunc(shown, func(a model.PluginApproval) bool { return a.Digest == "" }) {
-			// the run withheld it: the screen is where the digests are read
-			next = plan
-		}
-		return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: next})
+		return s.End(kit.Ending{Word: model.Done, What: "nothing was recorded yet", Next: line})
 	}
 	pending := 0
 	var lead []model.Block
@@ -60,9 +65,9 @@ func planLock(s kit.Session, shown []model.PluginApproval) int {
 	return s.End(kit.Ending{Word: model.Done, What: what, Next: next, Lead: append(lead, model.DryRunFooter{Flag: "--apply"})})
 }
 
-// applyLock approves the lock, naming each digest trusted.
-func applyLock(c *cobra.Command, s kit.Session) int {
-	got, err := s.PluginLockApprove(c.Context())
+// applyLock approves the lock for the digest given, naming each digest trusted.
+func applyLock(c *cobra.Command, s kit.Session, digest model.Digest) int {
+	got, err := s.PluginLockApprove(c.Context(), digest)
 	if err != nil {
 		if len(got) == 0 || coreapi.PluginRefused(err) {
 			return approveEnding(s, "--from-lock", err)

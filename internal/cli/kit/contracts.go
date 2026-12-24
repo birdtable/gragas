@@ -70,9 +70,10 @@ type Plugins interface {
 	// no list.
 	PluginLockApprovals(ctx context.Context) ([]model.PluginApproval, error)
 	// PluginLockApprove records the approval of each plugin the lock names, for
-	// the digest its bundle has, only when every bundle is the lock's: one that
-	// is not approves nothing.
-	PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error)
+	// the digest its bundle has, only when every bundle is the lock's and d is
+	// the one digest over them all: another approves nothing
+	// (coreapi.ErrRowsDigest).
+	PluginLockApprove(ctx context.Context, d model.Digest) ([]model.PluginApproval, error)
 	// PluginRecord plans the recording of the plugin in the author's folder dir and,
 	// under --apply, runs the real tool and files the recording and the case in
 	// it. It never asks: --apply says yes.

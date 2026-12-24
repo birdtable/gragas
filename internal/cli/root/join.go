@@ -539,7 +539,7 @@ func (k kitSession) PluginLockApprovals(ctx context.Context) ([]model.PluginAppr
 
 // PluginLockApprove records the approval of every locked plugin, or of none. It
 // waits for the state folder's lock as PluginApprove does.
-func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error) {
+func (k kitSession) PluginLockApprove(ctx context.Context, d model.Digest) ([]model.PluginApproval, error) {
 	if k.s.json {
 		if err := k.lockUnshown(ctx); err != nil {
 			return nil, err
@@ -551,7 +551,7 @@ func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApprov
 				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
 			})
 		}
-		return coreapi.PluginLockApprove(ctx, p, r)
+		return coreapi.PluginLockApprove(ctx, p, r, d)
 	})
 }
 

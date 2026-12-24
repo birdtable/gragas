@@ -250,10 +250,10 @@ func grantOf(p modelplugin.Program) model.PluginGrant {
 
 // PluginRefused is whether err is a refusal of the person's request, with
 // nothing recorded and nothing wrong with the machine: a plugin that is not
-// meant, a digest that is not the bundle's, or a bundle the judge refuses. Any
+// meant, a digest that is not the bundle's or the lock's, or a bundle the judge refuses. Any
 // other error is a failure: a record or a bundle that could not be read.
 func PluginRefused(err error) bool {
-	for _, target := range []error{ErrNoSuchPlugin, ErrManyVersions, ErrDigestGiven, port.ErrDigest, port.ErrManifest, port.ErrModule, port.ErrContract, port.ErrFeature} {
+	for _, target := range []error{ErrNoSuchPlugin, ErrManyVersions, ErrDigestGiven, ErrRowsDigest, port.ErrDigest, port.ErrManifest, port.ErrModule, port.ErrContract, port.ErrFeature} {
 		if errors.Is(err, target) {
 			return true
 		}

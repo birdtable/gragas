@@ -2,10 +2,18 @@ package coreapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
+
+// ErrRowsDigest is a digest given for the plugins of a lock that is not theirs,
+// or none given: the approval is of the rows shown, and these are others.
+var ErrRowsDigest = errors.New("the digest given is not that of the lock's plugins")
 
 // ShowLock is what approving every plugin the lock of root names covers, one
 // answer for each, in the lock's order. Every bundle is judged: the first that
@@ -28,14 +36,36 @@ func ShowLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree,
 	return out, nil
 }
 
+// LockRows is the one digest over the plugins shown, which a yes to all of them
+// is given for. The rows are those that were judged and shown, never a second
+// read of the lock. One that stands twice is refused (ErrRowsDigest).
+func LockRows(shown []model.PluginApproval) (model.Digest, error) {
+	rows := make([]model.LockPlugin, 0, len(shown))
+	seen := map[string]bool{}
+	for _, a := range shown {
+		ref := a.Name + "@" + a.Version
+		if seen[ref] {
+			return "", fmt.Errorf("%w: the lock names %s twice", ErrRowsDigest, ref)
+		}
+		seen[ref] = true
+		rows = append(rows, model.LockPlugin{Name: a.Name, Version: a.Version, Digest: string(a.Digest)})
+	}
+	return pluginbundle.RowsDigest(rows)
+}
+
 // ApproveLock records the approval of every plugin the lock of root names,
 // each for the digest its bundle has on disk, which ShowLock has judged to be
-// the lock's. All are judged before one is recorded, so a lock with one bundle
-// that differs from it, or one that is refused, approves nothing. It answers
-// what ShowLock does, with Recorded and Approved true.
-func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root) ([]model.PluginApproval, error) {
+// the lock's, when want is the one digest over them (LockRows). All are judged
+// before one is recorded, so a lock with one bundle that differs from it, or
+// one that is refused, approves nothing, and neither does another digest or
+// none (ErrRowsDigest). It answers what ShowLock does, with Recorded and
+// Approved true.
+func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root, want model.Digest) ([]model.PluginApproval, error) {
 	shown, err := ShowLock(ctx, b, t, tree, root)
 	if err != nil {
+		return nil, err
+	}
+	if err := heldToRows(shown, want); err != nil {
 		return nil, err
 	}
 	for i, a := range shown {
@@ -48,12 +78,45 @@ func ApproveLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tr
 	return shown, nil
 }
 
+// heldToRows refuses a want that is not the digest over the plugins shown. It
+// names those this machine has not approved, whose rows are new to it, and not
+// the digest that would be right: that one is read where they are shown.
+func heldToRows(shown []model.PluginApproval, want model.Digest) error {
+	if len(shown) == 0 {
+		if want == "" {
+			return nil
+		}
+		return fmt.Errorf("%w: the lock names no plugin, or there is no lock", ErrRowsDigest)
+	}
+	is, err := LockRows(shown)
+	if err != nil {
+		return err
+	}
+	if want == is {
+		return nil
+	}
+	given := "another was given"
+	if want == "" {
+		given = "none was given"
+	}
+	var unapproved []string
+	for _, a := range shown {
+		if !a.Approved {
+			unapproved = append(unapproved, a.Name+"@"+a.Version)
+		}
+	}
+	if len(unapproved) > 0 {
+		given += "; not approved on this machine: " + strings.Join(unapproved, ", ")
+	}
+	return fmt.Errorf("%w: %s; the plan of init or upgrade gives the line with the digest, and so does the plan of this approval", ErrRowsDigest, given)
+}
+
 // PluginLockApprovals is ShowLock over the ports the run was handed.
 func PluginLockApprovals(ctx context.Context, p port.Ports, root model.Root) ([]model.PluginApproval, error) {
 	return ShowLock(ctx, p.Bundles, p.Trust, p.Tree, root)
 }
 
 // PluginLockApprove is ApproveLock over the ports the run was handed.
-func PluginLockApprove(ctx context.Context, p port.Ports, root model.Root) ([]model.PluginApproval, error) {
-	return ApproveLock(ctx, p.Bundles, p.Trust, p.Tree, root)
+func PluginLockApprove(ctx context.Context, p port.Ports, root model.Root, want model.Digest) ([]model.PluginApproval, error) {
+	return ApproveLock(ctx, p.Bundles, p.Trust, p.Tree, root, want)
 }

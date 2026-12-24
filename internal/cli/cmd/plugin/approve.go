@@ -47,20 +47,23 @@ in more than one version takes name@version.
 --from-lock takes the place of the name: it approves every plugin the lock
 names, each for the digest its bundle has, which is the lock's. A bundle that
 differs from the lock, or whose manifest is refused, approves nothing. With no
-lock it says so and records nothing. With --apply every approved plugin's line
-(and its --json entry) names the bundle digest that was trusted.
+lock it says so and records nothing. --digest is then the one digest over the
+name, version and bundle digest of each of them: without --apply the run ends
+on the line that holds it, and with --apply another digest, or none, approves
+nothing. With --apply every approved plugin's line (and its --json entry) names
+the bundle digest that was trusted.
 
   gragas plugin approve alpha
   gragas plugin approve alpha@1.0.0 --digest sha256:<digest> --apply
-  gragas plugin approve --from-lock --apply`,
+  gragas plugin approve --from-lock --digest sha256:<digest> --apply`,
 		Args:        cobra.MaximumNArgs(1),
 		Annotations: map[string]string{kit.Writes: "with --apply"},
 		RunE: func(c *cobra.Command, args []string) error {
 			if fromLock {
-				if len(args) != 0 || digest != "" {
-					return s.Exit(s.End(kit.Ending{Word: model.Refused, What: "--from-lock takes no name and no --digest: it approves the lock's own digests", Next: "gragas plugin approve --from-lock"}))
+				if len(args) != 0 {
+					return s.Exit(s.End(kit.Ending{Word: model.Refused, What: "--from-lock takes no name: it approves every plugin the lock names", Next: "gragas plugin approve --from-lock"}))
 				}
-				return s.Exit(runApproveLock(c, s))
+				return s.Exit(runApproveLock(c, s, model.Digest(digest)))
 			}
 			if len(args) != 1 {
 				return s.Exit(s.End(kit.Ending{Word: model.Refused, What: "name the plugin to approve, or give --from-lock", Next: "gragas plugin list"}))
@@ -69,7 +72,7 @@ lock it says so and records nothing. With --apply every approved plugin's line
 		},
 	}
 	c.Flags().BoolVar(&fromLock, "from-lock", false, "Approve every plugin the lock names")
-	c.Flags().StringVar(&digest, "digest", "", "The digest of the bundle shown, which --apply records")
+	c.Flags().StringVar(&digest, "digest", "", "The digest of the bundle shown, or with --from-lock of all the plugins shown, which --apply records")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
 }
@@ -125,7 +128,7 @@ func nextOf(shown model.PluginApproval, line string) string {
 func approveEnding(s kit.Session, ref string, err error) int {
 	if coreapi.PluginRefused(err) {
 		next := "gragas plugin list"
-		if errors.Is(err, coreapi.ErrDigestGiven) {
+		if errors.Is(err, coreapi.ErrDigestGiven) || errors.Is(err, coreapi.ErrRowsDigest) {
 			next = "gragas plugin approve " + ref
 		}
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error(), Next: next})
