@@ -13,7 +13,7 @@ import (
 // The queries that answer who the rulebook is, each in the order its rows are
 // read.
 const (
-	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, agents_max_file_bytes, checker_second_reviewer, decision_required FROM rulebook`
+	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, agents_max_file_bytes, checker_second_reviewer, decision_required, presets_in_tree FROM rulebook`
 	ownersQuery         = `SELECT owner_id, checker_publishers FROM rulebook_owners ORDER BY owner_id`
 	extendsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_extends ORDER BY other_rulebook`
 	importsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_imports ORDER BY other_rulebook`
@@ -32,7 +32,16 @@ const (
 func rulebookColumns() (text, numbers, flags []string) {
 	return []string{"kind", "name", "version", "language", "min_engine", "docs_url", "explorer_url", "docs_profile", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
 		[]string{"statement_words", "reasoning_words", "trial_releases", "review_days", "agents_max_file_bytes"},
-		[]string{"checker_second_reviewer", "decision_required"}
+		[]string{"checker_second_reviewer", "decision_required", "presets_in_tree"}
+}
+
+// saidFlag is the flag of that name, nil where its cell was left out.
+func saidFlag(flags map[string]bool, name string) *bool {
+	v, ok := flags[name]
+	if !ok {
+		return nil
+	}
+	return &v
 }
 
 // rulebookNullable are the text columns of the rulebook table that may be NULL,
@@ -93,6 +102,10 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 			ok = ok || c == nil && name == "agents_max_file_bytes"
 			number[name] = int(v)
 		default:
+			// left out, the key stays left out
+			if c == nil && name == "presets_in_tree" {
+				continue
+			}
 			flag[name], ok = c.(bool)
 		}
 		if !ok {
@@ -113,7 +126,8 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 			CheckerSecondReviewer: flag["checker_second_reviewer"], DecisionRequired: flag["decision_required"],
 			TrialReleases: number["trial_releases"], ReviewDays: number["review_days"],
 		},
-		Tested: &model.Tested{MinEngine: text["min_engine"]},
+		Tested:        &model.Tested{MinEngine: text["min_engine"]},
+		PresetsInTree: saidFlag(flag, "presets_in_tree"),
 	}
 	if n := number["agents_max_file_bytes"]; n != 0 {
 		id.Settings = &model.AuthoredSettings{AgentsMaxFileBytes: n}

@@ -195,9 +195,13 @@ func notReady(s kit.Session, err error) int {
 
 // said is the sentence beside the closing word.
 func said(r model.RulebookCheck) string {
+	presets := model.Plural(r.Presets, "preset file") + " compared"
+	if r.NoPresetsKept {
+		presets = "this rulebook keeps no generated preset"
+	}
 	return fmt.Sprintf("%s, %s, %s against %s, %s, %s", model.Plural(len(r.Validation.Findings), "finding"),
 		model.Plural(len(r.Proof), "proof finding"), model.Plural(len(r.Gate), "gate finding"), r.BaseRef, model.Plural(r.Releases, "release tag"),
-		model.Plural(r.Presets, "preset file")+" compared")
+		presets)
 }
 
 // gateTable is findings of the gate as rows: kind, entity, and the message

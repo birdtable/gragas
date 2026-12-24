@@ -31,6 +31,8 @@ type TagAsk struct {
 	// Say hides what the names list holds in a refusal before its words are
 	// cut; nil hides logins alone. The plan does not go through it.
 	Say func(word string) string
+	// NamesFile is the names list the tag may hold no name of, "" for none.
+	NamesFile string
 }
 
 // TagPlan is a release folder read for its tag: the repository, the
@@ -47,7 +49,9 @@ type TagPlan struct {
 	// Message is release.WriteTagMessage's text of the three above.
 	Message string
 	// Files is how many files the folder holds, each in the tag's tree.
-	Files  int
+	Files int
+	// Names is what the names list was asked of, "" where none is set.
+	Names  string
 	Root   model.Root
 	Folder string
 	// Named is the folder as an answer names it: Folder, or for one typed as an
@@ -63,7 +67,8 @@ const tagHint = "gragas release --apply writes a release folder; tag the folder 
 
 // PlanReleaseTag reads the folder and answers the tag it would make, writing
 // nothing. A folder that is not a release is refused as a fetch refuses it, and
-// so is one whose files are not those its fingerprint was taken of;
+// so is one whose files are not those its fingerprint was taken of, or one that
+// holds a name on the names list; a list that is set and cannot be read or holds no name is not ready;
 // a tag of its name already in Root is refused, for a tag is made once and
 // never moved; a repository with no identity to tag as is not ready,
 // naming what is missing. Each refusal is found here, so the dry run ends
@@ -79,11 +84,18 @@ func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, err
 	if model.SecretFault(ask.Folder) == "" {
 		name = string(folder)
 	}
+	names, notice, err := readBookNames(p.Owned, ask.NamesFile)
+	if err != nil {
+		return TagPlan{}, listNotReady(err)
+	}
+	if err := listThere(notice); err != nil {
+		return TagPlan{}, err
+	}
 	walked, err := p.Remote.SumFiles(ctx, folder)
 	if err != nil {
 		return TagPlan{}, fmt.Errorf("sum the release folder: %w", folderCause(ask.Folder, err))
 	}
-	plan, err := release.PlanTag(typedTree{Tree: p.Tree, dir: ask.Folder}, folder, walked)
+	plan, err := release.PlanTag(typedTree{Tree: p.Tree, dir: ask.Folder}, folder, walked, sayOf(names))
 	if err != nil {
 		return TagPlan{}, tagRefusal(err, ask.Say)
 	}
@@ -100,7 +112,8 @@ func PlanReleaseTag(ctx context.Context, p port.Ports, ask TagAsk) (TagPlan, err
 	return TagPlan{
 		Tag: plan.Tag, Rulebook: plan.Stated.Rulebook, Version: plan.Stated.Version,
 		Fingerprint: plan.Stated.Fingerprint, Message: plan.Message, Files: plan.Files,
-		Root: ask.Root, Folder: string(folder), Named: name, typed: ask.Folder,
+		Names: namesAsked(names, plan.Unjudged),
+		Root:  ask.Root, Folder: string(folder), Named: name, typed: ask.Folder,
 	}, nil
 }
 
@@ -157,6 +170,9 @@ func tagRefusal(err error, say func(word string) string) error {
 		}
 	}
 	if r, ok := errors.AsType[*release.Refused](err); ok {
+		if r.Cause == release.ListedName {
+			return listedInTag()
+		}
 		r = refusedSaid(r, mask)
 		if r.Cause == release.FileChanged {
 			return &release.Refusal{Msg: r.Msg, Hint: "run this again when nothing writes to the folder", Advice: true}

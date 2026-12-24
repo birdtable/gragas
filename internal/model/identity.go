@@ -93,11 +93,22 @@ type RulebookIdentity struct {
 	// is not ended for want of one; a listed tool a plugin also serves, or one
 	// no active or trial rule binds, is a finding.
 	HandWrittenPresets []string `json:"hand_written_presets,omitempty"`
+	// PresetsInTree is whether the generated presets lie in the tree; left out,
+	// they do.
+	// Decides: under false a generated preset that is not in the tree is no
+	// finding, one that is there is one, and preset --apply writes none.
+	PresetsInTree *bool `json:"presets_in_tree,omitempty"`
 	// CommittedGenerated are the generated files the repository commits, by
 	// name: ids.lock, and rules.json unless the list leaves it out. Empty is
 	// both. Decides: gen --check holds these to the sources and no other;
 	// gen --apply writes every generated file either way.
 	CommittedGenerated []string `json:"committed_generated,omitempty"`
+}
+
+// NoGeneratedPresets is true where the rulebook says no generated preset lies in
+// its tree.
+func (id RulebookIdentity) NoGeneratedPresets() bool {
+	return id.PresetsInTree != nil && !*id.PresetsInTree
 }
 
 // Licences are the SPDX expressions of the three kinds of content.

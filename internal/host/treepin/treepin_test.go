@@ -1,7 +1,6 @@
 package treepin_test
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -202,30 +201,6 @@ func TestAFolderNamedWithASpaceOrANewlineIsRefused(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "A"+"\nB"), 0o750); err == nil {
 		if _, err := treepin.Sum(dir); err == nil {
 			t.Fatal("a folder named with a newline passed")
-		}
-	}
-}
-
-// TestAPinOfTheOlderFormatIsRefusedByNameBeforeTheWalk: a
-// browsers1: pin, of the treesum t1: lines go-files v0.4.0 no longer gives,
-// is refused as an older format, to be measured again, and not as a plain
-// mismatch; it is refused before the walk, so a folder the walk would refuse
-// says the same. The control: the folder's own browsers2: pin passes.
-// Planted: Check walking first, or the old prefix taken.
-func TestAPinOfTheOlderFormatIsRefusedByNameBeforeTheWalk(t *testing.T) {
-	t.Parallel()
-	dir := plant(t, map[string]string{"x/a": "one"})
-	pin, err := treepin.Sum(dir)
-	if err != nil || !strings.HasPrefix(pin, "browsers2:") {
-		t.Fatalf("the digest is %q, %v, want browsers2:", pin, err)
-	}
-	if err := treepin.Check(dir, pin); err != nil {
-		t.Fatalf("the clean control is refused: %v", err)
-	}
-	old := "browsers1:" + strings.TrimPrefix(pin, "browsers2:")
-	for name, at := range map[string]string{"the folder": dir, "no folder": filepath.Join(dir, "gone")} {
-		if err := treepin.Check(at, old); !errors.Is(err, treepin.ErrOlder) || !strings.Contains(err.Error(), "older format") {
-			t.Errorf("%s: a browsers1: pin answered %v, want ErrOlder", name, err)
 		}
 	}
 }

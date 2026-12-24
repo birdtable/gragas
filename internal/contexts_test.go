@@ -40,10 +40,14 @@ func writeModule(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// lintConfig is the repository's own .golangci.yml.
+// repoLintConfig is where the repository's own lint config lies, a slash path
+// under the root. A temp project's .golangci.yml is that project's, not this.
+const repoLintConfig = ".golangci.yml"
+
+// lintConfig is the repository's own lint config.
 func lintConfig(t *testing.T) string {
 	t.Helper()
-	cfg, err := os.ReadFile(filepath.Join(root, ".golangci.yml"))
+	cfg, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(repoLintConfig)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +310,7 @@ func TestEveryGosecRuleRunsAndTheFourNamedFamiliesFire(t *testing.T) {
 // TestOnlyAProgramsAdapterIsSparedG204. Planted failure: a rule naming G404,
 // or one for gosec with no text.
 func TestNoExclusionDropsANamedGosecFamily(t *testing.T) {
-	repo := lintDoc(t, ".golangci.yml")
+	repo := lintDoc(t, repoLintConfig)
 	for _, k := range []string{"includes", "excludes"} {
 		if _, ok := setting(repo, "linters.settings.gosec."+k); ok {
 			t.Errorf("gosec's settings hold %s, which narrows the rules that run", k)

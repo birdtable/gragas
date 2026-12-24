@@ -60,7 +60,9 @@ type presetsMade struct {
 	dir         string
 	files       []PresetFile
 	handWritten []string
-	notes       []project.Said // the generation's, for a person to read
+	// noneKept: the rulebook keeps no generated preset in its tree
+	noneKept bool
+	notes    []project.Said // the generation's, for a person to read
 }
 
 // presetFiles is every tool's preset file as the book at root generates it,
@@ -106,7 +108,7 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 	if err != nil {
 		return presetsMade{}, err
 	}
-	made.dir = in.rep.Dir
+	made.dir, made.noneKept = in.rep.Dir, in.rep.Book.Identity.NoGeneratedPresets()
 	for _, note := range gen.Said {
 		made.notes = append(made.notes, note)
 	}
@@ -190,8 +192,8 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root, mask func(st
 		return presetPlanned{}, err
 	}
 	var out presetPlanned
-	var lines []project.Said
-	for _, f := range made.files {
+	files, lines := made.toWrite()
+	for _, f := range files {
 		have, err := p.Tree.Read(root, f.Path)
 		in := model.Input{Path: f.Path}
 		switch {
@@ -243,7 +245,7 @@ func PresetCheck(ctx context.Context, p port.Ports, root model.Root) (PresetRepo
 	if err != nil {
 		return PresetReport{}, err
 	}
-	return comparePresets(p, root, made)
+	return compareMade(p, root, made)
 }
 
 // comparePresets is PresetCheck over the files made: each compared with the

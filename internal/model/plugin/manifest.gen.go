@@ -2666,7 +2666,7 @@ type Tool struct {
 	Programs []Program `json:"programs"`
 	// Wasm is the digest of plugin.wasm.
 	Wasm string `json:"wasm"`
-	// Delivery is how the tool is given the rules, said outright so gragas can tell a person: extend, the project's config extends the installed build; place, gragas places the files of place; none, there is nothing to place and nothing to extend (go vet), which gragas says in a sentence of its own. extend is extends true, place is a place list, none is neither; the opener refuses a manifest whose delivery disagrees with them.
+	// Delivery is how the tool is given the rules, said outright so gragas can tell a person: extend, the project's config extends the installed build; place, gragas places the files of place; none, there is nothing to place and nothing to extend (go vet), which gragas says in a sentence of its own. place is a place list, extends true beside it or not, since something is written; extend is extends true and no place list; none is neither; the opener refuses a manifest whose delivery disagrees with them.
 	Delivery Delivery `json:"delivery"`
 	// Merge is the project-owned file merged with the preset, whether the tool extends or not: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge.
 	Merge *Merge `json:"merge"`

@@ -33,7 +33,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 			return nil, model.Plan{}, err
 		}
 	}
-	files, err := placesOf(o.tree, got, f.Parts)
+	files, err := placesOf(o.tree, got, f.Parts, placedProject{root: o.root})
 	if err != nil {
 		return nil, model.Plan{}, err
 	}

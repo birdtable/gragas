@@ -162,7 +162,8 @@ func asTables(t *testing.T, files map[string]string) (map[string]string, model.B
 	if tested := book.Identity.Tested; tested != nil {
 		tested.Kits = nil
 	}
-	out[rulebookFile] = fmt.Sprintf(`{"contract":3,"name":%q,"version":%q}`+"\n", book.Identity.Name, book.Identity.Version)
+	out[rulebookFile] = fmt.Sprintf(`{"contract":3,"name":%q,"version":%q,"licence_rules":%q}`+"\n",
+		book.Identity.Name, book.Identity.Version, book.Identity.Licences.Rules)
 	return out, book
 }
 

@@ -69,7 +69,7 @@ func loadsCode(m plugin.Tool) bool {
 // reached it, as reached says, has another reason to report, left as it is.
 func unstated(m plugin.Tool, configs []string, reached model.Level, err error) error {
 	missing := errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrUnavailable) || errors.Is(err, plugins.ErrNotReady)
-	if !missing || reached == model.Sandboxed || m.ConfigLoadsCode != nil || m.ResolveFrom != nil || len(configs) == 0 ||
+	if !missing || reached == model.Sandboxed || m.ConfigLoadsCode != nil || linksDeps(m) || len(configs) == 0 ||
 		slices.ContainsFunc(configs, func(c string) bool { return !dataConfig(c) }) {
 		return err
 	}
@@ -213,5 +213,5 @@ const lintersSeconds = 60
 
 // onlyBehind is whether every read of a config of m's tool is at the sandboxed
 // level, as configFloor and linksFor hold it: the config may load code, or
-// the project's dependency folder is read with it.
-func onlyBehind(m plugin.Tool) bool { return loadsCode(m) || m.ResolveFrom != nil }
+// the project's dependency folder is linked in with it.
+func onlyBehind(m plugin.Tool) bool { return loadsCode(m) || linksDeps(m) }

@@ -76,10 +76,13 @@ func TestPackagesInNoFolderAreSaidToBeNotInstalled(t *testing.T) {
 }
 
 // hoistedRecord is a record of a config in pkg of a project that holds files.
-func hoistedRecord(t *testing.T, files map[string]string) (coreapi.PluginRecordAsk, port.Ports, *scriptedSandbox) {
+func hoistedRecord(t *testing.T, files map[string]string, more ...func(*plugin.Tool)) (coreapi.PluginRecordAsk, port.Ports, *scriptedSandbox) {
 	t.Helper()
 	w, root := recordWorld(t, listsT, func(m *plugin.Tool) {
 		m.ConfigLoadsCode, m.ResolveFrom = new(false), new("node_modules")
+		for _, f := range more {
+			f(m)
+		}
 	})
 	w.SeedStep("t", plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
 	seeded := map[string]string{"pkg/a.json": "{}\n"}

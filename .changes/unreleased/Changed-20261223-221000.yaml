@@ -1,0 +1,3 @@
+kind: Changed
+body: "A tool that both extends an installed build and places files reads its rules from the release's package where the project installed it, and has them placed where it did not. `gragas check` takes each tool's way from the lock, so an install does not change its answer. Consumer action: none."
+time: 2026-12-23T22:10:00.000000000Z

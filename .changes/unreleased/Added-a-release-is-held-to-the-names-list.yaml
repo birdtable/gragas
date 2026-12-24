@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas release` and `gragas release tag` hold a release to the names list that `GRAGAS_NAMES_FILE` or the `names-file` key names: a listed name in the rulebook, in a path or in the text of a file refuses it, in words that say which input the name came from (the rulebook, the release note, the owner's folder for a check, or the release folder) and neither the name nor the place. The plan says how many files are not text and were not judged. A list that is set and cannot be read, or holds no name, is not ready. With no list set, nothing is asked. `gragas release tag` writes the rulebook's name into the tag's message only where it is small letters and digits in words joined by single hyphens. Consumer action: none.
+time: 2026-12-23T22:05:00Z

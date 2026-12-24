@@ -228,13 +228,13 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.49.0), go-files (v0.32.2) and go-gitrun (v0.9.1) that hatch v0.26.0 requires. It prints no
+  # carries the go-proc (v0.49.0), go-files (v0.32.2) and go-gitrun (v0.9.1) that hatch v0.28.0 requires. It prints no
   # version through a flag, so the build info is the read-back.
   # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.26.0's four sums were built on a hosted linux/amd64 runner with the stated build, once for each platform:
+  # v0.28.0's four sums were built on a hosted linux/amd64 runner with the stated build, once for each platform:
   # linux/amd64 is built there, and linux/arm64, darwin/arm64 and darwin/amd64 are built across from it; no run on
-  # those systems measured its own. The same run built v0.25.1 to the four sums this row then held. Since v0.19.3 hatch leak
+  # those systems measured its own. The same run built v0.26.0 to the four sums this row then held. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
   # so a plugin bundle past the 4 MiB cap of the diff read is read whole and needs no .hatch-exempt entry; a binary past
   # 60 MiB is refused. Since v0.19.4 hatch leak reads .hatch-exempt-email from the base ref: an entry is the sha256 of one
@@ -260,17 +260,17 @@ tools:
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.26.0
+    version: v0.28.0
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: e72156d865d9c5be2c1dff0fa16dd474b3d4a09c76ffa7ec62de90c0a959d675}
-      darwin/amd64: {sha256: 9151f8e9a82dc2ca05bff9c9beffcc9a45e0a00857c378ccc80ac68278f3601e}
-      linux/amd64: {sha256: 8d1a4c8f266da0ef8a958e250c2a966d258cfd5568977670313836157828ea73}
-      linux/arm64: {sha256: 834d5f88f3433c41e340425e715abb5d532f42b55b90a7d220f6501bf42c4cf6}
+      darwin/arm64: {sha256: c9d2ed1a6a1ed2a0104a5bd6bb0d66f318ee4397cd254608214b26742b5c32f8}
+      darwin/amd64: {sha256: cbf22ab74b72e397ffe08a9dd260ffa6ec62f2975fc4f7b4c44cef861128f8fc}
+      linux/amd64: {sha256: 97f8bd2cb50734fc70849262619782538d26ff20dcd0a98ec441804791fcd3f9}
+      linux/arm64: {sha256: 372da408a93aa55104eae91e8b9b41fcc081fd48cd5f8aca2f59c8568f785883}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml
@@ -584,13 +584,10 @@ expected:
 # among them), and only then run task tools: without that the old folder passes
 # the check and nothing is installed. Read the new digest with gragas-dev
 # browsers --print --platform <platform> on each platform, and put it here. The
-# digest is browsers2: since go-files v0.4.0
-# (treesum's t2: lines, which no longer cover the executable bit); a
-# browsers1: pin is refused as an older format. The darwin/arm64 pin was
-# measured twice, by the new binary, from a tree the old binary had just
-# passed against its browsers1: pin on that system, so the
-# change of format blesses no drift. linux/amd64's row says how it was
-# measured.
+# digest opens with browsers2: (treesum's t2: lines, which do not cover the
+# executable bit). The darwin/arm64 pin was measured twice from a tree that had
+# just passed the pin before it on that system, so the change of pin blessed no
+# drift. linux/amd64's row says how it was measured.
 browsers:
   playwright: 1.65.0
   platforms:

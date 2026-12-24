@@ -64,6 +64,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `budgets.statement_words` | no | The most words in a statement |
 | `budgets.reasoning_words` | no | The most words in a rule's reasoning |
 | `hand_written_presets` | no | The tools whose presets the owners write by hand, by slug, each once |
+| `presets_in_tree` | no | `false`: the release makes the generated presets and none lies in the tree, so a missing one is no finding, one that is there is one, and `preset --apply` writes none. Files of `hand_written_presets` and copies a project owns are unchanged. Left out or `true`, a missing one is a finding |
 | `committed_generated` | no | The generated files the repository commits, each once, by file name: `[ids.lock]`, or `[ids.lock, rules.json]` when both are; the list always holds the lock. Left out, both are |
 
 ## Rules the fields come with

@@ -66,14 +66,14 @@ func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*por
 	rows := map[string]string{"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n"}
 	maps.Copy(rows, change)
 	w, root := releasableWorld(t, "repo", unblocked(t, rows), porttest.Repo{})
-	w.Seed("/owner", map[string]string{"package.json": "{\"name\":\"house\"}\n"})
+	w.Seed("/owner", map[string]string{"house.pkg": "house\n"})
 	w.Seed("/owner/eslint/dist", map[string]string{"index.js": "export default {}\n", "rules/no-x.js": "export const x = 1\n"})
 	w.Seed("/owner/analyzers", map[string]string{"go.mod": "module house/analyzers\n", "wrap/wrap.go": analyzer})
 	w.Seed(releaseOut, map[string]string{})
 	w.Instant(time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC))
 	ask := planAsk(t, root, coreapi.Releases{Contracts: w.Ports().Schema})
 	ask.Inputs = coreapi.OwnerInputs{
-		Package:     coreapi.OwnerFile{Dir: "/owner", Name: "package.json"},
+		Package:     coreapi.OwnerFile{Dir: "/owner", Name: "house.pkg"},
 		Checkers:    []coreapi.OwnerFolder{{Name: "house-eslint", Dir: "/owner/eslint/dist"}},
 		GoAnalyzers: "/owner/analyzers",
 	}
@@ -131,7 +131,7 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 		}
 	}
 	want := map[string]string{
-		"package.json":                        "{\"name\":\"house\"}\n",
+		"house.pkg":                           "house\n",
 		"checkers/house-eslint/index.js":      "export default {}\n",
 		"checkers/house-eslint/rules/no-x.js": "export const x = 1\n",
 		"checkers/go-analyzers/go.mod":        "module house/analyzers\n",
@@ -140,6 +140,8 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 		coreapi.FolderChangelog:               "",
 		coreapi.FolderHealth:                  "",
 		coreapi.FolderProof:                   "",
+		release.PackageFile:                   "",
+		release.AttributesFile:                release.Attributes,
 	}
 	for at, body := range want {
 		got, ok := w.File(releaseOut, path.Join(plan.Version, at))
@@ -228,8 +230,9 @@ func TestAReleaseIsRefusedWhereItCannotBeWritten(t *testing.T) {
 }
 
 // TestAnOwnerInputNamedOutsideItsPlaceIsRefused: a checker or package name
-// that is not one path segment, the analyzers' own name, or a checker named
-// twice, is refused before anything is read.
+// that is not one path segment, the analyzers' own name, a checker named
+// twice, or a package.json, which the release writes itself, is refused before
+// anything is read.
 func TestAnOwnerInputNamedOutsideItsPlaceIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func(*coreapi.OwnerInputs){
@@ -237,8 +240,9 @@ func TestAnOwnerInputNamedOutsideItsPlaceIsRefused(t *testing.T) {
 		"upper case":        func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = "House" },
 		"the analyzers'":    func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = coreapi.GoAnalyzers },
 		"twice":             func(in *coreapi.OwnerInputs) { in.Checkers = append(in.Checkers, in.Checkers[0]) },
-		"a package path":    func(in *coreapi.OwnerInputs) { in.Package.Name = "sub/package.json" },
+		"a package path":    func(in *coreapi.OwnerInputs) { in.Package.Name = "sub/house.pkg" },
 		"a package of dots": func(in *coreapi.OwnerInputs) { in.Package.Name = ".." },
+		"a package.json":    func(in *coreapi.OwnerInputs) { in.Package.Name = "Package.json" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

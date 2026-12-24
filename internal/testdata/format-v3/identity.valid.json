@@ -36,7 +36,8 @@
   {
     "format": 3, "name": "house-overlay", "version": "0.1.0", "kind": "overlay",
     "licences": {"rules": "MIT"}, "language": "en", "owners": ["alex"],
-    "governance": {"contribution": "proposals", "checker_proof": "sandboxed", "decision_required": false, "trial_releases": 1, "review_days": 90}
+    "governance": {"contribution": "proposals", "checker_proof": "sandboxed", "decision_required": false, "trial_releases": 1, "review_days": 90},
+    "presets_in_tree": false
   },
   {
     "format": 3, "name": "house-companion", "version": "0.1.0", "kind": "companion",

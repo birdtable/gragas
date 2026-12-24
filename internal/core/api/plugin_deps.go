@@ -27,11 +27,26 @@ type depLinks struct {
 	missing string
 }
 
+// linksDeps is whether a read of m's tool has the project's resolve_from linked into its folder, which raises the
+// read to the sandboxed level: a dependency folder holds code the tool loads. It does not where the manifest states
+// that its config loads no code and that the config's rules are files of their own: gragas reads each of those itself
+// and hands the plugin its text, so the tool loads nothing from the folder. A manifest that leaves config_loads_code
+// out keeps the link.
+func linksDeps(m plugin.Tool) bool {
+	if m.ResolveFrom == nil {
+		return false
+	}
+	return loadsCode(m) || m.Config == nil || m.Config.RuleFiles == nil
+}
+
 // linksFor are the links for a config in dir, one function for a check's read
 // and for a record, so the two load from the same folders. ok is false for a
-// plugin that names no resolve_from. err is a folder of the walk that cannot
+// plugin that links none (linksDeps). err is a folder of the walk that cannot
 // be listed.
 func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLinks, bool, error) {
+	if !linksDeps(m) {
+		return depLinks{}, false, nil
+	}
 	at, held, err := depsAt(tree, m, root, dir)
 	if err != nil {
 		return depLinks{}, false, err

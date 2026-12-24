@@ -8,8 +8,8 @@ package trust
 // the folder is made and let go after the folder is removed, so a folder whose
 // lock is free is one a killed run left, whenever another run looks.
 //
-// A folder with no lock file beside it is one an older gragas made, which took
-// no lock: nothing says whether its run is alive, so it is left.
+// A folder with no lock file beside it has nothing that says whether a run uses
+// it, so a sweep leaves it.
 
 import (
 	"crypto/rand"

@@ -647,7 +647,7 @@ func (g *Git) cacheTree(ctx context.Context, repo string, commit value) ([]entry
 // cannot move without replacing (errors.ErrUnsupported) is passed on as it
 // is, never tried again as a rename that may replace.
 func (g *Git) unpack(cache *os.Root, name, folder string, write func(made *os.Root, dir string) error) (err error) {
-	parent, err := confine.MkdirPrivate(cache, name)
+	parent, err := mkdirShared(cache, name, confine.MkdirPrivate)
 	if err != nil {
 		return g.failed("the releases cache could not be made", err)
 	}
@@ -669,6 +669,23 @@ func (g *Git) unpack(cache *os.Root, name, folder string, write func(made *os.Ro
 		return g.failed("the fetched files could not be put in the cache", err)
 	}
 	return nil
+}
+
+// mkdirShared is mkdir of the folder name in cache, a folder every run of one
+// source, and every fill, writes into. Another run may find it as soon as it is
+// made and put its own folder in it before the run that made it has looked, which
+// mkdir refuses as confine.ErrNotEmpty. The folder is there then, so it is asked
+// for once more and held to what every folder already there is held to. No other
+// refusal is asked again, and this one not twice.
+func mkdirShared(cache *os.Root, name string, mkdir func(*os.Root, string) (*os.Root, error)) (*os.Root, error) {
+	made, err := mkdir(cache, name)
+	if errors.Is(err, confine.ErrNotEmpty) {
+		made, err = mkdir(cache, name)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("make %s: %w", name, err)
+	}
+	return made, nil
 }
 
 // rename moves from to to, both in root, with confine.RenameNoReplace, or

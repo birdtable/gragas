@@ -152,6 +152,9 @@ type RulebookCheck struct {
 	// Presets is how many committed preset files the link compared with what
 	// the book generates; 0 is a book that generates none, said so.
 	Presets int
+	// NoPresetsKept says the rulebook keeps no generated preset in its tree,
+	// so Presets counts no comparison.
+	NoPresetsKept bool
 	// Gate is the gate's findings, in the order of GateKinds.
 	Gate []GateFinding
 	// Proof is the proof findings of the rulebook's proof grid, ordered by

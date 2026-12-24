@@ -55,6 +55,8 @@ type Range struct {
 // book generates; First says where, as the preset check says it.
 type StalePreset struct {
 	Tool, Path, First string
+	// Unwanted: the rulebook keeps no generated preset, and this one is there
+	Unwanted bool
 }
 
 // Findings are the link's findings in a rulebook's check, in the order of
@@ -304,9 +306,11 @@ func presetFindings(stale []StalePreset) []model.GateFinding {
 	slices.SortFunc(stale, func(x, y StalePreset) int { return canon.Compare(x.Path, y.Path) })
 	var out []model.GateFinding
 	for _, s := range stale {
-		out = append(out, gateFinding(model.GatePreset, "", s.Path, s.Path,
-			s.Path+" is not what the book generates for "+s.Tool+": "+s.First,
-			"gragas preset --apply"))
+		says, fix := s.Path+" is not what the book generates for "+s.Tool+": "+s.First, "gragas preset --apply"
+		if s.Unwanted {
+			says, fix = s.Path+" is a generated preset of "+s.Tool+", and this rulebook keeps none: "+s.First, "take out "+s.Path
+		}
+		out = append(out, gateFinding(model.GatePreset, "", s.Path, s.Path, says, fix))
 	}
 	return out
 }

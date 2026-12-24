@@ -20,12 +20,12 @@ import (
 // exclusion becomes debt, or a hand-written one passes as the owner's.
 func TestTheCountsOwnerTextIsTheGeneratorsForEveryRow(t *testing.T) {
 	s, _ := sharedRegistry(t)
-	text, err := os.ReadFile(filepath.Join(root, ".golangci.yml"))
+	text, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(repoLintConfig)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := audit.CountOf(audit.Doc{Path: ".golangci.yml", Text: string(text)}, []audit.Counting{{
-		Configs:    []string{".golangci.yml"},
+	rows := audit.CountOf(audit.Doc{Path: repoLintConfig, Text: string(text)}, []audit.Counting{{
+		Configs:    []string{repoLintConfig},
 		Exclusions: [][]string{{"linters", "exclusions", "rules"}},
 	}})
 	held := 0

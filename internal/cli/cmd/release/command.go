@@ -62,8 +62,7 @@ v<version>; pushing the tag is yours.
 
   gragas release --releases ../releases
   gragas release --releases ../releases --previous ../releases/1.3.0 \
-    --package dist/package.json --checkers dist/checkers \
-    --go-analyzers analyzers --apply`,
+    --checkers dist/checkers --go-analyzers analyzers --apply`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{"writes": "with --apply"},
 	}

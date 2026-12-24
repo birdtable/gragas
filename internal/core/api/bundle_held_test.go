@@ -33,6 +33,7 @@ func bundleDoesNotHold() map[string]string {
 		// No place in the contract.
 		"Book.Identity.Budgets":                          "the prose lint's, run on the source",
 		"Book.Identity.CommittedGenerated":               "the source repository's generated files",
+		"Book.Identity.PresetsInTree":                    "whether the source repository's tree keeps them; a project keeps its own",
 		"Book.Identity.Governance.CheckerProof":          "no place in the contract",
 		"Book.Identity.Governance.CheckerPublishers":     "no place in the contract",
 		"Book.Identity.Governance.CheckerSecondReviewer": "no place in the contract",
@@ -77,6 +78,7 @@ func TestABundleReadBackHoldsItsBook(t *testing.T) {
 	b, _ := fixtureAssembled(t, "parity/repo", true)
 	// Two names out of order: the list is carried as the book holds it.
 	b.Book.Identity.HandWrittenPresets = []string{"lint-b", "lint-a"}
+	b.Book.Identity.PresetsInTree = new(false)
 	b.Book.Identity.Settings = &model.AuthoredSettings{AgentsMaxFileBytes: 8192}
 	b.Book.Exclusions = []model.Exclusion{{
 		Overlay: "fixture-base", Rule: "base.errors.1", Number: 1, Decision: "wrap-errors", Who: "alex", When: "2026-01-02",

@@ -74,7 +74,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 		return projectPlaces{}, err
 	}
 	pin := out.l.Pin
-	if out.files, err = placesOf(p.Tree, got, pin.Parts()); err != nil {
+	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version, Advice: true, Cause: err}
 	}

@@ -189,7 +189,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		judge, done := against(ctx, rep.Book, ask.Plugins, show)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
-			Repo: repo, Sources: sources, Exempt: liveRows(repo, date),
+			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: sources, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, sources), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,

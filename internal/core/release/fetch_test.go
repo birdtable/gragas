@@ -36,7 +36,7 @@ func releaseFiles() map[string]string {
 // aTable is a rulebook.json of the contract this engine reads, naming its
 // release.
 func aTable(rulebook, own string) string {
-	return `{"contract":` + major() + `,"name":"` + rulebook + `","version":"` + own + `"}` + "\n"
+	return `{"contract":` + major() + `,"name":"` + rulebook + `","version":"` + own + `","licence_rules":"MIT"}` + "\n"
 }
 
 // major is the major of this engine's contract.

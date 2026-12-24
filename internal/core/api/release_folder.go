@@ -113,6 +113,12 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		return nil, nil, err
 	}
 	files = append(files, owned...)
+	pkg := release.Package{Name: b.Book.Identity.Name, Version: plan.Version, License: b.Book.Identity.Licences.Rules}
+	made, err := pkg.Files()
+	if err != nil {
+		return nil, nil, installRefusal(err)
+	}
+	files = append(files, made...)
 	slices.SortFunc(files, func(a, b model.File) int { return strings.Compare(a.Path, b.Path) })
 	for i := 1; i < len(files); i++ {
 		if was, at := files[i-1].Path, files[i].Path; was == at || strings.HasPrefix(at, was+"/") {
@@ -122,7 +128,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 			}
 		}
 	}
-	return files, inputs, nil
+	return files, inputs, holdsPackage(pkg, files)
 }
 
 // copiedFiles are the files of the rulebook folder dir that the release holds

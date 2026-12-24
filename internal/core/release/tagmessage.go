@@ -2,6 +2,7 @@ package release
 
 import (
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -24,16 +25,21 @@ type TagMessage struct {
 // fingerprintLine is the prefix of the line that states the fingerprint.
 const fingerprintLine = "fingerprint: "
 
+// rulebookNameRE is the form of a rulebook's name, words of small letters and
+// digits joined by single hyphens, as the rulebook's own table holds it to.
+var rulebookNameRE = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
 // WriteTagMessage is the message of a release's tag, the one form
 // ParseTagMessage reads: the line "release <rulebook name> <version>", a
 // blank line, and the line "fingerprint: <value>", each ended by a newline.
-// It is the one writer of that form. A name that is empty or holds white
-// space, a version that is not major.minor.patch, or a fingerprint that is
+// It is the one writer of that form. A name of another form than a rulebook's
+// is refused and not said, since a tag is public and the name may hold
+// anything. That, a version that is not major.minor.patch, or a fingerprint that is
 // no tree sum (t2: and 64 lowercase hex digits) is refused as TagMessageBad,
 // so a message it answers is one ParseTagMessage answers m for.
 func WriteTagMessage(m TagMessage) (string, error) {
-	if m.Rulebook == "" || len(strings.Fields(m.Rulebook)) != 1 || strings.TrimSpace(m.Rulebook) != m.Rulebook {
-		return "", refuse(TagMessageBad, "the rulebook's name %q is empty or holds white space, so no tag's first line can name it", cut(m.Rulebook))
+	if !rulebookNameRE.MatchString(m.Rulebook) {
+		return "", refuse(TagMessageBad, "the rulebook's name is not small letters and digits in words joined by single hyphens, so no tag can state it")
 	}
 	if !semverRE.MatchString(m.Version) {
 		return "", refuse(TagMessageBad, "the version %q is not major.minor.patch", cut(m.Version))

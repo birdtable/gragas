@@ -137,16 +137,12 @@ func readBrowsersRow(yaml []byte, platform string) (tree, host string, err error
 				return "", "", &unmeasuredError{platform: platform, why: strings.TrimSuffix(why, "}")}
 			}
 			v = strings.TrimSuffix(strings.TrimPrefix(v, "{tree:"), "}")
-			// A pin of an older format is read too, and treepin.Check refuses
-			// it by name: measure again.
 			v = strings.TrimSpace(v)
 			if m := hostField.FindStringSubmatch(v); m != nil {
 				v, host = m[1], m[2]
 			}
-			for _, prefix := range append([]string{treepin.Prefix}, treepin.Older()...) {
-				if len(v) == len(prefix)+64 && strings.HasPrefix(v, prefix) {
-					return v, host, nil
-				}
+			if len(v) == len(treepin.Prefix)+64 && strings.HasPrefix(v, treepin.Prefix) {
+				return v, host, nil
 			}
 			return "", "", fmt.Errorf("tools.yaml's browsers pin for %s is not a browsers digest (%s and 64 hex)", platform, treepin.Prefix)
 		}

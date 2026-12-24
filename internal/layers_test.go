@@ -577,7 +577,7 @@ func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
 		t.Error("repotest is not a test's import alone: a test may import it and a production file may not")
 	}
 	rule := "        stand-ins:\n          files: [\"$all\", \"!$test\"]\n          deny:\n"
-	lint := read(t, ".golangci.yml")
+	lint := read(t, repoLintConfig)
 	at := strings.Index(lint, rule)
 	if at < 0 {
 		t.Fatal("the generated lint has no stand-ins rule over the files that are not tests")

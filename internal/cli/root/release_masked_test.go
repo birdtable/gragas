@@ -30,15 +30,16 @@ func holdsAll(all, want []string) bool {
 }
 
 // releasingNamed is a release of a rulebook under the names list list, whose
-// folder, whose one checker and whose plugin's note each hold presetNamed, the
-// note behind a character that is escaped.
+// folder, whose one checker's folder and whose plugin's note each hold
+// presetNamed, the note behind a character that is escaped. No file of the
+// release holds it.
 func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 	t.Helper()
 	const typed, checkers = "/out/" + presetNamed, "/owner/" + presetNamed
-	r := releasingOver(t, typed, map[string]string{"checkers.jsonl": checkerRow(t, presetNamed)},
+	r := releasingOver(t, typed, map[string]string{"checkers.jsonl": checkerRow(t, "a")},
 		slices.Concat([]string{"release", "--releases", typed, "--checkers", checkers}, args)...)
 	w := r.sc.out
-	seedBuilt(w, checkers, presetNamed)
+	seedBuilt(w, checkers, "a")
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = "stylelint", true
 	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {
@@ -68,7 +69,7 @@ func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 // first seen when the records are written.
 func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 	t.Parallel()
-	for list, unread := range map[string]bool{endingsList + "history\n": false, "(\n": true} {
+	for list, unread := range map[string]bool{endingsList: false, "(\n": true} {
 		for _, mode := range modes() {
 			t.Run(strings.Join(mode, " ")+map[bool]string{true: ", unread"}[unread], func(t *testing.T) {
 				t.Parallel()
@@ -82,14 +83,14 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 				case unread:
 					want, says = exit.NotReady, []string{"the names file"}
 				case document:
-					says = append(says, "checkers/<name>/built.js", "/owner/<name>")
+					says = append(says, "checkers/a/built.js", "/owner/<name>")
 				default:
-					says = append(says, folder, "checkers/<name>/ from /owner/<name>/<name> at ", "stylelint says: ")
+					says = append(says, folder, "checkers/a/ from /owner/<name>/a at ", "stylelint says: ")
 				}
 				if want == exit.Declined {
 					says = append(says, "the command that applies it holds a name on the names list and is not given")
 				}
-				shown, kept := []string{"make " + folder, "write <name>.jsonl"}, []string{"make " + filepath.FromSlash("/out/"+presetNamed+"/1.2.0"), "write history.jsonl"}
+				shown, kept := []string{"make " + folder, "write history.jsonl"}, []string{"make " + filepath.FromSlash("/out/"+presetNamed+"/1.2.0"), "write history.jsonl"}
 				if want == exit.Done {
 					if !document {
 						says = append(says, "wrote "+folder+" at t2:")
@@ -118,7 +119,7 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 				if err := json.Unmarshal([]byte(r.out.String()), &got); err != nil {
 					t.Fatalf("%v in:\n%s", err, all)
 				}
-				if want == exit.Done && (!holdsAll(got.Changes, shown) || strings.Contains(strings.Join(got.Changes, "\n"), "history")) {
+				if want == exit.Done && !holdsAll(got.Changes, shown) {
 					t.Errorf("the document's changes are %q, want %q in them", got.Changes, shown)
 				}
 				if unread {
@@ -135,8 +136,7 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 // TestAReleasesLineToTypeIsNotGivenWithAListedName: a dry run whose words hold
 // a listed name gives no line to type, on the screen and in the document, and
 // says why: a line of the list that is one part of a folder and no more, a name
-// that quoting splits, and a checker's name or its folder's. Words with none
-// are given.
+// that quoting splits, and a checker's folder. Words with none are given.
 //
 // Risk: the answer hides a part of the folder and the line under it says which.
 // Planted: the line alone asked for, and each word asked for whole.
@@ -198,7 +198,9 @@ func TestAReleaseThatChangesNothingHidesTheVersionBefore(t *testing.T) {
 		}
 	}
 	for _, mode := range [][]string{nil, {"--json"}} {
-		r := releasing(t, "/out", append([]string{"release", "--releases", "/out", "--previous", before}, mode...)...)
+		// the rulebook declares another version, so the list names the one before alone
+		later := map[string]string{"rulebook.yaml": strings.Replace(readFile(t, "../../host/assets/fixture/base/rulebook.yaml"), "version: 1.2.0", "version: 1.3.0", 1)}
+		r := releasingOver(t, "/out", later, append([]string{"release", "--releases", "/out", "--previous", before}, mode...)...)
 		r.sc.out.Seed(before, files)
 		names := filepath.Join(t.TempDir(), "names")
 		r.sc.out.SeedOutside(names, "^1\\.2\\.0$\n")

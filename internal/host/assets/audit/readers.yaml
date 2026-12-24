@@ -217,8 +217,9 @@ readers:
     kind: no-config
   # ast-grep 0.51.0 finds sgconfig.yml, else sgconfig.yaml, and reads every
   # .yml and .yaml file below each of its ruleDirs, passing over hidden ones
-  # and links and honoring ignore files. The entries do not read a file's
-  # ast-grep-ignore comments: they are only counted.
+  # and links. What an ignore file outside a rule folder names is loaded all
+  # the same. The entries do not read a file's ast-grep-ignore comments: they
+  # are only counted.
   - tool: ast-grep
     files: [sgconfig.yml, sgconfig.yaml]
     kind: entries
