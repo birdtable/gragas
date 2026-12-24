@@ -157,6 +157,7 @@ func TestAPinnedProjectThatCannotBeReadHasNoOtherPlugins(t *testing.T) {
 		}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			_, b, _ := pinnedPlugins(t, c.rows, c.edit)
 			refs, err := b.List(t.Context(), "/proj")
 			if (err == nil) != c.lists || (err != nil && len(refs) != 0) {
@@ -189,6 +190,7 @@ func TestAFolderWithNoPinHasThePluginsOnItsDisk(t *testing.T) {
 		"a rulebook's folder": func(f map[string]string) { f["sub/"+format.RulebookFile] = "{}\n" },
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			_, b, _ := pinnedPlugins(t, zedRow(sum), edit)
 			refs, err := b.List(t.Context(), "/proj/sub")
 			if want := []model.PluginRef{{Name: "own", Version: "1.0.0"}}; err != nil || !slices.Equal(refs, want) {
@@ -210,6 +212,7 @@ func TestAPluginFileChangedInTheCacheIsRefused(t *testing.T) {
 	ref := model.PluginRef{Name: "zed", Version: "1.0.0"}
 	for name, first := range map[string]bool{"before the copy is held": false, "after it was held": true} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			w, b, l := pinnedPlugins(t, zedRow(sum), nil)
 			if first {
 				if _, err := b.Read(t.Context(), "/proj", ref); err != nil {

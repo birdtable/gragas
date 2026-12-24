@@ -1152,7 +1152,7 @@
           "name": "digest",
           "type": "string",
           "default": "",
-          "usage": "The digest of the bundle shown, which --apply records"
+          "usage": "The digest of the bundle shown, or with --from-lock of all the plugins shown, which --apply records"
         },
         {
           "name": "from-lock",

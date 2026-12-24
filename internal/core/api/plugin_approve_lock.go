@@ -50,7 +50,11 @@ func LockRows(shown []model.PluginApproval) (model.Digest, error) {
 		seen[ref] = true
 		rows = append(rows, model.LockPlugin{Name: a.Name, Version: a.Version, Digest: string(a.Digest)})
 	}
-	return pluginbundle.RowsDigest(rows)
+	is, err := pluginbundle.RowsDigest(rows)
+	if err != nil {
+		return "", fmt.Errorf("the digest over the lock's plugins: %w", err)
+	}
+	return is, nil
 }
 
 // ApproveLock records the approval of every plugin the lock of root names,
