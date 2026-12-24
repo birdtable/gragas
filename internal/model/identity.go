@@ -76,8 +76,9 @@ type RulebookIdentity struct {
 	Extends *Extends `json:"extends,omitempty"`
 	// Imports are the parts taken by name from other rulebooks.
 	Imports []Import `json:"imports,omitempty"`
-	// Owners are the people who own the rulebook, shown in its views; they
-	// grant nothing. Display only.
+	// Owners are the people who own the rulebook, shown in its views. A review
+	// of checker code counts only where one of them made it. Decides: the
+	// release refuses checker code no owner but its publisher reviewed.
 	Owners []string `json:"owners"`
 	// Governance is the rulebook's published rules for changing it.
 	Governance Governance `json:"governance"`

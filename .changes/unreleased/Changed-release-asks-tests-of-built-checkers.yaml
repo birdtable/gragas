@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas release` refuses a built checker whose row of `checkers.jsonl` names by the key `tests` no committed file, whose publisher may not publish checker code, or that has no review where `checker_second_reviewer` is true; no command records a review yet. A review counts, for built and declared checker code alike, only where its `who` is one of the rulebook's `owners` and is not the publisher. Consumer action: give each row `tests`, list its publisher in `checker_publishers`, and run `gragas release` at the top of the git repository."
+time: 2026-12-24T05:46:28Z

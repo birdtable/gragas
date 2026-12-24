@@ -3,11 +3,15 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -93,5 +97,102 @@ func TestTheReleaseHoldsACheckerForEachRowAndNoOther(t *testing.T) {
 		if !slices.Equal(listed, want) || !slices.Equal(got, built) {
 			t.Errorf("%s: lists %v and writes %v, want %v and %v", how, listed, got, want, built)
 		}
+	}
+}
+
+// TestARowsTestsAreACommittedFileWithSomethingInIt: the tests a row of
+// checkers.jsonl names are there when the path holds a committed file with more
+// than white space, one that is only staged being none; a path that is not below the checker's folder is refused.
+func TestARowsTestsAreACommittedFileWithSomethingInIt(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	committed := map[string]string{
+		"checkers/house/test/a.test.mjs": "test()\n",
+		"checkers/house/blank/b.test.ts": " \n\n",
+	}
+	files := maps.Clone(committed)
+	files["checkers/house/staged/c.test.mjs"] = "test()\n"
+	root := w.Seed("/book", files)
+	w.SeedRepo(root, porttest.Repo{Index: files, Heads: map[string]porttest.Rev{"HEAD": {Files: committed}}})
+	for tests, want := range map[string]bool{
+		"test": true, "test/a.test.mjs": true, "test/": true,
+		"": false, "blank": false, "tes": false, "none": false, "staged": false,
+	} {
+		if got, err := rowTested(t.Context(), w.Ports().History, root, "house", tests); err != nil || got != want {
+			t.Errorf("tests %q: %v, %v; want %v", tests, got, err, want)
+		}
+	}
+	for _, tests := range []string{".", "..", "../other/a", "/a", "test/../.."} {
+		_, err := rowTested(t.Context(), w.Ports().History, root, "house", tests)
+		if _, ok := errors.AsType[*release.Refusal](err); !ok {
+			t.Errorf("tests %q: %v, want it refused", tests, err)
+		}
+	}
+}
+
+// TestARowDeclaresItsFolderForARulebookAtTheRoot: a folder of checkers/ with
+// a row and no checker.yaml is declared where the rulebook is at the
+// repository's root; one with neither is a finding, and a rulebook a folder
+// below is not excused by a row for its own checkers/.
+func TestARowDeclaresItsFolderForARulebookAtTheRoot(t *testing.T) {
+	t.Parallel()
+	const row = `{"name":"house","publisher":"team"}` + "\n"
+	for how, c := range map[string]struct {
+		dir   string
+		files map[string]string
+		found bool
+	}{
+		"a row at the root":    {"", map[string]string{"checkers.jsonl": row, "checkers/house/a.go": "x"}, false},
+		"no row":               {"", map[string]string{"checkers/house/a.go": "x"}, true},
+		"a row for another":    {"", map[string]string{"checkers.jsonl": row, "checkers/other/a.go": "x"}, true},
+		"a book a folder down": {"rulebook", map[string]string{"checkers.jsonl": row, "rulebook/checkers.jsonl": row, "rulebook/checkers/house/a.go": "x"}, true},
+	} {
+		w := porttest.NewWorld(t)
+		root := w.Seed("/book", c.files)
+		in, err := checkerCode(w.Ports(), root, c.dir, model.Book{}, format.Composed{})
+		if err != nil {
+			t.Errorf("%s: %v", how, err)
+			continue
+		}
+		_, found := link.Checkers(w.Ports().Schema, in)
+		if (len(found) > 0) != c.found {
+			t.Errorf("%s: found %v; want a finding %v", how, found, c.found)
+		}
+	}
+}
+
+// TestACheckerWithNoRowIsToldToGiveItOne: a rulebook that holds checkers/ and
+// no row is refused, and told to add the row and then give --checkers.
+func TestACheckerWithNoRowIsToldToGiveItOne(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/book", map[string]string{"checkers/house/checker.yaml": "name: house\n"})
+	_, _, err := compiledCheckers(context.Background(), w.Ports(), root, "", "", "")
+	refused, ok := errors.AsType[*release.Refusal](err)
+	if !ok || !strings.Contains(refused.Hint, "a row in checkers.jsonl") || !strings.Contains(refused.Hint, "--checkers") {
+		t.Errorf("no row: %v; want it refused, saying to add the row and give --checkers", err)
+	}
+}
+
+// TestARulebookBelowTheTopReleasesItsBuiltCheckers: the rulebook in rulebook/,
+// its row there, the checker and its committed tests in checkers/ at the
+// repository's root: the release holds it and refuses nothing of it.
+func TestARulebookBelowTheTopReleasesItsBuiltCheckers(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	files := map[string]string{
+		"rulebook/checkers.jsonl":   `{"name":"house","publisher":"team","tests":"a.test.mjs"}` + "\n",
+		"checkers/house/a.test.mjs": "test()\n",
+	}
+	root := w.Seed("/book", files)
+	w.SeedRepo(root, porttest.Repo{Heads: map[string]porttest.Rev{"HEAD": {Files: files}}})
+	dir := string(w.Seed("/built", map[string]string{"house/run.wasm": "x"}))
+	w.Seed(dir+"/house", map[string]string{"run.wasm": "x"})
+	_, code, err := compiledCheckers(t.Context(), w.Ports(), root, "rulebook", dir, "")
+	if err != nil || len(code) != 1 {
+		t.Fatalf("code %+v, %v; want the one checker", code, err)
+	}
+	if _, refused := release.RowCode(code, model.Governance{CheckerPublishers: []string{"team"}}, nil, nil); len(refused) != 0 {
+		t.Errorf("refused %+v; want nothing", refused)
 	}
 }

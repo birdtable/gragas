@@ -49,6 +49,9 @@ type ReleaseAsk struct {
 	Inputs OwnerInputs
 	// NamesFile is the names list the release may hold no name of, "" for none.
 	NamesFile string
+	// OpenHistory opens the git of Root, asked for only when a row of
+	// checkers.jsonl names tests. nil: the history of the ports.
+	OpenHistory func() port.History
 }
 
 // ReleasePlan is a release as a yes would publish it.
@@ -141,7 +144,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	base.Previous, base.First = prev, plan.First
 	bundleAsk := BundleAsk{Root: ask.Root, Say: ask.Releases.Say, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts, Shipped: before.trial}
 	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Note}
-	folders, code, err := compiledCheckers(ctx, p, ask.Root, rep.Dir, ask.Inputs.CheckersDir, ask.Inputs.GoAnalyzers)
+	folders, code, err := plannedCheckers(ctx, p, ask, rep.Dir)
 	if err != nil {
 		return ReleasePlan{}, err
 	}

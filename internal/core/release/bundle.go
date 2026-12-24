@@ -102,6 +102,7 @@ func AssembleBundle(in Inputs) model.Bundle {
 		Files:      in.CheckerFiles,
 		Carried:    in.Carried,
 		Governance: in.Book.Identity.Governance,
+		Owners:     in.Book.Identity.Owners,
 		History:    in.Book.History,
 	})
 	for _, r := range in.Book.Rules {

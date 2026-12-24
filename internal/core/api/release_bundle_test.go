@@ -219,8 +219,8 @@ func TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder(t *testing.T) {
 func TestUnreviewedCheckerCodeIsRefusedByTheWriter(t *testing.T) {
 	t.Parallel()
 	clean, _ := fixtureAssembled(t, "repo", true)
-	if len(clean.Refusals) != 0 || len(clean.Code) != 1 || !slices.Equal(clean.Code[0].ReviewedBy, []string{"alex"}) {
-		t.Fatalf("control: the fixture's refusals are %v and its checker code %+v; want none, and wrapcheck-plugin reviewed by alex", clean.Refusals, clean.Code)
+	if len(clean.Refusals) != 0 || len(clean.Code) != 1 || !slices.Equal(clean.Code[0].ReviewedBy, []string{"sam"}) {
+		t.Fatalf("control: the fixture's refusals are %v and its checker code %+v; want none, and wrapcheck-plugin reviewed by sam", clean.Refusals, clean.Code)
 	}
 	more := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
 	b, p := fixtureAssembledIn(t, "repo", true, more, porttest.Repo{})

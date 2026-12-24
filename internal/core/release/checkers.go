@@ -24,6 +24,8 @@ type CheckerInputs struct {
 	// Governance is the rulebook's governance: who may publish checker code,
 	// and whether it needs a second reviewer.
 	Governance model.Governance
+	// Owners are the rulebook's owners; a review counts only by one of them.
+	Owners []string
 	// History is the book's history, which holds the reviews.
 	History []model.HistoryEntry
 }
@@ -32,8 +34,8 @@ type CheckerInputs struct {
 // release is refused over (S23). The rulebook's own artifact is digested from
 // its files and refused when its declaration names no tests, when its
 // publisher is not one the governance names, or when the governance requires
-// a second reviewer and no one is recorded as having reviewed it at that
-// digest. A review of other bytes counts for nothing, so
+// a second reviewer and no owner but its publisher is recorded as having
+// reviewed it at that digest. A review of other bytes counts for nothing, so
 // changed code needs a review of its own. A parent's or an import's artifact
 // is listed by reference at the digest its own rulebook gives, and nothing of
 // it is copied; one with no digest is refused, since the release could not say
@@ -66,7 +68,7 @@ func CheckerCode(in CheckerInputs) ([]model.CheckerRecord, []model.BundleRefusal
 		}
 		r.Digest, r.TestsPresent = d, c.Tests != ""
 		r.ReviewedBy = reviewersOf(in.History, c.Name, d)
-		for _, why := range ownWhys(c, d, in.Governance, r.ReviewedBy) {
+		for _, why := range ownWhys(c, d, in.Governance, in.Owners, r.ReviewedBy) {
 			refuse(c.Name, "%s", why)
 		}
 		out = append(out, r)
@@ -97,20 +99,75 @@ func reviewersOf(history []model.HistoryEntry, name, d string) []string {
 	return out
 }
 
+// unnamedPublisher is the reason code of a publisher the governance does not
+// name is refused.
+func unnamedPublisher(publisher string) string {
+	return fmt.Sprintf("its publisher %s is not among the governance's checker publishers", publisher)
+}
+
+// unreviewed is the reason code of publisher at the digest d is refused for
+// want of a second reviewer, "" where one of reviewers is one: an owner of
+// the rulebook who is not the publisher, letter for letter. Of each other it
+// says which of the two it is not. No command records a review, so the words
+// name the rulebook's own line as what can be changed.
+func unreviewed(d, publisher string, owners, reviewers []string) string {
+	counted := ""
+	var not []string
+	for _, who := range reviewers {
+		switch {
+		case who == publisher:
+			not = append(not, "the one by "+who+" is its publisher's own")
+		case !slices.Contains(owners, who):
+			not = append(not, "the one by "+who+" is by no owner of the rulebook")
+		default:
+			return ""
+		}
+	}
+	if len(not) > 0 {
+		counted = " that counts (" + strings.Join(not, "; ") + ")"
+	}
+	return fmt.Sprintf("the governance requires a second reviewer, and no %s entry%s records one at %s; this gragas cannot record a review, so what can be changed is checker_second_reviewer in rulebook.json", model.CheckerReviewKind, counted, d)
+}
+
+// RowCode is each record of a built checker, the ones a rulebook names in
+// checkers.jsonl and declares nowhere else, with who the history records as
+// having reviewed it at its digest, and what the release is refused over:
+// no tests, a publisher the governance does not name, and no reviewer where
+// it requires a second one: one of owners who is not the publisher.
+// TestsPresent is as the caller read it.
+func RowCode(rows []model.CheckerRecord, gov model.Governance, owners []string, history []model.HistoryEntry) ([]model.CheckerRecord, []model.BundleRefusal) {
+	var out []model.CheckerRecord
+	var refused []model.BundleRefusal
+	for _, r := range rows {
+		r.ReviewedBy = reviewersOf(history, r.Name, r.Digest)
+		if !r.TestsPresent {
+			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: "it has no tests: its row of checkers.jsonl names, by the key tests, no path that holds a committed file with something in it"})
+		}
+		if !slices.Contains(gov.CheckerPublishers, r.Publisher) {
+			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: unnamedPublisher(r.Publisher)})
+		}
+		if why := unreviewed(r.Digest, r.Publisher, owners, r.ReviewedBy); gov.CheckerSecondReviewer && why != "" {
+			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: why})
+		}
+		out = append(out, r)
+	}
+	return out, refused
+}
+
 // ownWhys are the reasons the rulebook's own artifact c, at the digest d and
 // reviewed by reviewers, is refused: no tests named, a publisher the
 // governance does not name, and no second reviewer where it requires one. The
 // one place these are worded, for the assembler and the writer both.
-func ownWhys(c model.Checker, d string, gov model.Governance, reviewers []string) []string {
+func ownWhys(c model.Checker, d string, gov model.Governance, owners, reviewers []string) []string {
 	var out []string
 	if c.Tests == "" {
 		out = append(out, "it has no tests: its declaration names none")
 	}
 	if !slices.Contains(gov.CheckerPublishers, c.Publisher) {
-		out = append(out, fmt.Sprintf("its publisher %s is not among the governance's checker publishers", c.Publisher))
+		out = append(out, unnamedPublisher(c.Publisher))
 	}
-	if gov.CheckerSecondReviewer && len(reviewers) == 0 {
-		out = append(out, fmt.Sprintf("the governance requires a second reviewer, and no %s entry records one at %s", model.CheckerReviewKind, d))
+	if why := unreviewed(d, c.Publisher, owners, reviewers); gov.CheckerSecondReviewer && why != "" {
+		out = append(out, why)
 	}
 	return out
 }
@@ -130,7 +187,7 @@ func RecheckCode(b model.Bundle) []model.BundleRefusal {
 	refuse := func(name, why string) {
 		refused = append(refused, model.BundleRefusal{Subject: "checker code " + name, Why: why})
 	}
-	gov, history := b.Book.Identity.Governance, b.Book.History
+	gov, owners, history := b.Book.Identity.Governance, b.Book.Identity.Owners, b.Book.History
 	for _, c := range b.Checkers {
 		i := slices.IndexFunc(b.Code, func(r model.CheckerRecord) bool { return r.Name == c.Name })
 		if i < 0 {
@@ -152,7 +209,7 @@ func RecheckCode(b model.Bundle) []model.BundleRefusal {
 		if r.TestsPresent != (c.Tests != "") || !slices.Equal(r.ReviewedBy, reviewers) {
 			refuse(c.Name, "its record says tests or reviewers that the declaration and the history do not")
 		}
-		for _, why := range ownWhys(c, r.Digest, gov, reviewers) {
+		for _, why := range ownWhys(c, r.Digest, gov, owners, reviewers) {
 			refuse(c.Name, why)
 		}
 	}

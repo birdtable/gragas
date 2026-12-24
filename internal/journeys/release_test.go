@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // releaseSum is a digest or a tree sum the release prints: the folder's
@@ -84,8 +85,13 @@ func releasableBook(t *testing.T) map[string]string {
 // withOwnerCheckers adds the rows of the checkers an owner builds: one whose
 // folder --checkers holds, and the analyzers, whose source --go-analyzers names.
 func withOwnerCheckers(files map[string]string) map[string]string {
-	files["checkers.jsonl"] = `{"name":"go-analyzers","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n" +
-		`{"name":"sample","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n"
+	files["checkers.jsonl"] = `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"a_test.go"}` + "\n" +
+		`{"name":"sample","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"a_test.go"}` + "\n"
+	files["checkers/go-analyzers/a_test.go"] = "package analyzers\n"
+	files["checkers/sample/a_test.go"] = "package sample\n"
+	// no history here reviews a checker, and a release refuses that where a
+	// second reviewer is asked for
+	files["rulebook.json"] = strings.Replace(files["rulebook.json"], `"checker_second_reviewer": true`, `"checker_second_reviewer": false`, 1)
 	return files
 }
 
@@ -144,6 +150,12 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	dir := t.TempDir()
 	book := filepath.Join(dir, "book")
 	put(t, book, withOwnerCheckers(releasable(t)))
+	// a release looks for each checker's tests among the committed files
+	repo := ruleEnv(t)
+	gitIn(t, book, repo, "init", "-q")
+	gittest.SetConfig(t, book, "gc.auto", "0")
+	gittest.SetConfig(t, book, "maintenance.auto", "false")
+	commitAll(t, book, repo)
 	put(t, filepath.Join(dir, "owner"), map[string]string{
 		"rulebook.pkg":              "the owner's package\n",
 		"checkers/sample/main.wasm": "a checker's compiled output\n",

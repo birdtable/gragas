@@ -80,7 +80,7 @@ discarded.
 	fl.StringVar(&f.licence, "licence", "CC-BY-4.0", "The licence of the rules")
 	fl.StringVar(&f.presets, "presets-licence", "MIT", "The licence of the presets")
 	fl.StringVar(&f.docs, "docs-url", "", "The base URL of the published pages")
-	fl.StringArrayVar(&f.owners, "owner", nil, "Who owns the rulebook, shown in its views; it grants nothing (repeat for more)")
+	fl.StringArrayVar(&f.owners, "owner", nil, "Who owns the rulebook, shown in its views; a review of checker code counts only by an owner (repeat for more)")
 	fl.StringVar(&f.parent, "parent", "", "An overlay's parent rulebook")
 	fl.StringVar(&f.parentVersion, "parent-version", "", "The parent's version the overlay pins")
 	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, t2:<64 hex digits>")

@@ -24,13 +24,16 @@ func strict() model.Governance {
 	return model.Governance{CheckerPublishers: []string{"alex"}, CheckerSecondReviewer: true}
 }
 
+// owners are the rulebook's: alex, who publishes, and sam.
+func owners() []string { return []string{"alex", "sam"} }
+
 // reviewOf is a checker-review entry of name at the digest d, by who.
 func reviewOf(name, who, d string) model.HistoryEntry {
 	return model.HistoryEntry{Kind: model.CheckerReviewKind, Entity: "checker:" + name, Who: who, Reviewed: model.Digest(d)}
 }
 
 // clean is an artifact that passes every check of strict: tests, a listed
-// publisher, and a review at the digest of its files.
+// publisher, and a review at the digest of its files by another owner.
 func clean(t *testing.T) release.CheckerInputs {
 	t.Helper()
 	d, err := release.CodeDigest(files("name: wrapcheck-plugin\n"))
@@ -41,7 +44,8 @@ func clean(t *testing.T) release.CheckerInputs {
 		Declared:   []model.Checker{own("wrapcheck-plugin")},
 		Files:      map[string][]model.File{"wrapcheck-plugin": files("name: wrapcheck-plugin\n")},
 		Governance: strict(),
-		History:    []model.HistoryEntry{reviewOf("wrapcheck-plugin", "alex", d)},
+		Owners:     owners(),
+		History:    []model.HistoryEntry{reviewOf("wrapcheck-plugin", "sam", d)},
 	}
 }
 
@@ -51,8 +55,8 @@ func clean(t *testing.T) release.CheckerInputs {
 func TestCheckerCodeIsRefusedWithItsNamedReason(t *testing.T) {
 	t.Parallel()
 	got, refused := release.CheckerCode(clean(t))
-	if len(refused) > 0 || len(got) != 1 || !release.IsDigest(got[0].Digest) || !slices.Equal(got[0].ReviewedBy, []string{"alex"}) || !got[0].TestsPresent {
-		t.Fatalf("control: the clean artifact gave %+v, refused %v; want it listed, reviewed by alex, with tests", got, refused)
+	if len(refused) > 0 || len(got) != 1 || !release.IsDigest(got[0].Digest) || !slices.Equal(got[0].ReviewedBy, []string{"sam"}) || !got[0].TestsPresent {
+		t.Fatalf("control: the clean artifact gave %+v, refused %v; want it listed, reviewed by sam, with tests", got, refused)
 	}
 	plants := []struct {
 		name  string
@@ -163,7 +167,7 @@ func TestTheBundleAloneIsJudgedAgainOverItsCheckerCode(t *testing.T) {
 	t.Parallel()
 	bundleOf := func(in release.CheckerInputs) model.Bundle {
 		code, _ := release.CheckerCode(in)
-		return model.Bundle{Checkers: in.Declared, Code: code, Book: model.Book{Identity: model.RulebookIdentity{Governance: in.Governance}, History: in.History}}
+		return model.Bundle{Checkers: in.Declared, Code: code, Book: model.Book{Identity: model.RulebookIdentity{Governance: in.Governance, Owners: in.Owners}, History: in.History}}
 	}
 	if refused := release.RecheckCode(bundleOf(clean(t))); len(refused) > 0 {
 		t.Fatalf("control: the clean bundle is refused %v; want none", refused)
@@ -191,6 +195,86 @@ func TestTheBundleAloneIsJudgedAgainOverItsCheckerCode(t *testing.T) {
 			return strings.HasPrefix(r.Subject, "checker code wrapcheck-plugin") && strings.Contains(r.Why, p.why)
 		}) {
 			t.Errorf("%s: refused %v; want checker code wrapcheck-plugin refused with %q", p.name, refused, p.why)
+		}
+	}
+}
+
+// TestABuiltCheckerWithNoReviewIsRefusedWhereOneIsRequired: a row of
+// checkers.jsonl is refused with no review at its digest under a second
+// reviewer, with a publisher the governance does not name, or with no tests;
+// with all three, it
+// passes and lists who reviewed it.
+func TestABuiltCheckerWithNoReviewIsRefusedWhereOneIsRequired(t *testing.T) {
+	t.Parallel()
+	in := clean(t)
+	d := string(in.History[0].Reviewed)
+	rows := []model.CheckerRecord{{Name: "wrapcheck-plugin", Publisher: own("wrapcheck-plugin").Publisher, Digest: d, TestsPresent: true}}
+	got, refused := release.RowCode(rows, strict(), owners(), in.History)
+	if len(refused) > 0 || len(got) != 1 || !slices.Equal(got[0].ReviewedBy, []string{"sam"}) {
+		t.Errorf("reviewed: listed %+v, refused %v; want it listed, reviewed by sam", got, refused)
+	}
+	if _, refused := release.RowCode(rows, model.Governance{CheckerPublishers: strict().CheckerPublishers}, nil, nil); len(refused) > 0 {
+		t.Errorf("no second reviewer required: refused %v; want none", refused)
+	}
+	_, refused = release.RowCode(rows, strict(), owners(), nil)
+	if len(refused) != 1 || refused[0].Subject != "checker code wrapcheck-plugin" ||
+		!strings.Contains(refused[0].Why, "requires a second reviewer") || !strings.Contains(refused[0].Why, "cannot record a review") {
+		t.Errorf("no review: refused %v; want it refused, saying a review cannot be recorded", refused)
+	}
+	unnamed := strict()
+	unnamed.CheckerPublishers = nil
+	_, refused = release.RowCode(rows, unnamed, owners(), in.History)
+	if len(refused) != 1 || !strings.Contains(refused[0].Why, "not among the governance's checker publishers") {
+		t.Errorf("unnamed publisher: refused %v; want it refused for its publisher", refused)
+	}
+	untested := slices.Clone(rows)
+	untested[0].TestsPresent = false
+	_, refused = release.RowCode(untested, strict(), owners(), in.History)
+	if len(refused) != 1 || !strings.Contains(refused[0].Why, "it has no tests") {
+		t.Errorf("no tests: refused %v; want it refused for its tests", refused)
+	}
+}
+
+// TestAReviewCountsOnlyByAnotherOwner: under a second reviewer, a review by
+// the publisher or by no owner of the rulebook is refused, saying which, and
+// one by another owner is taken, beside either; for a row and for a declared
+// artifact alike. The record lists every name.
+func TestAReviewCountsOnlyByAnotherOwner(t *testing.T) {
+	t.Parallel()
+	in := clean(t)
+	d := string(in.History[0].Reviewed)
+	rows := []model.CheckerRecord{{Name: "wrapcheck-plugin", Publisher: "alex", Digest: d, TestsPresent: true}}
+	for _, c := range []struct {
+		name string
+		by   []string
+		why  string
+	}{
+		{"the publisher's own", []string{"alex"}, "the one by alex is its publisher's own"},
+		{"a stranger's", []string{"box"}, "the one by box is by no owner of the rulebook"},
+		{"another owner's", []string{"sam"}, ""},
+		{"another owner's after the publisher's", []string{"alex", "sam"}, ""},
+	} {
+		history := []model.HistoryEntry{}
+		for _, who := range c.by {
+			history = append(history, reviewOf("wrapcheck-plugin", who, d))
+		}
+		declared := in
+		declared.History = history
+		built, fromRow := release.RowCode(rows, strict(), owners(), history)
+		own, fromDeclaration := release.CheckerCode(declared)
+		for kind, got := range map[string]struct {
+			code    []model.CheckerRecord
+			refused []model.BundleRefusal
+		}{"row": {built, fromRow}, "declared": {own, fromDeclaration}} {
+			if len(got.code) != 1 || !slices.Equal(got.code[0].ReviewedBy, c.by) {
+				t.Errorf("%s, %s: listed %+v; want every name %v", kind, c.name, got.code, c.by)
+			}
+			if c.why == "" && len(got.refused) != 0 {
+				t.Errorf("%s, %s: refused %v; want it taken", kind, c.name, got.refused)
+			}
+			if c.why != "" && (len(got.refused) != 1 || !strings.Contains(got.refused[0].Why, c.why)) {
+				t.Errorf("%s, %s: refused %v; want it refused: %s", kind, c.name, got.refused, c.why)
+			}
 		}
 	}
 }
