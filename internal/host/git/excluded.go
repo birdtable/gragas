@@ -195,7 +195,11 @@ func (g *Git) spell(patterns []byte, fold bool) (speller, []byte, error) {
 // patterns match in a work tree alone, and this one stays empty.
 func (g *Git) matchRepo(ctx context.Context, w work, files []model.Entry) (string, error) {
 	repo := filepath.Join(w.dir, matchFolder)
-	if err := os.Mkdir(repo, 0o700); err != nil {
+	in, err := os.OpenRoot(w.dir)
+	if err == nil {
+		err = errors.Join(private(in, matchFolder), in.Close())
+	}
+	if err != nil {
 		return "", g.failed("the patterns' repository could not be made", err)
 	}
 	if _, err := g.run(ctx, repo, verbInitPlace(), input{hooks: w.hooks}); err != nil {

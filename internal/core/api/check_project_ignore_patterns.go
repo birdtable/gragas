@@ -286,6 +286,11 @@ func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fo
 	return set, true
 }
 
+// cannot notes once why of file: the asks of one file, at the head and at the
+// merge base, may each meet the same.
 func (p *patternRead) cannot(file, why string) {
+	if slices.ContainsFunc(p.trouble, func(h leftOutHit) bool { return h.file == file && h.unread == why }) {
+		return
+	}
 	p.trouble = append(p.trouble, leftOutHit{tool: p.tool, path: file, file: file, unread: why})
 }

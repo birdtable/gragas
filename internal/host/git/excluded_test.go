@@ -17,7 +17,7 @@ import (
 // TestExcludedByExactCaseIsTheSameWhateverIgnoreCaseSays: in a repository
 // whose own config says core.ignorecase=true, and in one that says false, a
 // question by exact case is answered by exact case. Planted failure: the
-// paths and patterns handed to git as they are.
+// match run in that repository, under its config.
 func TestExcludedByExactCaseIsTheSameWhateverIgnoreCaseSays(t *testing.T) {
 	t.Parallel()
 	for _, says := range []string{"true", "false"} {
@@ -119,7 +119,7 @@ func TestExcludedRefusesAPathGitDidNotTake(t *testing.T) {
 
 // TestExcludedMatchesUnderItsOwnConfig: the run's repository says
 // core.ignorecase=false, on a disk of either kind. Planted failure: the key
-// not written, or written before git init.
+// not written.
 func TestExcludedMatchesUnderItsOwnConfig(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())

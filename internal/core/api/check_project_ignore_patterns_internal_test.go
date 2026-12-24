@@ -326,25 +326,31 @@ func TestAnIgnoreFileIsAskedLineByLineUpToItsBound(t *testing.T) {
 }
 
 // Planted failure: a file that cannot be read and a question git does not
-// answer are given one way out.
+// answer are given one way out, or the asks at the head and the merge base
+// each note the same path git did not take.
 func TestWhatIsNotKnownNamesItsOwnWayOut(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		files []string
+		base  map[string]string
 		err   error
 		way   string
 	}{
-		"a link":    {[]string{"link/.gitignore", "a.js"}, nil, "put a plain file"},
-		"no answer": {[]string{".gitignore", "a.js"}, nil, "as [A-Za-z] for [A-z]"},
-		"a path git did not take": {[]string{".gitignore", "a.js"},
+		"a link":    {[]string{"link/.gitignore", "a.js"}, nil, nil, "put a plain file"},
+		"no answer": {[]string{".gitignore", "a.js"}, nil, nil, "as [A-Za-z] for [A-z]"},
+		"a path git did not take": {[]string{".gitignore", "a.js"}, map[string]string{".gitignore": "a.js\n!b.js\n"},
 			fmt.Errorf("asked: %w", nameNotTaken{}), "rename that file"},
 	} {
+		was := []model.Entry{}
+		for p := range c.base {
+			was = append(was, model.Entry{Path: p})
+		}
 		lines := &ignoreLines{}
 		lines.patterned(t.Context(), RepoAudit{
 			Counting: []Counting{{Tool: "scan", Patterns: patternFiles{Nested: []string{".gitignore"}}}},
-			History:  patternHistory{files: c.files, fails: true, err: c.err},
+			History:  patternHistory{files: c.files, base: c.base, fails: true, err: c.err},
 			Src:      fstest.MapFS{".gitignore": {Data: []byte("a.js\n")}},
-		}, "base", nil)
+		}, "base", was)
 		if len(lines.leftOut) != 1 {
 			t.Fatalf("%s: left out %+v, want one", name, lines.leftOut)
 		}

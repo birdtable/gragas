@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'On Windows, `gragas check` could report a file with a capital letter in its path as newly left out by an ignore file when it was not; it no longer does. A file whose name git itself refuses was passed over without a word; the check now says so. Consumer action: rename a file that finding names.'
+time: 2026-12-24T15:32:00Z
