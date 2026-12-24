@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-testkit/fake"
 )
 
@@ -115,5 +116,7 @@ rules:
 		"project.go":    "package project\n\n// Answer is the answer.\nconst Answer = 42\n",
 	})
 	gitIn(t, dir, env, "init", "-q")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	return dir
 }
