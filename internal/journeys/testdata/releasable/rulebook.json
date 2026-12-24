@@ -1,6 +1,6 @@
 {
   "checker_proof": "sandboxed",
-  "checker_second_reviewer": true,
+  "checker_second_reviewer": false,
   "contract": 3,
   "contribution": "proposals",
   "decision_required": true,
@@ -27,6 +27,10 @@
     {
       "checker_publishers": true,
       "owner_id": "alex"
+    },
+    {
+      "checker_publishers": false,
+      "owner_id": "sam"
     }
   ],
   "extends": [

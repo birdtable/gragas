@@ -45,6 +45,24 @@ func (p Plan) declined(what string) Ending {
 	return Ending{Word: model.Declined, What: what, Next: p.Next}
 }
 
+// unanswered is how p's run ends where its plan holds something a yes to it
+// alone doesn't take, and whether it does: declined, with nothing written.
+func (p Plan) unanswered() (Ending, bool) {
+	a, ok := p.Change.(answerer)
+	if !ok {
+		return Ending{}, false
+	}
+	why, next, advice := a.Unanswered()
+	if why == "" {
+		return Ending{}, false
+	}
+	what := "nothing was changed: " + p.masked(why)
+	if !advice && (p.Held || p.masked(next) != next) {
+		return Ending{Word: model.Declined, What: what + "; the command that applies it holds a name on the names list and is not given"}, true
+	}
+	return Ending{Word: model.Declined, What: what, Next: next, Prose: advice}, true
+}
+
 // unaskable is why a person cannot be asked about a plan, "" for one they can
 // be: a yes is to the words that were shown, so the names list may hide none of
 // them, and none of the name to type. hidden is whether it hides a line, as

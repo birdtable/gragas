@@ -12,7 +12,7 @@ export type Version = z.infer<typeof Version>;
 export const Semver = z.string().regex(new RegExp("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"));
 export type Semver = z.infer<typeof Semver>;
 
-/** the versions every report and bundle carries; the format is the document's own top-level key. */
+/** which versions a bundle was made with; its format stands apart, as a key at the top of the document. */
 export const Versions = z.strictObject({
   contract: Contract,
   engine: Semver,

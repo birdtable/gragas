@@ -17,10 +17,8 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -43,7 +41,7 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, packaged: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, packaged: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -72,6 +70,10 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 func placeTool(tree port.Tree, from pinnedRelease, in placedProject, m plugin.Tool, out *toPlace) error {
 	out.targets[m.Tool] = m.Targets
 	out.settings[m.Tool] = m.Setting
+	var err error
+	if out.runs[m.Tool], _, err = hookCommand(m.Tool, m); err != nil {
+		return err
+	}
 	if m.Config != nil {
 		out.configs[m.Tool], out.beside[m.Tool] = m.Config.Files, m.Config.Beside
 	}
@@ -89,45 +91,6 @@ func placeTool(tree port.Tree, from pinnedRelease, in placedProject, m plugin.To
 		out.files = append(out.files, project.PlaceFile{Tool: m.Tool, Name: name, Data: data})
 	}
 	return nil
-}
-
-// toolUnused says the book gives tool parts and parts holds none of them, so a
-// project of parts has no use for its file and no line that wires it.
-func toolUnused(toolParts map[string][]string, tool string, parts []string) bool {
-	of := toolParts[tool]
-	return len(of) > 0 && !slices.ContainsFunc(of, func(p string) bool { return slices.Contains(parts, p) })
-}
-
-// releasedTool is the manifest of the tool plugin the release ships at
-// plugins/<tool>/<version>/, nil for a harness plugin. One that is not of that
-// tool and version, that names another module than the one beside it, or that
-// the engine's judge refuses, refuses the release.
-func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*plugin.Tool, error) {
-	at := path.Join(folderPlugins, tool, version)
-	data, err := listedFile(tree, got, path.Join(at, pluginbundle.ManifestFile), "what it places cannot be read")
-	if err != nil {
-		return nil, err
-	}
-	bad := func(why string) error {
-		return &release.Refused{Cause: release.PluginBad, Msg: "the plugin the release ships at " + at + " is refused: " + why}
-	}
-	m, err := pluginbundle.ReadManifest(tool+" "+version, data)
-	if err != nil {
-		return nil, bad(err.Error())
-	}
-	if m.Tool == nil {
-		return nil, nil
-	}
-	if m.Tool.Tool != tool || m.Tool.Version != version {
-		return nil, bad("its manifest is of " + plugin.Shown(m.Tool.Tool) + " " + plugin.Shown(m.Tool.Version))
-	}
-	if m.Tool.Wasm != digest.Prefix+listedDigest(got, path.Join(at, pluginbundle.ModuleFile)) {
-		return nil, bad("its manifest names another module than the one beside it")
-	}
-	if err := plugins.Judge(*m.Tool); err != nil {
-		return nil, bad(err.Error())
-	}
-	return m.Tool, nil
 }
 
 // placeWords are the words of a refusal to place: the line to type after it,

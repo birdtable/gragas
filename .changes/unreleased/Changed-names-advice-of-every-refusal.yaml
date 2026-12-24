@@ -1,3 +1,0 @@
-kind: Changed
-body: 'Under a names list, a refusal of `gragas upgrade`, `gragas waive`, `gragas baseline`, `gragas docs`, `gragas withdraw`, `gragas release` or `gragas release tag` that ends on advice keeps its words with a listed name hidden, and one that ends on a line to type that holds one gives the command''s help. Consumer action: none.'
-time: 2026-12-23T13:20:00Z

@@ -95,7 +95,9 @@ const (
 	ProjectBaselines
 	// ProjectSettings is the project's own settings, over the rulebook's.
 	ProjectSettings
-	ProjectReport
+	// ProjectHolds is how far the project holds its rules, as the last whole
+	// check found it. gragas makes it and git does not take it.
+	ProjectHolds
 	// ProjectPresets is a folder: the preset files of one tool that gragas
 	// places, each as its release ships it.
 	ProjectPresets
@@ -113,7 +115,13 @@ const (
 // ProjectFiles is every file a project keeps, in the order architecture 7.2
 // names them.
 func ProjectFiles() []ProjectFile {
-	return []ProjectFile{ProjectPin, ProjectLock, ProjectHistory, ProjectWaivers, ProjectBaselines, ProjectSettings, ProjectChecks, ProjectLayout, ProjectOwners, ProjectReport, ProjectPresets, ProjectState, ProjectManifest}
+	return []ProjectFile{
+		ProjectPin, ProjectLock, ProjectHistory,
+		ProjectWaivers, ProjectBaselines, ProjectSettings,
+		ProjectChecks, ProjectLayout, ProjectOwners,
+		ProjectHolds, ProjectPresets, ProjectState,
+		ProjectManifest,
+	}
 }
 
 // ProjectPath is where f is, relative to the project root and
@@ -154,8 +162,8 @@ func ProjectPath(f ProjectFile, of string) string {
 		return path.Join(ProjectDir, "owners.json")
 	case ProjectSettings:
 		return path.Join(ProjectDir, "settings.json")
-	case ProjectReport:
-		return path.Join(ProjectDir, "report.json")
+	case ProjectHolds:
+		return path.Join(ProjectDir, "holds.json")
 	case ProjectPresets:
 		return path.Join(ProjectDir, "presets", of) + "/"
 	case ProjectState:
@@ -221,8 +229,8 @@ func Persisted() []Kept {
 			WrittenBy: "the project plans, or a person", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectSettings, "")}, Place: InProject, WrittenBy: "nothing: a person writes it",
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "not written by gragas"},
-		{Names: []string{ProjectPath(ProjectReport, "")}, Place: InProject, WrittenBy: "report",
-			Rebuilt: "yes, by the next report", Durability: "replaced whole: a reader sees the old file or the new one"},
+		{Names: []string{ProjectPath(ProjectHolds, "")}, Place: InProject, WrittenBy: "check",
+			Rebuilt: "yes, by the next check", Durability: "replaced whole: a reader sees the old file or the new one"},
 		{Names: []string{StateFile}, Place: InProject, WrittenBy: "status, check, prove, upgrade",
 			Rebuilt: "yes, by the next fetch", Durability: "replaced whole"},
 		{Names: []string{"*.files/journal", "*.files/lock", "*.files/holder", "*.files/copies/*/*"}, Place: InState,

@@ -137,7 +137,8 @@ func failingKinds() []GateKind {
 		GateWithdrawn, GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateUpgradeOwed,
 		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
-		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened}
+		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
+		GateCheckPublisher}
 }
 
 // Fails says whether f ends a project's check on findings.
@@ -225,8 +226,9 @@ const (
 	// GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until
 	// a person closes it or re-keys it (S71).
 	GateOrphanedWaiver GateKind = "orphaned-waiver"
-	// GateWaiverSuppression is a waiver whose suppression text does not carry
-	// its id, so the tool's comment or entry cannot be traced to it.
+	// GateWaiverSuppression is a suppression that no waiver is traced to: a
+	// waiver whose suppression text does not carry its id, or a new ignore
+	// comment on a must rule that cites no open waiver's id.
 	GateWaiverSuppression GateKind = "waiver-suppression"
 	// GateArchived is a pin that names a rulebook the release marks archived:
 	// it takes no further changes.
@@ -297,6 +299,9 @@ const (
 	// GateRecordedAskWeakened is a row of the checks file that asks less of
 	// its recorded run than it does at the merge base.
 	GateRecordedAskWeakened GateKind = "recorded-ask-weakened"
+	// GateCheckPublisher is a check of the release by a publisher the pin does
+	// not name, or a release whose checks could not be held to it. It always ends the run on findings.
+	GateCheckPublisher GateKind = "check-publisher"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -308,7 +313,7 @@ func ProjectKinds() []GateKind {
 		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
-		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened}
+		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -400,6 +405,9 @@ type NotChecked struct {
 	Tool string `json:"tool,omitempty"`
 	// Bindings is how many of the tool's bindings were not judged.
 	Bindings int `json:"bindings,omitempty"`
+	// Left are the rules of a tool that nothing in the project can check, nil
+	// on every other row. Such a row has no Bindings and ends no run.
+	Left *RulesLeft `json:"left,omitempty"`
 	// Contract says the row is the tier contract's own, a tool it reads that no rule binds: it ends the run
 	// whatever the bindings say, or an unreadable Taskfile would switch the contract off.
 	Contract bool `json:"contract,omitempty"`
@@ -419,6 +427,9 @@ type ProjectCheck struct {
 	Exempt []string `json:"exempt"`
 	// NotChecked are the rows that say something was not judged.
 	NotChecked []NotChecked `json:"not_checked"`
+	// MustNotInCI counts the must rules CI is not known to run: the tool that
+	// holds one could not be looked for, or no workflow gragas reads is there.
+	MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`
 	// Wiring are the printed wiring lines the check read the project's files
 	// for, whether present or not, none when no line names a file it reads.
 	Wiring []WiringSeen `json:"wiring,omitempty"`
@@ -449,6 +460,9 @@ type ProjectCheck struct {
 	// Unread are the must rules a check could not judge for want of an
 	// installed build, which the closing line counts.
 	Unread []RuleID `json:"-"`
+	// Holds is how far the project holds its rules, as this check found it;
+	// nil when not every tool could be compared.
+	Holds *HoldsRecord `json:"-"`
 }
 
 // OwnWord is how an entry of a project's own settings stands to the release's.

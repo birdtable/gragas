@@ -97,7 +97,7 @@ func TestAReleaseSaysWhatItsSourceSays(t *testing.T) {
 	built := source.release(t, "")
 	released := newFolder(t)
 	ends(t, "init from the built release", run(t, released, env, "init", "--kind", "project", "--rulebook", built.name,
-		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--parts", "base", "--apply"), 0, "done")
+		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--parts", "base", "--publisher", "alex", "--apply"), 0, "done")
 	write(t, released, "Taskfile.yml", noGateTaskfile)
 	// both are Go projects: the tier table is held against a tree with a go.mod
 	write(t, released, "go.mod", "module example.org/project\n")

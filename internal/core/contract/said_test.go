@@ -45,7 +45,7 @@ func TestTheSchemaIsGivenTheSayOfTheRead(t *testing.T) {
 		"given": {func(string) string { return "said" }, "said"},
 	} {
 		in := Schemas{Check: heard{}, Files: s.Files, Say: c.say}
-		got, err := Validate(Bundle, []byte(`{"contract": "`+Current().String()+`"}`), in)
+		got, err := Validate(Changelog, []byte(`{"contract": "`+Current().String()+`"}`), in)
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -61,7 +61,7 @@ func TestASchemaPortsErrorKeepsTheDocumentsWordsOut(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	broken := errors.New("broken")
-	_, err := Validate(Bundle, []byte(`{"contract": "`+Current().String()+`", "a": "`+login+`"}`), Schemas{Check: heard{err: broken}, Files: s.Files})
+	_, err := Validate(Changelog, []byte(`{"contract": "`+Current().String()+`", "a": "`+login+`"}`), Schemas{Check: heard{err: broken}, Files: s.Files})
 	if !errors.Is(err, broken) || strings.Contains(err.Error(), "bob") {
 		t.Errorf("err = %v", err)
 	}
@@ -104,12 +104,9 @@ func TestARefusalAfterTheSchemaDoesNotSayALogin(t *testing.T) {
 	head := `{"contract": "` + Current().String() + `", `
 	for name, doc := range map[string]string{
 		"a key no field has":         head + `"` + login + `": 1}`,
-		"a health name":              head + `"health": {"numbers": [{"name": "` + login + `", "value": 0}]}}`,
-		"a health name, empty why":   head + `"health": {"numbers": [{"name": "` + login + `", "reason": ""}]}}`,
-		"a health reason":            head + `"health": {"numbers": [{"name": "rules-held", "reason": "` + login + `"}]}}`,
 		"the contract field, at cut": `{"contract": "` + strings.Repeat("x", 40) + " " + login + `"}`,
 	} {
-		_, err := ReadBundle([]byte(doc), s)
+		_, err := ReadChangelog([]byte(doc), s)
 		if err == nil || strings.Contains(err.Error(), "bob") || !strings.Contains(err.Error(), "not shown") {
 			t.Errorf("%s: err = %v", name, err)
 		}

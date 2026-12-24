@@ -45,8 +45,9 @@ func (k keptTable) ReadWithin(root model.Root, p string, limit int64, names port
 
 // tableContent is the content of a release read from its files, each held, as
 // it is read, to the digest the release's list gives it: the book from the
-// rulebook's files, the checker code and the trials from changelog.json and the
-// rule maps from rulemap/.
+// rulebook's files, the checker code from the table that lists it, held to the
+// folders under checkers/ (release.HeldCheckers), the trials from changelog.json
+// and the rule maps from rulemap/.
 func tableContent(ctx context.Context, p port.Ports, rs Releases, got release.Fetched) (releaseContent, error) {
 	sum := map[string]string{}
 	for _, e := range got.List.Files {
@@ -61,7 +62,10 @@ func tableContent(ctx context.Context, p port.Ports, rs Releases, got release.Fe
 	if err != nil {
 		return releaseContent{}, fmt.Errorf("read the release's tables: %w", err)
 	}
-	out := releaseContent{book: l.Book, fromTables: true}
+	if err := release.HeldCheckers(l.Checkers, got.List.Files); err != nil {
+		return releaseContent{}, fmt.Errorf("read the release's checks: %w", err)
+	}
+	out := releaseContent{book: l.Book, code: listedCheckers(l.Checkers), fromTables: true}
 	if _, listed := sum[FolderChangelog]; listed {
 		data, err := tree.ReadWithin(got.Root, FolderChangelog, contract.MaxDocument, port.AnyName)
 		if err != nil {
@@ -76,9 +80,6 @@ func tableContent(ctx context.Context, p port.Ports, rs Releases, got release.Fe
 			// it unreadable would send a person to their own disk
 			return releaseContent{}, &release.Refused{Cause: release.FileNotPlain,
 				Msg: fmt.Sprintf("read the release's %s: %v", FolderChangelog, err)}
-		}
-		if len(log.Releases) > 0 {
-			out.code = log.Releases[0].Code
 		}
 		out.trials = trialsListed(log)
 	}

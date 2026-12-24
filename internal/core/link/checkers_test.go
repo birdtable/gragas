@@ -154,6 +154,10 @@ func TestTheCheckerCodeFindingsFireOnEachPlantAndNotOnTheCleanControl(t *testing
 		"code with no declaration under the parent's name": {func(in *link.CheckerCode) {
 			in.Listing = append(in.Listing, "checkers/parent-plugin/p.so")
 		}, []string{"checker code in checkers/parent-plugin/ has no declaration, so a consumer's tools would load code the rulebook does not declare, under the name of the parent base-go's checker code"}},
+		"a row for code with no declaration under the parent's name": {func(in *link.CheckerCode) {
+			in.Listing = append(in.Listing, "checkers/parent-plugin/p.so")
+			in.Named = []string{"parent-plugin"}
+		}, []string{"checker code in checkers/parent-plugin/ has no declaration, so a consumer's tools would load code the rulebook does not declare, under the name of the parent base-go's checker code"}},
 		"a name two imports carry, declared from one": {func(in *link.CheckerCode) {
 			in.Book.Identity.Imports = append(in.Book.Identity.Imports, model.Import{Rulebook: "other-go", Version: "1.0.0"})
 			in.Imports = append(in.Imports, link.Imported{Rulebook: "other-go", Code: []model.CheckerArtifact{{Name: "shared-analyzer", Publisher: "kim", Tool: "lint-a"}}})

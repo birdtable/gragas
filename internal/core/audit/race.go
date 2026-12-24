@@ -336,6 +336,18 @@ func (t *tierRun) holding(tier Tier) []command {
 	return slices.DeleteFunc(cmds, func(c command) bool { return c.skip != "" })
 }
 
+// The starts of the rows that say a check found nothing to ask about.
+const (
+	noGo    = "no go statement was found in the files that were read, so no race run was asked for"
+	fewNode = "fewer than two declarations of a Node version were read"
+)
+
+// NothingAsked says whether rows say a check found nothing to ask about. Where
+// a file was also left unread, the check was not made.
+func NothingAsked(rows []NotChecked) bool {
+	return slices.ContainsFunc(rows, func(n NotChecked) bool { return strings.Contains(n.Why, noGo) || strings.Contains(n.Why, fewNode) })
+}
+
 // CheckRace asks for a test run under the race detector where one of the files
 // starts a goroutine. A file that does not parse is a row, never a pass.
 func CheckRace(rules RepoRules, files []GoFile, read RaceRead) ([]Finding, []NotChecked) {
@@ -357,10 +369,10 @@ func CheckRace(rules RepoRules, files []GoFile, read RaceRead) ([]Finding, []Not
 		case read.Raced:
 			return nil, rows
 		case read.Unread != "":
-			return nil, append(rows, Unjudged(KeyRace, "a race run was not checked: "+read.Unread))
+			return nil, append(rows, Unjudged(KeyRace, noRace+read.Unread))
 		}
 		return []Finding{found(rules, KeyRace, f.Path, f.Line, "a goroutine starts here, and no test command of the task full or release runs with -race "+
 			"(errgroup.Go, WaitGroup.Go and AfterFunc are not seen)")}, rows
 	}
-	return nil, append(rows, Unjudged(KeyRace, "no go statement was found in the files that were read, so no race run was asked for"))
+	return nil, append(rows, Unjudged(KeyRace, noGo))
 }

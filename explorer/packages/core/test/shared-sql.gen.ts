@@ -146,6 +146,10 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     exempts: "BOOLEAN",
     one: "BOOLEAN",
   },
+  project_holds: {
+    project: "VARCHAR",
+    body: "JSON",
+  },
   proof_cells: {
     rule_id: "VARCHAR",
     tool_id: "VARCHAR",
@@ -154,10 +158,6 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     tool_version: "VARCHAR",
     rung: "BIGINT",
     result: "VARCHAR",
-  },
-  reports: {
-    project: "VARCHAR",
-    body: "JSON",
   },
   rule_history: {
     rule_id: "VARCHAR",

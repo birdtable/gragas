@@ -47,6 +47,8 @@ type toPlace struct {
 	configs map[string][]string
 	// beside are, by tool, the names it may read in place of those.
 	beside map[string][]string
+	// runs is each tool's own command, "" where its plugin gives none
+	runs map[string]string
 	// tested is the release's tested set, which chooses a tool's plugin.
 	tested *model.Tested
 	// inputs are the project's own files that were looked for, one that is

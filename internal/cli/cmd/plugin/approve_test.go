@@ -145,3 +145,31 @@ func TestApproveShowsEveryPresetFile(t *testing.T) {
 		}
 	}
 }
+
+// TestApproveShowsTheCILineAndTheBaseline: a row each, word for word, and
+// none where the manifest gives none. Planted failure: a row left out. Risk:
+// a person approves a line they never saw.
+func TestApproveShowsTheCILineAndTheBaseline(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		set  func(*model.PluginApproval)
+		want string
+	}{
+		{func(a *model.PluginApproval) { a.RunLineAll = "alpha check ." }, "CI line      alpha check . (printed, never run)"},
+		{func(a *model.PluginApproval) { a.BaselineCommand = "alpha record" }, "baseline     alpha record (printed, never run)"},
+		{func(a *model.PluginApproval) { a.BaselineAt, a.BaselineValue = "/issues/since", "HEAD" }, "baseline     set /issues/since to HEAD (printed, never written)"},
+	} {
+		a := shownPlugin()
+		tc.set(&a)
+		s := &session{shown: a}
+		run(t, s, "approve", "alpha")
+		if screen := fmt.Sprint(s.ending.Lead); !strings.Contains(screen, tc.want) {
+			t.Errorf("the screen lacks %q: %s", tc.want, screen)
+		}
+	}
+	s := &session{shown: shownPlugin()}
+	run(t, s, "approve", "alpha")
+	if screen := fmt.Sprint(s.ending.Lead); strings.Contains(screen, "CI line") || strings.Contains(screen, "baseline") {
+		t.Errorf("a manifest with neither key draws a row: %s", screen)
+	}
+}

@@ -29,8 +29,13 @@ func pinKeys() []string { return []string{"rulebook", "source", "tags", "format"
 func releaseKeys() []string { return []string{"version", "content_hash"} }
 
 // declaredKeys are the members each on its own: the fingerprint of the key
-// its releases are signed with, written key as the spec's pins write it.
-func declaredKeys() []string { return []string{"key", "places"} }
+// its releases are signed with, written key as the spec's pins write it, what
+// the project names for a release's places, and the publishers of checker code
+// it takes.
+func declaredKeys() []string { return []string{"key", "places", "publishers"} }
+
+// mostPublishers is the most publishers a pin names.
+const mostPublishers = 64
 
 // allKeys is every member a pin may hold.
 func allKeys() []string { return slices.Concat(pinKeys(), releaseKeys(), declaredKeys()) }
@@ -93,6 +98,9 @@ func RenderPin(p model.Pin) ([]byte, error) {
 	if p.Format == 0 {
 		p.Format = PinFormat
 	}
+	if len(p.Publishers) == 0 {
+		p.Publishers = nil
+	}
 	b, err := jsonl.Marshal(p)
 	if err != nil {
 		return nil, fmt.Errorf("render the pin: %w", err)
@@ -115,7 +123,8 @@ func RenderPin(p model.Pin) ([]byte, error) {
 // list of dimension:name, the dimension part or kind, none twice and at
 // least one of them a part, and source a folder of the repository
 // (sourceFault), or, with a version, where the release is fetched from
-// (releaseValues); key a fingerprint, with a version alone. Whether a path written in source is absolute on this
+// (releaseValues); key a fingerprint and publishers a list of publishers'
+// names, each with a version alone. Whether a path written in source is absolute on this
 // system is names' to answer (port.FileNames.Absolute), and names is asked
 // nothing else: no file is read.
 func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error) {
@@ -339,7 +348,11 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, ContentHash: hash, KeyFingerprint: key, Places: places}, nil
+	publishers, err := r.publishers(version)
+	if err != nil {
+		return model.Pin{}, err
+	}
+	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, ContentHash: hash, KeyFingerprint: key, Places: places, Publishers: publishers}, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half
@@ -382,6 +395,41 @@ func (r pinReader) key(version string) (string, error) {
 		return "", r.refuse(r.at, "key must be the fingerprint of the key the release is signed with, %s and 43 characters of base64, as gragas prints it, and it is %s", fingerprintPrefix, asJSON(r.doc["key"]))
 	}
 	return s, nil
+}
+
+// publishers is the pin's list of publishers of checker code, nil when it
+// names none: each a name model.PublisherName takes, in byte order, none
+// twice, at least one and at most mostPublishers. Only a pin with a version
+// names any: a folder of the repository is the project's own. A name of
+// another form is told by its place in the list and isn't shown.
+func (r pinReader) publishers(version string) ([]string, error) {
+	if _, ok := r.doc["publishers"]; !ok {
+		return nil, nil
+	}
+	if version == "" {
+		return nil, r.refuse(r.at, "has publishers and no version: they are the publishers of a release's checks, and a folder of the repository has no release; write the version, or take publishers out")
+	}
+	list, ok := r.doc["publishers"].([]any)
+	switch {
+	case !ok:
+		return nil, r.refuse(r.at, "publishers must be a list of publishers' names, and it is %s", kindOf(r.doc["publishers"]))
+	case len(list) == 0:
+		return nil, r.refuse(r.at, "publishers is empty: take it out, as a pin with none names no publisher")
+	case len(list) > mostPublishers:
+		return nil, r.refuse(r.at, "publishers names %d, and a pin names at most %d", len(list), mostPublishers)
+	}
+	names := make([]string, 0, len(list))
+	for i, v := range list {
+		name, ok := v.(string)
+		if !ok || !model.PublisherName(name) {
+			return nil, r.refuse(r.at, "publisher %d is not a publisher's name: small letters, digits, dots, underscores and hyphens, after one @ or none, at most %d characters", i+1, model.MostPublisherName)
+		}
+		if i > 0 && names[i-1] >= name {
+			return nil, r.refuse(r.at, "publishers names %s after %s: write each once, in byte order", name, names[i-1])
+		}
+		names = append(names, name)
+	}
+	return names, nil
 }
 
 // isFingerprint is whether s has the form ssh.FingerprintSHA256 gives:

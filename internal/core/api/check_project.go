@@ -13,49 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// ProjectAsk is what the layer above gives check in a project: the tables and
-// the program's answers the read needs, the clock, and the names list's path.
-// Nothing in it is read from the repository.
-type ProjectAsk struct {
-	Readers Readers
-	Tiers   TierTable
-	// Plugins is the ports the tools' installed plugins are read through; its
-	// zero value reads no tool (ErrNoPlugin).
-	Plugins AuditPlugins
-	TOML    TOML
-	// Today is the date, YYYY-MM-DD; nil gives no date.
-	Today func() string
-	// NamesFile is the private names list's path; "" when none is named.
-	NamesFile string
-	// OpenHistory opens the repository's history for the names, tracked-files
-	// and counts checks, nil in a build with no git; BaseRef is the ref whose
-	// merge base with HEAD the counts are taken against, "" for DefaultBase.
-	OpenHistory func() (port.History, error)
-	BaseRef     string
-	// CI is true where the run is a CI's: no merge base is then a finding.
-	CI bool
-	// Files names the project's files beside the pin; a file with no name is
-	// not read.
-	Files ProjectNames
-	// WithdrawnDays is the last fetch's age past which the list is read again.
-	WithdrawnDays int
-	// Kept is where the explain index is kept; its zero value keeps none.
-	Kept Kept
-	// Releases is the releases cache a book's parent is read from, to resolve
-	// the chain the explain index keeps its preset of.
-	Releases       Releases
-	start, pinFile string // where the pin was found from, to make exports again
-	// Engine is this build's version, as the build recorded it; "" when it
-	// recorded none. A pinned release's engine minimum is held to it.
-	Engine string
-	// Line makes the wiring's command lines, as init's; nil says them in words.
-	Line LineMaker
-	// RunPoint is where in the work this check runs, as its command line names
-	// it; "" for a check told none, as at a desk. A recorded run is asked for
-	// from its rule's own run point on.
-	RunPoint model.RunPoint
-}
-
 // checkProject holds the project l was loaded from (project.Load) to the
 // bindings of the rulebook its pin names, once projectBook finds it ready. The
 // project's units are the pin's folder and each package with a manifest
@@ -67,8 +24,10 @@ type ProjectAsk struct {
 // the exemptions, the waivers (waiverChecks), the baselines (baselineChecks),
 // the installed files (installedChecks), then the names, the tracked files and the counts
 // (repoChecks), the state, the release and the project's own checks
-// (heldChecks), then the hook and CI lines init prints (wiringChecks). The one file it writes is the explain index, when the ask
-// keeps one and the kept index no longer holds (keepIndex). It runs no tool
+// (heldChecks), then the hook and CI lines init prints (wiringChecks). Of the
+// project's files it writes state.json (stateChecks), and CheckProjectAt then
+// writes holds.json; outside the project it keeps the explain index, when the
+// ask keeps one and the kept index no longer holds (keepIndex). It runs no tool
 // but the git behind the ask's History. A tool the check was to ask and could
 // not vouch for ends the run in the error it is (the run's Halt).
 // It reads nothing of the old engine: not the old Loaded, not .gragas/parts.
@@ -132,17 +91,18 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
 	sc := scopeBook(rep.Book, units, l.Pin.Kinds())
+	sc.read = ask.read
 	bs := sc.all
 	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: append([]string{}, sc.exempt...), NotChecked: []model.NotChecked{}}
+	out = publisherChecks(p.Tree, l, got, releaseAtPin(ctx, p, l, ask), loginsThen(rep.names.Mask), out)
 	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
 	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, loginsThen(rep.names.Mask))...), nested.Projects
 	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
 	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	if engineRow != "" {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: engineRow})
-	}
+	others := unjudgedOthers(ctx, p, ask.Releases, rep.Book, loginsThen(rep.names.Mask))
+	out.NotChecked = append(out.NotChecked, bookRows(append([]string{engineRow}, unjudgedLines(others)...)...)...)
 	var halt error
 	tool := audit.Result{}
 	found := &FoundTools{}
@@ -151,6 +111,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// configs are sources and the tools read by their plugin; the tiers read
 	// the rows alone.
 	configs := sources
+	var read []audit.Source
+	// gone are the tools only the release names, asked for in no unit
+	var gone map[string]bool
+	// unopened are the rows of the tools whose plugin could not be asked.
+	var unopened []model.NotChecked
 	switch {
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
@@ -160,24 +125,34 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
 		owned, found, open := ownerChecks(repo, l, bs, tracked, ask.Files.Owners, show)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
-		owned, found, open = ownersSinceBase(ctx, l, ask, owned, show)
+		owned, found, open = ownersSinceBase(ctx, l, ask, owned, rep.names)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		sc.by = pluginTools{book: rep.Book, exempt: liveRows(repo, date), show: show, pinned: l.Pin.Places}
 		var said []audit.Source
-		var lines []model.NotChecked
-		configs, said, lines = sc.by.add(ctx, p.Tree, ask.Plugins, got, bs, sources)
-		out.NotChecked = append(out.NotChecked, lines...)
+		configs, said, unopened = sc.by.add(ctx, p.Tree, ask.Plugins, got, bs, sources)
 		judge, done := against(ctx, rep.Book, ask.Plugins, show)
+		// a plugin of another language need not be installed: the release says
+		// its config files' names. An installed one that fails stops them all
+		absent, bad := absentManifests(p.Tree, got, sc.by.bound, sc.by.broken)
+		named, added := withReleased(absent, configs)
+		asked, others := ofOtherParts(rep.Book, units, sc, named, configIn(repo),
+			signsOf(rep.Book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)))
+		gone = droppedEverywhere(added, sc, asked)
+		out.NotChecked = append(out.NotChecked, unopened...)
+		out.NotChecked = append(out.NotChecked, refusedRows(bad, bs)...)
+		out.NotChecked = append(out.NotChecked, others...)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
-		}, units, sc)
+		}, units, asked)
 		halt = errors.Join(tool.Halt, done())
+		out.NotChecked = append(out.NotChecked, unfollowedParts(l, p.Dependencies, rep.Book.Signs, tracked(), show)...)
 		showFiles(&tool, show)
-		out.NotChecked = append(out.NotChecked, rows...)
-		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, slices.Concat(configs, said), "no reader is held for this tool, so its rules were not checked")...)
+		read = slices.Concat(configs, said)
+		rows = append(rows, unjudgedTools(bs, read, "no reader is held for this tool, so its rules were not checked")...)
+		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, lockedTools(got), sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
 	for _, f := range tool.Findings {
@@ -188,9 +163,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
-	for _, n := range tool.NotChecked {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Tool: n.Tool, Bindings: countOf(bs, n.Tool), Msg: ConfigNotChecked(n).String()})
-	}
+	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, lockedTools(got), sc.by.bound, auditRows(bs, tool.NotChecked))...)
+	out.NotChecked = slices.DeleteFunc(out.NotChecked, func(n model.NotChecked) bool {
+		return n.Left == nil && n.Bindings > 0 && gone[n.Tool]
+	})
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
@@ -238,22 +214,26 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), nil, configs...), rep.listed(), rep.names}, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
+	byDigest := len(out.Findings)
 	installed, rows, unread, lost := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
 	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
 	if lost != "" {
 		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
 	}
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs})
+	var hooks []model.WiringLine
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, hooks: &hooks})
 	halt = errors.Join(halt, unheld)
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
+	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Records.Waivers.Waivers, l.Folder, date, loginsThen(rep.names.Mask)}
+	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Records.Waivers.Waivers, l.Folder, date, loginsThen(rep.names.Mask), unitVerdicts(rep.Book, units)}
 	var ignored *ignoreLines
 	if ignoring.judges() {
 		ignored = &ignoreLines{clears: ignoring.clears, binds: ignoring.binds}
 	}
-	out = repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race, nested.Projects, ignored}).AddTo(out)
+	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race, nested.Projects, ignored})
+	out = repoFound.AddTo(out)
 	out = suppressionChecks(ignoring, ignored, out)
 	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -263,14 +243,15 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
-	out = recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
+	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
-	out = wiringChecks(ctx, wiredProject{l, ask, repo}, mask, out)
+	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciTools{rep.Book, bs, sc.by.bound, liveRows(repo, date), l.Records.Waivers.Waivers, date}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
+	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
 	mustOnly(rep.Book, out.Findings)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names

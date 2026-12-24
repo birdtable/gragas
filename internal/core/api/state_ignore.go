@@ -20,23 +20,24 @@ import (
 const (
 	stateIgnorePath = ".gragas/.gitignore"
 	stateIgnoreName = "state.json"
+	holdsIgnoreName = "holds.json"
 )
 
 // runsIgnoreName is the folder of the recorded runs as that file names it.
 func runsIgnoreName() string { return path.Base(proof.RunsDir) + "/" }
 
 // stateIgnore is what stands at the .gitignore below folder: missing, so
-// gragas writes it, or naming the state file already, and the recorded runs. A
-// file that does not name one, and anything that cannot be read, a link or a
-// folder among them, is none of these: it is left as it is, and the person is
-// told the line.
-func stateIgnore(tree port.Tree, root model.Root, folder string) (missing, state, runs bool) {
+// gragas writes it, or naming the state file already, the record of held rules
+// and the recorded runs. A file that does not name one, and anything that cannot
+// be read, a link or a folder among them, is none of these: it is left as it is,
+// and the person is told the line.
+func stateIgnore(tree port.Tree, root model.Root, folder string) (missing, state, holds, runs bool) {
 	data, err := tree.Read(root, path.Join(folder, stateIgnorePath))
 	if err != nil {
-		return errors.Is(err, fs.ErrNotExist), false, false
+		return errors.Is(err, fs.ErrNotExist), false, false, false
 	}
 	folderName := runsIgnoreName()
-	return false, ignores(string(data), stateIgnoreName), ignores(string(data), folderName, strings.TrimSuffix(folderName, "/"))
+	return false, ignores(string(data), stateIgnoreName), ignores(string(data), holdsIgnoreName), ignores(string(data), folderName, strings.TrimSuffix(folderName, "/"))
 }
 
 // ignores is whether a .gitignore names the entry beside it that is spelled
@@ -59,10 +60,10 @@ func ignores(data string, names ...string) bool {
 // stateIgnoreWrite is the write of that file below folder and the plan's line
 // for it, and whether there is one to make: only where it is missing.
 func stateIgnoreWrite(tree port.Tree, root model.Root, folder string) (model.Target, model.Change, bool) {
-	if missing, _, _ := stateIgnore(tree, root, folder); !missing {
+	if missing, _, _, _ := stateIgnore(tree, root, folder); !missing {
 		return model.Target{}, model.Change{}, false
 	}
 	file := path.Join(folder, stateIgnorePath)
-	return model.Target{Path: file, Data: []byte(stateIgnoreName + "\n" + runsIgnoreName() + "\n")},
-		model.Change{Entity: "file:" + file, Field: "content", After: "git takes neither " + stateIgnoreName + " nor the folder " + runsIgnoreName()}, true
+	return model.Target{Path: file, Data: []byte(stateIgnoreName + "\n" + holdsIgnoreName + "\n" + runsIgnoreName() + "\n")},
+		model.Change{Entity: "file:" + file, Field: "content", After: "git does not take this machine's state file, " + stateIgnoreName + ", " + holdsIgnoreName + ", which check makes, or the folder " + runsIgnoreName()}, true
 }

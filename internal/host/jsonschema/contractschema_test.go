@@ -33,7 +33,7 @@ const contractExamples = "../../testdata/contract-v1"
 // contractDocuments are the emitted documents, the schema of each.
 func contractDocuments() map[string]string {
 	out := map[string]string{}
-	for _, n := range []string{"bundle", "report", "changelog", "sarif", "plan", "proposal", "grid", "rendering-manifest"} {
+	for _, n := range []string{"changelog", "sarif", "plan", "proposal", "grid", "rendering-manifest", "holds"} {
 		out[n] = "v3/document-" + n + ".schema.json"
 	}
 	return out
@@ -422,35 +422,6 @@ func with(m map[string]any, k string, v any) map[string]any {
 	return m
 }
 
-// TestTheParentStandInHoldsTheBundleSchema: the parent's bundle that the rule
-// exclude and include tests seed into the releases cache is a document of the
-// bundle schema, and the same file with one rule's standing taken away is not
-// (tests.doubles.6). Risk: a stand-in that only a fake schema accepts, so a
-// test passes that the program would refuse.
-func TestTheParentStandInHoldsTheBundleSchema(t *testing.T) {
-	t.Parallel()
-	data, err := os.ReadFile("../../core/api/testdata/parent/bundle.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, name := contractSchema(t), contractDocuments()["bundle"]
-	if got, err := s.Check(name, data, nil); err != nil || len(got) > 0 {
-		t.Fatalf("the parent's bundle: %v, %v; want it to hold the bundle schema", got, err)
-	}
-	var doc map[string]any
-	if err := json.Unmarshal(data, &doc); err != nil {
-		t.Fatal(err)
-	}
-	delete(doc["rules"].([]any)[0].(map[string]any), "standing")
-	planted, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := s.Check(name, planted, nil); err != nil || len(got) == 0 {
-		t.Errorf("a rule with no standing: %v, %v; want the schema to refuse it", got, err)
-	}
-}
-
 // contractFixture is the fixture's hand-authored documents, each with
 // the document it is. The real schemas read them here: the contract package's
 // own tests run a fake schema port.
@@ -458,10 +429,7 @@ const contractFixture = "../../../contract/fixture"
 
 func contractFixtureDocuments() map[string]string {
 	return map[string]string{
-		"bundle.json":             "bundle",
 		"changelog.json":          "changelog",
-		"report-clean.json":       "report",
-		"report-weakened.json":    "report",
 		"plan.json":               "plan",
 		"sarif.json":              "sarif",
 		"proposal.json":           "proposal",

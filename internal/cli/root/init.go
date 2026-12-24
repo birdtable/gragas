@@ -40,7 +40,10 @@ type initFlags struct {
 	rulebook, source, contentHash string
 	parts, kinds, tools           []string
 	agents, noAgents              []string
+	publishers                    []string
 	places, confirm               string
+	// moves says --parts moves the parts of a pinned project.
+	moves bool
 }
 
 func (s *session) initCmd(ctx context.Context) *cobra.Command {
@@ -58,6 +61,11 @@ that records your yes, for the release you name by where it is
 from the tag's message; where none states it, --content-hash
 gives it. At a terminal it then asks which parts to follow, as
 a numbered list by layer, and the plan says how many rules apply.
+
+A check the release ships asks first: the plan names it, its
+publisher and its digest, and --apply is refused until
+--publisher names that publisher too. In a project that is set
+up already, --publisher alone takes the publisher's checks.
 
 Without --apply it prints the plan and writes nothing in the
 folder; to show what the release holds it fetches the release
@@ -80,7 +88,7 @@ discarded.
 	fl.StringVar(&f.licence, "licence", "CC-BY-4.0", "The licence of the rules")
 	fl.StringVar(&f.presets, "presets-licence", "MIT", "The licence of the presets")
 	fl.StringVar(&f.docs, "docs-url", "", "The base URL of the published pages")
-	fl.StringArrayVar(&f.owners, "owner", nil, "Who owns the rulebook, shown in its views; it grants nothing (repeat for more)")
+	fl.StringArrayVar(&f.owners, "owner", nil, "Who owns the rulebook, shown in its views; a review of checker code counts only by an owner (repeat for more)")
 	fl.StringVar(&f.parent, "parent", "", "An overlay's parent rulebook")
 	fl.StringVar(&f.parentVersion, "parent-version", "", "The parent's version the overlay pins")
 	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, t2:<64 hex digits>")
@@ -92,7 +100,8 @@ discarded.
 	fl.StringVar(&f.contentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none")
 	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the parts of the rulebook it follows (comma separated)")
 	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
-	fl.StringSliceVar(&f.tools, "tools", nil, "A project: the tools whose config the printed wiring is made for (comma separated)")
+	fl.StringSliceVar(&f.tools, "tools", nil, "A project: only these tools in the printed wiring (comma separated); without it, those the rules of its parts use")
+	fl.StringArrayVar(&f.publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
 	fl.StringSliceVar(&f.agents, "agents", nil, "A pinned project: the harness plugins to write files for agents through, or to bring up to date (comma separated)")
 	fl.StringSliceVar(&f.noAgents, "no-agents", nil, "A pinned project: the harness plugins to opt out of, whose written files are removed (comma separated)")
 	fl.StringVar(&f.places, "places", "", "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}")
@@ -158,7 +167,7 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "parts", "kinds", "tools", "places", "confirm"}
+	return []string{"kind", "from", "rulebook", "content-hash", "parts", "kinds", "tools", "publisher", "places", "confirm"}
 }
 
 // rulebookOnly is the same for the project form's lines.

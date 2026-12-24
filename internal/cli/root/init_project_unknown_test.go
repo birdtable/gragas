@@ -14,8 +14,13 @@ import (
 // kindsInit is releasedInit over a release that states the kinds go and library.
 func kindsInit(t *testing.T, args ...string) *journalProcess {
 	t.Helper()
-	bundle := strings.Replace(demoBundle(t), `"kinds": []`, `"kinds": [{"slug": "go", "name": "Go"}, {"slug": "library", "name": "Library"}]`, 1)
-	j, _ := releasedInit(t, map[string]string{rulebookFile: releaseFile(bundle)}, args...)
+	const at = `"layers": [`
+	book := demoBundle(t)
+	if !strings.Contains(book, at) {
+		t.Fatalf("the stand-in's structure no longer holds %q", at)
+	}
+	book = strings.Replace(book, at, `"kinds": [{"slug": "go", "name": "Go"}, {"slug": "library", "name": "Library"}], `+at, 1)
+	j, _ := releasedInit(t, map[string]string{rulebookFile: releaseFile(book)}, args...)
 	return j
 }
 

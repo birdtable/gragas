@@ -13,7 +13,8 @@ import (
 )
 
 // writes is the annotation a command that can write carries, and what it
-// says: the run that writes is the one given --apply. mayWrite reads it, so
+// says: the run that writes is the one given --apply, unless the value says
+// otherwise. mayWrite reads it, so
 // the list of writing commands is the commands' own (cli.commands.1).
 const writes = "writes"
 
@@ -132,11 +133,12 @@ func (s *session) preRun(c *cobra.Command, args []string) error {
 	return nil
 }
 
-// mayWrite is a command that writes on this run: one that carries the
-// writes annotation and was given --apply.
+// mayWrite is a run that is claimed and recorded before it writes: of a
+// command that carries the writes annotation, given --apply or writing
+// always. One that writes files of its own is never claimed.
 func mayWrite(c *cobra.Command) bool {
 	how, ok := c.Annotations[writes]
-	if !ok {
+	if !ok || how == kit.WritesOwnFiles {
 		return false
 	}
 	if how == kit.WritesAlways || how == kit.WritesBoth {

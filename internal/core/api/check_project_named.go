@@ -74,7 +74,7 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	if line == nil {
 		line = plainWords
 	}
-	lines, err := settingLines(tool, s, line, c.from.packaged)
+	lines, err := settingLines(tool, s, nil, line, wired{repo: repo}, c.from.packaged)
 	if err != nil {
 		c.unchecked(tool + ": whether " + at + " is named was not checked: " + err.Error())
 		return

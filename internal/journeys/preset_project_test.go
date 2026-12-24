@@ -29,9 +29,10 @@ func TestPresetStartsNoListInAProject(t *testing.T) {
 	uitest.Golden(t, "preset-start-upstream-project-80", scrub(transcript(args, r), dir))
 }
 
-// initArgs sets a new project up on release r.
+// initArgs sets a new project up on release r, with the yes to alex, who
+// publishes the one check releasable ships.
 func (s builtSource) initArgs(r builtRelease) []string {
-	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--parts", "base"}
+	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--parts", "base", "--publisher", "alex"}
 }
 
 // TestInitPlacesAPresetThatPresetKeepsInAProject: the built binary over a
@@ -103,8 +104,9 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	if got := read(t, dir, ".gragas/lock.json"); got != lock {
 		t.Errorf("the lock is\n%s\nwant it as before the file was held\n%s", got, lock)
 	}
-	if got := read(t, dir, ".gragas/history.jsonl"); strings.Count(got, "\n") != 3 || strings.Count(got, `"kind":"preset"`) != 2 {
-		t.Errorf("the history holds\n%s\nwant init's line and one for each preset that wrote", got)
+	const yes = `"entity":"release:fixture-base@1.2.0 publisher:alex check:wrapcheck-plugin","format":3,"kind":"publisher"`
+	if got := read(t, dir, ".gragas/history.jsonl"); strings.Count(got, "\n") != 4 || strings.Count(got, yes) != 1 || strings.Count(got, `"kind":"preset"`) != 2 {
+		t.Errorf("the history holds\n%s\nwant init's line, the publisher's yes and one for each preset that wrote", got)
 	}
 
 	write(t, dir, placedPreset, want+"a line of the team's own\n")

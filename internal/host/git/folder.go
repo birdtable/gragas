@@ -109,7 +109,7 @@ func (g *Git) fetchFolder(_ context.Context, from string, src value, tag value) 
 	if err != nil {
 		return "", err
 	}
-	switch _, err := os.Lstat(filepath.Join(src.text, "bundle.json")); {
+	switch _, err := os.Lstat(filepath.Join(src.text, "rulebook.json")); {
 	case err == nil:
 		return "", fmt.Errorf("%s is itself one release, and a release is named by the path of a versions folder and a version: give the folder that holds %s/", clip(g.cfg.Say, []byte(from)), version)
 	case !errors.Is(err, fs.ErrNotExist):

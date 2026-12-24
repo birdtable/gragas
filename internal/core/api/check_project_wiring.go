@@ -30,16 +30,21 @@ import (
 // is held to the merge base besides (ciLine): one that was run there and is not
 // now fails, whatever the reason, and so does one found nowhere while a CI file
 // git tracks could not be read.
-func wiringChecks(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
-	if in.ask.Readers.Words.Missing() != "" {
+func wiringChecks(ctx context.Context, in wiredProject, tools []model.WiringLine, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	words := in.ask.Readers.Words.read
+	if words.Missing() != "" {
 		return out
 	}
-	lines, err := ownLines(ProjectWiringAsk{Line: plainWords}, nil)
+	lines, err := ownLines(ProjectWiringAsk{Line: plainWords, Tiers: in.ask.Tiers}, wired{repo: in.repo}, nil)
 	if err != nil {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the wiring was not checked: " + err.Error()})
 		return out
 	}
-	for _, wl := range lines {
+	for _, wl := range tools {
+		place := wired{repo: in.repo}.hook(wl.Tier, wl.Tool, in.ask.Tiers.table.Wired[wl.Tier])
+		lines = append(lines, atPlace(wl, place, ""))
+	}
+	for _, wl := range stopAtTheFirst(lines, words) {
 		key, what := wiredAs(wl)
 		if places := in.ask.Tiers.table.Wired[key]; len(places) > 0 && !wl.Optional {
 			sought := soughtLine{wl, what, mask, places}
@@ -62,6 +67,9 @@ func plainWords(argv []string) (string, error) { return strings.Join(argv, " "),
 func wiredAs(wl model.WiringLine) (key, what string) {
 	switch wl.Kind {
 	case model.WiringHook:
+		if wl.Tool != "" {
+			return wl.Tier, "the " + wl.Tier + " hook of " + wl.Tool
+		}
 		return wl.Tier, "the " + wl.Tier + " hook"
 	case model.WiringCI:
 		return string(wl.Kind), "the CI line"
@@ -91,6 +99,10 @@ type soughtLine struct {
 func wiringLine(in wiredProject, sought soughtLine, out model.ProjectCheck) model.ProjectCheck {
 	wl, what, mask := sought.line, sought.what, sought.mask
 	files, unread := wiredFiles(in.repo, in.l.Folder, sought.places)
+	// the line's own place is read first, and is the one its finding names
+	if at := path.Join(in.l.Folder, wl.Place.File); wl.Place.File != "" && slices.Contains(files, at) {
+		files = append([]string{at}, slices.DeleteFunc(files, func(f string) bool { return f == at })...)
+	}
 	var read []string
 	for _, file := range files {
 		text, err := readCapped(in.repo, file)
@@ -108,8 +120,14 @@ func wiringLine(in wiredProject, sought soughtLine, out model.ProjectCheck) mode
 		}
 	}
 	if len(unread) > 0 {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{
-			Msg: "whether the line of " + what + " is there is not known: " + mask(strings.Join(unread, "; "))})
+		row := model.NotChecked{Msg: "whether the line of " + what + " is there is not known: " + mask(strings.Join(unread, "; "))}
+		// a script's two lines lie in one file and are looked for one after the
+		// other: one row says it for both
+		out.NotChecked = slices.Compact(append(out.NotChecked, row))
+		return out
+	}
+	if why := unseen(wl.Place); why != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the line of " + what + " was not looked for: " + why})
 		return out
 	}
 	first, msg := "", "no file it is looked for in is there"
@@ -124,6 +142,18 @@ func wiringLine(in wiredProject, sought soughtLine, out model.ProjectCheck) mode
 	f.Advisory = true
 	out.Findings = append(out.Findings, f)
 	return out
+}
+
+// unseen says why a line that no file holds is not known to be missing, "" where it is: its place is in no file
+// gragas knows, or in git's own hook, which is no part of the repository.
+func unseen(p model.WiringPlace) string {
+	if p.Unknown != "" {
+		return p.Unknown
+	}
+	if path.Dir(p.File) == gitHooks {
+		return "git's own hook is not in the repository"
+	}
+	return ""
 }
 
 // wiredFiles are the files places name under the repository's root and under

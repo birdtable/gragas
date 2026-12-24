@@ -32,8 +32,8 @@ type Book struct {
 	Rulebook fs.FS
 	// Root is the repository that pins the release, whose own presets/ Shipped reads.
 	Root string
-	// Stated is the rules of the release's bundle, and Bundled whether it
-	// holds one: gate.Rules takes both, with Rulebook for a release with none.
+	// Stated is the rules of a release that is a package, and Bundled whether
+	// it is one: gate.Rules takes both, with Rulebook for a release that is not.
 	Stated  []pinned.Rule
 	Bundled bool
 }

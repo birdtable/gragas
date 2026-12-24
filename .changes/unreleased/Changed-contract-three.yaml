@@ -1,3 +1,0 @@
-kind: Changed
-body: "The documents are contract 3.0: a rulebook is written and released as a folder of `rulebook.json`, tables and rule files, a rule a line. Consumer action: update gragas to 0.7.0 or later, set the rulebook's min_engine to 0.7.0 or later, and release it again."
-time: 2026-12-23T21:20:00Z

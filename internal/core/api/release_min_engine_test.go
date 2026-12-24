@@ -33,7 +33,7 @@ func TestAReleaseNamesNoEngineTooOldToReadIt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			grid := fixtureGrid(t, fixtureBundleDoc(t))
+			grid := fixtureGrid(t, fixtureFacts(t))
 			if !named.MatchString(grid) {
 				t.Fatal("the fixture's grid names no minimum_engine")
 			}

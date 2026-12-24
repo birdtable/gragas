@@ -4,16 +4,11 @@
 // it with the generated schema. A document that cannot be read is a LoadError
 // carrying one closed `LoadFailure`, so the query client keeps the last good
 // data and the data region reads the failure; nothing here retries or caches.
-import {
-  ProofResult,
-  ReportDocument,
-  parse,
-  type Problem,
-} from "@gragas/contract";
+import { ProofResult, type Problem } from "@gragas/contract";
 import * as z from "zod";
 import { RowsDocument, type RowsDocumentValue } from "./rows.gen.ts";
 
-export type DocumentFile = "report.json" | "proof.json" | "rows.json";
+export type DocumentFile = "proof.json" | "rows.json";
 
 /** The program's version a page has when its build was given none. */
 export const unstampedProgram = "v0.0.0-dev";
@@ -127,36 +122,6 @@ function problemsOf(error: z.ZodError): Problem[] {
     path: issue.path.map(String).join("."),
     message: issue.message,
   }));
-}
-
-async function document<S extends z.ZodType>(
-  source: DataSource,
-  file: DocumentFile,
-  schema: S,
-): Promise<Loaded<z.output<S>>> {
-  const inline = source.inline.read(file);
-  const text = inline ?? (await fetched(source, file));
-  const from = inline === undefined ? "network" : "inline";
-  const result = parse(schema, json(file, text));
-  switch (result.status) {
-    case "ok":
-      return { value: result.value, from };
-    case "not-ready":
-      throw new LoadError({
-        kind: "not-ready",
-        file,
-        documentVersion: result.documentVersion,
-        readerVersion: result.readerVersion,
-      });
-    case "error":
-      throw new LoadError({ kind: "invalid", file, problems: result.problems });
-  }
-}
-
-export type ReportValue = z.output<typeof ReportDocument>;
-
-export function loadReport(source: DataSource): Promise<Loaded<ReportValue>> {
-  return document(source, "report.json", ReportDocument);
 }
 
 // The one field read before the whole shape, so another version's rows are

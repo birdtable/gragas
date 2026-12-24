@@ -2,8 +2,10 @@ package jsonschema_test
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -123,41 +125,66 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 	}
 }
 
-// TestTheReportNamesNoProject: the report a project writes and may hand on
+// TestTheHoldsFixturesFitTheirSchema: the holds files the organisation's
+// queries are tried over are ones the document's schema takes.
+func TestTheHoldsFixturesFitTheirSchema(t *testing.T) {
+	t.Parallel()
+	s := contractSchema(t)
+	for _, p := range []string{"clean", "weakened"} {
+		doc := fileJSON(t, filepath.Join("..", "..", "core", "link", "testdata", "organisation", p, "holds.json"))
+		if probs, err := s.Check("v3/document-holds.schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
+			t.Errorf("the holds schema refuses the fixture of %s: %v, %v", p, probs, err)
+		}
+	}
+}
+
+// TestTheReportNamesNoProject: the holds file a project writes and may hand on
 // names no project, where it is, whose it is or who wrote it (S48): its
-// schema has no key for any of them, at any depth. A rendering's path is the
-// file's place inside the project, as the lock holds it, and names no project.
+// schema has no key for any of them, at any depth. Every member is listed
+// here, so a new one is red until somebody has judged what it may carry; true
+// marks one that carries the project's own text.
 func TestTheReportNamesNoProject(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("..", "assets", "contract", "schema", "v3", "document-report.schema.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var doc any
-	if err := json.Unmarshal(data, &doc); err != nil {
+	path := filepath.Join("..", "assets", "contract", "schema", "v3", "document-holds.schema.json")
+	if err := json.Unmarshal([]byte(fileJSON(t, path)), &doc); err != nil {
 		t.Fatal(err)
 	}
 	refused := []string{"project", "root", "remote", "url", "origin", "host", "author", "user", "email", "committer", "owner"}
+	members := map[string]bool{
+		"contract": false, "format": false, "lock_digest": false,
+		"pin": false, "pin.rulebook": false, "pin.version": false,
+		"made_over": false, "made_over[].path": true, "made_over[].digest": false,
+		"holds": false, "holds.held": false, "holds.half": false, "holds.reader": false,
+		"holds.open": false, "holds.open[].rule": false, "holds.open[].why": false,
+		"places": false, "places[].place": false, "places[].values": true,
+		"unjudged": false, "unjudged[].rulebook": false, "unjudged[].as": false, "unjudged[].rules": false,
+		"waivers": false, "waivers[].rule": false, "waivers[].path": true, "waivers[].until": false,
+	}
+	got := map[string]bool{}
 	var walk func(v any, at string)
 	walk = func(v any, at string) {
 		switch v := v.(type) {
 		case map[string]any:
-			if props, ok := v["properties"].(map[string]any); ok {
-				for k := range props {
-					// the rows of the project's own checks: the word says whose
-					// checks they are and the key holds no project's name
-					if k == "project_checks" {
-						continue
-					}
-					for _, r := range refused {
-						if strings.Contains(strings.ToLower(k), r) {
-							t.Errorf("the report has the key %s at %s: it names no project, place, remote or author", k, at)
-						}
-					}
-				}
-			}
 			for k, x := range v {
-				walk(x, at+"/"+k)
+				switch k {
+				case "properties":
+					props, _ := x.(map[string]any)
+					for name, of := range props {
+						member := strings.TrimPrefix(at+"."+name, ".")
+						got[member] = true
+						for _, r := range refused {
+							if strings.Contains(strings.ToLower(name), r) {
+								t.Errorf("the holds file has the member %s: it names no project, place, remote or author", member)
+							}
+						}
+						walk(of, member)
+					}
+				case "items":
+					walk(x, at+"[]")
+				default:
+					walk(x, at)
+				}
 			}
 		case []any:
 			for _, x := range v {
@@ -166,4 +193,7 @@ func TestTheReportNamesNoProject(t *testing.T) {
 		}
 	}
 	walk(doc, "")
+	if want, have := slices.Sorted(maps.Keys(members)), slices.Sorted(maps.Keys(got)); !slices.Equal(want, have) {
+		t.Errorf("the holds file has the members %v, listed are %v", have, want)
+	}
 }

@@ -43,11 +43,10 @@ func TestAReadUnderASchemaWithASayGivesItEveryWord(t *testing.T) {
 	}{
 		"a schema finding, the login first": {head + `"a": 1}`, wordNotShown, true},
 		"an unknown key behind an escape":   {head + `"a\nzorbquux": 1}`, keyNotShown, false},
-		"a health name":                     {head + `"health": {"numbers": [{"name": "a\nzorbquux", "value": 0}]}}`, `[name]`, false},
 		"the contract field, at the cut":    {`{"contract": "` + strings.Repeat("x", 58) + ` zorbquux"}`, `...`, false},
 	} {
 		s.Check = namedSchema{finds: c.finds}
-		got, err := Validate(Bundle, []byte(c.doc), s)
+		got, err := Validate(Changelog, []byte(c.doc), s)
 		said := ""
 		if err != nil {
 			said = err.Error()
@@ -55,7 +54,7 @@ func TestAReadUnderASchemaWithASayGivesItEveryWord(t *testing.T) {
 		for _, f := range got.Findings {
 			said += f.Msg
 		}
-		if _, err := ReadBundle([]byte(c.doc), s); err != nil {
+		if _, err := ReadChangelog([]byte(c.doc), s); err != nil {
 			said += err.Error()
 		}
 		if strings.Contains(said, "zorb") || !strings.Contains(said, c.says) {
@@ -83,7 +82,7 @@ func TestARefusalOfAKeySaysNoneItWouldHide(t *testing.T) {
 		"a login as a key": {canon.Object{login: canon.Int(1)}, `the document has no field "` + login + `"`, "a key in it is not shown"},
 		"an ordinary key":  {canon.Object{"extra": canon.Int(1)}, `the document has no field "extra"`, `"extra"`},
 	} {
-		err := strict(Bundle, c.obj, refusing{c.msg}, s.say)
+		err := strict(Changelog, c.obj, refusing{c.msg}, s.say)
 		var refused *Refused
 		if !errors.As(err, &refused) {
 			t.Fatalf("%s: %v", name, err)

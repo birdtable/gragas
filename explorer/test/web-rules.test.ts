@@ -519,8 +519,6 @@ const pageOf: Readonly<Record<string, string | undefined>> = {
   "changelog.tsx": `${views}/changelog`,
   "coverage.tsx": `${views}/coverage`,
   "health.tsx": `${views}/health`,
-  // Each entry's composition file says which here page it carries.
-  "here.tsx": "../compose.ts",
   // The bare address redirects.
   "index.tsx": undefined,
   "relations.$kind.$id.tsx": `${views}/relations`,
@@ -604,7 +602,7 @@ const goldenFiles = (paths: readonly string[]): string[] =>
 // signs are read: a module of selectors, filters or search of a page outside
 // model/, and a page's component that sorts or adds up rows itself. A rule of
 // another shape written in a component is not seen.
-const pageFiles = /^packages\/(core\/views|standalone\/src\/here)\//;
+const pageFiles = /^packages\/core\/views\//;
 const decisions = /(^|\/)(selectors|filters|search)\.tsx?$/;
 const outsideModel = (files: readonly File[]): string[] =>
   files
@@ -751,7 +749,6 @@ describe("web.structure.4", () => {
   it.each([
     "packages/core/views/plant/selectors.ts",
     "packages/core/views/plant/filters.ts",
-    "packages/standalone/src/here/search.ts",
   ])("a plant is red: %s", (at) => {
     expect(outsideModel(plant("", at))).toHaveLength(1);
   });
@@ -855,12 +852,12 @@ const pathLiterals: Check = (files) =>
   );
 
 // web.parts.2: no hand-built twin of a part in a screen. Each count only
-// shrinks: the shell's one button and the here view's file input.
+// shrinks: the shell's one button.
 const screensOnly =
   /^packages\/(core\/views|(standalone|element|plugin-[^/]+)\/src)\//;
 const twins = {
   button: 1,
-  input: 1,
+  input: 0,
   select: 0,
   textarea: 0,
   table: 0,
@@ -1024,9 +1021,10 @@ describe("the explorer holds", () => {
   });
 
   it("only a page or a container fetches (react.components.1)", () => {
+    // A floor at today's count: the sweep must still be reading the containers.
     expect(
       sources.filter((f) => /\.container\.tsx$/.test(f.path)).length,
-    ).toBeGreaterThan(2);
+    ).toBeGreaterThan(1);
     expect(strayFetch(sources)).toEqual([]);
     const call = "export const X = () => useQuery(q).data;";
     expect(
@@ -1846,16 +1844,15 @@ describe("react.performance.1", () => {
   });
 });
 
-// A page is a view's folder in core, or the here page; its stories are the
-// states a reader can meet. No page has a NoPermission story: the explorer
+// A page is a view's folder in core; its stories are the states a reader can
+// meet. No page has a NoPermission story: the explorer
 // signs nobody in, and the rows that ask for one say so.
 const pages = (files: readonly File[]): string[] => [
   ...new Set(
     files.flatMap((f) => {
-      const found =
-        /^packages\/(?:core\/views\/[a-z-]+|standalone\/src\/here)\/[a-z.-]+\.tsx$/.exec(
-          f.path,
-        );
+      const found = /^packages\/core\/views\/[a-z-]+\/[a-z.-]+\.tsx$/.exec(
+        f.path,
+      );
       return found === null ? [] : [f.path.slice(0, f.path.lastIndexOf("/"))];
     }),
   ),
@@ -1882,7 +1879,7 @@ describe("web.testing.8, react.testing.4", () => {
     .map(read);
 
   it("holds", () => {
-    expect(pages(all)).toHaveLength(12);
+    expect(pages(all)).toHaveLength(11);
     expect(unstoried(all)).toEqual([]);
   });
 
@@ -1915,7 +1912,6 @@ const list = "packages/core/test/view-stories.ts";
 const unswept: Check = (files) => {
   const text = (path: string): string =>
     files.find((f) => f.path === path)?.text ?? "";
-  const here = "standalone/src/here/here.stories.tsx";
   return [
     ...pages(files)
       .filter((folder) => folder.startsWith("packages/core/"))
@@ -1923,7 +1919,7 @@ const unswept: Check = (files) => {
       .filter((view) => !text(list).includes(`"..${view}/`))
       .map((view) => `${list} lists no story of ${view}`),
     ...sweeps.flatMap((sweep) =>
-      ["test/view-stories.ts", here]
+      ["test/view-stories.ts"]
         .filter((from) => !text(sweep).includes(from))
         .map((from) => `${sweep} does not draw ${from}`),
     ),
@@ -1942,7 +1938,10 @@ describe("web.accessibility.10, web.accessibility.13: every page is swept", () =
 
   it.each([
     ["a new view", [...all, ...plant("", "packages/core/views/new/new.tsx")]],
-    ["a sweep without the here page", all.filter((f) => f.path !== sweeps[0])],
+    [
+      "a sweep list with one sweep gone",
+      all.filter((f) => f.path !== sweeps[0]),
+    ],
   ])("a plant is red: %s", (_, files) => {
     expect(unswept(files)).not.toEqual([]);
   });

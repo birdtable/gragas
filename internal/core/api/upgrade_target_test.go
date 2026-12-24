@@ -12,6 +12,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -64,8 +65,8 @@ type upProject struct {
 func upRelease(t *testing.T, version string) map[string]string {
 	t.Helper()
 	b := standIn(t)
-	if n := strings.Count(b, `"version": "0.9.0"`); n != 2 {
-		t.Fatalf("the stand-in bundle names its version %d times, want 2", n)
+	if n := strings.Count(b, `"version": "0.9.0"`); n != 1 {
+		t.Fatalf("the stand-in book names its version %d times, want 1", n)
 	}
 	return map[string]string{
 		format.RulebookFile: releaseJSON(strings.ReplaceAll(b, `"version": "0.9.0"`, `"version": "`+version+`"`)),
@@ -132,9 +133,9 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 func upWorld(t *testing.T, u upProject) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	readDocs(w)
+	readStandIns(w)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v3/document-bundle.schema.json", "v3/document-changelog.schema.json", "v3/history.schema.json")
+	w.SeedSchemas("v3/document-changelog.schema.json", "v3/history.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	for _, v := range u.lists {
 		if u.git {
@@ -286,7 +287,7 @@ func TestAnUpgradeChoosesItsTarget(t *testing.T) {
 				t.Errorf("the pin holds the release, and the plan says its hash comes from the source:\n%s", all)
 			}
 			// the project has no .gitignore of the state file, so the move writes it
-			want = append(want, model.Change{Entity: "file:.gragas/.gitignore", Field: "content", After: "git takes neither state.json nor the folder runs/"})
+			want = append(want, model.Change{Entity: "file:.gragas/.gitignore", Field: "content", After: "git does not take this machine's state file, state.json, holds.json, which check makes, or the folder runs/"})
 			want = append(want, model.Change{Entity: "file:.gragas/.gitattributes", Field: "content", After: "git checks out gragas's records with LF line ends"})
 			if !slices.Equal(plan.Delta.Changes, want) {
 				t.Errorf("the delta is %+v, want %+v", plan.Delta.Changes, want)
@@ -347,7 +348,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
 			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
-			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "was not made with gragas release", "made with gragas release"}, hint: project.InitLine},
+			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, release.NoTable}, hint: project.InitLine},
 		"no lock, the pin at another tree": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
 			word: model.Refused, says: []string{"hash-mismatch", other}, hint: "content hash the maintainer"},
 		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9", other)}},

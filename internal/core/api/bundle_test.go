@@ -152,14 +152,13 @@ func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 }
 
 // TestAPinnedReleaseWithNoBundleAsksForABuiltOne: a parent or an import whose
-// release has the pin's content hash and holds no bundle is refused, and
-// what validate's finding and gragas release's plan say to do is to ask its
-// maintainer for a built release, never to hold the pin to a hash it has
-// already. Planted: either one with the hint of a hash that is not the
+// release has the pin's content hash and holds no rulebook.json is refused, and
+// what validate's finding and gragas release's plan say to do is to pin a
+// newer release, never to hold the pin to a hash it has already. Planted: either one with the hint of a hash that is not the
 // release's.
 func TestAPinnedReleaseWithNoBundleAsksForABuiltOne(t *testing.T) {
 	t.Parallel()
-	const way = "ask the maintainer of fixture-parent for a release made with gragas release, then "
+	const way = "pin a newer release of fixture-parent, or ask its maintainer for one, then "
 	source := map[string]string{"rulebook.yaml": "name: fixture-parent\n"}
 	hash := porttest.TreeSum(source)
 	extends := overlayIdentity(hash)
@@ -185,7 +184,7 @@ func TestAPinnedReleaseWithNoBundleAsksForABuiltOne(t *testing.T) {
 	w, _ := completedWith(t, source)
 	_, err := coreapi.TowardBooks(t.Context(), w.Ports(), releaseAsk(w), houseBook(hash, parentSource))
 	ref, ok := errors.AsType[*release.Refusal](err)
-	if !ok || ref.Hint != way+"run gragas release" || !strings.Contains(ref.Msg, release.MadeFirst) {
+	if !ok || ref.Hint != way+"run gragas release" || !strings.Contains(ref.Msg, release.NoTable) {
 		t.Errorf("a rule map toward it: %+v (%v), want it refused with %q", ref, err, way)
 	}
 }

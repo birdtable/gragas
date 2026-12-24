@@ -176,7 +176,7 @@ func grantMoved(was, is saidGrant) string {
 
 // linkLines are a line for each way a run reaches past the bundle that moved
 // between two manifests, as plugin approve shows them (linksShown): the folder
-// a run links in and the tool's install words, and the config the project's
+// a run links in, the tool's install words, hook line, CI line and baseline, and the config the project's
 // config is wired to extend.
 func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	var lines []string
@@ -191,10 +191,28 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	if !slices.Equal(wasInstall, isInstall) {
 		lines = append(lines, "the install words changed: "+orNone(strings.Join(saidIsInstall, " "))+" (was "+orNone(strings.Join(saidWasInstall, " "))+")")
 	}
+	if runShown(old) != runShown(now) {
+		lines = append(lines, "the hook line changed: "+orNone(runShown(saidNow))+" (was "+orNone(runShown(saidOld))+")")
+	}
+	if runAllShown(old) != runAllShown(now) {
+		lines = append(lines, "the CI line changed: "+orNone(runAllShown(saidNow))+" (was "+orNone(runAllShown(saidOld))+")")
+	}
+	if baselineText(old) != baselineText(now) {
+		lines = append(lines, "the baseline changed: "+orNone(baselineText(saidNow))+" (was "+orNone(baselineText(saidOld))+")")
+	}
 	if importShown(old) != importShown(now) {
 		lines = append(lines, "the wiring import changed: "+orNone(importShown(saidNow))+" (was "+orNone(importShown(saidOld))+")")
 	}
 	return lines
+}
+
+// baselineText is a manifest's baseline in one line, "" for none.
+func baselineText(m modelplugin.Tool) string {
+	command, at, value := baselineShown(m)
+	if at != "" || value != "" {
+		return "set " + at + " to " + value
+	}
+	return command
 }
 
 // importShown is where a manifest's wiring says the project's config names the

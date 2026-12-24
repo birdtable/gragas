@@ -32,8 +32,11 @@ func bindingCompare(rank func(tool string) link.Rank) release.CompareBinding {
 // compared.
 func told(b model.Bundle, aged proofAge, bumped release.Bumped, expected *release.Level) []string {
 	var out []string
-	if e := b.Book.Identity.Extends; e != nil && !model.PortableSource(e.Source) {
-		out = append(out, fmt.Sprintf("the release names no source for its parent %s: a release carries an https:// or ssh:// address, and rulebook.yaml gives none", e.Rulebook))
+	if e := b.Book.Identity.Extends; e != nil {
+		out = append(out, sourceLeftOut("parent", e.Rulebook, e.Source)...)
+	}
+	for _, im := range b.Book.Identity.Imports {
+		out = append(out, sourceLeftOut("import", im.Rulebook, im.Source)...)
 	}
 	for _, u := range aged.unavailable() {
 		out = append(out, u.Name+" was "+u.Reason)
@@ -49,6 +52,18 @@ func told(b model.Bundle, aged proofAge, bumped release.Bumped, expected *releas
 		}
 	}
 	return out
+}
+
+// sourceLeftOut is said of a parent or an import whose source the release does not
+// carry (withoutPaths), and prints no path.
+func sourceLeftOut(role, rulebook, source string) []string {
+	switch {
+	case model.PortableSource(source):
+		return nil
+	case source == "":
+		return []string{fmt.Sprintf("the release names no source for its %s %s: rulebook.json gives none, and others need an address to fetch it", role, rulebook)}
+	}
+	return []string{fmt.Sprintf("the release names no source for its %s %s: the one rulebook.json gives is no https:// or ssh:// address and is left out, and others need an address to fetch it", role, rulebook)}
 }
 
 // expectedLevel is the size of bump named, nil for none.

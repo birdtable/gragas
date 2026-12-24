@@ -17,7 +17,8 @@ type InitForm struct {
 	Licences Licences
 	// DocsURL is the base of the published pages, "" for none.
 	DocsURL string
-	// Owners are who own the rulebook, shown in its views; they grant nothing.
+	// Owners are who own the rulebook, shown in its views; a review of checker
+	// code counts only by one of them.
 	Owners []string
 	// Governance is how the rulebook takes changes.
 	Governance Governance

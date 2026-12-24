@@ -12,6 +12,5 @@ export const addresses = {
   changelog: "#/changelog",
   terms: "#/terms",
   attention: "#/attention",
-  here: "#/here",
 } as const;
 export type View = keyof typeof addresses;

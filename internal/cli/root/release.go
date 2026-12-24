@@ -23,8 +23,9 @@ const releaseActions = "release/actions.json"
 
 // Release plans the rulebook's release folder and states its fingerprint;
 // with --apply it writes the folder. The dry run ends declined on the apply
-// line. It makes no git call: the folder and the owner inputs are summed by
-// the Remote port the settings' git makes, whose Sum walks the tree in
+// line. It reads git's HEAD only where a row of checkers.jsonl names its
+// tests, and writes nothing to git. The folder and the owner inputs are summed
+// by the Remote port the settings' git makes, whose Sum walks the tree in
 // process, and with no git named the release ends failed, naming that. The
 // words live in internal/cli/cmd/release.
 func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseRequest) int {
@@ -54,7 +55,8 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	s.unwritten = s.applied // until the folder's write begins
 	ask := coreapi.ReleaseAsk{Root: root, Engine: model.EngineRelease(s.build.Version), Date: s.today(),
 		Releases: s.releases(s.applied, "gragas release --apply"), Actions: actions,
-		Previous: req.Previous, Inputs: inputs, NamesFile: s.p.Config.NamesFile}
+		Previous: req.Previous, Inputs: inputs, NamesFile: s.p.Config.NamesFile,
+		OpenHistory: func() port.History { return k.historyFor("release") }}
 	world, err := s.withRemote(s.p.World, "release")
 	if err != nil {
 		return s.releaseFailed(err)
@@ -127,8 +129,8 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 }
 
 // releaseRecords writes the release's records to the rulebook once its
-// folder is written: the version and the tested set in rulebook.yaml and
-// one history entry, through the one write path, with no commit. ok is
+// folder is written: the version and the tested set in the rulebook's identity
+// and one history entry, through the one write path, with no commit. ok is
 // false with the ending of a run whose records were not written: the folder
 // stands, and the owner removes it before releasing again.
 func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world port.Ports, plan coreapi.ReleasePlan, shown coreapi.ReleaseShown) (ending, bool) {

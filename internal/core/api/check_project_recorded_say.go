@@ -153,6 +153,9 @@ func (c *recordedCheck) say(r recordedRule, h model.HeldCheck, run string, v pro
 	}
 	c.soften(r, before)
 	c.out.Recorded = append(c.out.Recorded, row)
+	if len(v.Uncompared) > 0 {
+		c.partly = append(c.partly, r.id)
+	}
 	c.beside(v.Uncompared)
 }
 

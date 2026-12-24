@@ -212,14 +212,14 @@ COMMENT ON COLUMN places.line IS E'what the project is asked for, in one line';
 COMMENT ON COLUMN places.example IS E'values in the place''s own shape that a prove run fills it with; never offered to a project';
 COMMENT ON COLUMN places.exempts IS E'true where the rule does not hold in the place; missing otherwise';
 COMMENT ON COLUMN places.one IS E'true where the project names exactly one thing; missing otherwise';
-CREATE TABLE IF NOT EXISTS reports (
+CREATE TABLE IF NOT EXISTS project_holds (
   project TEXT NOT NULL CHECK (project <> ''),
   body TEXT NOT NULL,
   PRIMARY KEY (project)
 );
-COMMENT ON TABLE reports IS E'reports are the projects'' report.json files, one row a project.';
-COMMENT ON COLUMN reports.project IS E'the name the project''s report is kept under';
-COMMENT ON COLUMN reports.body IS E'the project''s report.json, whole';
+COMMENT ON TABLE project_holds IS E'project_holds are the projects'' holds.json files, one row a project.';
+COMMENT ON COLUMN project_holds.project IS E'the name the project''s holds file is kept under';
+COMMENT ON COLUMN project_holds.body IS E'the project''s holds.json, whole';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT CHECK (definition <> ''),

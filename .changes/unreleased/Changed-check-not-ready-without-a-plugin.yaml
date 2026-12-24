@@ -1,3 +1,0 @@
-kind: Changed
-body: "`check` in a project now looks at a binding of a tool at every rung below review, not at rung 0 alone, and ends not ready (exit 4) where it cannot judge one: no reader of its own holds it and no approved plugin reads the tool's config. For a plugin that is installed and not approved it names the plugin and prints the line that approves it, or the command's help where that line holds a listed name. Consumer action: for each tool `check` lists as not checked, install and approve a plugin that reads its config."
-time: 2026-12-24T04:23:05.000000000Z

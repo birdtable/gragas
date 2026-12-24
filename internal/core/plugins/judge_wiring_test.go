@@ -271,6 +271,52 @@ func TestJudgeHoldsPairTreesToItsFeature(t *testing.T) {
 	}
 }
 
+// TestJudgeHoldsRunLineAllToStaged: a second run line stands only where the first reads the staged files.
+func TestJudgeHoldsRunLineAllToStaged(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		run, all *string
+		path     string
+	}{
+		"beside --staged":    {new("lintel --staged"), new("lintel ."), ""},
+		"with --staged":      {new("lintel --staged"), new("lintel --staged ."), "/wiring/run_line_all"},
+		"with --staged=true": {new("lintel --staged"), new("lintel --staged=true"), "/wiring/run_line_all"},
+		"with $(x --staged)": {new("lintel --staged"), new("lintel $(x --staged)"), "/wiring/run_line_all"},
+		"beside no flag":     {new("lintel ."), new("lintel ."), "/wiring/run_line_all"},
+		"alone":              {nil, new("lintel ."), "/wiring/run_line_all"},
+	} {
+		m := extending()
+		m.Wiring.RunLine, m.Wiring.RunLineAll = c.run, c.all
+		err := plugins.Judge(m)
+		if (err == nil) != (c.path == "") || err != nil && !strings.Contains(err.Error(), c.path) {
+			t.Errorf("%s: %v, want a refusal at %q", name, err, c.path)
+		}
+	}
+}
+
+// TestJudgeHoldsBaselineToOneForm: a tool starts on old code by a command or by a setting.
+func TestJudgeHoldsBaselineToOneForm(t *testing.T) {
+	t.Parallel()
+	command := new("lintel --record .")
+	setting := &plugin.WiringBaselineSetting{At: "/since", Value: "main"}
+	for name, c := range map[string]struct {
+		baseline plugin.WiringBaseline
+		refused  bool
+	}{
+		"a command": {plugin.WiringBaseline{Command: command}, false},
+		"a setting": {plugin.WiringBaseline{Setting: setting}, false},
+		"neither":   {plugin.WiringBaseline{}, true},
+		"both":      {plugin.WiringBaseline{Command: command, Setting: setting}, true},
+	} {
+		m := extending()
+		m.Wiring.Baseline = &c.baseline
+		err := plugins.Judge(m)
+		if (err != nil) != c.refused || err != nil && !strings.Contains(err.Error(), "/wiring/baseline") {
+			t.Errorf("%s: %v, refused want %v", name, err, c.refused)
+		}
+	}
+}
+
 // boundary: maxNameSeparator (7 and 8 bytes pass, 9 are refused)
 func TestJudgeHoldsTheNameSeparatorToItsBound(t *testing.T) {
 	t.Parallel()

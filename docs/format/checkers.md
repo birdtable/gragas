@@ -22,7 +22,49 @@ Schema: [checker.schema.json](../../internal/host/assets/format/schema/v3/checke
 | `licence` | no | The artifact's licence, as a person writes it |
 | `from` | no | The rulebook name of the import whose artifact this declares by reference, one the identity imports; absent for the rulebook's own |
 
+## In a rulebook kept in tables
+
+A rulebook with a `rulebook.json` lists its checker code in one table, `checkers.jsonl` in its folder, one row a check, and has no `checker.yaml`. The built code of each check is handed to the release with `--checkers <folder>`, which holds one folder a check, by its name.
+
+| Key of a row | Required | Meaning |
+|---|---|---|
+| `name` | yes | The check's name, in small letters, digits and hyphens, and its folder in the release's `checkers/`. It begins with no hyphen and is no name a system keeps for a device, such as `con`. No two rows have one name |
+| `tool` | yes | The tool the check is for |
+| `publisher` | yes | Who publishes it: small letters, digits, `.`, `_` and `-`, with one `@` at the start or none, at most 64 characters, and neither `-` nor `.` first |
+| `from` | no | The rulebook the check is taken from, one this rulebook extends or imports; absent for its own |
+| `tests` | for a release | The check's tests, a path below `checkers/<name>/` at the repository's root. `gragas release` refuses a row that gives none, or whose path holds no committed file with more than white space in it |
+| `licence` | no | The check's licence |
+| `digest` | no | The digest of the check's files. The release works it out and writes it; one written by hand is replaced |
+
+`gragas validate` holds the rows to what a binding names and to what the parent and the imports carry, as it holds the declarations above. `gragas release` holds them to the files, and a project holds the release to the same points before it takes it:
+
+- each row has its folder with a file in it, one with `from` too, each folder has its row, and no file stands straight in `checkers/`;
+- the digest of a row is the digest of its folder's files;
+- a row with `from` has the name, the tool, the publisher and the digest that rulebook's own release lists.
+
+The last point is held where the release is made.
+
+### The yes of a project
+
+A project says yes to each publisher whose checks it takes, and its pin keeps the names in `publishers`. The plan of `gragas init` and of `gragas upgrade` names each check by a publisher the pin does not name, with its digest and the rulebook it is from, and the line that says yes with `--publisher <name>`, once for each name. Without that yes nothing is written. The history keeps the release, the publisher and each check with its digest. In a project that is set up, `gragas init --publisher <name>` alone gives the yes for the release its pin and its lock hold.
+
+- A yes is for what the plan shows: a name no check of the release is by is refused.
+- A check that goes from one publisher to another wants a yes again, though the pin names both.
+- The names are kept for one rulebook from one source. For another the list starts empty.
+- `gragas check` has a finding, `check-publisher`, for each check by a publisher the pin does not name. It always ends the run on findings, and no waiver, exemption or baseline covers it. `gragas status` warns of the same.
+- The same finding ends `gragas check` where the pin was moved by hand to a release that could not be read, one that was not fetched among them, and where a release holds checks and no `rulebook.json`. A pin of a folder has no release: where the folder holds checks, `gragas check` says in a row that they were not held.
+- The yes approves no plugin and runs no check.
+
+What it does not hold:
+
+- A publisher's name is text the release states and nothing signs it. The release's fingerprint holds the bytes.
+- In a pin moved by hand, `gragas check` sees that a check went from one named publisher to another only while the lock still holds the release before.
+
+The identity's two settings for checker code, an owner's `checker_publishers` and `checker_second_reviewer`, are held when a release is made: `gragas release` refuses a row over either, as [below](#what-the-release-refuses). `gragas validate` refuses none over them, and where one is set it says in a notice that a release holds the rows to it.
+
 ## What validate finds
+
+In a rulebook with a `checker.yaml` a folder; what it holds the rows of a `checkers.jsonl` to stands above:
 
 - a file under `checkers/<name>/` where no declaration stands, or a file straight in the checkers folder;
 - a `.git` anywhere in the checkers folder, a repository's folder or the file that stands for one, such as a submodule's: no release can hold it, so the code is kept as plain files of the rulebook;
@@ -34,14 +76,22 @@ Schema: [checker.schema.json](../../internal/host/assets/format/schema/v3/checke
 - an empty publisher or licence, one that prints as nothing, such as one Hangul filler, or one with a control character, a format character such as a zero-width space or a right-to-left override, or a line or paragraph separator, which the reader refuses whatever the schema says;
 - a binding whose `checker` names no declaration, or one of another tool.
 
+In a rulebook whose folder is the repository's root, a row of `checkers.jsonl` declares the folder `checkers/<name>/` of its name, and it needs no `checker.yaml`. A folder with neither is a finding. A rulebook in a folder below the root is not excused by a row for the folders under its own `checkers/`.
+
 ## What the release refuses
 
-The release lists each artifact by the digest of its files: the rulebook's own digested from every file in its folder, tracked or not, and a parent's or an import's by reference, at the digest its own rulebook's release gives, with nothing of it copied. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. The release is refused, naming the artifact and the reason, over:
+The release lists each artifact by the digest of its files: the rulebook's own digested from every file in its folder, tracked or not, and a parent's or an import's by reference, at the digest its own rulebook's release gives, with nothing of it copied. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. The release of a rulebook with a `checker.yaml` a folder is refused, naming the artifact and the reason, over:
 
 - the rulebook's own artifact with no tests;
 - the rulebook's own artifact by a publisher the identity's `governance.checker_publishers` does not name; a governance that names none takes none;
-- the rulebook's own artifact with no review recorded at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own;
+- the rulebook's own artifact with no review that counts at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own. It counts only where its `who` is one of the identity's `owners` and is not the artifact's publisher, letter for letter; the refusal says which of the two a line at the digest fails;
 - a parent's or an import's artifact that rulebook gives no digest for, or does not carry.
+
+Each row of a `checkers.jsonl`, one with `from` too, is refused the same way, when a release is made and at no other time:
+
+- a row whose `tests` is not given, or names a path below `checkers/<name>/` at the repository's root that holds no committed file with more than white space in it; a path that is not below that folder is refused outright. Committed means held by HEAD, so `gragas release` has to run at the top of the git repository; the rulebook's folder may lie below it;
+- a row whose `publisher` is not an `owner_id`, letter for letter, of an owner who may publish checker code;
+- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. No command of gragas records a review.
 
 A checker folder the owner hands the release is refused, by the path, where a `.git` stands anywhere in it.
 
@@ -50,9 +100,21 @@ A checker folder the owner hands the release is refused, by the path, where a `.
 The release lists checker code in two places:
 
 - **The release's tree**, whose fingerprint the tag states, holds every file of the rulebook's own artifact under `checkers/<name>/`, so the fingerprint covers each. A parent's or an import's artifact is not a file of the tag, so the fingerprint does not cover it.
-- **The bundle's `checker_code`** lists each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests, who reviewed it and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives.
+- **`changelog.json`** lists, under each release's `checker_code`, each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives. A reader of a release finds a review, with its reviewer and the digest it is of, in the `checker-review` entries of the release's `history.jsonl`.
 
-The list holds each path as the tag holds it and no time, so the same release is the same bytes on any machine. The writer refuses, naming each, what a consumer's fetch would refuse, so a release never writes a list its consumers cannot read: a path that leaves the tag, is not clean or is not UTF-8, the list's own path or anything of `.git`, two files of one path, and a file, a count of files or a list past its bound.
+## The modules of Go checkers
+
+A release's `rulebook.json` can hold `checker_modules`, a list with one item for each Go checker: the module a project runs that checker from.
+
+| Field | Meaning |
+|---|---|
+| `checker` | The checker's name, as `checkers.jsonl` holds it |
+| `module` | The module's path |
+| `version` | The module's version |
+| `sum` | The module's `h1:` checksum, as Go's sum file writes it |
+| `requires` | The modules it is built from, a list that can be empty, each with its own `module`, `version` and `sum` |
+
+`gragas release` is to write the list, and no person writes it by hand. It does not write it yet, and no command reads it beyond the load, so a release without it is an ordinary release. A load refuses an item with another key or with a field left out, an item whose checker `checkers.jsonl` does not hold, and two items for one checker. It holds each module of `requires` to the same: no other key, no field left out, and no module twice in one item.
 
 ## Fetched code
 

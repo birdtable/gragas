@@ -18,6 +18,9 @@ import (
 // readers row: those whose manifest names a config or a file the tool is run
 // with. The zero value holds none.
 type pluginTools struct {
+	// broken is that an installed plugin failed for another cause than that
+	// nobody approved it
+	broken    bool
 	book      model.Book
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
@@ -109,6 +112,11 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 		s := audit.Source{Tool: tool, Kind: audit.KindEntries}
 		if c := p.manifests[tool].Config; c != nil {
 			s.Files, s.Beside = c.Files, c.Beside
+			// a finding's fix then names a rule file, not a key of the config
+			if c.RuleFiles != nil {
+				files := ruleFilesModel(*c.RuleFiles)
+				s.RuleFiles = &files
+			}
 		}
 		out = append(out, s)
 	}
@@ -152,7 +160,8 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
-		findings, unchecked := heldFindings(src.Tool, file, at, want, got, p.exempt)
+		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
+		res.Judged = append(res.Judged, underWaiver(judged, p.exempt)...)
 		for _, f := range findings {
 			if until, ok := p.exempt(f.Rule); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})
@@ -163,8 +172,20 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		for _, why := range unchecked {
 			res.NotChecked = append(res.NotChecked, audit.NotChecked{Tool: src.Tool, Why: why})
 		}
+		addUnread(&res, src.Tool, got.Unread)
 	}
 	return res
+}
+
+// addUnread says each file or folder of tool's config that was not read, once:
+// a rule found elsewhere does not make it read.
+func addUnread(res *audit.Result, tool string, unread []string) {
+	for _, u := range unread {
+		n := audit.NotChecked{Tool: tool, Why: u, Partial: true}
+		if !slices.Contains(res.NotChecked, n) {
+			res.NotChecked = append(res.NotChecked, n)
+		}
+	}
 }
 
 // judges is whether the group's bindings hold rule's binding bd and it waits
@@ -233,7 +254,10 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	opened, err := p.pluginManifests(ctx, tree, a, from, bs, fill)
 	if err != nil {
 		why := p.show(err.Error())
-		if unapproved, ok := errors.AsType[*UnapprovedPlugin](err); ok {
+		unapproved, ok := errors.AsType[*UnapprovedPlugin](err)
+		_, more := errors.AsType[otherFailure](err)
+		p.broken = more || !errors.Is(err, port.ErrNotInstalled)
+		if ok {
 			// The approval is the person's: it is said and never run.
 			if line, given := approveLine(unapproved.Ref, p.show); given {
 				why += "; to approve it, run: " + line

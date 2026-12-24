@@ -20,6 +20,7 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 	files := func(g ...string) plugin.Except { return plugin.Except{Files: g, On: &off} }
 	whole := audit.TrackedFiles{Known: true, Paths: []string{"a.go", "gen/b.go", "pkg/c.go"}}
 	sub := audit.TrackedFiles{Known: true, Paths: []string{"a.go"}, Submodules: []string{"vendor/x"}}
+	paren := audit.TrackedFiles{Known: true, Paths: []string{"a(1).go"}}
 	for _, c := range []struct {
 		name    string
 		dir     string
@@ -43,6 +44,12 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 		{"outside that leaves one out", "", sub, []plugin.Except{{Outside: []string{"a.go"}, On: &off}}, "", "submodule vendor/x", ""},
 		{"read in part", "", whole, []plugin.Except{{Partial: &yes}}, "", "was not read whole", ""},
 		{"the second of two on a path", "", whole, []plugin.Except{{Files: []string{"a.go"}, On: &yes}, files("a.go")}, "k for a.go is weaker", "", ""},
+		{"a choice by @", "", whole, []plugin.Except{files("@(a|b).go")}, "", "the glob @(a|b).go is none the engine reads", ""},
+		{"a choice by +", "", whole, []plugin.Except{files("+(a).go")}, "", "is none the engine reads", ""},
+		{"a choice by ?", "", whole, []plugin.Except{files("a?(b).go")}, "", "is none the engine reads", ""},
+		{"a choice by !", "", whole, []plugin.Except{{Outside: []string{"!(gen)/**"}, On: &off}}, "", "is none the engine reads", ""},
+		{"a choice by *", "", whole, []plugin.Except{files("gen/*(b).go")}, "", "is none the engine reads", ""},
+		{"a name with a parenthesis", "", paren, []plugin.Except{files("a(1).go")}, "k for a(1).go is weaker", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -75,6 +82,38 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestAKeyHeldTwiceWithNoWaiverHasNoWord: a weaker entry before one that
+// holds leaves the key with no word, and the line says why.
+//
+// Risk: the run ends done over a key that two entries set differently.
+func TestAKeyHeldTwiceWithNoWaiverHasNoWord(t *testing.T) {
+	t.Parallel()
+	warn, loud := plugin.Severity("warn"), plugin.Severity("error")
+	entries := []plugin.Entry{{Key: "k", On: true, Severity: &warn}, {Key: "k", On: true, Severity: &loud}}
+	res := audit.Check(t.Context(), audit.Input{
+		Repo:     fstest.MapFS{"t.yml": {Data: []byte("x")}},
+		Sources:  []audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"t.yml"}}},
+		Bindings: []audit.Binding{{Rule: "go.a.1", Tool: "t", Key: "k"}},
+		Entries: func(string) (audit.EntriesCall, string, string) {
+			return func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
+				return plugin.EntriesResponse{Entries: entries}, nil
+			}, "1.0.0", ""
+		},
+		Against: func(_ audit.Binding, e plugin.Entry) (string, string) {
+			if *e.Severity == warn {
+				return "is weaker", ""
+			}
+			return "", ""
+		},
+		Tracked: audit.TrackedFiles{Known: true, Paths: []string{"a.go"}},
+		Exempt:  func(string) (string, bool) { return "", false },
+	})
+	const says = "k has entries that differ in their setting"
+	if len(res.Unjudged) != 1 || res.Unjudged[0].Missing != says || len(res.Findings) != 0 || len(res.Exempt) != 0 {
+		t.Fatalf("unjudged = %v, findings = %v, exempt = %v; want one with no word: %s", res.Unjudged, res.Findings, res.Exempt, says)
 	}
 }
 

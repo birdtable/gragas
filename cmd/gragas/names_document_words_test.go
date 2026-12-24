@@ -28,7 +28,7 @@ func TestNoCommandSaysAListedNameAWordOfADocumentHolds(t *testing.T) {
 	}
 	behind := strings.TrimSpace(string(escaped)) + listedName
 	across := strings.Repeat("x", 192) + " " + listedName
-	bundle, err := os.ReadFile(path.Join(minimalDocs, "bundle.json"))
+	changelog, err := os.ReadFile(path.Join(minimalDocs, "changelog.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,9 +37,9 @@ func TestNoCommandSaysAListedNameAWordOfADocumentHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := func(old, with string) string {
-		changed := strings.Replace(string(bundle), old, with, 1)
-		if changed == string(bundle) {
-			t.Fatalf("the plant %q did not change the bundle", old)
+		changed := strings.Replace(string(changelog), old, with, 1)
+		if changed == string(changelog) {
+			t.Fatalf("the plant %q did not change the changelog", old)
 		}
 		return changed
 	}
@@ -47,8 +47,8 @@ func TestNoCommandSaysAListedNameAWordOfADocumentHolds(t *testing.T) {
 		name, file, text, says string
 		args                   []string
 	}{
-		{"contract validate, a key", "doc.json", doc(`"released": false,`, `"released": false, "`+behind+`": 1,`), "unexpected", []string{"contract", "validate", "doc.json"}},
-		{"contract validate, a value across the cut", "doc.json", doc(`"name": "example",`, `"name": "`+across+`",`), "xxxx", []string{"contract", "validate", "doc.json"}},
+		{"contract validate, a key", "doc.json", doc(`"releases": [],`, `"releases": [], "`+behind+`": 1,`), "unexpected", []string{"contract", "validate", "doc.json"}},
+		{"contract validate, a value across the cut", "doc.json", doc(`"rulebook": "example"`, `"rulebook": "`+across+`"`), "xxxx", []string{"contract", "validate", "doc.json"}},
 		{"explain, the proof grid, a key across the cut", "proof/grid.json", strings.Replace(string(grid), "{", `{"`+strings.Repeat("x", 153)+" "+listedName+`": 1,`, 1), "xxxx", []string{"explain", "base.general.1"}},
 		{"validate, a rule map across the cut", "rulemap/web.yaml", `toward: "` + across + `"`, "xxxx", []string{"validate"}},
 		{"validate, a rule map's key", "rulemap/web.yaml", `"` + behind + `": 1`, "unexpected", []string{"validate"}},

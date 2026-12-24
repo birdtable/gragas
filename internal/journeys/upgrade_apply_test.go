@@ -14,7 +14,7 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 	t.Helper()
 	dir := newFolder(t)
 	ends(t, "init on release "+r.version, run(t, dir, s.env, "init", "--kind", "project", "--rulebook", r.name, "--from", s.bare,
-		"--version", r.version, "--parts", "base", "--apply"), 0, "done")
+		"--version", r.version, "--parts", "base", "--publisher", "alex", "--apply"), 0, "done")
 	write(t, dir, filepath.Join(".gragas", "waivers.jsonl"), waiverOf("base.errors.1"))
 	commitAll(t, dir, s.env)
 	return dir
@@ -52,7 +52,12 @@ func checked(t *testing.T, dir string, env map[string]string, when string) {
 	t.Helper()
 	before := filesBelow(t, dir)
 	ends(t, "check "+when, run(t, dir, env, "check"), 0, "done")
-	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+	now := filesBelow(t, dir)
+	// check writes how far the rules are held, in a file git ignores
+	holds := filepath.Join(dir, ".gragas", "holds.json")
+	delete(before, holds)
+	delete(now, holds)
+	if !maps.Equal(now, before) {
 		t.Errorf("check %s changed the project's files", when)
 	}
 }
@@ -124,8 +129,9 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 // and no bundle, with the content hash of that tree, and has no lock. upgrade
 // says in one line that the pinned release was not made with gragas release and that gragas
 // init sets the project up. That line, typed as it is, shows the pin it
-// replaces and writes nothing; with --apply it leaves the pin and the lock at
-// the built release. A pin with another hash is refused and stays, and a
+// replaces and writes nothing; with --apply it is refused until --publisher
+// names who publishes the release's check, and then leaves the pin and the
+// lock at the built release. A pin with another hash is refused and stays, and a
 // project that is set up is already pinned. Risk: the projects there are
 // today are told to run a command that then refuses their pin.
 func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing.T) {
@@ -151,12 +157,20 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 	ends(t, "init on another rulebook", run(t, dir, env, "init", "--rulebook", "elsewhere", "--apply"), 5, "refused", "is a switch")
 	ends(t, "init of a rulebook in a project", run(t, dir, env, "init", "--kind", "rulebook"), 4, "already pinned")
 	ends(t, "upgrade from a source tag", run(t, dir, env, "upgrade"), 4, "not ready", "1.1.0", "was not made with gragas release", "gragas init")
-	ends(t, "init over a pin of a source tag", run(t, dir, env, "init"), 6, "the pin it replaces: "+built.name+" 1.1.0", built.version, "nothing was changed")
+	ends(t, "init over a pin of a source tag", run(t, dir, env, "init"), 6, "the pin it replaces: "+built.name+" 1.1.0", built.version, "nothing was changed",
+		"alex", "--publisher alex")
 	if now := filesBelow(t, dir); !maps.Equal(now, before) {
 		t.Fatal("a plan changed the project's files")
 	}
-	ends(t, "init --apply over a pin of a source tag", run(t, dir, env, "init", "--apply"), 0, "done")
+	ends(t, "init --apply with no yes to the publisher", run(t, dir, env, "init", "--apply"), 5, "refused", "alex", "--publisher alex")
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Fatal("a refused init changed the project's files")
+	}
+	ends(t, "init --apply over a pin of a source tag", run(t, dir, env, "init", "--apply", "--publisher", "alex"), 0, "done")
 	onRelease(t, dir, built)
+	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); !strings.Contains(pin, `"publishers":["alex"]`) {
+		t.Errorf("the pin names no yes to alex:\n%s", pin)
+	}
 	ends(t, "init in the project set up", run(t, dir, env, "init"), 4, "already pinned")
 
 	other := pinnedAt("t2:" + strings.Repeat("0", 64))

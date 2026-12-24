@@ -49,10 +49,6 @@ element has a script and its data, and no page: serve the
 folder, load gragas-element.js with a module script, and set
 src of <gragas-explorer> to the folder's URL, ending in "/".
 
-In a project with a report, standalone carries .gragas/report.json
-in the page for its here view: whoever gets the folder can read
-it. iframe and element never carry it.
-
 The manifest lists every file the write made. The next write
 replaces those files, also ones edited by hand, and names the
 edited ones. If another file is where one has to go, nothing is
@@ -104,9 +100,6 @@ func run(s kit.Session, got model.ExplorerExport, err error) int {
 	} else {
 		said += "; the page shows the rules of the working files, unreleased"
 	}
-	if got.Report {
-		said += ", with the project's report"
-	}
 	return s.End(kit.Ending{Word: got.Word, What: said, Lead: lead(got)})
 }
 
@@ -115,11 +108,8 @@ func run(s kit.Session, got model.ExplorerExport, err error) int {
 func lead(got model.ExplorerExport) []model.Block {
 	var out []model.Block
 	if got.OverInline {
-		keeps := "keeps it beside the page"
-		if got.Report {
-			keeps = "keeps the rows beside the page, and leaves the report out"
-		}
-		out = append(out, model.Note{Text: fmt.Sprintf("The page holds more than %d MiB of data: --packaging iframe or element %s", model.InlineDataLimit>>20, keeps)})
+		most := model.InlineDataLimit >> 20
+		out = append(out, model.Note{Text: fmt.Sprintf("The data in this page passes %d MiB. With --packaging element or iframe it goes into files beside the page.", most)})
 	}
 	if len(got.Edited) > 0 {
 		out = append(out, model.Heading{Text: "Replaced, though edited by hand"}, model.List{Items: got.Edited})

@@ -656,7 +656,7 @@ func (r *run) check() (Outcome, bool) {
 // carry a line that is not one.
 func badLines(data []byte) string {
 	// the keys every line of history.jsonl carries, the schema's required ones
-	historyKeys := []string{"format", "number", "kind", "entity", "after", "who", "when", "plan"}
+	historyKeys := []string{"format", "number", "kind", "entity", "who", "when", "plan"}
 	if strings.ContainsRune(string(data), '\r') {
 		return "hold a carriage return"
 	}

@@ -19,8 +19,6 @@ type Kind string
 
 // The documents of the contract, one schema each (section 7.3).
 const (
-	Bundle    Kind = "bundle"
-	Report    Kind = "report"
 	Changelog Kind = "changelog"
 	SARIF     Kind = "sarif"
 	Plan      Kind = "plan"
@@ -28,12 +26,17 @@ const (
 	Grid      Kind = "grid"
 	// RenderingManifest lists the files a docs export wrote into a folder.
 	RenderingManifest Kind = "rendering-manifest"
+	// Holds is how far a project holds its rules, as check writes it.
+	Holds Kind = "holds"
 )
 
 // Kinds are the documents of the contract, in the order section 7.3 names
 // them.
 func Kinds() []Kind {
-	return []Kind{Bundle, Report, Changelog, SARIF, Plan, Proposal, Grid, RenderingManifest}
+	return []Kind{
+		Changelog, SARIF, Plan, Proposal,
+		Grid, RenderingManifest, Holds,
+	}
 }
 
 // known is whether k is a document of the contract.
@@ -47,11 +50,11 @@ func (k Kind) schema(major int) string {
 
 // SchemaDir is the folder of the Assets port that holds the contract
 // schemas, one folder per major: a Schema port made over it names each
-// schema by its path below it, such as v1/document-bundle.schema.json.
+// schema by its path below it, such as v3/document-holds.schema.json.
 const SchemaDir = "contract/schema"
 
 // MaxDocument is the most bytes a document read from outside may hold. A
-// bundle of ten thousand rules without its proof grid is a few megabytes
+// document of ten thousand rules without their proof grid is a few megabytes
 // (section 8.4); this is room for the grid as well, and no more, so a reader
 // never holds a document it was not meant to.
 const MaxDocument = 64 << 20

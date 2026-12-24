@@ -125,7 +125,7 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r := run(t, book, env, "release", "--releases", out, "--checkers", t.TempDir(), "--package", filepath.Join(dir, "owner", "rulebook.pkg"), "--apply")
+	r := run(t, book, env, "release", "--releases", out, "--checkers", builtCheckers(t), "--package", filepath.Join(dir, "owner", "rulebook.pkg"), "--apply")
 	ends(t, "release --apply", r, 0, "done")
 	written, err := os.ReadDir(out)
 	if err != nil || len(written) != 1 {
@@ -219,7 +219,7 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	gitIn(t, source, env, "fetch", "-q", book, "refs/tags/"+tag+":refs/tags/"+tag)
 	project := newFolder(t)
 	r = run(t, project, env, "init", "--kind", "project", "--rulebook", name, "--from", filepath.ToSlash(source),
-		"--version", version, "--parts", "base", "--apply")
+		"--version", version, "--parts", "base", "--publisher", "alex", "--apply")
 	ends(t, "init from the tag", r, 0, "done")
 	pin := read(t, project, filepath.Join(".gragas", "pin.json"))
 	if !strings.Contains(pin, `"version":"`+version+`"`) || !strings.Contains(pin, fingerprint) {

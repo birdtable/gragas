@@ -24,9 +24,6 @@ func Shown(all map[string]*ordered.Map, fixture map[string][]byte) (map[string]s
 		if !ok || strings.Contains(file, "/") {
 			continue
 		}
-		if strings.HasPrefix(base, "report-") {
-			base = "report"
-		}
 		section := "document-" + base
 		schema := all[section+".schema.json"]
 		if schema == nil {

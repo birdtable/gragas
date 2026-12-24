@@ -31,8 +31,9 @@ func (ws Words) wiredTexts(h model.HeldCheck, data []byte) ([]heldText, []condit
 		return nil, nil, err
 	}
 	out := make([]heldText, 0, len(r.texts))
+	hook := kindOfWired(h.Wired.File) == wiredHook
 	for _, t := range r.texts {
-		out = append(out, heldText{text: t})
+		out = append(out, heldText{text: t, ends: hook && shebangEnds(t)})
 	}
 	return out, r.under, nil
 }

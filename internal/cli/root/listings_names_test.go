@@ -108,7 +108,7 @@ func project(t *testing.T) *journalProcess {
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
-	j.sc.out.Seed("/", nil)
+	seedCacheParent(j)
 	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json")})
 	unapproved(t, j)
 	return j
@@ -203,8 +203,9 @@ func TestAListingHidesAListedNameOfTheRelease(t *testing.T) {
 		list, word string
 		ends       int
 	}{
-		"explain, a rule's word":      {project, []string{"explain", "std.errors.1"}, "\\bprogram\\b\n", "program", exit.Done},
-		"status, a rule's word":       {project, []string{"status"}, "\\bprogram\\b\n", "program", exit.Done},
+		"explain, a rule's word": {project, []string{"explain", "std.errors.1"}, "\\bprogram\\b\n", "program", exit.Done},
+		// a rule's statement is in the document alone, so both modes ask for it
+		"status, a rule's word":       {project, []string{"status", "--json"}, "\\bprogram\\b\n", "program", exit.Done},
 		"status, the rulebook":        {project, []string{"status"}, "^demo$\n", "demo", exit.Done},
 		"explain, a rule's tool":      {project, []string{"explain", "std.errors.1"}, "^" + tool + "$\n", tool, exit.Done},
 		"explain, a tool asked":       {project, []string{"explain", tool, "wrapcheck"}, "^" + tool + "$\n", tool, exit.Done},

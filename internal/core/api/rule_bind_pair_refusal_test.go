@@ -97,6 +97,24 @@ func TestABindRefusesExamplesThatMakeNoPair(t *testing.T) {
 	}
 }
 
+// emptied is a tree that lists nothing in any folder: a stand-in holds no
+// folder without a file.
+type emptied struct{ port.Tree }
+
+func (emptied) List(model.Root, string, model.Scope) ([]model.Entry, error) { return nil, nil }
+
+// TestABindRefusesAFolderWithNoFile: an example folder that lists no file is
+// refused. Risk: a pair with one side empty, which proves nothing.
+func TestABindRefusesAFolderWithNoFile(t *testing.T) {
+	t.Parallel()
+	free := strings.Replace(stepRule(model.Must, model.Trial), stepPairs, "", 1)
+	_, p, _, _ := pairWorld(t, free, map[string]string{"wrong/a.go": "package a\n"})
+	p.Tree = emptied{p.Tree}
+	if files, err := coreapi.ReadExample(p, "bad", "/examples/wrong"); err == nil || !strings.Contains(err.Error(), "holds no file") {
+		t.Errorf("gave %d files and %v", len(files), err)
+	}
+}
+
 // TestABindNeverWritesOverAPairsPlace: a file put at the pair's place between
 // the plan and the yes refuses the whole plan, and stays as it was.
 // Risk: a file somebody just wrote is lost under a copied example.

@@ -10,17 +10,16 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // parentless is the fixture bundle without its parent and imports, which a
 // status of the release would have to fetch.
-func parentless(d *mc.BundleDocument) {
+func parentless(d *model.Book) {
 	d.Identity.Extends = nil
 	for i := range d.Rules {
-		if d.Rules[i].Origin == mc.OriginImported {
-			d.Rules[i].Origin = mc.OriginAuthored
+		if d.Rules[i].Origin == model.Imported {
+			d.Rules[i].Origin = model.Authored
 		}
 	}
 }

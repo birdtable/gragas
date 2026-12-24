@@ -43,7 +43,25 @@
   ],
   "contract": "3.0",
   "tested_set": {
+    "adapters": [
+      {
+        "adapter": "golangci-lint",
+        "version": "1.0.0"
+      }
+    ],
+    "kits": [
+      {
+        "kit": "go-service",
+        "version": "1.0.0"
+      }
+    ],
     "minimum_engine": "1.0.0",
+    "plugins": [
+      {
+        "plugin": "standin",
+        "version": "1.0.0"
+      }
+    ],
     "tools": [
       {
         "tool": "golangci-lint",

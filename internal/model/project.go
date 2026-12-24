@@ -125,8 +125,8 @@ type PackageManifest struct {
 	Parts []string `json:"parts"`
 	// Kinds are the kinds the package declares; empty takes the pin's.
 	Kinds []string `json:"kinds,omitempty"`
-	// Name is an optional label for the here view; never in the report
-	// unless the team turns it on.
+	// Name is an optional label of the package; the holds file leaves it
+	// out.
 	Name string `json:"name,omitzero"`
 }
 

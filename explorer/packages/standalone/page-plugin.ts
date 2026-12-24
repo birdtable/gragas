@@ -21,7 +21,7 @@ export const policy = [
   "trusted-types 'none'",
 ].join("; ");
 
-export const dataFiles = ["report.json", "proof.json", "rows.json"] as const;
+export const dataFiles = ["proof.json", "rows.json"] as const;
 
 // The title a page holds before the shell names the view, in a build and in the
 // dev server alike.

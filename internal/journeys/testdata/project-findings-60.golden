@@ -72,5 +72,5 @@ Not checked
   checked: no approved plugin of it says how it is run
 
   findings   7 findings, 0 exempt, 7 not checked, 0 not
-  judged
+  judged, 1 MUST rule not known to run in CI
 --- stderr

@@ -1,4 +1,0 @@
-kind: Added
-body: >-
-  `"presets_in_tree": false` in `rulebook.json` says the release makes the generated presets: the rulebook keeps none in its tree, `preset --apply` writes none and says why, and `preset --check` and `check` report one that is there.
-time: 2026-12-24T00:19:00Z

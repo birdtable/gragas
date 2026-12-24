@@ -30,7 +30,6 @@ import { schemes, sizes, widthsOf, matrix } from "../../core/test/matrix.ts";
 import { viewIds } from "../src/views.ts";
 import { measured, weighed } from "../../core/test/contrast.ts";
 import { trapped } from "../../core/test/trapped.ts";
-import { HereUnavailablePage } from "../src/here-absent.tsx";
 import { addresses, close, draw, open, views } from "./open-view.tsx";
 import { overlays, reveal } from "./overlays.ts";
 import { realDay, realNow } from "../../core/test/real-day.ts";
@@ -96,7 +95,7 @@ afterAll(async () => {
 });
 
 describe("the sweep", () => {
-  test("covers the eleven views and the here view", () => {
+  test("covers the eleven views", () => {
     expect([...views].sort()).toEqual(Object.keys(matrix.screens).sort());
   });
 
@@ -129,7 +128,7 @@ describe("the sweep", () => {
   }
 });
 
-/** The iframe entry draws the eleven views, with no here (compose-embed.ts).
+/** The iframe entry draws the eleven views (compose-embed.ts).
  * Nothing on these pages is excused: the known list is the standalone's. */
 describe("the sweep in embed mode", () => {
   for (const view of viewIds) {
@@ -185,33 +184,8 @@ describe("the sweep of the pages with no view", () => {
   }
 
   test("is of the matrix's pages", () => {
-    expect([...pages.map((p) => p.name), "here unavailable"]).toEqual(
-      matrix.noView,
-    );
+    expect(pages.map((p) => p.name)).toEqual(matrix.noView);
   });
-
-  // The iframe entry's page for #/here is in its own build (compose-embed.ts),
-  // so it is drawn alone here, not through the router.
-  for (const theme of schemes) {
-    for (const width of widths) {
-      test(`here unavailable in ${theme} at ${String(width)}`, async () => {
-        await page.viewport(width, 900);
-        document.documentElement.dataset["theme"] = theme;
-        const main = document.createElement("main");
-        document.body.append(main);
-        const alone = rootIn(main);
-        try {
-          flushSync(() => {
-            alone.render(<HereUnavailablePage />);
-          });
-          expect(await findings("view", measured)).toEqual([]);
-        } finally {
-          alone.unmount();
-          main.remove();
-        }
-      });
-    }
-  }
 });
 
 /** The engine leaves every open combobox's aria-controls undecided: settled

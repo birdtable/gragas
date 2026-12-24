@@ -1,69 +1,121 @@
 package pinned
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
+	"slices"
+	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/host/assets"
-	"github.com/birdtable/gragas/internal/host/jsonschema"
+	"github.com/birdtable/gragas/internal/model"
 )
 
-// BundleFile is the bundle a built release holds at its root, in place of the
-// rulebook's source files.
-const BundleFile = "bundle.json"
+// ruleFiles are where a release that is a package keeps its rules, one rule
+// a line: <layer>/<part>/rules/<concern>.jsonl.
+const ruleFiles = "*/*/rules/*.jsonl"
 
-// Rule is what the dev tools read of one rule of a release's bundle. It is an
-// alias of an unnamed struct, so internal/dev/gate, which imports nothing of
-// this package, takes it as it is.
+// Rule is what the dev tools read of one rule of a release's rule files. It
+// is an alias of an unnamed struct, so internal/dev/gate, which imports
+// nothing of this package, takes it as it is.
 type Rule = struct {
 	ID, Status, Strength, Statement, Definition string
 	Pros, Cons, Paths                           []string
 }
 
-// Stated is the rules the release's bundle.json states, read through the
-// engine's own reader (contract.ReadBundle). held is false for a release that
-// has no bundle.json: that release is its source files, in rulebook/. A
-// bundle.json that is there and cannot be read is an error, never a fall back
-// to the files. BookIn has held every byte of the folder to the pin's hash.
+// Stated is the rules of a release that is a package, read from its rule
+// files. held is false for a release with no rulebook.json at its root: that
+// release is its source files, in rulebook/. A package that cannot be read is
+// an error, never a fall back to those files. BookIn has held every byte of
+// the folder to the pin's hash.
 func (r Release) Stated() (rules []Rule, held bool, err error) {
-	name := filepath.Join(r.Dir, BundleFile)
-	info, err := os.Lstat(name)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, false, nil
-	case err != nil:
-		return nil, false, fmt.Errorf("the release's %s: %w", BundleFile, err)
-	case !info.Mode().IsRegular():
-		return nil, false, fmt.Errorf("the release's %s is no plain file", BundleFile)
+	built, err := r.Built()
+	if err != nil || !built {
+		return nil, false, err
 	}
-	data, err := fs.ReadFile(os.DirFS(r.Dir), BundleFile)
+	folder := os.DirFS(r.Dir)
+	files, err := fs.Glob(folder, ruleFiles)
 	if err != nil {
-		return nil, false, fmt.Errorf("read the release's %s: %w", BundleFile, err)
+		return nil, false, fmt.Errorf("the release's rule files: %w", err)
 	}
-	a := assets.New()
-	doc, err := contract.ReadBundle(data, contract.Schemas{Check: jsonschema.Embedded(a, contract.SchemaDir), Files: a})
-	if err != nil {
-		return nil, false, fmt.Errorf("the release's %s: %w", BundleFile, err)
-	}
-	rules = make([]Rule, 0, len(doc.Rules))
-	for _, in := range doc.Rules {
-		out := Rule{ID: string(in.ID), Status: string(in.Status), Strength: string(in.Strength), Statement: string(in.Statement), Definition: string(in.Reasoning)}
-		for _, s := range in.Pros {
-			out.Pros = append(out.Pros, string(s))
+	seen := map[model.RuleID]bool{}
+	for _, name := range files {
+		data, err := fs.ReadFile(folder, name)
+		if err != nil {
+			return nil, false, fmt.Errorf("read the release's %s: %w", name, err)
 		}
-		for _, s := range in.Cons {
-			out.Cons = append(out.Cons, string(s))
-		}
-		if in.Scope != nil {
-			for _, s := range in.Scope.Paths {
-				out.Paths = append(out.Paths, string(s))
+		n := 0
+		for line := range strings.Lines(string(data)) {
+			n++
+			if strings.TrimSpace(line) == "" {
+				continue
 			}
+			rule, err := statedLine([]byte(line))
+			if err == nil && seen[rule.ID] {
+				err = fmt.Errorf("the id %s is in a line before it", rule.ID)
+			}
+			if err != nil {
+				return nil, false, fmt.Errorf("the release's %s:%d: %w", name, n, err)
+			}
+			seen[rule.ID] = true
+			rules = append(rules, said(rule))
 		}
-		rules = append(rules, out)
 	}
 	return rules, true, nil
+}
+
+// ruleLine is what is read of one line of a rule file, by the line's own keys.
+type ruleLine struct {
+	ID        model.RuleID   `json:"id"`
+	Statement string         `json:"statement"`
+	Strength  model.Strength `json:"strength"`
+	Status    model.Status   `json:"status"`
+	Files     []string       `json:"files"`
+	Reasoning struct {
+		Definition string   `json:"definition"`
+		Pros       []string `json:"pros"`
+		Cons       []string `json:"cons"`
+	} `json:"reasoning"`
+	// Scope is no key of a line: it is where an older form keeps a rule's paths.
+	Scope json.RawMessage `json:"scope"`
+}
+
+// wholeRepository is the entry of a line's files that is no path: the rule
+// holds over the repository as a whole.
+const wholeRepository = "repository"
+
+// statedLine is the rule one line states. A line with no id, with a status or a
+// strength no reader knows, or with the older form's scope, is refused.
+func statedLine(line []byte) (ruleLine, error) {
+	var rule ruleLine
+	if err := json.Unmarshal(line, &rule); err != nil {
+		return rule, fmt.Errorf("it is no rule: %w", err)
+	}
+	switch {
+	case rule.ID == "":
+		return rule, errors.New("it holds no id")
+	case !slices.Contains(model.Statuses(), rule.Status):
+		return rule, fmt.Errorf("the status %q is none a rule has", rule.Status)
+	case !slices.Contains(model.Strengths(), rule.Strength):
+		return rule, fmt.Errorf("the strength %q is none a rule has", rule.Strength)
+	case rule.Scope != nil:
+		return rule, errors.New("it holds scope, which no rule line has: its paths are in files")
+	}
+	return rule, nil
+}
+
+// said is rule in the words the dev tools read.
+func said(rule ruleLine) Rule {
+	why := rule.Reasoning
+	out := Rule{
+		ID: string(rule.ID), Status: string(rule.Status), Strength: string(rule.Strength), Statement: rule.Statement,
+		Definition: why.Definition, Pros: why.Pros, Cons: why.Cons,
+	}
+	for _, path := range rule.Files {
+		if path != wholeRepository {
+			out.Paths = append(out.Paths, path)
+		}
+	}
+	return out
 }

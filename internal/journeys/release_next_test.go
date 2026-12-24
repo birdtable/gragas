@@ -63,7 +63,7 @@ func ownerPackage(t *testing.T) string {
 func (s builtSource) release(t *testing.T, previous string) builtRelease {
 	t.Helper()
 	out := t.TempDir()
-	args := []string{"release", "--releases", out, "--checkers", t.TempDir(), "--package", ownerPackage(t)}
+	args := []string{"release", "--releases", out, "--checkers", builtCheckers(t), "--package", ownerPackage(t)}
 	if previous != "" {
 		args = append(args, "--previous", previous)
 	}
@@ -187,7 +187,7 @@ func TestAReleaseRefusesAVersionThatIsNeitherTheLastNorTheNext(t *testing.T) {
 	typed := replaced(t, declared, declaring("2.0.0"), declaring("1.7.0"), 1)
 	write(t, source.book, "rulebook.json", typed)
 	out := t.TempDir()
-	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--checkers", t.TempDir(), "--package", ownerPackage(t),
+	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--checkers", builtCheckers(t), "--package", ownerPackage(t),
 		"--previous", first.folder, "--apply"), 5, "refused", "rulebook.json", "1.7.0", first.version, "2.0.0")
 	if written, err := os.ReadDir(out); err != nil || len(written) != 0 {
 		t.Errorf("a refused release left %d entries in its folder (%v)", len(written), err)

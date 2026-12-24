@@ -174,7 +174,7 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 	walk = func(c *cobra.Command) {
 		how, marked := c.Annotations[writes]
 		takesApply := c.Flags().Lookup("apply") != nil
-		if (marked && how != kit.WritesAlways) != takesApply {
+		if (marked && how != kit.WritesAlways && how != kit.WritesOwnFiles) != takesApply {
 			t.Errorf("%s: writes annotation %v, --apply %v", c.CommandPath(), marked, takesApply)
 		}
 		if marked {
@@ -185,8 +185,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"baseline", "bind", "clear", "fixture", "docs", "explorer", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "demote", "edit", "new", "promote", "retire", "upgrade", "validate", "waive", "withdraw"}) {
-		t.Errorf("writing commands = %v, want [baseline bind clear fixture docs explorer fetch init recover add approve record upgrade preset prove release tag demote edit new promote retire upgrade validate waive withdraw]", writing)
+	if !slices.Equal(writing, []string{"baseline", "bind", "clear", "check", "fixture", "docs", "explorer", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "demote", "edit", "new", "promote", "retire", "upgrade", "validate", "waive", "withdraw"}) {
+		t.Errorf("writing commands = %v, want [baseline bind clear check fixture docs explorer fetch init recover add approve record upgrade preset prove release tag demote edit new promote retire upgrade validate waive withdraw]", writing)
 	}
 }
 

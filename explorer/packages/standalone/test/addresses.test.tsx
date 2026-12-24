@@ -7,17 +7,13 @@ import { fixtureDocuments, rowsOf } from "../../core/test/rows.ts";
 import { documentBlocks, type DataSource } from "@gragas/core";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import * as z from "zod";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { say } from "../src/say.ts";
 import { mount, routes, unmount } from "./app.tsx";
 
 const blocks: HTMLScriptElement[] = [];
 
 beforeAll(() => {
-  const files = [
-    ...fixtureDocuments(rowsOf()),
-    { file: "report.json", text: reportText },
-  ];
+  const files = fixtureDocuments(rowsOf());
   for (const { file, text } of files) {
     const block = document.createElement("script");
     block.type = "application/json";

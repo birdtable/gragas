@@ -1,23 +1,16 @@
-# The parent's bundle, a stand-in
+# The parent's book, a stand-in
 
-`bundle.json` is the bundle of `fixture-parent` 0.9.0, the parent the base
-fixture (`internal/host/assets/fixture/base`) pins in its `extends`. It stands
-in until a bundle writer makes a parent's bundle from a release: it is
-written by hand, and a bundle has no field a comment could go in, so this file
-says it.
-
-Tests seed it as `release/bundle.json` of the parent's release, beside the
-digest list that holds it, and the commands that read a parent fetch that
-release into the releases cache and read it there through `readPinned`
-(A50, M5-13). It is held to the contract: the journeys read it
-through the program's own schemas, and `internal/host/jsonschema` checks it
-against the bundle schema.
+`book.json` is the book of `fixture-parent` 0.9.0 as the model holds it, the
+parent the base fixture (`internal/host/assets/fixture/base`) pins in its
+`extends`. A test that runs no store puts it in its release's `rulebook.json`
+and has the stand-in store load it. It is written by hand, and JSON has no
+comment, so this file says it.
 
 `release/` is the same parent 0.9.0 as a release: `rulebook.json`, the tables
 of its tags and tools, and its rules one a line, bindings inside the line, in
 `core/std/rules/errors.jsonl`. It holds nothing else, so a test takes the folder
 whole and its fingerprint is that of these files. It is written by hand and
-says what `bundle.json` says of the five rules and their two bindings.
+says what `book.json` says of the five rules and their two bindings.
 
 | Rule | Status | Binding | Used by |
 |---|---|---|---|

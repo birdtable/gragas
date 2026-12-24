@@ -13,9 +13,6 @@ type ExplorerRequest struct {
 	Here    Root
 	Pinned  bool
 	PinFile string
-	// Report is the project's report file below its root, which the standalone
-	// page carries for its here view, "" for none.
-	Report string
 	// NamesFile is the private names list, "" for none.
 	NamesFile string
 	// Engine is the program's version, which the page holds its rows to, and
@@ -28,13 +25,10 @@ type ExplorerExport struct {
 	Schema int  `json:"schema"`
 	Word   Word `json:"word"`
 	// Released is false for the explorer of a rulebook's working files.
-	Released bool `json:"released"`
-	// Version is the pinned release the page shows, absent for working files.
-	Version string `json:"version,omitempty"`
-	// Report says the page carries the project's report, for its here view.
-	Report  bool     `json:"report"`
-	Written []string `json:"written"`
-	Removed []string `json:"removed"`
+	Released bool     `json:"released"`
+	Version  string   `json:"version,omitempty"` // of the release shown; left out for working files
+	Written  []string `json:"written"`
+	Removed  []string `json:"removed"`
 	// Edited are the files replaced although somebody had edited them, and
 	// Left those no export writes any more that stay because somebody had.
 	Edited []string `json:"edited"`

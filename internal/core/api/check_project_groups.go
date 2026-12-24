@@ -108,14 +108,19 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 	res := audit.Result{Findings: []audit.Finding{}, Exempt: []audit.Exempt{}, NotChecked: []audit.NotChecked{}}
 	var rows []model.NotChecked
 	for _, src := range in.Sources {
-		groups, r := configGroups(tree, l, src, units, sc)
+		read, one := sc.read.forSource(src, tree, in)
+		groups, r := configGroups(read, l, src, units, sc)
+		sc.read.configs(src, groups)
 		rows = append(rows, r...)
+		if len(r) > 0 {
+			res.Judged = append(res.Judged, leftOut(src.Tool, sc.all)...)
+		}
 		for _, g := range groups {
 			var got audit.Result
 			if _, ok := sc.by.manifests[src.Tool]; ok {
-				got = sc.by.group(ctx, tree, l, src, g)
+				got = sc.by.group(ctx, read, l, src, g)
 			} else {
-				got = checkGroup(ctx, in, src, g)
+				got = checkGroup(ctx, one, src, g)
 			}
 			// Two packages' configs may name one rule file, and what is said
 			// of it is said once.
@@ -129,6 +134,8 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 			res.Unjudged = addNew(res.Unjudged, got.Unjudged)
 			res.Unmatched = addNew(res.Unmatched, got.Unmatched)
 			res.Given = addNew(res.Given, got.Given)
+			res.Judged = addNew(res.Judged, got.Judged)
+			res.Judged = addNew(res.Judged, unspoken(g.bindings, got.Judged))
 			res.Halt = errors.Join(res.Halt, got.Halt)
 		}
 	}
@@ -157,6 +164,30 @@ func followIn(tree port.Tree, root model.Root) func(string) (string, error) {
 
 // maxLinksFollowed bounds a chain of links.
 const maxLinksFollowed = 40
+
+// leftOut is each of the tool's bindings as not held: a config left out of the
+// read may be the one that switches its rule off.
+func leftOut(tool string, bs []audit.Binding) []audit.Judged {
+	var out []audit.Judged
+	for _, b := range bs {
+		if b.Tool == tool {
+			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: "a config of " + tool + " was not compared"})
+		}
+	}
+	return out
+}
+
+// unspoken is each binding of a group that its read gave no word of: it was not
+// compared there, whatever another package's config holds.
+func unspoken(bs []audit.Binding, judged []audit.Judged) []audit.Judged {
+	var out []audit.Judged
+	for _, b := range bs {
+		if !slices.ContainsFunc(judged, func(j audit.Judged) bool { return j.Rule == b.Rule && j.Tool == b.Tool && j.Key == b.Key }) {
+			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: whyUncompared})
+		}
+	}
+	return out
+}
 
 // addNew is all and each of more it does not hold.
 func addNew[T comparable](all, more []T) []T {

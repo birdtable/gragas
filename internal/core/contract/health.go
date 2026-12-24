@@ -78,21 +78,3 @@ func healthFaults(numbers []model.BundleNumber, say func(string) string) []strin
 	}
 	return out
 }
-
-// readHealthFault is what keeps the health a bundle was read with from being
-// the seven numbers, "" when nothing does. An empty reason is no reason, and
-// is refused beside a value too.
-func readHealthFault(h mc.Health, say func(string) string) string {
-	var numbers []model.BundleNumber
-	for _, n := range h.Numbers {
-		row := model.BundleNumber{Name: string(n.Name), Value: n.Value}
-		if n.Reason != nil {
-			row.Reason = string(*n.Reason)
-			if row.Reason == "" {
-				return fmt.Sprintf("the health number %q, whose reason is empty", clip(say(row.Name)))
-			}
-		}
-		numbers = append(numbers, row)
-	}
-	return strings.Join(healthFaults(numbers, say), "; ")
-}

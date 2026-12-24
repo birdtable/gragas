@@ -5,6 +5,18 @@ import (
 	"strings"
 )
 
+// PointerOf is the JSON pointer (RFC 6901) of keys, the outermost first, with
+// ~ and / in a key written as ~0 and ~1. No key is the whole document.
+func PointerOf(keys ...string) string {
+	escape := strings.NewReplacer("~", "~0", "/", "~1")
+	var b strings.Builder
+	for _, key := range keys {
+		b.WriteByte('/')
+		b.WriteString(escape.Replace(key))
+	}
+	return b.String()
+}
+
 // Pointer walks a JSON pointer (RFC 6901) over a parsed document, a value
 // ParseStrict or ParseYAML answers: the value p points at, and whether there
 // is one. The empty pointer is the whole document; an index into a list is a

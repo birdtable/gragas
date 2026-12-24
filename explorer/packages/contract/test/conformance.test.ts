@@ -10,7 +10,6 @@ import {
   ChangelogDocument,
   PlanDocument,
   ProposalDocument,
-  ReportDocument,
   SarifDocument,
 } from "../src/index.js";
 import { parse as read } from "../src/parse.js";
@@ -20,7 +19,6 @@ const examples = fileURLToPath(
 );
 
 const documents: Record<string, z.ZodType> = {
-  report: ReportDocument,
   changelog: ChangelogDocument,
   sarif: SarifDocument,
   plan: PlanDocument,

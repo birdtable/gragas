@@ -65,10 +65,16 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 	for _, b := range bs {
 		// the rule's own setting is Weigh's to judge; its exceptions are held
 		// here, from the folder of the project config
+		said := saidSoFar(res)
 		if hits := read.found[b.Key]; len(hits) == 1 {
 			judgeExcepts(in, c, b, hits[0].entry, res)
 		}
 		missing, file, unjudged := judgeRule(in, c, read, b)
+		row := judgedRow(in, Source{Tool: c.Tool}, b, missing, said, res)
+		if unjudged != "" {
+			row.Why = whyUncompared
+		}
+		res.Judged = append(res.Judged, row)
 		switch {
 		case unjudged != "":
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: c.Tool, Why: b.Rule + " was not checked: " + unjudged, Partial: true})

@@ -33,37 +33,23 @@ func crashRun(t *testing.T, dir string, env map[string]string, flags []string, a
 	return result{stdout: string(res.Stdout), stderr: string(res.Stderr), code: res.Code}
 }
 
-// Risk: a project's report that the built page leaves out, or one that goes
-// into the packaging a host page frames; a release's page that holds no
-// changelog or health of that release.
-func TestExplorerWritesAPinnedReleaseWithTheReportInTheStandalonePageAlone(t *testing.T) {
+// Risk: the page of a release lacks that release's health or changelog.
+func TestExplorerWritesAPinnedReleaseInTheStandalonePage(t *testing.T) {
 	t.Parallel()
 	dir, env, releases := releasedBookAt(t)
 	pinned := []string{"-releases", releases}
 	// the child reads the releases it has fetched, from the folder
 	ends(t, "fetch", crashRun(t, dir, env, pinned, "fetch", "--apply"), 0, "done")
-	write(t, dir, ".gragas/report.json", `{"planted":"here-marker"}`)
-	for _, packaging := range []string{"standalone", "iframe"} {
-		ends(t, packaging, crashRun(t, dir, env, pinned, "explorer", "--packaging", packaging, "--out", packaging), 0, "done")
-	}
+	ends(t, "standalone", crashRun(t, dir, env, pinned, "explorer", "--packaging", "standalone", "--out", "standalone"), 0, "done")
 	page := read(t, dir, "standalone/index.html")
 	for _, want := range []string{
-		"here-marker", `"released":true`,
+		`"released":true`,
 		`"changelog":[{"version":"1.0.0"`, `"entity":"go.errors.1","change":"added"`, `"health":[{"name":"rules-held"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the standalone page lacks %s:\n%s", want, page)
 		}
 	}
-	for name, body := range tree(t, filepath.Join(dir, "iframe")) {
-		if strings.Contains(body, "here-marker") || name == "report.json" {
-			t.Errorf("the iframe holds the report in %s", name)
-		}
-	}
-	// no command writes the report yet, so the refusal names none
-	write(t, dir, ".gragas/report.json", "{")
-	ends(t, "a report that is not JSON", crashRun(t, dir, env, pinned, "explorer", "--packaging", "standalone", "--out", "broken"), 4,
-		"not ready", "is not JSON: remove the file")
 }
 
 // Risk: a folder with no page in it, or with a page that refuses its own rows,

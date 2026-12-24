@@ -23,10 +23,6 @@ type CheckerCode struct {
 	TestsPresent bool `json:"tests_present"`
 	// Display only.
 	// Since contract 1.0.
-	// Absent means [].
-	ReviewedBy []Text `json:"reviewed_by,omitempty"`
-	// Display only.
-	// Since contract 1.0.
 	// Absent means "".
 	Licence TextOrEmpty `json:"licence,omitempty"`
 	// Display only.
@@ -43,7 +39,6 @@ func (v CheckerCode) ToCanon() canon.Value {
 	o["digest"] = v.Digest.ToCanon()
 	o["tool"] = v.Tool.ToCanon()
 	o["tests_present"] = truthOf(v.TestsPresent)
-	keep(o, "reviewed_by", listOf(v.ReviewedBy, Text.ToCanon), len(v.ReviewedBy) > 0)
 	keep(o, "licence", v.Licence.ToCanon(), v.Licence != "")
 	keep(o, "by_reference", truthOf(v.ByReference), v.ByReference)
 	return o
@@ -55,7 +50,7 @@ func (v *CheckerCode) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *CheckerCode) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "name", "publisher", "digest", "tool", "tests_present", "reviewed_by", "licence", "by_reference")
+	o, err := objectAt(c, at, "name", "publisher", "digest", "tool", "tests_present", "licence", "by_reference")
 	if o == nil {
 		return err
 	}
@@ -65,7 +60,6 @@ func (v *CheckerCode) fromAt(c canon.Value, at string) error {
 		field(o, at, "digest", &v.Digest, readVia[Digest]),
 		field(o, at, "tool", &v.Tool, readVia[Text]),
 		field(o, at, "tests_present", &v.TestsPresent, readTruth),
-		field(o, at, "reviewed_by", &v.ReviewedBy, listRead(readVia[Text])),
 		field(o, at, "licence", &v.Licence, readVia[TextOrEmpty]),
 		field(o, at, "by_reference", &v.ByReference, readTruth),
 	)

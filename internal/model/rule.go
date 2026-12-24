@@ -334,7 +334,7 @@ type Binding struct {
 	// refused at any other, prose a reader acts on. Display only.
 	Reason string `json:"reason,omitempty"`
 	// Misses is what of the rule the entry does not check, prose a reader
-	// weighs the binding by; refused at severity off. Display only.
+	// weighs the binding by; refused at severity off. Decides: any miss is half.
 	Misses string `json:"misses,omitempty"`
 	// Fills says which of the entry's values a project's places fill, kept as
 	// written. Decides.

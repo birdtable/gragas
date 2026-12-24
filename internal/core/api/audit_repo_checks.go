@@ -84,6 +84,7 @@ func (r *repoRun) names(ctx context.Context, a RepoAudit, n namesIn, base string
 	}
 	r.Findings = append(r.Findings, found...)
 	if nc != nil {
+		r.leftOpen(audit.KeyNames)
 		r.Rows = append(r.Rows, repoRow{NotChecked: *nc}) // no list named: a row, as the project chose
 	}
 }
@@ -167,6 +168,7 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 		}
 		return
 	}
+	r.lines = a.Lines != nil
 	files, err := a.History.Files(ctx, a.Root, base)
 	if err != nil {
 		r.cannot(audit.KeyCounts, model.CauseHistory, "the files at the merge base could not be read: "+err.Error())
@@ -204,6 +206,8 @@ func (r *repoRun) noBase(a RepoAudit, err error) {
 			rev = DefaultBase
 		}
 		r.Findings = append(r.Findings, audit.NoBase(audit.RepoRules(a.Rules), rev, err.Error()))
+		// nothing was counted, so no rule of a count was looked at
+		r.leftOpen(audit.KeyCounts)
 		return
 	}
 	r.cannot(audit.KeyCounts, model.CauseBase, err.Error())

@@ -1,121 +1,32 @@
 package coreapi_test
 
 import (
-	"encoding/json"
-	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
-// TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads: the book a
-// release's bundle gives holds, for what explain and tools read (the explain
-// index with its preset, the urls, the parent, the tested set, the parts and
-// the kinds), what the rulebook's own files give, over the fixture rulebook.
-// The bundle lists rules by id, so the files' book is put in that order.
-// Risk: a bundle that drops a field explain reads answers an explain, from the
-// release's bundle, otherwise than it was answered from its files.
-func TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads(t *testing.T) {
-	t.Parallel()
-	b, _ := fixtureAssembled(t, "parity/repo", true)
-	doc, err := contract.BundleDoc(b)
-	if err != nil {
-		t.Fatalf("BundleDoc: %v", err)
-	}
-	files, bundled := b.Book, coreapi.BundleBook(doc)
-	files.Rules = slices.Clone(files.Rules)
-	slices.SortFunc(files.Rules, func(a, c model.Rule) int { return strings.Compare(string(a.ID), string(c.ID)) })
-	if len(files.Rules) == 0 || len(bundled.Rules) != len(files.Rules) {
-		t.Fatalf("the bundle's book holds %d rules, the files' %d", len(bundled.Rules), len(files.Rules))
-	}
-	// The fixture is an overlay: its parent holds each rule it excludes or
-	// keeps a record of, the same for both books, as the chain the project's
-	// own read hands. The bundle carries no records, so the files' name what
-	// the parent holds.
-	parent := model.Book{}
-	for _, x := range files.Exclusions {
-		parent.Rules = append(parent.Rules, model.Rule{ID: x.Rule})
-	}
-	index := func(book model.Book) project.Index {
-		resolved, err := link.Resolve(book, []model.ChainLayer{{Name: "fixture-base", Book: parent}})
-		if err != nil {
-			t.Fatalf("Resolve: %v", err)
-		}
-		return project.IndexOf(book, nil, resolved)
-	}
-	// Compared as explain prints it: a YAML integer is an int64 and a bundle's
-	// an int, the same number in the output.
-	got, err := json.Marshal(index(bundled))
-	if err != nil {
-		t.Fatalf("Marshal the bundle's index: %v", err)
-	}
-	want, err := json.Marshal(index(files))
-	if err != nil {
-		t.Fatalf("Marshal the files' index: %v", err)
-	}
-	if string(got) != string(want) {
-		t.Errorf("the explain index of the bundle's book = %s, want the files' %s", got, want)
-	}
-	if got, want := bundled.Identity.Tested, files.Identity.Tested; !reflect.DeepEqual(got, want) {
-		t.Errorf("tested = %+v, want %+v", got, want)
-	}
-	for name, pair := range map[string][2]any{
-		"the parts":   {partSlugs(bundled), partSlugs(files)},
-		"the kinds":   {kindSlugs(bundled), kindSlugs(files)},
-		"the name":    {bundled.Identity.Name, files.Identity.Name},
-		"the version": {bundled.Identity.Version, files.Identity.Version},
-		"the kind":    {bundled.Identity.Kind, files.Identity.Kind},
-		"the exclude": {len(bundled.Exclusions), len(files.Exclusions)},
-	} {
-		if !reflect.DeepEqual(pair[0], pair[1]) {
-			t.Errorf("%s = %v, want %v", name, pair[0], pair[1])
-		}
-	}
-}
-
-func partSlugs(b model.Book) (out []string) {
-	for _, l := range b.Structure.Layers {
-		for _, p := range l.Parts {
-			out = append(out, p.Slug)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
-func kindSlugs(b model.Book) (out []string) {
-	for _, k := range b.Structure.Kinds {
-		out = append(out, k.Slug)
-	}
-	slices.Sort(out)
-	return out
-}
-
 // TestAReleasePinsBookIsReadFromItsBundleAlone: a project pinned to a release
-// is explained from the release's bundle.json: the copy holds no rule file,
-// and the book has the bundle's rules.
+// is explained from the release's rulebook.json, which here carries a bundle
+// document for the stand-in store: the copy holds no rule file, and the book
+// has the document's rules.
 // Risk: a release pin still read from rule files, which the lock's digest list
 // holds only as a list the release's author could rewrite whole.
 func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	t.Parallel()
 	// No parent and no imported rule: the copy holds no record to read, and
 	// none is asked of it.
-	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
+	w, l, ask := releasePin(t, func(d *model.Book) {
 		d.Identity.Extends = nil
 		for i := range d.Rules {
-			if d.Rules[i].Origin == mc.OriginImported {
-				d.Rules[i].Origin = mc.OriginAuthored
+			if d.Rules[i].Origin == model.Imported {
+				d.Rules[i].Origin = model.Authored
 			}
 		}
 	}, nil)
-	doc := fixtureBundleDoc(t)
+	doc := releasedBook(t)
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if err != nil {
 		t.Fatalf("BookAtLock = %v, want the bundle's book", err)
@@ -130,9 +41,9 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 // Risk: a bundle read that drops the origin.
 func TestAReleasePinsBookKeepsAnImportedRule(t *testing.T) {
 	t.Parallel()
-	w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
+	w, l, ask := releasePin(t, func(d *model.Book) {
 		d.Identity.Extends = nil
-		d.Rules[0].Origin = mc.OriginImported
+		d.Rules[0].Origin = model.Imported
 	}, map[string]string{"rulebook.yaml": overlayIdentity("t2:" + strings.Repeat("b", 64))})
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if err != nil {

@@ -150,6 +150,15 @@ type CheckerCode struct {
 	Book    model.Book
 	Parent  *Imported
 	Imports []Imported
+	// Named are the names of the rows of checkers.jsonl, each of which declares
+	// its folder under checkers/: handed in only for a rulebook whose folder
+	// is the repository's root, where that folder is the one the table names.
+	Named []string
+	// Table is the file of the rulebook's folder that lists its checker code,
+	// and Rows are its rows, for a rulebook kept in tables; "" and none where
+	// each folder holds its declaration.
+	Table string
+	Rows  []model.CheckerRecord
 	// Said, when there is one, is what a finding writes out for a whole value of
 	// a declaration: the value with each word to hide hidden.
 	Said func(any) any
@@ -181,11 +190,16 @@ type CheckerCode struct {
 // No two fixes send the author to each other, and each way out of each
 // finding the closure test plants, followed, leaves no finding behind it.
 //
+// A rulebook kept in tables declares its checker code by the rows of one
+// table. Its folders hold no declaration, and what lies in them is held to the
+// rows where the release is made, so the third and fourth points aren't asked
+// of it.
+//
 // It reads no file and calls no port but the schema: nothing is loaded or
 // run, and no digest is taken (that is the release's).
 func Checkers(s port.Schema, in CheckerCode) ([]model.Checker, []model.Finding) {
-	var decls []model.Checker
 	in, out := apartFromGit(in)
+	decls := rowDecls(in.Rows)
 	for _, f := range in.Files {
 		c, refused := readDeclaration(s, f.Path, f.Data, in.Said)
 		for _, rf := range refused {
@@ -195,16 +209,18 @@ func Checkers(s port.Schema, in CheckerCode) ([]model.Checker, []model.Finding) 
 			decls = append(decls, c)
 		}
 	}
-	t := folders{listing: in.Listing, files: in.Files}
+	t := folders{listing: in.Listing, files: in.Files, table: in.Table, rows: in.Rows}
 	byImport := func(name string) bool {
 		return slices.ContainsFunc(in.Imports, func(im Imported) bool { _, ok := carries(&im, name); return ok })
 	}
-	out = append(out, undeclared(t, in.Parent, byImport)...)
-	for _, c := range decls {
-		out = append(out, contents(c, in.Listing)...)
+	out = append(out, undeclared(t, in.Parent, byImport, in.Named)...)
+	if in.Table == "" {
+		for _, c := range decls {
+			out = append(out, contents(c, in.Listing)...)
+		}
 	}
 	out = append(out, imported(in.Book, decls, in.Parent, in.Imports, t)...)
-	out = append(out, overlaid(in.Book, decls, in.Parent)...)
+	out = append(out, overlaid(in.Book, decls, in.Parent, t)...)
 	out = append(out, bound(in.Book, decls, in.Parent, t, byImport)...)
 	return decls, out
 }
@@ -260,11 +276,70 @@ func finding(file string, line int, msg, fix string) model.Finding {
 type folders struct {
 	listing []string
 	files   []model.File
+	// table and rows are CheckerCode's Table and Rows.
+	table string
+	rows  []model.CheckerRecord
+}
+
+// rowDecls is the declaration each of rows makes.
+func rowDecls(rows []model.CheckerRecord) []model.Checker {
+	var out []model.Checker
+	for _, r := range rows {
+		out = append(out, model.Checker{Format: model.FormatVersion, Name: r.Name, Tool: r.Tool, Publisher: r.Publisher, Licence: r.Licence, From: r.From})
+	}
+	return out
+}
+
+// place is where the declaration of the artifact name stands: its own file, or
+// the table that lists every one.
+func (t folders) place(name string) string {
+	if t.table != "" {
+		return t.table
+	}
+	return declarationPath(name)
+}
+
+// renamed is the way out that keeps the rulebook's own code under a name of
+// its own.
+func (t folders) renamed() string {
+	with := "its declaration and tests"
+	if t.table != "" {
+		with = "its row in " + t.table
+	}
+	return "move it to " + model.CheckersDir + "/<new>/ with " + with + ", and bind your rules to the new name"
+}
+
+// declare is the way out that declares the rulebook's own code under name,
+// which the sentence calls what.
+func (t folders) declare(name, what string) string {
+	if t.table != "" {
+		return "give " + what + " a row in " + t.table + " by its name, tool, publisher and tests"
+	}
+	return "declare " + what + " in " + declarationPath(name) + " by its tool, publisher and tests"
+}
+
+// moved is the way out for a file straight under checkers/.
+func (t folders) moved() string {
+	if t.table != "" {
+		return "move it into " + model.CheckersDir + "/<name>/, and list that name in " + t.table
+	}
+	return "move it into " + model.CheckersDir + "/<name>/ beside its declaration " + model.CheckerFile
+}
+
+// identity is the file that says which rulebooks this one takes from.
+func (t folders) identity() string {
+	if t.table != "" {
+		return "rulebook.json"
+	}
+	return "rulebook.yaml"
 }
 
 // written is whether a declaration of name was handed in, whether or not it
 // was read.
 func (t folders) written(name string) bool {
+	if t.table != "" {
+		return slices.ContainsFunc(t.rows, func(r model.CheckerRecord) bool { return r.Name == name })
+	}
 	return slices.ContainsFunc(t.files, func(f model.File) bool { return f.Path == declarationPath(name) })
 }
 
@@ -274,17 +349,15 @@ func (t folders) code(name string) bool {
 	return slices.ContainsFunc(t.listing, func(p string) bool { return strings.HasPrefix(p, dir) && p != declarationPath(name) })
 }
 
-// renamed is the way out that keeps the rulebook's own code under a name of
-// its own.
-const renamed = "move it to " + model.CheckersDir + "/<new>/ with its declaration and tests, and bind your rules to the new name"
-
 // undeclared finds checker code with no declaration: each folder under
 // checkers/ whose declaration was not handed in, and each file straight under
 // checkers/, named once each. Code under a name an import carries is held's
 // to report, as the shared name it is; code under a name the parent carries
 // is the overlay's own, so its one way out is a name of its own, never a
-// declaration from the parent over it.
-func undeclared(t folders, parent *Imported, byImport func(string) bool) []model.Finding {
+// declaration from the parent over it. A row of a table declares the folder at
+// the repository's root, which named holds the names for, so code a folder down
+// is a finding with a row too.
+func undeclared(t folders, parent *Imported, byImport func(string) bool, named []string) []model.Finding {
 	var out []model.Finding
 	seen := map[string]bool{}
 	for _, p := range t.listing {
@@ -295,18 +368,24 @@ func undeclared(t folders, parent *Imported, byImport func(string) bool) []model
 		name, _, inFolder := strings.Cut(rest, "/")
 		if !inFolder {
 			out = append(out, finding(p, 0, "checker code stands straight under "+model.CheckersDir+"/, where no declaration can name it, so a consumer's tools would load code the rulebook does not declare",
-				"move it into "+model.CheckersDir+"/<name>/ beside its declaration "+model.CheckerFile))
+				t.moved()))
 			continue
 		}
-		if seen[name] || t.written(name) || byImport(name) {
+		_, carried := carries(parent, name)
+		written := t.written(name)
+		if seen[name] || byImport(name) || !carried && slices.Contains(named, name) || written && (carried || t.table == "") {
 			continue
 		}
 		seen[name] = true
 		msg := "checker code in " + model.CheckersDir + "/" + name + "/ has no declaration, so a consumer's tools would load code the rulebook does not declare"
-		fix := "declare it in " + declarationPath(name) + " by its tool, publisher and tests (docs/format/checkers.md)"
-		if _, ok := carries(parent, name); ok {
+		fix := t.declare(name, "it") + " (docs/format/checkers.md)"
+		switch {
+		case carried:
 			msg += ", under the name of the parent " + parent.Rulebook + "'s checker code"
-			fix = renamed
+			fix = t.renamed()
+		case written:
+			msg = "checker code in " + model.CheckersDir + "/" + name + "/ stands in the rulebook's own folder, and its row in " + t.table + " declares " + model.CheckersDir + "/" + name + "/ at the repository's root"
+			fix = "move it to " + model.CheckersDir + "/" + name + "/ at the repository's root (docs/format/checkers.md)"
 		}
 		out = append(out, finding(model.CheckersDir+"/"+name, 0, msg, fix))
 	}
@@ -329,7 +408,7 @@ func contents(c model.Checker, listing []string) []model.Finding {
 	switch {
 	case c.From != "" && len(own) > 0:
 		return []model.Finding{finding(file, 0, c.Name+" declares "+c.From+"'s artifact by reference and its folder holds code of its own, "+own[0]+", which no one publishes",
-			"if the code is yours, "+renamed+", or if it is "+c.From+"'s, keep only "+model.CheckerFile+" in "+dir)}
+			"if the code is yours, "+folders{}.renamed()+", or if it is "+c.From+"'s, keep only "+model.CheckerFile+" in "+dir)}
 	case c.From != "":
 		return nil
 	case c.Tests == "":
@@ -375,7 +454,7 @@ func parentName(b model.Book) string {
 // and its declarations by reference to where they are from (S3). The parent
 // and the imports are those handed in.
 func imported(b model.Book, decls []model.Checker, parent *Imported, imports []Imported, t folders) []model.Finding {
-	return append(brought(decls, parent, imports, t), sourced(b, decls, parent, imports)...)
+	return append(brought(decls, parent, imports, t), sourced(b, decls, parent, imports, t)...)
 }
 
 // brought holds what each import handed in carries to the rulebook's
@@ -458,7 +537,7 @@ func heldFindings(name string, decls []model.Checker, parent *Imported, by []car
 			return nil
 		}
 		return []model.Finding{finding(model.CheckersDir, 0, name+" is carried by the parent "+parent.Rulebook+" and by "+names(by)+"; a rulebook can hold one",
-			"bind to the parent's (declare it from the parent in "+declarationPath(name)+", with from: "+parent.Rulebook+" and publisher: "+p.Publisher+
+			"bind to the parent's (declare it from the parent in "+t.place(name)+", with from: "+parent.Rulebook+" and publisher: "+p.Publisher+
 				"), or drop "+theirs(by)+" and any declaration of it")}
 	}
 	k := -1
@@ -470,15 +549,15 @@ func heldFindings(name string, decls []model.Checker, parent *Imported, by []car
 		return nil
 	case k >= 0:
 		rest := slices.Delete(slices.Clone(by), k, k+1)
-		return []model.Finding{finding(declarationPath(name), 0, name+" is declared from "+by[k].rulebook+" and is also "+theirs(rest)+"; a rulebook can hold one",
+		return []model.Finding{finding(t.place(name), 0, name+" is declared from "+by[k].rulebook+" and is also "+theirs(rest)+"; a rulebook can hold one",
 			"drop "+theirs(rest))}
 	case len(by) == 1:
 		a := by[0]
 		return []model.Finding{finding(model.CheckersDir, 0, "the import "+a.rulebook+" brings the checker code "+name+" by "+a.artifact.Publisher+", and this rulebook does not declare it, so it is not a dependency a consumer may load (S3)",
-			"declare it by reference in "+declarationPath(name)+" with from: "+a.rulebook+" and publisher: "+a.artifact.Publisher)}
+			"declare it by reference in "+t.place(name)+" with from: "+a.rulebook+" and publisher: "+a.artifact.Publisher)}
 	}
 	return []model.Finding{finding(model.CheckersDir, 0, name+" is carried by "+names(by)+"; a rulebook can hold one",
-		"declare it by reference in "+declarationPath(name)+" from one of them, with its publisher there, and drop the others' artifacts")}
+		"declare it by reference in "+t.place(name)+" from one of them, with its publisher there, and drop the others' artifacts")}
 }
 
 // ownHeld is the shared-name finding where the rulebook's own code holds the
@@ -514,17 +593,17 @@ func ownHeld(name string, d *model.Checker, parent *Imported, by []carrier, t fo
 	default:
 		msg = model.CheckersDir + "/" + name + "/ holds this rulebook's code with no declaration, and " + name + " is also " + also
 		if drop != "" {
-			drop += " and declare yours in " + declarationPath(name) + " by its tool, publisher and tests"
+			drop += " and " + t.declare(name, "yours")
 		}
 	}
-	return finding(declarationPath(name), 0, msg+"; a rulebook can hold one", first+"rename yours ("+renamed+") and "+keep+drop), true
+	return finding(t.place(name), 0, msg+"; a rulebook can hold one", first+"rename yours ("+t.renamed()+") and "+keep+drop), true
 }
 
 // sourced holds each declaration by reference to where it is from: a
 // rulebook the book neither extends nor imports is a finding, and so is a
 // parent or an import handed in that carries no such artifact by that
 // publisher.
-func sourced(b model.Book, decls []model.Checker, parent *Imported, imports []Imported) []model.Finding {
+func sourced(b model.Book, decls []model.Checker, parent *Imported, imports []Imported, t folders) []model.Finding {
 	sources := map[string]bool{}
 	for _, im := range b.Identity.Imports {
 		sources[im.Rulebook] = true
@@ -550,16 +629,16 @@ func sourced(b model.Book, decls []model.Checker, parent *Imported, imports []Im
 			// Where an import handed in carries the name, the artifact is
 			// its, and declaring it as the rulebook's own would be the shared
 			// name.
-			fix := "import " + c.From + " in rulebook.yaml, or declare the artifact as this rulebook's own"
+			fix := "import " + c.From + " in " + t.identity() + ", or declare the artifact as this rulebook's own"
 			for _, im := range imports {
 				if a, ok := carries(&im, c.Name); ok {
-					fix = "import " + c.From + " in rulebook.yaml, or declare it from " + im.Rulebook + ", with publisher: " + a.Publisher
+					fix = "import " + c.From + " in " + t.identity() + ", or declare it from " + im.Rulebook + ", with publisher: " + a.Publisher
 					break
 				}
 			}
-			out = append(out, finding(declarationPath(c.Name), 0, c.Name+" is declared from "+c.From+", which the rulebook neither extends nor imports", fix))
+			out = append(out, finding(t.place(c.Name), 0, c.Name+" is declared from "+c.From+", which the rulebook neither extends nor imports", fix))
 		case wasHanded && !slices.ContainsFunc(code, func(a model.CheckerArtifact) bool { return a.Name == c.Name && a.Publisher == c.Publisher }):
-			out = append(out, finding(declarationPath(c.Name), 0, c.Name+" by "+c.Publisher+" is declared from "+c.From+", which carries no such artifact by that publisher",
+			out = append(out, finding(t.place(c.Name), 0, c.Name+" by "+c.Publisher+" is declared from "+c.From+", which carries no such artifact by that publisher",
 				"declare its artifact by the name and publisher it has there"))
 		}
 	}
@@ -573,7 +652,7 @@ func sourced(b model.Book, decls []model.Checker, parent *Imported, imports []Im
 // finding; one by reference from the parent itself, by the parent's
 // publisher, is the parent's artifact and none. The parent's code is read
 // once a fetch hands it in.
-func overlaid(b model.Book, decls []model.Checker, parent *Imported) []model.Finding {
+func overlaid(b model.Book, decls []model.Checker, parent *Imported, t folders) []model.Finding {
 	if b.Identity.Extends == nil || parent == nil {
 		return nil
 	}
@@ -589,12 +668,12 @@ func overlaid(b model.Book, decls []model.Checker, parent *Imported) []model.Fin
 		fix := "declare it from the parent, with from: " + parent.Rulebook + " and publisher: " + a.Publisher
 		switch c.From {
 		case "":
-			fix = "give yours a name of its own: " + renamed
+			fix = "give yours a name of its own: " + t.renamed()
 		case parent.Rulebook:
 		default:
 			fix += ", or drop it and " + c.From + "'s artifact"
 		}
-		out = append(out, finding(declarationPath(c.Name), 0, c.Name+" is the parent "+parent.Rulebook+"'s checker code, and an overlay holds a name its parent carries only by reference from the parent", fix))
+		out = append(out, finding(t.place(c.Name), 0, c.Name+" is the parent "+parent.Rulebook+"'s checker code, and an overlay holds a name its parent carries only by reference from the parent", fix))
 	}
 	return out
 }
@@ -616,13 +695,13 @@ func bound(b model.Book, decls []model.Checker, parent *Imported, t folders, byI
 			i := slices.IndexFunc(decls, func(c model.Checker) bool { return c.Name == bd.Checker })
 			switch {
 			case i < 0:
-				fix := "declare it in " + declarationPath(bd.Checker) + ", or bind to a tool's own entry"
+				fix := "declare it in " + t.place(bd.Checker) + ", or bind to a tool's own entry"
 				a, byParent := carries(parent, bd.Checker)
 				switch {
 				case t.code(bd.Checker) && (byParent || byImport(bd.Checker)):
-					fix = "rename yours: " + renamed
+					fix = "rename yours: " + t.renamed()
 				case byParent:
-					fix = "declare it from the parent in " + declarationPath(bd.Checker) + ", with from: " + parent.Rulebook + " and publisher: " + a.Publisher
+					fix = "declare it from the parent in " + t.place(bd.Checker) + ", with from: " + parent.Rulebook + " and publisher: " + a.Publisher
 				}
 				out = append(out, model.Finding{Entity: string(r.ID), Msg: string(r.ID) + "'s " + bd.Tool + " binding names the checker code " + bd.Checker + ", which the rulebook does not declare", Fix: fix})
 			case decls[i].Tool != bd.Tool:

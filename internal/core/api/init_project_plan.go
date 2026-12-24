@@ -55,20 +55,21 @@ func projectSummary(f ProjectInit, file string) string {
 
 // projectOwn is the pin and the state file init writes, over what inputs read
 // of them. A pin the form replaces is written only over the bytes read, one it
-// keeps is not written, and a state file beside either stays as it is.
+// keeps is written only to take a publisher, and a state file beside either
+// stays as it is.
 func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 	var own []model.Target
-	if !f.kept {
+	if !f.kept || f.code.moves() {
 		pin, err := project.RenderPin(f.pin())
 		if err != nil {
 			return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
 		}
 		own = []model.Target{{Path: projectPinPath, Data: pin}}
 	}
-	if f.replaced != nil {
+	if len(own) > 0 && (f.replaced != nil || f.kept || f.moved != nil) {
 		own[0].Before = digestIn(inputs, projectPinPath)
 	}
-	if (f.kept || f.replaced != nil) && digestIn(inputs, projectStatePath) != "" {
+	if (f.kept || f.replaced != nil || f.moved != nil) && digestIn(inputs, projectStatePath) != "" {
 		return own, nil
 	}
 	var held model.ProjectState
@@ -81,6 +82,58 @@ func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 		return nil, fmt.Errorf("init: the state file: %w", err)
 	}
 	return append(own, model.Target{Path: projectStatePath, Data: state}), nil
+}
+
+// keptLine says what becomes of a pin that stays, and which files of own are
+// made beside it.
+func (f ProjectInit) keptLine(own []model.Target) string {
+	made := lockPath()
+	if slices.ContainsFunc(own, func(t model.Target) bool { return t.Path == projectStatePath }) {
+		made = projectStatePath + " and " + made
+	}
+	stays := "stays as it is"
+	if f.code.moves() {
+		stays = "gains only the publishers this yes takes"
+	}
+	return projectPinPath + " says so already and " + stays + ": it has no lock, and this makes " + made + " beside it"
+}
+
+// movedLines is what the plan says of a move of the parts over the lock was,
+// none where the form moves none.
+func (f ProjectInit) movedLines(was model.LockRecord) []string {
+	if f.moved == nil {
+		return nil
+	}
+	lines := []string{"its parts were " + strings.Join(f.moved.Parts(), ", ")}
+	if len(f.gone) > 0 {
+		lines = append(lines, "the new parts no longer have "+strings.Join(ShownPieces(f.gone, f.gone), ", ")+": their hook and CI lines, and their files below .gragas/presets, are yours to take out")
+	}
+	if len(was.Written) > 0 {
+		lines = append(lines, "init writes no file for a harness: those the lock lists stay as the old parts made them")
+	}
+	return lines
+}
+
+// goneTools are the tools with a rule in force under the parts the form moves
+// from and none under its new ones, none where the form moves no parts.
+func (f ProjectInit) goneTools(book model.Book) []string {
+	if f.moved == nil {
+		return nil
+	}
+	now := usedTools(book, f.Parts, f.moved.Kinds())
+	return slices.DeleteFunc(usedTools(book, f.moved.Parts(), f.moved.Kinds()), func(tool string) bool { return slices.Contains(now, tool) })
+}
+
+// pinChange is the change of the pin file, with what it said before where the
+// form replaces it or moves its parts.
+func (f ProjectInit) pinChange(c model.Change) model.Change {
+	switch {
+	case f.replaced != nil:
+		c.Before = "the rulebook followed: " + f.replaced.Rulebook + " " + f.replaced.Version
+	case f.moved != nil:
+		c.Before, c.After = "the parts followed: "+strings.Join(f.moved.Parts(), ", "), "the parts followed: "+strings.Join(f.Parts, ", ")
+	}
+	return c
 }
 
 // projectPlan is the files, those the release places first and the lock last,
@@ -103,8 +156,8 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
 	for _, t := range own {
 		c := model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)}
-		if t.Path == projectPinPath && f.replaced != nil {
-			c.Before = "the rulebook followed: " + f.replaced.Rulebook + " " + f.replaced.Version
+		if t.Path == projectPinPath {
+			c = f.pinChange(c)
 		}
 		pl.Delta.Changes = append(pl.Delta.Changes, c)
 	}
@@ -123,20 +176,19 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 		// the pin's line has a drawn form too, said before its source is cut
 		at := len(pl.Sections[0].Lines)
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedLines(f.replaced, nil)...)
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedReason(f.replaced.Version, f.replacedWhy))
 		if f.say != nil {
 			shown := make([]string, at+1)
 			shown[at] = replacedLines(f.replaced, f.say)[0]
 			pl.Sections[0].Shown = &model.Section{Lines: shown}
 		}
 	}
+	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.movedLines(was)...)
 	if f.kept {
-		made := lockPath()
-		if len(own) > 0 {
-			made = own[0].Path + " and " + made
-		}
-		pl.Sections[0].Lines = append(pl.Sections[0].Lines, projectPinPath+" says so already and stays as it is: it has no lock, and this makes "+made+" beside it")
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.keptLine(own))
 	}
 	pl.Sections = append(pl.Sections, placedSection(placed)...)
+	pl.Sections = append(pl.Sections, f.code.sections()...)
 	if len(plugins) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
 	}
@@ -147,8 +199,8 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	if len(warnings) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: warnings})
 	}
-	if row := WithoutAdapter(f.Wiring); row != "" {
-		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: []string{row}})
+	if rows := slices.DeleteFunc([]string{ToolsFromRules(f.Wiring), WithoutAdapter(f.Wiring), WithoutHook(f.Wiring)}, func(r string) bool { return r == "" }); len(rows) > 0 {
+		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: rows})
 	}
 	return targets, pl, nil
 }

@@ -1,3 +1,0 @@
-kind: Changed
-body: "`check` compares the config of a tool that an approved plugin says how to read with what the pinned release's own preset sets: an entry that is off, weaker, changed or gone is a finding, with each rule that binds it, at every rung below review. What could not be read is listed as not checked. For gitleaks, an `[extend]` path to a file of the project is now listed as not checked, and a pin on a folder holds no preset, so gitleaks is not judged there."
-time: 2026-12-23T21:45:00.000000000Z

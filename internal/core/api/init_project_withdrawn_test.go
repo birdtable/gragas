@@ -164,7 +164,9 @@ func TestProjectInitWarnsOfAnArchivedRulebookAsCheckDoes(t *testing.T) {
 // list asked.
 func TestProjectInitWarnsOfAnArchivedRelease(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorld(t, strings.Replace(followed(t), `"kind": "base"`, `"kind": "archived"`, 1))
+	book := followedBook(t)
+	book.Identity.Kind = "archived"
+	w, root, f := projectInitWorld(t, bookText(t, book))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
 		t.Fatalf("ends %s, %v", out.Word, out.Cause)

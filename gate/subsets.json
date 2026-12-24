@@ -23,7 +23,7 @@
       "build": "ts",
       "package": "element",
       "decision": "explorer-iframe-build-entry",
-      "why": "the web component is built without the standalone package, so no here view and no shell travel with it",
+      "why": "the web component is built without the standalone package, so no shell travels with it",
       "forbidden": ["@gragas/standalone"],
       "markers": ["standalone/here", "here-entries"]
     },

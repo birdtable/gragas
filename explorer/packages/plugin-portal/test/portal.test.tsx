@@ -1,8 +1,8 @@
 // The portal plugin's journeys in the sample portal: the page draws the rules
 // and standing views in the portal's theme and its state survives a reload
-// through the portal's URL; each of the eleven rulebook views is reachable and
-// the here view is not; and the journeys atlas's seven embedded cases pass
-// through the portal's page (its docs-portal plugin column).
+// through the portal's URL; each of the eleven rulebook views is reachable; and
+// the journeys atlas's seven embedded cases pass through the portal's page (its
+// docs-portal plugin column).
 import { fixtureDocuments } from "../../core/test/rows.ts";
 import { viewIds } from "@gragas/element";
 import { answers } from "../../core/test/answers.ts";
@@ -18,15 +18,10 @@ const folder = `${location.origin}/rulebook/`;
 const ruleId = "go.errors.1";
 const start = `${window.location.pathname}${window.location.search}`;
 
-const reports = { count: 0 };
 const worker = setupWorker(
   ...fixtureDocuments().map(({ file, text }) =>
     answers(`${folder}${file}`, { text }),
   ),
-  answers(`${folder}report.json`, () => {
-    reports.count += 1;
-    return { status: 404 };
-  }),
 );
 const open: { close(): void }[] = [];
 
@@ -143,17 +138,9 @@ test.each(viewIds)("the page reaches the %s view", async (id) => {
   expect(inside(page, '[data-state="refused"]')).toBeNull();
 });
 
-test("the page does not reach the here view", async () => {
-  const page = visit("/here");
-  await expect
-    .poll(() => inside(page, '[data-state="refused"]'), { timeout: 10_000 })
-    .not.toBeNull();
-  expect(inside(page, '[data-view="here"]')).toBeNull();
-});
-
 // The journeys atlas's seven embedded cases, in the docs-portal plugin column:
 // each view drawn through the portal's page, in its theme, with its filter in
-// the portal's URL, and with no read of the project's report.
+// the portal's URL.
 test.each<[string, string, (root: Element) => void]>([
   [
     "rules",
@@ -212,13 +199,11 @@ test.each<[string, string, (root: Element) => void]>([
     },
   ],
 ])(
-  "atlas: %s renders through the portal's page in its theme, with no report",
+  "atlas: %s renders through the portal's page in its theme",
   async (id, path, shows) => {
-    reports.count = 0;
     const root = await ready(visit(path), id);
     shows(root);
     inTheme(root);
-    expect(reports.count).toBe(0);
   },
 );
 

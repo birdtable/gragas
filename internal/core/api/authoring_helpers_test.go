@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -70,28 +68,6 @@ const (
 	fixtureBase = "../../host/assets/fixture/base"
 )
 
-// fixtureBundleDoc is the contract's fixture bundle, read as a reader reads it.
-func fixtureBundleDoc(t *testing.T) mc.BundleDocument {
-	t.Helper()
-	w := porttest.NewWorld(t)
-	assets := map[string]string{}
-	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v3", name)] = body
-	}
-	w.SeedSchemas("v3/document-bundle.schema.json")
-	w.SeedAssets(assets)
-	data, err := os.ReadFile(filepath.FromSlash(fixtureBundle))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := w.Ports()
-	doc, err := contract.ReadBundle(data, contract.Schemas{Check: p.Schema, Files: p.Assets})
-	if err != nil {
-		t.Fatalf("ReadBundle of the fixture bundle: %v", err)
-	}
-	return doc
-}
-
 // overlayIdentity is an overlay of fixture-parent 0.9.0, the pin the parent
 // stand-in in testdata/parent answers, held to the content hash hash. The
 // pin names no source, so the rulebook's name is its source.
@@ -111,26 +87,26 @@ owners: [team-a]
 `
 }
 
-// releaseJSON is the rulebook.json of a release written as the one document
-// doc: the head a release is read by, and doc as it stands. Text that is no
-// document is the file as it stands.
-func releaseJSON(doc string) string {
-	var d struct {
+// releaseJSON is the rulebook.json of a stand-in release of the book written
+// as JSON in book: the head a release is read by, and book as it stands. Text
+// that names no rulebook is the file as it stands.
+func releaseJSON(book string) string {
+	var b struct {
 		Identity struct{ Name, Version string }
 	}
-	if json.Unmarshal([]byte(doc), &d) != nil || d.Identity.Name == "" {
-		return doc
+	if json.Unmarshal([]byte(book), &b) != nil || b.Identity.Name == "" {
+		return book
 	}
-	name, _ := json.Marshal(d.Identity.Name)
-	version, _ := json.Marshal(d.Identity.Version)
-	return `{"contract":3,"name":` + string(name) + `,"version":` + string(version) + `,"doc":` + doc + "}\n"
+	name, _ := json.Marshal(b.Identity.Name)
+	version, _ := json.Marshal(b.Identity.Version)
+	return `{"contract":3,"name":` + string(name) + `,"version":` + string(version) + `,"book":` + book + "}\n"
 }
 
-// parentRelease is the tree of a release whose rulebook.json holds the
-// document bundle, at the root of the tag; and the content hash that tree has,
-// the fingerprint its maintainer gives. A world reads it after readDocs.
-func parentRelease(bundle string) (map[string]string, string) {
-	files := map[string]string{format.RulebookFile: releaseJSON(bundle)}
+// parentRelease is the tree of a release whose rulebook.json holds book, at
+// the root of the tag; and the content hash that tree has, the fingerprint its
+// maintainer gives. A world reads it after readStandIns.
+func parentRelease(book string) (map[string]string, string) {
+	files := map[string]string{format.RulebookFile: releaseJSON(book)}
 	return files, porttest.TreeSum(files)
 }
 
@@ -215,7 +191,7 @@ func read(t *testing.T, w *porttest.World, root model.Root, p string) string {
 }
 
 // realContractSchemas are the contract's schema files as the Assets port
-// holds them; ReadBundle reads its deprecations from them.
+// holds them.
 func realContractSchemas(t *testing.T) map[string]string {
 	t.Helper()
 	const dir = "../../host/assets/contract/schema/v3"
@@ -278,7 +254,7 @@ func someEntry(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
 // standIn is the bytes of the parent stand-in.
 func standIn(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile("testdata/parent/bundle.json")
+	b, err := os.ReadFile(parentBook)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,65 +284,63 @@ func cachedParentIn(ctx context.Context, t *testing.T, w *porttest.World) bool {
 	return true
 }
 
-const (
-	fixtureBundle = "../../host/assets/contract/fixture/bundle.json"
-)
-
-// docBook is the book of a release's rulebook.json that holds a document, and
-// false for any other file.
-func docBook(data []byte) (model.Book, bool) {
-	var file struct{ Doc json.RawMessage }
-	if json.Unmarshal(data, &file) != nil || file.Doc == nil {
-		return model.Book{}, false
+// bookText is book as a stand-in release's rulebook.json holds it.
+func bookText(t *testing.T, book model.Book) string {
+	t.Helper()
+	data, err := json.Marshal(book)
+	if err != nil {
+		t.Fatal(err)
 	}
-	var doc mc.BundleDocument
-	v, err := canon.Decode(file.Doc)
-	if err != nil || doc.FromCanon(v) != nil {
-		return model.Book{}, false
-	}
-	book := coreapi.BundleBook(doc)
-	// the table holds a parent's source as it is written
-	if e := doc.Identity.Extends; e != nil {
-		book.Identity.Extends.Source = string(e.Source)
-	}
-	return book, true
+	return string(data)
 }
 
-// readDocs has w load a release written as one document as the book it says.
-func readDocs(w *porttest.World) {
-	w.ReadBooks(format.LoadQueries(), docBook)
+// standInBook is the parent stand-in's book.
+func standInBook(t *testing.T) model.Book {
+	t.Helper()
+	var book model.Book
+	if err := json.Unmarshal([]byte(standIn(t)), &book); err != nil {
+		t.Fatal(err)
+	}
+	return book
+}
+
+// readStandIns has w load a stand-in release as the book it holds.
+func readStandIns(w *porttest.World) {
+	w.ReadBooks(format.LoadQueries(), bookIn)
 }
 
 // releasePin is a project pinned to a release whose copy was fetched into
-// the releases cache: the fixture document, edited by edit, with each file of
+// the releases cache: the fixture's book, edited by edit, with each file of
 // more, and no rule file at all.
-func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
+func releasePin(t *testing.T, edit func(*model.Book), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
-	doc := fixtureBundleDoc(t)
-	edit(&doc)
-	data, err := contract.Encode(contract.Bundle, doc)
-	if err != nil {
-		t.Fatalf("Encode the document: %v", err)
-	}
-	tag := map[string]string{format.RulebookFile: releaseJSON(string(data))}
+	return releasePinFrom(t, parentSource, edit, more)
+}
+
+// releasePinFrom is releasePin with the release fetched from source.
+func releasePinFrom(t *testing.T, source string, edit func(*model.Book), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
+	book := releasedBook(t)
+	edit(&book)
+	tag := map[string]string{format.RulebookFile: releaseJSON(bookText(t, book))}
 	maps.Copy(tag, more)
 	hash := porttest.TreeSum(tag)
 	w := porttest.NewWorld(t)
-	readDocs(w)
-	w.SeedSchemas("v3/document-bundle.schema.json", "v3/identity.schema.json")
+	readStandIns(w)
+	w.SeedSchemas("v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v3", name)] = body
 	}
 	w.SeedAssets(assets)
 	w.Seed(releasesCache, nil)
-	w.SeedRelease(parentSource, parentTag, tag)
-	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil)
+	w.SeedRelease(source, parentTag, tag)
+	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: source, Version: "0.9.0", ContentHash: hash}, nil)
 	if err != nil {
 		t.Fatalf("Fetch the release: %v", err)
 	}
 	root := w.Seed("/proj", map[string]string{})
 	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.json",
-		Pin: model.Pin{Rulebook: "example", Source: parentSource, Version: "0.9.0", ContentHash: hash, Format: 1}}
+		Pin: model.Pin{Rulebook: "example", Source: source, Version: "0.9.0", ContentHash: hash, Format: 1}}
 	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 }

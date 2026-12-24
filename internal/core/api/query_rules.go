@@ -81,32 +81,31 @@ func printedRules(in filesAsk, out model.QueryAnswer, rules model.QueryRules, te
 	return in.q.Printed(maskAnswer(in.names, page))
 }
 
-// maskGrouped hides each listed name of the grouped answer.
+// maskGrouped hides a login in an address and each listed name of the grouped
+// answer.
 func maskGrouped(names *format.Names, g *answer.Grouped) {
-	if names == nil {
-		return
-	}
+	say := rowSay(names)
 	for i := range g.Unknown {
-		g.Unknown[i] = names.Mask(g.Unknown[i])
+		g.Unknown[i] = say(g.Unknown[i])
 	}
 	// two ids that hide to one text are numbered: each group is its own key
 	seen := map[string]int{}
 	for i := range g.Groups {
 		group := &g.Groups[i]
-		group.ID, group.Description = names.Mask(group.ID), names.Mask(group.Description)
+		group.ID, group.Description = say(group.ID), say(group.Description)
 		if seen[group.ID]++; seen[group.ID] > 1 {
 			group.ID = fmt.Sprintf("%s (%d)", group.ID, seen[group.ID])
 		}
 		for j := range group.Tags {
-			group.Tags[j] = names.Mask(group.Tags[j])
+			group.Tags[j] = say(group.Tags[j])
 		}
 		for j := range group.Rows {
 			row := &group.Rows[j]
-			row.ID, row.Text = names.Mask(row.ID), names.Mask(row.Text)
+			row.ID, row.Text = say(row.ID), say(row.Text)
 			// a row in two groups shares its exemptions, so they are copied
 			row.Except = slices.Clone(row.Except)
 			for k, e := range row.Except {
-				row.Except[k] = answer.Exemption{Paths: names.Mask(e.Paths), Reason: names.Mask(e.Reason)}
+				row.Except[k] = answer.Exemption{Paths: say(e.Paths), Reason: say(e.Reason)}
 			}
 		}
 	}

@@ -320,18 +320,18 @@ describe("the view attribute", () => {
     expect(find(element, '[data-state="refused"]')).toBeNull();
   });
 
-  test.each([
-    ["here", say("element.view.here")],
-    ["nope", say("element.view.unknown", { view: "nope" })],
-  ])("refuses %s with the error state", async (view, words) => {
-    const element = mount({ src, view });
-    await expect
-      .poll(
-        () =>
-          find(element, '[data-state="refused"] [role="alert"]')?.textContent,
-      )
-      .toBe(words);
-  });
+  test.each([["nope", say("element.view.unknown", { view: "nope" })]])(
+    "refuses %s with the error state",
+    async (view, words) => {
+      const element = mount({ src, view });
+      await expect
+        .poll(
+          () =>
+            find(element, '[data-state="refused"] [role="alert"]')?.textContent,
+        )
+        .toBe(words);
+    },
+  );
 
   test("names rows.json when src is missing", async () => {
     const element = mount({ view: "rules" });
@@ -340,23 +340,13 @@ describe("the view attribute", () => {
 });
 
 // The journeys atlas's seven embedded cases: each view renders in the host's
-// theme, with its filters preset by attributes, and reads no project report.
+// theme, with its filters preset by attributes.
 describe("the atlas's embedded cases", () => {
   const ink = hostColour(1, 2, 3);
   const themed = (): void => {
     hostStyle(
       `gragas-explorer[data-host] { --gr-text-ink: ${ink}; --gr-font-sans: HostSans, serif; }`,
     );
-  };
-  const reportReads = (): { count: number } => {
-    const seen = { count: 0 };
-    worker.use(
-      answers(`${base}report.json`, () => {
-        seen.count += 1;
-        return { status: 404 };
-      }),
-    );
-    return seen;
   };
   const inTheme = (root: Element): void => {
     const drawn = [...root.querySelectorAll("[data-part]")].filter(
@@ -436,15 +426,13 @@ describe("the atlas's embedded cases", () => {
       },
     ],
   ])(
-    "%s renders in the host's theme with its presets and no report",
+    "%s renders in the host's theme with its presets",
     async (id, presets, shows) => {
       themed();
       const element = mount({ src, view: id, "data-host": "", ...presets });
-      const reads = reportReads();
       const root = await ready(element, id);
       shows(root);
       inTheme(root);
-      expect(reads.count).toBe(0);
     },
   );
 

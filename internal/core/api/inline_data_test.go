@@ -32,18 +32,16 @@ func TestOnlyAStandalonePageCanHoldTooMuch(t *testing.T) {
 	t.Parallel()
 	const limit = model.InlineDataLimit
 	for name, c := range map[string]struct {
-		packaging    string
-		rows, report int
-		want         bool
+		packaging string
+		rows      int
+		want      bool
 	}{
-		"a page at the limit":           {"standalone", limit, 0, false},
-		"a page one over it":            {"standalone", limit + 1, 0, true},
-		"small rows and a large report": {"standalone", 1, limit, true},
-		"rows and report that just fit": {"standalone", 1, limit - 1, false},
-		"data beside a page":            {"iframe", limit + 1, 0, false},
-		"data beside none":              {"element", limit + 1, 0, false},
+		"a page at the limit": {"standalone", limit, false},
+		"a page one over it":  {"standalone", limit + 1, true},
+		"data beside a page":  {"iframe", limit + 1, false},
+		"data beside none":    {"element", limit + 1, false},
 	} {
-		if got := overInline(c.packaging, c.rows, c.report); got != c.want {
+		if got := rowsPastOnePage(c.packaging, c.rows); got != c.want {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
 	}

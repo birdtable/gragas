@@ -31,7 +31,7 @@ func TestABindingGragasAnswersAsksForNoPlugin(t *testing.T) {
 		}
 		return out
 	}
-	const unknown = "lnik"
+	const unknown, recorded = "lnik", "record-store-mutation-1"
 	for name, c := range map[string]struct {
 		rules string
 		asks  bool
@@ -39,6 +39,7 @@ func TestABindingGragasAnswersAsksForNoPlugin(t *testing.T) {
 		"a computed key":                  {bound(0, audit.KeyLink), false},
 		"every computed key":              {bound(0, audit.ComputedKeys()...), false},
 		"a computed key at rung 1":        {bound(1, audit.KeyLink), true},
+		"a recorded run":                  {strings.Replace(bound(0, recorded), recorded+",", recorded+", value: compare-write,", 1), false},
 		"an unknown key":                  {bound(0, unknown), true},
 		"an unknown key beside the known": {bound(0, append(audit.ComputedKeys(), unknown)...), true},
 	} {

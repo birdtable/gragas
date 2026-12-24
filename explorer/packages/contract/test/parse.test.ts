@@ -8,7 +8,6 @@ import {
   CONTRACT_VERSION,
   ChangelogDocument,
   RuleMap,
-  ReportDocument,
   SarifDocument,
   documentNames,
   parse,
@@ -29,36 +28,42 @@ function fixture(name: string): Record<string, unknown> {
 }
 
 describe("the fixture documents", () => {
-  it("parse: both reports, the changelog and the rule map", () => {
-    for (const name of ["report-clean", "report-weakened"]) {
-      expect(parse(ReportDocument, fixture(name)).status).toBe("ok");
-    }
+  it("parse: the changelog and the rule map", () => {
     const changelog = parse(ChangelogDocument, fixture("changelog"));
     expect(changelog.status).toBe("ok");
     if (changelog.status !== "ok") return;
     expect(changelog.contract).toBe(CONTRACT_VERSION);
-    // the release's bundle.json holds the rule map; the package reads it from there
-    const maps = fixture("bundle")["rule_map"];
-    if (!Array.isArray(maps)) throw new Error("no rule map");
-    expect(maps.length).toBeGreaterThan(0);
-    for (const map of maps) {
-      expect(RuleMap.safeParse(map).success).toBe(true);
-    }
+    const map = {
+      rulebook: "fixture-other",
+      rows: [
+        {
+          left: "go.errors.1",
+          arrived: "go.errors.1",
+          mark: "weaker",
+          reason: "The arrival asks less.",
+        },
+        { left: "go.layout.1", arrived: null, mark: "none" },
+      ],
+    };
+    expect(RuleMap.safeParse(map).success).toBe(true);
   });
 });
 
 describe("a minor's added fields", () => {
   it("are tolerated in a newer minor, at any depth, and kept out of the value", () => {
-    const doc = fixture("report-clean");
-    const pin = doc["pin"];
-    if (typeof pin !== "object" || pin === null) throw new Error("no pin");
+    const doc = fixture("changelog");
+    const releases = doc["releases"];
+    if (!Array.isArray(releases)) throw new Error("no releases");
+    const [first, ...rest]: unknown[] = releases;
+    if (typeof first !== "object" || first === null)
+      throw new Error("no release");
     const newer = {
       ...doc,
       contract: "3.1",
       added_in_one_seven: true,
-      pin: { ...pin, also_added: 1 },
+      releases: [{ ...first, also_added: 1 }, ...rest],
     };
-    const read = parse(ReportDocument, newer);
+    const read = parse(ChangelogDocument, newer);
     expect(read.status).toBe("ok");
     if (read.status !== "ok") return;
     expect(read.contract).toBe("3.1");
@@ -66,8 +71,8 @@ describe("a minor's added fields", () => {
   });
 
   it("are refused in this reader's own minor", () => {
-    const read = parse(ReportDocument, {
-      ...fixture("report-clean"),
+    const read = parse(ChangelogDocument, {
+      ...fixture("changelog"),
       added_in_one_seven: true,
     });
     expect(read.status).toBe("error");
@@ -91,8 +96,8 @@ describe("a minor's added fields", () => {
 
 describe("the major", () => {
   it("of the previous major is not ready either, naming both versions, and is not read", () => {
-    const read = parse(ReportDocument, {
-      ...fixture("report-clean"),
+    const read = parse(ChangelogDocument, {
+      ...fixture("changelog"),
       contract: "1.5",
     });
     expect(read).toEqual({
@@ -103,7 +108,7 @@ describe("the major", () => {
   });
 
   it("of a newer major is not ready, naming both versions, and is not read", () => {
-    const read = parse(ReportDocument, {
+    const read = parse(ChangelogDocument, {
       contract: "4.0",
       anything: ["at all"],
     });
@@ -128,7 +133,7 @@ describe("a document with no usable version", () => {
     ],
     ["names a version with a patch", { contract: "1.0.0" }, "bad-version"],
   ] as const)("%s: an error value, not a throw", (_name, input, reason) => {
-    const read = parse(ReportDocument, input);
+    const read = parse(ChangelogDocument, input);
     expect(read.status).toBe("error");
     if (read.status !== "error") return;
     expect(read.reason).toBe(reason);

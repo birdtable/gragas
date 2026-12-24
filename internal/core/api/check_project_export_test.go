@@ -12,8 +12,16 @@ import (
 // CheckProjectLoaded is checkProject for the tests, which hand it a loaded
 // project whose book is a root of its own, as no pin on disk could name it.
 func CheckProjectLoaded(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, error) {
+	// the holds record is kept as CheckProjectAt keeps it
+	ask.read = newHeldInputs(p, l, ask.Files)
 	out, _, err := checkProject(ctx, p, l, ask)
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	if row := keepHolds(ctx, p, l, ask, out.Holds); row != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: row})
+	}
+	return out, nil
 }
 
 // ToolFix is toolFix for the tests.

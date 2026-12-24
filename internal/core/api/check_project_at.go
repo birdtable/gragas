@@ -24,6 +24,7 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
+	ask.atPin = l
 	if l, err = atLock(ctx, p, ask.NamesFile, l, l.Records.Lock); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
@@ -31,12 +32,17 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 		return model.ProjectCheck{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
 	}
 	ask.start, ask.pinFile = start, pinFile
+	// taken before anything is judged
+	ask.read = newHeldInputs(p, l, ask.Files)
 	out, got, err := checkProject(ctx, p, l, ask)
 	if err != nil {
 		return out, err
 	}
 	if w := movedTagWarning(l, got); w != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: w})
+	}
+	if row := keepHolds(ctx, p, l, ask, out.Holds); row != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: row})
 	}
 	return out, nil
 }

@@ -39,6 +39,8 @@ func WriteState(tree port.Tree, w port.Writer, root model.Root, file string, nex
 // layer above gives them. An empty name is a file not read.
 type ProjectNames struct {
 	Lock, Waivers, Baselines, Checks, Layout, Owners, State string
+	// Holds is where check writes how far the project holds its rules.
+	Holds string
 	// Manifest is a package's manifest, relative to the package's folder.
 	Manifest string
 }

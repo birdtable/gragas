@@ -366,7 +366,7 @@ func TestEveryFormNamesAFlagItsCommandTakes(t *testing.T) {
 	s := &session{rec: &recorder{}}
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
-		if how, ok := c.Annotations[writes]; ok && how != kit.WritesAlways && c.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) == nil {
+		if how, ok := c.Annotations[writes]; ok && how != kit.WritesAlways && how != kit.WritesOwnFiles && c.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) == nil {
 			t.Errorf("%s writes and does not take %s", c.CommandPath(), applyFlag)
 		}
 		for _, k := range c.Commands() {

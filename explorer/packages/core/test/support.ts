@@ -3,8 +3,6 @@
 // documents, never a hand-written document.
 import { fixtureDocuments, type Json } from "@gragas/contract/fixtures";
 import type { QueryClient } from "@tanstack/react-query";
-import type { ReportDocument } from "@gragas/contract";
-import type * as z from "zod";
 import type {
   DocumentFile,
   InlineBlocks,
@@ -13,8 +11,6 @@ import type {
 } from "../index.ts";
 
 export const base = "https://explorer.test/";
-
-export type Report = z.output<typeof ReportDocument>;
 
 function isObject(value: Json): value is Record<string, Json> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -37,13 +33,11 @@ export function field(doc: Json | undefined, name: string): Json {
   return found;
 }
 
-/** The fixture folder's documents, with the standalone report named `report`. */
+/** The fixture folder's documents, each changed as asked. */
 export function documents(
   change: (name: string, doc: Json) => Json = (_, doc) => doc,
 ): ReadonlyMap<string, Json> {
   const all = new Map(fixtureDocuments());
-  const clean = all.get("report-clean");
-  if (clean !== undefined) all.set("report", clean);
   return new Map([...all].map(([name, doc]) => [name, change(name, doc)]));
 }
 

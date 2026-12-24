@@ -1,3 +1,0 @@
-kind: Added
-body: "A rulebook's tools table may say which parts a tool is for. `init`, `preset`, `upgrade` and `check` place and expect a tool's file only where the project has one of them."
-time: 2026-12-23T20:20:00Z

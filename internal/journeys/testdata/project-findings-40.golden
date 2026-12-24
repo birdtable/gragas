@@ -91,5 +91,6 @@ Not checked
   run
 
   findings   7 findings, 0 exempt, 7 not
-  checked, 0 not judged
+  checked, 0 not judged, 1 MUST rule not
+  known to run in CI
 --- stderr

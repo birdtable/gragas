@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"slices"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -29,7 +30,9 @@ type UpgradeAsk struct {
 	// Version is the release given on the command, "" for none, and
 	// ContentHash the hash its tree must have, "" for none.
 	Version, ContentHash string
-	Project              ProjectAsk
+	// Publishers are the publishers of checks the command says yes to.
+	Publishers []string
+	Project    ProjectAsk
 }
 
 // ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
@@ -64,6 +67,7 @@ type upgrading struct {
 	folder  string
 	inputs  []model.Input
 	in      project.UpgradeInput
+	code    codeYes
 	targets []model.Target
 	// agents is what the plan says of the harnesses' files, and folders where
 	// those are written.
@@ -98,6 +102,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		return nil, r, err
 	}
 	cur := first
+	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: append(upgradeScope(first.folder, ua), first.folders...),
@@ -114,20 +119,24 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 				return pl, nil
 			}
 			cur = u
+			if err := u.code.refused(ch); err != nil {
+				return model.Plan{}, err
+			}
 			pl.Inputs = u.inputs
 			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
 			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
-			pl.Sections = append(pl.Sections, u.agents.Sections...)
+			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections)
 			return pl, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
 		Record: func(y model.Yes) (model.Target, error) {
 			return format.ProjectRecord(p.Tree, p.Schema, first.root, first.folder,
-				format.Entry{Kind: "upgrade", Entity: "release:" + cur.in.Rulebook + "@" + cur.in.To})(y)
+				format.Entry{Kind: "upgrade", Entity: "release:" + cur.in.Rulebook + "@" + cur.in.To}, cur.code.entries()...)(y)
 		},
 	}
-	ch := NewChange(p, first.root, spec)
+	ch = NewChange(p, first.root, spec)
 	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
+	ch.unanswered = func() (string, wayOn) { return cur.code.unanswered(ask.Applies) }
 	return ch, nil, nil
 }
 
@@ -204,7 +213,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {
 		return upgrading{}, refusedUpgrade(advise(carryOver(old, besidePin(l, pask.Files.Waivers))), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
 	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, said: said, say: say}
+	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, said: said, say: say}
 	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}, waivers: rec.Waivers}
 	if err := w.read(); err != nil {
 		return upgrading{}, err
@@ -220,15 +229,6 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 		return upgrading{}, err
 	}
 	return w.files(got)
-}
-
-// upgradeGot is what an upgrade read of the two releases: what its plan is
-// made from, the waivers and the files aside, the source's word, and the
-// target, read and held.
-type upgradeGot struct {
-	in  project.UpgradeInput
-	src upgradeSource
-	to  pinnedRelease
 }
 
 // input is what the plan is made from: the release the lock holds and the
@@ -264,6 +264,11 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if err != nil {
 		return upgradeGot{}, err
 	}
+	code, err := answerCode(r.l.Pin.Rulebook, t.version,
+		project.CodeAsk{Recorded: r.l.Pin.Publishers, Given: r.publishers, Was: codeOf(from.code), Code: codeOf(to.code)}, r.say)
+	if err != nil {
+		return upgradeGot{}, err
+	}
 	log, err := r.changelog(to)
 	if err != nil {
 		return upgradeGot{}, err
@@ -271,10 +276,11 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
 		Old: from.book.Rules, New: to.book.Rules,
-		OldCode: codeOf(from.code), NewCode: codeOf(to.code), Changelog: log,
+		OldCode: code.ask.Was, NewCode: code.ask.Code, Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
 		Chosen:    t.how.String(), ChosenSaid: t.how.said, Newer: newer, Say: r.say,
 		Engine: engineLines(to.held, r.ask.Engine, r.said.say),
+		Taken:  len(code.answer.Taken),
 	}
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash, By: project.BySource}
@@ -282,5 +288,8 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 			in.Pin.By = project.ByCommand
 		}
 	}
-	return upgradeGot{in: in, src: src, to: to}, nil
+	if code.moves() {
+		in.Publishers = &project.PublishersMove{File: r.l.PinPath, From: r.l.Pin.Publishers, To: code.answer.Publishers}
+	}
+	return upgradeGot{in: in, code: code, src: src, to: to}, nil
 }

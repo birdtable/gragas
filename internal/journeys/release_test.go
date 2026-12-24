@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // releaseSum is a digest or a tree sum the release prints: the folder's
@@ -36,7 +37,7 @@ func releaseShown(args []string, r result, dir string) string {
 
 // releasable is the base fixture as a rulebook a release is planned from, in
 // the form a release is made from (testdata/releasable): the proof grid the
-// fixture bundle holds, the one binding that blocks a key set apart, and no
+// fixture's facts hold, the one binding that blocks a key set apart, and no
 // rule map, whose parent import is a release this journey does not fetch.
 func releasable(t *testing.T) map[string]string {
 	t.Helper()
@@ -46,13 +47,13 @@ func releasable(t *testing.T) map[string]string {
 		t.Fatalf("%s no longer holds the binding that conflicts", layout)
 	}
 	files[layout] = strings.Replace(files[layout], conflicting, `"entry":"unused","value":false`, 1)
-	data, err := os.ReadFile(filepath.Join(moduleRoot(), "contract", "fixture", "bundle.json"))
+	data, err := os.ReadFile(filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "fixture_facts.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var b map[string]any
 	if err := json.Unmarshal(data, &b); err != nil {
-		t.Fatalf("read the fixture bundle: %v", err)
+		t.Fatalf("read the fixture's facts: %v", err)
 	}
 	grid, err := json.MarshalIndent(map[string]any{"contract": b["contract"], "cells": b["proof_grid"], "tested_set": b["tested_set"]}, "", "  ")
 	if err != nil {
@@ -75,17 +76,44 @@ func releasableBook(t *testing.T) map[string]string {
 	maps.DeleteFunc(files, func(name, _ string) bool {
 		top, _, _ := strings.Cut(name, "/")
 		old := !strings.Contains(name, "/") || top == "core" || top == "language" && strings.Contains(name, "/rules/")
-		return top == "rulemap" || old && strings.HasSuffix(name, ".yaml")
+		// a book kept in tables declares a checker by its row of checkers.jsonl
+		return top == "rulemap" || old && strings.HasSuffix(name, ".yaml") || name == "checkers/wrapcheck-plugin/checker.yaml"
 	})
 	maps.Copy(files, folderFiles(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "releasable")))
 	return files
 }
 
+// ownBuilt is the book's own checker as --checkers holds it, by its path below
+// that folder.
+const ownBuilt = "wrapcheck-plugin/main.wasm"
+
+// builtCheckers is a --checkers folder with the book's own checker built.
+func builtCheckers(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	put(t, dir, map[string]string{ownBuilt: "a checker's compiled output\n"})
+	return dir
+}
+
+// committedBook makes book a repository with everything in it committed: a
+// release looks for each checker's tests among the committed files.
+func committedBook(t *testing.T, book string) {
+	t.Helper()
+	env := ruleEnv(t)
+	gitIn(t, book, env, "init", "-q")
+	gittest.SetConfig(t, book, "gc.auto", "0")
+	gittest.SetConfig(t, book, "maintenance.auto", "false")
+	commitAll(t, book, env)
+}
+
 // withOwnerCheckers adds the rows of the checkers an owner builds: one whose
 // folder --checkers holds, and the analyzers, whose source --go-analyzers names.
 func withOwnerCheckers(files map[string]string) map[string]string {
-	files["checkers.jsonl"] = `{"name":"go-analyzers","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n" +
-		`{"name":"sample","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n"
+	// the book's own row stays, last as its name sorts
+	files["checkers.jsonl"] = `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"a_test.go"}` + "\n" +
+		`{"name":"sample","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"a_test.go"}` + "\n" + files["checkers.jsonl"]
+	files["checkers/go-analyzers/a_test.go"] = "package analyzers\n"
+	files["checkers/sample/a_test.go"] = "package sample\n"
 	return files
 }
 
@@ -107,11 +135,11 @@ func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
 	files[layout] = releasableBook(t)[layout]
 	files[decisions] = strings.Replace(files[decisions], last, strings.Replace(last, `"cited_bindings":[]`, `"cited_bindings":["go.errors.1 golangci-lint wrapcheck"]`, 1), 1)
 	put(t, book, files)
+	committedBook(t, book)
 	checkers := filepath.Join(dir, "checkers")
-	for _, folder := range []string{out, checkers} {
-		if err := os.MkdirAll(folder, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	put(t, checkers, map[string]string{ownBuilt: "a checker's compiled output\n"})
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
 	}
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
 	refused := []string{"release", "--releases", out, "--checkers", checkers, "--apply"}
@@ -144,9 +172,16 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	dir := t.TempDir()
 	book := filepath.Join(dir, "book")
 	put(t, book, withOwnerCheckers(releasable(t)))
+	// a release looks for each checker's tests among the committed files
+	repo := ruleEnv(t)
+	gitIn(t, book, repo, "init", "-q")
+	gittest.SetConfig(t, book, "gc.auto", "0")
+	gittest.SetConfig(t, book, "maintenance.auto", "false")
+	commitAll(t, book, repo)
 	put(t, filepath.Join(dir, "owner"), map[string]string{
 		"rulebook.pkg":              "the owner's package\n",
 		"checkers/sample/main.wasm": "a checker's compiled output\n",
+		"checkers/" + ownBuilt:      "a checker's compiled output\n",
 		"analyzers/analyzers.wasm":  "the Go analyzers' compiled output\n",
 	})
 	out, later := filepath.Join(dir, "out"), filepath.Join(dir, "later")
@@ -223,11 +258,12 @@ func TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers(t *testi
 		t.Fatal("the fixture no longer holds a review_by to take out")
 	}
 	put(t, book, files)
+	committedBook(t, book)
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
-	r := run(t, book, map[string]string{"COLUMNS": "120", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--checkers", t.TempDir(), "--apply")
+	r := run(t, book, map[string]string{"COLUMNS": "120", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--checkers", builtCheckers(t), "--apply")
 	const why = "no live rule has a review-by"
 	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "review-currency: "+why) {
 		t.Fatalf("release --apply: exit %d, want 0 with the reason printed\n%s%s", r.code, r.stdout, r.stderr)

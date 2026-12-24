@@ -10,17 +10,13 @@ import {
 } from "@gragas/core";
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, test } from "vitest";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { mount, unmount } from "./app.tsx";
 
 const blocks: HTMLScriptElement[] = [];
 
 /** Opens the page with every file inline but `failing`, which is not there until the returned call. */
 function open(hash: string, failing: DocumentFile): () => void {
-  const documents = [
-    ...fixtureDocuments(),
-    { file: "report.json", text: reportText },
-  ];
+  const documents = fixtureDocuments();
   for (const { file, text } of documents) {
     const block = document.createElement("script");
     block.type = "application/json";
@@ -70,12 +66,6 @@ describe("Retry on a failed load", () => {
       hash: "#/terms",
       view: "terms",
       drawn: '[data-view="terms"][data-state="ready"]',
-    },
-    {
-      file: "report.json",
-      hash: "#/here",
-      view: "here",
-      drawn: '[data-view="here"][data-state="ready"]',
     },
     {
       file: "rows.json",

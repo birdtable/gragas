@@ -1,0 +1,129 @@
+package coreapi
+
+// The files that are not there yet, each whole, made of the lines that go into it.
+
+import (
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// newFiles are the files the lines name that are not there yet, in the order the lines first name them, each whole or
+// with why gragas makes none. A line that is offered and that no check reads for is left out.
+func newFiles(lines []model.WiringLine) []model.WiringFile {
+	var names []string
+	in := map[string][]model.WiringLine{}
+	for _, l := range lines {
+		p := l.Place
+		if !p.New || p.File == "" || l.Optional && p.How != model.WiringAsHead && p.How != model.WiringAsFirst {
+			continue
+		}
+		if _, seen := in[p.File]; !seen {
+			names = append(names, p.File)
+		}
+		in[p.File] = append(in[p.File], l)
+	}
+	var out []model.WiringFile
+	for _, name := range names {
+		out = append(out, newFile(name, in[name]))
+	}
+	return out
+}
+
+const noForm = "gragas makes no whole file of this form: put its lines in by their places"
+
+// noCI is why a CI file is not given whole: it would be red without a step that installs gragas.
+const noCI = "gragas has no step that installs it in CI yet: put the line into a workflow of yours, by its place"
+
+// newFile is the file name made of lines, in the one form their places share.
+func newFile(name string, lines []model.WiringLine) model.WiringFile {
+	all := func(hows ...model.WiringHow) bool {
+		return !slices.ContainsFunc(lines, func(l model.WiringLine) bool { return !slices.Contains(hows, l.Place.How) })
+	}
+	out := model.WiringFile{File: name}
+	ok := false
+	switch ext := path.Ext(name); {
+	case lines[0].Kind == model.WiringHook && all(model.WiringAsHead, model.WiringAsFirst, model.WiringAsLine):
+		out.Text, out.Executable, ok = script(lines), lines[0].Place.Executable, true
+	case slices.Contains([]string{".js", ".mjs", ".ts"}, ext) && all(model.WiringAsImport, model.WiringAsExported):
+		out.Text, ok = module(lines), true
+	case ext == ".json" && all(model.WiringAsValue, model.WiringAsEntry):
+		out.Text, ok = document(lines)
+	}
+	if !ok {
+		out.Text, out.Unknown = "", noForm
+	}
+	if lines[0].Kind == model.WiringCI {
+		out.Unknown = noCI
+	}
+	return out
+}
+
+// script is a hook script: the line that names its shell, the one that stops it at a failure, then its commands.
+func script(lines []model.WiringLine) string {
+	var b strings.Builder
+	for _, how := range []model.WiringHow{model.WiringAsHead, model.WiringAsFirst, model.WiringAsLine} {
+		for _, l := range lines {
+			if l.Place.How == how {
+				b.WriteString(l.Text + "\n")
+			}
+		}
+	}
+	return b.String()
+}
+
+// module is a config that is a program: the imports, then the exported list of what they name.
+func module(lines []model.WiringLine) string {
+	var imports, exported strings.Builder
+	for _, l := range lines {
+		if l.Place.How == model.WiringAsImport {
+			imports.WriteString(l.Text + "\n")
+		} else {
+			exported.WriteString("  " + l.Text + "\n")
+		}
+	}
+	return imports.String() + "\nexport default [\n" + exported.String() + "];\n"
+}
+
+// document is a JSON config that holds each line's text at its pointer: as the value, or as one more entry of the
+// list there. false where two lines cannot both stand.
+func document(lines []model.WiringLine) (string, bool) {
+	root := canon.Object{}
+	for _, l := range lines {
+		rest, ok := strings.CutPrefix(l.Place.At, "/")
+		if !ok || !setAt(root, strings.Split(rest, "/"), l.Text, l.Place.How == model.WiringAsEntry) {
+			return "", false
+		}
+	}
+	text, err := canon.Encode(root, canon.Document)
+	return string(text), err == nil
+}
+
+// setAt puts text into in at the pointer's steps.
+func setAt(in canon.Object, steps []string, text string, entry bool) bool {
+	key := strings.ReplaceAll(strings.ReplaceAll(steps[0], "~1", "/"), "~0", "~")
+	held, there := in[key]
+	switch {
+	case len(steps) > 1:
+		if !there {
+			held = canon.Object{}
+			in[key] = held
+		}
+		next, ok := held.(canon.Object)
+		return ok && setAt(next, steps[1:], text, entry)
+	case entry:
+		list, ok := held.(canon.Array)
+		if there && !ok {
+			return false
+		}
+		in[key] = append(list, canon.String(text))
+	case there:
+		return false
+	default:
+		in[key] = canon.String(text)
+	}
+	return true
+}

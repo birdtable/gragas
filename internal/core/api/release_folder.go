@@ -54,8 +54,10 @@ func RefusalOf(err error) (*model.Refusal, bool, error) { return refusalOf(err) 
 
 // folderAsk is what folderFiles reads beyond the plan.
 type folderAsk struct {
-	ask    ReleaseAsk
-	dir    string
+	ask ReleaseAsk
+	dir string
+	// judged are the records the built checks were judged at
+	judged []model.CheckerRecord
 	maps   []release.RuleMap
 	before model.Changelog
 }
@@ -112,7 +114,16 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	if err != nil {
 		return nil, nil, err
 	}
-	files = append(files, owned...)
+	files, rows, err := releasedCheckers(append(files, owned...))
+	if err == nil {
+		err = heldToReviewed(rows, f.judged)
+	}
+	if err == nil {
+		err = heldToSource(ctx, p, f.ask.Releases, b.Book, rows)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
 	pkg := release.Package{Name: b.Book.Identity.Name, Version: plan.Version, License: b.Book.Identity.Licences.Rules}
 	made, err := pkg.Files()
 	if err != nil {
@@ -152,9 +163,11 @@ func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error
 // presetFolder is the preset files of the plugins that write one, at
 // presets/<tool>/, and each such plugin as the lock holds it, its manifest and
 // module at plugins/<tool>/<version>/. A plugin whose files are not the lock's
-// digest is refused: the folder holds only what the lock names.
+// digest is refused: the folder holds only what the lock names. So is a plugin
+// that writes no preset for a tool whose config gragas has no reader of
+// (unreadPlugins).
 func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
-	served, refs, err := presetChoice(ctx, p, root, book.Identity.Tested)
+	served, refs, bare, err := presetChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -163,6 +176,9 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 			presets, plugins, err = nil, nil, cerr
 		}
 	}()
+	if err := unreadPlugins(LoadReaders(p.Assets), bare); err != nil {
+		return nil, nil, err
+	}
 	gen, err := generatePresets(ctx, p, root, book, chain, served)
 	if err != nil {
 		return nil, nil, err

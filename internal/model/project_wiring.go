@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 // WiringKind is what one printed wiring line is for.
 type WiringKind string
 
@@ -19,7 +21,7 @@ const (
 	WiringCI WiringKind = "ci"
 	// WiringPointer is the one line AGENTS.md carries to point at the rules.
 	WiringPointer WiringKind = "pointer"
-	// WiringIgnore is a line that keeps the state file, or the recorded runs, out of git.
+	// WiringIgnore is a line that keeps the state file, the holds file or the recorded runs out of git.
 	WiringIgnore WiringKind = "ignore"
 )
 
@@ -39,6 +41,90 @@ const (
 // WiringTiers is the closed set of hook tiers, in the order printed.
 func WiringTiers() []string { return []string{TierPreCommit, TierPrePush} }
 
+// WiringHow is how a line goes into its place.
+type WiringHow string
+
+// The ways a wiring line goes in, a closed set.
+const (
+	// WiringAsLine adds the text as a line of the file.
+	WiringAsLine WiringHow = "line"
+	// WiringAsHead adds the text as the very first line of the file.
+	WiringAsHead WiringHow = "head"
+	// WiringAsFirst adds the text as a line before every other command of the file, after a #! line.
+	WiringAsFirst WiringHow = "first"
+	// WiringAsImport adds the text among the imports at the top of a config that is a program.
+	WiringAsImport WiringHow = "import"
+	// WiringAsExported adds the text as an entry of the list such a config exports.
+	WiringAsExported WiringHow = "exported"
+	// WiringAsValue sets the value at a place in the file to the text.
+	WiringAsValue WiringHow = "value"
+	// WiringAsEntry adds the text as one entry of a list in the file.
+	WiringAsEntry WiringHow = "entry"
+	// WiringAsCommand is run once in a shell and goes in no file.
+	WiringAsCommand WiringHow = "command"
+	// WiringAsWords joins the words of the command line that runs the tool.
+	WiringAsWords WiringHow = "words"
+)
+
+// WiringPlace is the place a wiring line goes. Where gragas cannot know the
+// file, File is empty and Unknown says why; no file is guessed.
+type WiringPlace struct {
+	// How is how the text goes in.
+	How WiringHow `json:"how"`
+	// File is the file, relative to the project's folder.
+	File string `json:"file,omitempty"`
+	// New says that the file is not there yet and that File is the name it gets.
+	New bool `json:"new,omitempty"`
+	// At is the place in the file: a JSON pointer for a value or a list, empty
+	// for a line that may go anywhere.
+	At string `json:"at,omitempty"`
+	// Unknown says why no file is named.
+	Unknown string `json:"unknown,omitempty"`
+	// Executable says that File, which is not there yet, has to be made executable.
+	Executable bool `json:"executable,omitempty"`
+}
+
+// Words is the place as a person reads it.
+func (p WiringPlace) Words() string {
+	if p.Unknown != "" {
+		return "no file gragas can name: " + p.Unknown
+	}
+	out := ""
+	switch p.How {
+	case WiringAsCommand:
+		return "a shell in the project, run once"
+	case WiringAsWords:
+		return "the words of the command line that runs the tool"
+	case WiringAsLine:
+		out = "a line of " + p.File
+		if p.At != "" {
+			out += " at " + p.At
+		}
+	case WiringAsHead:
+		out = "the first line of " + p.File
+	case WiringAsFirst:
+		out = "a line of " + p.File + " before every command"
+	case WiringAsImport:
+		out = "a line among the imports at the top of " + p.File
+	case WiringAsExported:
+		out = "an entry of the list " + p.File + " exports"
+	case WiringAsValue:
+		out = "the value at " + p.At + " in " + p.File
+	case WiringAsEntry:
+		out = "an entry of the list at " + p.At + " in " + p.File
+	}
+	if p.New {
+		out += ", which is not there yet"
+	}
+	if p.Executable {
+		out += " and has to be executable"
+	}
+	if strings.HasPrefix(p.File, ".git/hooks/") {
+		out += "; git does not read it where core.hooksPath names another folder, so put the line there then"
+	}
+	return out
+}
+
 // WiringLine is one line init prints for a person to add. It is printed and
 // never written.
 type WiringLine struct {
@@ -51,14 +137,11 @@ type WiringLine struct {
 	// Text is the line, as made by the line library's builder: what is pasted
 	// or added as written.
 	Text string `json:"text"`
-	// Where is the place the line goes, in words a person can find: a file, a
-	// hook, or a place in a config as a JSON pointer.
+	// Where is the place the line goes, in words a person can find, made from
+	// Place and, where the line has one, a remark of its own.
 	Where string `json:"where"`
-	// Files are the project's files, relative to the folder that holds
-	// .gragas/, that a check of the project reads for this line alone: the
-	// line is present when one of them holds it. None where gragas names no
-	// file the line goes in, and then no check reads for it.
-	Files []string `json:"files,omitempty"`
+	// Place is the same place as data, for a program that puts the line in.
+	Place WiringPlace `json:"place"`
 	// Optional says that the line is offered and that no check of the project
 	// reads for it.
 	Optional bool `json:"optional,omitempty"`
@@ -87,18 +170,44 @@ type WiringRemoved struct {
 	Command string `json:"command"`
 }
 
+// WiringNoHook is a wired tool that no hook runs.
+type WiringNoHook struct {
+	Tool string `json:"tool"`
+	Why  string `json:"why"`
+}
+
+// WiringFile is a file that is not there yet, whole, made of the lines that go into it. It is printed for a person to
+// save and never written.
+type WiringFile struct {
+	File string `json:"file"`
+	// Text is the whole file, "" where Unknown says why gragas makes none.
+	Text       string `json:"text,omitempty"`
+	Executable bool   `json:"executable,omitempty"`
+	Unknown    string `json:"unknown,omitempty"`
+}
+
 // ProjectWiringSchema is the schema number of ProjectWiring, the document
 // the project form of init answers with under --json.
-const ProjectWiringSchema = 1
+const ProjectWiringSchema = 2
 
 // ProjectWiring is every line the project form of init prints, in one value:
 // the lines a check of the project reads to say which are present.
 type ProjectWiring struct {
 	Schema int          `json:"schema"`
 	Lines  []WiringLine `json:"lines"`
-	// Without are the tools that were named and have no adapter on this host,
-	// so that no import or install line was made for them.
+	// From says which release's manifests the tools' lines were made from, and
+	// that no plugin was run.
+	From string `json:"from,omitempty"`
+	// Without are the tools the release ships no adapter for, so that no
+	// import or install line was made for them.
 	Without []string `json:"without,omitempty"`
+	// NoHook are the wired tools no hook line was made for, and why.
+	NoHook []WiringNoHook `json:"no_hook,omitempty"`
+	// Files are the files the lines name that are not there yet, each whole.
+	Files []WiringFile `json:"files,omitempty"`
+	// FromRules are the tools the rules of the parts and kinds chose, where
+	// --tools named none.
+	FromRules []string `json:"from_rules,omitempty"`
 	// Proposed say the parts the tracked files propose where --parts named none
 	// and nobody could be asked: each part and what it was seen by.
 	Proposed []string `json:"proposed,omitempty"`

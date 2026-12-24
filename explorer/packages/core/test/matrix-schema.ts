@@ -10,7 +10,6 @@ const sweepSchema = z.enum([
   "focus-sweep",
   "stories",
   "narrow",
-  "here-states",
 ]);
 export type Sweep = z.infer<typeof sweepSchema>;
 

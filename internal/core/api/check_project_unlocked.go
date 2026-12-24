@@ -1,0 +1,102 @@
+package coreapi
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
+)
+
+// lockedTools are the tools the pinned release holds a plugin for, by the
+// folders of its own list, plugins/<tool>/<version>/, which the pin's hash
+// holds; never by what is installed. A release folder holds each locked plugin
+// that writes a preset, so a locked plugin with none is not seen here. nil says it is not known: there is no pinned release,
+// or it lists no plugin at all.
+func lockedTools(got *pinnedRelease) map[string]bool {
+	if got == nil {
+		return nil
+	}
+	var out map[string]bool
+	for _, e := range got.held.List.Files {
+		steps := strings.Split(e.Path, "/")
+		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
+			continue
+		}
+		if out == nil {
+			out = map[string]bool{}
+		}
+		out[steps[1]] = true
+	}
+	return out
+}
+
+// leftTools is rows with the row of each tool that nothing in the project can
+// check turned into one that is named and counted and ends no run: it holds
+// the tool's rules and which of them are a must, and no Bindings. A tool stays
+// as it was where a reader is held for it (a source of sources that is not of
+// a tool with no config), where the release holds a plugin for it (locked) or
+// one is installed (bound), and where one of its bindings is at rung 0, the
+// rung that ended the run before. With locked nil every row stays.
+func leftTools(book model.Book, bs []audit.Binding, sources []audit.Source, locked map[string]bool, bound map[string]plugin.Tool, rows []model.NotChecked) []model.NotChecked {
+	if locked == nil {
+		return rows
+	}
+	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
+	for _, r := range book.Rules {
+		rules[r.ID] = r
+	}
+	for i := range rows {
+		row := &rows[i]
+		_, installed := bound[row.Tool]
+		reads := func(s audit.Source) bool { return s.Tool == row.Tool && s.Kind != audit.KindNoConfig }
+		if row.Contract || row.Bindings == 0 || locked[row.Tool] || installed || slices.ContainsFunc(sources, reads) {
+			continue
+		}
+		left, first := &model.RulesLeft{}, false
+		var words []string
+		for _, b := range bs {
+			id := model.RuleID(b.Rule)
+			if b.Tool != row.Tool || slices.Contains(left.Rules, id) {
+				continue
+			}
+			r := rules[id]
+			first = first || slices.ContainsFunc(r.Bindings, func(bd model.Binding) bool { return bd.Tool == row.Tool && bd.Rung == 0 })
+			if r.Strength == model.Must {
+				left.MustRules = append(left.MustRules, id)
+			}
+			left.Rules, words = append(left.Rules, id), append(words, b.Rule)
+		}
+		if !first {
+			*row = model.NotChecked{Tool: row.Tool, Left: left, Msg: row.Tool + ": no reader of it is held and the release holds no plugin for it, so these rules were not checked: " + strings.Join(words, ", ")}
+		}
+	}
+	return rows
+}
+
+// saidLeft is a copy of left, each rule as say gives it; nil for nil.
+func saidLeft(left *model.RulesLeft, say func(string) string) *model.RulesLeft {
+	if left == nil {
+		return nil
+	}
+	said := func(ids []model.RuleID) []model.RuleID {
+		out := slices.Clone(ids)
+		for i := range out {
+			out[i] = model.RuleID(say(string(out[i])))
+		}
+		return out
+	}
+	return &model.RulesLeft{Rules: said(left.Rules), MustRules: said(left.MustRules), OtherParts: left.OtherParts}
+}
+
+// auditRows are the rows of what the audit could not check, each with how many
+// of bs are bound to its tool.
+func auditRows(bs []audit.Binding, open []audit.NotChecked) []model.NotChecked {
+	rows := make([]model.NotChecked, 0, len(open))
+	for _, n := range open {
+		rows = append(rows, model.NotChecked{Tool: n.Tool, Bindings: countOf(bs, n.Tool), Msg: ConfigNotChecked(n).String()})
+	}
+	return rows
+}

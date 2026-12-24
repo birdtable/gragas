@@ -123,6 +123,9 @@ type Loaded struct {
 	// that the load never reads (a person's notes, build output, a file git
 	// ignores) is not one of them.
 	Files []string
+	// Checkers are the rows of the table of checker code, in name order, in a
+	// book loaded from the tables. Nothing here holds them to the folders.
+	Checkers []model.CheckerRecord
 	// CommittedAt is the line of the committed_generated key in rulebook.yaml,
 	// 0 when the book has none.
 	CommittedAt int

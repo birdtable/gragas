@@ -50,6 +50,11 @@ type UpgradeInput struct {
 	ChosenSaid Said
 	// Pin is the pin's own move, nil when the pin names To already.
 	Pin *PinMove
+	// Publishers is what the yes adds to the publishers the pin names, nil when
+	// it adds none.
+	Publishers *PublishersMove
+	// Taken is how many checks the yes takes by the publishers it names.
+	Taken int
 	// Newer is the newest release the source lists that is not withdrawn,
 	// when it is newer than To, "" when none is.
 	Newer string
@@ -76,15 +81,37 @@ type UpgradeFiles struct{ Waivers, State, Lock, History string }
 // the one its source gives, or the one given on the command, as By says.
 type PinMove struct{ File, From, FromHash, Hash, By string }
 
+// PublishersMove is the change of the publishers the pin at File names.
+type PublishersMove struct {
+	File     string
+	From, To []string
+}
+
+// Change is the move as a plan's change.
+func (m PublishersMove) Change() model.Change {
+	return model.Change{Entity: "pin", Field: "publishers", Before: strings.Join(m.From, ", "), After: strings.Join(m.To, ", ")}
+}
+
 // Who gave the hash of a release the project holds no record of.
 const (
 	BySource  = "the source"
 	ByCommand = "the command"
 )
 
-// CheckerCode is one checker-code artifact a release ships, by name,
-// publisher and digest. Display only.
-type CheckerCode struct{ Name, Publisher, Digest string }
+// CheckerCode is one checker-code artifact a release ships.
+type CheckerCode struct {
+	// Name is its name. Decides: a check of one name is the same one in the
+	// next release.
+	Name string
+	// Publisher is who publishes it. Decides: a project takes it by this name
+	// (AnswerCode).
+	Publisher string
+	// Digest is the digest of its files. Display only.
+	Digest string
+	// From is the rulebook the release took it from, "" for its own. Display
+	// only.
+	From string
+}
 
 // PlanUpgrade is the plan of in: the lock moving from From to To, how To was
 // chosen and the pin's own move, a newer release the source lists, the rules
@@ -102,6 +129,9 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	if m := in.Pin; m != nil {
 		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To},
 			model.Change{Entity: "pin", Field: "content_hash", Before: m.FromHash, After: m.Hash})
+	}
+	if in.Publishers != nil {
+		delta.Changes = append(delta.Changes, in.Publishers.Change())
 	}
 	for _, m := range moves {
 		delta.Changes = append(delta.Changes, m.change())
@@ -195,11 +225,23 @@ func writtenLines(in UpgradeInput, moves []WaiverMove, say func(string) string) 
 	if in.Pin != nil {
 		out = append(out, SaidBy("/", in.Pin.File, say)+": release "+say(in.To)+" and its content_hash")
 	}
+	if m := in.Publishers; m != nil {
+		out = append(out, SaidBy("/", m.File, say)+": the publishers this yes takes")
+	}
 	if n := len(in.Placed.Targets); n > 0 {
 		out = append(out, model.Plural(n, "placed file")+", each named below")
 	}
 	return append(out, SaidBy("/", in.Files.Lock, say)+": release "+say(in.To)+", its commit, its fingerprint and the digest of each of its files",
-		SaidBy("/", in.Files.History, say)+": one line for this yes")
+		SaidBy("/", in.Files.History, say)+": one line for this yes"+takenLines(in.Taken))
+}
+
+// takenLines is what the history gets beside the yes's own line, "" where the
+// yes takes no check: it may take one with no publisher new to the pin.
+func takenLines(checks int) string {
+	if checks == 0 {
+		return ""
+	}
+	return ", and one for each check --publisher takes"
 }
 
 // NewerLine says the source lists release newer, newer than to, the one an

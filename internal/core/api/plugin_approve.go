@@ -91,6 +91,8 @@ func ShowPlugin(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tre
 		out.PresetMore = append(out.PresetMore, modelplugin.Shown(p))
 	}
 	out.ResolveFrom, out.Install = linksShown(m)
+	out.RunLine, out.RunLineAll = runShown(m), runAllShown(m)
+	out.BaselineCommand, out.BaselineAt, out.BaselineValue = baselineShown(m)
 	out.Reads = configReads(m.Config, func(s string) string { return s })
 	return out, nil
 }
@@ -109,6 +111,50 @@ func linksShown(m modelplugin.Tool) (resolveFrom string, install []string) {
 		}
 	}
 	return resolveFrom, install
+}
+
+// runShown is the command of the tool's own that init prints for a hook, "" for none: the person approving reads it
+// word for word, since they or their script put it into a hook.
+func runShown(m modelplugin.Tool) string {
+	text, err := runLine(m.Tool, m.Wiring)
+	if err != nil {
+		return modelplugin.Shown(*m.Wiring.RunLine)
+	}
+	return text
+}
+
+// runAllShown is the command for CI as runShown gives the hook's.
+func runAllShown(m modelplugin.Tool) string {
+	if m.Wiring == nil {
+		return ""
+	}
+	return filledShown(m.Tool, m.Wiring.RunLineAll)
+}
+
+// baselineShown is how the tool starts on old code, "" for what the manifest
+// does not give: the command, or the settings key and the value.
+func baselineShown(m modelplugin.Tool) (command, at, value string) {
+	if m.Wiring == nil || m.Wiring.Baseline == nil {
+		return "", "", ""
+	}
+	b := m.Wiring.Baseline
+	if s := b.Setting; s != nil {
+		at, value = modelplugin.Shown(s.At), modelplugin.Shown(s.Value)
+	}
+	return filledShown(m.Tool, b.Command), at, value
+}
+
+// filledShown is line with the tool's name filled, as shown text; a line that
+// does not fill is shown as written, so no word of it is kept from the person.
+func filledShown(tool string, line *string) string {
+	if line == nil {
+		return ""
+	}
+	text, err := modelplugin.Fill(*line, map[string]string{"tool": tool})
+	if err != nil {
+		text = *line
+	}
+	return modelplugin.Shown(text)
 }
 
 // PluginApprove records the approval of the plugin ref names through Trust

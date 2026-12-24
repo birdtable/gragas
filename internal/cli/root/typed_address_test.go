@@ -42,7 +42,7 @@ func typedLogins() []string {
 // no plan.
 func writingOtherwise() map[string][]string {
 	return map[string][]string{
-		"init": nil, "bind": {"go.style.1", "lint", "x", "--rung", "1", "--run-point", "commit"}, "cache clear": nil, "contract fixture": {"finding"}, "docs": nil, "explorer": nil, "fetch": nil, "journal recover": nil,
+		"init": nil, "bind": {"go.style.1", "lint", "x", "--rung", "1", "--run-point", "commit"}, "cache clear": nil, "check": nil, "contract fixture": {"finding"}, "docs": nil, "explorer": nil, "fetch": nil, "journal recover": nil,
 		"plugin approve": {"bundle"}, "prove": {"go.style.1"}, "release tag": {"out"}, "validate": nil,
 	}
 }

@@ -67,7 +67,7 @@ func toolsWithLogins(t *testing.T) *journalProcess {
 	if named == text {
 		t.Fatalf("the lock has no empty list of tools:\n%s", text)
 	}
-	j.sc.out.Seed("/", map[string]string{})
+	seedCacheParent(j)
 	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), lock: named})
 	return j
 }

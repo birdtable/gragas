@@ -25,7 +25,6 @@ export interface Place {
 
 /** Why an address or an attribute names no view the element draws. */
 export type Refusal =
-  | { readonly kind: "here" }
   | { readonly kind: "unknown"; readonly view: string }
   | { readonly kind: "needs-rule"; readonly view: "rule" | "relations" };
 
@@ -122,7 +121,6 @@ export function parseLocation(location: string): Resolved {
   }
   const head = path.split("/")[1] ?? "";
   if (head === "") return place("rules");
-  if (head === "here") return refused({ kind: "here" });
   if (path.split("/").length === 2 && isViewId(head) && head !== "rule") {
     return head === "relations"
       ? refused({ kind: "needs-rule", view: "relations" })
@@ -141,7 +139,6 @@ export function presetLocation(
   presets: Presets,
 ): Resolved {
   const name = view ?? "rules";
-  if (name === "here") return refused({ kind: "here" });
   if (!isViewId(name)) return refused({ kind: "unknown", view: name });
   if (name === "rule" || name === "relations") {
     const id = presets.rule;

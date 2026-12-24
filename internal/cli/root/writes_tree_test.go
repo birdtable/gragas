@@ -21,7 +21,7 @@ func writesTreeProblems(tree *cobra.Command) (problems []string, read int) {
 		if len(at) > 0 && c.Runnable() {
 			read++
 			how, marked := c.Annotations[writes]
-			marked = marked && how != kit.WritesAlways
+			marked = marked && how != kit.WritesAlways && how != kit.WritesOwnFiles
 			takes := c.LocalFlags().Lookup("apply") != nil
 			name := strings.Join(at, " ")
 			switch {
@@ -77,5 +77,41 @@ func TestWritesTreeHoldsApplyAndTheAnnotationTogether(t *testing.T) {
 	}
 	for _, p := range problems {
 		t.Error(p)
+	}
+}
+
+// unclaimedWriters are the commands of the tree whose writes annotation says
+// they write files of their own, each by its path under the root.
+func unclaimedWriters(tree *cobra.Command) []string {
+	var out []string
+	var walk func(c *cobra.Command, at []string)
+	walk = func(c *cobra.Command, at []string) {
+		if c.Annotations[writes] == kit.WritesOwnFiles {
+			out = append(out, strings.Join(at, " "))
+		}
+		for _, k := range c.Commands() {
+			walk(k, append(slices.Clone(at), k.Name()))
+		}
+	}
+	walk(tree, nil)
+	slices.Sort(out)
+	return out
+}
+
+// TestOnlyCheckWritesWithoutAClaim: the value takes a command out of the claim
+// and the lock, so one command carries it, by name. Planted failure: a second
+// command given the value, which would lose its lock.
+func TestOnlyCheckWritesWithoutAClaim(t *testing.T) {
+	t.Parallel()
+	mark := func(name string) *cobra.Command {
+		return &cobra.Command{Use: name, Annotations: map[string]string{writes: kit.WritesOwnFiles}}
+	}
+	plant := &cobra.Command{Use: "gragas"}
+	plant.AddCommand(mark("check"), mark("explorer"))
+	if got := unclaimedWriters(plant); !slices.Equal(got, []string{"check", "explorer"}) {
+		t.Errorf("the planted tree gave %v, want [check explorer]", got)
+	}
+	if got := unclaimedWriters(tree(t)); !slices.Equal(got, []string{"check"}) {
+		t.Errorf("commands that write without a claim = %v, want [check]", got)
 	}
 }

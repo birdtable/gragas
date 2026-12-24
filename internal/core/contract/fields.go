@@ -15,7 +15,7 @@ import (
 
 // Fields is the field reference of one entity or document of the contract.
 type Fields struct {
-	// Schema is the name the reference gives the schema: entity-rule, document-bundle.
+	// Schema is the name the reference gives the schema: entity-rule, document-holds.
 	Schema string
 	// Contract is the contract version the reference describes.
 	Contract Version
@@ -60,7 +60,7 @@ func Entities(files port.Assets) ([]string, error) {
 
 func majorDir(v Version) string { return fmt.Sprintf("v%d", v.Major) }
 
-// FieldsOf reads the field reference of entity (rule, term, bundle) from the
+// FieldsOf reads the field reference of entity (rule, term, holds) from the
 // schemas of the current major in files. An entity wins over a document of
 // the same name. A name that is neither is *UnknownEntity.
 func FieldsOf(entity string, files port.Assets) (Fields, error) {

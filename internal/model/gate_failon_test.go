@@ -22,7 +22,7 @@ func TestEveryProjectKindFailsOrIsPrinted(t *testing.T) {
 		model.GateProjectCheckMissing: true, model.GateRenderingEdited: true, model.GateRenderingMissing: true,
 		model.GateWiringMissing: true, model.GatePlacedOutOfDate: true, model.GateNotJudged: true,
 		model.GateRecordedRunRefused: true, model.GateRecordedRunFault: true, model.GateRecordedRunMissing: true,
-		model.GateRecordedAskWeakened: true,
+		model.GateRecordedAskWeakened: true, model.GateCheckPublisher: true,
 
 		model.GateCounts: false, model.GateArchived: false, model.GateUntestedVersion: false,
 		model.GateNoBuildInstalled: false, model.GateUnreadRecord: false, model.GateRenderingStale: false,

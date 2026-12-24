@@ -16,9 +16,10 @@ import (
 
 const (
 	ignoreFile = ".gragas/.gitignore"
-	ignoreSays = "state.json\nruns/\n"
+	ignoreSays = "state.json\nholds.json\nruns/\n"
 	stateLine  = ".gragas/state.json"
 	runsLine   = ".gragas/runs/"
+	holdsLine  = ".gragas/holds.json"
 )
 
 // namesIgnoreFile is whether the plan has its line for the .gitignore.
@@ -30,7 +31,7 @@ func namesIgnoreFile(changes []model.Change) bool {
 // to ignore.
 func ignoreLines(t *testing.T, w *porttest.World, root model.Root) []string {
 	t.Helper()
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.json", Line: markedLine})
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.json", Line: markedLine}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,18 +57,20 @@ func TestProjectInitWritesTheStateFilesGitignoreOnlyWhereItIsMissing(t *testing.
 		there, link string
 		lines       []string
 	}{
-		"missing":                   {},
-		"names both":                {there: "cache/\n/state.json\n/runs/\n"},
-		"names the state file":      {there: "cache/\n/state.json\n", lines: []string{runsLine}},
-		"names the runs":            {there: "runs\n", lines: []string{stateLine}},
-		"names something else":      {there: "cache/\nruns/a\n", lines: []string{stateLine, runsLine}},
-		"takes the name back":       {there: "!state.json\nruns/\n", lines: []string{stateLine}},
-		"takes it back later":       {there: "runs/\nstate.json\n!/state.json\n", lines: []string{stateLine}},
-		"names it again later":      {there: "!state.json\nstate.json\nruns/\n"},
-		"takes the runs back later": {there: "state.json\nruns/\n!/runs\n", lines: []string{runsLine}},
-		"names the runs again":      {there: "state.json\n!runs/\n/runs\n"},
-		"is a link":                 {link: "../notes", lines: []string{stateLine, runsLine}},
-		"is a link to no file":      {link: "../nothing", lines: []string{stateLine, runsLine}},
+		"missing":                    {},
+		"names all three":            {there: "cache/\n/state.json\n/holds.json\n/runs/\n"},
+		"names the state file":       {there: "cache/\n/state.json\n", lines: []string{holdsLine, runsLine}},
+		"names the runs":             {there: "runs\n", lines: []string{stateLine, holdsLine}},
+		"lacks the holds file alone": {there: "state.json\nruns/\n", lines: []string{holdsLine}},
+		"names something else":       {there: "cache/\nruns/a\n", lines: []string{stateLine, holdsLine, runsLine}},
+		"takes the name back":        {there: "!state.json\nholds.json\nruns/\n", lines: []string{stateLine}},
+		"takes it back later":        {there: "holds.json\nruns/\nstate.json\n!/state.json\n", lines: []string{stateLine}},
+		"takes the holds file back":  {there: "state.json\nholds.json\nruns/\n!holds.json\n", lines: []string{holdsLine}},
+		"names it again later":       {there: "!state.json\nstate.json\nholds.json\nruns/\n"},
+		"takes the runs back later":  {there: "state.json\nholds.json\nruns/\n!/runs\n", lines: []string{runsLine}},
+		"names the runs again":       {there: "state.json\nholds.json\n!runs/\n/runs\n"},
+		"is a link":                  {link: "../notes", lines: []string{stateLine, holdsLine, runsLine}},
+		"is a link to no file":       {link: "../nothing", lines: []string{stateLine, holdsLine, runsLine}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

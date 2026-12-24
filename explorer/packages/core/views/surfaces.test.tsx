@@ -3,7 +3,6 @@
 // ground, a border or a shadow round it. Every story of every page is drawn.
 import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
-import * as here from "../../standalone/src/here/here.stories.tsx";
 import { render, type Rendered } from "../test/render.tsx";
 import { viewStories } from "../test/view-stories.ts";
 
@@ -66,7 +65,7 @@ afterEach(() => {
 });
 
 describe("no view wraps the header, a list table or a record section", () => {
-  for (const [view, module] of Object.entries({ ...viewStories, here })) {
+  for (const [view, module] of Object.entries(viewStories)) {
     test(`on the ${view} view, in every story`, async () => {
       const meta = module["default"];
       const component = isRecord(meta) ? meta["component"] : undefined;

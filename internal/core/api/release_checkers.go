@@ -29,7 +29,7 @@ const checkersTable = "checkers.jsonl"
 // folder is refused, and so is that row without --go-analyzers, and
 // --go-analyzers without the row.
 func compiledCheckers(ctx context.Context, p port.Ports, root model.Root, bookDir, dir, analyzers string) ([]OwnerFolder, []model.CheckerRecord, error) {
-	rows, err := builtCheckerRows(p.Tree, root, bookDir)
+	rows, err := builtCheckerRows(ctx, p, root, bookDir)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -84,7 +84,7 @@ func needsNoFolder(tree port.Tree, root model.Root, rows, code []model.CheckerRe
 	}
 	// a checkers/ whose one row is the analyzers' needs no --checkers
 	if len(rows) > 0 || err == nil && held.Dir && len(code) == 0 {
-		return checkerRefusal("build the checkers, then give --checkers the folder that holds one folder for each",
+		return checkerRefusal("give each checker a row in "+checkersTable+", build the checkers, then give --checkers the folder that holds one folder for each, an empty one where none is to be released",
 			"the rulebook holds checkers, and no --checkers folder is given")
 	}
 	return nil
@@ -165,11 +165,67 @@ func checkerDigest(p port.Ports, name, typed string) (string, error) {
 	return d, nil
 }
 
-// builtCheckerRows are the rows of the rulebook's checkers.jsonl, none when it has
-// no such file. A name that is not one path segment is refused.
-func builtCheckerRows(tree port.Tree, root model.Root, bookDir string) ([]model.CheckerRecord, error) {
+// checkerRowNames are the names the rows of checkers.jsonl at the root give,
+// none when it has none. A line that names no checker names nothing here: the
+// release refuses it.
+func checkerRowNames(tree port.Tree, root model.Root) ([]string, error) {
+	data, err := tree.Read(root, checkersTable)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", checkersTable, err)
+	}
+	var out []string
+	for line := range bytes.SplitSeq(data, []byte("\n")) {
+		doc, err := ordered.ParseStrict(line)
+		if row, ok := doc.(*ordered.Map); err == nil && ok && checkerName(row.Str("name")) {
+			out = append(out, row.Str("name"))
+		}
+	}
+	return out, nil
+}
+
+// plannedCheckers is compiledCheckers for the plan of ask, with the history
+// ask opens where a row of the rulebook's checkers.jsonl names tests.
+func plannedCheckers(ctx context.Context, p port.Ports, ask ReleaseAsk, bookDir string) ([]OwnerFolder, []model.CheckerRecord, error) {
+	if ask.OpenHistory != nil {
+		named, err := rowsNameTests(p.Tree, ask.Root, bookDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		if named {
+			p.History = ask.OpenHistory()
+		}
+	}
+	return compiledCheckers(ctx, p, ask.Root, bookDir, ask.Inputs.CheckersDir, ask.Inputs.GoAnalyzers)
+}
+
+// rowsNameTests says whether a row of the rulebook's checkers.jsonl names
+// tests. A line that names no checker is left to the reading that refuses it.
+func rowsNameTests(tree port.Tree, root model.Root, bookDir string) (bool, error) {
 	at := below(bookDir, checkersTable)
 	data, err := tree.Read(root, at)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", at, err)
+	}
+	for line := range bytes.SplitSeq(data, []byte("\n")) {
+		doc, err := ordered.ParseStrict(line)
+		if row, ok := doc.(*ordered.Map); err == nil && ok && row.Str("tests") != "" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// builtCheckerRows are the rows of the rulebook's checkers.jsonl, none when it has
+// no such file. A name that is not one path segment is refused.
+func builtCheckerRows(ctx context.Context, p port.Ports, root model.Root, bookDir string) ([]model.CheckerRecord, error) {
+	at := below(bookDir, checkersTable)
+	data, err := p.Tree.Read(root, at)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -186,8 +242,52 @@ func builtCheckerRows(tree port.Tree, root model.Root, bookDir string) ([]model.
 		if err != nil || !ok || !checkerName(row.Str("name")) {
 			return nil, &release.Refusal{Msg: at + " holds a line that names no checker a release can hold", Hint: "run gragas check", Advice: true}
 		}
-		out = append(out, model.CheckerRecord{Name: row.Str("name"), Tool: row.Str("tool"), Publisher: row.Str("publisher"), Licence: row.Str("licence")})
+		r := model.CheckerRecord{Name: row.Str("name"), Tool: row.Str("tool"), Publisher: row.Str("publisher"), Licence: row.Str("licence"), From: row.Str("from")}
+		if r.TestsPresent, err = rowTested(ctx, p.History, root, r.Name, row.Str("tests")); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
 	}
 	slices.SortFunc(out, func(a, b model.CheckerRecord) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil
+}
+
+// rowTested says whether tests, the path a row of checkers.jsonl names below
+// the folder of the checker name at the repository's root, holds a committed
+// file with more than white space in it, as HEAD has it. "" names none, and a
+// path that is not below that folder is refused.
+func rowTested(ctx context.Context, h port.History, root model.Root, name, tests string) (bool, error) {
+	if tests == "" {
+		return false, nil
+	}
+	clean := strings.TrimSuffix(tests, "/")
+	if clean == "." || !fs.ValidPath(clean) {
+		return false, checkerRefusal("name the tests by a path below the checker's folder",
+			"%s gives the checker %s the tests %s, which is no path below %s/%s", checkersTable, model.ShownApart(name), model.ShownApart(tests), folderCheckers, name)
+	}
+	base := path.Join(folderCheckers, name)
+	files, err := h.Files(ctx, root, "HEAD")
+	if errors.Is(err, port.ErrNoRev) {
+		return false, nil // nothing is committed yet
+	}
+	if err != nil {
+		return false, fmt.Errorf("list the committed files of %s: %w", base, err)
+	}
+	at := path.Join(base, clean)
+	for _, e := range files {
+		if e.Link || e.Submodule || e.Path != at && !strings.HasPrefix(e.Path, at+"/") {
+			continue
+		}
+		data, err := h.Blob(ctx, root, "HEAD", e.Path)
+		if errors.Is(err, port.ErrPastCap) {
+			return true, nil
+		}
+		if err != nil {
+			return false, fmt.Errorf("read %s at HEAD: %w", e.Path, err)
+		}
+		if len(bytes.TrimSpace(data)) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }

@@ -1,0 +1,365 @@
+{
+  "contract": "3.0",
+  "versions": {
+    "contract": "3.0",
+    "engine": "0.1.0"
+  },
+  "release": {
+    "assets": [
+      {
+        "digest": "sha256:63d6286460cdb0a9b76f0795153c8dcb8933f709a4ca577f8f8be2af2a135491",
+        "path": "presets/stylelint/base.json"
+      }
+    ],
+    "bump": "minor",
+    "checker_code": [
+      {
+        "digest": "sha256:60c93c1ff6c2418b948cae5b127341e5d8e1738b6feeda31431f89bf230dbb62",
+        "name": "wrapcheck-plugin",
+        "publisher": "alex"
+      }
+    ],
+    "contract": "3.0",
+    "date": "2026-11-07",
+    "format": 3,
+    "health": {
+      "numbers": [
+        {
+          "name": "rules-held",
+          "value": 0.8462
+        },
+        {
+          "name": "entries-explained",
+          "value": 1
+        },
+        {
+          "name": "proof-pass-rate",
+          "value": 0.75
+        },
+        {
+          "name": "completeness",
+          "value": 0.2727
+        },
+        {
+          "name": "review-currency",
+          "value": 1
+        },
+        {
+          "name": "attention-size",
+          "value": 11
+        },
+        {
+          "name": "days-to-active-median",
+          "value": 1
+        }
+      ],
+      "resolved": false
+    },
+    "release_note": "Adds a rule about checking an error before its value and a rule about labelling form fields.",
+    "tested_set": {
+      "adapters": [
+        {
+          "adapter": "golangci-lint",
+          "version": "1.0.0"
+        }
+      ],
+      "kits": [
+        {
+          "kit": "fixture-kit",
+          "version": "0.2.0"
+        }
+      ],
+      "minimum_engine": "0.7.0",
+      "plugins": [
+        {
+          "plugin": "wrapcheck-plugin",
+          "version": "1.4.0"
+        }
+      ],
+      "tools": [
+        {
+          "tool": "golangci-lint",
+          "version": "2.1.0"
+        },
+        {
+          "tool": "stylelint",
+          "version": "16.0.0"
+        }
+      ]
+    },
+    "version": "1.2.0"
+  },
+  "rule_map": [
+    {
+      "rows": [
+        {
+          "arrived": "go.errors.1",
+          "left": "go.errors.1",
+          "mark": "weaker",
+          "reason": "The arrival asks wrapcheck only; errorlint is not asked."
+        },
+        {
+          "arrived": "go.errors.2",
+          "left": "go.errors.2",
+          "mark": "tighter",
+          "reason": "The arrival has it active; here it is proposed."
+        },
+        {
+          "arrived": null,
+          "left": "go.layout.1",
+          "mark": "none",
+          "reason": "The arrival has no layout rule."
+        },
+        {
+          "arrived": "ui.forms.1",
+          "left": "web.forms.1",
+          "mark": "same",
+          "reason": "The same check on the same key at the same severity."
+        }
+      ],
+      "rulebook": "fixture-other"
+    }
+  ],
+  "tested_set": {
+    "adapters": [
+      {
+        "adapter": "golangci-lint",
+        "version": "1.0.0"
+      }
+    ],
+    "kits": [
+      {
+        "kit": "fixture-kit",
+        "version": "0.2.0"
+      }
+    ],
+    "minimum_engine": "0.7.0",
+    "plugins": [
+      {
+        "plugin": "wrapcheck-plugin",
+        "version": "1.4.0"
+      }
+    ],
+    "tools": [
+      {
+        "tool": "golangci-lint",
+        "version": "2.1.0"
+      },
+      {
+        "tool": "stylelint",
+        "version": "16.0.0"
+      }
+    ]
+  },
+  "proof_grid": [
+    {
+      "adapter_version": "1.0.0",
+      "binding": "base.errors.1/golangci-lint/errorlint",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "2.1.0"
+    },
+    {
+      "adapter_version": "1.0.0",
+      "binding": "base.errors.2/golangci-lint/nilerr",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "2.1.0"
+    },
+    {
+      "adapter_version": "1.0.0",
+      "binding": "base.naming.1/golangci-lint/revive.var-naming",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "2.1.0"
+    },
+    {
+      "binding": "base.targets.1/sqlfluff/one-change",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "binding": "base.targets.1/workflow-lint/pinned-actions",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "binding": "base.targets.2/iac-lint/tagged",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "binding": "base.targets.2/spec-lint/documented",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "binding": "base.targets.2/message-lint/subject-length",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "binding": "base.targets.2/registry-lint/named",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "binding": "base.targets.2/package-lint/licence-listed",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "adapter_version": "1.0.0",
+      "binding": "go.errors.1/golangci-lint/wrapcheck",
+      "result": "pass",
+      "run_level": "pair",
+      "tool_version": "2.1.0"
+    },
+    {
+      "adapter_version": "1.0.0",
+      "binding": "go.errors.1/golangci-lint/errorlint",
+      "result": "pass",
+      "run_level": "pair",
+      "tool_version": "2.1.0"
+    },
+    {
+      "adapter_version": "1.0.0",
+      "binding": "go.errors.3/golangci-lint/staticcheck.SA4006",
+      "result": "fail",
+      "run_level": "pair",
+      "tool_version": "2.1.0"
+    },
+    {
+      "binding": "go.layout.1/review/layout-reviewed",
+      "result": "reviewed",
+      "run_level": "pair",
+      "rung": 6,
+      "tool_version": "none"
+    },
+    {
+      "adapter_version": "1.0.0",
+      "binding": "go.layout.2/golangci-lint/wrapcheck",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "2.1.0"
+    },
+    {
+      "adapter_version": "1.0.0",
+      "binding": "go.layout.2/golangci-lint/depguard",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "2.1.0"
+    },
+    {
+      "binding": "go.layout.3/container-lint/one-process",
+      "reason": "no pair",
+      "result": "not run",
+      "tool_version": "none"
+    },
+    {
+      "binding": "web.forms.1/stylelint/field-label",
+      "result": "pass",
+      "run_level": "pair",
+      "tool_version": "16.0.0"
+    }
+  ],
+  "rules": [
+    {
+      "id": "base.errors.1",
+      "standing": "planned",
+      "marks": [
+        "unproven"
+      ]
+    },
+    {
+      "id": "base.errors.2",
+      "standing": "planned",
+      "marks": [
+        "trial",
+        "unproven"
+      ]
+    },
+    {
+      "id": "base.naming.1",
+      "standing": "advisory",
+      "marks": [
+        "unproven"
+      ]
+    },
+    {
+      "id": "base.naming.2",
+      "standing": "retired"
+    },
+    {
+      "id": "base.targets.1",
+      "standing": "planned",
+      "marks": [
+        "unproven"
+      ]
+    },
+    {
+      "id": "base.targets.2",
+      "standing": "planned",
+      "marks": [
+        "unproven"
+      ]
+    },
+    {
+      "id": "go.errors.1",
+      "standing": "enforced",
+      "marks": [
+        "blocked"
+      ]
+    },
+    {
+      "id": "go.errors.2",
+      "standing": "proposed"
+    },
+    {
+      "id": "go.errors.3",
+      "standing": "planned",
+      "marks": [
+        "trial",
+        "unproven"
+      ]
+    },
+    {
+      "id": "go.layout.1",
+      "standing": "reviewed"
+    },
+    {
+      "id": "go.layout.2",
+      "standing": "planned",
+      "marks": [
+        "blocked",
+        "unproven"
+      ]
+    },
+    {
+      "id": "go.layout.3",
+      "standing": "planned",
+      "marks": [
+        "unproven"
+      ]
+    },
+    {
+      "id": "web.forms.1",
+      "standing": "enforced"
+    },
+    {
+      "id": "web.forms.2",
+      "standing": "planned"
+    },
+    {
+      "id": "web.forms.3",
+      "standing": "planned"
+    }
+  ]
+}

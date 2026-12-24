@@ -9,13 +9,12 @@ import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, onTestFinished, test } from "vitest";
 import { render, type Rendered } from "../test/render.tsx";
 import { catalogue } from "../parts/catalogue.ts";
-import * as here from "../../standalone/src/here/here.stories.tsx";
 import { viewStories } from "../test/view-stories.ts";
 
 const modules: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   ...catalogue,
   ...Object.fromEntries(
-    Object.entries({ ...viewStories, here }).map(([view, module]) => [
+    Object.entries(viewStories).map(([view, module]) => [
       `the ${view} view`,
       module,
     ]),
@@ -134,7 +133,7 @@ describe("the stories' controls work by keyboard alone", () => {
 
   test("pressed a button, a link and a tab, in the parts and the views", () => {
     expect(Object.keys(modules).length).toBe(
-      Object.keys(catalogue).length + 12,
+      Object.keys(catalogue).length + 11,
     );
     const kinds = [...seen];
     for (const start of ["button ", "a ", " tab "]) {

@@ -21,8 +21,10 @@ type ProjectDoc struct {
 	Exempt     []string           `json:"exempt"`
 	NotChecked []model.NotChecked `json:"not_checked"`
 	// NotJudged is the last line's own number (model.ProjectCheck.NotJudged).
-	NotJudged int              `json:"not_judged"`
-	Own       []model.OwnEntry `json:"own,omitempty"`
+	NotJudged int `json:"not_judged"`
+	// MustNotInCI is model.ProjectCheck.MustNotInCI, absent for none.
+	MustNotInCI int              `json:"must_rules_not_known_in_ci,omitzero"`
+	Own         []model.OwnEntry `json:"own,omitempty"`
 	// ProjectChecks is absent for a project with no checks file.
 	ProjectChecks []model.HeldRow `json:"project_checks,omitzero"`
 	// FileSets is absent for a project whose check judged no file set.
@@ -50,7 +52,7 @@ func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
 		found[i] = DocFinding{GateFinding: f, Fails: f.Fails()}
 	}
 	return ProjectDoc{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(word),
-		Findings: found, NotJudged: p.NotJudged(), Exempt: append([]string{}, p.Exempt...),
+		Findings: found, NotJudged: p.NotJudged(), MustNotInCI: p.MustNotInCI, Exempt: append([]string{}, p.Exempt...),
 		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own),
 		ProjectChecks: slices.Clone(p.ProjectChecks), FileSets: slices.Clone(p.FileSets), Given: slices.Clone(p.Given),
 		Recorded: slices.Clone(p.Recorded), RecordedNotChecked: len(model.RecordedUnchecked(p.Recorded))}

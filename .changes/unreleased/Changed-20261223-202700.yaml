@@ -1,3 +1,0 @@
-kind: Changed
-body: "`gragas init` and `gragas upgrade` end not ready, with nothing written, on a release whose rulebook asks for a newer gragas, and name the version to install. A minimum that could not be checked is said in the plan. Consumer action: none."
-time: 2026-12-23T20:27:00.000000000Z

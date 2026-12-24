@@ -1,3 +1,0 @@
-kind: Changed
-body: "A rule in force at strength must whose checks only warn is no longer counted as enforced: it stands as planned, or as reviewed where a reviewed example holds it, and carries the new mark `warns`. A check set at severity `error` enforces it again."
-time: 2026-12-24T01:30:00.000000000Z

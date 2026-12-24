@@ -12,10 +12,6 @@ $ gragas explorer --help
   folder, load gragas-element.js with a module script, and set
   src of <gragas-explorer> to the folder's URL, ending in "/".
 
-  In a project with a report, standalone carries .gragas/report.json
-  in the page for its here view: whoever gets the folder can read
-  it. iframe and element never carry it.
-
   The manifest lists every file the write made. The next write
   replaces those files, also ones edited by hand, and names the
   edited ones. If another file is where one has to go, nothing is

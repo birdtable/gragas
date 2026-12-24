@@ -37,8 +37,6 @@ func (c stampedCopy) Read(p string) ([]byte, error) {
 
 const emptyBlock = `<script type="application/json" data-file="rows.json"></script>`
 
-const emptyReport = `<script type="application/json" data-file="report.json"></script>`
-
 // builtFor is a copy built for version: a standalone page with its empty block
 // and an iframe page without one, each with one script, and the element's one
 // script.
@@ -55,7 +53,7 @@ func builtFor(assets port.Assets, version string) stampedCopy {
 	}{
 		{"element", []made{{"gragas-element.js", "2;"}}},
 		{"embed", page("<p>frame</p>")},
-		{"standalone", page("<p>one</p>" + emptyBlock + emptyReport)},
+		{"standalone", page("<p>one</p>" + emptyBlock)},
 	} {
 		if list.Len() > 0 {
 			list.WriteString(",")
@@ -159,6 +157,32 @@ func TestARulebooksExplorerHoldsItsRowsMarkedUnreleased(t *testing.T) {
 		if err != nil || again.Word != model.Done || len(again.Written)+len(again.Removed) != 0 {
 			t.Errorf("%s: a second run: %v %+v", packaging, err, again)
 		}
+	}
+}
+
+// TestARulebooksExplorerSaysNoLoginInItsFiles: the table files beside a page of
+// working files hide a login in an address, with no names list.
+//
+// Risk: a password in a rulebook's text is published with its page.
+func TestARulebooksExplorerSaysNoLoginInItsFiles(t *testing.T) {
+	t.Parallel()
+	w, root, dir := explorerBook(t)
+	w.Assets = builtFor(w.Assets, "v1.2.3")
+	writeIn(t, dir, "decisions.jsonl", `{"decision_id":"why","title":"Why","text":"Kept at https://someone:kumquat@host.example/r now.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"a","decided_on":"2026-11-01"}`+"\n")
+	out := filepath.Join(t.TempDir(), "out")
+	if got, err := export(t, w, root, "iframe", out); err != nil || got.Word != model.Done {
+		t.Fatalf("explorer: %v %+v", err, got)
+	}
+	noLoginBeside(t, out, "Kept")
+}
+
+// noLoginBeside holds the decisions beside the page at out, whose text is
+// begins and then an address, to no login.
+func noLoginBeside(t *testing.T, out, begins string) {
+	t.Helper()
+	held := outFile(t, out, "rulebook/decisions.jsonl")
+	if strings.Contains(held, "kumquat") || !strings.Contains(held, begins+" at (not shown: it may hold a login) now.") {
+		t.Errorf("a file beside the page says the login, or lost the text:\n%s", held)
 	}
 }
 

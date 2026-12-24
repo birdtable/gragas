@@ -55,7 +55,7 @@ func TestReadTakesTheParsedDocumentOnlyOfItsCanonicalBytes(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, _, _, err := read(Bundle, c.data, in); err != nil {
+		if _, _, _, err := read(Changelog, c.data, in); err != nil {
 			t.Fatal(c.name, err)
 		}
 		if count.bytes != c.bytes || count.parsed != c.parsed {

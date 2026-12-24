@@ -1,3 +1,0 @@
-kind: Removed
-body: "The checks `a binding sets every option it requires` and `a binding sets only the options it declares` are gone, with the `binding_options` table: gragas no longer holds a binding's options to a list of declared ones. Consumer action: take `binding_options.jsonl` out of a rulebook that has it."
-time: 2026-12-23T22:12:00Z

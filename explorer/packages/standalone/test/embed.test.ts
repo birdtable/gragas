@@ -6,7 +6,7 @@ import { embedRequested, withoutKeys } from "../src/embed.ts";
 test.each([
   ["#/rules?embed=1", true],
   ["#/rules?q=%22go%22&embed=1", true],
-  ["#/here?embed=1", true],
+  ["#/terms?embed=1", true],
   ["#/rules", false],
   ["#/rules?embed=0", false],
   ["#/rules?embedded=1", false],

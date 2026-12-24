@@ -32,8 +32,6 @@ type codec interface {
 // generated type.
 func contractKinds() map[string]func() codec {
 	return map[string]func() codec{
-		"bundle":    func() codec { return new(contract.BundleDocument) },
-		"report":    func() codec { return new(contract.ReportDocument) },
 		"changelog": func() codec { return new(contract.ChangelogDocument) },
 		"sarif":     func() codec { return new(contract.SarifDocument) },
 		"plan":      func() codec { return new(contract.PlanDocument) },
@@ -241,22 +239,26 @@ func TestFromCanonReadsByExactNameAndType(t *testing.T) {
 			t.Errorf("Finding.FromCanon(%s) = %v, want %q", c.doc, err, c.want)
 		}
 	}
-	var w contract.Waiver
-	if err := w.FromCanon(decode(t, `{"age_days":1.5}`)); err == nil || err.Error() != "/age_days: want a whole number, found a number" {
-		t.Errorf("Waiver.FromCanon of a fraction into a whole number = %v", err)
+	var h contract.HistoryEntry
+	if err := h.FromCanon(decode(t, `{"number":1.5}`)); err == nil || err.Error() != "/number: want a whole number, found a number" {
+		t.Errorf("HistoryEntry.FromCanon of a fraction into a whole number = %v", err)
 	}
-	if err := w.FromCanon(nil); err == nil || err.Error() != "the document: want an object, found no value" {
-		t.Errorf("Waiver.FromCanon(nil) = %v", err)
+	if err := h.FromCanon(nil); err == nil || err.Error() != "the document: want an object, found no value" {
+		t.Errorf("HistoryEntry.FromCanon(nil) = %v", err)
 	}
-	var d contract.BundleDocument
-	if err := d.FromCanon(decode(t, `{"bindings":[{"rule":"r","options":{"a":[1]},"Value":true}]}`)); err == nil || err.Error() != `/bindings/0 has no field "Value"` {
+	var c contract.ChangelogDocument
+	if err := c.FromCanon(decode(t, `{"releases":[{"version":"1.0.0","Date":""}]}`)); err == nil || err.Error() != `/releases/0 has no field "Date"` {
 		t.Errorf("a nested key that differs only in case = %v", err)
 	}
-	if err := d.FromCanon(decode(t, `{"identity":null,"rules":null,"bindings":[{"rule":"r","value":null,"options":{"a":[1]}}]}`)); err != nil {
+	if err := c.FromCanon(decode(t, `{"releases":null}`)); err != nil || c.Releases != nil {
+		t.Errorf("a null list = %v, %v, want the zero value", c.Releases, err)
+	}
+	var d contract.Binding
+	if err := d.FromCanon(decode(t, `{"rule":"r","value":null,"options":{"a":[1]}}`)); err != nil {
 		t.Fatalf("the control: %v", err)
 	}
-	if d.Rules != nil || d.Bindings[0].Value != nil || d.Bindings[0].Options == nil {
-		t.Errorf("null read as %+v, want each field's zero value and the options read", d)
+	if d.Value != nil || d.Options == nil {
+		t.Errorf("null read as %+v, want the value's zero and the options read", d)
 	}
 }
 
@@ -264,15 +266,15 @@ func TestFromCanonReadsByExactNameAndType(t *testing.T) {
 // a caller that changes the value afterwards changes nothing in the model.
 func TestFromCanonSharesNothingWithItsValue(t *testing.T) {
 	t.Parallel()
-	doc := decode(t, `{"bindings":[{"rule":"r","value":[1],"options":{"a":[1]}}]}`)
-	var d contract.BundleDocument
+	doc := decode(t, `{"rule":"r","value":[1],"options":{"a":[1]}}`)
+	var d contract.Binding
 	if err := d.FromCanon(doc); err != nil {
 		t.Fatal(err)
 	}
-	b := doc.(canon.Object)["bindings"].(canon.Array)[0].(canon.Object)
+	b := doc.(canon.Object)
 	b["value"].(canon.Array)[0] = canon.Int(2)
 	b["options"].(canon.Object)["a"] = canon.Int(2)
-	if got := encoded(t, d.Bindings[0].ToCanon()); !strings.Contains(got, `"options":{"a":[1]}`) || !strings.Contains(got, `"value":[1]`) {
+	if got := encoded(t, d.ToCanon()); !strings.Contains(got, `"options":{"a":[1]}`) || !strings.Contains(got, `"value":[1]`) {
 		t.Errorf("the model changed with its value: %s", got)
 	}
 }

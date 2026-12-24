@@ -25,7 +25,7 @@ func TestInitNamesTheHookLineOfAnOlderInitThatNoLongerRuns(t *testing.T) {
 	}
 	removed := func() []model.WiringRemoved {
 		t.Helper()
-		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
+		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, ask))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +43,7 @@ func TestInitNamesTheHookLineOfAnOlderInitThatNoLongerRuns(t *testing.T) {
 		{File: ".githooks/pre-commit", Line: 3, Command: "gragas guard staged"},
 		{File: "lefthook.yml", Line: 3, Command: "gragas guard staged"},
 	}
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, ask))
 	if err != nil {
 		t.Fatal(err)
 	}

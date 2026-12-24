@@ -11,7 +11,7 @@ import (
 // importLines are the lines that import m's preset files into the project's
 // config: the first file's as wiring.import says it, each further file's as its
 // own import does.
-func importLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model.WiringLine, error) {
+func importLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, w wired) ([]model.WiringLine, error) {
 	var imports []modelplugin.PresetImport
 	if m.Wiring != nil && m.Wiring.Import != nil {
 		imports = append(imports, modelplugin.PresetImport(*m.Wiring.Import))
@@ -32,14 +32,11 @@ func importLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model
 		}
 		if im.Form == modelplugin.WiringFormModule {
 			names++
-			out = append(out, moduleLines(tool, text, names)...)
+			out = append(out, moduleLines(tool, text, names, w, m.Config)...)
 			continue
 		}
-		out = append(out, model.WiringLine{
-			Kind: model.WiringImport, Tool: tool,
-			Text:  modelplugin.Shown(text),
-			Where: configAt(tool, im.At, im.Form),
-		})
+		line := model.WiringLine{Kind: model.WiringImport, Tool: tool, Text: modelplugin.Shown(text)}
+		out = append(out, atPlace(line, w.config(m.Config, howAt(im.Form), modelplugin.Shown(im.At)), ""))
 	}
 	return out, nil
 }
@@ -49,13 +46,15 @@ func importLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk) ([]model
 // list the config exports. The name is gragas's, numbered from the second
 // import on. target is a held package name and a path of the schema's
 // characters, so it closes no quote.
-func moduleLines(tool, target string, n int) []model.WiringLine {
+func moduleLines(tool, target string, n int, w wired, c *modelplugin.ToolConfig) []model.WiringLine {
 	name := "gragas"
 	if n > 1 {
 		name += strconv.Itoa(n)
 	}
+	top := model.WiringLine{Kind: model.WiringImport, Tool: tool, Text: "import " + name + ` from "` + modelplugin.Shown(target) + `";`}
+	spread := model.WiringLine{Kind: model.WiringImport, Tool: tool, Text: "..." + name + ","}
 	return []model.WiringLine{
-		{Kind: model.WiringImport, Tool: tool, Text: "import " + name + ` from "` + modelplugin.Shown(target) + `";`, Where: "the top of the config of " + tool + ", among its imports"},
-		{Kind: model.WiringImport, Tool: tool, Text: "..." + name + ",", Where: "the list the config of " + tool + " exports"},
+		atPlace(top, w.config(c, model.WiringAsImport, ""), ""),
+		atPlace(spread, w.config(c, model.WiringAsExported, ""), ""),
 	}
 }

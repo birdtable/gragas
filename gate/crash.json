@@ -29,6 +29,12 @@
       "exit": "when a workload seeds a rulebook with an approved plugin"
     },
     {
+      "command": "check",
+      "covers": ["check"],
+      "outside": "check in a project replaces two files, each whole by Writer.Replace and with no journal record: .gragas/holds.json where every tool could be compared and git does not track it, and this machine's state file, .gragas/state.json, which git does not track, where there is something new; neither is rewritten with the same bytes, so a crash leaves the old file or the new one, a crash between the two leaves one of them new, and the next check makes both again",
+      "exit": "when the journal can hold a file replaced whole without a claimed run"
+    },
+    {
       "command": "contract",
       "covers": ["contract fixture"],
       "outside": "contract fixture --apply writes the fixture's documents under the folder lock with no journal record",

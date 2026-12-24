@@ -42,11 +42,11 @@ func (u upgrading) closing(run string) (what, next string) {
 	return "the project is at release " + u.in.Say(u.in.To) + " of " + u.in.Say(u.in.Rulebook) + alsoLeft(u.kept) + putBack(u.lost, run), "gragas check"
 }
 
-// codeOf is the checker code a release ships, by name, publisher and digest.
+// codeOf is the checker code a release ships.
 func codeOf(code []model.ListedChecker) []project.CheckerCode {
 	out := make([]project.CheckerCode, 0, len(code))
 	for _, c := range code {
-		out = append(out, project.CheckerCode{Name: string(c.Name), Publisher: string(c.Publisher), Digest: string(c.Digest)})
+		out = append(out, project.CheckerCode{Name: string(c.Name), Publisher: string(c.Publisher), Digest: string(c.Digest), From: c.From})
 	}
 	return out
 }

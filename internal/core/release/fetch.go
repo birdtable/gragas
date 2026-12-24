@@ -122,8 +122,7 @@ type Fetched struct {
 //   - an entry of the tree is no plain file (FileNotPlain);
 //   - the tree's files are not the ones its fingerprint was made from
 //     (FileChanged);
-//   - the tree, held to those hashes, has no bundle and no rulebook table
-//     (FileMissing).
+//   - the tree, held to those hashes, has no rulebook.json (FileMissing).
 //
 // The fingerprint is always computed from the tree fetched. Each file of it
 // is listed in the answer by the digest that walk gave it, since no list is
@@ -391,7 +390,7 @@ func listTree(tree port.Tree, book model.Root, walked map[string]string) (List, 
 	}
 	at := Form(out)
 	if at == "" {
-		return List{}, notBuilt(FileMissing, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", RulebookTable)
+		return List{}, noTable()
 	}
 	line, err := rulebookOf(heads[at])
 	if err != nil {

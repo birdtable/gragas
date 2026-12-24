@@ -8,6 +8,7 @@ package root
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,23 +16,26 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // projectWiring is the wiring of the form, made by the session's one line
-// maker. The adapters are read from the plugin host through the world's
-// ports; a tool with none is named in the value, and the plan says so. behind
+// maker. The adapters are read from the release's manifests, and no plugin is
+// opened; a tool with none is named in the value, and the plan says so. behind
 // are the tools that run only behind the network block.
-func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
-	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line, Tiers: s.p.Tiers}
+func (s *session) projectWiring(ctx context.Context, world port.Ports, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
+	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line, Tiers: s.p.Tiers, Words: s.p.Readers.Words}
 	ask.Unused = func(tool string) {
 		s.sayReport(tool + ": no part of this project uses it, so no line is printed for it")
 	}
-	if len(tools) > 0 {
-		// no release is read a second time for a form that names no tool
-		ask = form.Releasing(ctx, s.p.World, root, ask)
+	// without --tools the release says which tools the parts use
+	ask = form.Releasing(ctx, world, root, ask)
+	if ask.Unread != nil {
+		// the plan reads the release again and ends refused over it
+		ask.Tools, ask.FromRules, ask.Unread, ask.From = nil, nil, nil, ""
 	}
 	ask.Behind = func(tool string) { behind = append(behind, tool) }
-	w, err = coreapi.ProjectWiringOf(ctx, s.p.World, ask)
+	w, err = coreapi.ProjectWiringOf(ctx, world, ask)
 	if err != nil {
 		return w, nil, fmt.Errorf("the wiring of the project could not be made: %w", err)
 	}
@@ -70,10 +74,10 @@ func blockLine(behind []string, file string) string {
 // is held as it is: nothing of such a run is given.
 func (s *session) sayProjectWiring(w model.ProjectWiring) {
 	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	w.Proposed = s.proposed
 	if unread == nil {
 		w = coreapi.SaidWiring(mask, w)
 	}
-	w.Proposed = s.proposed
 	s.data = w
 	s.sayThrough(mask, unread, wiringBlock(w))
 }
@@ -82,13 +86,34 @@ func (s *session) sayProjectWiring(w model.ProjectWiring) {
 // label and text, and under it where it goes.
 func wiringBlock(w model.ProjectWiring) []string {
 	out := []string{"Add these to the project, which init prints and does not write:"}
+	if w.From != "" {
+		out = append(out, "  ("+w.From+")")
+	}
 	width := 0
 	for _, l := range w.Lines {
 		width = max(width, len([]rune(wiringLabel(l))))
 	}
 	for _, l := range w.Lines {
 		label := wiringLabel(l)
-		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+l.Text, "    goes in "+l.Where)
+		text := l.Text
+		// a value for a key of a config is one quoted word, so where it ends is seen
+		if l.Place.At != "" && (l.Kind == model.WiringImport || l.Kind == model.WiringSetting) {
+			text = strconv.Quote(text)
+		}
+		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+text, "    goes in "+l.Where)
+	}
+	for _, f := range w.Files {
+		switch {
+		case f.Text == "":
+			continue
+		case f.Executable:
+			out = append(out, "Or save "+f.File+" whole, and make it executable:")
+		default:
+			out = append(out, "Or save "+f.File+" whole:")
+		}
+		for l := range strings.SplitSeq(strings.TrimSuffix(f.Text, "\n"), "\n") {
+			out = append(out, "  | "+l)
+		}
 	}
 	if len(w.Remove) > 0 {
 		out = append(out, "Take these out, since gragas has no guard command and each now fails:")

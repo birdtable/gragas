@@ -7,12 +7,10 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -27,7 +25,7 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 	b := boundBundle(t, version, key)
 	files := releaseBook(testedAt("0.1.0"), key)
 	files[format.RulebookFile] = b
-	readDocs(w.World)
+	readStandIns(w.World)
 	w.SeedRelease(bookFrom, "v"+version, files)
 	if !fetch {
 		return "", digest.Prefixed([]byte(b))
@@ -47,24 +45,21 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 // its one binding that of lint-a to key at rung 0.
 func boundBundle(t *testing.T, version, key string) string {
 	t.Helper()
-	doc := fixtureBundleDoc(t)
+	doc := releasedBook(t)
 	parentless(&doc)
-	at := slices.IndexFunc(doc.Bindings, func(b mc.Binding) bool { return b.Rule == "go.errors.1" })
-	if at < 0 {
-		t.Fatal("the fixture bundle binds nothing of go.errors.1")
+	at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == "go.errors.1" })
+	if at < 0 || len(doc.Rules[at].Bindings) == 0 {
+		t.Fatal("the fixture book binds nothing of go.errors.1")
 	}
-	b := doc.Bindings[at]
-	b.Tool, b.Key, b.Rung, b.Proof = "lint-a", mc.Text(key), 0, nil
-	doc.Bindings = []mc.Binding{b}
+	b := doc.Rules[at].Bindings[0]
+	b.Tool, b.Key, b.Rung = "lint-a", key, 0
+	for i := range doc.Rules {
+		doc.Rules[i].Bindings = nil
+	}
 	// the fixture scopes the rule to a kind this pin declares none of
-	at = slices.IndexFunc(doc.Rules, func(r mc.Rule) bool { return r.ID == "go.errors.1" })
-	doc.Rules[at].Scope = nil
-	doc.Identity.Version, doc.Release.Version = mc.Semver(version), mc.Semver(version)
-	data, err := contract.Encode(contract.Bundle, doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return releaseJSON(string(data))
+	doc.Rules[at].Bindings, doc.Rules[at].Scope = []model.Binding{b}, nil
+	doc.Identity.Version = version
+	return releaseJSON(bookText(t, doc))
 }
 
 // lockOfRelease is a lock that holds release version of the book, with the
@@ -128,7 +123,6 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-			w.SeedSchemas("v3/document-bundle.schema.json")
 			w.SeedAssets(realContractSchemas(t))
 			w.Seed(releasesCache, nil)
 			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -241,11 +235,10 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 			// the release is read by the one path that reads a pinned release, so its bundle is a real one
 			bundleJSON := boundBundle(t, "1.1.0", "absent")
-			w.SeedSchemas("v3/document-bundle.schema.json")
 			w.SeedAssets(realContractSchemas(t))
 			rel := releaseBook(testedAt("0.1.0"), "absent")
 			rel[format.RulebookFile] = bundleJSON
-			readDocs(w.World)
+			readStandIns(w.World)
 			w.SeedRelease(bookFrom, "v1.1.0", rel)
 			copied, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.1.0")
 			if err != nil {

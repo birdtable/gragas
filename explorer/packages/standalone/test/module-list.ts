@@ -27,8 +27,3 @@ export function listModules(): Plugin {
     },
   };
 }
-
-/** The modules of a listing that belong to the here view (standalone/here). */
-export function hereModules(ids: readonly string[]): string[] {
-  return ids.filter((id) => /\/packages\/standalone\/src\/here\//.test(id));
-}
