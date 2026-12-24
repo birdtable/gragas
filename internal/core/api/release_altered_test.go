@@ -62,8 +62,8 @@ func saidOf(r *model.Refusal, err error) string {
 // TestAReleaseAlteredAfterItsWalkIsRefused: switch, fetch, init and upgrade
 // each hold the release they read to the walk that gave it its fingerprint. A
 // bundle that changes or goes once the release was walked, and a file that
-// comes, are each refused as changed, by name, whichever release of the command
-// it is.
+// comes, are each refused, by name and as what became of it, whichever release
+// of the command it is.
 //
 // Risk: what else writes to the cache puts a rule in a release after it was
 // judged. Planted: Unlike's test in listTree taken out misses the bundle gone,
@@ -74,12 +74,13 @@ func TestAReleaseAlteredAfterItsWalkIsRefused(t *testing.T) {
 	const added = "go/errors/added.yaml"
 	alters := map[string]struct {
 		at    string
+		says  string
 		alter func(files map[string]string)
 	}{
-		"the bundle changed": {at: format.RulebookFile, alter: func(files map[string]string) { files[format.RulebookFile] += "\n" }},
-		"the bundle no JSON": {at: format.RulebookFile, alter: func(files map[string]string) { files[format.RulebookFile] = "{" }},
-		"a file added":       {at: added, alter: func(files map[string]string) { files[added] = "rules: []\n" }},
-		"the bundle gone":    {at: format.RulebookFile, alter: func(files map[string]string) { delete(files, format.RulebookFile) }},
+		"the bundle changed": {at: format.RulebookFile, says: "changed after", alter: func(files map[string]string) { files[format.RulebookFile] += "\n" }},
+		"the bundle no JSON": {at: format.RulebookFile, says: "changed after", alter: func(files map[string]string) { files[format.RulebookFile] = "{" }},
+		"a file added":       {at: added, says: "was put in", alter: func(files map[string]string) { files[added] = "rules: []\n" }},
+		"the bundle gone":    {at: format.RulebookFile, says: "is gone since", alter: func(files map[string]string) { delete(files, format.RulebookFile) }},
 	}
 	for name, c := range map[string]struct {
 		of   string // what the bundle of the release altered holds
@@ -109,8 +110,9 @@ func TestAReleaseAlteredAfterItsWalkIsRefused(t *testing.T) {
 				if remote.n != c.walk+1 {
 					t.Fatalf("the release was walked %d times, want %d and then its files read", remote.n, c.walk+1)
 				}
-				if !strings.Contains(said, a.at+" changed after the release was held to its fingerprint") {
-					t.Errorf("it said %q, want %s refused as changed", said, a.at)
+				want := a.at + " " + a.says
+				if !strings.Contains(said, want) || !strings.Contains(said, "held to its fingerprint") {
+					t.Errorf("it said %q, want %q of the held release", said, want)
 				}
 			})
 		}
@@ -224,12 +226,13 @@ func TestAReleaseFolderAlteredAfterItsWalkIsNotTagged(t *testing.T) {
 	for how, c := range map[string]struct {
 		holds map[string]string
 		at    string
+		says  string
 		alter func(files map[string]string)
 	}{
-		"the bundle another release's": {tagFolderFiles(), format.RulebookFile, func(files map[string]string) { files[format.RulebookFile] = other }},
-		"the bundle gone":              {tagFolderFiles(), format.RulebookFile, func(files map[string]string) { delete(files, format.RulebookFile) }},
-		"a file added":                 {tagFolderFiles(), added, func(files map[string]string) { files[added] = "rules: []\n" }},
-		"a bundle in an empty folder":  {map[string]string{}, format.RulebookFile, func(files map[string]string) { files[format.RulebookFile] = other }},
+		"the bundle another release's": {tagFolderFiles(), format.RulebookFile, "changed after", func(files map[string]string) { files[format.RulebookFile] = other }},
+		"the bundle gone":              {tagFolderFiles(), format.RulebookFile, "is gone since", func(files map[string]string) { delete(files, format.RulebookFile) }},
+		"a file added":                 {tagFolderFiles(), added, "was put in", func(files map[string]string) { files[added] = "rules: []\n" }},
+		"a bundle in an empty folder":  {map[string]string{}, format.RulebookFile, "was put in", func(files map[string]string) { files[format.RulebookFile] = other }},
 	} {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
@@ -245,7 +248,7 @@ func TestAReleaseFolderAlteredAfterItsWalkIsNotTagged(t *testing.T) {
 			if plan.Message != "" {
 				t.Errorf("PlanReleaseTag = %+v; want no message", plan)
 			}
-			tagRefused(t, err, model.Refused, c.at+" changed after")
+			tagRefused(t, err, model.Refused, c.at+" "+c.says)
 			if r, _, _ := coreapi.RefusalOf(err); r == nil || !strings.Contains(r.Hint(), "when nothing writes to the folder") {
 				t.Errorf("the hint does not say to run it again: %v", err)
 			}

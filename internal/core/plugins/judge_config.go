@@ -14,13 +14,13 @@ func judgeReads(m plugin.Tool) error {
 	if err := judgeCounted(m.Counted); err != nil {
 		return err
 	}
-	return judgeConfig(m.Config)
+	return judgeConfig(m.Tool, m.Config)
 }
 
 // judgeConfig holds config to the names it may open: each of files and beside
 // is one name of one folder, never git's or gragas's own, and given once; a
-// set's word is given once.
-func judgeConfig(c *plugin.ToolConfig) error {
+// set's word is given once. tool is the manifest's tool.
+func judgeConfig(tool string, c *plugin.ToolConfig) error {
 	if c == nil {
 		return nil
 	}
@@ -31,7 +31,7 @@ func judgeConfig(c *plugin.ToolConfig) error {
 	}{{"/config/files", c.Files}, {"/config/beside", c.Beside}} {
 		for i, name := range list.names {
 			at := fmt.Sprintf("%s/%d", list.at, i)
-			if err := judgeConfigName(at, name); err != nil {
+			if err := judgeConfigName(at, name, "."+tool+".toml"); err != nil {
 				return err
 			}
 			if slices.ContainsFunc(seen, func(s string) bool { return model.SameName(s, name) }) {
@@ -41,7 +41,7 @@ func judgeConfig(c *plugin.ToolConfig) error {
 		}
 	}
 	if r := c.RuleFiles; r != nil {
-		if err := judgeConfigName("/config/rule_files/as", r.As); err != nil {
+		if err := judgeConfigName("/config/rule_files/as", r.As, ""); err != nil {
 			return err
 		}
 	}
@@ -56,13 +56,15 @@ func judgeConfig(c *plugin.ToolConfig) error {
 }
 
 // judgeConfigName refuses a name that is not one plain name of a folder, or
-// that git or gragas reads as its own. The one name .gitleaks.toml passes, byte
-// for byte: gragas reads that file to compare it, and git gives it no meaning.
-func judgeConfigName(at, name string) error {
+// that git or gragas reads as its own. A name that begins with .git passes when
+// it is own, byte for byte: the file named for the plugin's own tool, which
+// gragas reads to compare and git gives no meaning. An empty own passes none.
+func judgeConfigName(at, name, own string) error {
 	if len(name) > maxPlaceName || !placeName.MatchString(name) {
 		return &ManifestError{Path: at, Why: plugin.Shown(name) + " is not one plain name of a file"}
 	}
-	if name != ".gitleaks.toml" && gitsOwn(name) || strings.EqualFold(name, ".gragas") {
+	toolsOwn := name == own && strings.HasPrefix(name, ".git")
+	if gitsOwn(name) && !toolsOwn || strings.EqualFold(name, ".gragas") {
 		return &ManifestError{Path: at, Why: plugin.Shown(name) + " is a name git or gragas reads as its own"}
 	}
 	return nil

@@ -29,10 +29,6 @@ type heldTree struct {
 	refused *release.Refused
 }
 
-func (h *heldTree) refuse(cause release.Cause, msg string) error {
-	return h.keep(&release.Refused{Cause: cause, Msg: msg})
-}
-
 // keep remembers r when it is the first refusal, and answers it.
 func (h *heldTree) keep(r *release.Refused) error {
 	if h.refused == nil {
