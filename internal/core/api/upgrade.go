@@ -120,7 +120,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 				return pl, nil
 			}
 			cur = u
-			if err := refusedOpen(ch, u.code, u.plugins); err != nil {
+			if err := refusedOpen(ask.Applies, u.code, u.plugins); ch.applying && err != nil {
 				return model.Plan{}, err
 			}
 			pl.Inputs = u.inputs

@@ -3,9 +3,11 @@ package coreapi_test
 import (
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -48,10 +50,12 @@ func bringers(names, list string) map[string]func(t *testing.T, files map[string
 			root := w.Seed("own", files)
 			joins(w, root)
 			servedBy(w, root, "other", "1.0.0", "other")
+			runs := 0
 			return bringing{w: w, root: root, tree: tree, source: f.Source, hash: f.ContentHash, ver: f.Version, change: func(t *testing.T) *coreapi.Change {
 				t.Helper()
+				runs++
 				l := coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init", Line: spaced}
-				ch, err := coreapi.InitProject(w.Ports(), root, f, l, "run-1", "v0.0.0-test")
+				ch, err := coreapi.InitProject(w.Ports(), root, f, l, "run-"+strconv.Itoa(runs), "v0.0.0-test")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -246,6 +250,65 @@ func TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestASecondInitWithNoApprovalIsNotReady: over a project that is set up, with
+// settings of its own and no plugin of its release approved on this machine,
+// init has nothing it can say it would write, and ends not ready on the line
+// that shows the plugins for approval, shown and applied alike. It ends so with
+// the settings as they were and with them changed. With the plugins approved and
+// the settings as they were, there is nothing to do.
+//
+// Risk: "nothing to do" said of a file nobody could compare. Planted: the plan
+// with nothing to write stopped only where it is applied.
+func TestASecondInitWithNoApprovalIsNotReady(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		own      string
+		approved bool
+	}{
+		"its settings as they were":           {own: ownText},
+		"its settings changed":                {own: ownText + ownText},
+		"its settings as they were, approved": {own: ownText, approved: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := bringers("", "")["init"](t, map[string]string{ownAt: ownText})
+			approvesShipped(b.w, b.tree)
+			if out := b.change(t).Apply(t.Context(), ""); out.Word != model.Done || out.Nothing {
+				t.Fatalf("the first init = %+v", out)
+			}
+			was, _ := b.w.File(b.root, placedAt)
+			if !c.approved {
+				for _, a := range b.w.Approvals() {
+					if err := b.w.Ports().Trust.Revoke(t.Context(), a.Digest); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if err := b.w.Ports().Writer.Replace(b.root, ownAt, []byte(c.own)); err != nil {
+				t.Fatal(err)
+			}
+			shown, ok := b.change(t).Preview(t.Context())
+			if ok {
+				t.Errorf("the plan waits for a yes: %+v", shown.Plan)
+			}
+			for how, out := range map[string]apply.Outcome{"shown": shown, "applied": b.change(t).Apply(t.Context(), "")} {
+				if c.approved {
+					if out.Word != model.Done || !out.Nothing {
+						t.Errorf("%s: ends %q, %+v; want nothing to do", how, out.Word, out.Refusal)
+					}
+					continue
+				}
+				if out.Word != model.NotReady || out.Refusal == nil || out.Refusal.Hint() != b.line(t) || !strings.Contains(out.Refusal.Observed(), ownAt) {
+					t.Errorf("%s: ends %q, %+v; want not ready for %s, on the line %q", how, out.Word, out.Refusal, ownAt, b.line(t))
+				}
+			}
+			if got, _ := b.w.File(b.root, placedAt); got != was {
+				t.Errorf("%s holds %q, want it as it was, %q", placedAt, got, was)
+			}
+		})
 	}
 }
 

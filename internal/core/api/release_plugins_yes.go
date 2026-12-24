@@ -211,11 +211,10 @@ func (y *pluginsYes) unanswered() (why string, way wayOn) {
 		" not approved on this machine, and " + strings.Join(files, ", ") + " can't be merged without them", y.way()
 }
 
-// refused is the answer to ch's plan where it is made to be applied and a plugin
-// it needs is not approved, nil for one that is only shown.
-func (y *pluginsYes) refused(ch *Change) error {
+// refusal is unanswered as the answer to a plan, nil where it can be applied.
+func (y *pluginsYes) refusal() error {
 	why, way := y.unanswered()
-	if why == "" || !ch.applying {
+	if why == "" {
 		return nil
 	}
 	return &apply.NotReadyError{Reason: why, Hint: way.hint, Advice: way.advice}
@@ -230,12 +229,24 @@ func firstOpen(code codeYes, applies string, y *pluginsYes) (why string, way way
 	return y.unanswered()
 }
 
-// refusedOpen is firstOpen as the refusal of ch's plan, nil for none.
-func refusedOpen(ch *Change, code codeYes, y *pluginsYes) error {
-	if err := code.refused(ch); err != nil {
+// refusedOpen is firstOpen as the refusal of a plan that applies applies, nil
+// for none.
+func refusedOpen(applies string, code codeYes, y *pluginsYes) error {
+	if err := code.refusal(applies); err != nil {
 		return err
 	}
-	return y.refused(ch)
+	return y.refusal()
+}
+
+// refusedInit is refusedOpen for ch's plan of an init, which makes changes to
+// targets: for one made to be applied, and for one that is only shown where it
+// has nothing to write. That one would end as if nothing were left to do, and a
+// file it could not show may well want writing.
+func refusedInit(ch *Change, changes []model.Change, targets []model.Target, code codeYes, y *pluginsYes) error {
+	if !ch.applying && len(changes)+len(targets) > 0 {
+		return nil
+	}
+	return refusedOpen(ch.spec.Applies, code, y)
 }
 
 // approveArgv is the line that shows the plugins of the release for approval, by

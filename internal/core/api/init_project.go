@@ -141,7 +141,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		return pl, refusedOpen(ch, code, brings)
+		return pl, refusedInit(ch, pl.Delta.Changes, targets, code, brings)
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := func(y model.Yes) (model.Target, error) {
