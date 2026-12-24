@@ -129,8 +129,8 @@ func unreviewed(d, publisher string, owners, reviewers []string) string {
 	return fmt.Sprintf("the governance requires a second reviewer, and no %s entry%s records one at %s; this gragas cannot record a review, so what can be changed is checker_second_reviewer in rulebook.json", model.CheckerReviewKind, counted, d)
 }
 
-// RowCode is each record of a built checker, the ones a rulebook names in
-// checkers.jsonl and declares nowhere else, with who the history records as
+// RowCode is each record of a built checker, one for each row of a rulebook's
+// checkers.jsonl whether or not the book declares that checker too, with who the history records as
 // having reviewed it at its digest, and what the release is refused over:
 // no tests, a publisher the governance does not name, and no reviewer where
 // it requires a second one: one of owners who is not the publisher.

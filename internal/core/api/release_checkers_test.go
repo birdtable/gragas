@@ -114,12 +114,21 @@ func TestARowsTestsAreACommittedFileWithSomethingInIt(t *testing.T) {
 	files["checkers/house/staged/c.test.mjs"] = "test()\n"
 	root := w.Seed("/book", files)
 	w.SeedRepo(root, porttest.Repo{Index: files, Heads: map[string]porttest.Rev{"HEAD": {Files: committed}}})
-	for tests, want := range map[string]bool{
-		"test": true, "test/a.test.mjs": true, "test/": true,
-		"": false, "blank": false, "tes": false, "none": false, "staged": false,
+	for how, c := range map[string]struct {
+		tests string
+		want  bool
+	}{
+		"a folder with a committed file":    {"test", true},
+		"a committed file by its own path":  {"test/a.test.mjs", true},
+		"a folder written with a slash":     {"test/", true},
+		"a row that names no tests":         {"", false},
+		"a file of white space":             {"blank", false},
+		"the start of a folder's name":      {"tes", false},
+		"a path that holds no file":         {"none", false},
+		"a file that is staged and no more": {"staged", false},
 	} {
-		if got, err := rowTested(t.Context(), w.Ports().History, root, "house", tests); err != nil || got != want {
-			t.Errorf("tests %q: %v, %v; want %v", tests, got, err, want)
+		if got, err := rowTested(t.Context(), w.Ports().History, root, "house", c.tests); err != nil || got != c.want {
+			t.Errorf("%s: tests %q: %v, %v; want %v", how, c.tests, got, err, c.want)
 		}
 	}
 	for _, tests := range []string{".", "..", "../other/a", "/a", "test/../.."} {

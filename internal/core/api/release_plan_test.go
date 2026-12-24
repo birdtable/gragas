@@ -3,11 +3,13 @@ package coreapi_test
 import (
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -143,16 +145,42 @@ func settledFixture(t *testing.T) map[string]string {
 // the bundle is the plan's, listed with its cause, and the plan is still made.
 func TestAPlanOfUnreviewedCheckerCodeIsRefusedNotFailed(t *testing.T) {
 	t.Parallel()
-	more := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
-	w, root := releasableWorld(t, "repo", unblocked(t, more), porttest.Repo{})
+	planted := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
+	// with the source as the fixture's review has it, the built code alone is
+	// unreviewed, and its refusal names its digest
+	alone := unreviewedPlan(t, nil)
+	if len(alone.Refused) != 1 || alone.Refused[0].Subject != "checker code wrapcheck-plugin" {
+		t.Fatalf("source reviewed, built code not: refused %v; want the built code alone", alone.Refused)
+	}
+	built := regexp.MustCompile("sha256:[0-9a-f]{64}").FindString(alone.Refused[0].Why)
+	history := filesBelow(t, fixtureBase)["history.jsonl"]
+	lines := strings.Split(strings.TrimSuffix(history, "\n"), "\n")
+	reviewed := maps.Clone(planted)
+	reviewed["history.jsonl"] = history + `{"entity":"checker:wrapcheck-plugin","format":3,"kind":"checker-review","number":17,"plan":"sha256:` + strings.Repeat("d", 64) +
+		`","previous":"` + digest.Prefixed([]byte(lines[len(lines)-1])) + `","reviewed":"` + built + `","when":"2026-11-09T09:00:00Z","who":"sam"}` + "\n"
+
+	got := unreviewedPlan(t, reviewed)
+	if len(got.Refused) != 1 || got.Refused[0].Subject != "checker code wrapcheck-plugin" || got.Fingerprint != "" || got.Files != nil {
+		t.Errorf("refused %v, fingerprint %q; want the checker code refused, no files and no fingerprint", got.Refused, got.Fingerprint)
+	} else if strings.Contains(got.Refused[0].Why, built) {
+		t.Errorf("refused %v; want the source's digest, not the reviewed build's", got.Refused)
+	}
+	if neither := unreviewedPlan(t, planted); len(neither.Refused) != 2 {
+		t.Errorf("neither reviewed: refused %v; want the source and the built code", neither.Refused)
+	}
+}
+
+// unreviewedPlan is the plan of the fixture with change, its second reviewer
+// still asked for.
+func unreviewedPlan(t *testing.T, change map[string]string) coreapi.ReleasePlan {
+	t.Helper()
+	w, root := releasableWorldAsAsked(t, "repo", unblocked(t, change), porttest.Repo{})
 	p := w.Ports()
 	got, err := coreapi.PlanRelease(t.Context(), p, checkersAsk(t, root, coreapi.Releases{Contracts: p.Schema}))
 	if err != nil {
 		t.Fatalf("PlanRelease: %v", err)
 	}
-	if len(got.Refused) != 1 || got.Refused[0].Subject != "checker code wrapcheck-plugin" || got.Fingerprint != "" || got.Files != nil {
-		t.Errorf("refused %v, fingerprint %q; want the checker code refused, no files and no fingerprint", got.Refused, got.Fingerprint)
-	}
+	return got
 }
 
 // unblocked is change on the fixture with its rule map dropped and its one

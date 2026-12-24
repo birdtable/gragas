@@ -21,7 +21,14 @@ const builtCheckers = "/built"
 // release is made from.
 func releasableWorld(t *testing.T, dir string, change map[string]string, repo porttest.Repo) (*porttest.World, model.Root) {
 	t.Helper()
-	w, root := fixtureWorldOf(t, dir, oneReviewer(t, change), repo)
+	return releasableWorldAsAsked(t, dir, oneReviewer(t, change), repo)
+}
+
+// releasableWorldAsAsked is releasableWorld with the fixture's own second
+// reviewer still asked for.
+func releasableWorldAsAsked(t *testing.T, dir string, change map[string]string, repo porttest.Repo) (*porttest.World, model.Root) {
+	t.Helper()
+	w, root := fixtureWorldOf(t, dir, change, repo)
 	keptAsTables(t, w, root)
 	checkersCommitted(t, w, root, repo)
 	return w, root
