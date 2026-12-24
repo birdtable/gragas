@@ -1444,6 +1444,7 @@
      "$ref": "#/$defs/folders"
     },
     "verdict": {
+     "description": "twice: the project's own files set the rule twice for the same folders.",
      "enum": [
       "covered",
       "stricter",
@@ -1459,6 +1460,7 @@
      "$ref": "#/$defs/value"
     },
     "looser": {
+     "description": "true: theirs, the value of the project's own line, is the looser; false: ours is. Left out: equal or not known.",
      "type": "boolean"
     }
    }

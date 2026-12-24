@@ -4515,15 +4515,17 @@ func (e Verdict) Valid() bool {
 
 // CompareLine is a message or part of one of plugin contract 2.
 type CompareLine struct {
-	File    string      `json:"file"`
-	Line    int         `json:"line"`
-	EndLine int         `json:"end_line"`
-	Rule    string      `json:"rule"`
-	Folders []string    `json:"folders"`
+	File    string   `json:"file"`
+	Line    int      `json:"line"`
+	EndLine int      `json:"end_line"`
+	Rule    string   `json:"rule"`
+	Folders []string `json:"folders"`
+	// Verdict is twice: the project's own files set the rule twice for the same folders.
 	Verdict Verdict     `json:"verdict"`
 	Ours    canon.Value `json:"ours"`
 	Theirs  canon.Value `json:"theirs"`
-	Looser  *bool       `json:"looser"`
+	// Looser is true: theirs, the value of the project's own line, is the looser; false: ours is. Left out: equal or not known.
+	Looser *bool `json:"looser"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
